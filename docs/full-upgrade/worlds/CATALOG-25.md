@@ -450,6 +450,7 @@ below are globally unique (validator rule 2). All amounts are TUNE.
 - **Reward:** counts for w25. Library: "carry", "סיכון צד נגדי".
 - **Choices:** carry size vs funding headroom, credit terms vs LCs, hedge FX or not, which capacity to bid for.
 - **Recovery:** sell storage forward, cargo insurance, demand collateral, cut limits, hedge FX, sell a charter.
+- **As built (wave A6, engine lane):** rule adapter `js/worlds/adapters/carry.js` (`uses: market, portfolio, credit, multinational, auction`; 4 commodities with a regime-shaped curve, lots of cargos bought at spot, stored and sold forward on the exchange with variation margin, offtake buyers with a sealed PD and letters of credit, the line = NW × a multiple cut in a squeeze, the dollar hedge, tank tenders — all re-implemented inside, so those modules and their packs are untouched), 214 lines; tile W הצעה בנמל (offtake / tender); `noDefault` key `margin` counts forced closes and unpaid buyers; maxMonths 84; gates N = 36: the required gates and W23-carry / W23-cash met, G-dom open — see `w23-carry.md`.
 
 ### w24 · אוצר המדינה (tier 11, diff 5)
 - **סיפור:** "אתה שר האוצר של מדינת אי קטנה ובדיונית. מדינה לא פושטת רגל כמו עסק, אבל הריבית שהעולם דורש ממנה אומרת לך כמה מאמינים לך."

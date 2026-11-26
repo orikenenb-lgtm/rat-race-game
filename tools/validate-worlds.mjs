@@ -27,6 +27,7 @@ import { DEALS_W13 } from '../js/content/deals-w13.js';
 import { TEMPLATES as MN_TEMPLATES } from '../js/worlds/mech/multinational.js';
 import { TEMPLATES as HD_TEMPLATES } from '../js/worlds/mech/holding.js';
 import { TEMPLATES as TR_TEMPLATES } from '../js/worlds/adapters/trials.js';
+import { BUYERS as CA_BUYERS } from '../js/worlds/adapters/carry.js';
 import { existsSync } from 'node:fs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -202,6 +203,15 @@ export function checkTrials(deny = readDeny()) {
   if (new Set(TR_TEMPLATES.map((t) => t.n)).size !== TR_TEMPLATES.length) errors.push('T-fict: duplicate molecule names');
   return errors;
 }
+/** X-fict (w23 on): a list of in-game names (buyers, divisions, places) is fictional — no entry of tools/data/real-names.txt is a name or a
+ *  whole word of one; unique. checkFict('C-fict', names) → [errors]. */
+export function checkFict(tag, names, deny = readDeny()) {
+  const errors = []; const bad = (s) => deny.has(s) || s.split(/[\s־-]+/).some((x) => deny.has(x)) || [...deny].some((d) => d.includes(' ') && s.includes(d));
+  for (const n of names) if (bad(n)) errors.push(`${tag}: ${n} matches a real name`);
+  if (new Set(names).size !== names.length) errors.push(`${tag}: duplicate names`);
+  return errors;
+}
+export const checkCarry = (deny = readDeny()) => checkFict('C-fict', [...CA_BUYERS], deny);
 /** V-adapter (CATALOG §2.1): a rule adapter (js/worlds/adapters/*.js) is ≤ 350 lines and declares `uses: [moduleIds]`. */
 export function checkAdapters(dir = join(ROOT, 'js', 'worlds', 'adapters')) {
   const errors = []; if (!existsSync(dir)) return errors;
@@ -253,7 +263,7 @@ export function fuzzModules(worlds = E.loadedWorlds(), turns = 70) {
 if (import.meta.url === `file://${process.argv[1]}`) {
   let style = null; try { style = (await import('../js/render/vocab.js')).WORLD_STYLE; } catch (e) { style = null; }
   const r = validate({ worldStyle: style }); const lint = lintModules(); const fz = fuzzModules();
-  const errors = [...r.errors, ...lint, ...fz.errors, ...checkCompanies(), ...checkAdapters(), ...checkLeague(), ...checkMultinational(), ...checkHolding(), ...checkTrials()];
+  const errors = [...r.errors, ...lint, ...fz.errors, ...checkCompanies(), ...checkAdapters(), ...checkLeague(), ...checkMultinational(), ...checkHolding(), ...checkTrials(), ...checkCarry()];
   if (process.argv.includes('--json')) console.log(JSON.stringify({ errors, warnings: r.warnings, notes: fz.notes }, null, 1));
   else {
     for (const x of r.warnings) console.log('⚠ ' + x);
