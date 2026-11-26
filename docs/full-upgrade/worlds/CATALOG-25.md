@@ -479,6 +479,7 @@ below are globally unique (validator rule 2). All amounts are TUNE.
 - **Choices:** timing of deficits, tax vs spending mix, announce a rule or keep flexibility, privatise or keep.
 - **Recovery:** a "קרן עולמית" programme (cheap money, strict rules, a months cost), privatisation, a spending review, a tax reform.
 - **Money:** big numbers (₪ billions), but the goal and the ranking tiebreak are ratios. The validator band uses `econ.band` in ₪ billions.
+- **As built (wave A6, engine lane):** the world module `js/worlds/mech/public.js` (`uses: market, rate, stages`; the fictional island אי־אלמוגה: three levers with both of their costs shown, programmes with lags, the world's 3-regime chain and a sealed fiscal multiplier (the economist sees it), bonds rolling at the world rate + a spread on debt / the 12-month deficit / credibility, the rating from the spread, an announced fiscal rule with an escape clause, stop-go, state companies, a sovereign fund switch, the global fund's programme; growth per resident in nominal terms), 217 lines; tile W הצעה למדינה (port concession / investor); validator **N-neutral** (`tools/data/neutral-words.txt`); maxMonths 84; gates N = 36: the required gates and W24-rg / W24-cred met, G-dom open (privatiseAll does not lose) — see `w24-public.md`.
 
 ### w25 · מגדל העולם (tier 12, capstone, diff 5)
 - **סיפור:** "קבוצה גלובלית רשומה בבורסה, עם בנק, חברת ביטוח, מפעלים ופרויקטים. המניה שלך היא גם הבטוחה שלך, וגם המראה של כל טעות."
