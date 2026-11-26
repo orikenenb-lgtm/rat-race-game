@@ -504,6 +504,7 @@ below are globally unique (validator rule 2). All amounts are TUNE.
 - **Reward:** opens **∞ הכלכלה הפתוחה**. ★★★ skin "מגדל הזהב". Title progress.
 - **Choices:** the funding mix (equity / debt / pledge), ring-fence vs guarantee per division, which division to sell in a storm.
 - **Recovery:** sell a division, a rights issue (keeps control, costs personal cash), unpledge by selling personal assets, ring-fence the bank, cut the dividend.
+- **Draft (wave A6, engine lane, NOT registered):** rule adapter `js/worlds/adapters/apex.js` (`uses: holding, market, portfolio, credit, multinational`; 7 light divisions from w5/w6/w7/w9/w14/w15/w18, the group price, the stake net of the pledge, control with a pact partner / two heirs, the pledge's margin call that sells your shares, guarantees vs fences, the bank run, capex / bonds / rights / placements / dividends), 210 lines; G-smart open after two attempts (naive's rare early wins), G-durable 81 % — see `w25-apex.md`.
 
 ---
 

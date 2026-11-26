@@ -28,6 +28,7 @@ import { TEMPLATES as MN_TEMPLATES } from '../js/worlds/mech/multinational.js';
 import { TEMPLATES as HD_TEMPLATES } from '../js/worlds/mech/holding.js';
 import { TEMPLATES as TR_TEMPLATES } from '../js/worlds/adapters/trials.js';
 import { BUYERS as CA_BUYERS } from '../js/worlds/adapters/carry.js';
+import { DIVS as AP_DIVS } from '../js/worlds/adapters/apex.js';
 import { existsSync } from 'node:fs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -212,6 +213,7 @@ export function checkFict(tag, names, deny = readDeny()) {
   return errors;
 }
 export const checkCarry = (deny = readDeny()) => checkFict('C-fict', [...CA_BUYERS], deny);
+export const checkApex = (deny = readDeny()) => checkFict('A-fict', AP_DIVS.map((d) => d.n), deny);
 /** N-neutral (w24): no real country, institution, ideology, party or politician in a text (tools/data/neutral-words.txt). → [errors]. */
 export function checkNeutral(tag, text, file = join(ROOT, 'tools', 'data', 'neutral-words.txt')) {
   const words = existsSync(file) ? readFileSync(file, 'utf8').split('\n').map((x) => x.trim().toLowerCase()).filter((x) => x && !x.startsWith('#')) : [];
@@ -276,7 +278,7 @@ export function fuzzModules(worlds = E.loadedWorlds(), turns = 70) {
 if (import.meta.url === `file://${process.argv[1]}`) {
   let style = null; try { style = (await import('../js/render/vocab.js')).WORLD_STYLE; } catch (e) { style = null; }
   const r = validate({ worldStyle: style }); const lint = lintModules(); const fz = fuzzModules();
-  const errors = [...r.errors, ...lint, ...fz.errors, ...checkCompanies(), ...checkAdapters(), ...checkLeague(), ...checkMultinational(), ...checkHolding(), ...checkTrials(), ...checkCarry(), ...checkPublic()];
+  const errors = [...r.errors, ...lint, ...fz.errors, ...checkCompanies(), ...checkAdapters(), ...checkLeague(), ...checkMultinational(), ...checkHolding(), ...checkTrials(), ...checkCarry(), ...checkPublic(), ...checkApex()];
   if (process.argv.includes('--json')) console.log(JSON.stringify({ errors, warnings: r.warnings, notes: fz.notes }, null, 1));
   else {
     for (const x of r.warnings) console.log('⚠ ' + x);
