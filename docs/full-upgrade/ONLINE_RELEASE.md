@@ -7,9 +7,9 @@
 **שורה תחתונה:** אפשר עכשיו לפרוס את הפונקציה `room` דרך MCP.
 - **מה השתנה:** הפונקציה כבר לא כוללת את קובץ המנוע הגדול (974 KB). היא טוענת את המנוע מהאתר החי, בדיוק כמו `verify-result`, ומריצה אותו רק אם החתימה (SHA-256) שלו תואמת לנעיצה.
 - **אם המנוע חסר או שונה:** השרת עונה 503 "השרת מתעדכן", ושום דבר לא נכתב.
-- **מה פורסים:** 6 קבצים, 88 KB, עם `verify_jwt: false` (§6.5).
+- **מה פורסים:** 6 קבצים, 93 KB, עם `verify_jwt: false` (§6.5). גם `verify-result` נפרס מחדש באותו חלון, כי הטוען שלו השתנה (§6.4).
 - **בדיקות:** הכול עבר, 0 כישלונות. כולל staging מקומי עם בדיוק המיגרציות של הייצור, ו-128 בדיקות דפדפן.
-- **זמן עלייה קר:** 1.5–2.2 שניות CPU, כמו קודם. הטעינה מהאתר מוסיפה רק בערך 40 מילישניות. המרווח מול מגבלת 2 השניות עדיין צר (§4.2).
+- **זמן עלייה קר:** ירד מ-1.5–2.2 שניות CPU ל-0.2–0.3 שניות. הסיבה: טעינת המודולים דרך כתובות blob במקום data. אם השרת המארח לא תומך בזה, הוא חוזר אוטומטית לדרך הישנה (§4.2).
 - **ספר ההרצה לייצור** נמצא ב-§6. שום דבר ממנו לא הורץ.
 
 ### עדכון 2026-11-26: כלי מנהל + צ'אט בחדרים
@@ -72,7 +72,7 @@
 
 **מה רק Supabase אמיתי יכול להוכיח (סיכונים שנשארו):**
 1. **זמן עלייה קר:** טעינת המנוע לקחה כאן 1.3–1.7 שניות CPU, והמגבלה של Supabase היא 2 שניות. המרווח צר, וצריך לעקוב בלוגים.
-2. **הפריסה:** לפרוס **רק** עם `verify_jwt: false` (B2). דרך MCP, 6 קבצים, ‏88 KB (§6.5).
+2. **הפריסה:** לפרוס **רק** עם `verify_jwt: false` (B2). דרך MCP, 6 קבצים, ‏93 KB (§6.5).
 3. **אותו קומיט:** האתר, `room` ו-`verify-result` חייבים לצאת מאותו קומיט (B3).
 4. **מהירות:** האזור והמהירות ברשת אמיתית.
 5. **החיבור למסד:** סוג החיבור (`SUPABASE_DB_URL`). כאן נבדקו שני הסוגים ושניהם עבדו.
@@ -242,7 +242,7 @@ Copies on ports 13000–13002.
 | `node tests/chat_rules.test.mjs` | **7 / 7** |
 | `node tests/verify.test.mjs` | **10 / 10** |
 | `node tests/sql_drafts.test.mjs` (PGlite) | **14 / 14** |
-| `node tests/room_engine_site.test.mjs` (new, offline) | **26 / 26**: pins = checkout; byte copies; tampered / 404 / unreachable / oversized / pin ≠ site → never executed; 1 attempt a minute; concurrency; w5 + w6 packs; the deploy list = 6 files, 88,338 bytes |
+| `node tests/room_engine_site.test.mjs` (new, offline) | **26 / 26** (28 / 28 with §4.3's download-cap cases): pins = checkout; byte copies; tampered / 404 / unreachable / oversized / pin ≠ site → never executed; 1 attempt a minute; concurrency; w5 + w6 packs; the deploy list = 6 files (88,338 bytes then, 93,264 after §4.3) |
 | `node tools/build-edge.mjs --check` | ✓ core `8dfce347…` + 20 packs + room byte copies; `--check-site <local gateway>` ✓ |
 | `run_live.sh`: contract-rooms | **43** passed, 0 failed (1 DIFF-ASSUMED, 1 skip, as before) |
 | `run_live.sh`: smoke | **27 / 27** |
@@ -255,18 +255,75 @@ Copies on ports 13000–13002.
 
 No flaky re-runs were needed.
 
-**Cold start (CPU of the first engine-loading POST; `process.cpuUsage` of the Deno process; 2-core box, load average 3.5–10 from
-other work):**
-- The stack's own `room`, restarted 4 times, first POST of `online_smoke`: **2059 / 1692 / 1606 / 2244 ms**. In the `run_live` run it was
-  1950 ms. Note that the log's `"cold":true` line there is a 401, which loads nothing: the engine loads at the first authenticated call.
-- A fresh isolate whose first call is `start` (also includes the first DB connection): new code 1463–1734, median **1569 ms**. The old
-  static bundle on the same box, measured back to back: 1474–1602, median **1543 ms**.
-- Breakdown (Deno, 3 runs): fetching the 29 files 27–34 ms, plus canonical text and hash 9–14 ms. The **module import of the core takes
-  1510–1861 ms**, which is unchanged by this work.
+**Cold start, before §4.3 (CPU of the first engine-loading POST; `process.cpuUsage` of the Deno process; 2-core box, load average 3.5–10
+from other work):**
+- The stack's own `room`, restarted 4 times, first POST of `online_smoke`: 2059 / 1692 / 1606 / 2244 ms. In the `run_live` run it was
+  1950 ms. The log's `"cold":true` line there is a 401, which loads nothing: the engine loads at the first authenticated call.
+- A fresh isolate whose first call is `start` (also includes the first DB connection): median 1569 ms. The old static bundle on the
+  same box: median 1543 ms.
+- Fetching the 29 files took 27–34 ms, and canonical text plus hash 9–14 ms. Loading from the site therefore added about 40 ms.
 
-**So:** loading from the site adds about 40 ms (≈ 3 %). The margin against Supabase's 2 s limit was already thin (§3.3), and it stays
-thin: on this loaded box, some cold starts measured over 2 s. Only the hosted runtime's own accounting can settle it (watch for
-WORKER_LIMIT in §6.9). If it fails there, the fix is in the engine's import cost, not in this loader.
+I first attributed the remaining 1.5–1.9 s to the engine's own import cost. **That was wrong.** It is the loader's nested data: URLs
+(found in review; §4.3).
+
+### 4.3 The loader: blob: URLs first, data: URLs as the fallback (2026-11-27)
+
+**Cause.** A data: URL cannot name another module briefly. So `engine_loader.js` embedded each dependency's whole data: URL inside its
+importer, and base64-encoded it again at every level:
+- `engine.js`'s URL alone was 2,158,804 chars;
+- all module URLs together were ≈ 3.75 M chars, for 874 K of source.
+
+Deno spent the cold start parsing and decoding that.
+
+**Fix** (`supabase/functions/verify-result/engine_loader.js`; `room/_engine_loader.js` is its byte copy, written by `build-edge`):
+- Each module gets `URL.createObjectURL(new Blob([src], {type: 'text/javascript'}))`. Modules are built leaves first, and import
+  specifiers are rewritten to the dependencies' blob: URLs.
+- The executed text is the pinned source, with only the in-bundle specifiers replaced. The pin is unchanged, because the loader is not
+  part of the hashed text.
+- A world pack reuses the core's path → URL map, so it gets the same module instances and no second `worlds/index.js`.
+- **Fallback:** if blob: URLs are missing, or creating or importing one throws, the old data: path is used. Node cannot import blob:
+  URLs, so Node always takes it. It is not yet known whether the hosted Edge Runtime can import blob: URLs; this way it works either way.
+- A pack on a blob: core never silently mixes in data: copies of the core: that case fails (503), and it is retried a minute later.
+
+**CPU of `loadEngine(core)` alone (fresh process each time, the pinned `engine.bundle.json`):**
+
+| runtime | before (data: URLs) | after |
+|---|---|---|
+| Deno 2.9.8 | 1579 / 1466 / 1528 / 1542 / 1720 ms | **169 / 168 / 151 / 165 / 149 ms** (blob:) |
+| Node 22.23 | 349 / 347 / 349 / 312 / 350 ms | 377 / 348 / 348 / 335 / 396 ms (data: fallback by design; +≈ 15 ms for the failed blob: attempt) |
+
+**On the local stack** (Deno + edge_shim, load average ≈ 13):
+
+| measurement | before | after |
+|---|---|---|
+| `room`, first engine-loading POST of `online_smoke` after a restart | 1606–2244 ms (4 runs) | **204 / 202 / 211 / 206 ms** |
+| the same in the `run_live` run | 1950 ms | **177 ms** |
+| a fresh isolate's first `start` (engine + DB connect + 2 games), 6 runs | median 1569 ms | **258–303 ms, median 266 ms** |
+| the `room_engine_live` pinned isolate | 1683 ms | **295 ms** |
+| `verify-result`, heaviest POST of `verify_staging.mjs` (cold load + replay) | — | 328 ms |
+
+**Tests after the fix:**
+
+| suite | result |
+|---|---|
+| new `tests/engine_loader.test.mjs` under Node | **10 / 10** (data: path) |
+| new `tests/engine_loader.test.mjs` under Deno | **13 / 13**. Covers: pin unchanged; every module's text read back through `fetch(blob:)` = pinned source modulo specifiers; packs w22 + w5 register on the core's E and add exactly their own modules; `createObjectURL` missing / throwing / unimportable → data:, same games; blob: and data: engines play byte-identical games in w1–w4; a pack on a blob: core fails cleanly when blob: stops working, then loads |
+| `room_core` | **22 / 22** |
+| `room_net` | **70 / 70** |
+| `room_engine_site` | **28 / 28** |
+| `verify` | **10 / 10** |
+| `sql_drafts` | **14 / 14** |
+| `build-edge --check` | ✓ |
+| staging `run_live.sh` (4 production migrations) | contract-rooms 43 (+1 DIFF-ASSUMED, 1 skip), smoke 27, online-local 22, admin-chat 75, engine-site 14 |
+| `rooms_e2e --local` | **55 / 55** |
+| `verify_staging.mjs` (the real verify-result with the new loader) | **94 / 94** |
+
+**So:** the cold start is now about a tenth of Supabase's 2 s limit, on the blob: path. If the hosted runtime cannot import blob: URLs,
+it falls back to data: URLs and the old 1.5–2.2 s. That would show as `engineLoaded` with high CPU on the first call (watch §6.9).
+
+**Also in this change:**
+- `engine_site.js` caps the download: Content-Length is checked first, then the stream is cut at 3 × `MAX_CORE` bytes in all.
+- `build-edge --check` now also compares the three copies of the size caps (`build-edge`, `verify_core.js`, `room/engine_site.js`).
 
 ## 5. Gaps (status)
 
@@ -367,16 +424,34 @@ select md5(pg_get_functiondef('game.board(uuid,text,uuid,text)'::regprocedure)) 
 
 ### 6.4 Site + verify-result from `C` (flag `rooms` still OFF)
 
-- Deploy the site from `C` (`docs/VERIFY_INTEGRATION.md` §4). If `C`'s pin differs from the live verify-result's `engine` (its GET
-  health), redeploy `verify-result` from `C` in the same window.
-- Check that the live site serves the pinned engine. This is read-only (GETs of public files):
+- Deploy the site from `C` (`docs/VERIFY_INTEGRATION.md` §4).
+- **Redeploy `verify-result` from `C` in the same window**, even if the pin did not change: its `engine_loader.js` changed (§4.3, blob:
+  URLs with a data: fallback). Use MCP `deploy_edge_function` with `project_id: "xvqaxphyfqdzkddmoosu"`, `name: "verify-result"`,
+  `entrypoint_path: "index.ts"`, **`verify_jwt: false`**, and these files from `C`:
+
+| name | bytes (this commit) |
+|---|---|
+| `index.ts` | 12,997 |
+| `verify_core.js` | 12,707 |
+| `engine_pin.js` | 11,148 |
+| `engine_loader.js` | 6,316 |
+| **total** | **43,168** |
+
+  `engine.bundle.json`, `engine/` and `packs/` are not imported, so they are not deployed.
+- **From a checkout of `C`** (the check reads `C`'s `engine_pin.js`), confirm that the live site serves the pinned engine. This is
+  read-only (GETs of public files):
   `node tools/build-edge.mjs --check-site https://orikenenb-lgtm.github.io/rat-race-game/js/` → `✓ core … ✓ all N world packs served`.
   GitHub Pages may need a few minutes. Until this passes, `room` answers 503 `engine_unavailable`, which is harmless while the flag is OFF.
-- **Rollback:** redeploy the previous site commit (and the previous `verify-result`). The migrations can stay; they are additive.
+- **Post-check:** `curl -s https://xvqaxphyfqdzkddmoosu.supabase.co/functions/v1/verify-result -H "apikey: <publishable>"` → its
+  `"engine"` equals `C`'s `ENGINE_SHA256` (`node -e "import('./supabase/functions/verify-result/engine_pin.js').then(m=>console.log(m.ENGINE_SHA256))"`).
+- **Rollback:** redeploy the previous site commit, and the previous `verify-result` (its 4 files from that commit). The migrations can
+  stay; they are additive. **Note:** once `room` is deployed (6.5), rolling the site back to an older engine makes `room` answer 503
+  `engine_unavailable` for every new isolate, because the site no longer serves `C`'s pin. Warm isolates keep `C`'s engine until they
+  recycle. So roll `room` back together with the site (R3b), or stop it (R3).
 
 ### 6.5 Deploy the `room` function (MCP `deploy_edge_function`; replaces the old `supabase functions deploy` CLI step)
 
-Parameters: `name: "room"`, `entrypoint_path: "index.ts"`, **`verify_jwt: false`** (the MCP default is `true`; players have no
+Parameters: `project_id: "xvqaxphyfqdzkddmoosu"`, `name: "room"`, `entrypoint_path: "index.ts"`, **`verify_jwt: false`** (the MCP default is `true`; players have no
 Supabase session, the function authenticates them itself with `game.auth`). No env to set: `SUPABASE_DB_URL` is injected, and
 `RR_ENGINE_BASE_URL` defaults to the GitHub Pages `js/`. Files: the content of each file of `supabase/functions/room/` **from `C`**,
 inline, under exactly these names:
@@ -386,10 +461,10 @@ inline, under exactly these names:
 | `index.ts` | 9,894 | HTTP, auth, transaction |
 | `room_core.js` | 49,543 | room logic |
 | `room_store.js` | 9,048 | Postgres read/write |
-| `engine_site.js` | 5,794 | fetch from the site → pin check → load; 503 + retry once a minute |
+| `engine_site.js` | 7,315 | fetch from the site → pin check → load; 503 + retry once a minute |
 | `_engine_pin.js` | 11,148 | byte copy of `verify-result/engine_pin.js` (generated, `--check`ed) |
-| `_engine_loader.js` | 2,911 | byte copy of `verify-result/engine_loader.js` |
-| **total** | **88,338** (≈ 86 KB) | no `../` paths, no JSON bundle |
+| `_engine_loader.js` | 6,316 | byte copy of `verify-result/engine_loader.js` (blob: URLs, data: fallback) |
+| **total** | **93,264** (≈ 91 KB) | no `../` paths, no JSON bundle |
 
 The list is checked by `tests/room_engine_site.test.mjs`: the transitive imports of `index.ts` are exactly these 6 files, and the total
 is under 150 KB. `chat_rules.js` is **not** deployed: it is not imported, because chat is SQL-only. The 974 KB `engine.bundle.json` is
@@ -413,8 +488,8 @@ curl -s -X OPTIONS $U -H 'Origin: https://orikenenb-lgtm.github.io' -H 'Access-C
 RR_SMOKE_URL=https://xvqaxphyfqdzkddmoosu.supabase.co RR_SMOKE_ANON=$K RR_SMOKE_CONFIRM=production node tests/online_smoke.mjs --live
 #  → start = 200 proves the engine loaded from the site and matched the pin (a 503 engine_unavailable = the site is not at C: 6.4)
 ```
-Then check the function log: the line of the first authenticated POST must have no CPU-limit / WORKER_LIMIT error (§4.2 measures
-1.5–2.2 s locally).
+Then check the function log: the line of the first authenticated POST must have no CPU-limit / WORKER_LIMIT error. Locally it is ≈ 0.2 s
+on the blob: path, and 1.5–2.2 s if the runtime falls back to data: URLs (§4.3).
 
 ### 6.7 Canary
 
@@ -447,8 +522,8 @@ select count(*) from game.rooms where status = 'playing' and last_activity < now
 |---|---|---|
 | R1 UI | revert the flag commit (`rooms: false`) → deploy the site | entry points disappear (`?ff=rooms` still shows them) |
 | R2 stop new rooms (instant) | `revoke execute on function public.rr_room_create(uuid,text,jsonb,uuid), public.rr_room_join(uuid,text,text) from anon, authenticated;` | running rooms finish; undo with `grant` |
-| R3 stop play | MCP-deploy `room` again with one file `index.ts` = `Deno.serve((r) => new Response(r.method === 'OPTIONS' ? null : '{"ok":false,"error":"engine_unavailable"}', { status: r.method === 'OPTIONS' ? 204 : 503, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-region', 'Content-Type': 'application/json' } }));` (`verify_jwt: false`), or delete the function in the dashboard | rooms freeze (the client shows "השרת מתעדכן"); RPCs still answer (leave / cancel work) |
-| R3b roll the function back | MCP-redeploy the 6 files from the previous release commit (+ its site + verify-result) | rooms started on the new pin get 409 for 2 min, then close (S1). Roll back inside 2 minutes to keep them |
+| R3 stop play | MCP-deploy `room` again with one file `index.ts` = `Deno.serve((r) => new Response(r.method === 'OPTIONS' ? null : '{"ok":false,"error":"engine_unavailable"}', { status: r.method === 'OPTIONS' ? 204 : 503, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-region', 'Content-Type': 'application/json' } }));` (`project_id: "xvqaxphyfqdzkddmoosu"`, `verify_jwt: false`), or delete the function in the dashboard | rooms freeze (the client shows "השרת מתעדכן"); RPCs still answer (leave / cancel work) |
+| R3b roll the function back | MCP-redeploy the 6 files from the previous release commit (`project_id: "xvqaxphyfqdzkddmoosu"`, `verify_jwt: false`), together with that commit's site + verify-result | rooms started on the new pin get 409 for 2 min, then close (S1). Roll back inside 2 minutes to keep them |
 | R4 remove rooms | export if needed, then R5 first (if 6.3 ran), then the ROLLBACK block of `20261124_rooms.sql` | all room data dropped; catalog = baseline |
 | R5a stop chat only (instant) | `revoke execute on function public.rr_room_chat_send(uuid,text,uuid,text) from anon, authenticated;` | sending is refused; reading / reports / admin tools keep working; undo with `grant` |
 | R5b lift every ban (instant) | `delete from game.bans;` (do it only on purpose) | everybody is back on boards / rooms / chat |
