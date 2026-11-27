@@ -1,4 +1,4 @@
-// World 25 — מגדל העולם, the finale ("המניה שלך היא גם הבטוחה שלך"). Goal (all, hold 3): your stake ≥ ₪10B AND control ≥ 50.1 % AND no
+// World 25 — מגדל העולם, the finale ("המניה שלך היא גם הבטוחה שלך"). Goal (all, hold 3): your stake at a NORMAL market's price ≥ ₪10B AND control ≥ 50.1 % AND no
 // division default in the last 24 paydays AND HQ liquidity ≥ 12 months of the group's debt service. CATALOG-25 §1.4 w25 / §2.2: the rule
 // adapter `apex` (js/worlds/adapters/apex.js: seven light divisions from the earlier worlds, the group's own share price, your stake and
 // control, a pact partner or two heirs, your shares pledged for personal loans with margin calls that sell them, group debt with guarantees
@@ -16,7 +16,7 @@ const HOME = (n, cost, down, cf, d) => ({ k: 'building', n, d, cost, down, value
 export default {
   id: 'w25', order: 25, name: 'מגדל העולם', mechanic: 'apex', modules: ['apex'], minRules: 7, mech: [apex],
   tagline: 'קבוצה גלובלית רשומה בבורסה: בנק, ביטוח, מפעלים ופרויקטים. המניה שלך היא גם הבטוחה שלך — וגם המראה של כל טעות.',
-  goalLabel: 'אחזקה של ₪10 מיליארד, שליטה של 50.1%, שנתיים בלי חטיבה שקורסת, ומזומן במטה לשנה של חוב',
+  goalLabel: 'אחזקה של ₪10 מיליארד במחיר של שוק רגיל, שליטה של 50.1%, שנתיים בלי חטיבה שקורסת, ומזומן במטה לשנה של חוב',
   lesson: 'כשהמניה שלך היא הבטוחה שלך, כל ירידה במחיר מוכרת לך עוד מניות ומורידה את המחיר עוד. מממנים צמיחה בזהירות: מניות חדשות מדללות שליטה, חוב קבוצתי מעביר סיכון, ומשכון מניות מכה בך עצמך.',
   story: 'הגעת לפסגה: קבוצה רשומה בבורסה עם מלונות, מפעל, רשת חנויות, שדות רוח, בנק, חברת ביטוח ואפליקציה — כל אחת מעולם שכבר עברת. מחיר המניה תלוי ברווח של כולן, בחוב ובאמון של השוק. אתה יכול להשקיע בחטיבות, לגייס חוב, להנפיק מניות או לקחת הלוואה אישית כנגד המניות שלך. כל דרך עולה משהו אחר: שליטה, סיכון של כל הקבוצה, או קריאת ביטחונות שמוכרת לך מניות בדיוק כשהמחיר נמוך.',
   theme: { // legacy render fields only; the real look is WORLD_STYLE.w25 (render lane)
@@ -28,7 +28,7 @@ export default {
   loan: { unit: 1000000, autoUnit: 1000000, pct: 1.1, cap: 6, bankrupt: 80 },
   creditPct: 3,
   sideReportFee: 400,
-  goal: { type: 'all', hold: 3, of: [{ type: 'modValue', key: 'stakeValue', target: 10000000000, label: 'שווי האחזקה שלך' }, { type: 'modValue', key: 'control', target: 0.501, label: 'שליטה' },
+  goal: { type: 'all', hold: 3, of: [{ type: 'modValue', key: 'stakeFair', target: 10000000000, label: 'שווי האחזקה שלך (בשוק רגיל)' }, { type: 'modValue', key: 'control', target: 0.501, label: 'שליטה' },
     { type: 'noDefault', months: 24, key: 'default', label: 'חודשים בלי חטיבה שקורסת' }, { type: 'liquidity', months: 12, label: 'מזומן במטה: חודשים של החזר חוב' }] },
   maxMonths: 84,
   stars: { t2: 72, t3: 62 },

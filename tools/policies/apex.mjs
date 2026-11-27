@@ -5,8 +5,9 @@
 //   smart / guideTapper   the panel's suggested plan: capex where it adds the most value while HQ keeps 14+ months of cover; group debt
 //                         while leverage < 2.8; guarantee the weak divisions, fence the strong; dividends to buy your own shares; a small
 //                         pledge only to defend control; sell the weakest division when HQ liquidity runs short; acquisitions in cash.
-//   naive                 cheap money first: pledges its shares to the limit and buys more shares with it; acquisitions in new shares;
-//                         a placement every 6 months (growth at any cost).
+//   naive                 cheap money first, like every other world's naive it never runs the panel's plan (no capex, no fences, no
+//                         bonds): pledges its shares to the limit and buys more shares with it; acquisitions in new shares; a placement
+//                         every 6 months (the leveraged buyer without capex).
 //   pledgeMax             the plan + the pledge to the limit, buying shares (W25-pledge) · issueAlways: the plan + a placement every 6
 //                         months and every acquisition in shares (W25-control) · guaranteeAll / ringFenceAll: the plan with every
 //                         division guaranteed / fenced (ablations).
@@ -17,7 +18,7 @@ export function make({ E, POLICIES }) {
   const placed = new WeakMap(); // the policy's own memo (never game state)
   function manage(st, v) {
     if (st.over || v.idle) return;
-    for (let g = 0; g < 10 && !st.over; g++) { const a = acts(st).find((x) => x.enabled && x.suggested && !((v.gtd || v.fence) && x.id === 'fence') && !(v.pledgeMax && x.id === 'unpledge')); if (!a || Z(st, a.id, a.param).ok === false) break; }
+    if (!v.noPlan) for (let g = 0; g < 10 && !st.over; g++) { const a = acts(st).find((x) => x.enabled && x.suggested && !((v.gtd || v.fence) && x.id === 'fence') && !(v.pledgeMax && x.id === 'unpledge')); if (!a || Z(st, a.id, a.param).ok === false) break; }
     if (v.gtd || v.fence) for (const a of acts(st).filter((x) => x.id === 'fence' && x.enabled && x.gtd === !!v.fence)) Z(st, 'fence', a.param);
     if (v.pledgeMax) { let k = 0; while (!st.over && k++ < 20 && Z(st, 'pledge', null).ok !== false); k = 0; while (!st.over && k++ < 20 && Z(st, 'buy', null).ok !== false); }
     if (v.issue && st.month % 6 === 0 && placed.get(st) !== st.month) { placed.set(st, st.month); Z(st, 'place', null); }
@@ -43,7 +44,7 @@ export function make({ E, POLICIES }) {
     smart: smartLike(), adaptive: smartLike(),
     pledgeMax: smartLike({ pledgeMax: true }), issueAlways: smartLike({ issue: true }), guaranteeAll: smartLike({ gtd: true }), ringFenceAll: smartLike({ fence: true }),
     maxDebt: smartLike({ maxDebt: true }), 'f:frugal': smartLike(), 'f:none': smartLike(),
-    naive: { ...smartLike({ naive: true, pledgeMax: true }), mentor: 'hint', quiz: 'tapper', story: undefined },
+    naive: { ...smartLike({ naive: true, pledgeMax: true, noPlan: true }), mentor: 'hint', quiz: 'tapper', story: undefined },
     guideTapper: {
       mentor: 'guide', story: 'tapper',
       decide(st, ev, ctx) {

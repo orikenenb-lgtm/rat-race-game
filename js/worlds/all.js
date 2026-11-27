@@ -22,6 +22,7 @@ import w21 from './w21.js';
 import w22 from './w22.js';
 import w23 from './w23.js';
 import w24 from './w24.js';
+import w25 from './w25.js';
 
-export const LAZY = [w5, w6, w7, w8, w9, w10, w11, w12, w13, w14, w15, w16, w17, w18, w19, w20, w21, w22, w23, w24];
+export const LAZY = [w5, w6, w7, w8, w9, w10, w11, w12, w13, w14, w15, w16, w17, w18, w19, w20, w21, w22, w23, w24, w25];
 for (const w of LAZY) registerWorld(w);
