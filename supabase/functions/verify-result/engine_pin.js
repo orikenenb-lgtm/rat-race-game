@@ -112,8 +112,8 @@ export const WORLD_PACKS = {
     "worlds/data/companies.js": "8cd3f254fba40e54027935a041d588f2838a4df5140b9242fd1ec48ca33b6d50",
     "worlds/w20.js": "49873fcd97c624787f45502ab0190e6b5ec3cc1d7207fd6f50a5f32fe31800e8",
   } },
-  "w21": { sha256: "3f774ef3212b87f374507c8084e0ce72200e69e146f5d517f8b7893aedfe0111", chars: 34280, bytes: 39421, entry: "worlds/w21.js", files: {
-    "worlds/adapters/lbo.js": "91dc12191488dd1e6a9452e860560ddb5efcbad828267e11c4a508d0df395c5e",
+  "w21": { sha256: "0fa693f0fcd14259fe30bb28fba0b309157b2ab41513213ab138623a3a55f1c1", chars: 35022, bytes: 40178, entry: "worlds/w21.js", files: {
+    "worlds/adapters/lbo.js": "512a2cf2b49705719384994d5b25551a9273b86f9c86bdd3d2b7bd6b8e495568",
     "worlds/w21.js": "533bc61cebd3815bc3ce178c66eaea95f5b28db88b707bda8c386a913deeaf82",
   } },
   "w22": { sha256: "0ee08736f03e9cb860a0f62a2d257eb572d72616ca18092bca5fe0fefdc3f25e", chars: 35987, bytes: 40727, entry: "worlds/w22.js", files: {

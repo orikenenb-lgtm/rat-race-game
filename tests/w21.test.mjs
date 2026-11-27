@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as E from '../js/engine.js';
 import { prng } from './lib/random-player.mjs';
-import { DRAWS, SLOTS, LB, REG, BIDS, dpi, paidIn, saleValue, lev, nav } from '../js/worlds/adapters/lbo.js';
+import { DRAWS, SLOTS, LB, REG, BIDS, BV, premOf, dpi, paidIn, saleValue, lev, nav } from '../js/worlds/adapters/lbo.js';
 
 let passed = 0, failed = 0;
 async function test(name, fn) { const t0 = Date.now(); try { await fn(); passed++; console.log(`✔ ${name} (${Date.now() - t0}ms)`); } catch (e) { failed++; console.log(`✘ ${name}\n   ${String(e && e.stack || e).split('\n').slice(0, 6).join('\n   ')}`); } }
@@ -95,7 +95,10 @@ await test('the fix and the sweep: EBITDA grows with the sealed potential as the
   untilPay(a, 20); untilPay(b, 20); assert.equal(ca.f, 1); assert.ok(cb.f < 1); assert.ok(ca.debt < 300000000, 'swept ' + ca.debt);
   assert.ok(ca.ring.reduce((x, y) => x + y, 0) > 100000000 * 1.3, 'grew ' + ca.ring.reduce((x, y) => x + y, 0));
   const s = E.createGame({ worldId: 'w21', charId: 'operatingPartner', seed: 31 }); assert.ok(E.worldAction(s, 'lev', '5').ok); assert.equal(E.worldAction(s, 'lev', '5').ok, false); assert.equal(E.worldAction(s, 'lev', '6').ok, false);
-  toW(s); s.pending.item.rv = [0.5]; const e = E.currentEvent(s); if (e.options.find((o) => o.id === 'bidlow' && o.enabled)) { E.choose(s, e, 'bidlow'); assert.equal(F(s).cos[0].prem, 0.04); }
+  toW(s); s.pending.item.rv = [0.5]; const e = E.currentEvent(s); if (e.options.find((o) => o.id === 'bidlow' && o.enabled)) { E.choose(s, e, 'bidlow'); assert.equal(F(s).cos[0].prem, 0.07, '5 × = 2 % × 2 + 3 % × 1 (balance stamp 2)'); }
+  // balance stamp 2: a save without it keeps the old premium (5 × = 4 %); the lever's label shows the rate
+  assert.equal(premOf(F(s), 4), 0.02); assert.equal(premOf({ ...F(s), bv: undefined }, 5), 0.04); assert.equal(F(E.createGame({ worldId: 'w21', seed: 2 })).bv, BV);
+  const l3 = E.worldActions(E.createGame({ worldId: 'w21', seed: 2 })).find((x) => x.id === 'lev' && x.param === '5'); assert.equal(l3.rate, 0.14); assert.ok(/14%/.test(l3.label), l3.label);
 });
 
 await test('exits: a sale = trailing EBITDA × the regime multiple (+2 fixed) − debt, none in a crash; IPO only in bull / normal; secondary at −15 %; half; the dividend recap once a year; all cash goes to DPI', () => {

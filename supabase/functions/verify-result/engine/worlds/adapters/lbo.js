@@ -16,6 +16,13 @@ export const DRAWS = Object.freeze({ init: 2, month: SLOTS + 2, landing: Object.
 export const REG = Object.freeze({ bull: Object.freeze({ label: 'שוק שורי', mult: 10.5, e: 1.02, buy: 9 }), normal: Object.freeze({ label: 'שוק רגיל', mult: 9, e: 1, buy: 8 }),
   bear: Object.freeze({ label: 'שוק דובי', mult: 7, e: 0.94, buy: 6.5 }), crash: Object.freeze({ label: 'קריסה', mult: 5.5, e: 0.86, buy: 5.5 }) });
 export const BIDS = Object.freeze({ low: 0.85, mid: 1, high: 1.15 });
+/** The balance stamp of a game (st.world.lbo.bv, written at init): 2 = the balance round of 2026-11-27 — debt beyond 4 × EBITDA costs
+ *  3 % a year more per turn on top of the 2 % per turn beyond 3 × (5 × = 14 %, was 11 %): lenders price the thin cushion under the
+ *  covenant. A save without the stamp keeps the rules it started with. */
+export const BV = 2;
+export const LEV2 = 0.03;
+/** The yearly premium over the base rate for debt of lv × EBITDA (S = the fund's state, for its stamp). */
+export const premOf = (S, lv) => Math.round((LB.levPrem * Math.max(0, lv - 3) + ((S.bv || 1) >= 2 ? LEV2 * Math.max(0, lv - 4) : 0)) * 1000) / 1000;
 export const SECT = Object.freeze(['מפעל', 'רשת חנויות', 'קבוצת מלונות', 'חברת תוכנה']);
 /** TUNE: fees, carry, the fix (months, cash conversion), debt (rate, covenant, freeze cap), exits (forced discount, secondary, IPO), the plan. */
 export const LB = Object.freeze({ mgmt: 0.015, mgmtLate: 0.01, invest: 36, share: 0.5, carry: 0.2, fixM: 18, conv: 0.6, noise: 0.06, rate: 0.07, rateBad: 0.02, levPrem: 0.02, cov: 5.5, levCap: 5, freezeCap: 2,
@@ -56,7 +63,7 @@ export const lbo = {
     const rs = []; for (let i = 0; i < DRAWS.init; i++) rs.push(ctx.draw(st)); // exactly 2 'world' draws at init, whoever plays
     const S0 = (ch && ch.start) || {}; const C = S0.fund || 3000000000;
     st.world.lbo = { C, dry: C, dist: 0, carryPaid: 0, fees: 0, cos: [], nextId: 1, regime: rs[0] < 0.15 ? 'bear' : rs[0] > 0.85 ? 'bull' : 'normal', lev: 4, end: S0.end || 72, ext: false, noExt: !!S0.noExt,
-      fix: S0.fix || 1, up: S0.up || 1, edge: S0.edge || 1, freeze: -1, covUp: -1, hot: -1, strat: null, exits: 0, forced: 0, taken: 0, breaches: 0, recaps: 0, cures: 0, bought: 0, lostBids: 0, exitLog: [], evR: round3(rs[1]), last: null };
+      fix: S0.fix || 1, up: S0.up || 1, edge: S0.edge || 1, freeze: -1, covUp: -1, hot: -1, strat: null, bv: BV, exits: 0, forced: 0, taken: 0, breaches: 0, recaps: 0, cures: 0, bought: 0, lostBids: 0, exitLog: [], evR: round3(rs[1]), last: null };
   },
   defaults(st) { const S = L(st); if (!S) return; if (!Array.isArray(S.cos)) S.cos = []; if (!Array.isArray(S.exitLog)) S.exitLog = []; },
 
@@ -130,7 +137,7 @@ lbo.tiles.W = {
     const k = o.id.slice(3); if (!BIDS[k] || S.cos.length >= SLOTS || st.month >= S.end - 12) return true; const lv = freeze(st) ? Math.min(LB.freezeCap, S.lev) : S.lev;
     const price = r1000(it.E * base * BIDS[k]); const debt = r1000(it.E * lv); const eq = Math.max(0, price - debt); if (eq > S.dry) return true;
     const top = Math.max(...it.rv) * base; if (BIDS[k] * base * S.edge <= top) { S.lostBids++; out.mentor = ctx.mentorLine(st, 'offerLost', {}) || `קרן מתחרה הציעה יותר (פי ${round3(top)}). לפעמים להפסיד מכרז זה לחסוך כסף.`; ctx.logDecision(st, 'חברה למכירה', 'הפסיד במכרז', price); return true; }
-    S.dry -= eq; S.bought++; const c = { id: S.nextId++, n: `${SECT[it.kind]} ${S.nextId - 1}`, kind: it.kind, E: it.E, u: it.u, f: 0, eq, cost: price, debt, ring: [], held: 0, breach: false, recapAt: -99, half: false, prem: round3(LB.levPrem * Math.max(0, lv - 3)) };
+    S.dry -= eq; S.bought++; const c = { id: S.nextId++, n: `${SECT[it.kind]} ${S.nextId - 1}`, kind: it.kind, E: it.E, u: it.u, f: 0, eq, cost: price, debt, ring: [], held: 0, breach: false, recapAt: -99, half: false, prem: premOf(S, lv) };
     for (let i = 0; i < 12; i++) c.ring.push(Math.round(it.E / 12)); S.cos.push(c); ctx.lesson(st, out, 'winners_curse');
     out.mentor = ctx.mentorLine(st, 'offerBuy', {}) || `זכית במכרז: ${ctx.fmtM(price)} (חוב ${ctx.fmtM(debt)}). עכשיו מתקנים — ובודקים כמה באמת קנית.`; ctx.logDecision(st, 'חברה למכירה', 'זכה במכרז', price); revalue(st); return true;
   },
@@ -146,7 +153,7 @@ lbo.act = {
   partial(st, p, out, ctx) { const c = findC(st, p); if (!c || c.half) return fail(out, 'bad_param'); if (L(st).regime === 'crash') return fail(out, 'אין קונים בקריסה'); const v = r1000(saleValue(st, c) / 2);
     c.half = true; c.E = Math.round(c.E / 2); c.ring = c.ring.map((x) => Math.round(x / 2)); c.debt = Math.round(c.debt / 2); c.eq = Math.round(c.eq / 2); distribute(st, v, out, ctx, `מכירה של חצי מ${c.n}`); revalue(st); return true; },
   recap(st, p, out, ctx) { const c = findC(st, p); const S = L(st); if (!c) return fail(out, 'bad_param'); if (freeze(st)) return fail(out, 'שוק האשראי סגור'); if (st.month - c.recapAt < 12) return fail(out, 'פעם בשנה');
-    const add = r1000(ttm(c) * LB.recap - c.debt); if (add <= 0) return fail(out, 'אין מקום לחוב'); c.debt += add; c.recapAt = st.month; c.prem = Math.max(c.prem || 0, round3(LB.levPrem * (LB.recap - 3))); S.recaps++; distribute(st, add, out, ctx, `דיבידנד ממימון מחדש של ${c.n}`); revalue(st); return true; },
+    const add = r1000(ttm(c) * LB.recap - c.debt); if (add <= 0) return fail(out, 'אין מקום לחוב'); c.debt += add; c.recapAt = st.month; c.prem = Math.max(c.prem || 0, premOf(S, LB.recap)); S.recaps++; distribute(st, add, out, ctx, `דיבידנד ממימון מחדש של ${c.n}`); revalue(st); return true; },
   cure(st, p, out, ctx) { const c = findC(st, p); const S = L(st); if (!c || !c.breach) return fail(out, 'bad_param'); const need = r1000(Math.max(0, c.debt - (covOf(st, c) - 1) * ttm(c))); if (need > S.dry) return fail(out, 'אין מספיק הון בקרן');
     S.dry -= need; c.debt -= need; c.eq += need; c.breach = false; S.cures++; out.toast = `הזרמת ${ctx.fmtM(need)} הון. החוב חזר לתנאי.`; return true; },
   lev(st, p, out) { const S = L(st); const x = +p; if (![3, 4, 5].includes(x)) return fail(out, 'bad_param'); if (S.lev === x) return fail(out, 'כבר כך'); S.lev = x; out.toast = `מעכשיו: חוב של פי ${x} מהרווח בכל רכישה.`; return true; },
@@ -162,7 +169,7 @@ function actionList(st, ctx) {
     if (!c.half) out.push({ id: 'partial', param: String(c.id), label: `${c.n}: למכור חצי (${ctx.fmtM(r1000(sv / 2))})`, enabled: reg !== 'crash', suggested: false, ...info });
     out.push({ id: 'recap', param: String(c.id), label: `${c.n}: דיבידנד במימון מחדש (חוב עד פי ${LB.recap})`, enabled: !freeze(st) && st.month - c.recapAt >= 12 && ttm(c) * LB.recap > c.debt, suggested: false, ...info });
     if (c.breach) out.push({ id: 'cure', param: String(c.id), label: `${c.n}: להזרים הון ולתקן את החוב`, enabled: S.dry >= Math.max(0, c.debt - (covOf(st, c) - 1) * ttm(c)), suggested: true, ...info }); }
-  for (const x of [3, 4, 5]) if (x !== S.lev) out.push({ id: 'lev', param: String(x), label: `חוב של פי ${x} מהרווח ברכישות הבאות`, enabled: true, suggested: false });
+  for (const x of [3, 4, 5]) if (x !== S.lev) out.push({ id: 'lev', param: String(x), label: `חוב של פי ${x} מהרווח ברכישות הבאות (ריבית ${Math.round((LB.rate + premOf(S, x)) * 1000) / 10}% בשנה)`, enabled: true, suggested: false, rate: Math.round((LB.rate + premOf(S, x)) * 1000) / 1000 });
   if (!S.ext && !S.noExt) out.push({ id: 'extend', param: null, label: 'לבקש מהמשקיעים עוד שנה (בחצי דמי ניהול)', enabled: S.end - st.month <= 6, suggested: S.end - st.month <= 6 && S.cos.length > 0 && (reg === 'bear' || reg === 'crash') });
   return out;
 }
