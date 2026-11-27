@@ -1362,3 +1362,18 @@ body:has(#evm:not([hidden])) #boardTools{display:none}
 .cr-g .wp-gl,.tr-g .wp-gl,.ins-g .wp-gl,.bl-g .wp-gl,.fd-g .wp-gl{flex-wrap:wrap;row-gap:2px}.cr-g .wp-gl b,.tr-g .wp-gl b,.ins-g .wp-gl b,.bl-g .wp-gl b,.fd-g .wp-gl b{margin-inline-start:auto}
 .crtbl td,.instbl td,.fdtbl td{white-space:nowrap}
 @media (max-width:420px){ .crs .wp-rm,.trs .wp-rm,.ins .wp-rm,.bls .wp-rm{font-size:12px} .crtbl th,.crtbl td,.instbl th,.instbl td,.fdtbl th,.fdtbl td{padding:4px 3px;font-size:12px} }
+/* ===== w21 "הקרן" / w22 "העיר" / w23 "בית המסחר" / w24 "האוצר" / w25 "המגדל" panels and their tile cards: the row lists, the accessible
+   tables (shared .hvtbl), the gauges' value wrap, the current lever / level as a non-button chip */
+.pes .wp-rh,.czs .wp-rh,.cys .wp-rh,.pbs .wp-rh,.aps .wp-rh{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.pes .pr-n,.cys .pr-n,.aps .pr-n{display:grid;min-width:0;flex:1 1 160px}.pes small,.czs small,.cys small,.pbs small,.aps small{color:var(--mut);font-size:12px}
+.pes .dk,.cys .dk,.aps .dk{font-size:22px}
+.pes .pr-acts,.czs .pr-acts,.cys .pr-acts,.aps .pr-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.czs .wp-segl{display:block;margin-top:6px;font-size:12px;font-weight:700;color:var(--mut)}
+.pes .chip,.czs .chip,.cys .chip,.aps .chip,.pe-g~.wp-sec .chip,.cz-g~.wp-sec .chip,.cy-g~.wp-sec .chip,.pb-g~.wp-sec .chip,.ap-g~.wp-sec .chip{min-height:44px}
+.wp-cur{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 12px;border-radius:999px;border:2px solid var(--accent-ink);color:var(--accent-ink);font-weight:700;background:var(--paper)}
+.perow[data-light="red"],.cyrow[data-light="red"]{border-inline-start:4px dashed #dc2626}.perow[data-light="amber"],.czrow[data-light="amber"],.cyrow[data-light="amber"],.aprow[data-light="amber"],.pbrow[data-light="amber"]{border-inline-start:4px dashed #d97706}
+.perow[data-light="green"],.czrow[data-light="green"],.cyrow[data-light="green"],.aprow[data-light="green"],.pbrow[data-light="green"]{border-inline-start:4px solid #16a34a}
+.pe-g .wp-gl,.cz-g .wp-gl,.cy-g .wp-gl,.pb-g .wp-gl,.ap-g .wp-gl{flex-wrap:wrap;row-gap:2px}.pe-g .wp-gl b,.cz-g .wp-gl b,.cy-g .wp-gl b,.pb-g .wp-gl b,.ap-g .wp-gl b{margin-inline-start:auto}
+.petbl td,.cytbl td,.aptbl td{white-space:nowrap}
+@media (max-width:420px){ .pes .wp-rm,.czs .wp-rm,.cys .wp-rm,.aps .wp-rm{font-size:12px} .petbl th,.petbl td,.cztbl th,.cztbl td,.cytbl th,.cytbl td,.aptbl th,.aptbl td{padding:4px 3px;font-size:12px} }
+.wpanel .tblwrap:focus-visible{outline:2px solid currentColor;outline-offset:2px}

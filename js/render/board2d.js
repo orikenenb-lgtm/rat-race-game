@@ -7,6 +7,7 @@ import { reducedMotion } from '../motion.js'; // T5: the in-app motion setting w
 import { MOTION, labelColor, worldStyle, WORLD_STYLE, cityEmoji, normLevel, pipsText, cardName, activityOf, ACTIVITY_EMOJI, ARCHETYPE_EMOJI, kindLabelOf, fixtureCity, fixtureCount } from './vocab.js';
 import { bus } from '../bus.js';
 import { tileText, tileEmoji } from './tiles.js';
+import { K2125, card2d2125 } from './vocab2125.js';   // w21 / w22 / w23 / w25: the level card's corner, light, run and bar
 
 export const kind = '2d';
 
@@ -320,6 +321,8 @@ function paintLevel(it, L) {
       hidden(el('span', 'b2d-corner-b', c, L.activist ? '🚩' : L.listed ? (L.price >= L.peer ? '🔔' : '🔻') : '🏢'));
       c.dataset.light = L.activist ? 'stalled' : L.listed ? 'on' : 'off'; c.dataset.run = L.listed ? 'listed' : 'private';
       c.style.setProperty('--b2d-pct', `${L.listed && L.peer ? Math.round(Math.min(1.5, L.price / L.peer) / 1.5 * 100) : 0}%`);
+    } else if (K2125.has(L.kind)) {   // w21 💼 / ⚠️ / ⏳ the fund (DPI ÷ 2 as the bar) · w22 🏙️ / 🚧 / 🌄 the city (residents ÷ 60,000) · w23 🚢 / ⚠️ / 🛢️ the port (tanks used) · w25 🗼 the tower (floors ÷ 60)
+      const K = card2d2125(L); hidden(el('span', 'b2d-corner-b', c, K.corner)); c.dataset.light = K.light; c.dataset.run = K.run; c.style.setProperty('--b2d-pct', `${K.pct}%`);
     } else if (L.kind === 'fund') {   // w20: 📈 the fund, 🚧 the gate, 🏃 redemptions waiting; money managed vs its peak as the bar
       hidden(el('span', 'b2d-corner-b', c, L.gate ? '🚧' : L.pending ? '🏃' : '📈'));
       c.dataset.light = L.gate ? 'stalled' : L.pending ? 'storm' : 'on'; c.dataset.run = `${L.longs}L${L.shorts}S`;

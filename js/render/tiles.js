@@ -54,6 +54,14 @@ export const TILE_TEXT = Object.freeze({
   policyBook: { short: 'פוליסות', desc: 'תיק פוליסות למכירה: הפרמיה ידועה, יחס התביעות האמיתי מתגלה רק עם הזמן. אפשר לבדוק קודם, לקנות או לוותר.' },
   boltOn: { short: 'רכישה', desc: 'רכישה משלימה: מפעל או רשת קטנה. משלמים במזומן ובחוב — או במניות חדשות שמדללות את החלק שלך. אפשר לוותר.' },
   mandate: { short: 'משקיע', desc: 'משקיע חדש רוצה להכניס כסף לקרן בדמי ניהול מוזלים. אפשר לקבל, לקבל עם נעילה לשנה, או לוותר.' },
+  // w21 בית ההשקעות הפרטי — tile W (adapters/lbo.js tiles.W); w22 העיר החדשה — tile W (adapters/capture.js tiles.W); w23 בית המסחר העולמי —
+  // tile W (adapters/carry.js tiles.W); w24 אוצר המדינה — tile W (mech/public.js tiles.W); w25 מגדל העולם (draft) — tile W (adapters/apex.js
+  // tiles.W). Number-free until prepareWorldText() built them from the modules' constants (MODULE_TEXT below).
+  auction: { short: 'מכרז', desc: 'חברה למכירה במכרז מול קרנות אחרות: מי שמציע הכי הרבה זוכה. אפשר לבדוק קודם בתוכנית תיקון, להציע נמוך, בינוני או גבוה, או לוותר.' },
+  cityOffer: { short: 'הצעה לעיר', desc: 'הצעה לעיר: שותף פרטי שבונה מבנה ציבורי תמורת חלק מהארנונה, או חברה שקונה מגרש לקמפוס בהנחה. אפשר לקבל או לוותר.' },
+  tradeOffer: { short: 'הצעה בנמל', desc: 'הצעה בנמל: קונה שמבקש מטענים לעוד כמה חודשים, או מכרז על מחסנים. אפשר לקבל עם מכתב אשראי, באשראי לקונה, להציע — או לוותר.' },
+  stateOffer: { short: 'הצעה', desc: 'הצעה למדינה: זיכיון על הנמל תמורת תשלום עכשיו, או משקיע שבונה מפעל תמורת הנחה במס. לכל צד יש מחיר. אפשר לקבל או לוותר.' },
+  groupOffer: { short: 'רכישה', desc: 'חברה בתחום של הקבוצה למכירה: משלמים ממזומן המטה, או במניות חדשות שמקטינות את השליטה שלך. אפשר לוותר.' },
   privateDeal: { short: 'עסקה פרטית', desc: 'השקעה פרטית: נעולה לשנים, בלי מחיר יומי, ואי אפשר ללוות כנגדה. אפשר לבדוק את המנהל, להשקיע הכל או חצי, או לוותר.' },
 });
 
@@ -89,15 +97,33 @@ const BY_NAME = Object.freeze({
   'נזק בחוף': { short: 'נזק בחוף', desc: 'נזק בחוף: שיטפון בפנים הארץ שביטוח המשנה לסערות לא מכסה, טבעת הונאה בתביעות, תביעה ייצוגית או חודש בלי משכורת.' },
   'תקלה בחברה': { short: 'תקלה', desc: 'תקלה בחברה: תקלה שעוצרת חטיבה לחודש, תביעה ייצוגית של בעלי מניות או חודש בלי משכורת.' },
   'תקלה בקרן': { short: 'תקלה', desc: 'תקלה בקרן: מערכת המסחר נופלת, לקוח תובע או חודש בלי משכורת. מזומן בצד עוזר לעבור אותה בלי למשוך מהקרן.' },
+  // w22 / w23 / w24 / w25: the crisis tiles (their decks: w22 a contractor's suit, a break-in at city hall, a month without salary · w23 a
+  // shipping company's suit, a break-in, a month without salary · w24 a supplier's suit against the ministry, a broken computer, a frozen
+  // salary · w25 a supplier's suit against HQ, a break-in, a month without salary). w21's "תקלה בקרן" is w20's name with other cards: BY_NAME_W.
+  'תקלה בעירייה': { short: 'תקלה', desc: 'תקלה בעירייה: קבלן שתובע על עיכוב בתשלום, פריצה למערכות או חודש בלי משכורת. מזומן בצד עוזר לעבור אותה בלי לעצור בנייה.' },
+  'תקלה בנמל': { short: 'תקלה בנמל', desc: 'תקלה בנמל: חברת שילוח שתובעת על עיכוב, פריצה למערכות או חודש בלי משכורת. מזומן מעבר לביטחונות עוזר לעבור אותה בלי לסגור מטענים.' },
+  'תקלה במשרד': { short: 'תקלה', desc: 'תקלה במשרד: ספק שתובע את המשרד, מחשב שהתקלקל או חודש בלי משכורת. ההוצאה יוצאת מהכיס שלך — לא מתקציב המדינה.' },
+  'תקלה במטה': { short: 'תקלה', desc: 'תקלה במטה: ספק שתובע את המטה, פריצה למערכות או חודש בלי משכורת. ההוצאה יוצאת מהכיס שלך — לא מהקופה של הקבוצה.' },
   'שפל בתיירות': { short: 'שפל', desc: 'שפל בתיירות: חודשים שבהם התיירים לא מגיעים, וכל הנכסים על החוף נפגעים יחד. כרית לחורף ונכסים לכמה עונות עוזרים לעבור אותו.' },
 });
 /** Per-world name overrides where two worlds share a tile name (w12's crisis tile is also "משבר בקבוצה", with other cards than w11's). */
-const BY_NAME_W = Object.freeze({ w12: Object.freeze({ 'משבר בקבוצה': Object.freeze({ short: 'משבר', desc: 'משבר בקבוצה: מאבק ירושה שמעלה את הדיבידנד, מתקפת סייבר על המטה, תביעה ייצוגית או חודש בלי משכורת. מזומן במטה עוזר לעבור אותו בלי לגעת בחטיבות.' }) }) });
+const BY_NAME_W = Object.freeze({ w21: Object.freeze({ 'תקלה בקרן': Object.freeze({ short: 'תקלה', desc: 'תקלה בקרן: משקיע שתובע על דיווח, פריצה למערכות של בית ההשקעות או חודש בלי משכורת. ההוצאה יוצאת מהכיס שלך, לא מהקרן של המשקיעים.' }) }),
+  w12: Object.freeze({ 'משבר בקבוצה': Object.freeze({ short: 'משבר', desc: 'משבר בקבוצה: מאבק ירושה שמעלה את הדיבידנד, מתקפת סייבר על המטה, תביעה ייצוגית או חודש בלי משכורת. מזומן במטה עוזר לעבור אותו בלי לגעת בחטיבות.' }) }) });
 /* ---------- worlds wave 1: module tiles get their text from the module's own constants (no copied numbers that drift) */
 const pctW = (x) => `${Math.round(x * 100)}%`;
 const partW = (x) => (x === 0.5 ? 'חצי מהכסף' : x === 0.25 ? 'רבע מהכסף' : `${pctW(x)} מהכסף`);
 /** mechanic id → (its module namespace) → { tile type: {short, desc} } */
 const MODULE_TEXT = {
+  // w21 (adapters/lbo.js BIDS, LB.ddFee, SLOTS): a company by sealed-bid auction — the 100-day plan narrows the band, the highest bid wins
+  lbo: (M) => (M && M.BIDS && M.LB && M.SLOTS ? { auction: { short: 'מכרז', desc: `חברה במכרז מול 2–4 קרנות: מי שמציע הכי הרבה זוכה, ולרוב גם מגזים. תוכנית 100 ימים (${Math.round(M.LB.ddFee * 1000) / 10}% מהמחיר, מהקרן) מצמצמת את הטווח. הצעה ב־${pctW(M.BIDS.low)}, ${pctW(M.BIDS.mid)} או ${pctW(M.BIDS.high)} ממחיר השוק. אפשר לוותר.` } } : {}),
+  // w22 (adapters/capture.js CP.ppp / pppM / campus): a PPP partner (a share of the zone's tax for years) or an employer's campus
+  capture: (M) => (M && M.CP && M.CP.ppp && M.CP.pppM ? { cityOffer: { short: 'הצעה לעיר', desc: `הצעה לעיר: שותף פרטי שבונה ומממן מבנה ציבורי תמורת ${pctW(M.CP.ppp)} מהארנונה של האזור ל־${Math.round(M.CP.pppM / 12)} שנים, או חברה שקונה מגרש לקמפוס ב־60%–80% מהמחיר. אפשר לוותר.` } } : {}),
+  // w23 (adapters/carry.js CP.lc, RATING): an offtake (a letter of credit covers the buyer) or a storage tender
+  carry: (M) => (M && M.CP && M.CP.lc && M.RATING ? { tradeOffer: { short: 'הצעה בנמל', desc: `הצעה בנמל: קונה בדירוג A, B או C מבקש מטענים קדימה — מכתב אשראי (${Math.round(M.CP.lc * 1000) / 10}% מהחוזה) מבטיח שישלם — או מכרז על מחסנים מול בתי מסחר אחרים. אפשר לוותר.` } } : {}),
+  // w24 (mech/public.js ISLAND): a port concession or an investor's factory — each with what it gives now and what it costs later
+  public: (M) => (M && M.ISLAND && M.LEV ? { stateOffer: { short: 'הצעה', desc: `הצעה ל${M.ISLAND}: זיכיון על הנמל (תשלום עכשיו שמוריד את החוב, ודמי הנמל לא ייכנסו יותר) או משקיע שבונה מפעל (צמיחה, תמורת הנחה במס לכמה שנים). אפשר לוותר.` } } : {}),
+  // w25 (adapters/apex.js CP.placePct; draft): a company for sale — HQ cash, or new shares that dilute your control
+  apex: (M) => (M && M.CP && M.DIVS ? { groupOffer: { short: 'רכישה', desc: 'חברה בתחום של הקבוצה למכירה: משלמים ממזומן המטה, או במניות חדשות שמקטינות את השליטה שלך. האיכות האמיתית מתבררת רק אחרי הקנייה. אפשר לוותר.' } } : {}),
   // w14 (credit.js REG.min): a loan book at a discount, a big loan, a failed rival's depositors — never below the regulator's minimum
   credit: (M) => (M && M.REG && M.SEGS ? { bankOffer: { short: 'הצעה לבנק', desc: `הצעה לבנק: תיק הלוואות בהנחה, הלוואה גדולה אחת, או המפקידים של בנק שקרס. ועדת אשראי מצמצמת את הטווח של איכות הלווים. קנייה שתוריד את יחס ההון מתחת ל־${pctW(M.REG.min)} — אסורה. אפשר לוותר.` } } : {}),
   // w17 (adapters/trials.js TR.ddFee / ddBand, SLOTS): a candidate for sale — the printed odds, due diligence narrows the sealed quality
@@ -127,7 +153,7 @@ const MODULE_TEXT = {
   season: (M) => (M && M.ALLOT ? { allot: { short: 'הקצאה', desc: `מפעיל תיירות רוצה חלק מהחדרים של המלון שלך ל־${M.ALLOT.months} חודשים, ב־${pctW(M.ALLOT.disc)} הנחה, ו${partW(M.ALLOT.upfront)} מראש. אפשר לקבל, להציע ${pctW(M.ALLOT.counterDisc)} הנחה במקום, או לוותר.` } } : {}),
 };
 const MOD_TYPE = {};
-const ADAPTER_IDS = new Set(['harvest', 'trials', 'bell', 'funds']);   // MODULE_TEXT ids that are rule adapters (js/worlds/adapters/), not mech modules   // tile type → {short, desc}, filled by prepareWorldText
+const ADAPTER_IDS = new Set(['harvest', 'trials', 'bell', 'funds', 'lbo', 'capture', 'carry', 'apex']);   // MODULE_TEXT ids that are rule adapters (js/worlds/adapters/), not mech modules   // tile type → {short, desc}, filled by prepareWorldText
 /**
  * Build the module tile texts of a loaded world from its mechanic modules' exported constants. The module file is already in the
  * browser's module map (the world file imports it), so this costs no request. Idempotent; resolves to the types it filled.
@@ -149,7 +175,7 @@ const TILE_ICON = [
   [/^coin$/, '💰'], [/^trend$/, '📈'], [/^bag$/, '👜'], [/^bars$/, '📊'], [/^question$/, '❓'], [/^bank$/, '🏦'], [/^hammer$/, '🔨'],
   [/^dollar$/, '💵'], [/^ship$/, '🚢'], [/^rocket$/, '🚀'], [/^heart$/, '❤️'], [/^(life|family)$/, '🏠'], [/^(edu|school|cap|study)$/, '🎓'],
   [/^(tax|receipt)$/, '🧾'], [/^piggy$/, '🐷'], [/^(index|fund|pension|chart)$/, '📊'], [/^(shop|store|business)$/, '🏪'],
-  [/^(news|newspaper)$/, '📰'], [/^x$/, '✖️'], [/^plane$/, '✈️'], [/^doc$/, '📝'], [/^crane$/, '🏗️'], [/^bolt$/, '⚡'], [/^lock$/, '🔒'], [/^ball$/, '⚽'], [/^globe$/, '🌍'], [/^crown$/, '👑'], [/^flask$/, '🧪'], [/^umbrella$/, '☂️'], [/^bell$/, '🔔'],
+  [/^(news|newspaper)$/, '📰'], [/^x$/, '✖️'], [/^plane$/, '✈️'], [/^doc$/, '📝'], [/^crane$/, '🏗️'], [/^bolt$/, '⚡'], [/^lock$/, '🔒'], [/^ball$/, '⚽'], [/^globe$/, '🌍'], [/^crown$/, '👑'], [/^flask$/, '🧪'], [/^umbrella$/, '☂️'], [/^bell$/, '🔔'], [/^briefcase$/, '💼'], [/^columns$/, '🏛️'],
 ];
 export function tileEmoji(icon) { const s = String(icon || ''); for (const [re, e] of TILE_ICON) if (re.test(s)) return e; return '⭐'; }
 
@@ -209,19 +235,36 @@ export const MARKET_WORDS = Object.freeze({
   'mk:mood': { t: 'מצב הרוח בשוק זז' }, 'mk:lockup': { t: 'תום תקופת החסימה' }, 'mk:rotate': { t: 'כסף עובר בין ענפים' },
   // w20 (adapters/funds.js market: c.mk; 'ban' / 'fraud' in w20's words: MARKET_WORDS_W.w20)
   'mk:squeeze': { t: 'סחיטת שורט' }, 'mk:unwind': { t: 'פירוק עסקה צפופה' }, 'mk:conference': { t: 'כנס משקיעים' }, 'mk:analyst': { t: 'אנליסט בכיר עוזב' },
+  // w21 (adapters/lbo.js market: c.mk; 'freeze' in w21's words: MARKET_WORDS_W.w21)
+  'mk:strategic': { t: 'קונה אסטרטגי מתעניין' }, 'mk:quits': { t: 'מנכ"ל של חברה עוזב' }, 'mk:covreset': { t: 'הבנקים מקלים בתנאי החוב' }, 'mk:outbid': { t: 'קרן ענקית נכנסת לשוק' }, 'mk:window': { t: 'חלון יציאה נפתח' },
+  // w22 (adapters/capture.js market: c.mk; 'recession' / 'strike' in w22's words)
+  'mk:rail': { t: 'תוכנית רכבת ארצית' }, 'mk:employer': { t: 'מעסיק גדול מגיע' }, 'mk:petition': { t: 'עתירה עוצרת בנייה' }, 'mk:rateUp': { t: 'הריבית עולה' }, 'mk:rateDown': { t: 'הריבית יורדת' },
+  // w23 (adapters/carry.js market: c.mk; 'glut' / 'shock' / 'fraud' / 'squeeze' in w23's words)
+  'mk:canal': { t: 'תעלה חסומה' }, 'mk:sanctions': { t: 'קונה מוקפא בסנקציות' },
+  // w24 (mech/public.js market: c.mk; 'recession' / 'tourism' / 'rateUp' / 'rateDown' in w24's words)
+  'mk:disaster': { t: 'סערה גדולה באי' }, 'mk:exports': { t: 'מחיר הייצוא עולה' }, 'mk:tantrum': { t: 'בהלה בשוק האג"ח' }, 'mk:ageing': { t: 'האוכלוסייה מזדקנת' },
+  // w25 (adapters/apex.js market: c.mk; draft — 'storm' / 'boom' / 'antitrust' in w25's words)
+  'mk:short': { t: 'דוח של מוכר בחסר' }, 'mk:downgrade': { t: 'הורדת דירוג' }, 'mk:activist': { t: 'משקיע אקטיביסט' },
   'mk:shock': { t: 'הבורסה זזה בחדות' }, 'mk:spread': { t: 'מרווחי האשראי מתפוצצים' }, 'mk:prop': { t: 'מחירי הנדל"ן זזים' }, 'mk:flash': { t: 'קריסה בזק' }, 'mk:gate': { t: 'קרן נועלת פדיונות' },
 });
 /** Per-world market words where a kind means something else in that world (w10's 'freeze' is a liquidity freeze, not a permit freeze). */
 export const MARKET_WORDS_W = Object.freeze({ w10: Object.freeze({ 'mk:freeze': Object.freeze({ t: 'הקפאת נזילות' }) }),
   w11: Object.freeze({ 'mk:tariff': Object.freeze({ t: 'מכסים חדשים' }), 'mk:boom': Object.freeze({ t: 'פריחה במדינה אחת' }) }), w15: Object.freeze({ 'mk:viral': Object.freeze({ t: 'חודש ויראלי' }) }),
   w12: Object.freeze({ 'mk:energy': Object.freeze({ t: 'משבר אנרגיה' }), 'mk:boom': Object.freeze({ t: 'השווקים עולים' }) }),
-  w14: Object.freeze({ 'mk:rate': Object.freeze({ t: 'בנק ישראל משנה את הריבית' }) }), w20: Object.freeze({ 'mk:ban': Object.freeze({ t: 'איסור על מכירה בחסר' }), 'mk:fraud': Object.freeze({ t: 'הונאה נחשפת בחברה' }) }) });
+  w14: Object.freeze({ 'mk:rate': Object.freeze({ t: 'בנק ישראל משנה את הריבית' }) }),
+  w21: Object.freeze({ 'mk:freeze': Object.freeze({ t: 'שוק האשראי נסגר' }) }),
+  w22: Object.freeze({ 'mk:recession': Object.freeze({ t: 'מיתון: היזמים עוצרים' }), 'mk:strike': Object.freeze({ t: 'שביתה בבתי הספר' }) }),
+  w23: Object.freeze({ 'mk:glut': Object.freeze({ t: 'עודף במחסנים בעולם' }), 'mk:shock': Object.freeze({ t: 'הלם היצע' }), 'mk:fraud': Object.freeze({ t: 'קבלות מחסן מזויפות' }), 'mk:squeeze': Object.freeze({ t: 'מחסור בדולרים' }), 'mk:rateUp': Object.freeze({ t: 'הריבית בעולם עולה' }), 'mk:rateDown': Object.freeze({ t: 'הריבית בעולם יורדת' }) }),
+  w24: Object.freeze({ 'mk:recession': Object.freeze({ t: 'מיתון בעולם' }), 'mk:tourism': Object.freeze({ t: 'שנת תיירות' }), 'mk:rateUp': Object.freeze({ t: 'הריבית בעולם עולה' }), 'mk:rateDown': Object.freeze({ t: 'הריבית בעולם יורדת' }) }),
+  w25: Object.freeze({ 'mk:storm': Object.freeze({ t: 'סערה בכל השווקים' }), 'mk:boom': Object.freeze({ t: 'שוק עולה' }), 'mk:antitrust': Object.freeze({ t: 'רשות התחרות מחייבת למכור חטיבה' }) }), w20: Object.freeze({ 'mk:ban': Object.freeze({ t: 'איסור על מכירה בחסר' }), 'mk:fraud': Object.freeze({ t: 'הונאה נחשפת בחברה' }) }) });
 const marketWord = (k, world) => ((world && MARKET_WORDS_W[world.id]) || {})[k] || MARKET_WORDS[k];
 /** Per-world words where a kind means something else in that world (w7's 'warehouse' card is a leased commercial building). */
 export const DEAL_WORDS_W = Object.freeze({ w7: Object.freeze({ warehouse: 'מבנה מסחרי מושכר' }), w11: Object.freeze({ warehouse: 'מחסנים ומרכזי הפצה' }),
   w12: Object.freeze({ building: 'מרכזים לוגיסטיים ופארקי תעשייה' }), w16: Object.freeze({ solar: 'גגות ושדות סולאריים', side: 'חנות וצימרים במשק' }),
   w14: Object.freeze({ building: 'דירות, משרדים וחנויות ליד הבורסה' }), w17: Object.freeze({ building: 'בנייני מעבדות ודירות לחוקרים', side: 'חברת שירותי ניסויים' }),
-  w18: Object.freeze({ building: 'נכסים מניבים על החוף' }), w19: Object.freeze({ building: 'נכסים מניבים' }), w20: Object.freeze({ building: 'נכסים מניבים במרכז העסקים' }) });
+  w18: Object.freeze({ building: 'נכסים מניבים על החוף' }), w19: Object.freeze({ building: 'נכסים מניבים' }), w20: Object.freeze({ building: 'נכסים מניבים במרכז העסקים' }),
+  w21: Object.freeze({ building: 'דירות, משרדים וחנויות להשכרה' }), w22: Object.freeze({ building: 'נכסים מניבים בעיר' }), w23: Object.freeze({ building: 'נכסים מניבים ליד הנמל' }),
+  w24: Object.freeze({ building: 'דירות וחנויות קטנות להשכרה' }), w25: Object.freeze({ building: 'נכסים מניבים' }) });
 const dealWord = (k, world) => ((world && DEAL_WORDS_W[world.id]) || {})[k] || DEAL_WORDS[k];
 const KNOWN_TK = new Set(['GOLD', 'USD', 'MADAD', 'INDX', 'AGAH', 'IDX']);
 /** deal card → DEAL_WORDS key */

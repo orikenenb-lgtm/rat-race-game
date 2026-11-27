@@ -27,6 +27,8 @@ import { tileSheet, tileText, whereText, stepsTo, landedText, prepareWorldText }
 import { packCheckpoint, unpackCheckpoint } from './ckcodec.js';
 import { nextMilestone, moneyHubModel } from './hudgoal.js';
 import { NEWS as WV3NEWS } from './render/worldview1420.js';   // w14 / w17 / w18 / w19 / w20: the news kinds (icon, bad, keep)
+import { NEWS as WV4NEWS } from './render/worldview2125.js';   // w21 / w22 / w23 / w24 / w25: the news kinds (icon, bad, keep)
+import { levelFrom2125, audit2125 } from './render/vocab2125.js';   // w21 / w22 / w23 / w25: their city levels and the cityAudit fields
 import * as CL from './candlelog.js';   // CATALOG-25 §3.9: light candle view — candles rebuilt from st.actions (never saved)
 import { isOpenId, ensureOpenWorld } from './worlds/open-economy.js';   // ∞ הכלכלה הפתוחה: a season's world is registered before its game
 import { debtSnap, newDebt } from './hudgoal.js';   // wave 2 (A2 G-07): new-debt chip = difference of two engine snapshots   // 3D upgrade wave 1: tile names / descriptions (render-side)
@@ -520,7 +522,8 @@ export function cityAudit() {
   const ins = Object.fromEntries(cm.filter((m) => Array.isArray(m.lines) && m.solvency != null).map((m) => [m.key, { lines: m.lines.map((x) => ({ line: x.line, prem: x.prem, rel: x.rel, stop: !!x.stop })), solvency: m.solvency, xol: m.xol, qs: !!m.qs, bond: !!m.bond, stormSeason: !!m.stormSeason, cats: m.cats }]));
   const listco = Object.fromEntries(cm.filter((m) => Array.isArray(m.candle) && Array.isArray(m.divisions)).map((m) => [m.key, { listed: !!m.listed, price: m.price, peer: m.peer, candle: m.candle.slice(), divisions: m.divisions.map((d) => ({ ...d })), activist: !!m.activist }]));
   const fund = Object.fromEntries(cm.filter((m) => Array.isArray(m.book) && m.aum != null).map((m) => [m.key, { aum: m.aum, peak: m.peak, pending: m.pending, gate: !!m.gate, book: m.book.map((b) => ({ co: b.co, w: b.w })), idxProduct: !!m.idxProduct }]));
-  return { want, scene: have, pos: S.pos, turn: S.turn || 0, pawnTile, levels, occ, plant, chain, managers, proj, energy, hold, club, sponsors, subs, app, divs, farm, bank, lab, ins, listco, fund };
+  const { pe, city, port, apex } = audit2125(cm);   // w21 / w22 / w23 / w25: the fund's table, the master plan, the tanker port, the crowned tower
+  return { want, scene: have, pos: S.pos, turn: S.turn || 0, pawnTile, levels, occ, plant, chain, managers, proj, energy, hold, club, sponsors, subs, app, divs, farm, bank, lab, ins, listco, fund, pe, city, port, apex };
 }
 
 /* ============================================================ T5 CR-B1: business stages / upgrade levels in the city */
@@ -548,6 +551,7 @@ function levelOf(entry, m) {
   if (Array.isArray(entry.candle) && Array.isArray(entry.divisions)) return { kind: 'listco', listed: !!entry.listed, price: entry.price ?? 0, peer: entry.peer ?? 0, candle: entry.candle, divisions: entry.divisions, activist: !!entry.activist };
   // w20 (funds.js cityModels): the fund — money managed vs its peak, redemptions waiting, the gate, the book, the index product
   if (Array.isArray(entry.book) && entry.aum != null) return { kind: 'fund', aum: entry.aum, peak: entry.peak ?? entry.aum, pending: entry.pending ?? 0, gate: !!entry.gate, book: entry.book, idx: !!entry.idxProduct };
+  { const L2 = levelFrom2125(entry); if (L2) return L2; }   // w21 lbo / w22 capture / w23 carry / w25 apex cityModels (vocab2125.js)
   // w16 (harvest.js cityModels): the farm — its fields (crop, phase, hedged share, irrigated), the silo, the supply regime
   if (Array.isArray(entry.fields)) return { kind: 'farm', fields: entry.fields, silo: entry.silo ?? 0, regime: entry.regime || 'normal' };
   // w5 (season.js cityModels): occupancy decile / closed on the asset's own city piece; a closed wing from the panel rows
@@ -585,7 +589,7 @@ function syncLevels(animate) {
     if (scene.kind !== 'none' && typeof scene.hasKey === 'function' && !scene.hasKey(e.key)) continue;   // w7: a module piece (a manager's office) joins the city at the next reconcile — its level waits for it
     const L = levelOf(e, m); const prev = prevLevels.get(e.key); const changed = JSON.stringify(L) !== JSON.stringify(prev ?? null);
     if (!changed) continue;
-    try { scene.setLevel(e.key, L, { animate: animate && prev !== undefined && !(L && (L.kind === 'occ' || L.kind === 'plant' || L.kind === 'stock' || L.kind === 'build' || L.kind === 'energy' || L.kind === 'hold' || L.kind === 'club' || L.kind === 'sponsor' || L.kind === 'sub' || L.kind === 'app' || L.kind === 'div' || L.kind === 'farm' || L.kind === 'bank' || L.kind === 'lab' || L.kind === 'ins' || L.kind === 'listco' || L.kind === 'fund' || (L.kind === 'branch' && prev && prev.n >= L.n))) }); } catch (x) { console.warn(x); }   // w5 occupancy / w6 line state / w7 stock / w8 sites change every month: no bump (a branch bumps when it ramps up a stage)
+    try { scene.setLevel(e.key, L, { animate: animate && prev !== undefined && !(L && (L.kind === 'occ' || L.kind === 'plant' || L.kind === 'stock' || L.kind === 'build' || L.kind === 'energy' || L.kind === 'hold' || L.kind === 'club' || L.kind === 'sponsor' || L.kind === 'sub' || L.kind === 'app' || L.kind === 'div' || L.kind === 'farm' || L.kind === 'bank' || L.kind === 'lab' || L.kind === 'ins' || L.kind === 'listco' || L.kind === 'fund' || L.kind === 'pe' || L.kind === 'city' || L.kind === 'port' || L.kind === 'apex' || (L.kind === 'branch' && prev && prev.n >= L.n))) }); } catch (x) { console.warn(x); }   // w5 occupancy / w6 line state / w7 stock / w8 sites change every month: no bump (a branch bumps when it ramps up a stage)
     const name = ((m.assets || []).find((a) => a.id === e.key) || {}).name || '';
     if (animate && prev && L && L.kind === 'biz' && L.n > prev.n) { ui.feedback?.('levelUp', { key: e.key, level: L, name }); sfx('unlock'); }
     if (animate && prev && L && L.kind === 'biz' && L.n < prev.n) ui.feedback?.('levelDown', { key: e.key, level: L, name });
@@ -1451,7 +1455,7 @@ async function applyOut(out, opts = {}) {
       else { lg.push(n.text); if (/נפצע|עזב בלי תמורה|אוכל|שרים נגדך/.test(n.text)) lgBad = true; }
       continue; }
     if (n.kind === 'mn' && n.text) { const bad = /הונאה|שיבוש/.test(n.text); ui.toast('🌍 ' + n.text, { kind: bad ? 'bad' : '', keep: /הונאה/.test(n.text) }); if (bad) ui.announce?.(n.text); continue; }   // w11: a fraud is never dropped
-    if (WV3NEWS[n.kind] && n.text) { const R = WV3NEWS[n.kind];
+    if ((WV3NEWS[n.kind] || WV4NEWS[n.kind]) && n.text) { const R = WV3NEWS[n.kind] || WV4NEWS[n.kind];
       if (R.keep.test(n.text)) { const bad = R.bad.test(n.text); ui.toast(R.ic + ' ' + n.text, { kind: bad ? 'bad' : R.gold && R.gold.test(n.text) ? 'gold' : '', keep: true }); if (bad) ui.announce?.(n.text); continue; }
       if (!wn.has(n.kind)) wn.set(n.kind, { R, t: [], bad: false, gold: false }); const W = wn.get(n.kind); W.t.push(n.text); if (R.bad.test(n.text)) W.bad = true; if (R.gold && R.gold.test(n.text)) W.gold = true; continue; }
     if (n.kind === 'hd' && n.text) { const bad = /לא עמדה|קרסה|הפרה|גירעון|דירקטוריון|→|מיתון|משבר|זינוק/.test(n.text); ui.toast('👑 ' + n.text, { kind: bad ? 'bad' : /פריחה/.test(n.text) ? 'gold' : '', keep: /לא עמדה|קרסה|הפרה/.test(n.text) }); if (bad) ui.announce?.(n.text); continue; }   // w12: a group default / a lost division / a breach stay
@@ -1587,6 +1591,7 @@ function panelData() {
   const m = E.metrics(S); const wi = m.worldIndicators || {};
   const part = (m.goalParts || [])[0] || {};
   return wi.panel ? { panel: wi.panel, season: wi.season || null, plant: wi.plant || null, chain: wi.chain || null, proj: wi.proj || null, energy: wi.energy || null, market: wi.market || null, portfolio: wi.portfolio || null, league: wi.league || null, auction: wi.auction || null, multinational: wi.multinational || null, platform: wi.platform || null, holding: wi.holding || null, harvest: wi.harvest || null, credit: wi.credit || null, trials: wi.trials || null, insure: wi.insure || null, bell: wi.bell || null, funds: wi.funds || null,
+    lbo: wi.lbo || null, capture: wi.capture || null, carry: wi.carry || null, public: wi.public || null, apex: wi.apex || null,
     month: m.month || 0, target: part.key === 'passive12' ? +part.target || 0 : 0 } : null;
 }
 async function openWorldPanel() {

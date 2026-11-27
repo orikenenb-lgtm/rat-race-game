@@ -225,3 +225,23 @@ body:has(#evm:not([hidden])) .recover,body:has(#gm:not([hidden])) .recover{botto
 .b2d-card[data-kind="bank"]{--b2d-bar:#475569}.b2d-card[data-kind="lab"]{--b2d-bar:#0d9488}.b2d-card[data-kind="ins"]{--b2d-bar:#4f46e5}.b2d-card[data-kind="listco"]{--b2d-bar:#b45309}.b2d-card[data-kind="fund"]{--b2d-bar:#0891b2}
 /* w17 tile V (#0d9488 with white text is 3.7:1 — large text on the 3D tile): a dark text shadow keeps the small 2D tile name readable */
 .b2d-tile[data-type="candidate"]{text-shadow:0 1px 1px rgba(4,47,46,.95),0 0 2px rgba(4,47,46,.85)}
+/* w21 (gavel motif: a boardroom's walnut grain and a gavel block on the board; the fund card: DPI ÷ 2 as the bar, red dashed when a company
+   broke its covenant, amber dashed in the fund's last year) */
+.b2d-m-gavel .b2d-center{background-image:repeating-linear-gradient(0deg,rgba(63,42,23,.16) 0 2px,transparent 2px 14px),radial-gradient(ellipse at 50% 60%,rgba(21,128,61,.2) 0 34px,transparent 35px)}
+.b2d-card[data-kind="pe"]{border-color:#15803d}.b2d-card[data-kind="pe"][data-light="stalled"]{border-color:#dc2626;border-style:dashed}.b2d-card[data-kind="pe"][data-light="storm"]{border-color:#d97706;border-style:dashed}.b2d-card[data-kind="pe"][data-light="off"]{border-style:dotted}
+/* w22 (blocks motif: a master plan's street grid on the sage board; the city card: residents ÷ 60,000 as the bar, dotted before anyone lives there) */
+.b2d-m-blocks .b2d-center{background-image:linear-gradient(90deg,rgba(37,99,235,.16) 2px,transparent 2px),linear-gradient(0deg,rgba(37,99,235,.16) 2px,transparent 2px),radial-gradient(circle at 70% 30%,rgba(22,163,74,.2) 0 18px,transparent 19px);background-size:26px 26px,26px 26px,auto}
+.b2d-card[data-kind="city"]{border-color:#2563eb}.b2d-card[data-kind="city"][data-light="off"]{border-style:dotted}.b2d-card[data-kind="city"][data-light="build"]{border-color:#d97706;border-style:dashed}
+/* w23 (curve motif: a forward curve over the harbour concrete; the port card: tanks in use as the bar, red dashed with a hedged cargo in a tight commodity) */
+.b2d-m-curve .b2d-center{background-image:radial-gradient(ellipse 120% 60% at 50% 120%,transparent 0 62%,rgba(217,119,6,.32) 62% 64%,transparent 64%),repeating-linear-gradient(90deg,rgba(15,42,68,.12) 0 1px,transparent 1px 20px)}
+.b2d-card[data-kind="port"]{border-color:#d97706}.b2d-card[data-kind="port"][data-light="stalled"]{border-color:#dc2626;border-style:dashed}.b2d-card[data-kind="port"][data-light="off"]{border-style:dotted}
+/* w24 (coral motif: lagoon ripples and coral on the lagoon board — no flag, no emblem) */
+.b2d-m-coral .b2d-center{background-image:radial-gradient(circle at 30% 35%,rgba(251,113,133,.24) 0 10px,transparent 11px),radial-gradient(circle at 68% 66%,rgba(249,115,22,.2) 0 8px,transparent 9px),repeating-radial-gradient(circle at 50% 50%,rgba(15,118,110,.12) 0 2px,transparent 2px 16px)}
+/* w25 (spire motif: a tower's lit floors on the dark-emerald board; the tower card: the lit floors ÷ 60 as the bar) */
+.b2d-m-spire .b2d-center{background-image:linear-gradient(90deg,transparent 0 44%,rgba(212,175,55,.3) 44% 56%,transparent 56%),repeating-linear-gradient(0deg,rgba(253,230,138,.14) 0 2px,transparent 2px 10px)}
+.b2d-card[data-kind="apex"]{border-color:#d4af37}
+.b2d-card[data-kind="pe"]::after,.b2d-card[data-kind="city"]::after,.b2d-card[data-kind="port"]::after,.b2d-card[data-kind="apex"]::after{content:"";position:absolute;inset-inline-start:10%;bottom:8px;height:4px;border-radius:2px;pointer-events:none;width:80%;
+  background:linear-gradient(to left,var(--b2d-bar,#15803d) 0 var(--b2d-pct,0%),rgba(100,116,139,.22) var(--b2d-pct,0%) 100%)}
+.b2d-card[data-kind="pe"]{--b2d-bar:#15803d}.b2d-card[data-kind="city"]{--b2d-bar:#2563eb}.b2d-card[data-kind="port"]{--b2d-bar:#b45309}.b2d-card[data-kind="apex"]{--b2d-bar:#a16207}
+/* w23 tile W (#d97706 with white text is 3.2:1 — large text on the 3D tile): a dark text shadow keeps the small 2D tile name readable */
+.b2d-tile[data-type="tradeOffer"]{text-shadow:0 1px 1px rgba(67,20,7,.95),0 0 2px rgba(67,20,7,.85)}

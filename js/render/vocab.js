@@ -2,6 +2,8 @@
 // Pure data + pure helpers: no DOM, no three, no engine import (Node-importable; tests/render_vocab.test.mjs).
 // Every visual concept that both renderers draw goes through here, so 3D and 2D cannot disagree (R-2).
 
+import { K2125, norm2125, text2125, hint2125, pips2125, parts2125 } from './vocab2125.js';   // w21 / w22 / w23 / w25: the four new level kinds (pe, city, port, apex)
+
 /** Motion tokens in ms (= the CSS --dur-* vars). Only MOTION_EXCEPTIONS may exceed tmax (A-8). */
 export const MOTION = Object.freeze({ t1: 120, t2: 200, t3: 350, t4: 480, tmax: 600, dice: 1200, hop: 160, hopSquash: 90, celebrate: 1200, confetti: 2400,
   spawn: 480, despawn: 300, dust: 400, label: 600, sparkle: 600, bump: 450, pulse: 300, shake: 300, pipFill: 200, kitPop: 120, badge: 600, intro: 600 });
@@ -99,6 +101,30 @@ export const WORLD_STYLE = Object.freeze({
   // the 3D accent (tile W #0e7490, white 5.4:1), ink #155e75 / dark #22d3ee (UI fill #22d3ee), decor 'screens' (walls of trading screens and
   // dark towers; the screens are lit, nothing moves), 📈.
   w20: { name: 'רחוב הקרנות', mood: 'trading screens at night', sky: ['#0b1020', '#020617'], board: '#0b1020', edge: '#0e7490', center: '#162033', decor: 'screens', accent: '#22d3ee', accent2: '#f43f5e', accentInk: ['#155e75', '#22d3ee'], rim: '#22d3ee', rimGlow: true, motif: 'screens', caption: 'הקרן שלך' },
+  // CATALOG-25 wave A5 / A6 (2026-11-27) — w21 / w22 / w23 / w24 / w25 (w25 is an unregistered draft: its look waits here for the
+  // registration). No visual sheet in the five docs — designed from the catalog lines; each sky is the world file's own (the page and the 3D
+  // sky agree). Every board is ΔE76 ≥ 10 from every other world's (tests/render_vocab + contrast), every accent ink ≥ 4.5:1 on all three
+  // surfaces in light and dark, --ink ≥ 4.5 on every UI fill (css/game.css body[data-world]).
+  // w21 בית ההשקעות הפרטי: a boardroom in walnut and green leather — a walnut board #7c5a3a (ΔE 24.6 to w19, the nearest), green #15803d =
+  // the 3D accent and tile W (white 5.0:1), brass #b45309, ink #065f46 / dark #6ee7b7 (UI fill #6ee7b7), decor 'boardroom' (a long table with
+  // its chairs behind the board, a wall of deal plaques, a still wall clock; nothing moves), motif 'gavel', 💼.
+  w21: { name: 'בית ההשקעות הפרטי', mood: 'a boardroom in walnut and green leather', sky: ['#fef3c7', '#78350f'], board: '#7c5a3a', edge: '#3f2a17', center: '#9a7350', decor: 'boardroom', accent: '#15803d', accent2: '#b45309', accentInk: ['#065f46', '#6ee7b7'], rim: '#b45309', rimGlow: false, motif: 'gavel', caption: 'קרן הרכישות שלך' },
+  // w22 העיר החדשה: a master plan on bare hills — a sage board #c3d9a5 (ΔE 16.7 to w3), planning blue #2563eb = the 3D accent and tile W
+  // (white 5.2:1), park green #16a34a, ink #1d4ed8 / dark #93c5fd (UI fill #93c5fd), decor 'masterplan' (bare terraced hills, survey stakes,
+  // a planning table with a white model city; still), motif 'blocks', 🏙️.
+  w22: { name: 'העיר החדשה', mood: 'a master plan on bare hills', sky: ['#e0f2fe', '#2563eb'], board: '#c3d9a5', edge: '#4d7c0f', center: '#dbe8c6', decor: 'masterplan', accent: '#2563eb', accent2: '#16a34a', accentInk: ['#1d4ed8', '#93c5fd'], rim: '#2563eb', rimGlow: false, motif: 'blocks', caption: 'העיר החדשה שלך' },
+  // w23 בית המסחר העולמי: a tanker port at dusk — a harbour-concrete board #5d6b78 (ΔE 17.0 to w2), amber #d97706 = the 3D accent and tile W
+  // (white 3.2:1 — large text on the 3D tile, a dark text shadow on the 2D tile), sea teal #0e7490, ink #9a3412 / dark #fcd34d (UI fill
+  // #fcd34d), decor 'tankers' (a dark harbour, moored tankers, round storage tanks and two gantry cranes; still), motif 'curve', 🚢.
+  w23: { name: 'בית המסחר העולמי', mood: 'a tanker port at dusk', sky: ['#fde68a', '#334155'], board: '#5d6b78', edge: '#d97706', center: '#7a8794', decor: 'tankers', accent: '#d97706', accent2: '#0e7490', accentInk: ['#9a3412', '#fcd34d'], rim: '#d97706', rimGlow: true, motif: 'curve', caption: 'בית המסחר שלך', sea: '#0f2a44' },
+  // w24 אוצר המדינה: a FICTIONAL island's treasury by a lagoon — a lagoon board #bfe3ee (ΔE 11.4 to w4), teal #0f766e = the 3D accent and
+  // tile W (white 5.5:1), coral #fb7185, ink #115e59 / dark #5eead4 (UI fill #5eead4), decor 'capitol' (a round white hall with a dome on the
+  // island, palms, a lagoon and coral; no flag, no emblem, nothing that resembles a real place; still), motif 'coral', 🏝️.
+  w24: { name: 'אוצר המדינה', mood: 'a fictional island treasury by a lagoon', sky: ['#e0f2fe', '#0f766e'], board: '#bfe3ee', edge: '#0f766e', center: '#e0f4f8', decor: 'capitol', accent: '#0f766e', accent2: '#fb7185', accentInk: ['#115e59', '#5eead4'], rim: '#0f766e', rimGlow: false, motif: 'coral', caption: 'האוצר של האי', sea: '#0e7490' },
+  // w25 מגדל העולם (draft): a glass tower with a gold crown at night — a dark-emerald board #1c2a24 (ΔE 14.0 to w19), gold #c9a227 = the 3D
+  // accent (tile W #d4af37 with dark ink 8.4:1), emerald #047857, ink #854d0e / dark #fde68a (UI fill #fde68a), decor 'summit' (dark glass
+  // towers around a tall crowned tower behind the board; the lit windows are fixed, nothing moves), motif 'spire', 🗼.
+  w25: { name: 'מגדל העולם', mood: 'a glass tower with a gold crown at night', sky: ['#fde68a', '#111827'], board: '#1c2a24', edge: '#d4af37', center: '#26382f', decor: 'summit', accent: '#c9a227', accent2: '#047857', accentInk: ['#854d0e', '#fde68a'], rim: '#d4af37', rimGlow: true, motif: 'spire', caption: 'המגדל שלך' },
   // T5 verify A-36 / D7: the history board is aged newsprint #daceb8 (was #efe4c8): ΔE76 12.7 to w1 and w3 (was 8.9 / 11.0), 23.3 to w4
   h: { name: 'מכונת הזמן', mood: 'sepia newspaper', sky: ['#efe2c4', '#c9b089'], board: '#daceb8', edge: '#5b4127', center: '#e6d6b0', decor: 'history', accent: '#c8a24a', accentInk: ['#7a5520', '#c8a24a'], rim: '#c8a24a', rimGlow: false, motif: 'news', caption: 'התיק שלך' },
 });
@@ -130,6 +156,11 @@ export const CHAR_STYLE = Object.freeze({
   actuary: '#4338ca', topBroker: '#c2410c', mutualChair: '#15803d',        // w18
   founderCeo: '#b45309', familyBoard: '#0f766e', turnaroundCeo: '#b91c1c',   // w19
   quantAnalyst: '#0891b2', starPicker: '#ca8a04', endowmentPm: '#4d7c0f',    // w20
+  operatingPartner: '#15803d', dealMaker: '#be123c', firstTimeGP: '#2563eb',     // w21
+  cityPlanner: '#0891b2', plotMagnate: '#a16207', transitEngineer: '#7c3aed',     // w22
+  oilTrader: '#9a3412', shipOwner: '#0e7490', tradeFinancier: '#4338ca',          // w23
+  economist: '#0f766e', formerBanker: '#475569', reformer: '#db2777',             // w24
+  founderChair: '#a16207', heirTwins: '#be185d', outsiderCeo: '#1d4ed8',          // w25 (draft)
 });
 export const CHAR_FALLBACK = '#a8763e';
 
@@ -162,7 +193,9 @@ export const CITY_EMOJI = Object.freeze({ apartment: '🏢', business: '🏪', s
   // w13 model keys (procedural stand-ins in 3D, js/render/standins13.js; no .glb files)
   stadium: '🏟️', billboard: '📣', club_shop: '🧣',
   // w14 / w17 / w18 / w19 / w20 model keys (procedural stand-ins in 3D, js/render/standins1420.js; no .glb files)
-  bank_hall: '🏦', lab_block: '🧪', insurer_hq: '☂️', exchange_floor: '🔔', trading_floor: '📈' });
+  bank_hall: '🏦', lab_block: '🧪', insurer_hq: '☂️', exchange_floor: '🔔', trading_floor: '📈',
+  // w21 / w22 / w23 / w25 model keys (procedural stand-ins in 3D, js/render/standins2125.js; no .glb files)
+  boardroom_table: '💼', masterplan_hill: '🗺️', tanker_port: '🚢', tower_crown: '🗼' });
 /** w11 / w15: the same model keys (regional_office, glass_tower, warehouse) read differently in these worlds — a subsidiary, the app's tower. */
 export const CITY_EMOJI_W = Object.freeze({ w11: Object.freeze({ regional_office: '🏢', glass_tower: '🏙️', warehouse: '📦' }), w15: Object.freeze({ glass_tower: '📱', regional_office: '🖥️' }),
   w12: Object.freeze({ hotel: '👑', tower: '🏛️', warehouse: '📦', regional_office: '🚢', glass_tower: '🏦' }), w16: Object.freeze({ warehouse: '🌾', factory_pack: '☀️', business: '🧺' }), w17: Object.freeze({ business: '🔬' }) });
@@ -235,6 +268,7 @@ const cropk = (x) => (CROP_HE[x] ? x : 'wheat');
 /** Normalise a level object (T5 §5.1) → a safe copy, or null when it carries nothing to draw. */
 export function normLevel(level) {
   if (!level || typeof level !== 'object') return null;
+  if (K2125.has(level.kind)) return norm2125(level);   // w21 / w22 / w23 / w25 (vocab2125.js)
   if (level.kind === 'biz') {
     const n = Math.max(0, Math.min(3, int(level.n, -1)));
     if (!Number.isFinite(Number(level.n))) return null;            // no stage data (A-16): plinth only
@@ -363,6 +397,7 @@ export function normLevel(level) {
 /** T5-L0/L1/L2 */
 export function levelText(level) {
   const L = normLevel(level); if (!L) return '';
+  if (K2125.has(L.kind)) return text2125(L);   // w21 / w22 / w23 / w25
   if (L.kind === 'upgrade') return `שדרוגים: ${L.n} מתוך ${L.of}`;
   if (L.kind === 'occ') return L.closed ? 'סגור עכשיו' : `תפוסה ${L.pct}%${L.wing ? ' · אגף סגור' : ''}`;
   if (L.kind === 'plant') {
@@ -409,6 +444,7 @@ export function levelText(level) {
 /** T5-H0…H3 / T5-HU */
 export function levelHint(level) {
   const L = normLevel(level); if (!L) return '';
+  if (K2125.has(L.kind)) return hint2125(L);   // w21 / w22 / w23 / w25
   if (L.kind === 'upgrade') return L.n < L.of ? HINT_UP : '';
   if (L.kind === 'occ') return L.closed ? 'סגור החודש: אין הכנסה, אבל חלק מהעלויות הקבועות ממשיכות.' : 'החלונות הדלוקים = התפוסה. בעונה המלון מתמלא; בשפל מחיר נמוך ממלא חדרים.';
   if (L.kind === 'plant') return L.pending ? 'שילמת מקדמה. הקו מגיע אחרי חצי שנה, ורק אז מתחיל לייצר.' : L.mothball ? 'מושבת: משלם רק חלק מהעלויות הקבועות, המצב קפוא. אפשר להפעיל מחדש בלוח קווי הייצור.'
@@ -442,6 +478,7 @@ export function levelHint(level) {
 /** '●●○' — 2D pips (visual only, aria-hidden). */
 export function pipsText(level) {
   const L = normLevel(level); if (!L) return '';
+  if (K2125.has(L.kind)) return pips2125(L);   // w21 / w22 / w23 / w25
   if (L.kind === 'occ') { if (L.closed) return '🔒'; const k = Math.round(L.n / 2); return '▮'.repeat(k) + '▯'.repeat(5 - k); }   // 5 windows, each 2 deciles
   if (L.kind === 'plant' && L.pending) return '⏳';   // w6: an ordered line has no condition to show yet
   if (L.kind === 'branch' && L.fitout) return '🚧';   // w7: a branch in its fit-out
@@ -480,6 +517,7 @@ export function cardName(label, kindLabel, level) {
 export function kitParts(level) {
   const L = normLevel(level); const p = { scaffold: false, cone: false, sign: false, annex: false, flag: false, glow: false, band: false, dome: false, people: 0, scale: 1, signBig: false };
   if (!L) return p;
+  if (K2125.has(L.kind)) return parts2125(L, p);   // w21 / w22 / w23 / w25 (standins2125.js paint*)
   if (L.kind === 'upgrade') { p.band = L.n >= 1; p.dome = L.n >= 2; return p; }
   if (L.kind === 'occ') { p.windows = L.n; p.closed = L.closed; p.wing = L.wing; return p; }   // drawn on the model itself (standins3d.js)
   if (L.kind === 'plant') { p.light = L.light; p.pips = L.n; p.conveyor = L.running; p.down = L.down; p.pending = L.pending; p.mothball = L.mothball; return p; }   // w6: on the model (standins3d.js paintPlant)

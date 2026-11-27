@@ -26,9 +26,10 @@ export const isFarm = (m) => !!(m && m.worldIndicators && m.worldIndicators.harv
 export const covX = (months) => `×${(Math.round(((+months || 0) / 12) * 100) / 100).toFixed(2)}`;
 /** the short tag of a goal part under its HUD bar, and its one-line value (the HUD sub-line) */
 const TAG_W = { capRatio: 'הון', equity: 'הון', solvency: 'פירעון', combined12: 'משולב', netDebtEbitda: 'חוב', stakeMkt: 'בורסה', productsEarning: 'תרופות', aum: 'בניהול' };
-export function partTag(p) { return TAG_W[p.key] ? TAG_W[p.key] : p.key === 'impact' ? 'השפעה' : isStreak(p) ? 'רצף' : p.unit === 'months' ? 'קופה' : p.cmp === 'le' ? 'שכר' : p.key === 'passive12' || p.key === 'opIncome' ? 'הכנסה' : 'שווי'; }
+export function partTag(p, m = null) { const t2 = m && worldOf2125(m) ? (TAG_2125[worldOf2125(m)] || {})[p.key] : null; if (t2) return t2; return TAG_W[p.key] ? TAG_W[p.key] : p.key === 'impact' ? 'השפעה' : isStreak(p) ? 'רצף' : p.unit === 'months' ? 'קופה' : p.cmp === 'le' ? 'שכר' : p.key === 'passive12' || p.key === 'opIncome' ? 'הכנסה' : 'שווי'; }
 export function meterLabel(m) {
   const P = m.goalParts || [];
+  const w2 = worldOf2125(m); if (w2) return { lbo: 'החזר ושווי', capture: 'שווי, תושבים וחוב', carry: 'שווי ורצף', public: 'ארבעת המספרים', apex: 'יעד המגדל' }[w2];
   if (isCoverage(m)) return 'יעד הקבוצה'; if (isFarm(m)) return 'הכנסה ורצף';
   const wk = worldOf(m); if (wk) return { credit: 'יעד הבנק', trials: 'שווי ותרופות', insure: 'יעד חברת הביטוח', bell: 'בורסה וחוב', funds: 'שווי וכסף בניהול' }[wk];
   return m.goalType === 'passive' ? 'מד החופש' : m.goalType === 'netWorth' ? 'שווי נקי' : m.goalType === 'benchmark' ? 'מול "קנה והחזק"' : m.goalType === 'passive12' ? 'ממוצע שנתי' : P.some((p) => p.unit === 'months' && !isStreak(p)) ? 'שווי וקופה' : P.some((p) => p.cmp === 'le') ? 'שווי ושכר' : 'יעד המפה';
@@ -51,6 +52,104 @@ export function partText1420(p) {
 }
 const drugsT = (n) => (nf(n) === 1 ? 'תרופה אחת' : `${nf(n)} תרופות`);
 const worldOf = (m) => { const W = (m && m.worldIndicators) || {}; return W.credit ? 'credit' : W.trials ? 'trials' : W.insure ? 'insure' : W.bell ? 'bell' : W.funds ? 'funds' : null; };
+/* ---------- w21 / w22 / w23 / w24 / w25 (w25: a draft, ready for its registration): their goal parts in their own units — a multiple, a
+ * count, a ratio, a rating or months, never ₪ for any of them; the shared keys (stakeValue, liquidity, noDefault:default / margin, a cmp 'le'
+ * ratio) read in THIS world's words, so w15 / w12 / w16 / w13 keep theirs */
+export const worldOf2125 = (m) => { const W = (m && m.worldIndicators) || {}; return W.lbo ? 'lbo' : W.capture ? 'capture' : W.carry ? 'carry' : W.public ? 'public' : W.apex ? 'apex' : null; };
+const wkOf = (wi) => (!wi ? null : wi.lbo ? 'lbo' : wi.capture ? 'capture' : wi.carry ? 'carry' : wi.public ? 'public' : wi.apex ? 'apex' : null);
+const x2t = (x) => (Math.round((+x || 0) * 100) / 100).toFixed(2);
+const RATING_T = ['B', 'BB', 'BBB', 'A', 'AA', 'AAA'];
+const ratingT = (ix) => RATING_T[Math.max(0, Math.min(5, Math.round(+ix || 1) - 1))];
+const resT = (n) => `${nf(n).toLocaleString('en-US')} תושבים`;
+const dscrT = (x) => (+x >= 99 ? 'בלי אג"ח' : `×${x2t(x)}`);
+const liqT = (x) => (+x >= 99 ? 'אין חוב בערבות' : `${Math.round((+x || 0) * 10) / 10} חודשים`);
+const LABEL_2125 = { lbo: { dpi: 'כסף שחזר למשקיעים' }, capture: { residents: 'תושבים בעיר', dscr: 'כיסוי החוב (ארנונה מול אג"ח)' }, carry: { 'noDefault:margin': 'חודשים בלי סגירה בכוח ובלי קונה שלא שילם' },
+  public: { gdpPerRes: 'תוצר לתושב (מול ההתחלה)', debtGdp: 'חוב לתוצר', rating: 'דירוג', satisfaction: 'שביעות רצון' },
+  apex: { stakeValue: 'שווי האחזקה שלך', stakeFair: 'שווי האחזקה שלך (בשוק רגיל)', control: 'שליטה (מהקולות)', 'noDefault:default': 'חודשים בלי חטיבה שקורסת ובלי קריאת ביטחונות', liquidity: 'מזומן במטה: חודשים של החזר חוב' } };
+const TAG_2125 = { lbo: { dpi: 'החזר' }, capture: { residents: 'תושבים', dscr: 'כיסוי' }, carry: {}, public: { gdpPerRes: 'תוצר', debtGdp: 'חוב', rating: 'דירוג', satisfaction: 'רצון' }, apex: { stakeValue: 'אחזקה', stakeFair: 'אחזקה', control: 'שליטה', liquidity: 'מטה' } };
+/** one part of these worlds → {valueText, targetText, unit, cmp?} (null = a ₪ part or a streak: the shared code keeps its words) */
+function fmt2125(p, wk) {
+  const v = +p.value || 0, t = +p.target || 0;
+  if (wk === 'lbo' && p.key === 'dpi') return { valueText: `פי ${x2t(v)}`, targetText: `לפחות פי ${x2t(t)}`, unit: 'x' };
+  if (wk === 'capture' && p.key === 'residents') return { valueText: resT(v), targetText: resT(t), unit: 'n' };
+  if (wk === 'capture' && p.key === 'dscr') return { valueText: dscrT(v), targetText: `לפחות ×${x2t(t)}`, unit: 'x' };
+  if (wk === 'public' && p.key === 'gdpPerRes') return { valueText: `פי ${x2t(v)}`, targetText: `לפחות פי ${x2t(t)}`, unit: 'x' };
+  if (wk === 'public' && p.key === 'debtGdp') return { valueText: pctT(v), targetText: `עד ${pctT(t)}`, unit: 'ratio', cmp: 'le' };
+  if (wk === 'public' && p.key === 'rating') return { valueText: ratingT(v), targetText: `${ratingT(t)} ומעלה`, unit: 'n' };
+  if (wk === 'public' && p.key === 'satisfaction') return { valueText: `${nf(v)} מתוך 100`, targetText: `לפחות ${nf(t)}`, unit: 'n' };
+  if (wk === 'apex' && p.key === 'control') return { valueText: pct1(v), targetText: `לפחות ${pct1(t)}`, unit: 'ratio' };
+  if (wk === 'apex' && p.key === 'liquidity') return { valueText: liqT(v), targetText: `${nf(t)} חודשים`, unit: 'months' };
+  return null;
+}
+/** the HUD sub-line (short) and the sheet line (long) of one of their parts; null for any other part (the callers keep their own words) */
+export function partText2125(p, wi) {
+  const wk = wkOf(wi); if (!wk || !p) return null; const v = +p.value || 0, t = +p.target || 0;
+  if (p.key === 'noDefault:margin' && wk === 'carry') return { short: `🛡️ ${nf(v)}/${nf(t)} ח׳ בלי אירוע`, long: `${nf(v)} מתוך ${nf(t)} חודשים ברצף` };
+  if (p.key === 'noDefault:default' && wk === 'apex') return { short: `🛡️ ${nf(v)}/${nf(t)} ח׳`, long: `${nf(v)} מתוך ${nf(t)} חודשים ברצף` };
+  const F = fmt2125(p, wk); if (!F) return null;
+  if (p.key === 'residents') return { short: `🏙️ ${nf(v).toLocaleString('en-US')} מתוך ${nf(t).toLocaleString('en-US')} תושבים`, long: `${F.valueText} · היעד: ${F.targetText}` };
+  if (p.key === 'liquidity') return { short: `🛟 מטה ${v >= 99 ? 'בלי חוב בערבות' : `${Math.round(v * 10) / 10}/${nf(t)} ח׳`}`, long: `${F.valueText} · היעד: ${F.targetText}` };
+  const tag = { dpi: 'החזרת', residents: '🏙️', dscr: 'כיסוי', gdpPerRes: 'תוצר', debtGdp: 'חוב', rating: 'דירוג', satisfaction: 'רצון', control: 'שליטה', liquidity: '🛟 מטה' }[p.key] || '';
+  return { short: `${tag} ${F.valueText} (${F.targetText})`, long: `${F.valueText} · היעד: ${F.targetText}` };
+}
+function part2125(p, wk) {
+  const F = fmt2125(p, wk); const lab = (LABEL_2125[wk] || {})[p.key];
+  if (!F && !lab) return null;
+  const value = +p.value || 0, target = +p.target || 0; const le = (F && F.cmp === 'le') || isLe(p);
+  const gap = le ? Math.max(0, value - target) : Math.max(0, target - value);
+  const base = { key: p.key, label: lab || PART_LABEL[p.key] || p.label, value, target, gap, progress: Math.max(0, Math.min(1, +p.progress || 0)), met: le ? value <= target : value >= target, note: p.note || null, months: null, window: null, w2125: wk };
+  if (isStreak(p)) return { ...base, valueText: `${nf(value)} חודשים`, targetText: `${nf(target)} חודשים`, streak: true, unit: 'months' };
+  if (!F) return { ...base, valueText: fmtM(value), targetText: fmtM(target) };
+  return { ...base, valueText: F.valueText, targetText: F.targetText, unit: F.unit, ...(le ? { cmp: 'le' } : {}) };
+}
+function gap2125(p) {
+  if (p.met) return null;
+  switch (`${p.w2125}:${p.key}`) {
+    case 'lbo:dpi': return `הקרן החזירה למשקיעים פי ${x2t(p.value)} מהכסף שהם שמו — צריך פי ${x2t(p.target)} (עוד פי ${x2t(p.gap)}). רק מכירה מחזירה כסף.`;
+    case 'lbo:netWorth': return `השווי שלך ${fmtM(p.value)} — חסרים ${fmtM(p.gap)} ל־${fmtM(p.target)} (דמי ניהול ו־20% מהרווח שמעל הכסף של המשקיעים)`;
+    case 'capture:netWorth': return `השווי שלך ${fmtM(p.value)} — חסרים ${fmtM(p.gap)} ל־${fmtM(p.target)} (מזומן והקרקע שאצלך, פחות האג"ח)`;
+    case 'capture:residents': return `בעיר ${resT(p.value)} — צריך ${resT(p.target)} (עוד ${nf(p.gap).toLocaleString('en-US')}). רק מגרש שנמכר מביא תושבים, כמה חודשים אחרי המכירה.`;
+    case 'capture:dscr': return `הארנונה פחות ההוצאות מכסה את האג"ח ${dscrT(p.value)} — צריך לפחות ×${x2t(p.target)}`;
+    case 'carry:netWorth': return `השווי שלך ${fmtM(p.value)} — חסרים ${fmtM(p.gap)} ל־${fmtM(p.target)} (מזומן והמטענים, פחות קו האשראי)`;
+    case 'carry:noDefault:margin': return `${nf(p.value)} מתוך ${nf(p.target)} חודשים בלי סגירה בכוח ובלי קונה שלא שילם — עוד ${nf(p.gap)} חודשים`;
+    case 'public:gdpPerRes': return `התוצר לתושב פי ${x2t(p.value)} מההתחלה — צריך פי ${x2t(p.target)}`;
+    case 'public:debtGdp': return `החוב הוא ${pctT(p.value)} מהתוצר — צריך לרדת ל־${pctT(p.target)} לכל היותר (עוד ${Math.round(p.gap * 100)} נקודות אחוז)`;
+    case 'public:rating': return `הדירוג ${ratingT(p.value)} — צריך ${ratingT(p.target)} ומעלה. הדירוג יוצא מהפער שהעולם דורש: חוב, גירעון ואמינות.`;
+    case 'public:satisfaction': return `שביעות הרצון ${nf(p.value)} מתוך 100 — צריך לפחות ${nf(p.target)}`;
+    case 'apex:stakeValue': return `האחזקה שלך שווה ${fmtM(p.value)} — חסרים ${fmtM(p.gap)} ל־${fmtM(p.target)} (המניות שלך במחיר היום, פחות ההלוואה כנגדן)`;
+    case 'apex:stakeFair': return `האחזקה שלך שווה ${fmtM(p.value)} במחיר של שוק רגיל — חסרים ${fmtM(p.gap)} ל־${fmtM(p.target)} (שוק עולה לא מביא את היעד, שוק יורד לא מוחק אותו)`;
+    case 'apex:control': return `השליטה שלך ${pct1(p.value)} מהקולות — צריך לפחות ${pct1(p.target)}`;
+    case 'apex:noDefault:default': return `${nf(p.value)} מתוך ${nf(p.target)} חודשים בלי חטיבה שקורסת ובלי קריאת ביטחונות — עוד ${nf(p.gap)} חודשים`;
+    case 'apex:liquidity': return `במטה יש מזומן ל־${liqT(p.value)} של החזר חוב (ריבית האג"ח והחוב בערבות) — צריך ${nf(p.target)} חודשים`;
+    default: return null;
+  }
+}
+function rule2125(wk, parts) {
+  const P = (k) => parts.find((x) => x.key === k) || {};
+  if (wk === 'lbo') return `שני יעדים יחד: להחזיר למשקיעים ${P('dpi').targetText || ''} מהכסף שהם שמו — רק כסף שחזר נספר, לא שווי על הנייר — וגם שווי אישי של ${P('netWorth').targetText || ''} מדמי ניהול ודמי הצלחה. שני הפסים חייבים להתמלא.`;
+  if (wk === 'capture') return `שלושה יעדים יחד: שווי של ${P('netWorth').targetText || ''} — מזומן והקרקע שאצלך במחיר המכירה האחרון באזור, פחות האג"ח — ${P('residents').targetText || ''}, וארנונה שמכסה את האג"ח ${P('dscr').targetText || ''}. שלושת הפסים חייבים להתמלא.`;
+  if (wk === 'carry') return `שני יעדים יחד: שווי של ${P('netWorth').targetText || ''} — מזומן והמטענים, פחות קו האשראי — וגם ${P('noDefault:margin').targetText || '24 חודשים'} ברצף בלי שמטען נמכר בכוח ובלי קונה שלא שילם. שני הפסים חייבים להתמלא.`;
+  if (wk === 'public') return `ארבעה יעדים יחד: תוצר לתושב ${P('gdpPerRes').targetText || ''} מההתחלה, חוב ${P('debtGdp').targetText || ''} מהתוצר, דירוג ${P('rating').targetText || ''}, ושביעות רצון ${P('satisfaction').targetText || ''}. ארבעת הפסים חייבים להתמלא — אף מספר לא מחליף אחר.`;
+  if (wk === 'apex') { const fair = parts.some((x) => x.key === 'stakeFair'); return `ארבעה יעדים יחד: האחזקה שלך שווה ${P(fair ? 'stakeFair' : 'stakeValue').targetText || ''} — המניות ${fair ? 'במחיר של שוק רגיל' : 'במחיר היום'}, פחות ההלוואה כנגדן — שליטה ${P('control').targetText || ''}, ${P('noDefault:default').targetText || '24 חודשים'} בלי חטיבה שקורסת ובלי קריאת ביטחונות, ומזומן במטה ל־${P('liquidity').targetText || '12 חודשים'} של החזר חוב. ארבעת הפסים חייבים להתמלא.`; }
+  return '';
+}
+/** the near-goal rungs of one of their parts (null = the shared ladder handles it: ₪ quarters) */
+function rungs2125(p, wk, m) {
+  const v = +p.value || 0, t = +p.target || 0;
+  if (wk === 'lbo' && p.key === 'dpi') return [{ id: 'dpi1', icon: '💼', title: 'הכסף של המשקיעים חזר אליהם (פי 1)', value: v, target: 1, unit: 'xge', met: v >= 1 }, { id: 'dpi', icon: '💼', title: `להחזיר למשקיעים פי ${x2t(t)}`, value: v, target: t, unit: 'xge', met: v >= t }];
+  if (wk === 'capture' && p.key === 'residents') return QUARTER.map(([f]) => ({ id: `residents${Math.round(f * 100)}`, icon: '🏙️', title: `${resT(Math.round(t * f))} בעיר`, value: v, target: Math.round(t * f), unit: 'n', met: v >= t * f }));
+  if (wk === 'capture' && p.key === 'dscr') return [{ id: 'dscr', icon: '⚖️', title: `ארנונה שמכסה את האג"ח פי ${x2t(t)} לפחות`, value: Math.min(v, 99), target: t, unit: 'xge', met: v >= t }];
+  if (wk === 'carry' && p.key === 'noDefault:margin') return [{ id: p.key, icon: '🛡️', title: `${nf(t)} חודשים בלי סגירה בכוח ובלי קונה שלא שילם`, value: Math.min(v, t), target: t, unit: 'mo', met: v >= t }];
+  if (wk === 'public') { const T = { gdpPerRes: [`תוצר לתושב פי ${x2t(t)} מההתחלה`, '📈', 'xge'], debtGdp: [`חוב של ${pctT(t)} מהתוצר לכל היותר`, '⚖️', '%'], rating: [`דירוג ${ratingT(t)} ומעלה`, '🏅', 'rating'], satisfaction: [`שביעות רצון ${nf(t)} לפחות`, '🙂', 'n'] }[p.key];
+    if (T) return [{ id: p.key, icon: T[1], title: T[0], value: v, target: t, unit: T[2], met: isLe(p) ? v <= t : v >= t }]; }
+  if (wk === 'apex') {
+    if (p.key === 'stakeValue' || p.key === 'stakeFair') return QUARTER.map(([f]) => ({ id: `${p.key}${Math.round(f * 100)}`, icon: '🗼', title: `האחזקה שלך שווה ${fmtM(t * f)}`, value: v, target: Math.round(t * f), unit: '₪', met: v >= t * f }));
+    if (p.key === 'control') return [{ id: 'control', icon: '🗳️', title: `שליטה של ${pct1(t)} לפחות`, value: v, target: t, unit: 'pge', met: v >= t }];
+    if (p.key === 'noDefault:default') return [{ id: p.key, icon: '🛡️', title: `${nf(t)} חודשים בלי חטיבה שקורסת ובלי קריאת ביטחונות`, value: Math.min(v, t), target: t, unit: 'mo', met: v >= t }];
+    if (p.key === 'liquidity') return [{ id: 'liquidity', icon: '🛟', title: `מזומן במטה ל־${nf(t)} חודשים של החזר חוב`, value: Math.min(v, Math.max(t, 0)), target: t, unit: 'mo', met: v >= t }];
+  }
+  void m; return null;
+}
 /** w15: the liquidity part is the app's runway (cash ÷ the monthly burn; 99 = cash flow ≥ 0), not months of fixed costs */
 export const isRunway = (m) => !!(m && m.worldIndicators && m.worldIndicators.platform);
 /** One goal part with its gap (target − value of the engine's own part, never below 0). */
@@ -149,8 +248,8 @@ function ruleText(goalType, parts) {
 export function goalPanelModel(m, o = {}) {
   const th = o.thresholds || {};
   const goalType = m.goalType;
-  const rw = isRunway(m) || (isCoverage(m) ? 'cov' : false); const parts = (m.goalParts || []).map((p) => part(p, rw, isFarm(m)));
-  const gaps = parts.map((p) => gapText(p, goalType)).filter(Boolean);
+  const rw = isRunway(m) || (isCoverage(m) ? 'cov' : false); const wk2 = worldOf2125(m); const parts = (m.goalParts || []).map((p) => (wk2 && part2125(p, wk2)) || part(p, rw, isFarm(m)));
+  const gaps = parts.map((p) => (p.w2125 && !p.met ? gap2125(p) || gapText(p, goalType) : gapText(p, goalType))).filter(Boolean);
   const bench = goalType === 'benchmark';
   const allMet = parts.length > 0 && parts.every((p) => p.met);
   const H = m.goalHold || { streak: 0, need: 2, met: false };
@@ -193,7 +292,7 @@ export function goalPanelModel(m, o = {}) {
   }
   const ladder = bench ? [] : milestoneLadder(m);   // wave 3a: the near-goal ladder (metrics values only)
   return {
-    goalType, rule: ruleText(goalType, parts), parts, gaps, met: allMet, hold, stars, starsNote, month, ladder, next: bench ? null : nextMilestone(m),
+    goalType, rule: (wk2 && rule2125(wk2, parts)) || ruleText(goalType, parts), parts, gaps, met: allMet, hold, stars, starsNote, month, ladder, next: bench ? null : nextMilestone(m),
     pending: goalType === 'netWorthImpact' && o.impactPending ? `עוד ${pts(nf(o.impactPending))} בדרך (מתבשלות)` : (parts.find((p) => p.note) || {}).note || null,
     totals: { assets: m.totalAssets, liabilities: m.totalLiabilities, netWorth: m.netWorth,
       assetsText: fmtM(m.totalAssets || 0), liabilitiesText: fmtM(m.totalLiabilities || 0), netWorthText: fmtM(m.netWorth || 0) },
@@ -233,9 +332,10 @@ export function milestoneLadder(m) {
   const cfAssets = (m.assets || []).filter((a) => (+a.cf || 0) > 0).length;
   out.push({ id: 'asset1', icon: '🏠', title: 'נכס ראשון שמכניס כסף כל חודש', value: Math.min(1, cfAssets), target: 1, unit: 'n', met: cfAssets >= 1 });
   if (E && fundT > 1) out.push({ id: 'fund' + fundT, icon: '🛟', title: `${fundT} חודשי הוצאות בקרן (ל־★★★)`, value: mo1(E.months), target: fundT, unit: 'mo', met: (+E.months || 0) >= fundT });
-  const parts = (m.goalParts || []).filter((p) => p.key !== 'benchmark');
+  const parts = (m.goalParts || []).filter((p) => p.key !== 'benchmark'); const wk2 = worldOf2125(m);
   for (const p of parts) {
     const v = +p.value || 0, t = +p.target || 0; if (!(t > 0)) continue;
+    { const R2 = wk2 ? rungs2125(p, wk2, m) : null; if (R2) { out.push(...R2); continue; } }   // w21 / w22 / w23 / w24 / w25: their own rungs and units
     if (RATIO_GE.has(p.key) || p.key === 'combined12' || p.key === 'netDebtEbitda') {   // w14 / w18 / w19: one rung, in % or ×
       const T = { capRatio: [`יחס הון של ${pct1(t)} לפחות`, '🏦', 'pge'], solvency: [`כושר פירעון של ${pctT(t)} לפחות`, '🛟', 'pge'], combined12: [`יחס משולב של ${pctT(t)} לכל היותר`, '☂️', '%'], netDebtEbitda: [`חוב נטו של ×${nf(t)} לכל היותר מהרווח התפעולי`, '⚖️', 'xle'] }[p.key];
       out.push({ id: `${p.key}`, icon: T[1], title: T[0], value: v, target: t, unit: T[2], met: isLe(p) ? v <= t : v >= t });
@@ -274,7 +374,7 @@ export function nextMilestone(m) {
   const L = milestoneLadder(m); const i = L.findIndex((x) => !x.met); if (i < 0) return null;
   const x = L[i];
   // "X מתוך Y" (words, not a slash: a fraction inside a Hebrew line reads in either order)
-  const valNum = x.unit === '₪' ? `${fmtM(x.value)} מתוך ${fmtM(x.target)}` : x.unit === 'pge' ? `${x.id === 'capRatio' ? pct1(x.value) : pctT(x.value)} (היעד: לפחות ${x.id === 'capRatio' ? pct1(x.target) : pctT(x.target)})` : x.unit === 'xle' ? `${xT(x.value)} (היעד: עד ×${nf(x.target)})` : x.unit === '%' ? `${pctT(x.value)} (היעד: עד ${pctT(x.target)})` : x.unit === 'mo' ? `${x.value} מתוך ${x.target}` : `${nf(x.value)} מתוך ${nf(x.target)}`;
+  const valNum = x.unit === 'xge' ? `${x.id === 'dscr' ? dscrT(x.value) : `פי ${x2t(x.value)}`} (היעד: לפחות פי ${x2t(x.target)})` : x.unit === 'rating' ? `${ratingT(x.value)} (היעד: ${ratingT(x.target)} ומעלה)` : x.id === 'control' ? `${pct1(x.value)} (היעד: לפחות ${pct1(x.target)})` : x.id.startsWith('residents') ? `${nf(x.value).toLocaleString('en-US')} מתוך ${nf(x.target).toLocaleString('en-US')}` : x.unit === '₪' ? `${fmtM(x.value)} מתוך ${fmtM(x.target)}` : x.unit === 'pge' ? `${x.id === 'capRatio' ? pct1(x.value) : pctT(x.value)} (היעד: לפחות ${x.id === 'capRatio' ? pct1(x.target) : pctT(x.target)})` : x.unit === 'xle' ? `${xT(x.value)} (היעד: עד ×${nf(x.target)})` : x.unit === '%' ? `${pctT(x.value)} (היעד: עד ${pctT(x.target)})` : x.unit === 'mo' ? `${x.value} מתוך ${x.target}` : `${nf(x.value)} מתוך ${nf(x.target)}`;
   const valUnit = x.unit === 'mo' ? 'חודשים' : '';
   return { id: 'ms:' + x.id, icon: x.icon, title: x.title, value: Math.max(0, x.value), target: x.target, unit: x.unit === '₪' ? '₪' : '', valNum, valUnit,
     valText: valUnit ? `${valNum} ${valUnit}` : valNum, step: i + 1, of: L.length, done: false };
@@ -304,6 +404,7 @@ export function moneyHubModel(m) {
   const WI = m.worldIndicators || {};
   if (WI.panel) {
     const cr = WI.credit; const tr = WI.trials; const isr = WI.insure; const bl = WI.bell; const fd = WI.funds;   // w14 / w17 / w18 / w19 / w20
+    const hub2 = hub2125(WI); if (hub2) { rows.push({ id: 'world', ...hub2, title: WI.panel.title || 'לוח המפה' }); if (F && F.current) rows.push({ id: 'focus', icon: '🎯', title: 'מוקד החודש', value: F.opsOpen ? 'לוח העסק מחכה' : F.current.label, acts: [{ act: 'focus', label: F.opsOpen ? 'לפתוח את לוח העסק' : 'לבחור', on: true }] }); return { rows, cash: +m.cash || 0, cashText: fmtM(+m.cash || 0) }; }   // w21 / w22 / w23 / w24 / w25
     const se = WI.season; const pl = WI.plant; const ch = WI.chain; const pj = WI.proj; const en = WI.energy; const pf = WI.portfolio; const lg = WI.league; const mn = WI.multinational; const pfm = WI.platform; const hd = WI.holding; const hv = WI.harvest; const g = (WI.panel.gauges || []).find((x) => x.id === 'runway');
     // w6 (plant): lines, utilisation, lines down, runway (metrics values only)
     const down = pl ? (WI.panel.rows || []).filter((r) => r.down).length : 0;
@@ -336,4 +437,14 @@ export function moneyHubModel(m) {
   }
   if (F && F.current) rows.push({ id: 'focus', icon: '🎯', title: 'מוקד החודש', value: F.opsOpen ? 'לוח העסק מחכה' : F.current.label, acts: [{ act: 'focus', label: F.opsOpen ? 'לפתוח את לוח העסק' : 'לבחור', on: true }] });
   return { rows, cash: +m.cash || 0, cashText: fmtM(+m.cash || 0) };
+}
+
+/** w21 / w22 / w23 / w24 / w25: the 💼 row of the world panel ({icon, value, acts}; engine values only) — null for any other world */
+function hub2125(WI) {
+  const k = wkOf(WI); if (!k) return null; const X = WI[k];
+  if (k === 'lbo') return { icon: '💼', value: `החזרת פי ${x2t(X.dpi)} · ${X.companies === 1 ? 'חברה אחת' : `${X.companies} חברות`} · ${X.monthsLeft} חודשים לסוף הקרן · ${X.regimeLabel}`, acts: [{ act: 'world', label: 'יציאות, תיקון, מינוף והארכה', on: true }] };
+  if (k === 'capture') return { icon: '🏙️', value: `${resT(X.residents)} · ${X.plotsHeld} מגרשים אצלך · כיסוי החוב ${dscrT(X.dscr)} · שביעות רצון ${nf(X.satisfaction)}`, acts: [{ act: 'world', label: 'לבנות, למכור מגרשים ואג"ח', on: true }] };
+  if (k === 'carry') return { icon: '🚢', value: `שווי ${fmtM(X.netWorth)} · קו האשראי ${fmtM(X.drawn)} מתוך ${fmtM(X.line)} · ${Math.min(X.clean, X.cleanTarget || 24)} מתוך ${X.cleanTarget || 24} חודשים בלי אירוע`, acts: [{ act: 'world', label: 'מטענים, עקומות, דולר ומחסנים', on: true }] };
+  if (k === 'public') return { icon: '🏝️', value: `חוב ${pctT(X.debtGdp)} מהתוצר · דירוג ${X.rating} · תוצר לתושב פי ${x2t(X.perRes)} · שביעות רצון ${nf(X.satisfaction)}`, acts: [{ act: 'world', label: 'מנופים, תוכניות וכלל פיסקלי', on: true }] };
+  return { icon: '🗼', value: `שליטה ${pct1(X.control)} · מניה ₪${x2t(X.price)} · האחזקה ${fmtM(X.stakeFair != null ? X.stakeFair : X.stakeValue)}${X.stakeFair != null ? ' (שוק רגיל)' : ''} · דירוג ${X.rating}`, acts: [{ act: 'world', label: 'חטיבות, מימון ושליטה', on: true }] };
 }

@@ -371,5 +371,72 @@ ok(debts > 0, `new-debt chips seen in play (${debts})`);
     }
   }
 }
+/* 14. w21 / w22 / w23 / w24 / w25 (w25: the draft, registered here directly): their goal parts in their own units — w21 DPI as "פי" + net worth;
+   w22 net worth + residents (a count) + the debt cover (×, "בלי אג"ח" with no bonds); w23 net worth + 24 months without a forced close or an
+   unpaid buyer; w24 GDP per resident (×) + debt ÷ GDP (%, at most) + the rating (letters) + satisfaction (of 100); w25 the stake ₪ + control
+   (%) + 24 months without a default + HQ months of debt service — never ₪ for a ratio / multiple / count / rating / months, never "fixed costs"
+   or "שכר" (w13's words for a cmp 'le' part); the rules, gaps, rungs, tags, meter labels, the HUD / sheet lines (partText2125), 💼 rows;
+   and w24's rendered words (goal, chip, box, panel, cards) pass N-neutral (tools/data/neutral-words.txt) */
+{
+  const { moneyHubModel, milestoneLadder, partTag, meterLabel, nextMilestone, partText2125 } = await import('../js/hudgoal.js');
+  const WV4 = await import('../js/render/worldview2125.js'); const { checkNeutral } = await import('../tools/validate-worlds.mjs');
+  const I = await import('../js/worlds/index.js'); if (!I.isLoaded('w25')) I.registerWorld((await import('../js/worlds/w25.js')).default);
+  const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const mS = (x) => E.money(Math.round(+x || 0), 'short');
+  const H = { esc, escI: esc, num: (x) => String(x), mS, mSg: (x) => (x > 0 ? '+' : '') + mS(x), pctI: (x) => `${Math.round(x * 100)}%`, row: (a, b) => `${a}: ${b}; `, grid: (r) => r.filter(Boolean).join(''), cls: () => '', iso: (x) => x, sgn: (x) => (x > 0 ? '+' : '') + mS(x), tiny: mS };
+  const btn = (a, i, l, sub) => `[${l} ${sub || ''}]`;
+  const play = (wid, ch, months, cards) => { const st = E.createGame({ worldId: wid, charId: ch, seed: 7, mode: 'free' });
+    for (let k = 0; k < 400 && st.month < months && !st.over; k++) {
+      if (st.phase === 'roll') { for (const a of E.worldActions(st).filter((x) => x.suggested && x.enabled).slice(0, 2)) E.worldAction(st, a.id, a.param); E.rollDice(st); }
+      let ev = E.landing(st) || E.currentEvent(st); let g = 0;
+      while (ev && !st.over && g++ < 30) { if (cards && WV4.cardKind(ev)) cards.push(WV4.cardHtml(H, ev) + WV4.cardActions(H, ev)); const os = ev.options.filter((o) => o.enabled !== false); const o = os.find((x) => x.primary) || os.find((x) => x.id === 'pass') || os[0]; if (!o) break; const r = E.choose(st, ev, o.id, { qty: 1 }); ev = (r && r.event) || E.currentEvent(st); }
+    } return st; };
+  const NOT_RS = (P) => P.every((p) => p.key === 'netWorth' || p.key === 'stakeValue' || !/₪/.test(p.valueText + p.targetText));
+  const SP = {
+    w21: { chars: ['operatingPartner', 'dealMaker', 'firstTimeGP'], keys: 'dpi,netWorth', tags: 'החזר,שווי', meter: 'החזר ושווי', rule: ['שני יעדים יחד', 'לפחות פי 2.00', 'שווי על הנייר'], hub: ['💼', 'הקרן', 'החזרת פי'],
+      fmt: (P) => /^פי \d+\.\d\d$/.test(P[0].valueText) && P[0].targetText === 'לפחות פי 2.00' && P[1].targetText === E.fmtM(4e8), rungs: ['הכסף של המשקיעים חזר אליהם (פי 1)', 'להחזיר למשקיעים פי 2.00'], sub: ['החזרת פי'] },
+    w22: { chars: ['cityPlanner', 'plotMagnate', 'transitEngineer'], keys: 'netWorth,residents,dscr', tags: 'שווי,תושבים,כיסוי', meter: 'שווי, תושבים וחוב', rule: ['שלושה יעדים יחד', '60,000 תושבים', 'לפחות ×1.50'], hub: ['🏙️', 'העיר', 'תושבים'],
+      fmt: (P) => /תושבים$/.test(P[1].valueText) && P[1].targetText === '60,000 תושבים' && /^(×\d+\.\d\d|בלי אג"ח)$/.test(P[2].valueText) && P[2].targetText === 'לפחות ×1.50', rungs: ['15,000 תושבים בעיר', '45,000 תושבים בעיר', 'ארנונה שמכסה את האג"ח פי 1.50 לפחות'], sub: ['מתוך 60,000 תושבים', 'כיסוי'] },
+    w23: { chars: ['oilTrader', 'shipOwner', 'tradeFinancier'], keys: 'netWorth,noDefault:margin', tags: 'שווי,רצף', meter: 'שווי ורצף', rule: ['שני יעדים יחד', 'בלי שמטען נמכר בכוח ובלי קונה שלא שילם'], hub: ['🚢', 'בית המסחר', 'קו האשראי'],
+      fmt: (P) => P[1].valueText.endsWith('חודשים') && P[1].targetText === '24 חודשים' && P[0].targetText === E.fmtM(4e9), rungs: ['24 חודשים בלי סגירה בכוח ובלי קונה שלא שילם'], sub: ['ח׳ בלי אירוע'] },
+    w24: { chars: ['economist', 'formerBanker', 'reformer'], keys: 'gdpPerRes,debtGdp,rating,satisfaction', tags: 'תוצר,חוב,דירוג,רצון', meter: 'ארבעת המספרים', rule: ['ארבעה יעדים יחד', 'לפחות פי 1.25', 'עד 60%', 'A ומעלה', 'לפחות 50'], hub: ['🏝️', 'האוצר', 'דירוג'],
+      fmt: (P) => /^פי \d\.\d\d$/.test(P[0].valueText) && /^\d+%$/.test(P[1].valueText) && P[1].targetText === 'עד 60%' && P[1].cmp === 'le' && /^(B|BB|BBB|A|AA|AAA)$/.test(P[2].valueText) && P[2].targetText === 'A ומעלה' && / מתוך 100$/.test(P[3].valueText), rungs: ['תוצר לתושב פי 1.25 מההתחלה', 'חוב של 60% מהתוצר לכל היותר', 'דירוג A ומעלה', 'שביעות רצון 50 לפחות'], sub: ['תוצר פי', 'חוב', 'דירוג', 'רצון'] },
+    w25: { chars: ['founderChair', 'heirTwins', 'outsiderCeo'], keys: 'stakeValue,control,noDefault:default,liquidity', tags: 'אחזקה,שליטה,רצף,מטה', meter: 'יעד המגדל', rule: ['ארבעה יעדים יחד', 'לפחות 50.1%', 'בלי חטיבה שקורסת'], hub: ['🗼', 'המגדל', 'שליטה'],
+      fmt: (P) => P[0].targetText === E.fmtM(1e10) && /%$/.test(P[1].valueText) && P[1].targetText === 'לפחות 50.1%' && P[2].targetText === '24 חודשים' && /^(אין חוב בערבות|[\d.]+ חודשים)$/.test(P[3].valueText) && P[3].targetText === '12 חודשים', rungs: [`האחזקה שלך שווה ${E.fmtM(2.5e9)}`, 'שליטה של 50.1% לפחות', 'מזומן במטה ל־12 חודשים של החזר חוב'], sub: ['שליטה', '🛟 מטה'] },
+  };
+  for (const [wid, X] of Object.entries(SP)) { if (wid !== 'w25') await E.ensureWorld(wid);
+    for (const ch of X.chars) for (const months of [1, 9]) {
+      const cards = []; const st = play(wid, ch, months, cards); const m = E.metrics(st); const M = goalPanelModel(m, { thresholds: E.starThresholds(E.getWorld(wid), st.charId, m.rules) });
+      ok(m.goalType === 'all' && M.parts.map((p) => p.key).join() === X.keys && X.fmt(M.parts) && NOT_RS(M.parts), `${wid}/${ch}/m${months}: the parts in their units (${M.parts.map((p) => `${p.valueText} / ${p.targetText}`).join(' ; ')})`, M.parts);
+      ok(X.rule.every((w) => M.rule.includes(w)) && !/עלויות קבועות|שכר/.test(M.rule + M.gaps.join(' ')), `${wid}/${ch}/m${months}: the rule`, M.rule);
+      ok(M.gaps.every((g) => g && !/^חסרים ₪0|NaN|undefined/.test(g)) && M.parts.every((p) => p.met || M.gaps.length > 0), `${wid}/${ch}/m${months}: the gaps`, M.gaps);
+      const L = milestoneLadder(m); ok(X.rungs.every((t) => L.some((x) => x.title === t)) && !L.some((x) => /שכר|עלויות קבועות/.test(x.title)), `${wid}/${ch}/m${months}: the rungs`, L.map((x) => x.title));
+      const nx = nextMilestone(m); ok(!nx || (nx.valText && !/NaN|undefined/.test(nx.valText)), `${wid}/${ch}/m${months}: the next rung reads (${nx && nx.valText})`);
+      ok(m.goalParts.map((p) => partTag(p, m)).join() === X.tags && meterLabel(m) === X.meter, `${wid}/${ch}: HUD tags / meter label (${m.goalParts.map((p) => partTag(p, m)).join()} · ${meterLabel(m)})`);
+      const wi = m.worldIndicators; const sub = m.goalParts.map((p) => partText2125(p, wi)).filter(Boolean);
+      ok(sub.length && X.sub.every((w) => sub.some((x) => x.short.includes(w))) && sub.every((x) => !/₪0 \/ ₪0|NaN|undefined|עלויות קבועות/.test(x.short + x.long)), `${wid}/${ch}/m${months}: the HUD sub-line / sheet line (${sub.map((x) => x.short).join(' · ')})`, sub);
+      const row = moneyHubModel(m).rows.find((r) => r.id === 'world'); ok(row && row.icon === X.hub[0] && row.title === X.hub[1] && row.value.includes(X.hub[2]) && row.acts[0].act === 'world' && !/NaN|undefined/.test(row.value), `${wid}/${ch}/m${months}: 💼 row "${row && row.value}"`, row);
+      const C = WV4.chip(H, wi); ok(C && C.al && C.html && !/NaN|undefined/.test(C.al + C.html + WV4.box(H, wi)), `${wid}/${ch}/m${months}: the HUD chip "${C && C.al}"`);
+      if (wid === 'w24') { const D = { panel: wi.panel, ...wi, month: st.month }; const txt = [M.rule, ...M.gaps, ...L.map((x) => x.title), C.al, C.html, WV4.box(H, wi), WV4.panelHtml(H, wi.panel, D, btn), ...wi.panel.actions.map((a) => WV4.armText(a, D, H) || ''), ...cards].join('\n');
+        const hits = checkNeutral('w24 UI', txt.replace(/<[^>]+>/g, ' ')); ok(!hits.length && !/(הנכונה|הנכון|הכי טובה|עדיף)/.test(txt), `w24/${ch}/m${months}: the rendered words pass N-neutral and name no "right" policy`, hits); }
+    }
+  }
+  /* 14b. w25 forward contract (work/w25cont registers w25 with the goal part `modValue stakeFair` — the stake at a NORMAL market's price — and the
+     panel gauge `stake` = stakeFair plus `market`): the same model, re-keyed as that contract delivers it, reads in its words */
+    {
+    const st = play('w25', 'founderChair', 9, []); const m0 = E.metrics(st); const wi0 = m0.worldIndicators; const fair = Math.round(wi0.apex.stakeValue * 0.9);
+    const rekey = (p) => (p.key === 'stakeValue' ? { ...p, key: 'stakeFair', value: fair, label: 'שווי האחזקה שלך (בשוק רגיל)' } : p);
+    const panel = { ...wi0.panel, gauges: (wi0.panel.gauges || []).map((g) => (g.id === 'stake' ? { ...g, value: fair, market: wi0.apex.stakeValue } : g)) };
+    const m = { ...m0, goalParts: m0.goalParts.map(rekey), worldIndicators: { ...wi0, apex: { ...wi0.apex, stakeFair: fair }, panel } };
+    const M = goalPanelModel(m, { thresholds: E.starThresholds(E.getWorld('w25'), st.charId, m.rules) });
+    ok(M.parts[0].key === 'stakeFair' && M.parts[0].valueText === E.fmtM(fair) && M.parts[0].targetText === E.fmtM(1e10) && M.parts[0].label.includes('שוק רגיל'), `w25+: the stakeFair part in ₪ (${M.parts[0].label}: ${M.parts[0].valueText} / ${M.parts[0].targetText})`, M.parts[0]);
+    ok(M.rule.includes('במחיר של שוק רגיל') && M.gaps.some((g) => g.includes('במחיר של שוק רגיל')) && M.gaps.every((g) => g && !/NaN|undefined/.test(g)), 'w25+: the rule and the gap name the normal market', [M.rule, M.gaps]);
+    const L = milestoneLadder(m); ok(L.some((x) => x.title === `האחזקה שלך שווה ${E.fmtM(2.5e9)}`) && !L.some((x) => /שווי נקי/.test(x.title)), 'w25+: the stake rungs', L.map((x) => x.title));
+    ok(m.goalParts.map((p) => partTag(p, m)).join() === 'אחזקה,שליטה,רצף,מטה', 'w25+: HUD tags', m.goalParts.map((p) => partTag(p, m)));
+    const row = moneyHubModel(m).rows.find((r) => r.id === 'world'); ok(row && row.value.includes(`האחזקה ${E.fmtM(fair)} (שוק רגיל)`), `w25+: 💼 row "${row && row.value}"`);
+    const wi = m.worldIndicators; const D = { panel, ...wi, month: st.month }; const html = WV4.panelHtml(H, panel, D, btn) + WV4.box(H, wi) + WV4.chip(H, wi).al;
+    ok(html.includes('במחיר של היום') && html.includes('בשוק רגיל') && !/NaN|undefined/.test(html), 'w25+: the panel gauge shows the market stake beside the goal\'s, the box and the chip name it', html.slice(0, 300));
+  }
+}
 console.log(`hud_goal: ${n - fails}/${n} passed (${checks} mid-game checks, ${wins} won games, ${agree} star predictions = engine, ${debts} debt chips)`);
 process.exit(fails ? 1 : 0);
