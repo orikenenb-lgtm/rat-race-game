@@ -7,6 +7,8 @@
 //   node tools/build-edge.mjs --check         exit 1 if the pinned bundle differs from js/ (run in CI / before a release:
 //                                             a client engine change without a function redeploy makes honest games fail verification).
 //   node tools/build-edge.mjs --hash          print the SHA-256 of the current js/ engine (no files written).
+//   node tools/build-edge.mjs --check-site <url of the site's js/>   read-only GETs: exit 1 unless that site serves the pinned core + packs
+//                                             (what verify-result and room load there). Also writes room/_engine_pin.js + _engine_loader.js copies on build.
 //
 // How the function gets the engine: it pins the bundle's SHA-256 (engine_pin.js, a few hundred bytes) and at cold start fetches the
 // pinned files from the live game site (GitHub Pages = literally what players run), rebuilds the canonical bundle text, re-checks
@@ -29,6 +31,19 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(ROOT, 'js');
 const FN = join(ROOT, 'supabase', 'functions', 'verify-result');
+/** The `room` function is deployed on its own (MCP deploy_edge_function: every file inline, no ../ paths): it carries BYTE COPIES of
+ *  verify-result's engine_pin.js + engine_loader.js and fetches the pinned engine from the site, like verify-result. Written by every
+ *  build; `--check` fails if they differ (a stale copy = the room function pins another engine than the site → 503 for every room). */
+const ROOM_FN = join(ROOT, 'supabase', 'functions', 'room');
+export const ROOM_COPIES = [['engine_pin.js', '_engine_pin.js'], ['engine_loader.js', '_engine_loader.js']];
+function roomCopies(write) {
+  const bad = [];
+  for (const [from, to] of ROOM_COPIES) {
+    const src = readFileSync(join(FN, from), 'utf8'); const dst = join(ROOM_FN, to);
+    if (write) writeFileSync(dst, src); else if (!existsSync(dst) || readFileSync(dst, 'utf8') !== src) bad.push(to);
+  }
+  return bad;
+}
 const ENTRY = 'engine.js';
 /** Never in the verifier's core bundle: history-mode market data (34 KB), reached only by history.js's dynamic import (loadRealData). */
 export const EDGE_EXCLUDE = new Set(['data/real.js']);
@@ -104,7 +119,8 @@ function build() {
     `export const ENGINE_SHA256 = ${JSON.stringify(hash)};\nexport const ENGINE_BYTES = ${Buffer.byteLength(text)};\nexport const ENGINE_CHARS = ${text.length};\nexport const ENGINE_FILES = {\n${list(files).replace(/^    /gm, '  ')}\n};\n` +
     `export const WORLD_PACKS = {\n${packs}\n};\n`);
   for (const r of sizes(all)) console.log(`${r.id === 'core' ? 'engine core' : 'pack ' + r.id}: ${r.id === 'core' ? hash.slice(0, 12) : all.packs[r.id].hash.slice(0, 12)}  ${r.modules} modules, ${r.chars} chars (${(r.chars / r.max * 100).toFixed(1)}% of ${r.max})${r.total ? `, core + pack = ${r.total} chars` : ''}`);
-  console.log(`→ ${relative(ROOT, FN)}`);
+  roomCopies(true);
+  console.log(`→ ${relative(ROOT, FN)} (+ ${ROOM_COPIES.map(([, t]) => relative(ROOT, join(ROOM_FN, t))).join(', ')})`);
   return { hash, text };
 }
 
@@ -124,9 +140,25 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     for (const [id, p] of Object.entries(all.packs)) if (p.hash !== pin.packs[id]) { bad++; console.error(`✗ world pack ${id} changed (js/ ${p.hash.slice(0, 12)} ≠ pinned ${String(pin.packs[id]).slice(0, 12)}). Run: node tools/build-edge.mjs`); }
     for (const id of Object.keys(pin.packs)) if (!all.packs[id]) { bad++; console.error(`✗ pinned pack ${id} is no longer a lazy world`); }
     for (const r of sizes(all)) if (r.chars > r.max) { bad++; console.error(`✗ ${r.id}: ${r.chars} chars > ${r.max}`); }
+    for (const f of roomCopies(false)) { bad++; console.error(`✗ supabase/functions/room/${f} is not a byte copy of verify-result's. Run: node tools/build-edge.mjs`); }
     if (bad) process.exit(1);
     console.log(`✓ verify-result pins the current engine core ${all.core.hash} and ${Object.keys(all.packs).length} world pack(s): ${Object.entries(all.packs).map(([id, p]) => `${id} ${p.hash.slice(0, 12)}`).join(', ')}`);
     for (const r of sizes(all)) console.log(`  ${r.id}: ${r.chars} chars (${(r.chars / r.max * 100).toFixed(1)}% of ${r.max})`);
+    console.log(`✓ room carries byte copies: ${ROOM_COPIES.map(([, t]) => t).join(', ')}`);
+  } else if (args.includes('--check-site')) {
+    // read-only: does the site at <url> (the js/ folder, e.g. https://orikenenb-lgtm.github.io/rat-race-game/js/) serve exactly the PINNED
+    // engine core (+ packs)? = what verify-result and room will load there. Exit 1 if not (they would answer 503 engine_unavailable).
+    const base = String(args[args.indexOf('--check-site') + 1] || '').replace(/\/?$/, '/');
+    if (!/^https?:\/\//.test(base)) { console.error('usage: node tools/build-edge.mjs --check-site <url of the site js/ folder>'); process.exit(2); }
+    const pin = await import(join(FN, 'engine_pin.js'));
+    const get = async (list, entry) => { const fs = {}; for (const p of Object.keys(list)) { const r = await fetch(base + p); if (!r.ok) throw new Error(`${p}: HTTP ${r.status}`); fs[p] = await r.text(); }
+      const bad = Object.keys(list).filter((p) => sha256(fs[p]) !== list[p]); return { hash: sha256(bundleText(fs, entry)), bad }; };
+    let bad = 0; const c = await get(pin.ENGINE_FILES, ENTRY).catch((e) => ({ err: String(e.message) }));
+    if (c.err || c.hash !== pin.ENGINE_SHA256) { bad++; console.error(`✗ core: ${c.err || `site ${c.hash.slice(0, 12)} ≠ pin ${pin.ENGINE_SHA256.slice(0, 12)}; differs: ${c.bad.join(', ')}`}`); }
+    else console.log(`✓ core ${pin.ENGINE_SHA256.slice(0, 12)} (${Object.keys(pin.ENGINE_FILES).length} files) served by ${base}`);
+    for (const [id, pk] of Object.entries(pin.WORLD_PACKS)) { const r = await get(pk.files, pk.entry).catch((e) => ({ err: String(e.message) })); if (r.err || r.hash !== pk.sha256) { bad++; console.error(`✗ pack ${id}: ${r.err || 'differs: ' + r.bad.join(', ')}`); } }
+    if (!bad) console.log(`✓ all ${Object.keys(pin.WORLD_PACKS).length} world packs served`);
+    process.exit(bad ? 1 : 0);
   } else if (args.includes('--hash')) console.log(sha256(bundleText(collect())));
   else if (args.includes('--sizes')) for (const r of sizes(collectAll())) console.log(JSON.stringify(r));
   else build();
