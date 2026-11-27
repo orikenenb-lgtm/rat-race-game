@@ -823,6 +823,18 @@ p_c,k = max(1, round(p_c,k−1 × (1 + r_c,k)))                      // ≥ 1 ag
 **Unlock:** ★ in w25 (the owner/admin override applies). **Never ranked:** `ranked:false`, no ★, no daily, no leaderboard. Its own local stats
 (runs finished, best goal %) and cosmetic badges. Allowed in private rooms with `access:'room'`, where everyone gets the same RunSpec and seed.
 
+**As built (2026-11-27, scoped — `js/worlds/open-economy.js`, `tests/open_economy.test.mjs`, `tests/open_economy_e2e.py`):** a run is an endless
+chain of **seasons**. `composeSeason(runSeed, season)` (own PRNG from `seedFrom('open:…')`, never a game stream) draws a released map
+(early seasons from the earlier maps, never the previous season's), a character, 0–3 traits (seasons 1 / 2–3 / 4–6 / 7+) from TRAITS
+(הון מועט, יוקר מחיה, משכורת קטנה, כלכלה סוערת, כסף יקר — each with its lesson) and a clock factor 1 → 0.76. `buildOpenWorld` overlays the base
+map (one scaled character, the time limit and ★ scaled, cycle amp / loan rate tweaked; the base object is never mutated) and registers it as
+world `x<season>-<seed base 36>`; the base goal, modules and decks are unchanged, so no engine branch exists and every map's replay is
+untouched. A clear within the season's limit → the next season (+100 × season + 5 per month to spare); anything else ends the run. The
+record (most seasons, best score) lives in `rr2-progress.open` — local only, never synced; `net.finish` refuses every season id; unlock =
+the last built map of the strict linear chain finished (admin / unlockAll memory-only). Lobby: the ∞ card after the 6 worlds → its page
+(record, the season card with traits and lessons) → start / resume; a season's end has its own card. Not built from the spec below: goal
+templates, base-world market tilts, rooms, the curated fallback list (the composer always returns; every base is a released map).
+
 ### 5.1 A run = a RunSpec (≤ 2 KB JSON, stored in the save, replayable)
 
 ```

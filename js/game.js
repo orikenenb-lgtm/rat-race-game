@@ -28,6 +28,7 @@ import { packCheckpoint, unpackCheckpoint } from './ckcodec.js';
 import { nextMilestone, moneyHubModel } from './hudgoal.js';
 import { NEWS as WV3NEWS } from './render/worldview1420.js';   // w14 / w17 / w18 / w19 / w20: the news kinds (icon, bad, keep)
 import * as CL from './candlelog.js';   // CATALOG-25 §3.9: light candle view — candles rebuilt from st.actions (never saved)
+import { isOpenId, ensureOpenWorld } from './worlds/open-economy.js';   // ∞ הכלכלה הפתוחה: a season's world is registered before its game
 import { debtSnap, newDebt } from './hudgoal.js';   // wave 2 (A2 G-07): new-debt chip = difference of two engine snapshots   // 3D upgrade wave 1: tile names / descriptions (render-side)
 /* wave 3b — live rooms: a RemoteDriver (js/remote.js) holds the game on the server. D = null → a local game, nothing changes.
  * With D: every engine mutation is an intent (await), S is replaced in place by the server's redacted view, no saves/⚡/ghosts. */
@@ -673,7 +674,7 @@ async function startInner(cfg, my) {
   // worlds wave 0: a lazy world (w5 …) needs its rules before createGame / resume / deserialize. The lobby loads them first; this covers
   // every other way in (main.js resume after a 2D → 3D reload, a room start, the fallback lobby).
   if (cfg.worldId && cfg.worldId !== 'h' && typeof E.ensureWorld === 'function' && typeof E.isLoaded === 'function' && !E.isLoaded(cfg.worldId)) {
-    try { await E.ensureWorld(cfg.worldId); }
+    try { await (isOpenId(cfg.worldId) ? ensureOpenWorld(cfg.worldId) : E.ensureWorld(cfg.worldId)); }
     catch (e) { console.warn('world rules', e); if (my !== gen) return false; busy = false; OV.hideLoading(); ui.toast('לא הצלחנו לטעון את המפה. בדוק את החיבור ונסה שוב.', { kind: 'bad', ms: 6000 }); bus.emit('lobby:open', {}); return false; }
     if (my !== gen) return false;
   }
