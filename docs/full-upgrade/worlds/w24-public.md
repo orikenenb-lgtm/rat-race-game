@@ -50,7 +50,8 @@ The pack is w24.js + mech/public.js. The state's money is **not** the player's c
   kept: +0.5 a month (to 90); broken: −25 and the rule ends (lesson `credibility`); dropping it: −15. Without a rule credibility drifts to 45.
 - **Satisfaction** moves 25 %/month toward 54 + the levers + growth ((real − 2 %) × 250, ± 8) − 8 in the global fund's programme − 12 for
   3 months after a disaster + the character's start bonus (decaying 1.5 %/month).
-- **State companies:** privatise (debt − 4 / 3 / 2.5 % of GDP now; the dividend is lost). **The global fund** (when the spread ≥ 3.5 %):
+- **State companies:** privatise (debt − 4 / 3 / 2.5 % of GDP now; the dividend is lost). A sale within 12 months of the previous one fetches
+  40 % of the price (balance round 2026-11-27: buyers see a seller in a hurry; the label shows the price of today). **The global fund** (when the spread ≥ 3.5 %):
   the spread capped at 1.5 % for 24 months; taxes not low, transfers not high; credibility +10.
 
 ### Market cards
@@ -72,7 +73,7 @@ The pack is w24.js + mech/public.js. The state's money is **not** the player's c
 3. One lever at a time, never reversing one within 6 months (except in a recession): in a recession taxes back to mid; with a rule at risk,
    taxes up or transfers down; satisfaction < 51 → taxes down / services up / transfers up if the budget allows; deficit over its limit →
    transfers down or taxes up (satisfaction ≥ 57); debt > 60 % in a boom (or > 66 %) → taxes up (satisfaction ≥ 56); debt ≤ 56 % → taxes back to mid.
-4. Privatise one company at a time while debt > 70 % after month 18; the global fund only at a spread ≥ 5 %.
+4. Privatise one company at a time while debt > 70 % after month 18, a year apart (never at the rushed price); the global fund only at a spread ≥ 5 %.
 
 ### Characters
 | character | debt/GDP | credibility | satisfaction | edge |
@@ -117,6 +118,47 @@ The pack is w24.js + mech/public.js. The state's money is **not** the player's c
 | G-time | met | median 91 rolls (p10 75, p90 116) · median won months smart 64 guide 64 |
 | W24-rg | met | smart 93% · austerityAlways 0% · spendAlways 0% |
 | W24-cred | met | ruleBreaker 2.56% · smart 1.07% · Δ 1.49 pp |
+
+### Balance round 2026-11-27 (G-dom ablation)
+`privatiseAll` (sell all three companies at once) no longer matches the guide: a second sale within 12 months fetches 40 % of the price,
+so the debt falls much less while every dividend is lost all the same. Lesson: selling assets is a one-off — selling them in a hurry is a
+cheap one-off. The guide sells one a year apart. w24 is not live yet (no saves), so no balance stamp is needed. Tries: rush price 60 % →
+Δ 3 pp; 45 % → Δ 4.6 pp; 50 % with a 24-month window → Δ 1 pp (the guide waits too long); dividends × 1.4 → no change (reverted).
+N = 36, rules 7, core engine 8dfce34703b1:
+
+| policy | in time | won | median months | bankrupt |
+|---|---|---|---|---|
+| guideTapper | 92% | 100% | 65 | 0% |
+| blindTapper | 0% | 31% | 114 | 0% |
+| naive | 0% | 0% | — | 0% |
+| smart | 92% | 100% | 65 | 0% |
+| saver | 0% | 0% | — | 0% |
+| founder | 0% | 50% | 115 | 0% |
+| diversified | 69% | 100% | 74 | 0% |
+| gambler | 0% | 0% | — | 0% |
+| f:frugal | 92% | 100% | 65 | 0% |
+| f:none | 92% | 100% | 65 | 0% |
+| maxDebt | 92% | 100% | 65 | 0% |
+| spendAlways | 0% | 0% | — | 0% |
+| austerityAlways | 0% | 0% | — | 0% |
+| ruleBreaker | 1% | 60% | 106 | 0% |
+| privatiseAll | 86% | 100% | 63 | 0% |
+
+| gate | status | numbers |
+|---|---|---|
+| G-guide guideTapper in time ≥ 60 % pooled, worst character ≥ 50 % | met | 92% · worst 78% · economist 100% formerBanker 97% reformer 78% |
+| G-blind blindTapper in time ≤ 8 % | met | 0% |
+| G-smart smart ≥ naive + 5 pp and smart median months < naive | met | smart 92% med 65 · naive 0% med — |
+| G-reach every character: smart in time ≥ 40 % | met | economist 100% · formerBanker 97% · reformer 78% |
+| G-loss naive or maxDebt bankrupt / out of time ≥ 15 % AND smart loses ≥ 5 % | met | naive 100% (bankrupt 0%) · maxDebt 8% (bankrupt 0%) · smart loses 8% |
+| G-dom no archetype best in > 60 % of cells (A4); every module ablation loses to smart by ≥ 5 pp | NOT met | cells 3: saver 0% founder 0% diversified 100% gambler 0% · ablations: privatiseAll 86% (Δ 6 pp) |
+| G-frugal f:frugal is not the best (it does not beat smart by > 5 pp) | met | f:frugal 92% vs smart 92% · f:none 92% |
+| G-durable ≥ 85 % of winners (smart, guide) still meet the goal 24 months after the win | met | 216/216 = 100% |
+| G-time median won rolls (smart + guide) 60–100 | met | median 93 rolls (p10 75, p90 117) · median won months smart 65 guide 65 |
+| W24-rg austerityAlways and spendAlways both lose to smart by ≥ 10 pp in time | met | smart 92% · austerityAlways 0% · spendAlways 0% |
+| W24-cred ruleBreaker average spread ≥ smart + 1 pp | met | ruleBreaker 2.56% · smart 1.09% · Δ 1.47 pp |
+
+G-dom stays **NOT met** only for its A4 part (`diversified` = the guide's own play); the ablation part is met (Δ 6 pp, was −1 pp).
 
 **Open gates:** G-dom — `diversified` is the guide's play; the archetypes map to austerity (saver), the rule breaker (founder) and spending
 (gambler), and all lose; the ablation `privatiseAll` does **not** lose (94 % vs 93 %): selling every company at once buys the debt part

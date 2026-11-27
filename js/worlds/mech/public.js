@@ -29,7 +29,10 @@ export const REG = Object.freeze({ boom: Object.freeze({ label: 'צמיחה בע
 export const COS = Object.freeze([Object.freeze({ n: 'חברת החשמל של האי', div: 0.0025, price: 0.04 }), Object.freeze({ n: 'חברת הדואר של האי', div: 0.002, price: 0.03 }), Object.freeze({ n: 'חברת המים הלאומית', div: 0.0015, price: 0.025 })]);
 /** TUNE: base potential growth, inflation, population growth, the base spending, rule limits, spread terms, the tech hub, the global fund. */
 export const CP = Object.freeze({ g0: 0.015, infl: 0.02, popG: 0.006, base: 0.06, ruleLim: 0.03, escape: 0.045, rate: 0.03, roll: 96, s0: 0.003, sDebt: 0.06, sDef: 0.3, sCred: 0.0004,
-  tech: 0.01, satBase: 54, gfCap: 0.015, gfM: 24, tantrum: 0.015, disaster: 0.02, stopGo: 6 });
+  tech: 0.01, satBase: 54, gfCap: 0.015, gfM: 24, tantrum: 0.015, disaster: 0.02, stopGo: 6, rushM: 12, rush: 0.4 });
+/** The sale price of state company i now (share of GDP × GDP): a sale within CP.rushM months of the previous one fetches CP.rush of it —
+ *  buyers see a seller in a hurry (the debt falls less, the dividend is lost all the same). */
+export const privPrice = (st, i) => { const S = P(st); const rush = S.lastPriv != null && st.month - S.lastPriv < CP.rushM; return r1000(S.gdp * COS[i].price * (rush ? CP.rush : 1)); };
 export const RATINGS = Object.freeze(['B', 'BB', 'BBB', 'A', 'AA', 'AAA']);
 const r1000 = (x) => Math.round(x / 1000) * 1000;
 const round3 = (x) => Math.round(x * 1000) / 1000;
@@ -165,7 +168,7 @@ pub.act = {
     if (S.prog.some((x) => x.k === k && x.left > 0)) return fail(out, 'תוכנית כזאת כבר בבנייה'); S.prog.push({ k, left: PROG[k].m, hold: 0, at: -1 }); out.toast = `${PROG[k].n} מתחילה: ${PROG[k].m} חודשים.`; return true; },
   rule(st, p, out, ctx) { const S = P(st); const on = String(p) === 'on'; if (S.rule === on) return fail(out, 'כבר כך');
     if (on) { S.rule = true; S.ruleAt = st.month; S.cred = Math.min(90, S.cred + 5); ctx.lesson(st, out, 'credibility'); } else { S.rule = false; S.cred = Math.max(0, S.cred - 15); S.breaks++; } return true; },
-  priv(st, p, out) { const S = P(st); const i = +p; if (!(i >= 0 && i < COS.length) || S.sold[i]) return fail(out, 'bad_param'); S.sold[i] = true; S.debt = Math.max(0, S.debt - r1000(S.gdp * COS[i].price)); S.privs++; return true; },
+  priv(st, p, out) { const S = P(st); const i = +p; if (!(i >= 0 && i < COS.length) || S.sold[i]) return fail(out, 'bad_param'); const now = privPrice(st, i); S.sold[i] = true; S.debt = Math.max(0, S.debt - now); S.privs++; S.lastPriv = st.month; return true; },
   fund(st, p, out) { const S = P(st); const on = String(p) === 'on'; if (S.fundOn === on) return fail(out, 'כבר כך'); if (!on && S.fund > 0) { S.debt = Math.max(0, S.debt - S.fund); S.fund = 0; } S.fundOn = on; return true; },
   gfund(st, p, out) { const S = P(st); if (S.gf >= st.month) return fail(out, 'כבר בתוכנית'); if (spread(st) < 0.035) return fail(out, 'הקרן העולמית עוזרת רק כשהריבית גבוהה');
     S.gf = st.month + CP.gfM; if (S.tax < 1) S.tax = 1; if (S.tr > 1) S.tr = 1; S.cred = Math.min(90, S.cred + 10); return true; },
@@ -186,7 +189,7 @@ function plan(st) { const S = P(st); const d = debtGdp(st); const s = S.sat; con
   else if (d > 0.62 && s >= 58 && S.tr > 0 && S.reg !== 'recession') lv = dn('tr');
   else if (d <= 0.56 && S.tax === 2 && S.reg !== 'boom') lv = dn('tax');
   if (lv) t.push(lv);
-  if (d > 0.7 && m > 18) { const i = S.sold.indexOf(false); if (i >= 0) t.push(['priv', String(i)]); }
+  if (d > 0.7 && m > 18 && !(S.lastPriv != null && m - S.lastPriv < CP.rushM)) { const i = S.sold.indexOf(false); if (i >= 0) t.push(['priv', String(i)]); }
   if (spread(st) >= 0.05) t.push(['gfund', null]);
   return t; }
 function actionList(st, ctx) {
@@ -197,7 +200,7 @@ function actionList(st, ctx) {
   for (const k of Object.keys(PROG)) { const n = S.prog.filter((x) => x.k === k).length; out.push({ id: 'prog', param: k, label: `${PROG[k].n} (${ctx.fmtM(Math.round(gm * PROG[k].cost))} בשנה, ${PROG[k].m} חודשים; הצמיחה עולה ${PROG[k].lag} חודשים אחרי הסיום)`,
     enabled: n < PROG[k].max && !S.prog.some((x) => x.k === k && x.left > 0), suggested: sug('prog', k), yearly: Math.round(gm * PROG[k].cost), months: PROG[k].m, lag: PROG[k].lag, growth: PROG[k].g * (n ? 0.6 : 1) }); }
   out.push({ id: 'rule', param: S.rule ? 'off' : 'on', label: S.rule ? 'לבטל את הכלל הפיסקלי (האמון יורד)' : `להכריז על כלל: גירעון עד ${CP.ruleLim * 100}% מהתוצר (${CP.escape * 100}% במיתון)`, enabled: true, suggested: sug('rule', S.rule ? 'off' : 'on') });
-  COS.forEach((c, i) => out.push({ id: 'priv', param: String(i), label: `להפריט את ${c.n} (${ctx.fmtM(r1000(gm * c.price))} עכשיו, ${ctx.fmtM(r1000(gm * c.div))} דיבידנד בשנה שלא ייכנס)`, enabled: !S.sold[i], suggested: sug('priv', i), now: r1000(gm * c.price), lostYearly: r1000(gm * c.div) }));
+  COS.forEach((c, i) => { const now = privPrice(st, i); const rush = now < r1000(gm * c.price); out.push({ id: 'priv', param: String(i), label: `להפריט את ${c.n} (${ctx.fmtM(now)} עכשיו${rush ? ` — מכירה שנייה בתוך ${CP.rushM} חודשים: הקונים יודעים שממהרים, ${Math.round(CP.rush * 100)}% מהמחיר` : ''}, ${ctx.fmtM(r1000(gm * c.div))} דיבידנד בשנה שלא ייכנס)`, enabled: !S.sold[i], suggested: sug('priv', i), now, rush, lostYearly: r1000(gm * c.div) }); });
   out.push({ id: 'fund', param: S.fundOn ? 'off' : 'on', label: S.fundOn ? 'עודפים יחזירו חוב (הקרן תפרע את החוב)' : 'עודפים ייכנסו לקרן העושר (תשואה לפי העולם)', enabled: true, suggested: false });
   out.push({ id: 'gfund', param: null, label: `תוכנית של הקרן העולמית: ריבית עד ${CP.gfCap * 100}% ל־${CP.gfM} חודשים, בלי מסים נמוכים ובלי קצבאות גבוהות`, enabled: S.gf < st.month && spread(st) >= 0.035, suggested: sug('gfund', null) });
   return out;

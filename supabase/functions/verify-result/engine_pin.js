@@ -124,8 +124,8 @@ export const WORLD_PACKS = {
     "worlds/adapters/carry.js": "6f6e65ee702c50e4733129803945c8a1475644532bba529b275949f3685253c2",
     "worlds/w23.js": "dc75c514d8d2d743abad885983493dfd34d2bad4ffe2887440afa604c2197a2e",
   } },
-  "w24": { sha256: "ef89a6a36c3496179e6a4ffe9e344fa8474945dce9fb84210a6e9d61d04bb4f8", chars: 35592, bytes: 40477, entry: "worlds/w24.js", files: {
-    "worlds/mech/public.js": "415df920595c135344becaf53867ef673b9ba4a55a64e441e4dbe830f02ab6c3",
+  "w24": { sha256: "5d2b466080d33f4579633aa8268ddf8f6d98756e2ecde084b36ce690f5321ceb", chars: 36280, bytes: 41215, entry: "worlds/w24.js", files: {
+    "worlds/mech/public.js": "95a5a6b7ce70c34d2bcccf8d15d0618db777f5c52b381937caa3346e9276a111",
     "worlds/w24.js": "7472d95277564362ee7d546e862070de9ae371374b32620ed411848f1896c836",
   } },
 };
