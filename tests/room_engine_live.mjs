@@ -96,7 +96,7 @@ try {
   r = await call(BAD_PORT, B, 'tick', c.room_id);
   check('tampered site: a second call within the minute → 503 again without touching the site', r.status === 503 && r.body?.error === 'engine_unavailable' && hits.bad === hb, { r, fetched: hits.bad - hb });
   const hB = await health(BAD_PORT);
-  check('tampered site: health GET loads nothing and reports engineLoaded:false', hB.ok && hB.engineLoaded === false && hB.engineSource === null && hits.bad === hb, hB);
+  check('tampered site: health GET loads nothing and reports engineLoaded:false', hB.ok && hB.engineLoaded === false && hB.engineSource === null && hB.loader === null && hits.bad === hb, hB);
   r = await call(BAD_PORT, A, 'start', c.room_id).catch(() => null);
   check('tampered site: still nothing written after 3 calls', snap() === s0);
 
@@ -109,7 +109,7 @@ try {
   const pin = (await import(join(ROOT, 'supabase', 'functions', 'room', '_engine_pin.js'))).ENGINE_SHA256;
   check('pinned site: start → 200, the room plays with this checkout\'s pin', r.status === 200 && psql(`select status || '|' || engine_sha from game.rooms where id = '${c.room_id}'`) === `playing|${pin}`, { r: r.status, body: r.body?.error });
   const hG = await health(GOOD_PORT);
-  check('pinned site: health {engineLoaded:true, engineSource:"site", engine:<pin>}', hG.engineLoaded === true && hG.engineSource === 'site' && hG.engine === pin, hG);
+  check('pinned site: health {engineLoaded:true, engineSource:"site", loader:"blob", engine:<pin>} (Deno loads blob: module URLs)', hG.engineLoaded === true && hG.engineSource === 'site' && hG.loader === 'blob' && hG.engine === pin, hG);
   const cold = logs.good.split('\n').filter((l) => l.includes('"cold":true')).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
   check('pinned site: one cold POST logged', cold.length === 1, logs.good.slice(-400));
   if (cold[0]) console.log(`      cold start (fetch ${Object.keys((await import(join(ROOT, 'supabase', 'functions', 'room', '_engine_pin.js'))).ENGINE_FILES).length} files from the site + hash + load + start): ${cold[0].cpu_ms} ms CPU, ${cold[0].ms} ms wall`);

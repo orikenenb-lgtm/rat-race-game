@@ -31,7 +31,7 @@ export function canonical(files, entry) {
  * @param {object} o
  * @param {string} o.base       URL of the site's js/ folder, ending in '/'
  * @param {{ENGINE_SHA256:string, ENGINE_FILES:Record<string,string>, WORLD_PACKS:Record<string,any>}} o.pin
- * @param {{loadEngine:Function, loadWorldPack:Function}} o.loader
+ * @param {{loadEngine:Function, loadWorldPack:Function, loaderInfo?:Function}} o.loader
  * @param {typeof fetch} [o.fetch]  @param {() => number} [o.now]  @param {number} [o.timeoutMs]  @param {(msg:string) => void} [o.log]
  */
 export function engineSite({ base, pin, loader, fetch: f = globalThis.fetch, now = Date.now, timeoutMs = 8000, log = (m) => console.warn(m) }) {
@@ -107,6 +107,6 @@ export function engineSite({ base, pin, loader, fetch: f = globalThis.fetch, now
     })().finally(() => { delete packBusy[worldId]; });
     return packBusy[worldId];
   }
-  const status = () => ({ loaded: !!mod, source: source || null });
+  const status = () => ({ loaded: !!mod, source: source || null, loader: mod && typeof loader.loaderInfo === 'function' ? (loader.loaderInfo(mod)?.kind ?? null) : null });
   return { engine, needsPack, ensureWorld, status };
 }

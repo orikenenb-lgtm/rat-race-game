@@ -38,6 +38,7 @@ function spyLoader() {
   const l = { core: 0, pack: 0 };
   l.loadEngine = async (t) => { l.core++; return realLoader.loadEngine(t); };
   l.loadWorldPack = async (E, c, p) => { l.pack++; return realLoader.loadWorldPack(E, c, p); };
+  l.loaderInfo = realLoader.loaderInfo;
   return l;
 }
 let clock = 1_000_000; const now = () => clock;
@@ -55,11 +56,13 @@ check('canonical() = tools/build-edge.mjs bundleText()', S.canonical(files, 'eng
 // ------------------------------------------------ happy path, cache, concurrency
 {
   const s = site(); const { l, x } = mk(s);
-  check('health before any call: not loaded, no source', !x.status().loaded && x.status().source === null, x.status());
+  check('health before any call: not loaded, no source, no loader kind', !x.status().loaded && x.status().source === null && x.status().loader === null, x.status());
   const all = await Promise.all([x.engine(), x.engine(), x.engine(), x.engine(), x.engine()]);
   check(`5 concurrent cold calls share ONE site attempt (${nCore} files fetched once, loader called once)`, s.hits === nCore && l.core === 1 && all.every((E) => E === all[0]), { hits: s.hits, core: l.core });
   const E = all[0];
   check('the loaded engine works (createGame w1) and status = loaded from the site', typeof E.createGame === 'function' && !!E.createGame({ worldId: 'w1', seed: 7, mode: 'free' }) && x.status().loaded && x.status().source === 'site', x.status());
+  const DENO = typeof globalThis.Deno !== 'undefined';
+  check(`status().loader = '${DENO ? 'blob' : 'data'}' (what the health GET reports; Node cannot import blob: URLs)`, x.status().loader === (DENO ? 'blob' : 'data'), x.status());
   const h = s.hits; const E2 = await x.engine();
   check('cached per isolate: a later call fetches nothing', E2 === E && s.hits === h && l.core === 1, { hits: s.hits - h });
   check('needsPack: core worlds w1–w4 never need a pack', ['w1', 'w2', 'w3', 'w4'].every((w) => !x.needsPack(E, w)));
@@ -145,5 +148,5 @@ check('canonical() = tools/build-edge.mjs bundleText()', S.canonical(files, 'eng
   check(`deploy list = ${want.join(', ')} (transitive imports), ${bytes} bytes < 150 KB`, JSON.stringify(list) === JSON.stringify(want) && bytes < 150_000, { list, bytes });
 }
 
-console.log(`\nroom_engine_site: ${passed} passed, ${failed} failed`);
+console.log(`\nroom_engine_site (${typeof globalThis.Deno !== 'undefined' ? 'deno' : 'node'}): ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -24,7 +24,7 @@
 // _engine_loader.js — ONLINE_RELEASE.md §6. chat_rules.js is not imported (chat is SQL-only).
 import postgres from 'npm:postgres@3.4.5';
 import { ENGINE_SHA256, ENGINE_FILES, WORLD_PACKS } from './_engine_pin.js';
-import { loadEngine, loadWorldPack } from './_engine_loader.js';
+import { loadEngine, loadWorldPack, loaderInfo } from './_engine_loader.js';
 import { engineSite, EngineUnavailable } from './engine_site.js';
 import * as C from './room_core.js';
 import { loadRoom, saveRoom, priorAction, recentRate } from './room_store.js';
@@ -48,7 +48,7 @@ const pgMsg = (e: unknown) => String((e as any)?.message ?? '');
 
 // ---------------------------------------------------------------- engine (pinned, from the live site, cached per isolate)
 const ENGINE_BASE = (Deno.env.get('RR_ENGINE_BASE_URL') ?? 'https://orikenenb-lgtm.github.io/rat-race-game/js/').replace(/\/?$/, '/');
-const SITE = engineSite({ base: ENGINE_BASE, pin: { ENGINE_SHA256, ENGINE_FILES, WORLD_PACKS }, loader: { loadEngine, loadWorldPack } });
+const SITE = engineSite({ base: ENGINE_BASE, pin: { ENGINE_SHA256, ENGINE_FILES, WORLD_PACKS }, loader: { loadEngine, loadWorldPack, loaderInfo } });
 const unavailable = (e: unknown) => { if (e instanceof EngineUnavailable) throw new HttpError('engine_unavailable', 503); throw e; };
 const engine = () => SITE.engine().catch(unavailable);                       // never executes unpinned code
 const ensureWorld = (E: any, w: string) => SITE.ensureWorld(E, w).catch(unavailable);
@@ -109,7 +109,7 @@ async function tx1(sql: any, E: any, op: string, id: string, room: string, inten
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
   try {
-    if (req.method === 'GET') return json(200, { ok: true, engine: ENGINE_SHA256, engineLoaded: SITE.status().loaded, engineSource: SITE.status().source, core: C.CORE_VERSION });   // health: loads nothing
+    if (req.method === 'GET') return json(200, { ok: true, engine: ENGINE_SHA256, engineLoaded: SITE.status().loaded, engineSource: SITE.status().source, loader: SITE.status().loader, core: C.CORE_VERSION });   // health: loads nothing; loader = 'blob' | 'data' once loaded
     if (req.method !== 'POST') return json(405, { ok: false, error: 'method_not_allowed' });
     if (+(req.headers.get('content-length') ?? 0) > MAX_BODY) return json(413, { ok: false, error: 'too_big' });
     const text = await req.text();

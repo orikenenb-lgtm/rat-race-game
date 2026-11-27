@@ -18,7 +18,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DENO = typeof globalThis.Deno !== 'undefined';
 const L = await import(join(ROOT, 'supabase', 'functions', 'verify-result', 'engine_loader.js'));
 const pin = await import(join(ROOT, 'supabase', 'functions', 'verify-result', 'engine_pin.js'));
-let passed = 0, failed = 0;
+let passed = 0, failed = 0, skipped = 0;
+const skip = (name, why) => { skipped++; console.log(`SKIP  ${name}  (${why})`); };
 const check = (name, ok, ev) => { ok ? passed++ : failed++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok ? '' : '  ' + String(JSON.stringify(ev)).slice(0, 300)}`); };
 const rejects = async (p) => { try { await p; return null; } catch (e) { return e; } };
 const all = collectAll();
@@ -71,14 +72,36 @@ for (const w of ['w22', 'w5']) {
 // the fallback, forced (Node is always on it; these make Deno take it too)
 for (const [name, fn] of [['missing', undefined], ['throwing', () => { throw new Error('no blobs here'); }], ['unimportable', () => 'blob:null/00000000-0000-4000-8000-000000000000']]) {
   const E2 = await withCOU(fn, () => L.loadEngine(all.core.text));
-  check(`createObjectURL ${name} → data: URLs, the engine works and plays the same game as the first engine`, L.loaderInfo(E2)?.kind === 'data' && play(E2, 'w1', 11) === play(E, 'w1', 11), L.loaderInfo(E2));
+  // Node: E is already a data: engine, so the same data: URLs give back the very same namespace — only that is checked there
+  if (DENO) check(`createObjectURL ${name} → data: URLs, a second engine instance that plays the same game as the blob: engine`, L.loaderInfo(E2)?.kind === 'data' && E2 !== E && play(E2, 'w1', 11) === play(E, 'w1', 11), L.loaderInfo(E2));
+  else check(`createObjectURL ${name} → data: URLs (Node: the same namespace as the first data: engine)`, L.loaderInfo(E2)?.kind === 'data' && E2 === E, L.loaderInfo(E2));
 }
 const Ed = await withCOU(undefined, () => L.loadEngine(all.core.text));
-check('a blob: engine and a data: engine give byte-identical games (w1, w2, w3, w4)', ['w1', 'w2', 'w3', 'w4'].every((w, i) => play(E, w, 100 + i) === play(Ed, w, 100 + i)));
+if (DENO) check('a blob: engine and a data: engine give byte-identical games (w1, w2, w3, w4)', Ed !== E && ['w1', 'w2', 'w3', 'w4'].every((w, i) => play(E, w, 100 + i) === play(Ed, w, 100 + i)));
+else skip('a blob: engine and a data: engine give byte-identical games', 'Node has no blob: engine; run under Deno');
 {
   await L.loadWorldPack(Ed, all.core.text, all.packs.w7.text);
   const n = L.loaderInfo(Ed).modules;
   check('a pack on a data: core uses data: URLs and the data: core\'s modules', Ed.isLoaded('w7') && n === Object.keys(all.core.files).length + Object.keys(all.packs.w7.files).length + (DENO ? 0 : Object.keys(all.packs.w22.files).length + Object.keys(all.packs.w5.files).length), { n });
+}
+// loadWorldPack refuses what it cannot put on the core's module map
+{
+  const fake = { registerWorld: () => { throw new Error('must not register'); } };
+  let e = await rejects(L.loadWorldPack(fake, all.core.text, all.packs.w8.text));
+  check('loadWorldPack: an engine this loader did not load → throws (no guessing at module URLs)', /not loaded by loadEngine/.test(String(e)), String(e));
+  const other = JSON.parse(all.core.text); other.files['rng.js'] += '\n';
+  e = await rejects(L.loadWorldPack(E, other, all.packs.w8.text));
+  check('loadWorldPack: a core other than the one E was loaded from → throws', /not the core/.test(String(e)) && !E.isLoaded('w8'), String(e));
+  const pk = JSON.parse(all.packs.w8.text); pk.files['rng.js'] = all.core.files['rng.js'];
+  e = await rejects(L.loadWorldPack(E, all.core.text, pk));
+  check('loadWorldPack: a pack file that is a core module → throws', /is a core module/.test(String(e)) && !E.isLoaded('w8'), String(e));
+  const w22 = JSON.parse(all.packs.w22.text); const k = Object.keys(w22.files).find((f) => f !== w22.entry);
+  const clash = { entry: 'worlds/w8.js', files: { ...JSON.parse(all.packs.w8.text).files, [k]: w22.files[k] + '\n// another version\n' } };
+  e = await rejects(L.loadWorldPack(E, all.core.text, clash));
+  check(`loadWorldPack: a module already loaded by another pack (${k}) with a DIFFERENT source → throws`, /differs from the one already loaded/.test(String(e)) && !E.isLoaded('w8'), String(e));
+  const n0 = L.loaderInfo(E).modules; const same = { entry: 'worlds/w8.js', files: { ...JSON.parse(all.packs.w8.text).files, [k]: w22.files[k] } };
+  await L.loadWorldPack(E, all.core.text, same);
+  check(`loadWorldPack: … with the SAME source it is reused (one instance): only w8's own ${Object.keys(all.packs.w8.files).length} module(s) are added`, E.isLoaded('w8') && L.loaderInfo(E).modules - n0 === Object.keys(all.packs.w8.files).length, { added: L.loaderInfo(E).modules - n0 });
 }
 if (DENO) {
   const e = await withCOU(() => { throw new Error('blobs gone'); }, () => rejects(L.loadWorldPack(E, all.core.text, all.packs.w6.text)));
@@ -87,5 +110,5 @@ if (DENO) {
   check('Deno: … and loads once blob: URLs work again', E.isLoaded('w6'));
 }
 
-console.log(`\nengine_loader (${DENO ? 'deno' : 'node'}): ${passed} passed, ${failed} failed`);
+console.log(`\nengine_loader (${DENO ? 'deno' : 'node'}): ${passed} passed, ${failed} failed, ${skipped} skipped`);
 if (failed) { if (DENO) Deno.exit(1); else process.exit(1); }

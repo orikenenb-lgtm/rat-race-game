@@ -47,6 +47,7 @@ function urlsFor(files, mk, known = {}) {
 
 /** How each loaded engine namespace was built: {kind: 'blob'|'data', urls: {path: url}, files}. Read by loadWorldPack and loaderInfo. */
 const LOADED = new WeakMap();
+let warned = false;
 const revoke = (us) => { for (const u of us) try { if (u.startsWith('blob:')) URL.revokeObjectURL(u); } catch (_e) { /* ignore */ } };
 
 /** Import `entry` of `files` with blob: URLs, else with data: URLs. → {ns, kind, urls}. `known`/`kind` given = a pack on a loaded core. */
@@ -61,6 +62,7 @@ async function importFiles(files, entry, known, kind) {
     } catch (e) {
       if (b) revoke(b.made);
       if (kind === 'blob') throw e;                        // a pack on a blob core must use the core's blob modules: no silent mix
+      if (!warned) { warned = true; console.warn('engine loader: blob: failed, using data:', String(e)); }   // once per process (Node: always)
     }
   }
   const d = urlsFor(files, dataUrl, known);
@@ -71,7 +73,7 @@ async function importFiles(files, entry, known, kind) {
 export async function loadEngine(bundle) {
   const b = typeof bundle === 'string' ? JSON.parse(bundle) : bundle;
   const r = await importFiles(b.files, b.entry, {}, undefined);
-  if (!LOADED.has(r.ns)) LOADED.set(r.ns, { kind: r.kind, urls: r.urls, files: b.files });
+  if (!LOADED.has(r.ns)) LOADED.set(r.ns, { kind: r.kind, urls: r.urls, files: b.files, src: { ...b.files } });
   return r.ns;
 }
 /**
@@ -82,15 +84,17 @@ export async function loadEngine(bundle) {
 export async function loadWorldPack(E, core, pack) {
   const c = typeof core === 'string' ? JSON.parse(core) : core; const p = typeof pack === 'string' ? JSON.parse(pack) : pack;
   const rec = LOADED.get(E);
-  if (rec && Object.keys(c.files).every((k) => rec.files[k] === c.files[k])) {
-    const r = await importFiles({ ...c.files, ...p.files }, p.entry, rec.urls, rec.kind);
-    for (const k of Object.keys(p.files)) if (!rec.urls[k]) rec.urls[k] = r.urls[k];
-    return E.registerWorld(r.ns.default);
+  if (!rec) throw new Error('engine loader: this engine was not loaded by loadEngine (no module map to put the pack on)');
+  if (!Object.keys(c.files).every((k) => rec.files[k] === c.files[k]) || Object.keys(rec.files).length !== Object.keys(c.files).length)
+    throw new Error('engine loader: the core given is not the core this engine was loaded from');
+  for (const k of Object.keys(p.files)) {
+    if (c.files[k] != null) throw new Error('engine loader: pack file ' + k + ' is a core module');
+    // a module shared by two packs is reused (one instance, like the browser) only if it is the very same source
+    if (rec.urls[k] != null && rec.src[k] !== p.files[k]) throw new Error('engine loader: pack file ' + k + ' differs from the one already loaded');
   }
-  // E was not loaded by this loader (or with another core): data: URLs are the same for the same sources, so they meet E's modules
-  // only if E was itself loaded through data: URLs of exactly these sources (the old behaviour).
-  const d = urlsFor({ ...c.files, ...p.files }, dataUrl);
-  return E.registerWorld((await import(d.urlOf(p.entry))).default);
+  const r = await importFiles({ ...c.files, ...p.files }, p.entry, rec.urls, rec.kind);
+  for (const k of Object.keys(p.files)) if (!rec.urls[k]) { rec.urls[k] = r.urls[k]; rec.src[k] = p.files[k]; }
+  return E.registerWorld(r.ns.default);
 }
 /** {kind, modules} (+ urls with {urls:true}) for an engine namespace this loader made, else null (tests and health). */
 export function loaderInfo(E, { urls = false } = {}) { const r = LOADED.get(E); return r ? { kind: r.kind, modules: Object.keys(r.urls).length, ...(urls ? { urls: { ...r.urls } } : {}) } : null; }

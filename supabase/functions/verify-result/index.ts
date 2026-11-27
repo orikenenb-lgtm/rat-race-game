@@ -14,7 +14,7 @@
 // GET → health. verify_jwt = false on purpose: players have no Supabase auth session; the function authenticates them itself.
 import postgres from 'npm:postgres@3.4.5';
 import { ENGINE_SHA256, ENGINE_FILES, WORLD_PACKS } from './engine_pin.js';
-import { loadEngine, loadWorldPack } from './engine_loader.js';
+import { loadEngine, loadWorldPack, loaderInfo } from './engine_loader.js';
 import { parseRequest, verifyGame, sha256Hex, clientEngine, VerifyError, MAX_BODY, MAX_BUNDLE, MAX_PACK, packFor } from './verify_core.js';
 
 const ENGINE_BASE = (Deno.env.get('RR_ENGINE_BASE_URL') ?? 'https://orikenenb-lgtm.github.io/rat-race-game/js/').replace(/\/?$/, '/');
@@ -43,12 +43,28 @@ const pgCode = (e: unknown) => String((e as any)?.message ?? '');
 
 // ---------------------------------------------------------------- engine (cached per instance)
 let engineMod: any = null; let engineSource = ''; let siteTried = 0;
-async function canonicalFromSite(list: Record<string, string> = ENGINE_FILES, entry = 'engine.js'): Promise<string> {
-  const files: Record<string, string> = {};
+/** Read a response body of at most `left.n` bytes (shared by all files of one bundle): Content-Length first, then the stream is cut. */
+async function capped(r: Response, p: string, left: { n: number }): Promise<string> {
+  const declared = Number(r.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > left.n) throw new Error(`${p}: the files exceed the download cap`);
+  if (!r.body) return '';
+  const reader = r.body.getReader(); const parts: Uint8Array[] = []; let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read(); if (done) break;
+    n += value.byteLength; left.n -= value.byteLength;
+    if (left.n < 0) { try { await reader.cancel(); } catch (_e) { /* ignore */ } throw new Error(`${p}: the files exceed the download cap`); }
+    parts.push(value);
+  }
+  const buf = new Uint8Array(n); let o = 0; for (const x of parts) { buf.set(x, o); o += x.byteLength; }
+  return new TextDecoder().decode(buf);
+}
+// a UTF-8 byte is never less than a third of a char of the canonical text: more than max × 3 bytes can never fit in max chars
+async function canonicalFromSite(list: Record<string, string> = ENGINE_FILES, entry = 'engine.js', maxChars = MAX_BUNDLE): Promise<string> {
+  const files: Record<string, string> = {}; const left = { n: maxChars * 3 };
   await Promise.all(Object.keys(list).map(async (p) => {
     const r = await fetch(ENGINE_BASE + p, { signal: AbortSignal.timeout(8000) });
     if (!r.ok) throw new Error(`${p}: HTTP ${r.status}`);
-    files[p] = await r.text();
+    files[p] = await capped(r, p, left);
   }));
   const sorted: Record<string, string> = {}; for (const k of Object.keys(files).sort()) sorted[k] = files[k];
   return JSON.stringify({ entry, files: sorted });  // same canonical text as tools/build-edge.mjs bundleText()
@@ -56,26 +72,36 @@ async function canonicalFromSite(list: Record<string, string> = ENGINE_FILES, en
 let coreText = '';
 async function useBundle(text: string, source: string) {
   if (text.length > MAX_BUNDLE || await sha256Hex(text) !== ENGINE_SHA256) return false; // never execute unpinned code
-  engineMod = await loadEngine(text); engineSource = source; coreText = text; return true;
+  const m = await loadEngine(text);
+  if (!engineMod) { engineMod = m; engineSource = source; coreText = text; }          // a concurrent load already won: keep that one
+  return true;
 }
 // worlds wave 0: a lazy world's pinned pack (world file + mechanic modules), loaded on top of the core for the rows of that world only
-const packTried: Record<string, number> = {};
+const packTried: Record<string, number> = {}; const packBusy: Record<string, Promise<void> | undefined> = {};
 async function worldPack(E: any, worldId: string, reqPack?: unknown) {
   const pin = packFor(worldId, WORLD_PACKS) as any; if (!pin || E.isLoaded(worldId)) return;
   const use = async (text: string) => { if (text.length > MAX_PACK || await sha256Hex(text) !== pin.sha256) return false; await loadWorldPack(E, coreText, text); return true; };
+  if (packBusy[worldId]) { await packBusy[worldId]!.catch(() => {}); if (E.isLoaded(worldId)) return; }   // share a load in flight
   if (typeof reqPack === 'string' && await use(reqPack)) return;
+  if (E.isLoaded(worldId)) return;
   if (Date.now() - (packTried[worldId] ?? 0) > 60_000) {
     packTried[worldId] = Date.now();
-    try { if (await use(await canonicalFromSite(pin.files, pin.entry))) return; } catch (e) { console.warn('pack from site:', worldId, String(e)); }
+    const job = (async () => { try { await use(await canonicalFromSite(pin.files, pin.entry, MAX_PACK)); } catch (e) { console.warn('pack from site:', worldId, String(e)); } })();
+    packBusy[worldId] = job.finally(() => { delete packBusy[worldId]; });
+    await packBusy[worldId]; if (E.isLoaded(worldId)) return;
   }
   throw new VerifyError('engine_unavailable', 503);
 }
+let engineBusy: Promise<void> | null = null;
 async function engine(reqBundle?: unknown) {
   if (engineMod) return engineMod;
+  if (engineBusy) { await engineBusy; if (engineMod) return engineMod; }                // share the site load in flight
   if (typeof reqBundle === 'string' && await useBundle(reqBundle, 'request')) return engineMod;
   if (Date.now() - siteTried > 60_000) {                    // the live site may not carry this engine yet: retry at most once a minute
     siteTried = Date.now();
-    try { if (await useBundle(await canonicalFromSite(), 'site')) return engineMod; } catch (e) { console.warn('engine from site:', String(e)); }
+    engineBusy = (async () => { try { await useBundle(await canonicalFromSite(), 'site'); } catch (e) { console.warn('engine from site:', String(e)); } })()
+      .finally(() => { engineBusy = null; });
+    await engineBusy; if (engineMod) return engineMod;
   }
   throw new VerifyError('engine_unavailable', 503);       // not the player's fault: nothing is stored, no attempt is used
 }
@@ -162,7 +188,7 @@ Deno.serve(async (req: Request) => {
   try {
     if (req.method === 'GET') {
       // health never loads anything (no work for anonymous callers): engineLoaded = this instance already has the pinned engine
-      return json(200, { ok: true, engine: ENGINE_SHA256, packs: Object.fromEntries(Object.entries(WORLD_PACKS).map(([k, v]: [string, any]) => [k, v.sha256])), engineLoaded: !!engineMod, engineSource: engineSource || null,
+      return json(200, { ok: true, engine: ENGINE_SHA256, packs: Object.fromEntries(Object.entries(WORLD_PACKS).map(([k, v]: [string, any]) => [k, v.sha256])), engineLoaded: !!engineMod, engineSource: engineSource || null, loader: engineMod ? (loaderInfo(engineMod)?.kind ?? null) : null,
         store: await storeMode().catch(() => null) });
     }
     if (req.method !== 'POST') return json(405, { ok: false, error: 'method_not_allowed' });
