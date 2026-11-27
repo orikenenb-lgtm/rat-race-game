@@ -29,6 +29,7 @@ function site(over = {}) {
     if (o instanceof Error) throw o;
     if (typeof o === 'number') return new Response('nope', { status: o });
     if (typeof o === 'string') return new Response(o, { status: 200 });
+    if (typeof o === 'function') return o();
     try { return new Response(readFileSync(join(ROOT, 'js', p), 'utf8'), { status: 200 }); } catch { return new Response('not found', { status: 404 }); }
   };
   return s;
@@ -98,6 +99,15 @@ check('canonical() = tools/build-edge.mjs bundleText()', S.canonical(files, 'eng
 {
   const s = site({ 'rng.js': 'x'.repeat(S.MAX_CORE + 1) }); const { l, x } = mk(s); const e = await rejects(x.engine());
   check('an oversized core (> MAX_CORE chars) → EngineUnavailable before hashing, loader never called', e instanceof S.EngineUnavailable && l.core === 0 && /chars >/.test(e.why), e?.why);
+}
+{
+  let pulled = 0; const stream = () => new ReadableStream({ pull(c) { pulled++; c.enqueue(new Uint8Array(64 * 1024).fill(120)); } });   // endless 'xxxx…'
+  const s = site({ 'rng.js': () => new Response(stream(), { status: 200, headers: { 'content-length': String(S.MAX_CORE * 3 + 1) } }) }); const { l, x } = mk(s);
+  const e = await rejects(x.engine());
+  check('a declared Content-Length over the cap (3 × MAX_CORE bytes) → EngineUnavailable before the body is read, loader never called', e instanceof S.EngineUnavailable && l.core === 0 && pulled <= 2 && /exceed/.test(e.why), { why: e?.why, pulled });
+  pulled = 0; const s2 = site({ 'rng.js': () => new Response(stream(), { status: 200 }) }); const m2 = mk(s2);
+  const e2 = await rejects(m2.x.engine());
+  check('an endless body without Content-Length is cut at the cap (≈ 3 × MAX_CORE bytes read, never more), loader never called', e2 instanceof S.EngineUnavailable && m2.l.core === 0 && /exceed/.test(e2.why) && pulled * 64 * 1024 <= S.MAX_CORE * 3 + 4 * 64 * 1024, { why: e2?.why, read: pulled * 64 * 1024 });
 }
 {
   const s = site(); const bad = { ...pin, ENGINE_SHA256: '0'.repeat(64) };

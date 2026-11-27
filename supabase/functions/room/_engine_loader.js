@@ -1,7 +1,17 @@
-// Load the engine from a bundle {entry, files:{path: source}} WITHOUT writing files and WITHOUT changing the code:
-// every module becomes a data: URL whose relative import specifiers are replaced by the data: URLs of its dependencies
-// (built leaves-first, memoised). Identical data: URLs are the same module record, so shared modules (worlds/common.js,
-// worlds/w1.js) are instantiated once, exactly like in the browser. Works in Deno (Supabase Edge Runtime) and Node ≥ 18.
+// Load the engine from a bundle {entry, files:{path: source}} WITHOUT writing files and WITHOUT changing the code: every module gets a
+// URL, and its relative import specifiers are replaced by the URLs of its dependencies (built leaves first, memoised). Only the import
+// specifiers change; the executed code is otherwise byte-identical, and the pin covers the canonical bundle text, not this loader.
+// Works in Deno (Supabase Edge Runtime) and Node ≥ 18.
+//
+// Two ways to make the URLs, tried in this order:
+//   1. blob: URLs (URL.createObjectURL(new Blob([src]))). Each URL is short, so every module's source stays its own size. This is the
+//      fast path: in Deno 2.9.8 the core imports in ~0.2 s CPU instead of ~1.8 s.
+//   2. data: URLs, base64 (the old path). A data: URL cannot point at another module by a short name, so each module embeds its
+//      dependencies' whole data: URLs, re-encoded at every level. engine.js alone becomes ~2.2 M chars, and all URLs ~3.75 M chars
+//      for 874 K of source. Used when blob: URLs cannot be created or imported. Node cannot import blob: URLs, so Node always ends up
+//      here; whether the hosted Edge Runtime can is unknown, and this keeps it working either way.
+// A world pack (loadWorldPack) reuses the URLs the core was loaded with, so its imports of core modules are the core's own module
+// instances (no second worlds/index.js). It uses the same kind of URL as its core.
 const SPEC = /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(['"])(\.{1,2}\/[^'"]+)\2/g;
 
 function join(base, rel) {
@@ -14,35 +24,73 @@ function b64(s) {
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
   return btoa(bin);
 }
+const dataUrl = (src) => 'data:text/javascript;base64,' + b64(src);
+const blobUrl = (src) => URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
 
-/** Module data: URLs for `files` (static imports must resolve; a DYNAMIC import of a module the bundle leaves out — js/data/real.js, history
- *  mode only — is kept as written and would only fail if called, which a ranked replay never does). Same sources ⇒ same URLs ⇒ the same
- *  module instances across calls (the core modules a world pack imports are the core's own instances). */
-function urlsFor(files) {
-  const urls = {}; const visiting = new Set();
+/** Module URLs for `files`, made with `mk(source)`. `known` = URLs already made for some paths (the core's, for a pack): reused as is.
+ *  Static imports must resolve. A DYNAMIC import of a module the bundle leaves out (js/data/real.js, history mode only) is kept as
+ *  written and would only fail if called, which a ranked replay never does. */
+function urlsFor(files, mk, known = {}) {
+  const urls = { ...known }; const made = []; const visiting = new Set();
   const urlOf = (p) => {
     if (urls[p]) return urls[p];
     if (files[p] == null) throw new Error('engine bundle: missing module ' + p);
     if (visiting.has(p)) throw new Error('engine bundle: import cycle at ' + p);
     visiting.add(p);
-    const src = files[p].replace(SPEC, (m, pre, q, rel) => { const t = join(p, rel); if (files[t] == null && /import\s*\(/.test(pre)) return m; return pre + q + urlOf(t) + q; });
+    const src = files[p].replace(SPEC, (m, pre, q, rel) => { const t = join(p, rel); if (files[t] == null && urls[t] == null && /import\s*\(/.test(pre)) return m; return pre + q + urlOf(t) + q; });
     visiting.delete(p);
-    return (urls[p] = 'data:text/javascript;base64,' + b64(src));
+    const u = mk(src); made.push(u);
+    return (urls[p] = u);
   };
-  return urlOf;
+  return { urlOf, urls, made };
 }
+
+/** How each loaded engine namespace was built: {kind: 'blob'|'data', urls: {path: url}, files}. Read by loadWorldPack and loaderInfo. */
+const LOADED = new WeakMap();
+const revoke = (us) => { for (const u of us) try { if (u.startsWith('blob:')) URL.revokeObjectURL(u); } catch (_e) { /* ignore */ } };
+
+/** Import `entry` of `files` with blob: URLs, else with data: URLs. → {ns, kind, urls}. `known`/`kind` given = a pack on a loaded core. */
+async function importFiles(files, entry, known, kind) {
+  if (kind !== 'data') {
+    let b = null;
+    try {
+      if (typeof URL.createObjectURL !== 'function' || typeof Blob !== 'function') throw new Error('no blob URLs');
+      b = urlsFor(files, blobUrl, known); const u = b.urlOf(entry);
+      const ns = await import(u);
+      return { ns, kind: 'blob', urls: b.urls };          // never revoked: the engine's own dynamic import('./…') may still need them
+    } catch (e) {
+      if (b) revoke(b.made);
+      if (kind === 'blob') throw e;                        // a pack on a blob core must use the core's blob modules: no silent mix
+    }
+  }
+  const d = urlsFor(files, dataUrl, known);
+  return { ns: await import(d.urlOf(entry)), kind: 'data', urls: d.urls };
+}
+
 /** bundle: object or JSON text. Returns the engine module namespace (same exports as js/engine.js). */
 export async function loadEngine(bundle) {
   const b = typeof bundle === 'string' ? JSON.parse(bundle) : bundle;
-  return import(urlsFor(b.files)(b.entry));
+  const r = await importFiles(b.files, b.entry, {}, undefined);
+  if (!LOADED.has(r.ns)) LOADED.set(r.ns, { kind: r.kind, urls: r.urls, files: b.files });
+  return r.ns;
 }
 /**
  * Worlds wave 0: load a lazy world's pack on top of a loaded core and register it. core / pack: objects or JSON texts ({entry, files}).
- * The pack's imports of core modules (worlds/common.js …) resolve to the core's data: URLs = the very modules the core engine uses.
- * Returns the world config (E.registerWorld's result).
+ * The pack's imports of core modules (worlds/common.js …) resolve to the URLs the core was loaded with = the very modules the core
+ * engine uses. Returns the world config (E.registerWorld's result).
  */
 export async function loadWorldPack(E, core, pack) {
   const c = typeof core === 'string' ? JSON.parse(core) : core; const p = typeof pack === 'string' ? JSON.parse(pack) : pack;
-  const ns = await import(urlsFor({ ...c.files, ...p.files })(p.entry));
-  return E.registerWorld(ns.default);
+  const rec = LOADED.get(E);
+  if (rec && Object.keys(c.files).every((k) => rec.files[k] === c.files[k])) {
+    const r = await importFiles({ ...c.files, ...p.files }, p.entry, rec.urls, rec.kind);
+    for (const k of Object.keys(p.files)) if (!rec.urls[k]) rec.urls[k] = r.urls[k];
+    return E.registerWorld(r.ns.default);
+  }
+  // E was not loaded by this loader (or with another core): data: URLs are the same for the same sources, so they meet E's modules
+  // only if E was itself loaded through data: URLs of exactly these sources (the old behaviour).
+  const d = urlsFor({ ...c.files, ...p.files }, dataUrl);
+  return E.registerWorld((await import(d.urlOf(p.entry))).default);
 }
+/** {kind, modules} (+ urls with {urls:true}) for an engine namespace this loader made, else null (tests and health). */
+export function loaderInfo(E, { urls = false } = {}) { const r = LOADED.get(E); return r ? { kind: r.kind, modules: Object.keys(r.urls).length, ...(urls ? { urls: { ...r.urls } } : {}) } : null; }

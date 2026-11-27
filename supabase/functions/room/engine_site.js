@@ -7,8 +7,11 @@
 // Cached per isolate; the site is retried at most once per RETRY_MS (core and each world pack separately); concurrent cold calls
 // share one attempt. Pure JS (fetch + crypto.subtle), no Deno API: tests/room_engine_site.test.mjs runs it in Node.
 export const RETRY_MS = 60_000;
-export const MAX_CORE = 900000;    // chars = verify_core.js MAX_BUNDLE / tools/build-edge.mjs MAX_CORE
-export const MAX_PACK = 200000;    // chars = verify_core.js MAX_PACK
+export const MAX_CORE = 900000;    // chars = verify_core.js MAX_BUNDLE = tools/build-edge.mjs MAX_CORE (build-edge --check compares all three)
+export const MAX_PACK = 200000;    // chars = verify_core.js MAX_PACK = tools/build-edge.mjs MAX_PACK (compared by --check)
+/** A UTF-8 byte is never less than a third of a JS char of the canonical text (≤ 3 bytes per UTF-16 unit; JSON escaping only adds
+ *  chars), so more than max × 3 bytes of files can never fit in max chars: the download cap. */
+const BYTES_PER_CHAR = 3;
 
 export class EngineUnavailable extends Error {
   constructor(why) { super('engine_unavailable'); this.code = 'engine_unavailable'; this.status = 503; this.why = why; }
@@ -36,18 +39,32 @@ export function engineSite({ base, pin, loader, fetch: f = globalThis.fetch, now
   const packTried = {}; const packBusy = {};
   const packOf = (w) => (typeof w === 'string' && pin.WORLD_PACKS && Object.prototype.hasOwnProperty.call(pin.WORLD_PACKS, w) ? pin.WORLD_PACKS[w] : null);
 
-  async function fetchFiles(list) {
-    const files = {};
+  /** Fetch every file of `list`; all bodies together may hold at most `maxBytes` bytes (Content-Length is checked first, then the
+   *  stream is cut at the cap), so a broken or hostile site cannot make the isolate buffer more than that. */
+  async function fetchFiles(list, maxBytes) {
+    const files = {}; let left = maxBytes; const ctl = new AbortController();
+    const over = (p) => { ctl.abort(); return new Error(`${p}: the files exceed ${maxBytes} bytes`); };
     await Promise.all(Object.keys(list).map(async (p) => {
-      const r = await f(base + p, { signal: AbortSignal.timeout(timeoutMs) });
+      const r = await f(base + p, { signal: AbortSignal.any ? AbortSignal.any([AbortSignal.timeout(timeoutMs), ctl.signal]) : AbortSignal.timeout(timeoutMs) });
       if (!r.ok) throw new Error(`${p}: HTTP ${r.status}`);
-      files[p] = await r.text();
+      const declared = Number(r.headers.get('content-length'));
+      if (Number.isFinite(declared) && declared > left) throw over(p);
+      if (!r.body) { files[p] = ''; return; }
+      const reader = r.body.getReader(); const parts = []; let n = 0;
+      for (;;) {
+        const { done, value } = await reader.read(); if (done) break;
+        n += value.byteLength; left -= value.byteLength;
+        if (left < 0) { try { await reader.cancel(); } catch (_e) { /* ignore */ } throw over(p); }
+        parts.push(value);
+      }
+      const buf = new Uint8Array(n); let o = 0; for (const x of parts) { buf.set(x, o); o += x.byteLength; }
+      files[p] = new TextDecoder().decode(buf);
     }));
     return files;
   }
   /** Canonical text of `list` from the site, or throws with a reason (which files differ from their per-file pins, if any). */
   async function pinnedText(list, entry, sha, max, what) {
-    const files = await fetchFiles(list);
+    const files = await fetchFiles(list, max * BYTES_PER_CHAR);
     const text = canonical(files, entry);
     if (text.length > max) throw new Error(`${what}: ${text.length} chars > ${max}`);
     if (await sha256Hex(text) === sha) return text;

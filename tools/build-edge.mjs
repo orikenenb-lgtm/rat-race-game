@@ -140,6 +140,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     for (const [id, p] of Object.entries(all.packs)) if (p.hash !== pin.packs[id]) { bad++; console.error(`✗ world pack ${id} changed (js/ ${p.hash.slice(0, 12)} ≠ pinned ${String(pin.packs[id]).slice(0, 12)}). Run: node tools/build-edge.mjs`); }
     for (const id of Object.keys(pin.packs)) if (!all.packs[id]) { bad++; console.error(`✗ pinned pack ${id} is no longer a lazy world`); }
     for (const r of sizes(all)) if (r.chars > r.max) { bad++; console.error(`✗ ${r.id}: ${r.chars} chars > ${r.max}`); }
+    { // the size caps live in three files (build-edge, verify_core.js, room/engine_site.js): they must agree
+      const num = (file, name) => { const m = new RegExp(`export const ${name} = (\\d+)`).exec(readFileSync(file, 'utf8')); return m ? +m[1] : null; };
+      const caps = { 'verify_core.js MAX_BUNDLE': [num(join(FN, 'verify_core.js'), 'MAX_BUNDLE'), MAX_CORE], 'verify_core.js MAX_PACK': [num(join(FN, 'verify_core.js'), 'MAX_PACK'), MAX_PACK],
+        'room/engine_site.js MAX_CORE': [num(join(ROOM_FN, 'engine_site.js'), 'MAX_CORE'), MAX_CORE], 'room/engine_site.js MAX_PACK': [num(join(ROOM_FN, 'engine_site.js'), 'MAX_PACK'), MAX_PACK] };
+      for (const [k, [got, want]] of Object.entries(caps)) if (got !== want) { bad++; console.error(`✗ ${k} = ${got}, build-edge says ${want}`); }
+    }
     for (const f of roomCopies(false)) { bad++; console.error(`✗ supabase/functions/room/${f} is not a byte copy of verify-result's. Run: node tools/build-edge.mjs`); }
     if (bad) process.exit(1);
     console.log(`✓ verify-result pins the current engine core ${all.core.hash} and ${Object.keys(all.packs).length} world pack(s): ${Object.entries(all.packs).map(([id, p]) => `${id} ${p.hash.slice(0, 12)}`).join(', ')}`);
