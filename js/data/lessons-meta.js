@@ -211,7 +211,6 @@ export const LESSON_DISPLAY = Object.freeze({
   emergency_fund: { text: '3–6 חודשי הוצאות בצד הופכים משבר לחודש רע. בלעדיהם — כל הפתעה עלולה להפוך לחוב.' },
   ask_raise: { text: 'כדאי לבקש העלאה בזמן הנכון, אחרי הישגים ועם מספרים. לפעמים אומרים לא, ולפעמים זה משפיע על היחסים.' },
   time_in_market: { text: 'קשה מאוד לתזמן את השוק. מי שנשאר מושקע לאורך שנים קוטף את הימים הטובים — שאי אפשר לנחש מראש.' },
-  carry_trade: { title: 'עסקת carry: לקנות היום, למכור מחר' },   // w23: the pack's title is the bare English term — the library shows it in a Hebrew sentence
 });
 /** a lesson object ({id, title, text, …}) with its display override applied (title / text only; everything else unchanged) */
 export function displayLesson(l) {
