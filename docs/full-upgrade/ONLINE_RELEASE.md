@@ -9,7 +9,7 @@
 - **אם המנוע חסר או שונה:** השרת עונה 503 "השרת מתעדכן", ושום דבר לא נכתב.
 - **מה פורסים:** 6 קבצים, 93 KB, עם `verify_jwt: false` (§6.5). גם `verify-result` נפרס מחדש באותו חלון, כי הטוען שלו השתנה (§6.4).
 - **בדיקות:** הכול עבר, 0 כישלונות. כולל staging מקומי עם בדיוק המיגרציות של הייצור, ו-128 בדיקות דפדפן.
-- **זמן עלייה קר:** ירד מ-1.5–2.2 שניות CPU ל-0.2–0.3 שניות. הסיבה: טעינת המודולים דרך כתובות blob במקום data. אם השרת המארח לא תומך בזה, הוא חוזר אוטומטית לדרך הישנה (§4.2).
+- **זמן עלייה קר:** ירד מ-1.5–2.2 שניות CPU ל-0.2–0.3 שניות. הסיבה: טעינת המודולים דרך כתובות blob במקום data. אם השרת המארח לא תומך בזה, הוא חוזר אוטומטית לדרך הישנה, ובדיקת הבריאות מראה `loader: "data"` (§4.3).
 - **ספר ההרצה לייצור** נמצא ב-§6. שום דבר ממנו לא הורץ.
 
 ### עדכון 2026-11-26: כלי מנהל + צ'אט בחדרים
@@ -100,7 +100,7 @@
 | SQL draft `20261124_rooms.sql` | **ready to apply**: additive, atomic, rollback exact (PGlite + real PostgreSQL 17); now with lifecycle without cron |
 | Edge Function `index.ts` + `room_store.js` in a real runtime | **verified locally** on Deno 2.9.8 + postgres.js 3.4.5 + PgBouncer / direct + PostgREST 12.2 / 13.0 / 14.2. **One production-breaking bug found and fixed** (§3.1) |
 | Client (`rooms.js`, `remote.js`, `net.js`, game.js hook) | **ready behind the flag**: 76/76 browser e2e on the fake, 55/55 (all room checks) against the real local stack |
-| Operations | S1 / S2 / S5 / S6 fixed. Remaining: watch the cold-start CPU (§3.3), deploy with `verify_jwt: false` (MCP, §6.5), one release commit |
+| Operations | S1 / S2 / S5 / S6 fixed. Remaining: confirm the hosted runtime takes the blob: loader path (health `loader:"blob"`, ≈ 0.2 s cold CPU locally; the data: fallback costs 1.5–2.2 s, §4.3), deploy with `verify_jwt: false` (MCP, §6.5), one release commit |
 
 **Ready for the production release (steps in §6), with the owner's approvals.** A hosted staging project is no longer a blocker.
 
@@ -156,7 +156,7 @@ The client is never edited for this. `tests/online_localstack.py` relays the pag
 
 ### 3.3 Only hosted Supabase can prove
 
-1. The Edge Runtime's own CPU accounting, its 2 s limit, and how often isolates start cold. 1.3–1.7 s here leaves a thin margin; the core is 98.4 % of `MAX_BUNDLE`.
+1. The Edge Runtime's own CPU accounting, its 2 s limit, how often isolates start cold, and whether it can `import()` blob: URLs. On the blob: path the cold engine load is ≈ 0.15–0.3 s here; on the data: fallback it is 1.5–2.2 s, a thin margin (§4.3). The core is 98.4 % of `MAX_BUNDLE`.
 2. Which `SUPABASE_DB_URL` the project injects (direct / Supavisor; IPv6). Both modes pass here.
 3. The real gateway: `verify_jwt` (B2), body limits, CORS pass-through, the publishable-key → anon mapping.
 4. Region placement and per-intent latency (S7). Locally an act is ≈ 20 ms, with no network.
@@ -319,7 +319,25 @@ Deno spent the cold start parsing and decoding that.
 | `verify_staging.mjs` (the real verify-result with the new loader) | **94 / 94** |
 
 **So:** the cold start is now about a tenth of Supabase's 2 s limit, on the blob: path. If the hosted runtime cannot import blob: URLs,
-it falls back to data: URLs and the old 1.5–2.2 s. That would show as `engineLoaded` with high CPU on the first call (watch §6.9).
+it falls back to data: URLs and the old 1.5–2.2 s. The health GET then reports `loader: "data"` (once an engine is loaded), and the log
+has one `engine loader: blob: failed, using data:` warning per isolate; watch the CPU in §6.6 / §6.9.
+
+**Second review follow-up (same day):**
+- **Health:** both health replies (`room`, `verify-result`) now report `loader` (`"blob"` | `"data"` | `null` until loaded).
+- **Log:** a blob: failure on the core logs `engine loader: blob: failed, using data: …`, once per process.
+- **Packs:** `loadWorldPack` now throws when E was not loaded by `loadEngine`, when the given core differs from E's, when a pack file is a
+  core module, and when a module already loaded by another pack has a different source. A shared pack module is reused only when its
+  source is identical.
+- **`verify-result`:** shares in-flight core and pack loads, like `engine_site`, and caps its site download the same way.
+- **Tests:** `engine_loader` Node 14 / 14 + 1 skipped (the blob-vs-data game comparison only means something under Deno), Deno 18 / 18;
+  `room_engine_site` Node 29 / 29 and Deno 29 / 29 (`status().loader`); `room_core` 22, `room_net` 70, `verify` 10, `sql_drafts` 14;
+  `build-edge --check` ✓.
+- **Local staging** (4 production migrations): `run_live` all ok (43 / 27 / 22 / 75 / 14; `room_engine_live` now also asserts health
+  `loader:"blob"`); first engine-loading POST 167 ms CPU; `rooms_e2e --local` 55 / 55; health showed `"loader":"blob"` for both functions.
+- **`verify_staging.mjs`:** the first run was 93 / 94. The failing case was "forged claim + real log → claim_mismatch", which got
+  `replay` instead. Its row has `daily_key D2026-12-15` but was finished on 2026-12-23: `rr_begin` was answered by a pooled backend
+  still on the old libfaketime clock (§4.1 finding). So the server replayed it with rules 4, while the client had played rules 7. That
+  is a stack-clock artifact, and it does not depend on the loader. Re-run once: **94 / 94**.
 
 **Also in this change:**
 - `engine_site.js` caps the download: Content-Length is checked first, then the stream is cut at 3 × `MAX_CORE` bytes in all.
@@ -364,7 +382,9 @@ exactly the production migration set, except the MCP deploy itself and the produ
 - Release commit `C` is tagged, with a clean tree. The site, `verify-result` and `room` all come from `C`: they share one engine pin (B3).
 - `node tools/build-edge.mjs --check` passes on `C`. It checks the core, every world pack, and that `room/_engine_pin.js` +
   `room/_engine_loader.js` are byte copies of verify-result's. If not: run `node tools/build-edge.mjs` and commit what it writes.
-- The §4 offline suites pass on `C`, plus `node tests/room_engine_site.test.mjs`.
+- The §4 offline suites pass on `C`, plus `tests/room_engine_site.test.mjs` and `tests/engine_loader.test.mjs` under **both** runtimes:
+  `node tests/<t>.test.mjs` and `/opt/staging-bin/deno run -A tests/<t>.test.mjs` (Node checks the data: fallback; Deno checks the blob: path
+  and the forced fallback).
 - Local staging run from `C` (a `git archive` export, or the checkout):
 ```
 RR_STAGING_MIGRATIONS="20261123_admin.sql supabase/schema/production_supplement.sql 20261124_rooms.sql 20261126_admin_mod_chat.sql" \
@@ -425,26 +445,37 @@ select md5(pg_get_functiondef('game.board(uuid,text,uuid,text)'::regprocedure)) 
 ### 6.4 Site + verify-result from `C` (flag `rooms` still OFF)
 
 - Deploy the site from `C` (`docs/VERIFY_INTEGRATION.md` §4).
-- **Redeploy `verify-result` from `C` in the same window**, even if the pin did not change: its `engine_loader.js` changed (§4.3, blob:
-  URLs with a data: fallback). Use MCP `deploy_edge_function` with `project_id: "xvqaxphyfqdzkddmoosu"`, `name: "verify-result"`,
+- **Before deploying:** record the live `verify-result` version, with MCP `get_edge_function` (`project_id: "xvqaxphyfqdzkddmoosu"`,
+  `function_slug: "verify-result"`): its `version` number and the commit it came from. Save its current files too, if the tool returns
+  them. This is what the rollback redeploys.
+- **Redeploy `verify-result` from `C` in the same window**, even if the pin did not change. Two of its files changed: `engine_loader.js`
+  (§4.3, blob: URLs with a data: fallback), and `index.ts` (`loader` in the health reply, shared in-flight loads, a download cap on the
+  site fetch). Use MCP `deploy_edge_function` with `project_id: "xvqaxphyfqdzkddmoosu"`, `name: "verify-result"`,
   `entrypoint_path: "index.ts"`, **`verify_jwt: false`**, and these files from `C`:
 
 | name | bytes (this commit) |
 |---|---|
-| `index.ts` | 12,997 |
+| `index.ts` | 14,994 |
 | `verify_core.js` | 12,707 |
 | `engine_pin.js` | 11,148 |
-| `engine_loader.js` | 6,316 |
-| **total** | **43,168** |
+| `engine_loader.js` | 6,851 |
+| **total** | **45,700** |
 
   `engine.bundle.json`, `engine/` and `packs/` are not imported, so they are not deployed.
 - **From a checkout of `C`** (the check reads `C`'s `engine_pin.js`), confirm that the live site serves the pinned engine. This is
   read-only (GETs of public files):
   `node tools/build-edge.mjs --check-site https://orikenenb-lgtm.github.io/rat-race-game/js/` → `✓ core … ✓ all N world packs served`.
   GitHub Pages may need a few minutes. Until this passes, `room` answers 503 `engine_unavailable`, which is harmless while the flag is OFF.
-- **Post-check:** `curl -s https://xvqaxphyfqdzkddmoosu.supabase.co/functions/v1/verify-result -H "apikey: <publishable>"` → its
-  `"engine"` equals `C`'s `ENGINE_SHA256` (`node -e "import('./supabase/functions/verify-result/engine_pin.js').then(m=>console.log(m.ENGINE_SHA256))"`).
-- **Rollback:** redeploy the previous site commit, and the previous `verify-result` (its 4 files from that commit). The migrations can
+- **Post-check:**
+  - **The deploy took:** MCP `list_edge_functions` / `get_edge_function` shows the `verify-result` version one higher than recorded.
+    Don't use `engine` for this: the pin may be the same as before.
+  - **The pin:** `curl -s https://xvqaxphyfqdzkddmoosu.supabase.co/functions/v1/verify-result -H "apikey: <publishable>"`. Its `"engine"`
+    must equal `C`'s `ENGINE_SHA256` (`node -e "import('./supabase/functions/verify-result/engine_pin.js').then(m=>console.log(m.ENGINE_SHA256))"`),
+    and it must have a `"loader"` field. A reply without `"loader"` is the old code.
+  - **The loader kind:** after the next real verification (any ranked game finishing), a GET answered by a warm isolate shows
+    `"engineLoaded":true,"loader":"blob"`. If it shows `"data"`, record it in this document and watch CPU / WORKER_LIMIT (§6.9).
+- **Rollback:** redeploy the previous site commit, and the previous `verify-result`: the 4 files of the commit recorded above, with the
+  same MCP parameters. Its version goes up again. The migrations can
   stay; they are additive. **Note:** once `room` is deployed (6.5), rolling the site back to an older engine makes `room` answer 503
   `engine_unavailable` for every new isolate, because the site no longer serves `C`'s pin. Warm isolates keep `C`'s engine until they
   recycle. So roll `room` back together with the site (R3b), or stop it (R3).
@@ -458,19 +489,20 @@ inline, under exactly these names:
 
 | name | bytes (at `C` = this commit) | what |
 |---|---|---|
-| `index.ts` | 9,894 | HTTP, auth, transaction |
+| `index.ts` | 9,986 | HTTP, auth, transaction |
 | `room_core.js` | 49,543 | room logic |
 | `room_store.js` | 9,048 | Postgres read/write |
-| `engine_site.js` | 7,315 | fetch from the site → pin check → load; 503 + retry once a minute |
+| `engine_site.js` | 7,441 | fetch from the site → pin check → load; 503 + retry once a minute |
 | `_engine_pin.js` | 11,148 | byte copy of `verify-result/engine_pin.js` (generated, `--check`ed) |
-| `_engine_loader.js` | 6,316 | byte copy of `verify-result/engine_loader.js` (blob: URLs, data: fallback) |
-| **total** | **93,264** (≈ 91 KB) | no `../` paths, no JSON bundle |
+| `_engine_loader.js` | 6,851 | byte copy of `verify-result/engine_loader.js` (blob: URLs, data: fallback) |
+| **total** | **94,017** (≈ 92 KB) | no `../` paths, no JSON bundle |
 
 The list is checked by `tests/room_engine_site.test.mjs`: the transitive imports of `index.ts` are exactly these 6 files, and the total
 is under 150 KB. `chat_rules.js` is **not** deployed: it is not imported, because chat is SQL-only. The 974 KB `engine.bundle.json` is
 no longer imported. The function fetches the engine from the site at the first authenticated call of each instance, and executes it only
 if its SHA-256 equals the pin.
 
+**Post-check:** MCP `list_edge_functions` shows `room` (version 1, `verify_jwt` false). On a later redeploy, its version goes up by one.
 **Rollback:** see R3 / R3b in the table below. This is the first deploy of `room`, so there is no previous version to go back to.
 
 ### 6.6 Smoke (curl; read-only except the last line)
@@ -478,7 +510,7 @@ if its SHA-256 equals the pin.
 ```
 U=https://xvqaxphyfqdzkddmoosu.supabase.co/functions/v1/room; K=<publishable key>
 curl -s $U -H "apikey: $K"
-#  → {"ok":true,"engine":"<pin of C>","engineLoaded":false,"engineSource":null,"core":1}   (GET loads nothing; engine = C's ENGINE_SHA256)
+#  → {"ok":true,"engine":"<pin of C>","engineLoaded":false,"engineSource":null,"loader":null,"core":1}   (GET loads nothing; engine = C's ENGINE_SHA256)
 curl -s -X POST $U -H "apikey: $K" -H 'content-type: application/json' -w ' %{http_code}\n' \
   -d '{"op":"tick","id":"00000000-0000-4000-8000-000000000000","secret":"not-a-real-secret","room":"00000000-0000-4000-8000-000000000000"}'
 #  → {"ok":false,"error":"unauthorized"} 401   (the function's own answer. A gateway {"code":401,"message":"Missing authorization header"}
@@ -488,8 +520,13 @@ curl -s -X OPTIONS $U -H 'Origin: https://orikenenb-lgtm.github.io' -H 'Access-C
 RR_SMOKE_URL=https://xvqaxphyfqdzkddmoosu.supabase.co RR_SMOKE_ANON=$K RR_SMOKE_CONFIRM=production node tests/online_smoke.mjs --live
 #  → start = 200 proves the engine loaded from the site and matched the pin (a 503 engine_unavailable = the site is not at C: 6.4)
 ```
-Then check the function log: the line of the first authenticated POST must have no CPU-limit / WORKER_LIMIT error. Locally it is ≈ 0.2 s
-on the blob: path, and 1.5–2.2 s if the runtime falls back to data: URLs (§4.3).
+**After the first authenticated POST** (the smoke's `start`), run `curl -s $U -H "apikey: $K"` a few times. An instance that served it
+answers `"engineLoaded":true,"engineSource":"site","loader":"blob"`. A GET can land on a fresh instance (`engineLoaded:false`): repeat
+it, or read the function log.
+- `"loader":"data"`, or a log line `engine loader: blob: failed, using data:`, means the hosted runtime cannot import blob: URLs. Record
+  that here, and watch the cold CPU: 1.5–2.2 s locally, next to the 2 s limit.
+- In either case, the log line of the first authenticated POST must have no CPU-limit / WORKER_LIMIT error. Locally it is ≈ 0.2 s on the
+  blob: path (§4.3).
 
 ### 6.7 Canary
 
