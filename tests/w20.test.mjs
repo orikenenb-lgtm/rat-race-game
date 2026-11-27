@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as E from '../js/engine.js';
 import { prng } from './lib/random-player.mjs';
-import { DRAWS, N, KEYS, FL, REG, aum, fundAum, longSum, shortSum, gross, rel12, borrowFee, targetBook } from '../js/worlds/adapters/funds.js';
+import { DRAWS, N, KEYS, FL, REG, BV, aum, fundAum, longSum, shortSum, gross, rel12, borrowFee, targetBook, activeShare } from '../js/worlds/adapters/funds.js';
 
 let passed = 0, failed = 0;
 async function test(name, fn) { const t0 = Date.now(); try { await fn(); passed++; console.log(`✔ ${name} (${Date.now() - t0}ms)`); } catch (e) { failed++; console.log(`✘ ${name}\n   ${String(e && e.stack || e).split('\n').slice(0, 6).join('\n   ')}`); } }
@@ -97,6 +97,20 @@ await test('clients: outflows are a notice paid next payday by selling (a liquid
   const x = E.createGame({ worldId: 'w20', charId: 'starPicker', seed: 8 }); const X = F(x); X.pend = Math.round(X.ext * 0.3); const tot0 = X.ext + X.mine; const want = X.pend; untilPay(x, 1);
   assert.ok(X.last.paid >= Math.min(want, 1) && X.last.paid <= want, 'paid ' + X.last.paid); assert.ok(X.ext + X.mine < tot0 - X.last.paid * 0.5);
   const e = E.createGame({ worldId: 'w20', charId: 'endowmentPm', seed: 8 }); const A = F(e).anchor; assert.ok(A.m >= 6 && A.m <= 54); untilPay(e, A.m + 1); assert.equal(F(e).anchor.done, true);
+});
+
+await test('balance stamp 2 (2026-11-27): a new game carries bv 2; a book that copies the index loses clients to cheap index funds (react × 0.3 % a month after month 6); no new money comes into a gated fund and a run follows when the gate lifts; a save without the stamp keeps its old rules', () => {
+  const st = E.createGame({ worldId: 'w20', charId: 'endowmentPm', seed: 21 }); const S = F(st); assert.equal(S.bv, BV); assert.equal(BV, 2); assert.equal(activeShare(st), 0, 'the inherited book copies the index');
+  const old = E.deserialize(E.serialize(st)); delete F(old).bv; S.anchor = null; F(old).anchor = null;
+  for (const x of [S, F(old)]) { x.regime = 'normal'; x.rep = 1; }
+  let g = 0; while (st.month <= 7 && g++ < 400) step(st); g = 0; while (old.month <= 7 && g++ < 400) step(old);
+  const flowOf = (X) => X.last.f; untilPay(st, 1); untilPay(old, 1);
+  assert.ok(flowOf(S) <= flowOf(F(old)) - S.react * FL.closetOut + 1e-9, `stamped flow ${flowOf(S)} vs old ${flowOf(F(old))}`);
+  const t = targetBook(st); S.cos.forEach((c, i) => { c.w = t[i]; }); assert.ok(activeShare(st) >= FL.closet, 'the guide\'s book is active');
+  const y = E.createGame({ worldId: 'w20', charId: 'starPicker', seed: 8 }); const Y = F(y); Y.pend = Math.round(Y.ext * 0.05); assert.ok(E.worldAction(y, 'gate', null).ok); const until = Y.gateUntil;
+  Y.rep = 1.2; Y.ring = Array(12).fill(0.03); Y.iring = Array(12).fill(0); Y.gateUntil = y.month + 4; untilPay(y, 2); assert.ok(Y.last.f <= 0, 'no inflow while gated: ' + Y.last.f);
+  Y.gateUntil = y.month; const p0 = Y.pend; const e0 = Y.ext; untilPay(y, 1); assert.ok(Y.pend - p0 + Y.last.paid >= Math.round(e0 * FL.gateRun) * 0.9, `a run when the gate lifts: ${Y.pend} ${p0} ${Y.last.paid}`);
+  void until;
 });
 
 await test('side actions: the index product (once, ₪5M, stable money under management with a low fee), own money in / out of the fund', () => {

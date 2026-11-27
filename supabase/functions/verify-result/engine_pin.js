@@ -107,8 +107,8 @@ export const WORLD_PACKS = {
     "worlds/adapters/bell.js": "3b7878e1933fba03e0fe62ecabb7f3c86245d62452e6a7ad6aab1cd746488873",
     "worlds/w19.js": "729a3d997a99a02aa21b4237566f5e981c91a2db749cca24c1fe69e04e86d184",
   } },
-  "w20": { sha256: "a16348972a008a457de462baa169de9524cebebd6fe5bd9046fa959c657ed99f", chars: 45226, bytes: 52372, entry: "worlds/w20.js", files: {
-    "worlds/adapters/funds.js": "fa2b7d9fe8efa3e9b715264089a6d3190147d4e728d841d3c630848e54b3bb0d",
+  "w20": { sha256: "74c9ca121ccf416877812c3a7675ccbb9497a6e4b6e2b593b56bfc28bc2bf4ae", chars: 46665, bytes: 54102, entry: "worlds/w20.js", files: {
+    "worlds/adapters/funds.js": "6017a2a6188d35698c2ab48e333bb36c151796da70578ba8290afefd0b3743eb",
     "worlds/data/companies.js": "8cd3f254fba40e54027935a041d588f2838a4df5140b9242fd1ec48ca33b6d50",
     "worlds/w20.js": "49873fcd97c624787f45502ab0190e6b5ec3cc1d7207fd6f50a5f32fe31800e8",
   } },

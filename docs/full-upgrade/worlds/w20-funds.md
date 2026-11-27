@@ -112,9 +112,53 @@ The inherited book of every character hugs the index.
 | W20-flow | **NOT met** | benchmarkHug misses AUM at the limit in 45 % (needs ≥ 60 %) · maxActive spiral 31 % (met) |
 | W20-short | met | shortHeavy squeeze blow-ups 57 % |
 
+### Balance round 2026-11-27 (G-dom ablation, W20-flow) — balance stamp 2
+New games carry `st.world.funds.bv = 2`; a save from before has no stamp and keeps the rules it started with (tests/w20.test.mjs).
+- **Gating has a price:** while the gate is on no new money comes in (nobody joins a fund that locks its doors), and when it lifts 4 % of
+  the clients' money files for redemption (a run before the next gate). `gateEarly` (gate every notice) 91 → 60 % in time (Δ 31 pp).
+- **Closet indexing bleeds:** a book whose active share (half the distance to the 1/12 index) is under 10 % loses client reaction × 0.3 %
+  of the clients' money a month after month 6 to cheap index funds — clients do not pay 1.5 % a year for the index. benchmarkHug misses
+  the AUM goal in 61 % (was 45 %); the hug button says so. Tries: a flat 0.3 % → 56 %; a flat 0.5 % → 61 % (moved to × client reaction so
+  a fund with no reactive clients is untouched).
+N = 36, rules 7, core engine 8dfce34703b1:
+
+| policy | in time | won | median months | bankrupt |
+|---|---|---|---|---|
+| guideTapper | 92% | 100% | 55 | 0% |
+| blindTapper | 4% | 15% | 104 | 0% |
+| naive | 1% | 2% | 96 | 0% |
+| smart | 92% | 100% | 55 | 0% |
+| saver | 1% | 6% | 102 | 0% |
+| founder | 44% | 72% | 75 | 0% |
+| diversified | 64% | 98% | 75 | 0% |
+| gambler | 36% | 85% | 93 | 0% |
+| f:frugal | 92% | 100% | 55 | 0% |
+| f:none | 92% | 100% | 55 | 0% |
+| maxDebt | 92% | 100% | 55 | 0% |
+| benchmarkHug | 9% | 29% | 95 | 0% |
+| maxActive | 69% | 91% | 68 | 0% |
+| shortHeavy | 43% | 89% | 85 | 0% |
+| gateEarly | 60% | 90% | 71 | 0% |
+
+| gate | status | numbers |
+|---|---|---|
+| G-guide guideTapper in time ≥ 60 % pooled, worst character ≥ 50 % | met | 92% · worst 89% · quantAnalyst 92% starPicker 89% endowmentPm 94% |
+| G-blind blindTapper in time ≤ 8 % | met | 4% |
+| G-smart smart ≥ naive + 5 pp and smart median months < naive | met | smart 92% med 55 · naive 1% med 96 |
+| G-reach every character: smart in time ≥ 40 % | met | quantAnalyst 92% · starPicker 89% · endowmentPm 94% |
+| G-loss naive or maxDebt bankrupt / out of time ≥ 15 % AND smart loses ≥ 5 % | met | naive 99% (bankrupt 0%) · maxDebt 8% (bankrupt 0%) · smart loses 8% |
+| G-dom no archetype best in > 60 % of cells (A4); every module ablation loses to smart by ≥ 5 pp | NOT met | cells 6: saver 0% founder 17% diversified 83% gambler 0% · ablations: gateEarly 60% (Δ 31 pp) |
+| G-frugal f:frugal is not the best (it does not beat smart by > 5 pp) | met | f:frugal 92% vs smart 92% · f:none 92% |
+| G-durable ≥ 85 % of winners (smart, guide) still meet the goal 24 months after the win | met | 216/216 = 100% |
+| G-time median won rolls (smart + guide) 60–100 | met | median 79 rolls (p10 51, p90 117) · median won months smart 55 guide 55 |
+| W20-flow benchmarkHug misses the AUM goal in ≥ 60 % of games; maxActive has an outflow spiral (money under management < ½ its peak) in ≥ 20 % | met | benchmarkHug AUM missed 61% · maxActive spiral 31% |
+| W20-short shortHeavy is blown up by a squeeze (a squeeze on its short and a month ≤ −15 %) in ≥ 10 % of games | met | shortHeavy squeeze blow-ups 57% (62 games) |
+
+G-dom stays **NOT met** only for its A4 part (`diversified` best in 83 % of 6 cells); the ablation part is met.
+
 **Open gates:**
 - **G-dom.** `diversified` is smart's module play with the generic archetype's deal choices. The gate ablation costs only reputation and ★★★, not time.
-- **W20-flow, AUM part.** Hugging still grows with the market over 84 months, plus own money and the index product.
+- **W20-flow** — met since the balance round of 2026-11-27 (above).
 
 **Tuning history:**
 1. The first pass had the index drift away from a hugging book (the market factor vs the 12 names). The index became their equal-weighted mean, and market cards move it too.
