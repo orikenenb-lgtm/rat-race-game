@@ -14,13 +14,18 @@
 //
 // Order per request (§22): body size → shape → game.auth FIRST (before any engine work) → per-isolate throttle → engine (pinned) →
 // ONE transaction: room row FOR UPDATE (every writer, SQL RPCs included, serialises on it) → idempotency lookup → room_core →
-// write back → commit. The engine is the exact pinned client engine (verify-result/engine_pin.js), deployed WITH the function
-// (engine.bundle.json is imported statically; its SHA-256 is re-checked before anything is executed). Requests can never supply
-// engine code. The seed and full engine states never leave this function except as redacted views.
+// write back → commit. The engine is the exact pinned client engine, loaded like verify-result's: fetched from the live game site
+// (RR_ENGINE_BASE_URL, default GitHub Pages), rebuilt into tools/build-edge.mjs's canonical bundle text, and executed only if its
+// SHA-256 equals ENGINE_SHA256 of _engine_pin.js (a byte copy of verify-result/engine_pin.js, written and --check'ed by
+// tools/build-edge.mjs). Missing / mismatching engine → 503 engine_unavailable, nothing written; retried at most once a minute
+// (engine_site.js). A room in a lazy world loads that world's pinned pack the same way, outside the transaction. Requests can never
+// supply engine code. The seed and full engine states never leave this function except as redacted views.
+// Deploy files (MCP deploy_edge_function, all in this folder): index.ts, room_core.js, room_store.js, engine_site.js, _engine_pin.js,
+// _engine_loader.js — ONLINE_RELEASE.md §6. chat_rules.js is not imported (chat is SQL-only).
 import postgres from 'npm:postgres@3.4.5';
-import { ENGINE_SHA256 } from '../verify-result/engine_pin.js';
-import { loadEngine } from '../verify-result/engine_loader.js';
-import bundle from '../verify-result/engine.bundle.json' with { type: 'json' };
+import { ENGINE_SHA256, ENGINE_FILES, WORLD_PACKS } from './_engine_pin.js';
+import { loadEngine, loadWorldPack, loaderInfo } from './_engine_loader.js';
+import { engineSite, EngineUnavailable } from './engine_site.js';
 import * as C from './room_core.js';
 import { loadRoom, saveRoom, priorAction, recentRate } from './room_store.js';
 
@@ -41,19 +46,13 @@ let sqlConn: ReturnType<typeof postgres> | null = null;
 const db = () => (sqlConn ??= postgres(Deno.env.get('SUPABASE_DB_URL')!, { prepare: false, max: 3, idle_timeout: 20, connect_timeout: 10 }));
 const pgMsg = (e: unknown) => String((e as any)?.message ?? '');
 
-// ---------------------------------------------------------------- engine (pinned, deployed with the function, cached per isolate)
-let engineMod: any = null;
-async function sha256Hex(text: string) {
-  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-async function engine() {
-  if (engineMod) return engineMod;
-  const text = JSON.stringify(bundle);                    // = tools/build-edge.mjs bundleText() (key order preserved by JSON.parse)
-  if (await sha256Hex(text) !== ENGINE_SHA256) throw new HttpError('engine_unavailable', 503);   // never execute unpinned code
-  engineMod = await loadEngine(text);
-  return engineMod;
-}
+// ---------------------------------------------------------------- engine (pinned, from the live site, cached per isolate)
+const ENGINE_BASE = (Deno.env.get('RR_ENGINE_BASE_URL') ?? 'https://orikenenb-lgtm.github.io/rat-race-game/js/').replace(/\/?$/, '/');
+const SITE = engineSite({ base: ENGINE_BASE, pin: { ENGINE_SHA256, ENGINE_FILES, WORLD_PACKS }, loader: { loadEngine, loadWorldPack, loaderInfo } });
+const unavailable = (e: unknown) => { if (e instanceof EngineUnavailable) throw new HttpError('engine_unavailable', 503); throw e; };
+const engine = () => SITE.engine().catch(unavailable);                       // never executes unpinned code
+const ensureWorld = (E: any, w: string) => SITE.ensureWorld(E, w).catch(unavailable);
+class NeedPack extends Error { constructor(public world: string) { super('need_pack'); } }
 
 // ---------------------------------------------------------------- per-player throttle (per isolate; the core also caps 120 intents/seat/min)
 const recent = new Map<string, number[]>();
@@ -75,7 +74,14 @@ async function handle(body: any) {
   throttle(id);
   const E = await engine();                                                             // 2. engine (503: not the player's fault)
   const intent = op === 'act' ? { action_id: body.action_id, state_version: body.state_version, code: body.code, args: body.args ?? [], engine: body.engine } : {};
-  // 3. one transaction, the room row locked
+  // 3. one transaction, the room row locked (a lazy world's pack is fetched OUTSIDE it: roll back, load, run the transaction once more)
+  for (let pass = 0; ; pass++) {
+    try { return await tx1(sql, E, op, id, room, intent); }
+    catch (e) { if (!(e instanceof NeedPack)) throw e; if (pass) throw new HttpError('engine_unavailable', 503); await ensureWorld(E, e.world); }
+  }
+}
+
+async function tx1(sql: any, E: any, op: string, id: string, room: string, intent: any) {
   return await sql.begin(async (tx: any) => {
     const q = (text: string, params: unknown[] = []) => tx.unsafe(text, params as any[]);
     const [{ now }] = await q('select game.ms(now()) as now');                          // the DB clock = the clock of the SQL RPCs
@@ -83,6 +89,7 @@ async function handle(body: any) {
     if (!r) throw new HttpError('not_in_room', 403);
     const me = r.seats.find((s: any) => s.player_id === id);
     if (!me) throw new HttpError('not_in_room', 403);
+    if (SITE.needsPack(E, r.settings?.world)) throw new NeedPack(r.settings.world);   // rolls back: nothing written yet
     // a deploy changed the pinned engine while this room was playing: old states are never continued with another engine.
     // room_core.dispatch → pinGate (S1): 409 version_changed during a 2-minute grace (the deploy window), then the room is closed
     // (cancelled 'version_changed', unranked) by the first start/act/tick — it never stays stuck or counts toward the cap.
@@ -102,7 +109,7 @@ async function handle(body: any) {
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
   try {
-    if (req.method === 'GET') return json(200, { ok: true, engine: ENGINE_SHA256, engineLoaded: !!engineMod, core: C.CORE_VERSION });   // health: loads nothing
+    if (req.method === 'GET') return json(200, { ok: true, engine: ENGINE_SHA256, engineLoaded: SITE.status().loaded, engineSource: SITE.status().source, loader: SITE.status().loader, core: C.CORE_VERSION });   // health: loads nothing; loader = 'blob' | 'data' once loaded
     if (req.method !== 'POST') return json(405, { ok: false, error: 'method_not_allowed' });
     if (+(req.headers.get('content-length') ?? 0) > MAX_BODY) return json(413, { ok: false, error: 'too_big' });
     const text = await req.text();
