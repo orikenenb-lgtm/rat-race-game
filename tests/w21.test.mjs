@@ -99,6 +99,8 @@ await test('the fix and the sweep: EBITDA grows with the sealed potential as the
   // balance stamp 2: a save without it keeps the old premium (5 × = 4 %); the lever's label shows the rate
   assert.equal(premOf(F(s), 4), 0.02); assert.equal(premOf({ ...F(s), bv: undefined }, 5), 0.04); assert.equal(F(E.createGame({ worldId: 'w21', seed: 2 })).bv, BV);
   const l3 = E.worldActions(E.createGame({ worldId: 'w21', seed: 2 })).find((x) => x.id === 'lev' && x.param === '5'); assert.equal(l3.rate, 0.14); assert.ok(/14%/.test(l3.label), l3.label);
+  const r3 = E.createGame({ worldId: 'w21', charId: 'operatingPartner', seed: 31 }); const co = addCo(r3, { u: 0.2, debt: 100000000 }); co.prem = 0.02; const rc = E.worldActions(r3).find((x) => x.id === 'recap' && x.co === co.id);
+  assert.equal(rc.rate, 0.14, 'the recap label shows the rate after the recap (5 × under stamp 2)'); assert.ok(/14%/.test(rc.label), rc.label);
 });
 
 await test('exits: a sale = trailing EBITDA × the regime multiple (+2 fixed) − debt, none in a crash; IPO only in bull / normal; secondary at −15 %; half; the dividend recap once a year; all cash goes to DPI', () => {
@@ -126,6 +128,18 @@ await test('the fund\'s end: whatever is left is sold at once at a forced-sale d
   const b = E.createGame({ worldId: 'w21', charId: 'operatingPartner', seed: 31 }); F(b).end = b.month + 10; toW(b); const ev = E.currentEvent(b); assert.ok(ev.options.filter((o) => o.id.startsWith('bid')).every((o) => !o.enabled));
   const x = E.createGame({ worldId: 'w21', charId: 'dealMaker', seed: 9 }); assert.equal(E.worldAction(x, 'extend', null).ok, false, 'too early'); F(x).end = x.month + 5; assert.ok(E.worldAction(x, 'extend', null).ok); assert.equal(F(x).end, x.month + 5 + LB.ext); assert.equal(E.worldAction(x, 'extend', null).ok, false);
   const g = E.createGame({ worldId: 'w21', charId: 'firstTimeGP', seed: 9 }); F(g).end = g.month + 5; assert.equal(E.worldAction(g, 'extend', null).ok, false); assert.ok(!E.worldActions(g).some((a) => a.id === 'extend'));
+});
+
+await test('balance stamps replay: replayConfig carries cfg.wbv; a game made before the stamp (no bv key, wbv { lbo: 1 }) and a new game (bv 2) both replay byte-identically; an unknown stamp plays 1; OUTCOME_REV 2 drops caches of the old outcomes', () => {
+  assert.equal(E.OUTCOME_REV, 2);
+  for (let seed = 1; seed <= 4; seed++) for (const wbv of [undefined, { lbo: 1 }]) {
+    const st = play({ worldId: 'w21', charId: CH[seed % CH.length], seed: 900 + seed, ...(wbv ? { wbv } : {}) }, prng(seed), { maxTurns: 120 });
+    assert.equal(st.world.lbo.bv, wbv ? undefined : 2, 'stamp 1 writes no bv key (byte-identical to the engine before stamps)');
+    const rc = E.replayConfig(st); assert.deepEqual(rc.wbv, { lbo: wbv ? 1 : 2 });
+    assert.equal(E.serialize(E.replay(rc, st.actions)), E.serialize(st), `seed ${seed} wbv ${JSON.stringify(wbv)}`);
+    const old = E.deserialize(E.serialize(st)); assert.deepEqual(E.replayConfig(old).wbv, rc.wbv, 'a resumed save replays with its own stamp'); }
+  assert.equal(E.createGame({ worldId: 'w21', seed: 3, wbv: { lbo: 9 } }).world.lbo.bv, undefined, 'an unknown stamp plays 1');
+  assert.equal(E.replayConfig(E.createGame({ worldId: 'w1', seed: 3 })).wbv, undefined, 'worlds without a stamped module: cfg unchanged');
 });
 
 await test('Z actions logged, replayed byte-identically, refused ones never logged; serialize round-trip at rest points', () => {

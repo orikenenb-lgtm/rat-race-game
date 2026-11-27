@@ -24,11 +24,13 @@ export const FL = Object.freeze({ step: 0.05, coCap: 0.3, longCap: 1, shortCap: 
   flowK: 0.06, ddCut: -0.08, ddFlow: -0.02, fMin: -0.15, fMax: 0.06, gate: 0.1, gateM: 3, gateRep: 0.15, repLow: 0.6, repHigh: 1.2,
   idxFee: 0.003, idxIn: 0.005, idxCost: 5000000, idxStart: 0.05, seed: 10000000, squeeze: 0.05, fraud: 0.03, crowdSq: 0.55, anchorCut: 0.3,
   closet: 0.1, closetOut: 0.003, gateRun: 0.04 });
-/** The balance stamp of a game (st.world.funds.bv, written at init): 2 = the balance round of 2026-11-27 — no new money comes into a gated
+/** The balance stamp of a game (st.world.funds.bv, written by the engine at creation — js/engine.js stampMechs; a replay carries it in cfg.wbv): 2 = the balance round of 2026-11-27 — no new money comes into a gated
  *  fund and a run follows when the gate lifts; a book that only copies the index (active share < FL.closet) loses FL.closetOut of its clients'
  *  money a month to cheap index funds. A save made before it has no stamp and keeps the rules it started with. */
 export const BV = 2;
 const bv2 = (S) => (S.bv || 1) >= 2;
+/** Stamp 2: no new money comes into a gated fund (the W mandate's take / lock are shut while the gate is on; pass stays safe). */
+const shutOf = (st) => bv2(F(st)) && F(st).gateUntil >= st.month;
 /** Active share: half the distance between the book and the index (1/12 each). 0 = a copy of the index. */
 export const activeShare = (st) => round3(F(st).cos.reduce((t, c) => t + Math.abs(c.w - 1 / N), 0) / 2);
 const CO = Object.freeze(KEYS.map((k) => COMPANIES.find((c) => c.key === k)));
@@ -60,7 +62,7 @@ function shock(st, k, s) { const S = F(st); const R = Math.max(-0.9, S.cos.reduc
 const mostCrowded = (st) => { const S = F(st); let k = 0; for (let i = 1; i < N; i++) if (S.cos[i].crowd > S.cos[k].crowd) k = i; return k; };
 
 export const funds = {
-  id: ID, draws: DRAWS, uses: ['market', 'portfolio'],
+  id: ID, draws: DRAWS, bv: BV, uses: ['market', 'portfolio'],
   lessons: ['other_money', 'short_squeeze'],
   mentorKeys: ['regime', 'outflow', 'inflow', 'squeeze', 'fraud', 'ban', 'anchor', 'offerAsk', 'offerTake', 'offerPass'],
   sealed: ['world.funds.cos[].a', 'world.funds.anchor.m', 'world.funds.hot', 'pending.wr', 'pending.item.h'],
@@ -74,7 +76,7 @@ export const funds = {
     const ext = S0.aum || 1000000000; const mine = S0.mine || 80000000;
     st.world.funds = { cos, sigma: sg, react: S0.react || 1, rep: S0.rep || 1, ext, mine, peak: ext + mine, start: ext + mine, regime: rs[2 * N] < 0.15 ? 'bear' : rs[2 * N] > 0.85 ? 'bull' : 'normal',
       rel: 1, hwm: 1, ring: [], iring: [], acc: 0, iacc: 0, pend: 0, gateUntil: -1, gates: 0, bans: 0, squeezes: 0, sqHit: 0, sqBlow: 0, sqNow: false, frauds: 0, spirals: 0, inSpiral: false, feeK: 1, hot: 0, hotLock: 0,
-      bv: BV, idxP: null, anchor: S0.anchor ? { frac: S0.anchor, m: 6 + Math.floor(rs[2 * N + 1] * 48), done: false } : null, fees: 0, feeM: 0, perfM: 0, last: null, evR: 0, worstM: 0 };
+      idxP: null, anchor: S0.anchor ? { frac: S0.anchor, m: 6 + Math.floor(rs[2 * N + 1] * 48), done: false } : null, fees: 0, feeM: 0, perfM: 0, last: null, evR: 0, worstM: 0 };
   },
   defaults(st) { const S = F(st); if (!S) return; if (!Array.isArray(S.ring)) S.ring = []; if (!Array.isArray(S.iring)) S.iring = []; },
 
@@ -109,7 +111,7 @@ export const funds = {
     if (fee > 0) { st.cash += fee; ctx.cashFx(out, fee, 'דמי ניהול והצלחה'); }
     // 6. the clients: flows by the trailing 12-month return vs the index, the regime and a drawdown (one draw); outflows are a NOTICE
     const rl = rel12(st); let f = S.react * (RG.flow + FL.flowK * rl + (dd3(st) < FL.ddCut ? FL.ddFlow : 0) + (rs[N + 2] - 0.5) * 0.01); if (f > 0) f *= S.rep;
-    if (bv2(S)) { if (f > 0 && gateOn(st)) f = 0; if (m > 6 && activeShare(st) < FL.closet) f -= S.react * FL.closetOut; } f = clamp(round4(f), FL.fMin, FL.fMax);
+    if (bv2(S)) { if (f > 0 && gateOn(st)) f = 0; if (m > 6 && activeShare(st) < FL.closet) { f -= S.react * FL.closetOut; if (!S.closetSeen) { S.closetSeen = 1; news(out, `לקוחות התחילו לעבור לקרן מדד זולה: התיק שלך מחקה את המדד, אז למה לשלם ${FL.mgmt * 100}% בשנה? כל עוד התיק לא שונה מהמדד — עוד כסף ייצא כל חודש.`); } } } f = clamp(round4(f), FL.fMin, FL.fMax);
     if (f > 0) { const add = Math.round(S.ext * f); S.ext += add; if (add > 0.02 * S.ext) news(out, ctx.mentorLine(st, 'inflow', {}) || `לקוחות חדשים: ${ctx.fmtM(add)} נכנסו לקרן.`); }
     else if (f < 0) S.pend += Math.round(S.ext * -f);
     if (S.hot > 0 && dd3(st) < -0.05 && S.hotLock < m) { S.pend += Math.min(S.hot, S.ext); news(out, `משקיע שנכנס לאחרונה ביקש את כל כספו בחזרה אחרי שלושה חודשים רעים: ${ctx.fmtM(Math.min(S.hot, S.ext))}.`); S.hot = 0; }
@@ -157,14 +159,15 @@ funds.tiles.W = {
     ev.text = `${ctx.fmtM(it.amt)} לקרן, בתנאי שתגבה ממנו רק ${Math.round(it.fee * 100)}% מדמי הניהול וההצלחה. ${it.label === 2 ? 'כסף כזה נוטה לברוח בחודש רע.' : it.label === 0 ? 'כסף כזה נוטה להישאר.' : 'קשה לדעת כמה הוא סבלני.'}`;
     ev.mentor = ctx.mentorLine(st, 'offerAsk', {}) || 'כסף חדש מגדיל את הקרן — אבל אם הוא יברח בחודש רע, תמכור בתחתית בשבילו.';
     ev.data = { kind: 'mandate', amount: it.amt, feeShare: it.fee, type: HOT[it.label], patience: ['high', 'mixed', 'low'][it.label], lockFee: round3(it.fee * 0.8) };
-    ev.options = [ctx.opt('take', `לקבל (${ctx.fmtM(it.amt)})`, true, { kind: 'buy', preview: { cash: 0, monthly: 0, months: 0, risk: 'sealed:h' }, note: 'הכסף יכול לברוח בחודש רע' }),
-      ctx.opt('lock', `לקבל עם נעילה לשנה (רק ${Math.round(it.fee * 80)}% מהדמים)`, true, { kind: 'buy', preview: { cash: 0, monthly: 0, months: 0, risk: null }, note: 'לא יכול למשוך שנה' }),
+    const shut = shutOf(st); const why = shut ? 'הקרן נעולה לפדיונות: אף משקיע חדש לא נכנס עד שהנעילה נגמרת' : undefined;
+    ev.options = [ctx.opt('take', `לקבל (${ctx.fmtM(it.amt)})`, !shut, { kind: 'buy', preview: { cash: 0, monthly: 0, months: 0, risk: 'sealed:h' }, note: 'הכסף יכול לברוח בחודש רע', reason: why }),
+      ctx.opt('lock', `לקבל עם נעילה לשנה (רק ${Math.round(it.fee * 80)}% מהדמים)`, !shut, { kind: 'buy', preview: { cash: 0, monthly: 0, months: 0, risk: null }, note: 'לא יכול למשוך שנה', reason: why }),
       ctx.opt('pass', 'לוותר', true, { preview: { cash: 0, monthly: 0, months: 0, risk: null } })];
-    ev.forcePrimary = it.label === 2 ? 'lock' : 'take';
+    ev.forcePrimary = shut ? 'pass' : it.label === 2 ? 'lock' : 'take';
   },
   choose(st, p, o, params, out, ctx) {
     const S = F(st); const it = p.item;
-    if (o.id === 'pass') { out.mentor = ctx.mentorLine(st, 'offerPass', {}) || null; ctx.logDecision(st, 'משקיע חדש', 'ויתר'); return true; }
+    if (o.id === 'pass' || shutOf(st)) { out.mentor = ctx.mentorLine(st, 'offerPass', {}) || null; ctx.logDecision(st, 'משקיע חדש', 'ויתר'); return true; }
     const k = o.id === 'lock' ? round3(it.fee * 0.8) : it.fee; S.feeK = round4((S.feeK * S.ext + k * it.amt) / Math.max(1, S.ext + it.amt)); S.ext += it.amt;
     if (o.id === 'lock') S.hotLock = Math.max(S.hotLock, st.month + 12); S.hot += Math.round(it.amt * it.h);
     revalue(st); ctx.lesson(st, out, 'other_money'); out.mentor = ctx.mentorLine(st, 'offerTake', {}) || null; ctx.logDecision(st, 'משקיע חדש', o.id === 'lock' ? 'קיבל עם נעילה' : 'קיבל', it.amt); return true;

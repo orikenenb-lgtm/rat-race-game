@@ -16,7 +16,7 @@ export const DRAWS = Object.freeze({ init: 2, month: SLOTS + 2, landing: Object.
 export const REG = Object.freeze({ bull: Object.freeze({ label: 'שוק שורי', mult: 10.5, e: 1.02, buy: 9 }), normal: Object.freeze({ label: 'שוק רגיל', mult: 9, e: 1, buy: 8 }),
   bear: Object.freeze({ label: 'שוק דובי', mult: 7, e: 0.94, buy: 6.5 }), crash: Object.freeze({ label: 'קריסה', mult: 5.5, e: 0.86, buy: 5.5 }) });
 export const BIDS = Object.freeze({ low: 0.85, mid: 1, high: 1.15 });
-/** The balance stamp of a game (st.world.lbo.bv, written at init): 2 = the balance round of 2026-11-27 — debt beyond 4 × EBITDA costs
+/** The balance stamp of a game (st.world.lbo.bv, written by the engine at creation — js/engine.js stampMechs; a replay carries it in cfg.wbv): 2 = the balance round of 2026-11-27 — debt beyond 4 × EBITDA costs
  *  3 % a year more per turn on top of the 2 % per turn beyond 3 × (5 × = 14 %, was 11 %): lenders price the thin cushion under the
  *  covenant. A save without the stamp keeps the rules it started with. */
 export const BV = 2;
@@ -54,7 +54,7 @@ function exit(st, c, amt, out, ctx, label) { const S = L(st); S.cos = S.cos.filt
 function revalue(st) { for (const a of st.assets) if (a.op && a.op.ck === 'lbo') { a.value = 0; a.debt = 0; } } // the fund is the LPs' money: nothing of it is in your net worth until carry is paid
 
 export const lbo = {
-  id: ID, draws: DRAWS, uses: ['auction', 'credit', 'holding', 'market'],
+  id: ID, draws: DRAWS, bv: BV, uses: ['auction', 'credit', 'holding', 'market'],
   lessons: ['winners_curse', 'exit_deadline'],
   mentorKeys: ['regime', 'breach', 'taken', 'forced', 'freeze', 'offerAsk', 'offerBuy', 'offerLost', 'offerPass'],
   sealed: ['pending.wr', 'pending.item.u', 'pending.item.rv', 'world.lbo.cos[].u'],
@@ -63,7 +63,7 @@ export const lbo = {
     const rs = []; for (let i = 0; i < DRAWS.init; i++) rs.push(ctx.draw(st)); // exactly 2 'world' draws at init, whoever plays
     const S0 = (ch && ch.start) || {}; const C = S0.fund || 3000000000;
     st.world.lbo = { C, dry: C, dist: 0, carryPaid: 0, fees: 0, cos: [], nextId: 1, regime: rs[0] < 0.15 ? 'bear' : rs[0] > 0.85 ? 'bull' : 'normal', lev: 4, end: S0.end || 72, ext: false, noExt: !!S0.noExt,
-      fix: S0.fix || 1, up: S0.up || 1, edge: S0.edge || 1, freeze: -1, covUp: -1, hot: -1, strat: null, bv: BV, exits: 0, forced: 0, taken: 0, breaches: 0, recaps: 0, cures: 0, bought: 0, lostBids: 0, exitLog: [], evR: round3(rs[1]), last: null };
+      fix: S0.fix || 1, up: S0.up || 1, edge: S0.edge || 1, freeze: -1, covUp: -1, hot: -1, strat: null, exits: 0, forced: 0, taken: 0, breaches: 0, recaps: 0, cures: 0, bought: 0, lostBids: 0, exitLog: [], evR: round3(rs[1]), last: null };
   },
   defaults(st) { const S = L(st); if (!S) return; if (!Array.isArray(S.cos)) S.cos = []; if (!Array.isArray(S.exitLog)) S.exitLog = []; },
 
@@ -167,9 +167,9 @@ function actionList(st, ctx) {
     out.push({ id: 'ipo', param: String(c.id), label: `${c.n}: הנפקה בבורסה`, enabled: reg === 'bull' || reg === 'normal', suggested: false, ...info });
     out.push({ id: 'secondary', param: String(c.id), label: `${c.n}: למכור לקרן משנית (${ctx.fmtM(r1000(sv * LB.sec))})`, enabled: true, suggested: false, ...info });
     if (!c.half) out.push({ id: 'partial', param: String(c.id), label: `${c.n}: למכור חצי (${ctx.fmtM(r1000(sv / 2))})`, enabled: reg !== 'crash', suggested: false, ...info });
-    out.push({ id: 'recap', param: String(c.id), label: `${c.n}: דיבידנד במימון מחדש (חוב עד פי ${LB.recap})`, enabled: !freeze(st) && st.month - c.recapAt >= 12 && ttm(c) * LB.recap > c.debt, suggested: false, ...info });
+    out.push({ id: 'recap', param: String(c.id), label: `${c.n}: דיבידנד במימון מחדש (חוב עד פי ${LB.recap}; ריבית ${Math.round((LB.rate + Math.max(c.prem || 0, premOf(S, LB.recap))) * 1000) / 10}% בשוק רגיל)`, rate: Math.round((LB.rate + Math.max(c.prem || 0, premOf(S, LB.recap))) * 1000) / 1000, enabled: !freeze(st) && st.month - c.recapAt >= 12 && ttm(c) * LB.recap > c.debt, suggested: false, ...info });
     if (c.breach) out.push({ id: 'cure', param: String(c.id), label: `${c.n}: להזרים הון ולתקן את החוב`, enabled: S.dry >= Math.max(0, c.debt - (covOf(st, c) - 1) * ttm(c)), suggested: true, ...info }); }
-  for (const x of [3, 4, 5]) if (x !== S.lev) out.push({ id: 'lev', param: String(x), label: `חוב של פי ${x} מהרווח ברכישות הבאות (ריבית ${Math.round((LB.rate + premOf(S, x)) * 1000) / 10}% בשנה)`, enabled: true, suggested: false, rate: Math.round((LB.rate + premOf(S, x)) * 1000) / 1000 });
+  for (const x of [3, 4, 5]) if (x !== S.lev) out.push({ id: 'lev', param: String(x), label: `חוב של פי ${x} מהרווח ברכישות הבאות (ריבית ${Math.round((LB.rate + premOf(S, x)) * 1000) / 10}% בשנה בשוק רגיל; בשוק דובי, בקריסה או כשהאשראי סגור — עוד ${LB.rateBad * 100}%)`, enabled: true, suggested: false, rate: Math.round((LB.rate + premOf(S, x)) * 1000) / 1000 });
   if (!S.ext && !S.noExt) out.push({ id: 'extend', param: null, label: 'לבקש מהמשקיעים עוד שנה (בחצי דמי ניהול)', enabled: S.end - st.month <= 6, suggested: S.end - st.month <= 6 && S.cos.length > 0 && (reg === 'bear' || reg === 'crash') });
   return out;
 }
