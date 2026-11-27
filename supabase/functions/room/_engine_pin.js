@@ -128,8 +128,8 @@ export const WORLD_PACKS = {
     "worlds/mech/public.js": "415df920595c135344becaf53867ef673b9ba4a55a64e441e4dbe830f02ab6c3",
     "worlds/w24.js": "7472d95277564362ee7d546e862070de9ae371374b32620ed411848f1896c836",
   } },
-  "w25": { sha256: "22220c65550161dc91d4fa4f10f27a0a70f87384eb8097f25b4fa56489da0fab", chars: 38394, bytes: 43634, entry: "worlds/w25.js", files: {
+  "w25": { sha256: "4ca8876d89d78a388fda8d162654b4378ab35287d52ec235dd3418acc4eba5fd", chars: 38395, bytes: 43635, entry: "worlds/w25.js", files: {
     "worlds/adapters/apex.js": "aa3c7a943d16df32a7cf4ae8ba283469f8078716c1c0097ddd06a554cf443706",
-    "worlds/w25.js": "780aa843b194ce239560c6b6b8a75f8d5fb85e558c88299402227491a4fd807f",
+    "worlds/w25.js": "7ed31b7e8099c3ce39a861c1e44ea86c498330d69eff0c209f367d8949630532",
   } },
 };

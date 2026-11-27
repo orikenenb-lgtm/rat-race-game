@@ -38,7 +38,7 @@ const W11 = await E.ensureWorld('w11'), W15 = await E.ensureWorld('w15');   // w
 const W12 = await E.ensureWorld('w12'), W16 = await E.ensureWorld('w16');
 const W14 = await E.ensureWorld('w14'), W17 = await E.ensureWorld('w17'), W18 = await E.ensureWorld('w18'), W19 = await E.ensureWorld('w19'), W20 = await E.ensureWorld('w20');
 const W21 = await E.ensureWorld('w21'), W22 = await E.ensureWorld('w22'), W23 = await E.ensureWorld('w23'), W24 = await E.ensureWorld('w24');   // the CATALOG-25 A5 / A6 maps (tile W each)
-const W25 = await (async () => { const I = await import('../js/worlds/index.js'); return I.isLoaded('w25') ? E.getWorld('w25') : I.registerWorld((await import('../js/worlds/w25.js')).default); })();   // the w25 draft, registered here like tests/w25.test.mjs   // the CATALOG-25 A3 / A4 maps (tiles J / V / Z / W / W)   // w12 / w16: the lazy worlds (tiles Z / H, their decks)
+const W25 = await E.ensureWorld('w25');   // w25: registered (LAZY_IDS)   // the CATALOG-25 A3 / A4 maps (tiles J / V / Z / W / W)   // w12 / w16: the lazy worlds (tiles Z / H, their decks)
 const HDM = await import('../js/worlds/mech/holding.js'), HVM = await import('../js/worlds/adapters/harvest.js');
 const MNM = await import('../js/worlds/mech/multinational.js');
 

@@ -125,7 +125,7 @@ nearly as good as the guide's mixed choice). outsiderCeo remains the hardest cha
   `rights` `take|skip` · `place` · `pledge` · `unpledge` · `buy` · `dividend`.
 - Indicators `apex`: price, shares, own, stakeValue (market), stakeFair (the goal's), stakeTarget, control, controlTarget, pactOn, pact, hq, hqDebt, liqMonths, leverage,
   rating, pledgeLoan, ltv, call, conf, regime, regimeLabel, fx, clean, cleanTarget, defaults, calls, spirals, issued, sold, runs, last.
-- `cityModels`: the stake asset gets `floors` (lit floors = price × 5, 1–60) and `divisions` [{i, k, home, gone, gtd}]; model `tower_crown`; decor `tower`.
+- `cityModels`: the stake asset gets `floors` (lit floors = price × 5, 1–60) and `divisions` [{i, k, home, gone, gtd}]; model `tower_crown`; decor `summit` (the UI's WORLD_STYLE w25 decor; `tower` is w12's).
 - Market `ev.data.apex` = {mk, division}: storm, short, downgrade, antitrust, activist, boom. Mentor keys: regime, call, default, run, pactExit, discord, offerAsk.
 - Lessons: `pledge_loop` (משכון מניות), `control_cost` (המחיר של שליטה).
 - The goal part `modValue stakeFair` is in ₪ (hudgoal shows it as money). Lessons-meta for `pledge_loop` / `control_cost` are the UI lane's

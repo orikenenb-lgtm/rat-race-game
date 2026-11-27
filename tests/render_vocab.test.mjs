@@ -476,7 +476,7 @@ ok(V.fixtureCount('?fx=levels') === 24 && V.fixtureCount('?a=1&fx=levels:12') ==
   ok(["case 'flask':", "case 'umbrella':", "case 'bell':"].every((x) => scn.includes(x)) && ["w14: 'הבנק שלך'", "w17: 'המעבדה שלך'", "w18: 'חברת הביטוח שלך'", "w19: 'החברה שלך'", "w20: 'הקרן שלך'"].every((x) => scn.includes(x)), 'scene: tile icons flask / umbrella / bell, the captions');
   void levelOfEntry;
 }
-/* w21 / w22 / w23 / w24 / w25 (w25: an unregistered draft — registered here directly, like tests/w25.test.mjs) — identity (board ΔE ≥ 10 from
+/* w21 / w22 / w23 / w24 / w25 (all registered, loaded through E.ensureWorld) — identity (board ΔE ≥ 10 from
    every world, the sky = the world file's), character colours, model emoji + stand-ins (no .glb: boardroom_table / masterplan_hill /
    tanker_port / tower_crown are built; w24 has no world asset), the four level kinds pe / city / port / apex (normalised, idempotent, their
    text / pips / parts / hint, the cityModels entry → the level, cityAudit's fields), the still decors and the painters in scene.js */
@@ -486,7 +486,6 @@ ok(V.fixtureCount('?fx=levels') === 24 && V.fixtureCount('?a=1&fx=levels:12') ==
     return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)]; };
   const dE = (a, b) => { const A = lab(a), B = lab(b); return Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]); };
   const s2125 = readFileSync(resolve(ROOT, 'js/render/standins2125.js'), 'utf8'); const s3d = readFileSync(resolve(ROOT, 'js/render/standins3d.js'), 'utf8');
-  const IDX = await import('../js/worlds/index.js'); if (!IDX.isLoaded('w25')) IDX.registerWorld((await import('../js/worlds/w25.js')).default);
   const VK = await import('../js/render/vocab2125.js');
   const SPEC = { w21: { board: '#7c5a3a', accent: '#15803d', ink: ['#065f46', '#6ee7b7'], decor: 'boardroom', motif: 'gavel', chars: 'operatingPartner,dealMaker,firstTimeGP', model: 'boardroom_table', kind: 'pe' },
     w22: { board: '#c3d9a5', accent: '#2563eb', ink: ['#1d4ed8', '#93c5fd'], decor: 'masterplan', motif: 'blocks', chars: 'cityPlanner,plotMagnate,transitEngineer', model: 'masterplan_hill', kind: 'city' },
@@ -494,8 +493,9 @@ ok(V.fixtureCount('?fx=levels') === 24 && V.fixtureCount('?a=1&fx=levels:12') ==
     w24: { board: '#bfe3ee', accent: '#0f766e', ink: ['#115e59', '#5eead4'], decor: 'capitol', motif: 'coral', chars: 'economist,formerBanker,reformer', model: null, kind: null },
     w25: { board: '#1c2a24', accent: '#c9a227', ink: ['#854d0e', '#fde68a'], decor: 'summit', motif: 'spire', chars: 'founderChair,heirTwins,outsiderCeo', model: 'tower_crown', kind: 'apex' } };
   for (const [wid, X] of Object.entries(SPEC)) {
-    const w = wid === 'w25' ? E.getWorld('w25') : await E.ensureWorld(wid); const st = V.WORLD_STYLE[wid];
+    const w = await E.ensureWorld(wid); const st = V.WORLD_STYLE[wid];
     ok(st && st.board === X.board && st.accent === X.accent && st.accentInk.join() === X.ink.join() && st.decor === X.decor && st.motif === X.motif && st.caption && st.sky.join() === w.theme.sky.join(), `WORLD_STYLE.${wid} = the identity sheet (sky = the world file's)`);
+    ok(w.theme.decor === st.decor, `${wid}: the world file's theme.decor = the UI decor (${w.theme.decor} / ${st.decor})`);
     for (const id of Object.keys(V.WORLD_STYLE)) if (id !== wid) ok(dE(st.board, V.WORLD_STYLE[id].board) >= 10, `${wid} board ΔE ≥ 10 from ${id} (${dE(st.board, V.WORLD_STYLE[id].board).toFixed(1)})`);
     const cs = w.characters.map((c) => c.id);
     ok(cs.join() === X.chars && cs.every((c) => V.CHAR_STYLE[c]) && new Set(cs.map((c) => V.CHAR_STYLE[c])).size === 3, `CHAR_STYLE: ${X.chars}, distinct`);

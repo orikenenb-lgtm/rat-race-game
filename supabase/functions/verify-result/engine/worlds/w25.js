@@ -21,7 +21,7 @@ export default {
   story: 'הגעת לפסגה: קבוצה רשומה בבורסה עם מלונות, מפעל, רשת חנויות, שדות רוח, בנק, חברת ביטוח ואפליקציה — כל אחת מעולם שכבר עברת. מחיר המניה תלוי ברווח של כולן, בחוב ובאמון של השוק. אתה יכול להשקיע בחטיבות, לגייס חוב, להנפיק מניות או לקחת הלוואה אישית כנגד המניות שלך. כל דרך עולה משהו אחר: שליטה, סיכון של כל הקבוצה, או קריאת ביטחונות שמוכרת לך מניות בדיוק כשהמחיר נמוך.',
   theme: { // legacy render fields only; the real look is WORLD_STYLE.w25 (render lane)
     sky: ['#fde68a', '#111827'], fog: '#374151', board: '#111827', boardEdge: '#d4af37', center: '#1f2937', accent: '#047857',
-    light: { hemiSky: '#fde68a', hemiGround: '#111827', sun: '#fbbf24' }, decor: 'tower',
+    light: { hemiSky: '#fde68a', hemiGround: '#111827', sun: '#fbbf24' }, decor: 'summit',
   },
   board,
   tiles: tilesFor(board, { W: { type: 'groupOffer', name: 'חברה למכירה', color: '#d4af37', ink: '#111827', icon: 'crown' }, O: { name: 'הזדמנות' }, M: { name: 'השוק' }, X: { name: 'תקלה במטה' } }),
