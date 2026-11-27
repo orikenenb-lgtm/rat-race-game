@@ -4,10 +4,11 @@
 //   game.js: startGame(cfg), savedGame(key), clearSave(key), hasActiveGame(), activeConfig()
 //   bus:     'game:end' (→ end screen), 'achievement' (→ store + toast)
 // Exports: openLobby(view?), closeLobby(), showEndScreen(payload)  (view: 'home'|'profile'|'world:w2'|{k:'world',id}|{k:'group',id})
-import { net } from './net.js';
+import { net, unrankedWorld } from './net.js';
 import { bus } from './bus.js';
 import { WORLDS, getWorld } from './worlds/index.js';
 import { characterCard, starThresholds, starsFor, fmt, fmtM, createGame, metrics } from './engine.js';
+import * as OE from './worlds/open-economy.js';   // ∞ הכלכלה הפתוחה — the continuation mode after the last map (local only)
 import * as ENG from './engine.js';                       // T4 feature detection only (DREAMS, MENTOR_LEVELS, TUTORIAL_FREE_ROLLS…)
 import { ACHIEVEMENTS, titleFor, TITLES } from './achievements.js';
 import * as P from './progress.js';
@@ -56,6 +57,10 @@ const lazyLoads = new Map();   // id → 'loading' | 'error'
 /** Load a lazy world's rules (no-op for w1–w4) → true, or false after telling the player (toast). */
 async function ensureRules(id, { quiet = false } = {}) {
   if (!id || id === 'h' || rulesReady(id)) return true;
+  if (OE.isOpenId(id)) {   // ∞ a season world (x…) is built from its id (its base map's rules first) — e.g. the resume after a 2D → 3D reload
+    try { await OE.ensureOpenWorld(id); return true; }
+    catch (e) { console.warn('lobby: season world failed', id, e); if (!quiet) toast(LAZY_ERR); return false; }
+  }
   const m = metaOf(id); if (!m || !m.playable) return false;
   lazyLoads.set(id, 'loading');
   try { await P.ensureWorldRules(id); lazyLoads.delete(id); return true; }
@@ -351,6 +356,8 @@ function goRender(v) {
     case 'welcome': return renderWelcome();
     case 'library': return renderLibrary();
     case 'history': return renderHistory();
+    case 'open': return renderOpen();
+    case 'open-end': return renderOpenEnd();
     case 'groups': renderHome(); return setTimeout(() => $('#lbGroups')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
     case 'daily': renderHome(); return setTimeout(() => $('#lbDaily')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
     default: return renderHome();
@@ -556,18 +563,19 @@ const verifyRetryable = (e) => !!e && (VERIFY_RETRY.includes(e.code) || +e.statu
 const verifyOutcome = new Map();          // resultId → last sendResult answer (submitResult may find flushPending got there first)
 async function sendResult(a) { const r = await sendResult0(a); verifyOutcome.set(a.resultId, r); return r; }
 async function sendResult0(a) {
-  if ((metaOf((a.stats && a.stats.world) || a.worldId) || {}).ranked === false) return { drop: true, verified: null, error: 'unranked_world' };   // never sent (net.finish refuses too)
+  const wid = (a.stats && a.stats.world) || a.worldId;
+  if (unrankedWorld(wid) || OE.looksOpen(wid) || OE.looksOpen(a.worldId)) return { drop: true, verified: null, error: 'unranked_world' };   // never sent (meta ranked:false or ∞ season; net.finish / verify refuse too)
   if (!a.finished) {
     try { await net.finish(a); }
     catch (e) {
-      if (['result_not_found', 'unauthorized'].includes(e.code)) return { drop: true, verified: null, error: e.code };
+      if (['result_not_found', 'unauthorized', 'unranked_world'].includes(e.code)) return { drop: true, verified: null, error: e.code };
       if (e.code !== 'already_finished') throw e;
     }
     a.finished = true;
   }
   if (!Array.isArray(a.actions) || !a.actions.length || typeof net.verify !== 'function') return { drop: true, verified: null };
   try {
-    const v = await net.verify(a.resultId, a.actions);
+    const v = await net.verify(a.resultId, a.actions, wid);
     return { drop: true, verified: v && v.verified === true ? true : v && v.verified === false ? false : null, already: !!(v && v.already), error: v && v.error };
   } catch (e) {
     a.vtries = (+a.vtries || 0) + 1; a.firstAt = a.firstAt || Date.now();
@@ -904,6 +912,7 @@ function onQuizReward(p) {
   const cfg = G && G.activeConfig ? safe(() => G.activeConfig()) : null; if (!cfg) return;
   if (cfg.learn) return;                                   // T4 §7.1: no ⚡ bonuses in learning mode
   if (cfg.slot === 'branch') return;                       // T6: a practice branch is a learning game
+  if (OE.looksOpen(cfg.worldId)) return;                   // ∞ owner: no ⚡ for a season game's quiz answers (no prizes)
   const live = safe(() => localSaveState(G && G.saveKeyFor ? G.saveKeyFor(cfg) : slotKey(cfg.worldId)), null);
   if (live && live.afterWin) return;                       // T6 review m3: no ⚡ farming in the continuation after a win
   const sig = quizSig(cfg); setQuizCredited(sig, quizCredited(sig) + 1);
@@ -1051,6 +1060,104 @@ function historyCard(p) {
     <span class="map-hist-body"><b>מכונת הזמן</b><span>שוק אמיתי, חודש אחרי חודש: 2000, 2008, 2020, 2022. תנצח משקיע שרק קנה והחזיק?</span>
     <em>${open ? (played ? `שיחקת ${played} תקופות` : 'חדש! נסה תקופה ראשונה') : '🔒 נפתח אחרי ★ בשכונה — אפשר להציץ'}</em></span></button>`;
 }
+/* ============================================================ ∞ הכלכלה הפתוחה (js/worlds/open-economy.js; progress: P.open*) — after the last
+   map of the strict linear chain; seasons are free games on season worlds (ids x<season>-<seed>), never sent (net.finish refuses them),
+   never stars / best / unlocks. */
+function openCard() {
+  const on = safe(() => P.openUnlocked(), false); const o = safe(() => P.openState(), null) || {}; const last = safe(() => P.lastMapId(), null);
+  const line = !on ? `🔒 נפתח אחרי ${last ? P.mapName(last) : 'המפה האחרונה'}` : o.run ? `עונה ${o.run.season} · ${o.run.score} נקודות` : o.bestSeasons ? `השיא שלך: ${o.bestSeasons} עונות` : 'חדש! מסע בלי סוף';
+  return `<button class="map-open ${on ? '' : 'is-locked'}" data-act="open-econ">
+    <span class="map-open-art"><span class="map-open-ic" aria-hidden="true">∞</span></span>
+    <span class="map-open-body"><b>${esc(OE.OPEN_NAME)}</b><span>עונות בלי סוף ממפות שכבר עברת — כל עונה קצת קשה יותר. משחק חופשי, בלי טבלאות ובלי פרסים.</span>
+    <em>${esc(line)}</em></span></button>`;
+}
+const openRecordHtml = (o) => `<p class="op-rec">🏆 השיא שלך: <b>${num(String(Math.max(o.bestSeasons || 0, (o.run && o.run.cleared) || 0)))}</b> עונות · <b>${num(String(Math.max(o.bestScore || 0, (o.run && o.run.score) || 0)))}</b> נקודות</p>`;
+const openTraitsHtml = (traits) => (traits.length ? `<ul class="op-traits">${traits.map((t) => `<li><span aria-hidden="true">${esc(t.icon)}</span><span><b>${esc(t.name)}</b> — ${esc(t.text)}<small>💡 ${esc(t.lesson)}</small></span></li>`).join('')}</ul>`
+  : '<p class="lb-note">העונה הראשונה בלי תנאים מיוחדים — רק מפה, דמות ושעון.</p>');
+async function renderOpen() {
+  view = { k: 'open' }; const t = ++token; trace('open');
+  const on = P.openUnlocked(); const o = P.openState(); const last = P.lastMapId();
+  const bar = `<div class="lb-bar"><button class="chip" data-act="home">› למפה</button>${topMini()}</div>`;
+  const head = `<header class="hs-head op-head"><span class="op-ic" aria-hidden="true">∞</span><div><span class="hs-kicker">∞ מצב המשך</span><h1>${esc(OE.OPEN_NAME)}</h1>
+    <p>כל עונה היא משחק במפה שכבר עברת, עם דמות ותנאים שהגורל בוחר: פחות כסף, יוקר מחיה, כלכלה סוערת… יוצאים מהמירוץ בזמן — ועוברים לעונה הבאה, קשה קצת יותר. נגמר הזמן או הכסף — המסע נגמר, והשיא נשאר.</p>
+    ${openRecordHtml(o)}</div></header>`;
+  const foot = '<p class="lb-foot">מצב המשך הוא משחק חופשי: לא נשלח לטבלאות, בלי כוכבים ובלי פרסים — רק השיא שלך, במכשיר הזה.</p>';
+  if (!on) return html(`<div class="lb-shell lb-open">${bar}${head}<div class="wv-locked"><div class="wv-lock-ic" aria-hidden="true">🔒</div><h2>נפתח אחרי ${esc(last ? P.mapName(last) : 'המפה האחרונה')}</h2><p>קודם מסיימים את כל המפות, אחת אחרי השנייה.</p></div>${foot}</div>`);
+  if (!o.run) return html(`<div class="lb-shell lb-open">${bar}${head}<div class="op-acts"><button class="primary lb-big" data-act="open-new">▶ להתחיל מסע חדש</button></div>${foot}</div>`);
+  html(`<div class="lb-shell lb-open">${bar}${head}<p class="lb-note">מכין את העונה…</p></div>`);
+  const id = P.openSeasonId(OE.openId); let w = null;
+  try { w = await OE.ensureOpenWorld(id); } catch (e) { console.warn('open season', e); }
+  if (t !== token) return;
+  if (!w) return html(`<div class="lb-shell lb-open">${bar}${head}<p class="lb-note">${esc(LAZY_ERR)}</p><div class="op-acts"><button class="primary" data-act="open-econ">לנסות שוב</button></div>${foot}</div>`);
+  const sp = OE.specOf(id); const base = getWorld(sp.base); const card = OE.seasonCard(sp, base);
+  const g = await game(); if (t !== token) return; const sv = g && g.savedGame ? safe(() => g.savedGame(slotKey(id, false))) : null;
+  html(`<div class="lb-shell lb-open">${bar}${head}
+    <article class="hs-card op-card">
+      <div class="hs-top"><span class="hs-years">עונה ${num(String(card.season))} · ${num(String(card.limit))} חודשים</span><span class="op-score">${num(String(o.run.score))} נקודות</span></div>
+      <h3>${esc(card.baseName)}</h3><p>הדמות שלך: <b>${esc(card.charName)}</b>. היעד: ${esc(card.goalLabel)}.</p>
+      ${openTraitsHtml(card.traits)}
+      <p class="op-lesson">📚 ${esc(card.lesson)}</p>
+      <div class="hs-acts op-acts">${sv ? `<button class="primary" data-act="open-go">▶ להמשיך · חודש ${esc(sv.month)}</button>` : `<button class="primary" data-act="open-go">▶ להתחיל את עונה ${esc(card.season)}</button>`}
+        <button data-act="open-new">מסע חדש</button></div>
+    </article>${foot}</div>`);
+}
+/** Start (or resume) the current season of the run; a new run with fresh = true. A season is never restarted from turn 0 while it has a save. */
+async function startOpen({ fresh = false } = {}) {
+  if (!P.openUnlocked()) { toast('🔒 הכלכלה הפתוחה נפתחת אחרי המפה האחרונה'); return false; }
+  const g = await game();
+  if (fresh && P.openState().run) {
+    const ok = await confirmAsk('מסע חדש יסיים את המסע הנוכחי (השיא נשמר). להתחיל מעונה 1?', 'מסע חדש'); if (!ok) return false;
+    const old = P.openSeasonId(OE.openId); if (old && g && g.clearSave) safe(() => g.clearSave(slotKey(old, false)));
+  }
+  if (fresh || !P.openState().run) P.startOpenRun(randSeed(), OE.POOL);   // a new run keeps today's frozen map pool for good
+  const id = P.openSeasonId(OE.openId); let w = null;
+  try { w = await OE.ensureOpenWorld(id); } catch (e) { console.warn('open season', e); toast(LAZY_ERR); return false; }
+  const sv = g && g.savedGame ? safe(() => g.savedGame(slotKey(id, false))) : null;
+  sfx('click');
+  if (sv) return launch(launchCfg({ ...sv.cfg, resume: true, bailout: false }));
+  const sp = OE.specOf(id);
+  return launch(launchCfg({ worldId: id, charId: w.characters[0].id, seed: sp.seed, mode: 'free', tutorial: false, resume: false, bailout: false, title: w.name }));
+}
+let openEnd = null;
+/** The end of a season game: the local record only (P.recordOpenSeason) — never recordGame, never a pending finish. */
+function onOpenEnd(e, delay = 0) {
+  const branch = !!e.branch;   // a practice branch never counts and never clears the season's own slot (rewind refuses season ids — defence in depth)
+  const w = safe(() => getWorld(e.worldId), null); const limit = (w && w.open && w.open.limit) || 0;
+  const afterWin = !!(e.afterWin || (e.end && e.end.afterWin));
+  const r = safe(() => P.recordOpenSeason({ worldId: e.worldId, status: e.status, months: e.months, afterWin, branch }, { idOf: OE.openId, limit, points: OE.seasonPoints, max: OE.MAX_SEASON }), null);
+  const lessonIds = [e.lessons, e.end && e.end.lessons, e.summary && e.summary.lessons].filter(Array.isArray).flat();
+  safe(() => LIB.unlock(lessonIds, (e.end && Array.isArray(e.end.lessonList) && e.end.lessonList) || null));   // lessons are learning, not progress
+  if (!branch) game().then((g) => g && g.clearSave && safe(() => g.clearSave(slotKey(e.worldId, false))));
+  openEnd = { e, r, w, limit }; endCtx = null;
+  setTimeout(() => {
+    ensureCss(); install();
+    const o = overlay(); if (!o) return;
+    o.hidden = false; o.classList.add('lb-open'); document.body.classList.add('lb-lobby-open');
+    if (!booted) { booted = true; boot(); }
+    go({ k: 'open-end' });
+  }, delay);
+}
+function renderOpenEnd() {
+  if (!openEnd) return renderOpen();
+  view = { k: 'open-end' }; ++token; trace('open-end');
+  const { e, r, w, limit } = openEnd; const o = P.openState(); const R = r || {};
+  const cleared = !!R.cleared; const season = R.season || (w && w.open ? w.open.season : 0);
+  const title = cleared ? `עברת את עונה ${season}!` : R.counted ? 'המסע נגמר' : 'העונה נגמרה';
+  const why = cleared ? `יצאת מהמירוץ בחודש ${e.months} מתוך ${limit}: +${R.points} נקודות.` : e.status === 'won' ? `יצאת מהמירוץ — אבל אחרי ${limit} החודשים של העונה.` : (e.end && e.end.reason === 'bankrupt') ? 'נגמר הכסף.' : `נגמרו ${limit} החודשים של העונה.`;
+  const T = w && w.open ? w.open.traits.map((id) => OE.traitOf(id)).filter(Boolean) : [];
+  html(`<div class="lb-shell lb-end lb-open-end ${cleared ? 'is-won' : 'is-lost'}">
+    <article class="end-card">
+      <p class="end-kicker">∞ ${esc(OE.OPEN_NAME)} · ${esc(w ? w.name : '')}</p>
+      <h1 class="end-title">${esc(title)}</h1>
+      <p class="end-near">${esc(why)}</p>
+      <div class="end-stats"><span><small>עונה</small><b>${num(String(season))}</b></span><span><small>נקודות במסע</small><b>${num(String(cleared ? R.score : (R.counted ? R.score : (o.run ? o.run.score : 0))))}</b></span><span><small>השיא</small><b>${num(String(Math.max(o.bestSeasons, o.run ? o.run.cleared : 0)))} עונות</b></span></div>
+      ${R.newBest ? '<p class="op-best">🏆 שיא חדש!</p>' : ''}
+      ${T.length ? `<div class="end-lesson"><b>🧭 מה היה מיוחד בעונה</b>${T.map((t) => `<p>${esc(t.icon)} <b>${esc(t.name)}</b>: ${esc(t.lesson)}</p>`).join('')}</div>` : ''}
+      <div class="end-lesson"><b>📚 השיעור ${esc(P.inW(w && w.baseId ? P.mapName(w.baseId) : ''))}</b><p>${esc((e.end && e.end.lesson) || (w && w.lesson) || '')}</p></div>
+      <div class="end-acts">${cleared && o.run ? `<button class="primary lb-big" data-act="open-go">▶ לעונה ${num(String(o.run.season))}</button>` : `<button class="primary lb-big" data-act="open-new">▶ מסע חדש</button>`}
+        <button data-act="home">למפה</button></div>
+    </article></div>`);
+}
 function libraryCard() {
   const c = LIB.counts();
   return `<button class="map-lib" data-act="library"><span class="lib-ic" aria-hidden="true">📚</span><span><b>ספריית השיעורים</b><em>${c.total ? num(c.have + '/' + c.total) + ' שיעורים' : 'כל שיעור שתלמד נכנס לכאן'}${c.fresh ? ` · <span class="gp-newtag">${c.fresh} חדשים</span>` : ''}</em></span></button>`;
@@ -1112,7 +1219,7 @@ function renderHome() {
       <section class="lb-map" aria-labelledby="lbMapH">
         <div class="map-head"><h2 id="lbMapH">המפה</h2>${trailHtml(p)}</div>
         <div class="map-grid map-worlds">${mapGridHtml(p)}</div>
-        <div class="map-extra">${historyCard(p)}${libraryCard()}</div>
+        <div class="map-extra">${openCard()}${historyCard(p)}${libraryCard()}</div>
       </section>
       <section class="lb-card lb-daily" id="lbDaily" aria-label="האתגר היומי">${dailyHtml(cache.daily)}</section>
       <section class="lb-card lb-weekly" id="lbWeekly" aria-label="האתגר השבועי">${weeklyHtml(cache.weekly)}</section>
@@ -1863,6 +1970,7 @@ function clearDuelParam() { safe(() => { const q = new URLSearchParams(location.
 
 function onGameEnd(e, delay) {
   if (!e || !e.worldId) return;
+  if (OE.isOpenId(e.worldId)) return onOpenEnd(e, delay);   // ∞: a season's end — the local record only (never recordGame / finish)
   if (!RW && !t6Failed) { t6Mods().then(() => onGameEnd(e, delay)); return; }   // CR-33: normally already in (game.js imports them)
   const cfg = (G && G.activeConfig && safe(() => G.activeConfig())) || null;
   const same = !!(cfg && cfg.worldId === e.worldId && (cfg.mode || 'free') === (e.mode || 'free') && (e.worldId === 'h' || cfg.charId === e.charId));
@@ -2452,7 +2560,7 @@ function install() {
     const more = document.activeElement && document.activeElement.closest && document.activeElement.closest('.wv-char');
     const openMore = more && more.querySelector('.wv-more[aria-expanded="true"]');
     if (openMore) { ev.preventDefault(); openMore.click(); openMore.focus({ preventScroll: true }); return; }
-    if (view.k === 'world' || view.k === 'group' || view.k === 'profile' || view.k === 'library') { ev.preventDefault(); go({ k: 'home' }); }
+    if (view.k === 'world' || view.k === 'group' || view.k === 'profile' || view.k === 'library' || view.k === 'open' || view.k === 'open-end') { ev.preventDefault(); go({ k: 'home' }); }
   });
 }
 async function onClick(ev) {
@@ -2548,6 +2656,9 @@ async function onClick(ev) {
     case 'groups-view': return go({ k: 'groups' });
     case 'rooms': sfx('click'); return go({ k: 'rooms' });
     case 'history': sfx('click'); return go({ k: 'history' });
+    case 'open-econ': sfx('click'); return go({ k: 'open' });
+    case 'open-go': return startOpen();
+    case 'open-new': return startOpen({ fresh: true });
     case 'history-go': return startHistory(id, false);
     case 'history-continue': return startHistory(id, true);
     case 'send-energy': {
@@ -2641,6 +2752,7 @@ bus.on('reward', onQuizReward);
 bus.on('achievement', (p) => {
   const cfg = G && G.activeConfig ? safe(() => G.activeConfig()) : null;
   if (cfg && cfg.learn) return;                            // T4 §7.1: learning games record no achievements and grant no ⚡
+  if (cfg && OE.looksOpen(cfg.worldId)) return;            // ∞ owner: a season game records no achievements and grants no ⚡ ("בלי טבלאות ובלי פרסים")
   const fresh = P.addAchievements((p && p.ids) || []); fresh.forEach((a, i) => { EN.grantOnce('ach:' + a.id, ACH_ENERGY, 'achievement'); setTimeout(() => achToast(a), i * 900); });
 });
 // T4 §4.6: the tutorial counts as done when the intro card closes (onboard.js), not when the game is launched

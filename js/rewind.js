@@ -14,6 +14,7 @@ import * as E from './engine.js';
 import * as saves from './saves.js';
 import { flagFor, isRankedCfg } from './flags.js';
 import { tlOf, tlUpTo, TL_COLS } from './summary.js';
+import { looksOpen } from './worlds/open-economy.js';
 
 export const META_KEY = 'rr2-branches', LAST_KEY = 'rr2-last-game', MAX_BRANCHES = 4;
 export const branchKey = (w) => `rr2-save-branch-${w || 'w1'}`;
@@ -50,7 +51,8 @@ export function pickRankedState(local, srv) {
 }
 
 /* ---------------------------------------------------------------- who may rewind (§7.1) */
-const isPracticeCfg = (cfg) => !!cfg && (cfg.mode === 'free' || !cfg.mode) && !isRankedCfg(cfg) && cfg.worldId !== 'h';
+// ∞ a season game (x…) is never rewound: its record is one try per season, and it never writes rr2-last-game
+const isPracticeCfg = (cfg) => !!cfg && (cfg.mode === 'free' || !cfg.mode) && !isRankedCfg(cfg) && cfg.worldId !== 'h' && !looksOpen(cfg.worldId);
 /** rewind from the end of a finished free / learn game (rr2-last-game) */
 export function endAllowed(cfg) { return !!(flagFor('rewind', cfg) && isPracticeCfg(cfg)); }
 /** branch a LIVE game: learning games (and branches, which are learning games) only — review M4 */
@@ -81,6 +83,7 @@ export const LAST_MAX_BYTES = 8 * 1024;
 export function lastGame() {
   const r = readJson(LAST_KEY, null);
   if (!(r && Array.isArray(r.actions) && r.rcfg)) return null;
+  if (looksOpen(r.rcfg.worldId) || looksOpen(r.cfg && r.cfg.worldId)) return null;   // ∞ never a season game
   if (r.sv !== E.SAVE_VERSION || (r.rev ?? 0) !== (E.OUTCOME_REV ?? 0)) return null;
   return r;
 }

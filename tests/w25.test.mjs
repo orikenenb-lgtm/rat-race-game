@@ -5,18 +5,20 @@
 // pledge's margin call that sells shares and presses the price (a 'default' event), guarantees vs ring-fences (contagion), the bank run,
 // capex, rights issues and placements (dilution), the goal (stake ₪10B + control 50.1 % + 24 clean paydays + 12 months of HQ cover, hold 3),
 // the W acquisition (cash / shares / pass; pass is safe), Z actions replayed and verified, saves, fuzz, the public view, the pack.
+// 2026-11-27 (gates round 3): the goal counts the stake at a NORMAL market's price (stakeFair), the pledge overhang lowers board confidence,
+// the guide owns its majority itself when it leans on a pact partner (no pledge / repay ping-pong).
 // Run: node tests/w25.test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as E from '../js/engine.js';
 import { prng } from './lib/random-player.mjs';
-import { DRAWS, DIVS, CP, price, stakeValue, stakeGross, control, ltv, liqMonths, leverage, ev } from '../js/worlds/adapters/apex.js';
+import { DRAWS, DIVS, CP, REG, price, stakeValue, stakeFair, stakeGross, control, ltv, liqMonths, leverage, ev } from '../js/worlds/adapters/apex.js';
 
 let passed = 0, failed = 0;
 async function test(name, fn) { const t0 = Date.now(); try { await fn(); passed++; console.log(`✔ ${name} (${Date.now() - t0}ms)`); } catch (e) { failed++; console.log(`✘ ${name}\n   ${String(e && e.stack || e).split('\n').slice(0, 6).join('\n   ')}`); } }
 
-// DRAFT (not registered): while w25 is not in LAZY_IDS (G-smart open after two attempts — docs/full-upgrade/worlds/w25-apex.md), the
-// registry / meta / pin tests are skipped and the world is registered here directly, so every engine test of the adapter still runs.
+// Registered 2026-11-27 (all required gates met, docs/full-upgrade/worlds/w25-apex.md). The REGISTERED switch stays so that a checkout
+// without the registration still runs every engine test of the adapter.
 const { LAZY_IDS, registerWorld } = await import('../js/worlds/index.js');
 const REGISTERED = LAZY_IDS.includes('w25');
 if (!REGISTERED) { registerWorld((await import('../js/worlds/w25.js')).default); console.log('· w25 is an unregistered draft: registry, meta and verifier-pin tests skipped'); }
@@ -54,7 +56,7 @@ const tower = (st) => st.assets.find((a) => a.op && a.op.ck === 'apex');
 
 await test('start: rules 7; the goal (stake ₪10B + control 50.1 % + 24 clean paydays + 12 months of HQ cover, hold 3); the stake asset = your shares at the price, the pledge its debt', () => {
   assert.equal(E.createGame({ worldId: 'w25', seed: 3, rules: 4 }).rules, 7);
-  assert.deepEqual(W.goal.of.map((g) => [g.type, g.key || null]), [['modValue', 'stakeValue'], ['modValue', 'control'], ['noDefault', 'default'], ['liquidity', null]]); assert.equal(W.goal.hold, 3);
+  assert.deepEqual(W.goal.of.map((g) => [g.type, g.key || null]), [['modValue', 'stakeFair'], ['modValue', 'control'], ['noDefault', 'default'], ['liquidity', null]]); assert.equal(W.goal.hold, 3);
   const want = { founderChair: [0.6, true], heirTwins: [0.55, false], outsiderCeo: [0.45, false] };
   for (const ch of CH) { const st = E.createGame({ worldId: 'w25', charId: ch, seed: 9 }); const S = A_(st); const m = E.metrics(st);
     assert.equal(m.worldIndicators.panel.id, 'apex'); assert.equal(control(st), want[ch][0]); assert.equal(S.pl > 0, want[ch][1]); assert.equal(tower(st).value, stakeGross(st)); assert.equal(tower(st).debt, S.pl);
@@ -69,6 +71,30 @@ await test('fixed draws on stream `world`: 4 at init, exactly 10 per payday + 3 
       let k = 0; while (a && !A.over && k++ < 12) { const en = a.options.filter((o) => o.enabled); const o = en.find((x) => x.id === 'shares') || en[0]; a = E.choose(A, a, o.id, o.needsQty ? { qty: 1 } : {}).event; }
       k = 0; while (b && !B.over && k++ < 12) { const en = b.options.filter((o) => o.enabled); const o = en.find((x) => ['pass', 'decline', 'ok', 'done', 'skip'].includes(x.id)) || en[0]; b = E.choose(B, b, o.id, o.needsQty ? { qty: 1 } : {}).event; }
       if (A.over || B.over) break; assert.equal(A.rng.world, B.rng.world, `${ch} turn ${t}`); } }
+});
+
+await test('the goal\'s stake = your shares at a NORMAL market\'s price − the pledge: the regime moves the market stake, not the goal\'s; confidence and cash do', () => {
+  const st = E.createGame({ worldId: 'w25', charId: 'heirTwins', seed: 4 }); const S = A_(st); const mech = E.getWorld('w25').mech[0];
+  S.reg = 'normal'; const f0 = stakeFair(st); assert.equal(f0, stakeValue(st), 'normal market: the same'); assert.equal(mech.goalValue(st, 'stakeFair'), f0);
+  S.reg = 'bull'; assert.ok(stakeValue(st) > f0 * 1.05); assert.equal(stakeFair(st), f0); S.reg = 'bear'; assert.ok(stakeValue(st) < f0 * 0.95); assert.equal(stakeFair(st), f0);
+  assert.equal(price(st, 1), price({ world: { apex: { ...S, reg: 'normal' } } })); assert.equal(REG.normal.k, 1);
+  S.conf = 0.8; assert.ok(stakeFair(st) < f0 * 0.85, 'confidence counts'); S.conf = 1; S.hq += 500000000; assert.ok(stakeFair(st) > f0, 'HQ cash counts');
+  const ind = E.metrics(st).worldIndicators; assert.equal(ind.apex.stakeFair, stakeFair(st)); assert.equal(ind.apex.stakeTarget, 10000000000); assert.equal(ind.panel.gauges[0].value, stakeFair(st)); assert.equal(ind.panel.gauges[0].market, stakeValue(st));
+});
+
+await test('the pledge overhang: board confidence drifts to 1 − ½ × loan ÷ stake (the market prices a forced seller in waiting); without a loan back to 1', () => {
+  const run = (pledge) => { const st = E.createGame({ worldId: 'w25', charId: 'heirTwins', seed: 12 }); const S = A_(st); if (pledge) { let n = 0; while (E.worldAction(st, 'pledge', null).ok && n++ < 50); }
+    const share = S.pl / stakeGross(st); for (let k = 0; k < 30; k++) { S.reg = 'normal'; S.short = -1; mon(st); } return { S, share }; };
+  const mon = (st) => { const out = { news: [] }; E.getWorld('w25').mech[0].monthly(st, out, { draw: () => 0.5, mentorLine: () => '', lesson: () => {}, cashFx: () => {} }); };
+  const a = run(false), b = run(true); assert.ok(Math.abs(a.S.conf - 1) < 0.01, 'no loan ' + a.S.conf); assert.ok(b.share > 0.15 && b.share < 0.21, 'share ' + b.share);
+  assert.ok(b.S.conf < 1 - CP.ovh * b.S.pl / stakeGross({ world: { apex: b.S } }) + 0.04 && b.S.conf < 0.95, 'overhang ' + b.S.conf);
+});
+
+await test('the guide with a pact partner buys its OWN majority (51.5 %) and never pledges and repays in the same breath', () => {
+  const st = E.createGame({ worldId: 'w25', charId: 'outsiderCeo', seed: 8 }); const S = A_(st); const sug = () => E.worldActions(st).filter((a) => a.suggested && a.enabled).map((a) => a.id);
+  assert.ok(sug().includes('buy'), 'buys with its own cash'); st.cash = 1000000; assert.ok(!sug().includes('buy'));
+  const p = sug(); if (p.includes('pledge')) { assert.ok(E.worldAction(st, 'pledge', null).ok); assert.ok(!sug().includes('unpledge'), 'no ping-pong'); assert.ok(sug().includes('buy')); }
+  S.own = Math.round(S.n * 0.52); st.cash = 900000000; S.pl = 200000000; assert.ok(!sug().includes('buy') || control(st) < 0.53); assert.ok(sug().includes('unpledge'), 'safe again: repay');
 });
 
 await test('the price = (EV − net debt) × confidence ÷ shares; capex lifts a division after its lag; a placement or a skipped rights issue dilutes control, a rights issue taken keeps it (lesson control_cost)', () => {

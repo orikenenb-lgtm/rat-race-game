@@ -25,7 +25,7 @@ export const DIVS = Object.freeze([
 export const REG = Object.freeze({ bull: Object.freeze({ label: 'שוק עולה', k: 1.1 }), normal: Object.freeze({ label: 'שוק רגיל', k: 1 }), bear: Object.freeze({ label: 'שוק יורד', k: 0.88 }) });
 /** TUNE: shares, capex (₪ a step and its monthly EBITDA return after 6 months), bonds, pledge (LTV, call, rate), impact of selling, rights / placement prices. */
 export const CP = Object.freeze({ shares: 1000000000, capex: 300000000, capRet: 0.022, capLag: 6, bondUnit: 500000000, bondRate: 0.055, pledgeLtv: 0.4, pledgeCall: 0.5, pledgeRate: 0.1, pledgeUnit: 200000000,
-  impact: 1.5, rights: 0.85, rightsPct: 0.1, place: 0.95, placePct: 0.05, divSale: 0.9, fence: 0.015, gtd: 0.005, runPct: 0.3, buyUnit: 200000000, hqFix: 5000000, conf0: 1, pfMax: 0.5 });
+  impact: 1.5, ovh: 0.5, rights: 0.85, rightsPct: 0.1, place: 0.95, placePct: 0.05, divSale: 0.9, fence: 0.015, gtd: 0.005, runPct: 0.3, buyUnit: 200000000, hqFix: 5000000, conf0: 1, pfMax: 0.5 });
 const r1000 = (x) => Math.round(x / 1000) * 1000;
 const round3 = (x) => Math.round(x * 1000) / 1000;
 const round4 = (x) => Math.round(x * 10000) / 10000;
@@ -33,14 +33,17 @@ const A = (st) => st.world.apex;
 function fail(out, msg) { out.ok = false; out.error = msg; return false; }
 function news(out, t) { out.news.push({ kind: 'apex', text: t }); }
 const live = (S) => S.divs.filter((d) => !d.gone);
-/** Enterprise value: Σ live divisions' EBITDA × 12 × multiple × the regime (fx on the dollar half). */
-export const ev = (S) => live(S).reduce((s, d) => s + d.e * 12 * DIVS[d.i].mult * REG[S.reg].k * (1 + (S.fx - 1) / 2), 0);
+/** Enterprise value: Σ live divisions' EBITDA × 12 × multiple × the regime (or a given multiple k: 1 = a normal market; fx on the dollar half). */
+export const ev = (S, k) => live(S).reduce((s, d) => s + d.e * 12 * DIVS[d.i].mult * (k || REG[S.reg].k) * (1 + (S.fx - 1) / 2), 0);
 const divDebt = (S) => live(S).reduce((s, d) => s + d.debt, 0);
-/** The share price: (EV − the group's net debt) × board confidence ÷ shares, floored at ₪0.1. */
-export const price = (st) => { const S = A(st); return round3(Math.max(0.1, (ev(S) - divDebt(S) - S.hqDebt + S.hq) * S.conf / S.n)); };
+/** The share price: (EV − the group's net debt) × board confidence ÷ shares, floored at ₪0.1 (k: the price in a normal market, see stakeFair). */
+export const price = (st, k) => { const S = A(st); return round3(Math.max(0.1, (ev(S, k) - divDebt(S) - S.hqDebt + S.hq) * S.conf / S.n)); };
 /** Your stake, net of the personal loan secured by it (a pledge cannot inflate it). */
 export const stakeGross = (st) => r1000(A(st).own * price(st));
 export const stakeValue = (st) => Math.max(0, stakeGross(st) - A(st).pl);
+/** The GOAL's stake: your shares at the price of a NORMAL market (the regime's multiple left out; confidence, debt and cash count), net of
+ *  the pledge loan — a bull market does not make the goal, a bear market does not erase it; the bank's margin call still reads the market price. */
+export const stakeFair = (st) => Math.max(0, r1000(A(st).own * price(st, 1)) - A(st).pl);
 /** Your votes: your shares + a pact partner's (until the partner exits) ÷ all shares. */
 export const control = (st) => { const S = A(st); return round4((S.own + (S.pact > 0 && S.pactOn ? S.pact : 0)) / S.n); };
 const pledged = (st) => r1000(A(st).pf * stakeGross(st));
@@ -97,7 +100,8 @@ export const apex = {
       const need = S.pl - CP.pledgeLtv * pledged(st); const sh = Math.ceil(need / Math.max(0.1, price(st)) * 1.1); const got = dump(st, sh, out, ctx, 'מכירה בכוח של מניות ממושכנות'); const back = Math.min(S.pl, got); S.pl -= back; st.cash -= back; if (g >= 3) S.spirals++; }
     if (S.pactOn && st.month >= S.exitAt) { S.pactOn = false; news(out, ctx.mentorLine(st, 'pactExit', {}) || 'השותף שלך להסכם ההצבעה יצא: השליטה שלך ירדה.'); ctx.lesson(st, out, 'control_cost'); }
     if (S.twins && S.discord < 0.5 && st.month === Math.round(24 + 30 * S.discord)) { const sh = Math.round(S.own * 0.08); S.own -= sh; news(out, ctx.mentorLine(st, 'discord', {}) || 'אחד האחים לא הסכים ומכר חלק מהמניות שלו בבורסה.'); ctx.lesson(st, out, 'control_cost'); }
-    S.conf = round3(S.conf + (1 - S.conf) * 0.05 + (S.short >= st.month ? -0.01 : 0));
+    // board confidence drifts back to 1 − the pledge overhang (the market prices a controlling holder's pledged shares: a forced seller in waiting)
+    S.conf = round3(S.conf + (1 - CP.ovh * S.pl / Math.max(1, stakeGross(st)) - S.conf) * 0.05 + (S.short >= st.month ? -0.01 : 0));
     S.last = { hqIn, svc: svcM(S), price: price(st), ltv: ltv(st) }; revalue(st);
   },
   asset: { create(st, a, card) { a.op = JSON.parse(JSON.stringify(card.op)); a.value = stakeGross(st); a.debt = A(st).pl; }, cf() { return 0; } },
@@ -120,7 +124,7 @@ export const apex = {
     m.floors = Math.max(1, Math.min(60, Math.round(price(st) * 5))); m.divisions = S.divs.map((d) => ({ i: d.i, k: DIVS[d.i].k, home: DIVS[d.i].home, gone: d.gone, gtd: d.gtd })); } },
   recapHint(st) { const S = A(st); if (!S) return null; if (S.calls) return 'בפעם הבאה: הלוואה כנגד המניות שלך זולה עד שהמחיר יורד — ואז הבנק מוכר אותן ומוריד את המחיר עוד. משאירים מרווח גדול.';
     if (S.defaults) return 'בפעם הבאה: חטיבה שנופלת מאפסת את השעון. ערבות מצילה אותה, אבל מעבירה את הסיכון למטה — צריך כסף בצד.'; if (control(st) < 0.501) return 'בפעם הבאה: כל הנפקה מדללת את השליטה. בהנפקת זכויות אפשר לשמור על החלק שלך — אם יש לך כסף משלך.'; return null; },
-  goalValue(st, key) { if (key === 'stakeValue') return stakeValue(st); if (key === 'control') return control(st); if (key === 'lastEvent:default') return A(st).lastDef || 0; if (key === 'liqMonths') return liqMonths(st); if (key === 'liquid') return Math.max(0, A(st).hq); if (key === 'fixedMonth') return svcM(A(st)); return 0; },
+  goalValue(st, key) { if (key === 'stakeFair') return stakeFair(st); if (key === 'stakeValue') return stakeValue(st); if (key === 'control') return control(st); if (key === 'lastEvent:default') return A(st).lastDef || 0; if (key === 'liqMonths') return liqMonths(st); if (key === 'liquid') return Math.max(0, A(st).hq); if (key === 'fixedMonth') return svcM(A(st)); return 0; },
 };
 
 /* ---------------------------------------------------------------- 'W' — a division for sale (an acquisition) */
@@ -165,8 +169,8 @@ apex.act = {
   dividend(st, p, out, ctx) { const S = A(st); const a = r1000(Math.min(S.hq * 0.2, 200000000)); if (a <= 0) return fail(out, 'אין מזומן במטה'); S.hq -= a; const mine = r1000(a * S.own / S.n); st.cash += mine; ctx.cashFx(out, mine, 'דיבידנד מהקבוצה'); revalue(st); return true; },
 };
 /** The guide's plan (public data only): capex into the division with the best return while HQ keeps 12+ months of cover; a little group debt
- *  while leverage < 3; guarantee the weak, fence the strong; dividends to buy your own shares (control + stake); a small pledge only while the
- *  loan stays under a third of the pledged value; rights issues taken up, never placements below control; sell a division in a bear storm. */
+ *  while leverage < 3; guarantee the weak, fence the strong; dividends to buy your own shares (control + stake; with a pact partner until you
+ *  own 51.5 % yourself); a small pledge only to buy control, repaid once safe; never placements below control; sell a division when cover < 6. */
 function plan(st) { const S = A(st); const t = []; const lq = liqMonths(st); const lev = leverage(S); const c = control(st); const L = live(S);
   const gain = (d) => DIVS[d.i].mult * Math.min(1, 2 * DIVS[d.i].e / Math.max(1, d.e)); const best = L.filter((d) => d.cap.filter((x) => x.at > st.month).length < 2).sort((a, b) => gain(b) - gain(a))[0];
   const lsv = liqSvc(S); if (best && S.hq - CP.capex >= lsv * 13 && lev < 4) t.push(['capex', String(best.i)]);
@@ -174,9 +178,10 @@ function plan(st) { const S = A(st); const t = []; const lq = liqMonths(st); con
   if (lq < 12 && S.hq >= CP.bondUnit * 1.2 && S.hqDebt > 0) t.push(['repayBond', null]);
   for (const d of L) { const weak = d.e * 0.5 < d.debt * CP.bondRate / 12 * 1.5; if (weak !== d.gtd && d.debt > 0) t.push(['fence', String(d.i)]); }
   if (S.hq > lsv * 24 + CP.capex && st.month % 6 === 0) t.push(['dividend', null]);
-  if (c < 0.53 && st.cash >= CP.buyUnit) t.push(['buy', null]); else if (st.cash >= CP.buyUnit * 2 && S.pl <= 0) t.push(['buy', null]);
-  if (S.pl > 0 && st.cash >= Math.min(S.pl, CP.pledgeUnit) && (ltv(st) > 0.3 || st.cash >= CP.pledgeUnit * 2)) t.push(['unpledge', null]);
-  if (c < 0.505 && S.pl < 0.25 * pledged(st) && ltv(st) < 0.25 && S.reg !== 'bear') t.push(['pledge', null]);
+  const need = c < 0.53 || (S.pactOn && S.own / S.n < 0.515); // a partner's votes are borrowed: with a pact, own 51.5 % yourself
+  if (need && st.cash >= CP.buyUnit) t.push(['buy', null]); else if (st.cash >= CP.buyUnit * 2 && S.pl <= 0) t.push(['buy', null]);
+  if (!need && S.pl > 0 && st.cash >= Math.min(S.pl, CP.pledgeUnit) && (ltv(st) > 0.3 || st.cash >= CP.pledgeUnit * 2)) t.push(['unpledge', null]);
+  if (need && st.cash < CP.buyUnit && (c < 0.505 || S.pactOn) && S.pl + CP.pledgeUnit <= 0.125 * CP.pfMax * stakeGross(st) && S.reg !== 'bear') t.push(['pledge', null]);
   if (lq < 6 && L.length > 3) { const d = L.slice().sort((a, b) => a.e - b.e)[0]; t.push(['sell', String(d.i)]); }
   return t; }
 function actionList(st, ctx) {
@@ -199,10 +204,10 @@ function indicatorsOf(st, ctx) {
   const S = A(st); const goal = ((ctx.world(st).goal || {}).of || []); const g = (k) => (goal.find((x) => x.key === k) || {}).target || 0; const gD = goal.find((x) => x.type === 'noDefault') || {};
   const clean = S.lastDef ? Math.max(0, (st.stats.paydays || 0) - S.lastDef) : (st.stats.paydays || 0);
   return {
-    apex: { price: price(st), shares: S.n, own: S.own, stakeValue: stakeValue(st), stakeTarget: g('stakeValue'), control: control(st), controlTarget: g('control'), pactOn: S.pactOn, pact: S.pact, hq: S.hq, hqDebt: S.hqDebt,
+    apex: { price: price(st), shares: S.n, own: S.own, stakeValue: stakeValue(st), stakeFair: stakeFair(st), stakeTarget: g('stakeFair'), control: control(st), controlTarget: g('control'), pactOn: S.pactOn, pact: S.pact, hq: S.hq, hqDebt: S.hqDebt,
       liqMonths: liqMonths(st), leverage: leverage(S), rating: ratingOf(S), pledgeLoan: S.pl, ltv: ltv(st), call: CP.pledgeCall, conf: S.conf, regime: S.reg, regimeLabel: REG[S.reg].label, fx: S.fx,
       clean, cleanTarget: gD.months || 0, defaults: S.defaults, calls: S.calls, spirals: S.spirals, issued: S.issued, sold: S.sold, runs: S.runs, last: S.last },
-    panel: { id: 'apex', title: 'המגדל', gauges: [{ id: 'stake', label: 'שווי האחזקה שלך', value: stakeValue(st), ref: g('stakeValue'), unit: '₪' }, { id: 'control', label: 'שליטה', value: control(st), ref: g('control') },
+    panel: { id: 'apex', title: 'המגדל', gauges: [{ id: 'stake', label: 'שווי האחזקה שלך (במחיר של שוק רגיל)', value: stakeFair(st), ref: g('stakeFair'), unit: '₪', market: stakeValue(st) }, { id: 'control', label: 'שליטה', value: control(st), ref: g('control') },
       { id: 'ltv', label: 'הלוואה מול המניות הממושכנות', value: ltv(st), ref: CP.pledgeCall, cmp: 'le' }, { id: 'liq', label: 'כיסוי נזילות במטה (חודשים)', value: Math.min(liqMonths(st), 99), ref: 12 }],
       rows: S.divs.map((d) => ({ id: d.i, n: DIVS[d.i].n, k: DIVS[d.i].k, home: DIVS[d.i].home, ebitda: d.e, debt: d.debt, gtd: d.gtd, gone: d.gone, def: d.def })), actions: actionList(st, ctx) },
   };

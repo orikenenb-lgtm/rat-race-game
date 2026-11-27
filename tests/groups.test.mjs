@@ -118,7 +118,7 @@ ok(P.isUnlocked('w5') && P.isUnlocked('w6') && P.isUnlocked('w7') && P.isUnlocke
 P._reset({ groupsV: 1, stars: { w1: 1, w2: 1, w3: 1, w4: 1, w5: 1, w8: 1 } });
 eq([P.isUnlocked('w6'), P.isUnlocked('w7'), P.isUnlocked('w9')], [true, false, false], 'a groupsV save follows the linear rule only');
 // kept is cleaned (unknown / planned ids dropped)
-P._reset({ groupsV: 1, kept: ['w13', 'w99', 7, 'w25'] });
+P._reset({ groupsV: 1, kept: ['w13', 'w99', 7, 'w26'] });   // w25 is built since its registration (2026-11-27): an unknown id instead
 eq(P.getProgress().kept, ['w13'], 'kept keeps only playable map ids');
 
 /* ---------- admin / unlock-all */

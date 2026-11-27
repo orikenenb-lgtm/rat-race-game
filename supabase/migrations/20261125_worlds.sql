@@ -53,7 +53,8 @@ insert into game.worlds (id, ord, ranked, nw_max, passive_max, expenses_max, min
   ('w21', 21, false, 10000000000, 1000000000, 1000000000, 7, null),  -- CATALOG-25 A5: lbo adapter (buyout fund: sealed-bid auctions, LBO debt + covenant, exits by regime, the fund's end; DPI on paid-in), rules 7 (unranked until approved)
   ('w22', 22, false, 10000000000, 1000000000, 1000000000, 7, null),  -- CATALOG-25 A5: capture adapter (a new city: amenities raise your own plots, residents after a lag, bonds on DSCR, services), rules 7 (unranked until approved)
   ('w23', 23, false, 20000000000, 1000000000, 1000000000, 7, null),  -- CATALOG-25 A6: carry adapter (a trading house: the curve, the exchange hedge's margin, offtake buyers + letters of credit, the line cut in a squeeze, the dollar), rules 7 (unranked until approved)
-  ('w24', 24, false, 1000000000, 10000000, 10000000, 7, null);  -- CATALOG-25 A6: public module (a fictional island's treasury: four ratios, r vs g, the spread and credibility, a fiscal rule; no owner's equity), rules 7 (unranked until approved)
+  ('w24', 24, false, 1000000000, 10000000, 10000000, 7, null),  -- CATALOG-25 A6: public module (a fictional island's treasury: four ratios, r vs g, the spread and credibility, a fiscal rule; no owner's equity), rules 7 (unranked until approved)
+  ('w25', 25, false, 100000000000, 1000000000, 1000000000, 7, null);  -- CATALOG-25 A7: apex adapter (a listed group: the share price, control vs dilution, shares pledged for personal loans with margin calls, guarantees vs ring-fences, the bank run), rules 7 (unranked until approved)
 
 create table game.world_rotation (
   kind text not null check (kind in ('daily', 'weekly')),

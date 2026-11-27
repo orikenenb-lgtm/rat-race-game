@@ -114,7 +114,8 @@ export function buildWorld(w) {
     try { tiles = [...boardInfo(w.id)]; } catch (e) { tiles = (w && w.board ? [...w.board] : []).map((ch, i) => ({ index: i, name: '', color: '#ddd', ink: '#222', icon: '' })); }
     n = tiles.length || 40; side = Math.max(1, Math.round(n / 4));
     // worlds wave 2: later worlds (w5 …) take their board look from WORLD_STYLE like the 3D scene (the engine theme is legacy data there)
-    const late = !hist && w && !/^w[1-4]$/.test(w.id) && WORLD_STYLE[w.id];
+    const sid = w && (w.baseId || w.id);   // ∞ a season world (x…) takes its base map's look
+    const late = !hist && w && !/^w[1-4]$/.test(sid) && WORLD_STYLE[sid];
     const T = hist ? HISTORY_COLORS : late ? { board: late.board, boardEdge: late.edge, center: late.center } : ((w && w.theme) || {});
     boardEl.style.setProperty('--b2d-board', T.board || '#f6efe2');
     boardEl.style.setProperty('--b2d-edge', T.boardEdge || '#6b4430');
@@ -246,7 +247,7 @@ function addCard(key, model, label, kind = null, level = null) {
   const c = el('button', 'b2d-card', cityEl); c.type = 'button';
   c.dataset.key = key; c.dataset.kind = 'plain'; c.title = label || '';
   if (/^L:/.test(key) && key !== 'L:pension' && key !== 'L:index') c.dataset.life = '1';   // a life event, not an owned asset (B1 G9)
-  hidden(el('span', 'b2d-ce', c, cityIcon(model, curWorld && curWorld.id)));   // w11 / w15: a world may read a shared model key its own way
+  hidden(el('span', 'b2d-ce', c, cityIcon(model, curWorld && (curWorld.baseId || curWorld.id))));   // w11 / w15: a world may read a shared model key its own way
   if (label) { const l = hidden(el('span', 'b2d-cl', c, String(label).slice(0, 18))); l.dir = 'rtl'; }
   c.addEventListener('click', (e) => { const r = c.getBoundingClientRect(); emitPick(key, e.clientX || r.left + r.width / 2, e.clientY || r.top + r.height / 2); });
   const it = { el: c, model, label: label || '', kind, level: null };

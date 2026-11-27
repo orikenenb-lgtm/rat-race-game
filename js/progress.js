@@ -29,6 +29,9 @@
 //   recordLearning(end.learning, sig) → {improved, missed, strongest, dqAvgBefore} · learningSummary() · gamePrinciples(learning)
 //   T4: setDream(id|null) · requestTutorialReplay() · consumeTutorialReplay() → bool · setLastMode(m) · setMentorPref(l)
 //       recordLearnGame(e) → {learn:true, wouldStars, worldId, …} · recordDream(e) · DREAM_IDS
+//   ∞ הכלכלה הפתוחה (local only — never synced, never stars / best / unlocks / gamesPlayed): lastMapId() · openUnlocked() (the last built
+//       map in ORDER finished, or admin / unlockAll) · openState() · startOpenRun(seed, pool) · openSeasonId(idOf) · recordOpenSeason(e, {idOf, limit, points, max}) ·
+//       endOpenRun()
 import { net } from './net.js';
 import { WORLDS, getWorld, ensureWorld, isLoaded } from './worlds/index.js';
 import { starThresholds } from './engine.js';
@@ -80,6 +83,7 @@ function fresh() {
     learn: freshLearn(),
     // T4 §14.4 (local only — never in metaOf() / never synced)
     learnGames: 0, dream: null, dreams: {}, tutorialReplay: false, lastMode: 'normal', mentorPref: null,
+    open: freshOpen(),   // ∞ הכלכלה הפתוחה (local only)
   };
 }
 
@@ -95,6 +99,7 @@ function load() {
   p.lastChar = { ...(p.lastChar || {}) };
   p.history = { ...(p.history || {}) };
   p.learn = cleanLearn(p.learn);
+  p.open = cleanOpen(p.open);
   cleanT4(p);
   p.cleared = cleanCleared(p);
   p.endSigs = cleanSigs(p.endSigs);
@@ -106,6 +111,13 @@ function load() {
   return p;
 }
 /** (function declarations only up here: load() runs at import time, before any const below is initialised) */
+function freshOpen() { return { v: 1, run: null, bestSeasons: 0, bestScore: 0, runs: 0, seasons: 0, unlocked: false }; }
+/** ∞: old or hand-edited values → the shape (non-negative integers; a run {seed, season ≥ 1, score, cleared}). */
+function cleanOpen(o) {
+  const n = (x) => Math.max(0, Math.floor(+x) || 0); const src = o && typeof o === 'object' && !Array.isArray(o) ? o : {};
+  const r = src.run && typeof src.run === 'object' && (+src.run.seed >>> 0) > 0 ? { seed: +src.run.seed >>> 0, season: Math.max(1, Math.min(999, n(src.run.season) || 1)), score: n(src.run.score), cleared: n(src.run.cleared), pool: Math.max(1, n(src.run.pool) || 1) } : null;
+  return { v: 1, run: r, bestSeasons: n(src.bestSeasons), bestScore: n(src.bestScore), runs: n(src.runs), seasons: n(src.seasons), unlocked: src.unlocked === true };
+}
 function endSigsMax() { return 40; }
 /** 2026-11-25: the first load of a save from before the worlds / maps split keeps every map the old meta.unlock graph opened (finished maps
  *  count as ★, exactly as the old isUnlocked saw them) — the linear rule never closes a map a player already had. Later loads only clean. */
@@ -627,5 +639,47 @@ export function pushNow() { return pushSync(); }
 if (typeof addEventListener === 'function') addEventListener('online', () => { if (P.dirty) pushSync(); });
 
 /** Test/debug helper: replace local progress (used by tests only). */
-export function _reset(p) { P = { ...fresh(), ...(p || {}) }; P.stars = { ...fresh().stars, ...(P.stars || {}) }; P.best = { ...(P.best || {}) }; P.learn = cleanLearn(P.learn); cleanT4(P); P.cleared = cleanCleared(P); P.endSigs = cleanSigs(P.endSigs); migrateGroups(P, p || null); session = new Set(); lastSig = null; lastResult = null; lastLearn = null; lastLearnSig = null; lastLearnRes = null; lastDreamSig = null; changed(); }
+export function _reset(p) { P = { ...fresh(), ...(p || {}) }; P.stars = { ...fresh().stars, ...(P.stars || {}) }; P.best = { ...(P.best || {}) }; P.learn = cleanLearn(P.learn); P.open = cleanOpen(P.open); cleanT4(P); P.cleared = cleanCleared(P); P.endSigs = cleanSigs(P.endSigs); migrateGroups(P, p || null); session = new Set(); lastSig = null; lastResult = null; lastLearn = null; lastLearnSig = null; lastLearnRes = null; lastDreamSig = null; changed(); }
 export { ACHIEVEMENTS, WIDS, WORLD_GROUPS, ORDER };
+
+/* ---------------- ∞ הכלכלה הפתוחה — the continuation mode after the last map (js/worlds/open-economy.js). LOCAL ONLY: its games are free
+   games on season worlds (ids x<season>-<seed>) that net.finish refuses; nothing here touches stars, best, unlocks, gamesPlayed or sync. */
+/** The last BUILT map in the order of the game (w25 once it is registered). */
+export function lastMapId() { for (let i = ORDER.length - 1; i >= 0; i--) if (built(ORDER[i])) return ORDER[i]; return null; }
+/** Open after the last built map is finished (the strict linear chain reaches it first), or with the admin / test override (memory only).
+ *  Once opened it STAYS open (P.open.unlocked, stored): building a new last map never re-locks the mode, nor a run in the middle. */
+export function openUnlocked() {
+  if (!P.open.unlocked) { const l = lastMapId(); if (l && isUnlocked(l) && worldFinished(l)) { P.open.unlocked = true; changed(); } }
+  return P.open.unlocked || ADMIN || !!P.unlockAll;
+}
+export function openState() { return JSON.parse(JSON.stringify(P.open)); }
+/** A new run from season 1 (an unfinished run is closed first: its record counts). pool = the frozen map pool version the run keeps. */
+export function startOpenRun(seed, pool = 1) {
+  const s = (+seed >>> 0) || 1; if (P.open.run) closeRun();
+  P.open.run = { seed: s, season: 1, score: 0, cleared: 0, pool: Math.max(1, (+pool | 0) || 1) }; P.open.runs += 1; changed(); return { ...P.open.run };
+}
+function closeRun() { const r = P.open.run; if (!r) return; P.open.bestSeasons = Math.max(P.open.bestSeasons, r.cleared); P.open.bestScore = Math.max(P.open.bestScore, r.score); P.open.run = null; }
+/** The run's current season id ('' without a run). */
+export function openSeasonId(idOf) { const r = P.open.run; return r ? idOf(r.seed, r.season, r.pool || 1) : ''; }
+/** End the current run by choice (its record counts). */
+export function endOpenRun() { if (!P.open.run) return openState(); closeRun(); changed(); return openState(); }
+/**
+ * A finished season game. e = the game's end payload ({worldId, status, months}); idOf(seed, season) → the season id; limit = the season's
+ * time limit; points(season, months, limit). Only the CURRENT season of the current run counts, once. Escaped within the limit → the next
+ * season (clearing the last season, max, completes the run: it ends with that season counted); anything else ends the run. A branch
+ * (practice) end or an after-win end never counts. → {counted, cleared, season, points, score, ended, complete, newBest, bestSeasons, bestScore, run}
+ */
+export function recordOpenSeason(e = {}, { idOf, limit, points, max = 999 }) {
+  const r = P.open.run; const out = { counted: false, cleared: false, season: r ? r.season : 0, points: 0, score: r ? r.score : 0, ended: false, complete: false, newBest: false };
+  if (!r || !e || e.worldId !== idOf(r.seed, r.season, r.pool || 1) || e.afterWin || e.branch) return { ...out, ...openState() };
+  const sig = ['open', e.worldId, e.status, e.months].join('|'); if (seenEnd(sig)) return { ...out, ...openState() };
+  markEnd(sig); out.counted = true; P.open.seasons += 1;
+  const b0 = [P.open.bestSeasons, P.open.bestScore];
+  if (e.status === 'won' && (+e.months || 0) <= limit) {
+    out.cleared = true; out.points = points(r.season, e.months, limit); r.score += out.points; r.cleared += 1; out.score = r.score;
+    if (r.season >= max) { closeRun(); out.ended = true; out.complete = true; out.newBest = P.open.bestSeasons > b0[0] || P.open.bestScore > b0[1]; }   // the last season: never the same id twice
+    else r.season += 1;
+  }
+  else { closeRun(); out.ended = true; out.newBest = P.open.bestSeasons > b0[0] || P.open.bestScore > b0[1]; }
+  changed(); return { ...out, ...openState() };
+}
