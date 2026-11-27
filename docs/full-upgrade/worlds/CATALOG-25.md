@@ -834,6 +834,14 @@ record (most seasons, best score) lives in `rr2-progress.open` — local only, n
 the last built map of the strict linear chain finished (admin / unlockAll memory-only). Lobby: the ∞ card after the 6 worlds → its page
 (record, the season card with traits and lessons) → start / resume; a season's end has its own card. Not built from the spec below: goal
 templates, base-world market tilts, rooms, the curated fallback list (the composer always returns; every base is a released map).
+**Review fixes (2026-11-27):** the base map is drawn from a FROZEN, versioned pool (`POOLS[1]` = w5 … w25, kept in the run as
+`run.pool`; a later pool v ≥ 2 adds `-p<v>` to the id), never from the live `LAZY_IDS`, so releasing a w26 moves no season (golden test);
+only the canonical id counts (`openId(parseOpenId(id)) === id`), the net / rewind guards refuse anything shaped `x<digit>…`; the unlock is
+latched (`rr2-progress.open.unlocked`), so a new last map never re-locks the mode; clearing season 999 completes the run; a branch end
+never counts. Owner decision: a season records no achievements and grants no ⚡ (achievement handler and quiz ⚡ skip season ids; the end
+goes to `onOpenEnd`, which never calls recordGame / creditQuizAtEnd / the daily grant); it never writes `rr2-last-game` (rewind refuses
+season ids). Lessons still reach the library; the ⚡ roll cost is unchanged. A season resumes after the 2D → 3D reload (lobby
+`ensureRules` builds a season world); a season world takes its base map's look (`w.baseId || w.id` in vocab / scene / board2d).
 
 ### 5.1 A run = a RunSpec (≤ 2 KB JSON, stored in the save, replayable)
 

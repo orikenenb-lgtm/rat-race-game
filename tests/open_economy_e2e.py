@@ -2,7 +2,8 @@
 #   locked  before the last map (w25) is finished the home map shows the ∞ card AFTER the 6 worlds, locked ("🔒 נפתח אחרי מגדל העולם"),
 #           and its page says so (no start button)
 #   play    with w25 finished: the card opens the page → "▶ להתחיל מסע חדש" → a season-1 game starts on its season world (x1-<seed>),
-#           a few rolls; a reload → the page offers "▶ להמשיך" and resumes the same season; a won season (in time) → the season end ("עברת את עונה 1!", the points, "▶ לעונה 2") and the local record; the
+#           a few rolls; a reload → the page offers "▶ להמשיך" and resumes the same season; 2D (setLite, the 🪶 path: the base map's look)
+#           and back to 3D (a page reload) → the same season resumes; an achievement / a quiz reward in a season → nothing recorded, no ⚡; a won season (in time) → the season end ("עברת את עונה 1!", the points, "▶ לעונה 2") and the local record; the
 #           second season starts on x2-<seed>; a lost one → "המסע נגמר", the record (1 season) is on the home card after a reload;
 #           no stars / best for a season id; rr_finish and verify are NEVER called; no horizontal overflow
 # Copies: SRC=<checkout> COPY_DIR=/tmp/oe PORT_BASE=13200 bash tests/serve_copies.sh
@@ -105,6 +106,32 @@ async def run_play(b, vp):
     await pg.click('.lb-open [data-act="open-go"]'); await pg.wait_for_selector('#start', state='hidden', timeout=180000); await pg.wait_for_timeout(2000); await quiet(pg)
     a1 = await pg.evaluate(ACTIVE); mm = await pg.evaluate("import('./js/game.js').then((g) => g.savedGame('rr2-save-free-%s').month)" % sid)
     check(sc, 'the season resumes on the same season world and month', a1 and a1['worldId'] == sid and mm == m0, [a1, mm, m0])
+    # 2D → 3D in a season: 🪶 to 2D (same page; the board takes the BASE map's look), 🪶 back → the page reloads → the same season resumes
+    await pg.evaluate("import('./js/game.js').then((G) => { G.setLite(true); })")   # the 🪶 button's path (fire and forget: the button is hidden on a phone)
+    await pg.wait_for_function("document.body.dataset.renderer === '2d'", timeout=120000)
+    try:   # the 2D board is built once the game restarts in 2D
+        await pg.wait_for_function("""(id) => import('./js/engine.js').then((E) => import('./js/render/vocab.js').then((V) => { const b = document.querySelector('.b2d-board');
+          return !!b && b.style.getPropertyValue('--b2d-board').trim() === V.WORLD_STYLE[E.getWorld(id).baseId].board; }))""", arg=sid, timeout=60000)
+    except Exception as ex: log('2D look wait', str(ex)[:200])
+    await pg.wait_for_timeout(1200); await quiet(pg)
+    look = await pg.evaluate("""async (id) => { const E = await import('./js/engine.js'); const V = await import('./js/render/vocab.js'); const w = E.getWorld(id);
+      const b = document.querySelector('.b2d-board'); return { have: b ? b.style.getPropertyValue('--b2d-board').trim() : null, want: V.WORLD_STYLE[w.baseId].board, w1: V.WORLD_STYLE.w1.board, base: w.baseId, style: V.worldStyle(w).name, baseName: V.WORLD_STYLE[w.baseId].name }; }""", sid)
+    a2d = await pg.evaluate(ACTIVE)
+    check(sc, "in 2D the season keeps its world and the board has its base map's look (not w1's)", a2d and a2d['worldId'] == sid and look['have'] == look['want'] and look['style'] == look['baseName'], [a2d, look])
+    m2d = await pg.evaluate("import('./js/game.js').then((g) => g.savedGame('rr2-save-free-%s').month)" % sid)
+    await pg.evaluate("import('./js/game.js').then((G) => { setTimeout(() => G.setLite(false), 50); })")   # 2D → 3D (the 🪶 button's path) = save + reload; main.js resumes the game through the lobby's launch
+    await pg.wait_for_timeout(1500)
+    await pg.wait_for_function("document.body.dataset.renderer === '3d' && !!document.querySelector('#start') && document.querySelector('#start').hidden && !document.body.classList.contains('lb-lobby-open')", timeout=240000)
+    await pg.wait_for_timeout(2500); await quiet(pg)
+    a3d = await pg.evaluate(ACTIVE); m3d = await pg.evaluate("import('./js/game.js').then((g) => g.savedGame('rr2-save-free-%s').month)" % sid)
+    lob = await pg.evaluate("() => document.body.classList.contains('lb-lobby-open')")
+    check(sc, 'back to 3D: the page reloads and the SAME season game resumes (not the lobby)', a3d and a3d['worldId'] == sid and m3d == m2d and not lob, [a3d, m3d, m2d, lob])
+    # owner decision: a season game records no achievements and grants no ⚡ (quiz answers included)
+    rw = await pg.evaluate("""async () => { const { bus } = await import('./js/bus.js'); const P = await import('./js/progress.js'); const A = await import('./js/achievements.js'); const EN = await import('./js/energy.js');
+      const a0 = P.getProgress().achievements.slice(); const e0 = EN.get(); const q0 = localStorage.getItem('rr2-quiz-credit');
+      const id = A.ACHIEVEMENTS.find((x) => !a0.includes(x.id)).id; bus.emit('achievement', { ids: [id] }); bus.emit('reward', { kind: 'lesson', right: true });
+      await new Promise((r) => setTimeout(r, 600)); return { same: JSON.stringify(P.getProgress().achievements) === JSON.stringify(a0), e0, e1: EN.get(), q: localStorage.getItem('rr2-quiz-credit') === q0 }; }""")
+    check(sc, 'a season records no achievement and grants no ⚡ (achievement / quiz reward)', rw['same'] and rw['e1'] == rw['e0'] and rw['q'], rw)
     w = await pg.evaluate("import('./js/engine.js').then((E) => { const w = E.getWorld('%s'); return { limit: w.open.limit, ch: w.characters[0].id, base: w.baseId }; })" % sid)
     await pg.evaluate("""async (a) => { const L = await import('./js/lobby.js'); L.showEndScreen({ worldId: a.id, charId: a.ch, mode: 'free', status: 'won', stars: 1, months: 30, netWorth: 1, passive: 0, expenses: 0, seed: 1, end: { reason: 'won' } }); }""", {'id': sid, 'ch': w['ch']})
     await pg.wait_for_selector('.lb-open-end', timeout=20000)

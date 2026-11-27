@@ -104,7 +104,7 @@ export const WORLD_STYLE = Object.freeze({
 });
 /** world object or id → its WORLD_STYLE entry (history mode → h; unknown → w1). */
 export function worldStyle(w) {
-  const id = w && typeof w === 'object' ? (w.mechanic === 'history' ? 'h' : w.id) : w;
+  const id = w && typeof w === 'object' ? (w.mechanic === 'history' ? 'h' : (w.baseId || w.id)) : w;   // ∞ a season world (x…) looks like its base map
   return WORLD_STYLE[id] || WORLD_STYLE.w1;
 }
 

@@ -864,7 +864,8 @@ export function buildWorld(w) {
   world = w; theme = w.mechanic === 'history' ? HISTORY_THEME(w.theme) : w.theme; setBoardSize(w.board.length);
   // worlds wave 1: later worlds take their look from WORLD_STYLE (render-side identity; the engine theme stays legacy data). w1–w4 / h
   // are unchanged (their WORLD_STYLE board is their theme board).
-  if (!/^w[1-4]$/.test(w.id) && w.mechanic !== 'history' && WORLD_STYLE[w.id]) { const ST = WORLD_STYLE[w.id]; theme = { ...theme, sky: ST.sky, board: ST.board, boardEdge: ST.edge, center: ST.center, accent: ST.accent, decor: ST.decor || theme.decor, water: ST.sea || theme.water }; }
+  const sid = w.baseId || w.id;   // ∞ a season world (x…) takes its base map's look
+  if (!/^w[1-4]$/.test(sid) && w.mechanic !== 'history' && WORLD_STYLE[sid]) { const ST = WORLD_STYLE[sid]; theme = { ...theme, sky: ST.sky, board: ST.board, boardEdge: ST.edge, center: ST.center, accent: ST.accent, decor: ST.decor || theme.decor, water: ST.sea || theme.water }; }
   const T = theme;
   const L = LIGHTS[T.decor] || LIGHTS.trees;
   scene.fog = new THREE.Fog(T.fog, 42, 130);

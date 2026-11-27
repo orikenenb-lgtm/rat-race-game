@@ -4,7 +4,7 @@
 //   game.js: startGame(cfg), savedGame(key), clearSave(key), hasActiveGame(), activeConfig()
 //   bus:     'game:end' (→ end screen), 'achievement' (→ store + toast)
 // Exports: openLobby(view?), closeLobby(), showEndScreen(payload)  (view: 'home'|'profile'|'world:w2'|{k:'world',id}|{k:'group',id})
-import { net } from './net.js';
+import { net, unrankedWorld } from './net.js';
 import { bus } from './bus.js';
 import { WORLDS, getWorld } from './worlds/index.js';
 import { characterCard, starThresholds, starsFor, fmt, fmtM, createGame, metrics } from './engine.js';
@@ -56,6 +56,10 @@ const lazyLoads = new Map();   // id → 'loading' | 'error'
 /** Load a lazy world's rules (no-op for w1–w4) → true, or false after telling the player (toast). */
 async function ensureRules(id, { quiet = false } = {}) {
   if (!id || id === 'h' || rulesReady(id)) return true;
+  if (OE.isOpenId(id)) {   // ∞ a season world (x…) is built from its id (its base map's rules first) — e.g. the resume after a 2D → 3D reload
+    try { await OE.ensureOpenWorld(id); return true; }
+    catch (e) { console.warn('lobby: season world failed', id, e); if (!quiet) toast(LAZY_ERR); return false; }
+  }
   const m = metaOf(id); if (!m || !m.playable) return false;
   lazyLoads.set(id, 'loading');
   try { await P.ensureWorldRules(id); lazyLoads.delete(id); return true; }
@@ -557,18 +561,19 @@ const verifyRetryable = (e) => !!e && (VERIFY_RETRY.includes(e.code) || +e.statu
 const verifyOutcome = new Map();          // resultId → last sendResult answer (submitResult may find flushPending got there first)
 async function sendResult(a) { const r = await sendResult0(a); verifyOutcome.set(a.resultId, r); return r; }
 async function sendResult0(a) {
-  if ((metaOf((a.stats && a.stats.world) || a.worldId) || {}).ranked === false) return { drop: true, verified: null, error: 'unranked_world' };   // never sent (net.finish refuses too)
+  const wid = (a.stats && a.stats.world) || a.worldId;
+  if (unrankedWorld(wid) || OE.looksOpen(wid) || OE.looksOpen(a.worldId)) return { drop: true, verified: null, error: 'unranked_world' };   // never sent (meta ranked:false or ∞ season; net.finish / verify refuse too)
   if (!a.finished) {
     try { await net.finish(a); }
     catch (e) {
-      if (['result_not_found', 'unauthorized'].includes(e.code)) return { drop: true, verified: null, error: e.code };
+      if (['result_not_found', 'unauthorized', 'unranked_world'].includes(e.code)) return { drop: true, verified: null, error: e.code };
       if (e.code !== 'already_finished') throw e;
     }
     a.finished = true;
   }
   if (!Array.isArray(a.actions) || !a.actions.length || typeof net.verify !== 'function') return { drop: true, verified: null };
   try {
-    const v = await net.verify(a.resultId, a.actions);
+    const v = await net.verify(a.resultId, a.actions, wid);
     return { drop: true, verified: v && v.verified === true ? true : v && v.verified === false ? false : null, already: !!(v && v.already), error: v && v.error };
   } catch (e) {
     a.vtries = (+a.vtries || 0) + 1; a.firstAt = a.firstAt || Date.now();
@@ -905,6 +910,7 @@ function onQuizReward(p) {
   const cfg = G && G.activeConfig ? safe(() => G.activeConfig()) : null; if (!cfg) return;
   if (cfg.learn) return;                                   // T4 §7.1: no ⚡ bonuses in learning mode
   if (cfg.slot === 'branch') return;                       // T6: a practice branch is a learning game
+  if (OE.looksOpen(cfg.worldId)) return;                   // ∞ owner: no ⚡ for a season game's quiz answers (no prizes)
   const live = safe(() => localSaveState(G && G.saveKeyFor ? G.saveKeyFor(cfg) : slotKey(cfg.worldId)), null);
   if (live && live.afterWin) return;                       // T6 review m3: no ⚡ farming in the continuation after a win
   const sig = quizSig(cfg); setQuizCredited(sig, quizCredited(sig) + 1);
@@ -1081,7 +1087,7 @@ async function renderOpen() {
   try { w = await OE.ensureOpenWorld(id); } catch (e) { console.warn('open season', e); }
   if (t !== token) return;
   if (!w) return html(`<div class="lb-shell lb-open">${bar}${head}<p class="lb-note">${esc(LAZY_ERR)}</p><div class="op-acts"><button class="primary" data-act="open-econ">לנסות שוב</button></div>${foot}</div>`);
-  const sp = OE.composeSeason(o.run.seed, o.run.season); const base = getWorld(sp.base); const card = OE.seasonCard(sp, base);
+  const sp = OE.specOf(id); const base = getWorld(sp.base); const card = OE.seasonCard(sp, base);
   const g = await game(); if (t !== token) return; const sv = g && g.savedGame ? safe(() => g.savedGame(slotKey(id, false))) : null;
   html(`<div class="lb-shell lb-open">${bar}${head}
     <article class="hs-card op-card">
@@ -1101,24 +1107,25 @@ async function startOpen({ fresh = false } = {}) {
     const ok = await confirmAsk('מסע חדש יסיים את המסע הנוכחי (השיא נשמר). להתחיל מעונה 1?', 'מסע חדש'); if (!ok) return false;
     const old = P.openSeasonId(OE.openId); if (old && g && g.clearSave) safe(() => g.clearSave(slotKey(old, false)));
   }
-  if (fresh || !P.openState().run) P.startOpenRun(randSeed());
+  if (fresh || !P.openState().run) P.startOpenRun(randSeed(), OE.POOL);   // a new run keeps today's frozen map pool for good
   const id = P.openSeasonId(OE.openId); let w = null;
   try { w = await OE.ensureOpenWorld(id); } catch (e) { console.warn('open season', e); toast(LAZY_ERR); return false; }
   const sv = g && g.savedGame ? safe(() => g.savedGame(slotKey(id, false))) : null;
   sfx('click');
   if (sv) return launch(launchCfg({ ...sv.cfg, resume: true, bailout: false }));
-  const p = OE.parseOpenId(id); const sp = OE.composeSeason(p.runSeed, p.season);
+  const sp = OE.specOf(id);
   return launch(launchCfg({ worldId: id, charId: w.characters[0].id, seed: sp.seed, mode: 'free', tutorial: false, resume: false, bailout: false, title: w.name }));
 }
 let openEnd = null;
 /** The end of a season game: the local record only (P.recordOpenSeason) — never recordGame, never a pending finish. */
 function onOpenEnd(e, delay = 0) {
+  const branch = !!e.branch;   // a practice branch never counts and never clears the season's own slot (rewind refuses season ids — defence in depth)
   const w = safe(() => getWorld(e.worldId), null); const limit = (w && w.open && w.open.limit) || 0;
   const afterWin = !!(e.afterWin || (e.end && e.end.afterWin));
-  const r = safe(() => P.recordOpenSeason({ worldId: e.worldId, status: e.status, months: e.months, afterWin }, { idOf: OE.openId, limit, points: OE.seasonPoints }), null);
+  const r = safe(() => P.recordOpenSeason({ worldId: e.worldId, status: e.status, months: e.months, afterWin, branch }, { idOf: OE.openId, limit, points: OE.seasonPoints, max: OE.MAX_SEASON }), null);
   const lessonIds = [e.lessons, e.end && e.end.lessons, e.summary && e.summary.lessons].filter(Array.isArray).flat();
   safe(() => LIB.unlock(lessonIds, (e.end && Array.isArray(e.end.lessonList) && e.end.lessonList) || null));   // lessons are learning, not progress
-  game().then((g) => g && g.clearSave && safe(() => g.clearSave(slotKey(e.worldId, false))));
+  if (!branch) game().then((g) => g && g.clearSave && safe(() => g.clearSave(slotKey(e.worldId, false))));
   openEnd = { e, r, w, limit }; endCtx = null;
   setTimeout(() => {
     ensureCss(); install();
@@ -2718,6 +2725,7 @@ bus.on('reward', onQuizReward);
 bus.on('achievement', (p) => {
   const cfg = G && G.activeConfig ? safe(() => G.activeConfig()) : null;
   if (cfg && cfg.learn) return;                            // T4 §7.1: learning games record no achievements and grant no ⚡
+  if (cfg && OE.looksOpen(cfg.worldId)) return;            // ∞ owner: a season game records no achievements and grants no ⚡ ("בלי טבלאות ובלי פרסים")
   const fresh = P.addAchievements((p && p.ids) || []); fresh.forEach((a, i) => { EN.grantOnce('ach:' + a.id, ACH_ENERGY, 'achievement'); setTimeout(() => achToast(a), i * 900); });
 });
 // T4 §4.6: the tutorial counts as done when the intro card closes (onboard.js), not when the game is launched

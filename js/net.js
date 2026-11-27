@@ -6,10 +6,10 @@ const KEY = 'rr-player';
 const FN_VERIFY = `${SB}/functions/v1/verify-result`;
 const FN_ROOM = `${SB}/functions/v1/room`;     // live rooms (NOT deployed; only called when the `rooms` flag is on)
 import { metaOf } from './worlds/meta.js';
-import { isOpenId } from './worlds/open-economy.js';
+import { looksOpen } from './worlds/open-economy.js';
 /** worlds wave 0: a world whose meta says ranked:false (w5 … until the DB migration) is free play / private rooms only.
  *  ∞ הכלכלה הפתוחה: every season id (x<season>-<seed>) is local only — never sent, whatever else the payload says. */
-export const unrankedWorld = (id) => !!id && (isOpenId(id) || (metaOf(id) || {}).ranked === false);
+export const unrankedWorld = (id) => !!id && (looksOpen(id) || (metaOf(id) || {}).ranked === false);   // looksOpen: canonical or not
 
 const ERR = {
   unauthorized: 'החשבון שלך לא מזוהה בשרת.',
@@ -163,7 +163,7 @@ export const net = {
   /** Save a ranked game's state on the server. Call after every landing and every decision. turn must not decrease (server rejects rewinds). */
   checkpoint: (resultId, turn, state) => rpc('rr_checkpoint', { ...auth(), p_result: resultId, p_turn: Math.max(0, Math.floor(turn)), p_state: state }),
   /** stats may include {progress:0..1, stars, ...}; progress is used to rank unfinished/lost games */
-  finish: ({ resultId, status, months, passive, expenses, netWorth, stats, worldId }) => (unrankedWorld(worldId || (stats && stats.world)) || isOpenId(stats && stats.world)
+  finish: ({ resultId, status, months, passive, expenses, netWorth, stats, worldId }) => (unrankedWorld(worldId || (stats && stats.world)) || looksOpen(stats && stats.world)
     ? Promise.reject(Object.assign(new Error('המפה הזו עוד לא בטבלאות'), { code: 'unranked_world' }))   // worlds wave 0: meta ranked:false never reaches rr_finish
     : rpc('rr_finish', {
     ...auth(), p_result: resultId, p_status: status, p_months: Math.max(1, Math.min(200, Math.round(months))),
@@ -171,8 +171,10 @@ export const net = {
   })),
 
   /** Server-side replay of a finished ranked game (Edge Function verify-result). actions = engine st.actions. Call AFTER finish().
-   *  → {ok, verified, stored, already?, error?, result:{status, months, passive, expenses, netWorth, stars, progress}} */
-  async verify(resultId, actions) {
+   *  → {ok, verified, stored, already?, error?, result:{status, months, passive, expenses, netWorth, stars, progress}}
+   *  worldId (optional): an unranked world or an ∞ season id is refused here, never sent (like finish). */
+  async verify(resultId, actions, worldId = null) {
+    if (worldId && unrankedWorld(worldId)) { const e = new Error('המפה הזו עוד לא בטבלאות'); e.code = 'unranked_world'; throw e; }
     const { p_id, p_secret } = auth();
     let r;
     try {
