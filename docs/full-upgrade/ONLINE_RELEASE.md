@@ -2,6 +2,16 @@
 
 ## סיכום בעברית
 
+### עדכון 2026-11-27: פריסת `room` בלי CLI
+
+**שורה תחתונה:** אפשר עכשיו לפרוס את הפונקציה `room` דרך MCP.
+- **מה השתנה:** הפונקציה כבר לא כוללת את קובץ המנוע הגדול (974 KB). היא טוענת את המנוע מהאתר החי, בדיוק כמו `verify-result`, ומריצה אותו רק אם החתימה (SHA-256) שלו תואמת לנעיצה.
+- **אם המנוע חסר או שונה:** השרת עונה 503 "השרת מתעדכן", ושום דבר לא נכתב.
+- **מה פורסים:** 6 קבצים, 88 KB, עם `verify_jwt: false` (§6.5).
+- **בדיקות:** הכול עבר, 0 כישלונות. כולל staging מקומי עם בדיוק המיגרציות של הייצור, ו-128 בדיקות דפדפן.
+- **זמן עלייה קר:** 1.5–2.2 שניות CPU, כמו קודם. הטעינה מהאתר מוסיפה רק בערך 40 מילישניות. המרווח מול מגבלת 2 השניות עדיין צר (§4.2).
+- **ספר ההרצה לייצור** נמצא ב-§6. שום דבר ממנו לא הורץ.
+
 ### עדכון 2026-11-26: כלי מנהל + צ'אט בחדרים
 
 פירוט מלא נמצא ב-`ADMIN_CHAT.md`.
@@ -62,14 +72,14 @@
 
 **מה רק Supabase אמיתי יכול להוכיח (סיכונים שנשארו):**
 1. **זמן עלייה קר:** טעינת המנוע לקחה כאן 1.3–1.7 שניות CPU, והמגבלה של Supabase היא 2 שניות. המרווח צר, וצריך לעקוב בלוגים.
-2. **הפריסה:** לפרוס **רק** עם `--no-verify-jwt` (B2).
+2. **הפריסה:** לפרוס **רק** עם `verify_jwt: false` (B2). דרך MCP, 6 קבצים, ‏88 KB (§6.5).
 3. **אותו קומיט:** האתר, `room` ו-`verify-result` חייבים לצאת מאותו קומיט (B3).
 4. **מהירות:** האזור והמהירות ברשת אמיתית.
 5. **החיבור למסד:** סוג החיבור (`SUPABASE_DB_URL`). כאן נבדקו שני הסוגים ושניהם עבדו.
 
 **מה דורש את האישור שלך:**
 1. הרצת המיגרציה בייצור.
-2. פריסת הפונקציה `room` עם `--no-verify-jwt`, יחד עם האתר ו-`verify-result`.
+2. פריסת הפונקציה `room` עם `verify_jwt: false`, יחד עם האתר ו-`verify-result`.
 3. בדיקת smoke בייצור. היא יוצרת 2 שחקני טסט וחדר מבוטל אחד.
 4. הדלקת הדגל.
 5. מדיניות המחיקה: מתי להריץ את `room_purge`.
@@ -90,7 +100,7 @@
 | SQL draft `20261124_rooms.sql` | **ready to apply**: additive, atomic, rollback exact (PGlite + real PostgreSQL 17); now with lifecycle without cron |
 | Edge Function `index.ts` + `room_store.js` in a real runtime | **verified locally** on Deno 2.9.8 + postgres.js 3.4.5 + PgBouncer / direct + PostgREST 12.2 / 13.0 / 14.2. **One production-breaking bug found and fixed** (§3.1) |
 | Client (`rooms.js`, `remote.js`, `net.js`, game.js hook) | **ready behind the flag**: 76/76 browser e2e on the fake, 55/55 (all room checks) against the real local stack |
-| Operations | S1 / S2 / S5 / S6 fixed. Remaining: watch the cold-start CPU (§3.3), deploy with `--no-verify-jwt`, one release commit |
+| Operations | S1 / S2 / S5 / S6 fixed. Remaining: watch the cold-start CPU (§3.3), deploy with `verify_jwt: false` (MCP, §6.5), one release commit |
 
 **Ready for the production release (steps in §6), with the owner's approvals.** A hosted staging project is no longer a blocker.
 
@@ -202,12 +212,68 @@ Findings of this run:
 - **The client's room screen used to scroll to the top on every poll repaint.** It now keeps the reading position (chat, opponents).
 - **A focused, half-typed chat message holds a poll repaint for ≤ 8 s.** This is so the phone keyboard stays open.
 
+### 4.2 `room` loads its engine from the site (2026-11-27, branch `work/online` on `f843a18`)
+
+**Why:** the function used to import `verify-result/engine.bundle.json` (974 KB) statically. The only deploy path (MCP
+`deploy_edge_function`, every file inline) could not carry it. Now `room` works like `verify-result`:
+- it fetches the 29 pinned core files from the site (`RR_ENGINE_BASE_URL`);
+- rebuilds `bundleText()`;
+- checks the SHA-256 against `_engine_pin.js`;
+- and only then imports the engine (`engine_site.js`).
+
+How it behaves:
+- **Failures:** missing, tampered, oversized or unreachable → 503 `engine_unavailable` (the client already shows "השרת מתעדכן"). This
+  happens before the transaction, so nothing is written.
+- **Retries and caching:** at most one site attempt per minute per instance. Concurrent cold calls share one attempt. The engine is
+  cached per instance.
+- **World packs:** a room in a lazy world would load its pinned pack the same way, outside the transaction. Today `room_core.WORLDS` is
+  w1–w4, which are all in the core, so this path only runs in the offline test.
+
+Setup: a private stack (`RR_STAGING_DIR=/tmp/rr-staging-online RR_STAGING_PORT=56421`) with exactly the production migration set
+(`20261123_admin.sql`, `production_supplement.sql`, `20261124_rooms.sql`, `20261126_admin_mod_chat.sql`), then `RR_STAGING_FAKETIME=1`.
+Copies on ports 13000–13002.
+
+| suite | result |
+|---|---|
+| `node tests/room_core.test.mjs` | **22 / 22** |
+| `node tests/room_net.test.mjs` | **70 / 70** |
+| `node tests/online_migration.test.mjs` (PGlite) | **12 / 12** |
+| `node tests/admin_chat_sql.test.mjs` (PGlite) | **22 / 22** |
+| `node tests/chat_rules.test.mjs` | **7 / 7** |
+| `node tests/verify.test.mjs` | **10 / 10** |
+| `node tests/sql_drafts.test.mjs` (PGlite) | **14 / 14** |
+| `node tests/room_engine_site.test.mjs` (new, offline) | **26 / 26**: pins = checkout; byte copies; tampered / 404 / unreachable / oversized / pin ≠ site → never executed; 1 attempt a minute; concurrency; w5 + w6 packs; the deploy list = 6 files, 88,338 bytes |
+| `node tools/build-edge.mjs --check` | ✓ core `8dfce347…` + 20 packs + room byte copies; `--check-site <local gateway>` ✓ |
+| `run_live.sh`: contract-rooms | **43** passed, 0 failed (1 DIFF-ASSUMED, 1 skip, as before) |
+| `run_live.sh`: smoke | **27 / 27** |
+| `run_live.sh`: online-local | **22 / 22** |
+| `run_live.sh`: admin-chat | **75 / 75** |
+| `run_live.sh`: engine-site (new, `tests/room_engine_live.mjs`) | **14 / 14**: three extra real isolates. A tampered site → 503, the beacon in the tampered `engine.js` never fires, the room / seats / actions / events are byte-unchanged, and the second call does not touch the site. A 404 site → 503. Auth still comes first (401). The pinned site → 200 `playing` with the pin |
+| `rooms_e2e.py --local` | **55 / 55** |
+| `chat_e2e.py --local` | **35 / 35** |
+| `admin_mod_e2e.py --local` | **38 / 38** |
+
+No flaky re-runs were needed.
+
+**Cold start (CPU of the first engine-loading POST; `process.cpuUsage` of the Deno process; 2-core box, load average 3.5–10 from
+other work):**
+- The stack's own `room`, restarted 4 times, first POST of `online_smoke`: **2059 / 1692 / 1606 / 2244 ms**. In the `run_live` run it was
+  1950 ms. Note that the log's `"cold":true` line there is a 401, which loads nothing: the engine loads at the first authenticated call.
+- A fresh isolate whose first call is `start` (also includes the first DB connection): new code 1463–1734, median **1569 ms**. The old
+  static bundle on the same box, measured back to back: 1474–1602, median **1543 ms**.
+- Breakdown (Deno, 3 runs): fetching the 29 files 27–34 ms, plus canonical text and hash 9–14 ms. The **module import of the core takes
+  1510–1861 ms**, which is unchanged by this work.
+
+**So:** loading from the site adds about 40 ms (≈ 3 %). The margin against Supabase's 2 s limit was already thin (§3.3), and it stays
+thin: on this loaded box, some cold starts measured over 2 s. Only the hosted runtime's own accounting can settle it (watch for
+WORKER_LIMIT in §6.9). If it fails there, the fix is in the engine's import cost, not in this loader.
+
 ## 5. Gaps (status)
 
 | # | gap | status |
 |---|---|---|
 | B1 | Edge Function never ran in a real runtime | **done locally** (§3.1). The bug found is fixed. Hosted-only items: §3.3 |
-| B2 | `verify_jwt` must be false | **open (deploy flag):** `supabase functions deploy room --no-verify-jwt` |
+| B2 | `verify_jwt` must be false | **open (deploy flag):** MCP `deploy_edge_function` with `verify_jwt: false` (§6.5); the curl smoke of §6.6 tells the function's 401 from the gateway's |
 | B3 | pin coupling: one release commit | **open (process):** release from one tagged commit where `build-edge --check` passes. S1 now cleans up rooms the deploy interrupts |
 | S1 | stuck rooms after a pin change | **fixed** (`room_core.pinGate`, `rooms.pin_mismatch_at`). 409 `version_changed {closes_in}` for 2 minutes. A server with the room's own pin clears it: deploy overlap, or a rollback inside the window. Then the next start/act/tick cancels the room (`version_changed`, unranked). Hebrew: "המשחק התעדכן לגרסה חדשה… החדר ייסגר תוך כמה דקות בלי דירוג. אפשר לצאת עכשיו, להצביע על ביטול, או לפתוח חדר חדש." Games in progress at deploy time are therefore lost: deploy at quiet hours |
 | S2 | lobby expiry / abandon only in a client tick | **fixed** in SQL. `game.room_sweep()` (≤ 50 rows, `SKIP LOCKED`) runs at the start of `rr_room_create` / `rr_room_join` / `rr_my_rooms`. The cap counts lobbies + playing rooms active in the last 2 h. An idle *playing* room is still ranked as `abandoned` by the next Edge tick (that needs the engine) |
@@ -228,93 +294,170 @@ Findings of this run:
 - **F2.** The baseline's `game.auth` raises `unauthorized` with errcode 28000, which PostgREST serves as HTTP **403**, not 400. Clients must keep reading `.message` (they do).
 - **F3.** The local stack starts `verify-result` too. On the baseline, the contract's honest-game case is rejected (`replay_mismatch … inspect:2`). This is most likely a test artifact: the baseline `rr_create_challenge2` returns no `starts_at`, so the contract builds the game in another rules era. It is for the verify owner to confirm.
 
-## 6. Release steps (in order)
+## 6. Production runbook (NOT executed — every step needs the owner's approval)
 
-**0. Preconditions.**
-- Release commit `C` is tagged, with a clean tree.
-- `node tools/build-edge.mjs --check` passes on `C`.
-- The §4 offline suites pass on `C`.
-- Pick a quiet hour (S1 closes the rooms a pin change interrupts).
+Nothing in this section has been run against production. Every command below was rehearsed on the local stack (`tools/staging`) with
+exactly the production migration set, except the MCP deploy itself and the production smoke.
 
-**1. Local staging run from `C` (no approval needed, free, nothing hosted).**
-- `git archive C` to `/tmp/rel`, then from there: `tools/staging/setup.sh --reset` → `RR_STAGING_FAKETIME=1 tools/staging/start.sh` → `tools/staging/run_live.sh` (all `ok`), then `rooms_e2e.py … --local`.
-- Check `log/edge-room.log`: the cold engine load must stay ≤ ~1.7 s CPU.
-- *Optional, owner approval:* a hosted staging project, for CPU and region certainty (§3.3).
+**Order:** pre-check → migration rooms → post-check → pre-check + migration moderation/chat → post-check → site + verify-result from
+`C` → `--check-site` → deploy `room` (MCP) → curl smoke → canary → flag flip (a separate site commit). Pick a quiet hour.
 
-**2. Production pre-check (SQL editor, read-only).**
-```sql
-select to_regclass('game.rooms') is null as fresh;                                  -- must be true
-select extnamespace::regnamespace from pg_extension where extname = 'pgcrypto';    -- must be extensions
+### 6.0 Preconditions (local, no approval needed)
+
+- Release commit `C` is tagged, with a clean tree. The site, `verify-result` and `room` all come from `C`: they share one engine pin (B3).
+- `node tools/build-edge.mjs --check` passes on `C`. It checks the core, every world pack, and that `room/_engine_pin.js` +
+  `room/_engine_loader.js` are byte copies of verify-result's. If not: run `node tools/build-edge.mjs` and commit what it writes.
+- The §4 offline suites pass on `C`, plus `node tests/room_engine_site.test.mjs`.
+- Local staging run from `C` (a `git archive` export, or the checkout):
 ```
+RR_STAGING_MIGRATIONS="20261123_admin.sql supabase/schema/production_supplement.sql 20261124_rooms.sql 20261126_admin_mod_chat.sql" \
+  bash tools/staging/setup.sh --reset && RR_STAGING_FAKETIME=1 bash tools/staging/start.sh && bash tools/staging/run_live.sh
+```
+  Then run `rooms_e2e.py`, `chat_e2e.py` and `admin_mod_e2e.py` with `--local`. In `log/edge-room.log`, the first POST that loads the
+  engine must stay under 2 s CPU (§4.2).
 
-**3. Apply the migration (owner approval).** Paste `supabase/migrations/20261124_rooms.sql`, or run `psql "$DB_URL" -f …`. It is one transaction. Then:
+### 6.1 Pre-check (SQL editor, read-only). Abort if any answer differs.
+
+```sql
+select to_regclass('game.rooms') is null as rooms_fresh, to_regclass('game.bans') is null as mod_fresh;             -- true, true
+select extnamespace::regnamespace from pg_extension where extname = 'pgcrypto';                                      -- extensions
+select to_regprocedure('game.auth(uuid,text)') is not null as auth, to_regclass('game.group_members') is not null as gm,
+       to_regclass('game.energy_gifts') is not null as gifts, to_regclass('game.admins') is not null as admins;     -- all true
+select count(*) from game.admins;                                                                                     -- 1 (the owner)
+select count(*) from pg_proc where proname like 'rr_room_%' or proname = 'rr_my_rooms';                              -- 0
+select count(*) from pg_proc where proname like 'rr_admin_%';                                                         -- 4 (the live admin RPCs)
+select md5(pg_get_functiondef('game.board(uuid,text,uuid,text)'::regprocedure));                                      -- 196121a405cc7edf900e7ffd1ad72ca7
+```
+The md5 is the live `game.board` read on 2026-11-26. It was byte-compared with the migration's body, which is identical plus the ban
+filter. A different md5 means production changed since then. In that case stop: the migration and its ROLLBACK would overwrite it.
+
+### 6.2 Migration 1: `supabase/migrations/20261124_rooms.sql`
+
+- Paste the file into the SQL editor (or MCP `apply_migration` with the file's content as is). It is one transaction (`begin … commit`).
+- Post-check:
 ```sql
 notify pgrst, 'reload schema';
-select proname, has_function_privilege('anon', oid, 'execute') from pg_proc where proname like 'rr_room_%' or proname = 'rr_my_rooms';   -- 10 rows, all true
-select proname, has_function_privilege('anon', oid, 'execute') from pg_proc where proname in ('room_sweep', 'room_purge');               -- 2 rows, false
-select relname, relrowsecurity from pg_class where relnamespace = 'game'::regnamespace and relname like 'room%';                          -- all true
+select count(*), bool_and(has_function_privilege('anon', oid, 'execute')) from pg_proc
+ where proname in ('rr_my_rooms','rr_room_cancel','rr_room_create','rr_room_heartbeat','rr_room_join','rr_room_kick','rr_room_leave',
+                   'rr_room_react','rr_room_ready','rr_room_state');                                                  -- 10, true
+select count(*), bool_or(has_function_privilege('anon', oid, 'execute')) from pg_proc where proname in ('room_sweep','room_purge');  -- 2, false
+select relname, relrowsecurity from pg_class where relnamespace = 'game'::regnamespace and relkind = 'r' and relname like 'room%';  -- 5 rows, all true
 ```
+- **Rollback:** the commented ROLLBACK block at the bottom of the file (drops every room table and function; export first if rooms
+  exist). The catalog then equals the baseline (proved by `online_migration.test.mjs`). If migration 2 is applied, roll it back first (6.3).
 
-**3b. Moderation + chat (owner approval). Applied right after step 3, in the same window, BEFORE the site of step 5 (that site has the chat).**
-- Pre-check (abort if any answer differs):
-```sql
-select to_regclass('game.rooms') is not null as rooms_live, to_regclass('game.bans') is null as fresh;   -- both true
-select count(*) from game.admins;                                                                       -- 1 (the owner)
-select md5(pg_get_functiondef('game.board(uuid,text,uuid,text)'::regprocedure));                        -- 196121a405cc7edf900e7ffd1ad72ca7
-```
-  The md5 is the live `game.board` read on 2026-11-26 (byte-compared with the migration's body: identical + the ban filter; the live text is
-  kept in the owner's backup). A different md5 means production changed since: stop, the migration and its ROLLBACK would overwrite it.
-- Apply: paste `supabase/migrations/20261126_admin_mod_chat.sql` (one transaction). Then run:
+### 6.3 Migration 2: `supabase/migrations/20261126_admin_mod_chat.sql` (right after 6.2, in the same window, before the site of 6.4)
+
+- Re-run the md5 line of 6.1 first: it must still be `196121a405cc7edf900e7ffd1ad72ca7`.
+- Paste the file (one transaction).
+- Post-check:
 ```sql
 notify pgrst, 'reload schema';
-select proname, has_function_privilege('anon', oid, 'execute') from pg_proc where proname like 'rr_admin_%' or proname like 'rr_room_chat_%' or proname = 'rr_ban_status';   -- 20 rows (4 live rr_admin_* + 16 new), all true
-select tgname from pg_trigger where tgname in ('room_seats_ban_guard','group_members_ban_guard','admins_mod_log','energy_gifts_mod_log','mod_log_no_change','mod_log_no_truncate');   -- 6 rows
+select count(*), bool_and(has_function_privilege('anon', oid, 'execute')) from pg_proc
+ where proname like 'rr_admin_%' or proname like 'rr_room_chat_%' or proname = 'rr_ban_status';                     -- 20, true
+select count(*) from pg_trigger where tgname in ('room_seats_ban_guard','group_members_ban_guard','admins_mod_log','energy_gifts_mod_log',
+  'mod_log_no_change','mod_log_no_truncate');                                                                          -- 6
 select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'game' and has_function_privilege('anon', p.oid, 'execute')
-  and p.proname in ('is_banned','need_admin','mod','chat_check','chat_refuse','chat_member','admin_seat_out','admin_group_out');   -- 0
+  and p.proname in ('is_banned','need_admin','mod','chat_check','chat_refuse','chat_member','admin_seat_out','admin_group_out');  -- 0
+select md5(pg_get_functiondef('game.board(uuid,text,uuid,text)'::regprocedure)) <> '196121a405cc7edf900e7ffd1ad72ca7' as board_replaced;  -- true
 ```
-- The client (`js/net.js`, `js/rooms.js`, `js/roomchat.js`, `js/admin.js`) ships with the site. Without the migration, the chat cannot send ("משהו השתבש בשרת"), its list stays empty, and the new admin tabs show the error (the old ⚡ tools keep working). So apply the migration **before** deploying a site that has the chat, in the same window.
-- Smoke (owner): open a room with a second device, chat, send a phone number (it must be refused), report a message, then in the profile panel hide it, kick, and unban a test player.
+  These numbers are from the local stack with exactly this migration set (2026-11-27): 20 / 6 / 0.
+- **Rollback:** the ROLLBACK block at the bottom of the file. It drops bans, the mod log and all chat, and restores `game.board` and
+  `game.room_purge` byte for byte. Faster options: R5a / R5b in the table below.
 
-**4. Deploy the function from `C` (owner approval).**
-- `supabase functions deploy room --no-verify-jwt --project-ref <prod-ref>`.
-- Env: none to set (only the injected `SUPABASE_DB_URL`).
-- Check: `curl -s https://<prod-ref>.supabase.co/functions/v1/room -H "apikey: <publishable>"` → `{ok:true, engine:<pin of C>, core:1}`.
+### 6.4 Site + verify-result from `C` (flag `rooms` still OFF)
 
-**5. Site + verify-result** from `C`, in the same window (`docs/VERIFY_INTEGRATION.md` §4).
+- Deploy the site from `C` (`docs/VERIFY_INTEGRATION.md` §4). If `C`'s pin differs from the live verify-result's `engine` (its GET
+  health), redeploy `verify-result` from `C` in the same window.
+- Check that the live site serves the pinned engine. This is read-only (GETs of public files):
+  `node tools/build-edge.mjs --check-site https://orikenenb-lgtm.github.io/rat-race-game/js/` → `✓ core … ✓ all N world packs served`.
+  GitHub Pages may need a few minutes. Until this passes, `room` answers 503 `engine_unavailable`, which is harmless while the flag is OFF.
+- **Rollback:** redeploy the previous site commit (and the previous `verify-result`). The migrations can stay; they are additive.
 
-**6. Canary (flag still OFF; owner approval for the smoke).**
-- `RR_SMOKE_URL=https://<prod-ref>.supabase.co RR_SMOKE_ANON=<publishable> RR_SMOKE_CONFIRM=production node tests/online_smoke.mjs --live`. It creates 2 `טסט-חדר-*` players and 1 cancelled room; `RR_SMOKE_P1/P2` reuse test players.
-- The owner and friends play through `<site>/?ff=rooms`. Invite links now carry `&ff=rooms` by themselves.
+### 6.5 Deploy the `room` function (MCP `deploy_edge_function`; replaces the old `supabase functions deploy` CLI step)
 
-**7. Flag flip (owner approval).** `js/flags.js` `rooms: true`, commit, deploy the site. UI only: the pin is unchanged. Invite links stop adding `&ff=rooms` automatically.
+Parameters: `name: "room"`, `entrypoint_path: "index.ts"`, **`verify_jwt: false`** (the MCP default is `true`; players have no
+Supabase session, the function authenticates them itself with `game.auth`). No env to set: `SUPABASE_DB_URL` is injected, and
+`RR_ENGINE_BASE_URL` defaults to the GitHub Pages `js/`. Files: the content of each file of `supabase/functions/room/` **from `C`**,
+inline, under exactly these names:
 
-**8. Watch (first days).**
-- Function logs: one JSON line per request; alert on 500 `server_error`, 503 `engine_unavailable`, or any CPU-limit / WORKER_LIMIT error (cold start, §3.3).
+| name | bytes (at `C` = this commit) | what |
+|---|---|---|
+| `index.ts` | 9,894 | HTTP, auth, transaction |
+| `room_core.js` | 49,543 | room logic |
+| `room_store.js` | 9,048 | Postgres read/write |
+| `engine_site.js` | 5,794 | fetch from the site → pin check → load; 503 + retry once a minute |
+| `_engine_pin.js` | 11,148 | byte copy of `verify-result/engine_pin.js` (generated, `--check`ed) |
+| `_engine_loader.js` | 2,911 | byte copy of `verify-result/engine_loader.js` |
+| **total** | **88,338** (≈ 86 KB) | no `../` paths, no JSON bundle |
+
+The list is checked by `tests/room_engine_site.test.mjs`: the transitive imports of `index.ts` are exactly these 6 files, and the total
+is under 150 KB. `chat_rules.js` is **not** deployed: it is not imported, because chat is SQL-only. The 974 KB `engine.bundle.json` is
+no longer imported. The function fetches the engine from the site at the first authenticated call of each instance, and executes it only
+if its SHA-256 equals the pin.
+
+**Rollback:** see R3 / R3b in the table below. This is the first deploy of `room`, so there is no previous version to go back to.
+
+### 6.6 Smoke (curl; read-only except the last line)
+
+```
+U=https://xvqaxphyfqdzkddmoosu.supabase.co/functions/v1/room; K=<publishable key>
+curl -s $U -H "apikey: $K"
+#  → {"ok":true,"engine":"<pin of C>","engineLoaded":false,"engineSource":null,"core":1}   (GET loads nothing; engine = C's ENGINE_SHA256)
+curl -s -X POST $U -H "apikey: $K" -H 'content-type: application/json' -w ' %{http_code}\n' \
+  -d '{"op":"tick","id":"00000000-0000-4000-8000-000000000000","secret":"not-a-real-secret","room":"00000000-0000-4000-8000-000000000000"}'
+#  → {"ok":false,"error":"unauthorized"} 401   (the function's own answer. A gateway {"code":401,"message":"Missing authorization header"}
+#     means verify_jwt is still on: redeploy with verify_jwt:false)
+curl -s -X OPTIONS $U -H 'Origin: https://orikenenb-lgtm.github.io' -H 'Access-Control-Request-Method: POST' -o /dev/null -w '%{http_code}\n'   # → 204
+# writes 2 טסט-חדר-* players + 1 cancelled room (owner approval):
+RR_SMOKE_URL=https://xvqaxphyfqdzkddmoosu.supabase.co RR_SMOKE_ANON=$K RR_SMOKE_CONFIRM=production node tests/online_smoke.mjs --live
+#  → start = 200 proves the engine loaded from the site and matched the pin (a 503 engine_unavailable = the site is not at C: 6.4)
+```
+Then check the function log: the line of the first authenticated POST must have no CPU-limit / WORKER_LIMIT error (§4.2 measures
+1.5–2.2 s locally).
+
+### 6.7 Canary
+
+The owner and friends play through `<site>/?ff=rooms`. While the flag is OFF, invite links add `&ff=rooms` by themselves.
+
+### 6.8 Flag flip (a separate site commit, owner approval)
+
+`js/flags.js` `DEFAULTS.rooms: false → true`. Commit it alone, and deploy the site. It is UI only: the engine files and the pin do not
+change, so `room` and `verify-result` are untouched. The flag also gates the groups v2 / competitions UI, but that stays hidden because
+`my_role` only comes from the groups v2 draft, which is not applied.
+**Rollback:** revert that commit (R1).
+
+### 6.9 Watch (first days), and later releases
+
+- Function logs: one JSON line per request. Alert on 500 `server_error`, 503 `engine_unavailable` (the site and the pin are out of step,
+  or the site is down; it is retried once a minute per instance), or any CPU-limit error.
 - SQL:
 ```sql
 select status, end_reason, count(*) from game.rooms group by 1, 2;
-select count(*) from game.rooms where status = 'playing' and last_activity < now() - interval '2 hours';   -- idle, waiting for a tick (outside the cap)
+select count(*) from game.rooms where status = 'playing' and last_activity < now() - interval '2 hours';
 ```
-
-**9. Every later pin-changing release.** No manual cleanup: S1 closes interrupted rooms within ~2 minutes of their next call. **Retention** (owner policy, e.g. monthly): `select game.room_purge(30);`.
+- **Every later engine-changing release:** run `node tools/build-edge.mjs`, which rewrites both pins and the room copies. Then deploy the
+  site, then `verify-result`, then `room`, all from one commit. Between the site and the `room` redeploy, `room` answers 503 for new
+  instances, and warm instances keep the old engine until they recycle. S1 closes the rooms the pin change interrupts (409 for 2
+  minutes, then cancelled). **Retention:** `select game.room_purge(30);`, on the owner's schedule.
 
 ### Rollback (least to most drastic)
 
 | level | action | effect |
 |---|---|---|
-| R1 UI | `js/flags.js` `rooms: false` → deploy the site | entry points disappear (`rr2-flags` / `?ff=rooms` still show them) |
+| R1 UI | revert the flag commit (`rooms: false`) → deploy the site | entry points disappear (`?ff=rooms` still shows them) |
 | R2 stop new rooms (instant) | `revoke execute on function public.rr_room_create(uuid,text,jsonb,uuid), public.rr_room_join(uuid,text,text) from anon, authenticated;` | running rooms finish; undo with `grant` |
-| R3 stop play | `supabase functions delete room` (or deploy a stub answering 503) | rooms freeze; RPCs still answer (leave / cancel work) |
-| R3b roll the function back | redeploy the previous `room` (+ site + verify-result) | rooms started by the new pin get 409 for 2 min, then close (S1). Roll back inside 2 minutes to keep them |
-| R4 remove everything | export if needed, then run the ROLLBACK block at the bottom of `rooms.sql` (now also drops `room_sweep` / `room_purge`) | all room data dropped; catalog = baseline (proved by `online_migration.test.mjs`) |
-| R5a stop chat only (instant) | `revoke execute on function public.rr_room_chat_send(uuid,text,uuid,text) from anon, authenticated;` | the panel shows the server's refusal; reading / reports / admin tools keep working; undo with `grant` |
-| R5b lift every ban (instant) | `delete from game.bans;` (logged nowhere: do it only on purpose) | everybody is back on boards / rooms / chat |
-| R5 remove moderation + chat | export if needed, then run the ROLLBACK block at the bottom of `20261126_admin_mod_chat.sql` **before** R4 | bans, mod log and chat dropped; `game.board` + `game.room_purge` restored byte for byte; triggers gone (proved by `admin_chat_sql.test.mjs`) |
+| R3 stop play | MCP-deploy `room` again with one file `index.ts` = `Deno.serve((r) => new Response(r.method === 'OPTIONS' ? null : '{"ok":false,"error":"engine_unavailable"}', { status: r.method === 'OPTIONS' ? 204 : 503, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-region', 'Content-Type': 'application/json' } }));` (`verify_jwt: false`), or delete the function in the dashboard | rooms freeze (the client shows "השרת מתעדכן"); RPCs still answer (leave / cancel work) |
+| R3b roll the function back | MCP-redeploy the 6 files from the previous release commit (+ its site + verify-result) | rooms started on the new pin get 409 for 2 min, then close (S1). Roll back inside 2 minutes to keep them |
+| R4 remove rooms | export if needed, then R5 first (if 6.3 ran), then the ROLLBACK block of `20261124_rooms.sql` | all room data dropped; catalog = baseline |
+| R5a stop chat only (instant) | `revoke execute on function public.rr_room_chat_send(uuid,text,uuid,text) from anon, authenticated;` | sending is refused; reading / reports / admin tools keep working; undo with `grant` |
+| R5b lift every ban (instant) | `delete from game.bans;` (do it only on purpose) | everybody is back on boards / rooms / chat |
+| R5 remove moderation + chat | export if needed, then the ROLLBACK block of `20261126_admin_mod_chat.sql`, **before** R4 | bans, mod log and chat dropped; `game.board` + `game.room_purge` restored byte for byte; triggers gone |
 
 ## 7. Needs the owner's explicit approval
 
 1. Applying `20261124_rooms.sql` to production (step 3).
-2. Deploying `room` with `--no-verify-jwt`, in lockstep with the site and verify-result (steps 4–5).
+2. Deploying `room` (MCP, `verify_jwt: false`, the 6 files of §6.5), in lockstep with the site and verify-result (§6.4–6.5).
 3. Running `online_smoke.mjs --live` against production (step 6).
 4. Flipping `rooms` to default ON (step 7).
 5. The retention policy: when to run `game.room_purge(N)` (step 9).
