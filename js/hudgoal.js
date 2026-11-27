@@ -65,8 +65,8 @@ const dscrT = (x) => (+x >= 99 ? 'בלי אג"ח' : `×${x2t(x)}`);
 const liqT = (x) => (+x >= 99 ? 'אין חוב בערבות' : `${Math.round((+x || 0) * 10) / 10} חודשים`);
 const LABEL_2125 = { lbo: { dpi: 'כסף שחזר למשקיעים' }, capture: { residents: 'תושבים בעיר', dscr: 'כיסוי החוב (ארנונה מול אג"ח)' }, carry: { 'noDefault:margin': 'חודשים בלי סגירה בכוח ובלי קונה שלא שילם' },
   public: { gdpPerRes: 'תוצר לתושב (מול ההתחלה)', debtGdp: 'חוב לתוצר', rating: 'דירוג', satisfaction: 'שביעות רצון' },
-  apex: { stakeValue: 'שווי האחזקה שלך', control: 'שליטה (מהקולות)', 'noDefault:default': 'חודשים בלי חטיבה שקורסת ובלי קריאת ביטחונות', liquidity: 'מזומן במטה: חודשים של החזר חוב' } };
-const TAG_2125 = { lbo: { dpi: 'החזר' }, capture: { residents: 'תושבים', dscr: 'כיסוי' }, carry: {}, public: { gdpPerRes: 'תוצר', debtGdp: 'חוב', rating: 'דירוג', satisfaction: 'רצון' }, apex: { stakeValue: 'אחזקה', control: 'שליטה', liquidity: 'מטה' } };
+  apex: { stakeValue: 'שווי האחזקה שלך', stakeFair: 'שווי האחזקה שלך (בשוק רגיל)', control: 'שליטה (מהקולות)', 'noDefault:default': 'חודשים בלי חטיבה שקורסת ובלי קריאת ביטחונות', liquidity: 'מזומן במטה: חודשים של החזר חוב' } };
+const TAG_2125 = { lbo: { dpi: 'החזר' }, capture: { residents: 'תושבים', dscr: 'כיסוי' }, carry: {}, public: { gdpPerRes: 'תוצר', debtGdp: 'חוב', rating: 'דירוג', satisfaction: 'רצון' }, apex: { stakeValue: 'אחזקה', stakeFair: 'אחזקה', control: 'שליטה', liquidity: 'מטה' } };
 /** one part of these worlds → {valueText, targetText, unit, cmp?} (null = a ₪ part or a streak: the shared code keeps its words) */
 function fmt2125(p, wk) {
   const v = +p.value || 0, t = +p.target || 0;
@@ -117,6 +117,7 @@ function gap2125(p) {
     case 'public:rating': return `הדירוג ${ratingT(p.value)} — צריך ${ratingT(p.target)} ומעלה. הדירוג יוצא מהפער שהעולם דורש: חוב, גירעון ואמינות.`;
     case 'public:satisfaction': return `שביעות הרצון ${nf(p.value)} מתוך 100 — צריך לפחות ${nf(p.target)}`;
     case 'apex:stakeValue': return `האחזקה שלך שווה ${fmtM(p.value)} — חסרים ${fmtM(p.gap)} ל־${fmtM(p.target)} (המניות שלך במחיר היום, פחות ההלוואה כנגדן)`;
+    case 'apex:stakeFair': return `האחזקה שלך שווה ${fmtM(p.value)} במחיר של שוק רגיל — חסרים ${fmtM(p.gap)} ל־${fmtM(p.target)} (שוק עולה לא מביא את היעד, שוק יורד לא מוחק אותו)`;
     case 'apex:control': return `השליטה שלך ${pct1(p.value)} מהקולות — צריך לפחות ${pct1(p.target)}`;
     case 'apex:noDefault:default': return `${nf(p.value)} מתוך ${nf(p.target)} חודשים בלי חטיבה שקורסת ובלי קריאת ביטחונות — עוד ${nf(p.gap)} חודשים`;
     case 'apex:liquidity': return `במטה יש מזומן ל־${liqT(p.value)} של החזר חוב (ריבית האג"ח והחוב בערבות) — צריך ${nf(p.target)} חודשים`;
@@ -129,7 +130,7 @@ function rule2125(wk, parts) {
   if (wk === 'capture') return `שלושה יעדים יחד: שווי של ${P('netWorth').targetText || ''} — מזומן והקרקע שאצלך במחיר המכירה האחרון באזור, פחות האג"ח — ${P('residents').targetText || ''}, וארנונה שמכסה את האג"ח ${P('dscr').targetText || ''}. שלושת הפסים חייבים להתמלא.`;
   if (wk === 'carry') return `שני יעדים יחד: שווי של ${P('netWorth').targetText || ''} — מזומן והמטענים, פחות קו האשראי — וגם ${P('noDefault:margin').targetText || '24 חודשים'} ברצף בלי שמטען נמכר בכוח ובלי קונה שלא שילם. שני הפסים חייבים להתמלא.`;
   if (wk === 'public') return `ארבעה יעדים יחד: תוצר לתושב ${P('gdpPerRes').targetText || ''} מההתחלה, חוב ${P('debtGdp').targetText || ''} מהתוצר, דירוג ${P('rating').targetText || ''}, ושביעות רצון ${P('satisfaction').targetText || ''}. ארבעת הפסים חייבים להתמלא — אף מספר לא מחליף אחר.`;
-  if (wk === 'apex') return `ארבעה יעדים יחד: האחזקה שלך שווה ${P('stakeValue').targetText || ''} — המניות במחיר היום, פחות ההלוואה כנגדן — שליטה ${P('control').targetText || ''}, ${P('noDefault:default').targetText || '24 חודשים'} בלי חטיבה שקורסת ובלי קריאת ביטחונות, ומזומן במטה ל־${P('liquidity').targetText || '12 חודשים'} של החזר חוב. ארבעת הפסים חייבים להתמלא.`;
+  if (wk === 'apex') { const fair = parts.some((x) => x.key === 'stakeFair'); return `ארבעה יעדים יחד: האחזקה שלך שווה ${P(fair ? 'stakeFair' : 'stakeValue').targetText || ''} — המניות ${fair ? 'במחיר של שוק רגיל' : 'במחיר היום'}, פחות ההלוואה כנגדן — שליטה ${P('control').targetText || ''}, ${P('noDefault:default').targetText || '24 חודשים'} בלי חטיבה שקורסת ובלי קריאת ביטחונות, ומזומן במטה ל־${P('liquidity').targetText || '12 חודשים'} של החזר חוב. ארבעת הפסים חייבים להתמלא.`; }
   return '';
 }
 /** the near-goal rungs of one of their parts (null = the shared ladder handles it: ₪ quarters) */
@@ -142,7 +143,7 @@ function rungs2125(p, wk, m) {
   if (wk === 'public') { const T = { gdpPerRes: [`תוצר לתושב פי ${x2t(t)} מההתחלה`, '📈', 'xge'], debtGdp: [`חוב של ${pctT(t)} מהתוצר לכל היותר`, '⚖️', '%'], rating: [`דירוג ${ratingT(t)} ומעלה`, '🏅', 'rating'], satisfaction: [`שביעות רצון ${nf(t)} לפחות`, '🙂', 'n'] }[p.key];
     if (T) return [{ id: p.key, icon: T[1], title: T[0], value: v, target: t, unit: T[2], met: isLe(p) ? v <= t : v >= t }]; }
   if (wk === 'apex') {
-    if (p.key === 'stakeValue') return QUARTER.map(([f]) => ({ id: `stakeValue${Math.round(f * 100)}`, icon: '🗼', title: `האחזקה שלך שווה ${fmtM(t * f)}`, value: v, target: Math.round(t * f), unit: '₪', met: v >= t * f }));
+    if (p.key === 'stakeValue' || p.key === 'stakeFair') return QUARTER.map(([f]) => ({ id: `${p.key}${Math.round(f * 100)}`, icon: '🗼', title: `האחזקה שלך שווה ${fmtM(t * f)}`, value: v, target: Math.round(t * f), unit: '₪', met: v >= t * f }));
     if (p.key === 'control') return [{ id: 'control', icon: '🗳️', title: `שליטה של ${pct1(t)} לפחות`, value: v, target: t, unit: 'pge', met: v >= t }];
     if (p.key === 'noDefault:default') return [{ id: p.key, icon: '🛡️', title: `${nf(t)} חודשים בלי חטיבה שקורסת ובלי קריאת ביטחונות`, value: Math.min(v, t), target: t, unit: 'mo', met: v >= t }];
     if (p.key === 'liquidity') return [{ id: 'liquidity', icon: '🛟', title: `מזומן במטה ל־${nf(t)} חודשים של החזר חוב`, value: Math.min(v, Math.max(t, 0)), target: t, unit: 'mo', met: v >= t }];
@@ -445,5 +446,5 @@ function hub2125(WI) {
   if (k === 'capture') return { icon: '🏙️', value: `${resT(X.residents)} · ${X.plotsHeld} מגרשים אצלך · כיסוי החוב ${dscrT(X.dscr)} · שביעות רצון ${nf(X.satisfaction)}`, acts: [{ act: 'world', label: 'לבנות, למכור מגרשים ואג"ח', on: true }] };
   if (k === 'carry') return { icon: '🚢', value: `שווי ${fmtM(X.netWorth)} · קו האשראי ${fmtM(X.drawn)} מתוך ${fmtM(X.line)} · ${Math.min(X.clean, X.cleanTarget || 24)} מתוך ${X.cleanTarget || 24} חודשים בלי אירוע`, acts: [{ act: 'world', label: 'מטענים, עקומות, דולר ומחסנים', on: true }] };
   if (k === 'public') return { icon: '🏝️', value: `חוב ${pctT(X.debtGdp)} מהתוצר · דירוג ${X.rating} · תוצר לתושב פי ${x2t(X.perRes)} · שביעות רצון ${nf(X.satisfaction)}`, acts: [{ act: 'world', label: 'מנופים, תוכניות וכלל פיסקלי', on: true }] };
-  return { icon: '🗼', value: `שליטה ${pct1(X.control)} · מניה ₪${x2t(X.price)} · האחזקה ${fmtM(X.stakeValue)} · דירוג ${X.rating}`, acts: [{ act: 'world', label: 'חטיבות, מימון ושליטה', on: true }] };
+  return { icon: '🗼', value: `שליטה ${pct1(X.control)} · מניה ₪${x2t(X.price)} · האחזקה ${fmtM(X.stakeFair != null ? X.stakeFair : X.stakeValue)}${X.stakeFair != null ? ' (שוק רגיל)' : ''} · דירוג ${X.rating}`, acts: [{ act: 'world', label: 'חטיבות, מימון ושליטה', on: true }] };
 }

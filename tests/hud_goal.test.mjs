@@ -421,6 +421,22 @@ ok(debts > 0, `new-debt chips seen in play (${debts})`);
         const hits = checkNeutral('w24 UI', txt.replace(/<[^>]+>/g, ' ')); ok(!hits.length && !/(הנכונה|הנכון|הכי טובה|עדיף)/.test(txt), `w24/${ch}/m${months}: the rendered words pass N-neutral and name no "right" policy`, hits); }
     }
   }
+  /* 14b. w25 forward contract (work/w25cont registers w25 with the goal part `modValue stakeFair` — the stake at a NORMAL market's price — and the
+     panel gauge `stake` = stakeFair plus `market`): the same model, re-keyed as that contract delivers it, reads in its words */
+    {
+    const st = play('w25', 'founderChair', 9, []); const m0 = E.metrics(st); const wi0 = m0.worldIndicators; const fair = Math.round(wi0.apex.stakeValue * 0.9);
+    const rekey = (p) => (p.key === 'stakeValue' ? { ...p, key: 'stakeFair', value: fair, label: 'שווי האחזקה שלך (בשוק רגיל)' } : p);
+    const panel = { ...wi0.panel, gauges: (wi0.panel.gauges || []).map((g) => (g.id === 'stake' ? { ...g, value: fair, market: wi0.apex.stakeValue } : g)) };
+    const m = { ...m0, goalParts: m0.goalParts.map(rekey), worldIndicators: { ...wi0, apex: { ...wi0.apex, stakeFair: fair }, panel } };
+    const M = goalPanelModel(m, { thresholds: E.starThresholds(E.getWorld('w25'), st.charId, m.rules) });
+    ok(M.parts[0].key === 'stakeFair' && M.parts[0].valueText === E.fmtM(fair) && M.parts[0].targetText === E.fmtM(1e10) && M.parts[0].label.includes('שוק רגיל'), `w25+: the stakeFair part in ₪ (${M.parts[0].label}: ${M.parts[0].valueText} / ${M.parts[0].targetText})`, M.parts[0]);
+    ok(M.rule.includes('במחיר של שוק רגיל') && M.gaps.some((g) => g.includes('במחיר של שוק רגיל')) && M.gaps.every((g) => g && !/NaN|undefined/.test(g)), 'w25+: the rule and the gap name the normal market', [M.rule, M.gaps]);
+    const L = milestoneLadder(m); ok(L.some((x) => x.title === `האחזקה שלך שווה ${E.fmtM(2.5e9)}`) && !L.some((x) => /שווי נקי/.test(x.title)), 'w25+: the stake rungs', L.map((x) => x.title));
+    ok(m.goalParts.map((p) => partTag(p, m)).join() === 'אחזקה,שליטה,רצף,מטה', 'w25+: HUD tags', m.goalParts.map((p) => partTag(p, m)));
+    const row = moneyHubModel(m).rows.find((r) => r.id === 'world'); ok(row && row.value.includes(`האחזקה ${E.fmtM(fair)} (שוק רגיל)`), `w25+: 💼 row "${row && row.value}"`);
+    const wi = m.worldIndicators; const D = { panel, ...wi, month: st.month }; const html = WV4.panelHtml(H, panel, D, btn) + WV4.box(H, wi) + WV4.chip(H, wi).al;
+    ok(html.includes('במחיר של היום') && html.includes('בשוק רגיל') && !/NaN|undefined/.test(html), 'w25+: the panel gauge shows the market stake beside the goal\'s, the box and the chip name it', html.slice(0, 300));
+  }
 }
 console.log(`hud_goal: ${n - fails}/${n} passed (${checks} mid-game checks, ${wins} won games, ${agree} star predictions = engine, ${debts} debt chips)`);
 process.exit(fails ? 1 : 0);
