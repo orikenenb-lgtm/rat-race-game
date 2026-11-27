@@ -2,7 +2,7 @@
 // toasts, achievement toast, coach marks, flying coins. Generic helpers (toast/modal/confirmBox/achievementToast)
 // are also used by the lobby.
 import { fmt, fmtM, sgn, fmtP, genderize, starThresholds, money as moneyOf } from './engine.js';
-import { goalPanelModel, monthsText, partTag, meterLabel, isStreak, covX, partText1420 } from './hudgoal.js';
+import { goalPanelModel, monthsText, partTag, meterLabel, isStreak, covX, partText1420, partText2125 } from './hudgoal.js';
 import { displayLesson } from './data/lessons-meta.js';   // wave 3a: misleading lesson titles → display overrides   // 3D upgrade wave 2 (A2 G-04): the "יעד העולם" panel model (pure, engine outputs only)
 import { sfx } from './audio.js';
 import { mapLabel, mapNo, groupOf } from './worlds-groups.js';   // 2026-11-25: a level is a מפה inside one of 6 עולמות ("מפה 2 · הכסף הגדול")
@@ -13,7 +13,8 @@ import { levelText as stageText, levelHint as stageHint, ageBand, DIV_HE } from 
 import { miniHtml as cdlMini, mountChart as cdlMount, fullHtml as cdlFull } from './render/candles-lite.js';
 import * as WV from './render/worldview1115.js';
 import * as WV2 from './render/worldview1216.js';
-import * as WV3 from './render/worldview1420.js';   // w14 / w17 / w18 / w19 / w20: cards, news, panels, the chip / sheet text, the two-tap words (HTML only; the engine's numbers)   // w12 / w16: cards, panels, the chip / sheet text, the two-tap words (HTML only; the engine's numbers)   // w11 / w15: cards, panels and the chip text (HTML only; the engine's numbers)
+import * as WV3 from './render/worldview1420.js';
+import * as WV4 from './render/worldview2125.js';   // w21 / w22 / w23 / w24 / w25: cards, news, panels, the chip / sheet text, the two-tap words (HTML only; the engine's numbers)   // w14 / w17 / w18 / w19 / w20: cards, news, panels, the chip / sheet text, the two-tap words (HTML only; the engine's numbers)   // w12 / w16: cards, panels, the chip / sheet text, the two-tap words (HTML only; the engine's numbers)   // w11 / w15: cards, panels and the chip text (HTML only; the engine's numbers)
 import * as MV from './render/marketview.js';   // w10: the market screen (HTML only; the engine's numbers)
 import { marketSeries } from './candlelog.js';  // w10: the engine's candles in the one chart component's series shape   // CATALOG-25 §3.9: light candle view (SVG, no dependency)
 
@@ -452,6 +453,10 @@ export function renderHUD(m, ctx, { animate = true } = {}) {
     const X = wi.harvest; key = 'farmInc'; v = X.income; goodUp = 1; const C = WV2.hvChip(WVH2, X, wi.panel);
     text = `<button type="button" class="hind-btn" id="worldPanelBtn" aria-haspopup="dialog" aria-label="${esc(C.al)}">${C.html}</button>`; extra = C.extra;
   }
+  else if (WV4.worldKey(wi)) {   // w21 💼 DPI · w22 🏙️ residents · w23 🚢 net worth + the clean streak · w24 🏝️ debt ÷ GDP · w25 🗼 control — a button to the world panel
+    const C = WV4.chip(WVH2, wi); key = C.key; v = C.v; goodUp = C.goodUp;
+    text = `<button type="button" class="hind-btn" id="worldPanelBtn" aria-haspopup="dialog" aria-label="${esc(C.al)}">${C.html}</button>`; extra = C.extra;
+  }
   else if (WV3.worldKey(wi)) {   // w14 🏦 capital ratio · w17 🧪 drugs earning · w18 ☂️ solvency · w19 🔔 the price · w20 📈 money managed — a button to the world panel
     const C = WV3.chip(WVH2, wi); key = C.key; v = C.v; goodUp = C.goodUp;
     text = `<button type="button" class="hind-btn" id="worldPanelBtn" aria-haspopup="dialog" aria-label="${esc(C.al)}">${C.html}</button>`; extra = C.extra;
@@ -482,7 +487,7 @@ export function renderHUD(m, ctx, { animate = true } = {}) {
     // wave 2 (A2 G-04): the meter is an inner role=meter (a meter's children are presentational) + a full-card toggle that opens "יעד העולם"
     for (const a of ['role', 'aria-label', 'aria-valuemin', 'aria-valuemax', 'aria-valuenow', 'aria-valuetext']) g.removeAttribute(a);
     g.innerHTML = `<div class="gm" role="meter" aria-valuemin="0" aria-valuemax="100"><div class="gl"><span>${label}</span><b class="num"></b></div>` +
-      parts.map((p) => `<div class="gbar" title="${esc(p.label)}"><s></s><i></i>${parts.length > 1 ? `<em>${partTag(p)}</em>` : ''}</div>`).join('') +
+      parts.map((p) => `<div class="gbar" title="${esc(p.label)}"><s></s><i></i>${parts.length > 1 ? `<em>${partTag(p, m)}</em>` : ''}</div>`).join('') +
       '<div class="gsub"></div></div>' +
       `<button type="button" class="gx" id="hGoalBtn" aria-controls="goalPanel" aria-expanded="${gpOpen}"><span class="gchev" aria-hidden="true"></span></button>`;
     g.querySelector('.gx').onclick = (e) => { sfx('click'); goalPanel(!gpOpen, { focus: e.detail === 0 }); };
@@ -498,7 +503,7 @@ export function renderHUD(m, ctx, { animate = true } = {}) {
     b.querySelector('s').style.width = pend + '%';
   });
   const gh = m.goalHold && m.goalType !== 'benchmark' && m.goalHold.streak > 0 && m.goalHold.streak < m.goalHold.need ? ` · ⏳ מחזיק ${m.goalHold.streak}/${m.goalHold.need}` : '';
-  g.querySelector('.gsub').textContent = parts.map((p) => partText1420(p) ? iso(partText1420(p).short) : p.key === 'impact' ? `${iso(N(p.value) + '/' + N(p.target))}${wi.impactPending ? ` (+${wi.impactPending} בדרך)` : ''}` : isStreak(p) ? `🛡️ ${iso(String(Math.round(p.value)))}/${iso(String(p.target))} ח׳` : p.unit === 'months' && wi.holding ? `🛟 ${iso(p.value >= 99 ? '—' : covX(p.value))}` : p.key === 'passive12' && wi.harvest ? `🌾 ${iso(money(p.value))} / ${iso(money(p.target))}` : p.unit === 'months' ? (p.value >= 99 && wi.platform ? '🛟 רווחית' : `🛟 ${iso(p.value >= 99 ? '—' : mo1(p.value))}/${iso(String(p.target))} ח׳`) : p.cmp === 'le' ? `⚖️ שכר ${iso(pctI(p.value))} (עד ${iso(pctI(p.target))})` : `${iso(money(p.value))} / ${iso(money(p.target))}`).join(' · ') + gh;   // w7: liquidity in months   // wave 2: "₪3.2 מיליון" is mixed text — isolate each amount, not the whole line (it read backwards in an LTR box)
+  g.querySelector('.gsub').textContent = parts.map((p) => partText2125(p, wi) ? iso(partText2125(p, wi).short) : partText1420(p) ? iso(partText1420(p).short) : p.key === 'impact' ? `${iso(N(p.value) + '/' + N(p.target))}${wi.impactPending ? ` (+${wi.impactPending} בדרך)` : ''}` : isStreak(p) ? `🛡️ ${iso(String(Math.round(p.value)))}/${iso(String(p.target))} ח׳` : p.unit === 'months' && wi.holding ? `🛟 ${iso(p.value >= 99 ? '—' : covX(p.value))}` : p.key === 'passive12' && wi.harvest ? `🌾 ${iso(money(p.value))} / ${iso(money(p.target))}` : p.unit === 'months' ? (p.value >= 99 && wi.platform ? '🛟 רווחית' : `🛟 ${iso(p.value >= 99 ? '—' : mo1(p.value))}/${iso(String(p.target))} ח׳`) : p.cmp === 'le' ? `⚖️ שכר ${iso(pctI(p.value))} (עד ${iso(pctI(p.target))})` : `${iso(money(p.value))} / ${iso(money(p.target))}`).join(' · ') + gh;   // w7: liquidity in months   // wave 2: "₪3.2 מיליון" is mixed text — isolate each amount, not the whole line (it read backwards in an LTR box)
   gm.setAttribute('aria-label', label);
   // T7 CR-01: a role=meter needs its value
   gm.setAttribute('aria-valuenow', String(pc));
@@ -571,7 +576,7 @@ function placeGoalPanel() {
   el.style.maxHeight = `calc(100dvh - ${top}px - 12px - var(--safe-b, 0px))`;
 }
 function goalPanelHtml(M) {
-  const parts = M.parts.map((p) => `<div class="gp-part"><div class="gp-pl"><span>${esc(p.label)}</span><b>${p.cmp === 'le' ? `${escI(p.valueText)} · היעד: ${escI(p.targetText)}` : `${escI(p.valueText)} מתוך ${escI(p.targetText)}`}</b></div><div class="gbar" aria-hidden="true"><i style="width:${Math.max(2, Math.round(p.progress * 100))}%"></i></div></div>`).join('');
+  const parts = M.parts.map((p) => `<div class="gp-part"><div class="gp-pl"><span>${esc(p.label)}</span><b>${p.cmp === 'le' || p.w2125 ? `${escI(p.valueText)} · היעד: ${escI(p.targetText)}` : `${escI(p.valueText)} מתוך ${escI(p.targetText)}`}</b></div><div class="gbar" aria-hidden="true"><i style="width:${Math.max(2, Math.round(p.progress * 100))}%"></i></div></div>`).join('');
   const gaps = M.gaps.length ? M.gaps.map((t) => `<p class="gp-gap"><span aria-hidden="true">🎯</span> ${escI(t)}</p>`).join('') : `<p class="gp-gap met">${gpTick(true)} ${escI(M.summary)}</p>`;
   const hold = M.hold ? `<p class="gp-row"><span><span aria-hidden="true">⏳</span> ${esc(M.hold.text)}</span><b class="num">${esc(M.hold.status)}</b>${gpTick(M.hold.ok ? true : null)}</p>` : '';
   const starLi = (s) => `<li><span class="gp-s" aria-label="${s.n === 1 ? 'כוכב אחד' : s.n === 2 ? 'שני כוכבים' : 'שלושה כוכבים'}">${'★'.repeat(s.n)}</span><span class="gp-t">${escI(s.text)}${s.now ? ` <small>${escI(s.now)}</small>` : ''}</span>${gpTick(s.ok)}` +
@@ -887,6 +892,7 @@ export function renderSheet(m, ctx) {
   }
   else if (wi.holding && wi.panel) world = WV2.hdBox(WVH2, wi.holding, wi.panel.title);   // w12: the group box; the group panel opens from here
   else if (wi.harvest && wi.panel) world = WV2.hvBox(WVH2, wi.harvest, wi.panel.title);   // w16: the farm box; the farm panel opens from here
+  else if (WV4.worldKey(wi)) world = WV4.box(WVH2, wi);   // w21 / w22 / w23 / w24 / w25: the fund / city / trading house / treasury / tower box; its panel opens from here
   else if (WV3.worldKey(wi)) world = WV3.box(WVH2, wi);   // w14 / w17 / w18 / w19 / w20: the bank / lab / insurer / company / fund box; its panel opens from here
   else if (wi.platform && wi.panel) {   // w15: the app box; the app panel opens from here
     const X = wi.platform;
@@ -935,7 +941,7 @@ export function renderSheet(m, ctx) {
   const angelDone = done.length ? `<p class="note">${done.length} השקעות נסגרו: ${done.map((x) => `${esc(x.name)} ${x.mult ? '×' + x.mult : '✗'}`).join(' · ')}</p>` : '';
   el.innerHTML = `<div class="sh-head"><div><h2>הדוח הכספי</h2><p class="sub">${esc(st.charName)} · ${esc(w.name)} · חודש ${m.month}${m.mode !== 'free' ? '/' + m.maxMonths : ''}</p></div><button class="ibtn sh-close" data-act="close" aria-label="סגירת הדוח">${ICON.close}</button></div>
   <div class="freedom"><div class="fl"><span>${esc(goalTitle)}</span><span class="num">${shownPct(m)}%</span></div>
-   ${m.goalParts.map((p) => `<div class="track" title="${esc(p.label)}"><i style="width:${Math.max(1, p.progress * 100)}%"></i></div><p class="gpl"><span>${esc(p.label)}</span>${num(partText1420(p) ? partText1420(p).long : p.key === 'impact' ? `${N(p.value)} / ${N(p.target)}` : isStreak(p) ? `${Math.round(p.value)} / ${p.target} חודשים ברצף` : p.unit === 'months' && wi.holding ? `${monthsText(p.value, 'cov')} (כיסוי ${covX(p.value)}) / ${p.target} חודשים` : p.unit === 'months' ? `${monthsText(p.value, !!wi.platform)} / ${p.target} חודשים` : p.cmp === 'le' ? `${pctI(p.value)} · היעד: עד ${pctI(p.target)}` : `${fmtM(p.value)} / ${fmtM(p.target)}`)}</p>`).join('')}
+   ${m.goalParts.map((p) => `<div class="track" title="${esc(p.label)}"><i style="width:${Math.max(1, p.progress * 100)}%"></i></div><p class="gpl"><span>${esc(p.label)}</span>${num(partText2125(p, wi) ? partText2125(p, wi).long : partText1420(p) ? partText1420(p).long : p.key === 'impact' ? `${N(p.value)} / ${N(p.target)}` : isStreak(p) ? `${Math.round(p.value)} / ${p.target} חודשים ברצף` : p.unit === 'months' && wi.holding ? `${monthsText(p.value, 'cov')} (כיסוי ${covX(p.value)}) / ${p.target} חודשים` : p.unit === 'months' ? `${monthsText(p.value, !!wi.platform)} / ${p.target} חודשים` : p.cmp === 'le' ? `${pctI(p.value)} · היעד: עד ${pctI(p.target)}` : `${fmtM(p.value)} / ${fmtM(p.target)}`)}</p>`).join('')}
    ${holdLine(m)}<p>${goalHelp}</p></div>
   ${world}
   ${m.econ ? `<div class="wbox econbox"><div class="wl"><span>📊 מד הכלכלה</span></div>${econBlockHtml(m.econ)}</div>` : ''}
@@ -1553,6 +1559,7 @@ function renderEvent(first) {
     : hasEffects ? effectChoices(ev)
     : ev.type === 'mech' && ev.data && ev.data.levels && ev.data.rounds ? auctionActions(ev)   // w13 the transfer market
     : ev.type === 'mech' && ev.data && ((ev.data.rateG != null && Array.isArray(ev.data.beta)) || (ev.data.kind === 'export' && ev.data.range) || (ev.data.kind === 'water' && ev.data.quota != null)) ? WV2.riskActions(WVH2, ev)   // w12 Z / w16 H: cash · month · risk in words
+    : WV4.cardKind(ev) ? WV4.cardActions(WVH2, ev)   // w21 / w22 / w23 / w24 / w25: money now (or from the fund / HQ / the state) · months · the risk in words
     : WV3.cardKind(ev) ? WV3.cardActions(WVH2, ev)   // w14 / w17 / w18 / w19 / w20: money now · months · the risk in words
     : (offers.length ? offerRow(offers) : '') + optButtons(ev, (o) => !/^offer:/.test(o.id) && !inDd(o), '', ev.type === 'doodad' || ev.type === 'tax');
   const bizM = ev.type === 'business' && ev.data.mode === 'manage';
@@ -1862,6 +1869,7 @@ const BODY = {
     if ((d.kind === 'term' || d.kind === 'buyout') && d.regime && d.mult != null) return WV.investorsHtml(WVH, ev);   // w15 'H'
     if (d.fairLo != null && d.rateG != null && Array.isArray(d.beta)) return WV2.divisionHtml(WVH2, ev);   // w12 'Z' (dd re-describes the same card)
     if ((d.kind === 'export' && d.range) || (d.kind === 'water' && d.quota != null)) return WV2.produceHtml(WVH2, ev);   // w16 'H'
+    if (WV4.cardKind(ev)) return WV4.cardHtml(WVH2, ev);   // w21 'W' (the 100-day plan re-describes the same card) / w22 / w23 / w24 / w25 'W'
     if (WV3.cardKind(ev)) return WV3.cardHtml(WVH2, ev);   // w14 'J' / w17 'V' / w18 'Z' / w19 'W' / w20 'W' (a check / due diligence re-describes the same card)
     if (d.levels && d.rounds && d.value != null) return auctionHtml(ev);            // w13 'H' (auction.js: every round re-describes the same card)
     if (d.vol != null && d.delta && typeof d.delta === 'object') return contractHtml(d);
@@ -1976,6 +1984,7 @@ const BODY = {
     if (d.pf && d.pf.mk) return WV.pfNewsHtml(WVH, d.pf);   // w15
     if (d.hd && d.hd.mk) return WV2.hdNewsHtml(WVH2, d.hd);   // w12
     if (d.hv && d.hv.mk) return WV2.hvNewsHtml(WVH2, d.hv);   // w16
+    if ((d.lbo && d.lbo.mk) || (d.capture && d.capture.mk) || (d.carry && d.carry.mk) || (d.public && d.public.mk) || (d.apex && d.apex.mk)) return WV4.newsHtml(WVH2, d);   // w21 / w22 / w23 / w24 / w25
     if ((d.credit && d.credit.mk) || (d.trials && d.trials.mk) || (d.insure && d.insure.mk) || (d.bell && d.bell.mk) || (d.funds && d.funds.mk)) return WV3.newsHtml(WVH2, d);   // w14 / w17 / w18 / w19 / w20
     if (d.kind === 'sell') {
       if (!d.offers.length) return '<p class="empty">אין לך נכסים מהסוג הזה.</p>';
@@ -3339,7 +3348,7 @@ function leagueActsHtml(acts) {
 }
 /** w11 / w15 panel buttons: the action's index in panel.actions (data-wact), 💡 the mentor's pick, a sub-line (price / CAC / dilution) */
 function wvBtn(a, i, label, sub) {
-  return `<button type="button" class="chip wp-act${a.suggested ? ' sug' : ''}${WP_CONFIRM.has(a.id) || WV2.needsArm(a) || WV3.needsArm(a) ? ' risky' : ''}" data-wact="${i}" data-aid="${esc(a.id)}" ${a.enabled ? '' : 'disabled'} aria-label="${esc(`${a.suggested ? '💡 ' : ''}${label}${sub ? ` ${sub}` : ''}${!a.enabled && a.reason ? ` · ${a.reason}` : ''}${label !== a.label ? ` — ${a.label}` : ''}`)}"${a.reason ? ` title="${esc(a.reason)}"` : ''}>${a.suggested ? '💡 ' : ''}${escI(label)}${sub ? ` <small>${escI(sub)}</small>` : ''}${!a.enabled && a.reason ? `<small> · ${esc(a.reason)}</small>` : ''}</button>`;
+  return `<button type="button" class="chip wp-act${a.suggested ? ' sug' : ''}${WP_CONFIRM.has(a.id) || WV2.needsArm(a) || WV3.needsArm(a) || a.arm2125 ? ' risky' : ''}" data-wact="${i}" data-aid="${esc(a.id)}" ${a.enabled ? '' : 'disabled'} aria-label="${esc(`${a.suggested ? '💡 ' : ''}${label}${sub ? ` ${sub}` : ''}${!a.enabled && a.reason ? ` · ${a.reason}` : ''}${label !== a.label ? ` — ${a.label}` : ''}`)}"${a.reason ? ` title="${esc(a.reason)}"` : ''}>${a.suggested ? '💡 ' : ''}${escI(label)}${sub ? ` <small>${escI(sub)}</small>` : ''}${!a.enabled && a.reason ? `<small> · ${esc(a.reason)}</small>` : ''}</button>`;
 }
 function leaguePanelHtml(P, LG) {
   const acts = P.actions || [];
@@ -3347,6 +3356,7 @@ function leaguePanelHtml(P, LG) {
 }
 export function worldPanelHtml(P, { season = null, target = 0, plant = null, chain = null, proj = null, energy = null, league = null, multinational = null, platform = null, holding = null, harvest = null, month = 0, ...rest } = {}) {
   if (!P) return '';
+  { const h4 = WV4.panelHtml(WVH2, P, { ...rest, month }, wvBtn); if (h4 != null) return h4; }   // w21 lbo / w22 capture / w23 carry / w24 public / w25 apex
   { const h3 = WV3.panelHtml(WVH2, P, { ...rest, month }, wvBtn); if (h3 != null) return h3; }   // w14 credit / w17 trials / w18 insure / w19 bell / w20 funds
   if (P.id === 'league') return leaguePanelHtml(P, league);   // w13
   if (P.id === 'multinational') return WV.mnPanelHtml(WVH, P, multinational, wvBtn);   // w11
@@ -3364,7 +3374,7 @@ export function worldPanel(get, onAct) {
   let D = get(); if (!D || !D.panel) return Promise.resolve();
   let busyAct = false;
   const draw = (c) => { const b = c.querySelector('.wp-body'); if (b) { const st = c.scrollTop; b.innerHTML = worldPanelHtml(D.panel, D); c.scrollTop = st; } };
-  return modal({ tag: D.panel.title || 'לוח המפה', color: ({ plant: '#9a3412', chain: '#9b1c24', proj: '#854d0e', energy: '#155e75', market: '#a16207', league: '#7f1d1d', multinational: '#92400e', platform: '#4c1d95', holding: '#14532d', harvest: '#075985', ...WV3.PANEL_COLOR })[D.panel.id] || '#0e7490', title: D.panel.title || 'לוח המפה', cls: 'wpanel', wide: true,
+  return modal({ tag: D.panel.title || 'לוח המפה', color: ({ plant: '#9a3412', chain: '#9b1c24', proj: '#854d0e', energy: '#155e75', market: '#a16207', league: '#7f1d1d', multinational: '#92400e', platform: '#4c1d95', holding: '#14532d', harvest: '#075985', ...WV3.PANEL_COLOR, ...WV4.PANEL_COLOR })[D.panel.id] || '#0e7490', title: D.panel.title || 'לוח המפה', cls: 'wpanel', wide: true,
     html: `<div class="wp-body">${worldPanelHtml(D.panel, D)}</div><p class="wp-msg" aria-live="polite"></p>`,
     actions: [{ label: 'סגירה', cls: 'primary' }], dismissable: true,
     // a long sheet opens at its top (the modal focuses "סגירה" at the bottom, which scrolled phones to the end): focus the title instead
@@ -3373,10 +3383,10 @@ export function worldPanel(get, onAct) {
       const b = e.target.closest('button[data-wact]'); if (!b || b.disabled || busyAct) return;
       const a = (D.panel.actions || [])[+b.dataset.wact]; if (!a) return;
       const c0 = $('#gmCard');
-      if ((WP_CONFIRM.has(a.id) || WV2.needsArm(a) || WV3.needsArm(a)) && b.dataset.arm !== '1') {   // the first tap only arms the button (a sale cannot be undone; w12 a restructuring; w16 a hedge's deposit)
+      if ((WP_CONFIRM.has(a.id) || WV2.needsArm(a) || WV3.needsArm(a) || WV4.needsArm(a, D)) && b.dataset.arm !== '1') {   // the first tap only arms the button (a sale cannot be undone; w12 a restructuring; w16 a hedge's deposit)
         c0?.querySelectorAll('button[data-arm="1"]').forEach((x) => { x.dataset.arm = ''; x.classList.remove('arm'); });
         b.dataset.arm = '1'; b.classList.add('arm'); sfx('click');
-        const at = WV3.armText(a, D, WVH2) || WV.armText({ ...a, amountText: a.amount != null ? mS(a.amount) : '' }, D.platform) || WV2.armText(a, D, WVH2);   // w14 / w17 / w18 / w19 / w20 first: their sales, floats, stops and the gate   // w15: the dilution before the confirming tap · w12 / w16: the sale, the ★ cap, the hedge's deposit
+        const at = WV4.armText(a, D, WVH2) || WV3.armText(a, D, WVH2) || WV.armText({ ...a, amountText: a.amount != null ? mS(a.amount) : '' }, D.platform) || WV2.armText(a, D, WVH2);   // w14 / w17 / w18 / w19 / w20 first: their sales, floats, stops and the gate   // w15: the dilution before the confirming tap · w12 / w16: the sale, the ★ cap, the hedge's deposit
         const m0 = c0?.querySelector('.wp-msg'); if (m0) { m0.textContent = at || `אי אפשר לבטל את זה. לחיצה נוספת על הכפתור מאשרת: ${a.label}`; m0.className = 'wp-msg neg'; }
         // the same words right under the armed button's group (the live line sits at the panel's end, out of view on a long panel)
         c0?.querySelectorAll('.wp-armnote').forEach((x) => x.remove()); const host = b.closest('.wp-seg, .wp-acts'); if (host && m0) { const n = document.createElement('p'); n.className = 'wp-armnote neg'; n.setAttribute('aria-hidden', 'true'); n.textContent = m0.textContent; host.after(n); }

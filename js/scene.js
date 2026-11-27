@@ -9,7 +9,8 @@ import { hasStandin, buildStandin, paintWindows, paintPlant, stepBelt, paintBran
 import { paintEnergy, stepEnergy, paintHold, stepTicker } from './render/standins910.js';
 import { paintSub, paintApp, cloudCount } from './render/standins1115.js';
 import { paintDiv, paintFarm } from './render/standins1216.js';
-import { paintBank, paintLab, paintIns, paintList, paintFund } from './render/standins1420.js';   // w14 / w17 / w18 / w19 / w20: the bank, the lab's flasks, the insurer's lines, the listed company, the fund's book   // w12: a division's guarantee anchor / fence, health, deficit, storm · w16: the farm's fields, hedges, irrigation, silo   // w11: a subsidiary's country band, manager token + trust ring, supply marks · w15: the app's runway fuse + user cloud
+import { paintBank, paintLab, paintIns, paintList, paintFund } from './render/standins1420.js';
+import { paintPe, paintCity, paintPort, paintApex } from './render/standins2125.js';   // w21 / w22 / w23 / w25: the boardroom table, the master plan, the tanker port, the crowned tower   // w14 / w17 / w18 / w19 / w20: the bank, the lab's flasks, the insurer's lines, the listed company, the fund's book   // w12: a division's guarantee anchor / fence, health, deficit, storm · w16: the farm's fields, hedges, irrigation, silo   // w11: a subsidiary's country band, manager token + trust ring, supply marks · w15: the app's runway fuse + user cloud
 import { paintClub, paintBillboard } from './render/standins13.js';   // w13: the stadium (stands ∝ seats, crowd ∝ fill, crane while building), billboards   // w9 / w10: energy sites (pulses ∝ output), holdings blocks (ticker band)   // w5–w8: procedural models (occupancy windows, production lines, storefronts, building sites)
 import { resolveTier, TIER_CONFIG, tierDpr, makeGovernor, qualityPref, setEnv } from './render/quality.js';
 import { bus } from './bus.js';
@@ -664,6 +665,12 @@ function drawIcon(g, icon, x, y, c) {
     case 'bell': // w19 tile W: the exchange's bell (a flared cup, the clapper, the yoke)
       P(); g.moveTo(x - 42, y + 30); g.quadraticCurveTo(x - 30, y + 18, x - 28, y - 10); g.quadraticCurveTo(x - 26, y - 42, x, y - 42); g.quadraticCurveTo(x + 26, y - 42, x + 28, y - 10); g.quadraticCurveTo(x + 30, y + 18, x + 42, y + 30); g.closePath(); g.fill();
       P(); g.arc(x, y + 38, 9, 0, 7); g.fill(); g.fillRect(x - 6, y - 54, 12, 14); break;
+    case 'briefcase': // w21 tile W: a briefcase (the body, the handle, the clasp band)
+      P(); g.roundRect(x - 48, y - 18, 96, 60, 8); g.fill(); g.lineWidth = 9; P(); g.roundRect(x - 18, y - 40, 36, 26, 6); g.stroke();
+      g.save(); g.globalCompositeOperation = 'destination-out'; g.fillRect(x - 48, y + 4, 96, 5); g.fillRect(x - 7, y - 2, 14, 16); g.restore(); break;
+    case 'columns': // w24 tile W: a pediment on three columns over a step
+      P(); g.moveTo(x - 50, y - 22); g.lineTo(x, y - 50); g.lineTo(x + 50, y - 22); g.closePath(); g.fill();
+      for (const dx of [-34, 0, 34]) g.fillRect(x + dx - 8, y - 16, 16, 46); g.fillRect(x - 52, y + 32, 104, 10); break;
     case 'x': P(); g.moveTo(x - 34, y - 34); g.lineTo(x + 34, y + 34); g.moveTo(x + 34, y - 34); g.lineTo(x - 34, y + 34); g.stroke(); break;
     default: P(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 18 : 42; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.closePath(); g.fill();
   }
@@ -693,10 +700,10 @@ function tileTexture(tile, frame) {
   return canvasTex(cv);
 }
 
-const CAPTION = { w1: 'התיק שלך', w2: 'העיר שלך', w3: 'הנמל שלך', w4: 'העמק שלך', w5: 'המפרץ שלך', w6: 'המפעל שלך', w7: 'הרשת שלך', w8: 'הפרויקטים שלך', w9: 'התחנות שלך', w10: 'המשרד שלך', w13: 'המועדון שלך', w11: 'הקבוצה שלך', w15: 'האפליקציה שלך', w12: 'האימפריה שלך', w16: 'המשק שלך', w14: 'הבנק שלך', w17: 'המעבדה שלך', w18: 'חברת הביטוח שלך', w19: 'החברה שלך', w20: 'הקרן שלך' };
+const CAPTION = { w1: 'התיק שלך', w2: 'העיר שלך', w3: 'הנמל שלך', w4: 'העמק שלך', w5: 'המפרץ שלך', w6: 'המפעל שלך', w7: 'הרשת שלך', w8: 'הפרויקטים שלך', w9: 'התחנות שלך', w10: 'המשרד שלך', w13: 'המועדון שלך', w11: 'הקבוצה שלך', w15: 'האפליקציה שלך', w12: 'האימפריה שלך', w16: 'המשק שלך', w14: 'הבנק שלך', w17: 'המעבדה שלך', w18: 'חברת הביטוח שלך', w19: 'החברה שלך', w20: 'הקרן שלך', w21: 'קרן הרכישות שלך', w22: 'העיר החדשה שלך', w23: 'בית המסחר שלך', w24: 'האוצר של האי', w25: 'המגדל שלך' };
 /** wave 1 (B1 G8): the empty-city text and the per-world look of an empty lot (render-side, no rules) */
 export const EMPTY_CAPTION = 'כאן יקומו הנכסים שלך';
-const LOT = { trees: ['#d9e7b4', '#9bbf6a'], skyline: ['#454c5e', '#ffd166'], sea: ['#ead6a6', '#a8805a'], stars: ['#eef4ff', '#22d3ee'], history: ['#e6d6b0', '#8a6a40'], palms: ['#fde3c8', '#ff7a59'], stacks: ['#dcdcd8', '#f97316'], storefronts: ['#f7e1dc', '#e63946'], cranes: ['#e4e0ef', '#eab308'], solar: ['#f3dc9b', '#06b6d4'], towers: ['#334155', '#d4af37'], floodlights: ['#15803d', '#f8fafc'], globe: ['#115e59', '#f59e0b'], servers: ['#a5b4fc', '#7c3aed'] , tower: ['#e7efe9', '#166534'], silos: ['#dbd58a', '#0284c7'], columns: ['#d6cdbd', '#475569'], labs: ['#d1f2ea', '#0d9488'], lighthouse: ['#c7d2e4', '#4f46e5'], bell: ['#57493a', '#d97706'], screens: ['#162033', '#22d3ee'] };
+const LOT = { trees: ['#d9e7b4', '#9bbf6a'], skyline: ['#454c5e', '#ffd166'], sea: ['#ead6a6', '#a8805a'], stars: ['#eef4ff', '#22d3ee'], history: ['#e6d6b0', '#8a6a40'], palms: ['#fde3c8', '#ff7a59'], stacks: ['#dcdcd8', '#f97316'], storefronts: ['#f7e1dc', '#e63946'], cranes: ['#e4e0ef', '#eab308'], solar: ['#f3dc9b', '#06b6d4'], towers: ['#334155', '#d4af37'], floodlights: ['#15803d', '#f8fafc'], globe: ['#115e59', '#f59e0b'], servers: ['#a5b4fc', '#7c3aed'] , tower: ['#e7efe9', '#166534'], silos: ['#dbd58a', '#0284c7'], columns: ['#d6cdbd', '#475569'], labs: ['#d1f2ea', '#0d9488'], lighthouse: ['#c7d2e4', '#4f46e5'], bell: ['#57493a', '#d97706'], screens: ['#162033', '#22d3ee'], boardroom: ['#9a7350', '#15803d'], masterplan: ['#dbe8c6', '#2563eb'], tankers: ['#7a8794', '#d97706'], capitol: ['#e0f4f8', '#0f766e'], summit: ['#26382f', '#d4af37'] };
 let emptyShown = true, emptyGroup = null;
 function drawCenter(n) {
   if (!centerMat || !theme) return;
@@ -826,7 +833,12 @@ const LIGHTS = {
   labs: { hemi: 1.15, sun: 2.6, exp: 1.04, env: 0.42, sunPos: [-10, 24, 12], fill: ['#5eead4', 3] },      // w17: a clean bright sky over the lab hill
   lighthouse: { hemi: 0.9, sun: 1.8, exp: 1.02, env: 0.38, sunPos: [-14, 18, 8], fill: ['#a5b4fc', 6] },   // w18: storm light on the coast
   bell: { hemi: 0.8, sun: 1.9, exp: 1.03, env: 0.4, sunPos: [6, 22, 12], fill: ['#fbbf24', 7] },          // w19: the exchange floor, warm lamps in the dark
-  screens: { hemi: 0.72, sun: 1.5, exp: 1.03, env: 0.36, sunPos: [-8, 20, 10], fill: ['#22d3ee', 9] },    // w20: night, the screens' cyan glow       // w16: golden hour over the fields, a low warm sun       // w15: violet dusk over the server rows  // w13: a night match — the "sun" is the floodlights, high and white
+  screens: { hemi: 0.72, sun: 1.5, exp: 1.03, env: 0.36, sunPos: [-8, 20, 10], fill: ['#22d3ee', 9] },
+  boardroom: { hemi: 0.95, sun: 2.0, exp: 1.03, env: 0.4, sunPos: [12, 18, 10], fill: ['#fbbf24', 5] },       // w21: warm lamps over walnut
+  masterplan: { hemi: 1.15, sun: 2.6, exp: 1.04, env: 0.42, sunPos: [-14, 22, 10], fill: ['#bfdbfe', 3] },   // w22: a clear morning over the hills
+  tankers: { hemi: 0.85, sun: 2.0, exp: 1.03, env: 0.38, sunPos: [18, 10, 6], fill: ['#fbbf24', 6] },         // w23: a low dusk sun over the harbour
+  capitol: { hemi: 1.15, sun: 2.5, exp: 1.04, env: 0.42, sunPos: [10, 24, 12], fill: ['#5eead4', 3] },       // w24: bright island light over the lagoon
+  summit: { hemi: 0.7, sun: 1.6, exp: 1.03, env: 0.38, sunPos: [-6, 22, 10], fill: ['#fde68a', 8] },          // w25: night, the gold crown's glow    // w20: night, the screens' cyan glow       // w16: golden hour over the fields, a low warm sun       // w15: violet dusk over the server rows  // w13: a night match — the "sun" is the floodlights, high and white
 };
 
 function clearWorld() {
@@ -934,7 +946,7 @@ export function buildWorld(w) {
   buildEmptyLots(T);
   // decor
   const before = worldGroup.children.length;
-  ({ trees: decorTrees, skyline: decorSkyline, sea: decorSea, stars: decorStars, history: decorHistory, palms: decorPalms, stacks: decorStacks, storefronts: decorStorefronts, cranes: decorCranes, solar: decorSolar, towers: decorTowers, floodlights: decorFloodlights, globe: decorGlobe, servers: decorServers, tower: decorTower, silos: decorSilos, columns: decorColumns, labs: decorLabs, lighthouse: decorLighthouse, bell: decorBell, screens: decorScreens }[T.decor] || decorTrees)(T);
+  ({ trees: decorTrees, skyline: decorSkyline, sea: decorSea, stars: decorStars, history: decorHistory, palms: decorPalms, stacks: decorStacks, storefronts: decorStorefronts, cranes: decorCranes, solar: decorSolar, towers: decorTowers, floodlights: decorFloodlights, globe: decorGlobe, servers: decorServers, tower: decorTower, silos: decorSilos, columns: decorColumns, labs: decorLabs, lighthouse: decorLighthouse, bell: decorBell, screens: decorScreens, boardroom: decorBoardroom, masterplan: decorMasterplan, tankers: decorTankers, capitol: decorCapitol, summit: decorSummit }[T.decor] || decorTrees)(T);
   if (K !== 1) spreadDecor(worldGroup.children.slice(before), K);
   for (const o of worldGroup.children.slice(before)) o.userData.decor = true;
   applyCasters();
@@ -1689,6 +1701,115 @@ function decorScreens(T) {
   own(bars); wall.add(bars);
   decor1420 = { kind: 'screens', towers: tw.length, screens: 24 };
 }
+/* ---------- w21 / w22 / w23 / w24 / w25 decor (CATALOG-25 wave A5 / A6; w25 waits for its registration). Nothing moves (no updater), also
+ *  under reduced motion and on the low tier (dn() thins the counts); decor1420 carries what was drawn (perfStats().decor.<kind>). */
+/** w21 בית ההשקעות הפרטי: a boardroom — a walnut island, a brass ring, a long table with its chairs behind the board, a wall of deal plaques
+ *  and a still wall clock (the fund has an end date), bookcases at the sides. */
+function decorBoardroom(T) {
+  island(31, std('#9a7350', { roughness: 0.7 }), '#3f2a17'); flatRing(12.3, 14.3, '#b45309', { roughness: 0.35, metalness: 0.6 });
+  const room = new THREE.Group(); room.name = 'decor:boardroom'; room.position.set(0, -0.72, -17.5); worldGroup.add(room);
+  const wall = own(new THREE.Mesh(new THREE.BoxGeometry(22, 9, 0.6), std('#3f2a17', { roughness: 0.8 }))); wall.position.set(0, 4.5, -2.4); wall.receiveShadow = true; room.add(wall);
+  const table = own(new THREE.Mesh(new THREE.BoxGeometry(13, 0.5, 3.2), std('#7c4a24', { roughness: 0.4 }))); table.position.set(0, 2.2, 1.2); table.castShadow = true; room.add(table);
+  for (const x of [-5.6, 5.6]) { const leg = own(new THREE.Mesh(new THREE.BoxGeometry(0.6, 2, 2.4), std('#4a2c14', { roughness: 0.6 }))); leg.position.set(x, 1, 1.2); room.add(leg); }
+  const d = new THREE.Object3D(); const nCh = dn(12);
+  const chairs = new THREE.InstancedMesh(new THREE.BoxGeometry(1.1, 2.4, 1.1), std('#14532d', { roughness: 0.6 }), nCh);
+  for (let i = 0; i < nCh; i++) { const k = i % 6, side = i < 6 ? -1 : 1; d.position.set(-5 + k * 2, 1.2, 1.2 + side * 2.3); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1); d.updateMatrix(); chairs.setMatrixAt(i, d.matrix); }
+  chairs.castShadow = true; own(chairs); room.add(chairs);
+  const nPl = dn(14); const plaques = new THREE.InstancedMesh(new THREE.BoxGeometry(1.1, 1.4, 0.25), new THREE.MeshStandardMaterial({ color: '#e0f2fe', roughness: 0.1, transparent: true, opacity: 0.75 }), nPl);
+  for (let i = 0; i < nPl; i++) { d.position.set(-9 + (i % 7) * 1.6 + (i >= 7 ? 0.8 : 0), 5.2 + (i >= 7 ? 1.9 : 0), -2.0); d.updateMatrix(); plaques.setMatrixAt(i, d.matrix); } own(plaques); room.add(plaques);
+  const dial = own(new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 0.25, 36), std('#f8fafc', { roughness: 0.4 }))); dial.rotation.x = Math.PI / 2; dial.position.set(7.4, 6.2, -2.0); dial.name = 'decor:clock'; room.add(dial);
+  const rimC = own(new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.12, 8, 36), std('#b45309', { roughness: 0.3, metalness: 0.7 }))); rimC.position.copy(dial.position); room.add(rimC);
+  for (const [len, a] of [[1.0, 0.6], [0.7, -1.9]]) { const h = own(new THREE.Mesh(new THREE.BoxGeometry(0.12, len, 0.08), std('#1f2937'))); h.position.set(7.4 + Math.sin(a) * len / 2, 6.2 + Math.cos(a) * len / 2, -1.8); h.rotation.z = -a; room.add(h); }
+  const shelves = scatter(dn(6), 19, 27, { backOnly: true, seed: 211 }); const sh = new THREE.InstancedMesh(new THREE.BoxGeometry(2.6, 5, 0.9), std('#4a2c14', { roughness: 0.7 }), shelves.length);
+  shelves.forEach((p, i) => { d.position.set(p.x * 1.08, -0.72 + 2.5, p.z); d.rotation.set(0, Math.atan2(-p.x, -p.z), 0); d.scale.set(1, 0.8 + p.k * 0.4, 1); d.updateMatrix(); sh.setMatrixAt(i, d.matrix); });
+  sh.castShadow = true; own(sh); worldGroup.add(sh);
+  decor1420 = { kind: 'boardroom', table: true, chairs: nCh, plaques: nPl, clock: true, shelves: shelves.length };
+}
+/** w22 העיר החדשה: a master plan on bare hills — a sage island, terraced hills behind the board, survey stakes with blue flags, and a planning
+ *  table with a white model city. Still. */
+function decorMasterplan(T) {
+  island(32, std('#c3d9a5', { roughness: 0.95 }), '#4d7c0f'); flatRing(12.3, 14.2, '#2563eb', { roughness: 0.5 });
+  const d = new THREE.Object3D(); const hp = scatter(dn(9), 20, 30, { backOnly: true, seed: 221 });
+  const hills = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.6, 1, 1, 18, 1), std('#a3b18a', { roughness: 1, flatShading: true }), hp.length * 3);
+  hp.forEach((p, i) => { for (let k = 0; k < 3; k++) { const r = (5 + p.k * 3) * (1 - k * 0.27); d.position.set(p.x, -0.72 + 0.6 + k * 1.1, p.z); d.rotation.set(0, p.a, 0); d.scale.set(r, 1.1, r); d.updateMatrix(); hills.setMatrixAt(i * 3 + k, d.matrix);
+    hills.setColorAt(i * 3 + k, new THREE.Color(['#a3b18a', '#b5c99a', '#c9d6a6'][k])); } });
+  hills.receiveShadow = true; own(hills); worldGroup.add(hills);
+  const sp = scatter(dn(26), 15, 27, { seed: 223, frontMin: 18 }); const stakes = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, 1.6, 0.14), std('#78350f'), sp.length);
+  const flags = new THREE.InstancedMesh(new THREE.BoxGeometry(0.7, 0.42, 0.04), new THREE.MeshBasicMaterial({ color: '#2563eb' }), sp.length);
+  sp.forEach((p, i) => { d.position.set(p.x, -0.72 + 0.8, p.z); d.rotation.set(0, p.a, 0); d.scale.set(1, 1, 1); d.updateMatrix(); stakes.setMatrixAt(i, d.matrix);
+    d.position.set(p.x + Math.cos(p.a) * 0.36, -0.72 + 1.4, p.z - Math.sin(p.a) * 0.36); d.updateMatrix(); flags.setMatrixAt(i, d.matrix); });
+  [stakes, flags].forEach((m) => { own(m); worldGroup.add(m); });
+  const plan = new THREE.Group(); plan.name = 'decor:planTable'; plan.position.set(12.5, -0.72, -13); worldGroup.add(plan);
+  const top = own(new THREE.Mesh(new THREE.BoxGeometry(6, 0.4, 4), std('#e7e5e4', { roughness: 0.6 }))); top.position.y = 2.2; plan.add(top);
+  for (const [x, z] of [[-2.7, -1.7], [2.7, -1.7], [-2.7, 1.7], [2.7, 1.7]]) { const l = own(new THREE.Mesh(new THREE.BoxGeometry(0.25, 2, 0.25), std('#57534e'))); l.position.set(x, 1, z); plan.add(l); }
+  const blocks = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 1, 0.5), std('#ffffff', { roughness: 0.5 }), 20);
+  for (let i = 0; i < 20; i++) { const h = 0.3 + ((i * 7) % 5) * 0.25; d.position.set(-2.2 + (i % 5) * 1.1, 2.4 + h / 2, -1.4 + Math.floor(i / 5) * 0.95); d.rotation.set(0, 0, 0); d.scale.set(1, h, 1); d.updateMatrix(); blocks.setMatrixAt(i, d.matrix); }
+  own(blocks); plan.add(blocks);
+  decor1420 = { kind: 'masterplan', hills: hp.length, stakes: sp.length, model: 20 };
+}
+/** w23 בית המסחר העולמי: a tanker port at dusk — a dark harbour, a concrete quay island, rows of round storage tanks behind the board, three
+ *  tankers moored at the back and two gantry cranes. Still. */
+function decorTankers(T) {
+  const sea = own(new THREE.Mesh(new THREE.CircleGeometry(120, 64), std(T.water || '#0f2a44', { roughness: 0.25, metalness: 0.2 }))); sea.rotation.x = -Math.PI / 2; sea.position.y = -1.05; sea.receiveShadow = true; worldGroup.add(sea);
+  island(30, std('#94a3b8', { roughness: 0.95 }), '#334155'); flatRing(12.3, 14.3, '#d97706', { roughness: 0.5 });
+  const d = new THREE.Object3D(); const tp = scatter(dn(18), 17, 27, { backOnly: true, seed: 231 });
+  const tanks = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 24), std('#e2e8f0', { roughness: 0.45, metalness: 0.2 }), tp.length);
+  const bands = new THREE.InstancedMesh(new THREE.CylinderGeometry(1.02, 1.02, 0.3, 24), new THREE.MeshBasicMaterial({ color: '#ffffff' }), tp.length);
+  const tones = ['#d97706', '#0e7490', '#b45309', '#334155'];
+  tp.forEach((p, i) => { const r = 1.6 + p.k * 1.2, h = 2.2 + p.k * 1.6; d.position.set(p.x, -0.72 + h / 2, p.z); d.rotation.set(0, 0, 0); d.scale.set(r, h, r); d.updateMatrix(); tanks.setMatrixAt(i, d.matrix);
+    d.position.set(p.x, -0.72 + h * 0.72, p.z); d.scale.set(r, 1, r); d.updateMatrix(); bands.setMatrixAt(i, d.matrix); bands.setColorAt(i, new THREE.Color(tones[i % tones.length])); });
+  tanks.castShadow = true; [tanks, bands].forEach((m) => { own(m); worldGroup.add(m); });
+  const ships = new THREE.Group(); ships.name = 'decor:tankers'; worldGroup.add(ships);
+  for (let k = 0; k < 3; k++) { const a = -0.7 + k * 0.7; const sh = new THREE.Group(); sh.position.set(Math.sin(a) * 36, -1.0, -Math.cos(a) * 36); sh.rotation.y = a + Math.PI / 2;
+    const hull = own(new THREE.Mesh(new THREE.BoxGeometry(14, 2, 3), std(['#7f1d1d', '#1f2937', '#14532d'][k], { roughness: 0.6 }))); hull.position.y = 1; sh.add(hull);
+    const deck = own(new THREE.Mesh(new THREE.BoxGeometry(13.6, 0.3, 2.8), std('#9ca3af'))); deck.position.y = 2.15; sh.add(deck);
+    const br = own(new THREE.Mesh(new THREE.BoxGeometry(2, 2.4, 2.6), std('#f8fafc', { roughness: 0.5 }))); br.position.set(-5.4, 3.4, 0); sh.add(br); ships.add(sh); }
+  for (const x of [-14, 14]) { const cr = new THREE.Group(); cr.name = 'decor:gantry'; cr.position.set(x, -0.72, -19); worldGroup.add(cr);
+    for (const dx of [-1.4, 1.4]) { const leg = own(new THREE.Mesh(new THREE.BoxGeometry(0.4, 9, 0.4), std('#d97706', { roughness: 0.5 }))); leg.position.set(dx, 4.5, 0); cr.add(leg); }
+    const boom = own(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 11), std('#d97706', { roughness: 0.5 }))); boom.position.set(0, 9, 3); cr.add(boom); }
+  decor1420 = { kind: 'tankers', tanks: tp.length, ships: 3, cranes: 2 };
+}
+/** w24 אוצר המדינה: a FICTIONAL island treasury — a lagoon, a sandy island, a round white hall with a dome and a ring of columns behind the
+ *  board (no flag, no emblem, no real building's shape), palms and coral at the shore. Still. */
+function decorCapitol(T) {
+  const sea = own(new THREE.Mesh(new THREE.CircleGeometry(120, 64), std(T.water || '#0e7490', { roughness: 0.2, metalness: 0.15 }))); sea.rotation.x = -Math.PI / 2; sea.position.y = -1.05; sea.receiveShadow = true; worldGroup.add(sea);
+  const lag = own(new THREE.Mesh(new THREE.RingGeometry(30, 40, 72), std('#5eead4', { roughness: 0.25 }))); lag.rotation.x = -Math.PI / 2; lag.position.y = -1.0; worldGroup.add(lag);
+  island(30, std('#efe3c2', { roughness: 1 }), '#a16207'); flatRing(12.3, 14.2, '#0f766e', { roughness: 0.5 });
+  const hall = new THREE.Group(); hall.name = 'decor:hall'; hall.position.set(0, -0.72, -17.5); worldGroup.add(hall);
+  const base = own(new THREE.Mesh(new THREE.CylinderGeometry(6.2, 6.6, 1, 40), std('#f8fafc', { roughness: 0.6 }))); base.position.y = 0.5; hall.add(base);
+  const drum = own(new THREE.Mesh(new THREE.CylinderGeometry(4.6, 4.6, 5, 40), std('#f1f5f9', { roughness: 0.55 }))); drum.position.y = 3.5; drum.castShadow = true; hall.add(drum);
+  const dome = own(new THREE.Mesh(new THREE.SphereGeometry(4.6, 32, 14, 0, Math.PI * 2, 0, Math.PI / 2), std('#5eead4', { roughness: 0.35, metalness: 0.2 }))); dome.position.y = 6; hall.add(dome);
+  const d = new THREE.Object3D(); const cols = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.3, 0.34, 5, 12), std('#ffffff', { roughness: 0.5 }), 14);
+  for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; d.position.set(Math.cos(a) * 5.4, 3.5, Math.sin(a) * 5.4); d.updateMatrix(); cols.setMatrixAt(i, d.matrix); } cols.castShadow = true; own(cols); hall.add(cols);
+  const pp = scatter(dn(14), 16, 28, { seed: 241 }); const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.28, 1, 8), std('#92400e', { roughness: 0.9 }), pp.length);
+  const leaves = new THREE.InstancedMesh(new THREE.ConeGeometry(1.6, 1.1, 7), std('#15803d', { roughness: 0.8, flatShading: true }), pp.length);
+  pp.forEach((p, i) => { const h = 3.4 + p.k * 2.4; d.position.set(p.x, -0.72 + h / 2, p.z); d.rotation.set(0, p.a, 0.08); d.scale.set(1, h, 1); d.updateMatrix(); trunk.setMatrixAt(i, d.matrix);
+    d.position.set(p.x, -0.72 + h + 0.3, p.z); d.rotation.set(Math.PI, p.a, 0); d.scale.set(1, 1, 1); d.updateMatrix(); leaves.setMatrixAt(i, d.matrix); });
+  trunk.castShadow = true; [trunk, leaves].forEach((m) => { own(m); worldGroup.add(m); });
+  const nC = dn(30); const coral = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.6, 0), std('#fb7185', { roughness: 0.8, flatShading: true }), nC);
+  for (let i = 0; i < nC; i++) { const a = (i / nC) * Math.PI * 2 + 0.13; const r = 31.5 + (i % 3) * 1.6; d.position.set(Math.sin(a) * r, -0.95, Math.cos(a) * r); d.rotation.set(i, i * 2, 0); d.scale.setScalar(0.8 + (i % 4) * 0.3); d.updateMatrix(); coral.setMatrixAt(i, d.matrix); coral.setColorAt(i, new THREE.Color(['#fb7185', '#f97316', '#fda4af'][i % 3])); }
+  own(coral); worldGroup.add(coral);
+  decor1420 = { kind: 'capitol', hall: true, columns: 14, palms: pp.length, coral: nC };
+}
+/** w25 מגדל העולם (draft): a glass tower with a gold crown at night — a dark-emerald island, a gold ring, dark glass towers with fixed lit
+ *  window strips behind the board and one tall tower under a gold crown behind the board's centre. Still. */
+function decorSummit(T) {
+  island(31, std('#26382f', { roughness: 0.8 }), '#0b1410'); flatRing(12.3, 14.3, '#d4af37', { roughness: 0.3, metalness: 0.7 });
+  const d = new THREE.Object3D(); const tw = scatter(dn(16), 18, 30, { backOnly: true, seed: 251 });
+  const body = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), std('#0f172a', { roughness: 0.25, metalness: 0.55 }), tw.length);
+  const win = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#ffffff' }), tw.length * 4);
+  tw.forEach((p, i) => { const h = 6 + p.k * 8, w = 2.2 + p.k * 1.4, rot = Math.atan2(-p.x, -p.z); d.position.set(p.x, -0.72 + h / 2, p.z); d.rotation.set(0, rot, 0); d.scale.set(w, h, w); d.updateMatrix(); body.setMatrixAt(i, d.matrix);
+    const fx = Math.sin(rot) * (w / 2 + 0.02), fz = Math.cos(rot) * (w / 2 + 0.02); for (let k = 0; k < 4; k++) { d.position.set(p.x + fx, -0.72 + h * (0.2 + k * 0.2), p.z + fz); d.scale.set(w * 0.8, 0.2, 1); d.updateMatrix(); win.setMatrixAt(i * 4 + k, d.matrix); win.setColorAt(i * 4 + k, new THREE.Color((i + k) % 3 ? '#fde68a' : '#475569')); } });
+  body.castShadow = true; [body, win].forEach((m) => { own(m); worldGroup.add(m); });
+  const big = new THREE.Group(); big.name = 'decor:crownTower'; big.position.set(0, -0.72, -18.5); worldGroup.add(big);
+  const shaft = own(new THREE.Mesh(new THREE.BoxGeometry(4.5, 20, 4.5), std('#111827', { roughness: 0.2, metalness: 0.6 }))); shaft.position.y = 10; shaft.castShadow = true; big.add(shaft);
+  const strips = new THREE.InstancedMesh(new THREE.PlaneGeometry(4, 0.25), new THREE.MeshBasicMaterial({ color: '#fbbf24' }), 24);
+  for (let i = 0; i < 24; i++) { d.position.set(0, 1 + i * 0.8, 2.27); d.rotation.set(0, 0, 0); d.scale.set(1, 1, 1); d.updateMatrix(); strips.setMatrixAt(i, d.matrix); } own(strips); big.add(strips);
+  const crown = own(new THREE.Mesh(new THREE.CylinderGeometry(3, 2.4, 1.2, 8), std('#d4af37', { roughness: 0.3, metalness: 0.8 }))); crown.position.y = 20.6; big.add(crown);
+  const spikes = new THREE.InstancedMesh(new THREE.ConeGeometry(0.5, 2.2, 6), std('#d4af37', { roughness: 0.3, metalness: 0.8 }), 8);
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; d.position.set(Math.cos(a) * 2.6, 22.2, Math.sin(a) * 2.6); d.rotation.set(0, 0, 0); d.updateMatrix(); spikes.setMatrixAt(i, d.matrix); } own(spikes); big.add(spikes);
+  decor1420 = { kind: 'summit', towers: tw.length, crown: true };
+}
 function decorSilos(T) {
   island(32, std('#a3b84a', { roughness: 1 }), '#713f12');
   const ring = own(new THREE.Mesh(new THREE.RingGeometry(12.3, 14.2, 72), std('#8a6a3a', { roughness: 1 }))); ring.rotation.x = -Math.PI / 2; ring.position.y = -0.7; ring.receiveShadow = true; worldGroup.add(ring);
@@ -2131,7 +2252,11 @@ function applyLevelParts(it) {
   if (it.level && it.level.kind === 'lab') { paintLab(it.obj, it.level); return; }       // w17: a flask per candidate slot
   if (it.level && it.level.kind === 'ins') { paintIns(it.obj, it.level); syncStorm(); return; }   // w18: the line umbrellas, XoL rings, solvency; the decor's storm clouds
   if (it.level && it.level.kind === 'listco') { paintList(it.obj, it.level); return; }   // w19: the bell, the ticker, EBITDA bars, divisions, the activist
-  if (it.level && it.level.kind === 'fund') { paintFund(it.obj, it.level); return; }     // w20: the twelve positions, the AUM ring, the gate
+  if (it.level && it.level.kind === 'fund') { paintFund(it.obj, it.level); return; }
+  if (it.level && it.level.kind === 'pe') { paintPe(it.obj, it.level); return; }         // w21: the companies on the table, the DPI column, the fund's clock
+  if (it.level && it.level.kind === 'city') { paintCity(it.obj, it.level); return; }     // w22: stakes / buildings per plot, the amenities per zone
+  if (it.level && it.level.kind === 'port') { paintPort(it.obj, it.level); return; }     // w23: full tanks, the moored ships, the curve posts
+  if (it.level && it.level.kind === 'apex') { paintApex(it.obj, it.level); return; }     // w25: the lit floors, the divisions' cables / fences     // w20: the twelve positions, the AUM ring, the gate
   if (it.level && it.level.kind === 'farm') { paintFarm(it.obj, it.level); if (siloDecor) siloDecor.regime = it.level.regime; return; }   // w16: the fields, hedge bands, pipes, the silo  // w15: the runway fuse, the tower's user dots; the board's cloud   // w13: a lit billboard, dark once the contract ended
   const P = kitParts(it.level);
   if (P.annex && !it.annex) {
@@ -2192,6 +2317,8 @@ export function levelOf(key) {
   const model = it.level.kind === 'div' && ud.divState ? { ...ud.divState } : it.level.kind === 'farm' && ud.farmState ? { ...ud.farmState, fields: ud.farmState.fields.map((f) => (f ? { ...f } : null)) }   // w12 / w16: the dress over a shared stand-in that keeps its own state
     : ud.bankState ? { ...ud.bankState, stacks: ud.bankState.stacks.slice() } : ud.labState ? { ...ud.labState, flasks: ud.labState.flasks.map((f) => (f ? { ...f } : null)) } : ud.insState ? { ...ud.insState, lines: ud.insState.lines.map((x) => ({ ...x })) }   // w14 / w17 / w18
     : ud.listState ? { ...ud.listState, bars: ud.listState.bars.slice(), divs: { ...ud.listState.divs } } : ud.fundState ? { ...ud.fundState, book: ud.fundState.book.slice() }   // w19 / w20
+    : ud.peState ? { ...ud.peState, companies: ud.peState.companies.map((c) => (c ? { ...c } : null)) } : ud.cityState ? { ...ud.cityState, plots: ud.cityState.plots.slice(), amenities: ud.cityState.amenities.map((a) => ({ ...a })) }   // w21 / w22
+    : ud.portState ? { ...ud.portState, ships: ud.portState.ships.map((x) => ({ ...x })), curves: ud.portState.curves.slice() } : ud.apexState ? { ...ud.apexState, divs: { ...ud.apexState.divs } }   // w23 / w25
     : ud.plantState ? { ...ud.plantState, beltPhase: ud.belt ? ud.belt.phase : null } : ud.shopState ? { ...ud.shopState } : ud.buildState ? { ...ud.buildState, jib: ud.jib ? ud.jib.rotation.y : null } : ud.stockState ? { ...ud.stockState }
     : ud.energyState ? { ...ud.energyState } : ud.clubState ? { ...ud.clubState } : ud.subState ? { ...ud.subState } : ud.appState ? { ...ud.appState } : ud.boardState ? { ...ud.boardState } : ud.holdState ? { ...ud.holdState, ribbonCall: !!(tickerDecor && tickerDecor.call) } : null;
   return { ...it.level, parts: kitParts(it.level), annex: !!it.annex, ...(model ? { model } : {}), ...(it.level.kind === 'mgr' ? { links: linkState.get(key) || [] } : {}) };
@@ -2260,7 +2387,7 @@ function showLabel(text, color, pos, { rise = 1.5, dur = 1900, w = 8, h = 1 } = 
 }
 export function floatLabel(text, color = 'green', at = 'pawn', opts = {}) { return showLabel(text, color, anchorTop(at), opts); }
 function particles(at, n, o) { const base = anchor(at); const s0 = (at && at !== 'pawn' && city.has(at)) ? slotScale(gridN) / 0.86 : 1; return particlesAt(base, n, { ...o, s0 }); }
-const DUST = { trees: '#e8dcc4', skyline: '#9aa3c0', sea: '#f3e6c8', stars: '#c7d2fe', palms: '#fde3c8', stacks: '#d6d3d1', storefronts: '#f3d4cc', cranes: '#d6cfb8', solar: '#e9c46a', towers: '#93c5fd', floodlights: '#bbf7d0', globe: '#99f6e4', servers: '#ddd6fe' , tower: '#e7e5e4', silos: '#e9d8a6', columns: '#d6cdbd', labs: '#ccfbf1', lighthouse: '#cbd5e1', bell: '#a8a29e', screens: '#67e8f9' };
+const DUST = { trees: '#e8dcc4', skyline: '#9aa3c0', sea: '#f3e6c8', stars: '#c7d2fe', palms: '#fde3c8', stacks: '#d6d3d1', storefronts: '#f3d4cc', cranes: '#d6cfb8', solar: '#e9c46a', towers: '#93c5fd', floodlights: '#bbf7d0', globe: '#99f6e4', servers: '#ddd6fe' , tower: '#e7e5e4', silos: '#e9d8a6', columns: '#d6cdbd', labs: '#ccfbf1', lighthouse: '#cbd5e1', bell: '#a8a29e', screens: '#67e8f9', boardroom: '#d6b48a', masterplan: '#e7e5e4', tankers: '#cbd5e1', capitol: '#f0fdfa', summit: '#fde68a' };
 const nPart = (n) => Math.max(1, Math.round(n * cfg.particles));
 export function dust(at, color, n = 12) { if (reduced || cfg.particles < 0.5) return Promise.resolve(); return particles(at, nPart(n), { tex: soft(), color: color || DUST[theme && theme.decor] || '#e8dcc4', size: 0.75, spread: 1.6, up: 0.6, dur: MOTION.dust, y: 0.15 }); }
 export function sparkle(at = 'pawn', n = 26) {

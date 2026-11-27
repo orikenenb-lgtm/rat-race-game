@@ -79,6 +79,11 @@ body[data-world=w17]{--accent-ink:light-dark(#115e59,#5eead4);--accent:#2dd4bf} 
 body[data-world=w18]{--accent-ink:light-dark(#3730a3,#a5b4fc);--accent:#818cf8}   /* w18: #4f46e5 is the 3D accent (tile Z #312e81); the UI fill is #818cf8 so --ink on it stays ≥ 4.5 */
 body[data-world=w19]{--accent-ink:light-dark(#7c2d12,#fdba74);--accent:#fbbf24}   /* w19: brass #b45309 is the 3D accent / tile W; the UI fill is #fbbf24 */
 body[data-world=w20]{--accent-ink:light-dark(#155e75,#22d3ee);--accent:#22d3ee}   /* w20: screen cyan #22d3ee is the 3D accent and the UI fill (tile W #0e7490) */
+body[data-world=w21]{--accent-ink:light-dark(#065f46,#6ee7b7);--accent:#6ee7b7}   /* w21: green #15803d is the 3D accent / tile W (white 5.0:1); the UI fill is #6ee7b7 so --ink on it stays ≥ 4.5 */
+body[data-world=w22]{--accent-ink:light-dark(#1d4ed8,#93c5fd);--accent:#93c5fd}   /* w22: planning blue #2563eb is the 3D accent / tile W (white 5.2:1); the UI fill is #93c5fd */
+body[data-world=w23]{--accent-ink:light-dark(#9a3412,#fcd34d);--accent:#fcd34d}   /* w23: amber #d97706 is the 3D accent / tile W (white 3.2:1 — large text, a 2D text shadow); the UI fill is #fcd34d */
+body[data-world=w24]{--accent-ink:light-dark(#115e59,#5eead4);--accent:#5eead4}   /* w24: lagoon teal #0f766e is the 3D accent / tile W (white 5.5:1); the UI fill is #5eead4 */
+body[data-world=w25]{--accent-ink:light-dark(#854d0e,#fde68a);--accent:#fde68a}   /* w25 (draft): gold #c9a227 is the 3D accent (tile W #d4af37, dark ink 8.4:1); the UI fill is #fde68a */
 body[data-world=h]{--accent-ink:light-dark(#7a5520,#c8a24a);--accent:#c8a24a;--accent2:#c8a24a}
 
 /* ============================================================ base */
