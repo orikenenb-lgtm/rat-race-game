@@ -1,6 +1,5 @@
-# w25 מגדל העולם end to end in the real page — READY FOR ITS REGISTRATION. w25 is an unregistered engine draft (not in LAZY_IDS / meta / the
-# pin: docs/full-upgrade/worlds/w25-apex.md); while it stays a draft this file prints SKIPPED and exits 0 (its UI is covered in node by
-# tests/render_vocab, hud_goal, board_ux and contrast, which register the draft directly). Once registered, the shared run
+# w25 מגדל העולם end to end in the real page. w25 is registered (LAZY_IDS / meta / the pin, work/w25cont 8e4d6e5); the guard below
+# prints SKIPPED only if it ever leaves LAZY_IDS again. The shared run
 # (tests/maps1420_common.py) checks: the map after w24; the picker founderChair / heirTwins / outsiderCeo (👑 👥 💼); the 🗼 chip (control,
 # the share price); tile W "חברה למכירה" — EBITDA, the price and its multiple, HQ cash vs new shares and your control after, the quality
 # band, every option's money / risk in words; the panel "המגדל" (your stake net of the pledge / control / the pledge's LTV / HQ's months of
