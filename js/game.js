@@ -26,9 +26,9 @@ import { suspendAudio, resumeAudio } from './audio.js';      // T5 CR-B7
 import { tileSheet, tileText, whereText, stepsTo, landedText, prepareWorldText } from './render/tiles.js';
 import { packCheckpoint, unpackCheckpoint } from './ckcodec.js';
 import { nextMilestone, moneyHubModel } from './hudgoal.js';
-import { NEWS as WV3NEWS } from './render/worldview1420.js';
+import { NEWS as WV3NEWS } from './render/worldview1420.js';   // w14 / w17 / w18 / w19 / w20: the news kinds (icon, bad, keep)
 import { NEWS as WV4NEWS } from './render/worldview2125.js';   // w21 / w22 / w23 / w24 / w25: the news kinds (icon, bad, keep)
-import { levelFrom2125, audit2125 } from './render/vocab2125.js';   // w21 / w22 / w23 / w25: their city levels and the cityAudit fields   // w14 / w17 / w18 / w19 / w20: the news kinds (icon, bad, keep)
+import { levelFrom2125, audit2125 } from './render/vocab2125.js';   // w21 / w22 / w23 / w25: their city levels and the cityAudit fields
 import * as CL from './candlelog.js';   // CATALOG-25 §3.9: light candle view — candles rebuilt from st.actions (never saved)
 import { debtSnap, newDebt } from './hudgoal.js';   // wave 2 (A2 G-07): new-debt chip = difference of two engine snapshots   // 3D upgrade wave 1: tile names / descriptions (render-side)
 /* wave 3b — live rooms: a RemoteDriver (js/remote.js) holds the game on the server. D = null → a local game, nothing changes.

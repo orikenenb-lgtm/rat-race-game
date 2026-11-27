@@ -1376,3 +1376,4 @@ body:has(#evm:not([hidden])) #boardTools{display:none}
 .pe-g .wp-gl,.cz-g .wp-gl,.cy-g .wp-gl,.pb-g .wp-gl,.ap-g .wp-gl{flex-wrap:wrap;row-gap:2px}.pe-g .wp-gl b,.cz-g .wp-gl b,.cy-g .wp-gl b,.pb-g .wp-gl b,.ap-g .wp-gl b{margin-inline-start:auto}
 .petbl td,.cytbl td,.aptbl td{white-space:nowrap}
 @media (max-width:420px){ .pes .wp-rm,.czs .wp-rm,.cys .wp-rm,.aps .wp-rm{font-size:12px} .petbl th,.petbl td,.cztbl th,.cztbl td,.cytbl th,.cytbl td,.aptbl th,.aptbl td{padding:4px 3px;font-size:12px} }
+.wpanel .tblwrap:focus-visible{outline:2px solid currentColor;outline-offset:2px}

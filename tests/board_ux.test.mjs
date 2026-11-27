@@ -293,5 +293,39 @@ const uiKeys = new Set([...game.matchAll(/\bS\.ui\.(\w+)\s*(?:\?\?=|=(?!=))/g)].
 const KNOWN = ['seq', 'fundWarn', 'weddingAge', 'burnSeen', 'lifeSeen', 'inflReality', 'tl', 'hist', 'pensionHist', 'trackMonth', 'coach', 'firstPayday', 'endSent'];   // endSent (P0b, 6d05559): the win reached the lobby — it must survive a reload, so it IS save data
 for (const k of uiKeys) ok(KNOWN.includes(k), 'game.js writes S.ui.' + k + ' (display data must go to rr2-settings, not the save)');
 
+/* NUM2125 = the engine: every engine number that worldview2125.js repeats in words is pinned here — against the module's exported constant, or
+   against the literal in the module's source where the engine does not export it — so a retune fails loudly instead of leaving stale words */
+{
+  const { NUM2125: N } = await import('../js/render/worldview2125.js');
+  const LBO = await import('../js/worlds/adapters/lbo.js'); const CAP = await import('../js/worlds/adapters/capture.js'); const CAR = await import('../js/worlds/adapters/carry.js');
+  const PUB = await import('../js/worlds/mech/public.js'); const APX = await import('../js/worlds/adapters/apex.js'); const W25 = (await import('../js/worlds/w25.js')).default;
+  const S = { lbo: src('js/worlds/adapters/lbo.js'), cap: src('js/worlds/adapters/capture.js'), car: src('js/worlds/adapters/carry.js'), pub: src('js/worlds/mech/public.js'), apx: src('js/worlds/adapters/apex.js') };
+  const eq = (ui, engine, what) => ok(JSON.stringify(ui) === JSON.stringify(engine), `NUM2125 ${what}: the UI's ${JSON.stringify(ui)} = the engine's ${JSON.stringify(engine)}`);
+  const lit = (file, frag, what) => ok(S[file].includes(frag), `NUM2125 ${what}: the engine's source still reads "${frag}"`);
+  const L = LBO.LB; eq(N.lbo.bids, { ...LBO.BIDS }, 'lbo.bids');
+  for (const k of ['fixM', 'carry', 'forced', 'sec', 'ipoUp', 'ipoFee', 'recap', 'cov', 'rate', 'levPrem', 'freezeCap', 'ext', 'extFee']) eq(N.lbo[k], L[k], `lbo.${k}`);
+  lit('lbo', 'if (S.end - st.month > 6) return fail', 'lbo.extWindow'); eq(N.lbo.extWindow, 6, 'lbo.extWindow');
+  lit('lbo', `(S.strat && S.strat.id === c.id && S.strat.until >= st.month ? ${N.lbo.strategic} : 0)`, 'lbo.strategic');
+  lit('lbo', `(S.hot >= st.month ? ${1 + N.lbo.outbid} : 1)`, 'lbo.outbid');
+  lit('lbo', `LB.cov + (L(st).covUp >= st.month ? ${N.lbo.covUp} : 0)`, 'lbo.covUp');
+  // the auction's band: u ∈ [−0.3, 0.9], a centre u ± 0.25 · (draw − 0.5) … ± 0.25 before the plan → every band lies inside N.lbo.band, and both edges are reachable
+  lit('lbo', 'const u = round3(-0.3 + 1.2 * rs[0])', 'lbo.band u'); lit('lbo', 'c0: round3(u + (rs[3] - 0.5) * 0.5)', 'lbo.band c0'); lit('lbo', 'const w = it.dd ? 0.06 : 0.25', 'lbo.band w');
+  eq(N.lbo.band, [Math.round((-0.3 - 0.25 - 0.25) * 100) / 100, Math.round((0.9 + 0.25 + 0.25) * 100) / 100], 'lbo.band');
+  for (const k of ['bundle', 'leave']) eq(N.capture[k], CAP.CP[k], `capture.${k}`);
+  for (const k of ['hair', 'cpFire', 'fxh', 'lot', 'cut']) eq(N.carry[k], CAR.CP[k], `carry.${k}`);
+  lit('car', `close(st, x, out, ctx, ${N.carry.unwind}, 'unwind')`, 'carry.unwind'); lit('car', `const amt = Math.min(S.drawn, ${N.carry.paydown})`, 'carry.paydown');
+  for (const k of ['infl', 'ruleLim', 'escape', 'gfCap', 'gfM', 'disaster', 'tantrum']) eq(N.public[k], PUB.CP[k], `public.${k}`);
+  lit('pub', `S.cred = Math.min(90, S.cred + ${N.public.ruleUp})`, 'public.ruleUp'); lit('pub', `S.cred = Math.max(0, S.cred - ${N.public.ruleBreak}); S.rule = false`, 'public.ruleBreak');
+  lit('pub', `S.rule = false; S.cred = Math.max(0, S.cred - ${N.public.ruleOff})`, 'public.ruleOff'); lit('pub', `S.cred = Math.min(90, S.cred + ${N.public.gfCred}); return true`, 'public.gfCred');
+  lit('pub', `(S.gf >= st.month ? ${N.public.gfSat} : 0)`, 'public.gfSat'); lit('pub', `S.gdp = r1000(S.gdp * ${1 + N.public.tourism})`, 'public.tourism');
+  lit('pub', `זיכיון על הנמל ל־${N.public.portYears} שנה`, 'public.portYears');
+  lit('pub', 'if (S.gf >= st.month) s = Math.min(s, CP.gfCap)', 'public.gfCap caps the SPREAD'); lit('pub', 'roll: 96', 'public: the debt rolls slowly');
+  for (const k of ['capex', 'capLag', 'bondUnit', 'place', 'placePct', 'rights', 'rightsPct', 'pledgeUnit', 'pledgeLtv', 'pledgeRate', 'pledgeCall', 'pfMax', 'buyUnit']) eq(N.apex[k], APX.CP[k], `apex.${k}`);
+  lit('apx', `q: round3(${N.apex.q[0]} + ${Math.round((N.apex.q[1] - N.apex.q[0]) * 10) / 10} * rs[0])`, 'apex.q'); lit('apx', `x.e = Math.round(x.e * ${1 - N.apex.storm})`, 'apex.storm');
+  lit('apx', `r1000(Math.min(S.hq * ${N.apex.dividend}, 200000000))`, 'apex.dividend');
+  eq(N.apex.control, W25.goal.of.find((p) => p.key === 'control').target, 'apex.control (the w25 goal)');
+  // the words are built from the table: no copied number is left in the strings it covers
+  const WVS = src('js/render/worldview2125.js'); ok(!/ריבית 11%|₪300 מיליון'|₪500 מיליון|₪200 מיליון|−55% עד \+115%|עד 1\.5% ל־24|ריבית עד 1\.5%/.test(WVS), 'worldview2125: no copied amount / rate left in its words');
+}
 console.log(`${n - fails} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);

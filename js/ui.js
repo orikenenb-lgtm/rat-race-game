@@ -13,8 +13,8 @@ import { levelText as stageText, levelHint as stageHint, ageBand, DIV_HE } from 
 import { miniHtml as cdlMini, mountChart as cdlMount, fullHtml as cdlFull } from './render/candles-lite.js';
 import * as WV from './render/worldview1115.js';
 import * as WV2 from './render/worldview1216.js';
-import * as WV3 from './render/worldview1420.js';
-import * as WV4 from './render/worldview2125.js';   // w21 / w22 / w23 / w24 / w25: cards, news, panels, the chip / sheet text, the two-tap words (HTML only; the engine's numbers)   // w14 / w17 / w18 / w19 / w20: cards, news, panels, the chip / sheet text, the two-tap words (HTML only; the engine's numbers)   // w12 / w16: cards, panels, the chip / sheet text, the two-tap words (HTML only; the engine's numbers)   // w11 / w15: cards, panels and the chip text (HTML only; the engine's numbers)
+import * as WV3 from './render/worldview1420.js';   // w14 / w17 / w18 / w19 / w20: cards, news, panels, the chip / sheet text, the two-tap words (HTML only; the engine's numbers)   // w12 / w16: cards, panels, the chip / sheet text, the two-tap words (HTML only; the engine's numbers)   // w11 / w15: cards, panels and the chip text (HTML only; the engine's numbers)
+import * as WV4 from './render/worldview2125.js';   // w21 / w22 / w23 / w24 / w25: cards, news, panels, the chip / sheet text, the two-tap words (HTML only; the engine's numbers)
 import * as MV from './render/marketview.js';   // w10: the market screen (HTML only; the engine's numbers)
 import { marketSeries } from './candlelog.js';  // w10: the engine's candles in the one chart component's series shape   // CATALOG-25 §3.9: light candle view (SVG, no dependency)
 
