@@ -15,13 +15,17 @@
 #          and the panel fit the width, every panel button ≥ 44 px
 #   3d     the 3D board on 390 / 360: the chip inside the HUD, the panel fits
 #   motion the decor is still under reduced motion (the idle scene renders < 60 frames in 2.5 s)
+#   scheme (opt-in, MAP dark=True — w21 …): light and dark (prefers-color-scheme) on desk / 390 / 360: the map's --accent-ink resolves to its
+#          light / dark ink, ≥ 4.5:1 on the panel's surface and on the HUD; axe finds no serious colour-contrast issue in the panel
+# Opt-in keys for the later maps: deskW (the desk width, e.g. 1280), audit=None (a map without a city piece of its own: w24), need
+#   (the option the tile card must offer before the run stops on it), dark=True (the scheme run).
 # Copies: SRC=<export> COPY_DIR=/tmp/ui1420 PORT_BASE=12100 bash tests/serve_copies.sh
 # Usage: python3 tests/wNN_e2e.py [--real=http://localhost:12102/] [--shots=DIR] [--only=map,pick,play,2d,3d,motion]
 import asyncio, json, os, sys, time
 from playwright.async_api import async_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import fakebackend as FB
 
-ORDER = ['w1', 'w2', 'w3', 'w4', 'w5', 'w6', 'w7', 'w8', 'w9', 'w10', 'w15', 'w13', 'w16', 'w11', 'w17', 'w14', 'w12', 'w18', 'w19', 'w20', 'w21']
+ORDER = ['w1', 'w2', 'w3', 'w4', 'w5', 'w6', 'w7', 'w8', 'w9', 'w10', 'w15', 'w13', 'w16', 'w11', 'w17', 'w14', 'w12', 'w18', 'w19', 'w20', 'w21', 'w22', 'w23', 'w24', 'w25']
 VP = {'desk': {'width': 1300, 'height': 820}, 'phone': {'width': 390, 'height': 844}, 'small': {'width': 360, 'height': 740}}
 AXE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'vendor', 'axe-core', 'axe.min.js')
 STATE = """() => ({ roll: !document.querySelector('#roll').disabled, card: !document.querySelector('#evm').hidden, gm: !document.querySelector('#gm').hidden,
@@ -40,6 +44,8 @@ class Run:
     def __init__(self, M):
         self.M = M; self.wid = M['wid']
         self.MODE = FB.mode_from_argv()
+        self.VP = dict(VP)
+        if M.get('deskW'): self.VP['desk'] = {'width': M['deskW'], 'height': 800}
         self.OPT = dict(a[2:].split('=', 1) if '=' in a else (a[2:], '1') for a in sys.argv[1:] if a.startswith('--'))
         PB = int(os.environ.get('PORT_BASE', '12100'))
         self.REAL = self.OPT.get('real') or f'http://localhost:{PB + 2}/'
@@ -71,10 +77,11 @@ class Run:
           const r = await axe.run({ include: [sel] }, { runOnly: { type: 'tag', values: ['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa','best-practice'] }, resultTypes: ['violations'] });
           tr.forEach((e) => { e.style.visibility = e.dataset.vis || ''; }); return r.violations.filter((x) => x.impact === 'critical' || x.impact === 'serious').map((x) => ({ id: x.id, impact: x.impact, nodes: x.nodes.map((n) => n.target.join(' ')).slice(0, 4) })); }""", sel)
 
-    async def page(self, b, vp, flags='', unlock=True, reduced=False):
+    async def page(self, b, vp, flags='', unlock=True, reduced=False, scheme=None):
         kw = FB.new_context_kwargs()
         if reduced: kw['reduced_motion'] = 'reduce'
-        ctx = await b.new_context(viewport=VP[vp], device_scale_factor=1, has_touch=vp != 'desk', is_mobile=vp != 'desk', **kw)
+        if scheme: kw['color_scheme'] = scheme
+        ctx = await b.new_context(viewport=self.VP[vp], device_scale_factor=1, has_touch=vp != 'desk', is_mobile=vp != 'desk', **kw)
         self.SINKS.append(await FB.install_mode(ctx, FB.FakeBackend() if self.MODE == 'offline' else None, self.MODE))
         await ctx.add_init_script(self.SEED + (self.UNLOCK if unlock else ''))
         pg = await ctx.new_page(); pg.set_default_timeout(120000)
@@ -205,8 +212,9 @@ class Run:
         sc = 'play-desk'; ctx, pg = await self.page(b, 'desk'); M = self.M
         await self.start(pg, M.get('playChar', M['chars'][0]))
         await self.shot(pg, 'board3d_desk')
-        card, paid = await self.roll_to(pg, M['cardTitle'], need=(M.get('check') or {}).get('opt'))
-        self.check(sc, f"landed on the map's tile: the card ({', '.join(M['cardWords'][:6])}…)", card and all(w in card['text'] for w in M['cardWords']) and set(M['cardOpts']) <= set(card['opts']) and card['head'],
+        card, paid = await self.roll_to(pg, M['cardTitle'], need=(M.get('check') or {}).get('opt') or M.get('need'))
+        words_ok = lambda c: any(all(w in c['text'] for w in ws) for ws in [M['cardWords']] + list(M.get('cardAlt', [])))   # cardAlt: the other kinds of the same tile (w22 PPP / campus …)
+        self.check(sc, f"landed on the map's tile: the card ({', '.join(M['cardWords'][:6])}…)", card and words_ok(card) and set(M['cardOpts']) <= set(card['opts']) and card['head'],
                    card and ([w for w in M['cardWords'] if w not in card['text']], card['opts'], card['text'][:600]))
         if card:
             rk = {o: (r, t) for o, r, t in card['risks']}
@@ -246,7 +254,7 @@ class Run:
         self.check(sc, f'panel "{M["panelTitle"]}": gauges {M["gauges"]} in their units, the map line', P['gauges'] == M['gauges'] and M['panelTitle'] in P['title'] and M['gaugesOk'](P['gtext']) and all(w in P['now'] for w in M['nowWords']), (P['gauges'], P['gtext'], P['now'][:400]))
         if M.get('table'):
             T = P['tables'][0] if P['tables'] else None
-            self.check(sc, f'an accessible table ({M["table"]["what"]}): caption, column headers, a row header per {M["table"]["n"]} rows', T and T['cap'] and T['th'] >= 4 and T['rows'] == M['table']['n'] and T['rowh'] == T['rows'], P['tables'])
+            self.check(sc, f'an accessible table ({M["table"]["what"]}): caption, column headers, a row header per {M["table"]["n"](st) if callable(M["table"]["n"]) else M["table"]["n"]} rows', T and T['cap'] and T['th'] >= 4 and T['rows'] == (M['table']['n'](st) if callable(M['table']['n']) else M['table']['n']) and T['rowh'] == T['rows'], P['tables'])
         self.check(sc, f'a row per engine row ({M["rowsWhat"]}), each with its own actions', M['rowsOk'](P['rows'], st), [(r['data'], r['acts']) for r in P['rows']])
         bad = await self.axe_bad(pg, '#gm'); self.check(sc, 'axe: the panel has no critical / serious violation', not bad, bad)
         if self.SHOTS: await pg.wait_for_timeout(1500); await pg.add_style_tag(content='#toast{visibility:hidden !important}')
@@ -291,18 +299,20 @@ class Run:
                    all(w in gp for w in M['goalWords']) and 'עלויות קבועות' not in gp and 'הדרך ליעד' in gp and hud['tags'] == M['tags'] and hud['label'] == M['meter'] and all(x not in gp for x in M.get('goalNever', [])) and all(w in hud['sub'] for w in M.get('subWords', [])) and not hud['zero'], (gp[:600], hud))
         await pg.click('#hGoalBtn'); await pg.wait_for_timeout(300)
         a0 = await pg.evaluate("import('./js/game.js').then((g) => g.cityAudit())")
-        K = M['audit']; ent = a0.get(K) or {}
-        lv_ok = ent and all(a0['levels'].get(k, {}).get('kind') == M['level'] for k in ent)
-        self.check(sc, f'3D: the city equals cityModels and the {M["level"]} level is on its piece', a0['want'] == a0['scene'] and lv_ok, a0)
-        ms = {}
-        for k in ent: ms[k] = ((await pg.evaluate("(k) => import('./js/scene.js').then((S) => S.levelOf ? S.levelOf(k) : null)", k)) or {}).get('model') or {}
-        self.check(sc, f'3D: the stand-in drew the engine ({M["modelWhat"]}; scene.levelOf model)', ent and all(M['modelOk'](ms[k], v) for k, v in ent.items()), (ms, ent))
+        K = M['audit']; ent = (a0.get(K) or {}) if K else {}
+        if K:
+            lv_ok = ent and all(a0['levels'].get(k, {}).get('kind') == M['level'] for k in ent)
+            self.check(sc, f'3D: the city equals cityModels and the {M["level"]} level is on its piece', a0['want'] == a0['scene'] and lv_ok, a0)
+            ms = {}
+            for k in ent: ms[k] = ((await pg.evaluate("(k) => import('./js/scene.js').then((S) => S.levelOf ? S.levelOf(k) : null)", k)) or {}).get('model') or {}
+            self.check(sc, f'3D: the stand-in drew the engine ({M["modelWhat"]}; scene.levelOf model)', ent and all(M['modelOk'](ms[k], v) for k, v in ent.items()), (ms, ent))
+        else: self.check(sc, f'3D: the city equals cityModels ({self.wid} has no city piece of its own: {M.get("noPieceWhy", "")})', a0['want'] == a0['scene'], a0)
         await pg.reload(); await pg.wait_for_selector('.lb-shell', timeout=120000); await pg.wait_for_timeout(1500)
         await pg.click(f'.map-card[data-id="{self.wid}"]'); await pg.wait_for_selector(f'[data-act="continue-free"][data-id="{self.wid}"]', timeout=60000)
         await pg.click(f'[data-act="continue-free"][data-id="{self.wid}"]'); await pg.wait_for_selector('#start', state='hidden', timeout=120000); await pg.wait_for_timeout(2500)
         await self.idle(pg)
         a1 = await pg.evaluate("import('./js/game.js').then((g) => g.cityAudit())")
-        self.check(sc, 'after reload + resume: the same city and the same level (engine = scene)', a1['want'] == a0['want'] and a1['want'] == a1['scene'] and a1.get(K) == a0.get(K), (a0.get(K), a1.get(K)))
+        self.check(sc, 'after reload + resume: the same city and the same level (engine = scene)', a1['want'] == a0['want'] and a1['want'] == a1['scene'] and (not K or a1.get(K) == a0.get(K)), (a0.get(K) if K else None, a1.get(K) if K else None))
         await ctx.close()
 
     async def run_2d(self, b):
@@ -326,8 +336,8 @@ class Run:
             a = await pg.evaluate("import('./js/game.js').then((g) => g.cityAudit())")
             cards = await pg.evaluate("""(kind) => [...document.querySelectorAll('.b2d-card')].filter((x) => x.dataset.kind === kind).map((c) => ({ key: c.dataset.key, label: c.getAttribute('aria-label'),
               corner: (c.querySelector('.b2d-corner-b') || {}).textContent || '', light: c.dataset.light, run: c.dataset.run, pct: c.style.getPropertyValue('--b2d-pct') }))""", M['level'])
-            ent = a.get(M['audit']) or {}
-            self.check(sc, f'2D: the {M["level"]} card shows its corner ({" / ".join(M["corners"])}), its words in the name and its bar = the engine', cards and len(cards) == len(ent) and all(c['corner'] in M['corners'] and M['card2dOk'](c, ent.get(c['key']) or {}) for c in cards), (cards, ent))
+            ent = (a.get(M['audit']) or {}) if M['audit'] else {}
+            if M['audit']: self.check(sc, f'2D: the {M["level"]} card shows its corner ({" / ".join(M["corners"])}), its words in the name and its bar = the engine', cards and len(cards) == len(ent) and all(c['corner'] in M['corners'] and M['card2dOk'](c, ent.get(c['key']) or {}) for c in cards), (cards, ent))
             th = await pg.evaluate("() => ({ world: document.body.dataset.world, sky: getComputedStyle(document.documentElement).getPropertyValue('--sky1').trim(), board: ((document.querySelector('[class*=b2d-m-]') || {}).style || { getPropertyValue: () => '' }).getPropertyValue('--b2d-board').trim(), motif: [...(document.querySelector('[class*=b2d-m-]') || { classList: [] }).classList].find((x) => x.startsWith('b2d-m-')) || '' })")
             self.check(sc, f'2D: the {self.wid} look (data-world, the sky, the board, the {M["motif2d"]} motif)', th['world'] == self.wid and th['sky'].lower() == M['sky1'] and th['board'].lower() == M['board'] and th['motif'] == 'b2d-m-' + M['motif2d'], th)
             chip = await pg.evaluate("() => { const b = document.querySelector('#worldPanelBtn'); if (!b) return null; const h = document.querySelector('#hWorld').getBoundingClientRect(); const r = b.getBoundingClientRect(); return { chip: r.left >= h.left - 1 && r.right <= h.right + 1, over: document.documentElement.scrollWidth > innerWidth + 1, t: b.textContent }; }")
@@ -371,11 +381,37 @@ class Run:
         self.check(sc, f'reduced motion: the {M["decor"]} decor is drawn and the idle scene does not animate (well under 60 frames in 2.5 s)', s0['red'] and s0['dc'] and M['decorOk'](s0['dc']) and s1['dc'] == s0['dc'] and s1['fps'] - s0['fps'] < 60, (s0, s1))
         await ctx.close()
 
+    async def run_scheme(self, b):
+        """light and dark: the map's --accent-ink resolves to its light / dark ink and stays ≥ 4.5:1 on the panel and on the HUD; axe colour contrast"""
+        M = self.M
+        for vp in ('desk', 'phone', 'small'):
+            for scheme in ('light', 'dark'):
+                sc = f'{scheme}-{vp}'; ctx, pg = await self.page(b, vp, scheme=scheme)
+                await self.start(pg, M['chars'][0])
+                await pg.click('#worldPanelBtn'); await pg.wait_for_selector('#gmCard.wpanel', timeout=10000); await pg.wait_for_timeout(700)
+                r = await pg.evaluate("""() => { const rgb = (s) => (s.match(/[\\d.]+/g) || []).slice(0, 3).map(Number); const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+                  const L = (c) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]); const cr = (a, b) => { const x = L(a), y = L(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+                  const probe = (css) => { const e = document.createElement('i'); e.style.cssText = css; document.body.appendChild(e); const cs = getComputedStyle(e); const o = { c: cs.color, b: cs.backgroundColor }; e.remove(); return o; };
+                  const ink = probe('color:var(--accent-ink)').c, paper = probe('background:var(--paper)').b, paper3 = probe('background:var(--paper3)').b;
+                  const bgOf = (el) => { for (let x = el; x; x = x.parentElement) { const c = getComputedStyle(x).backgroundColor; if (c && !/rgba\\(0, 0, 0, 0\\)|transparent/.test(c)) return c; } return paper; };
+                  const card = document.querySelector('#gmCard'); const hud = document.querySelector('#hWorld') || document.body;
+                  return { dark: matchMedia('(prefers-color-scheme: dark)').matches, ink, paper, onPaper: cr(rgb(ink), rgb(paper)), onPaper3: cr(rgb(ink), rgb(paper3)), onPanel: cr(rgb(ink), rgb(bgOf(card))), hudText: cr(rgb(getComputedStyle(hud).color), rgb(bgOf(hud))) }; }""")
+                want = M['ink'][1 if scheme == 'dark' else 0]
+                hexrgb = 'rgb(%d, %d, %d)' % tuple(int(want[i:i + 2], 16) for i in (1, 3, 5))
+                self.check(sc, f'{scheme}: --accent-ink = {want}, ≥ 4.5:1 on the surfaces and the panel; the HUD text ≥ 4.5:1', r['dark'] == (scheme == 'dark') and r['ink'] == hexrgb and min(r['onPaper'], r['onPaper3'], r['onPanel']) >= 4.5 and r['hudText'] >= 4.5, r)
+                bad = [x for x in await self.axe_bad(pg, '#gm') if x['id'] == 'color-contrast']
+                self.check(sc, f'{scheme}: axe finds no serious colour-contrast issue in the panel', not bad, bad)
+                if vp == 'desk' or scheme == 'dark':
+                    if self.SHOTS: await pg.add_style_tag(content='#toast{visibility:hidden !important}')
+                    await self.shot(pg, f'panel_{scheme}_{vp}')
+                await ctx.close()
+
     async def main(self):
         FB.banner(self.MODE)
         async with async_playwright() as p:
             b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=self.ARGS)
-            for name, fn in (('map', self.run_map), ('pick', self.run_pick), ('play', self.run_play), ('2d', self.run_2d), ('3d', self.run_3dphone), ('motion', self.run_motion)):
+            for name, fn in (('map', self.run_map), ('pick', self.run_pick), ('play', self.run_play), ('2d', self.run_2d), ('3d', self.run_3dphone), ('motion', self.run_motion), ('scheme', self.run_scheme)):
+                if name == 'scheme' and not self.M.get('dark'): continue
                 if self.want(name):
                     try: await fn(b)
                     except Exception as e: self.check(name, f'the {name} run finished', False, repr(e)[:600])

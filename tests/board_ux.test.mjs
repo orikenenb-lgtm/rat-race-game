@@ -36,7 +36,9 @@ const W13 = await E.ensureWorld('w13');   // w13: the lazy world (tile H, the sp
 const AUC = await import('../js/worlds/mech/auction.js');
 const W11 = await E.ensureWorld('w11'), W15 = await E.ensureWorld('w15');   // w11 / w15: the lazy worlds (tiles Z / H, their decks)
 const W12 = await E.ensureWorld('w12'), W16 = await E.ensureWorld('w16');
-const W14 = await E.ensureWorld('w14'), W17 = await E.ensureWorld('w17'), W18 = await E.ensureWorld('w18'), W19 = await E.ensureWorld('w19'), W20 = await E.ensureWorld('w20');   // the CATALOG-25 A3 / A4 maps (tiles J / V / Z / W / W)   // w12 / w16: the lazy worlds (tiles Z / H, their decks)
+const W14 = await E.ensureWorld('w14'), W17 = await E.ensureWorld('w17'), W18 = await E.ensureWorld('w18'), W19 = await E.ensureWorld('w19'), W20 = await E.ensureWorld('w20');
+const W21 = await E.ensureWorld('w21'), W22 = await E.ensureWorld('w22'), W23 = await E.ensureWorld('w23'), W24 = await E.ensureWorld('w24');   // the CATALOG-25 A5 / A6 maps (tile W each)
+const W25 = await (async () => { const I = await import('../js/worlds/index.js'); return I.isLoaded('w25') ? E.getWorld('w25') : I.registerWorld((await import('../js/worlds/w25.js')).default); })();   // the w25 draft, registered here like tests/w25.test.mjs   // the CATALOG-25 A3 / A4 maps (tiles J / V / Z / W / W)   // w12 / w16: the lazy worlds (tiles Z / H, their decks)
 const HDM = await import('../js/worlds/mech/holding.js'), HVM = await import('../js/worlds/adapters/harvest.js');
 const MNM = await import('../js/worlds/mech/multinational.js');
 
@@ -56,7 +58,7 @@ ok(typeof b2d.onTilePick(() => {}) === 'function' && b2d.cityKeys().length === 0
 const W = (id) => E.getWorld(id);
 /* T-tiles */
 const types = new Set();
-for (const wid of ['w1', 'w2', 'w3', 'w4', 'w5', 'w6', 'w7', 'w8', 'w9', 'w10', 'w11', 'w12', 'w13', 'w14', 'w15', 'w16', 'w17', 'w18', 'w19', 'w20', 'h']) {
+for (const wid of ['w1', 'w2', 'w3', 'w4', 'w5', 'w6', 'w7', 'w8', 'w9', 'w10', 'w11', 'w12', 'w13', 'w14', 'w15', 'w16', 'w17', 'w18', 'w19', 'w20', 'w21', 'w22', 'w23', 'w24', 'w25', 'h']) {
   let tiles; try { tiles = E.boardInfo(wid); } catch (e) { tiles = null; }
   ok(tiles && tiles.length === 40, `${wid}: 40 tiles`);
   for (const t of tiles || []) {
@@ -80,7 +82,7 @@ ok(T.landedText({ type: 'payday', name: 'יום משכורת' }) === 'נחתת �
 
 /* T-deck (MAJOR-2): words ↔ the world's own cards */
 const dealK = (c) => T.dealKind(c), mktK = (c) => T.marketKind(c);
-for (const wid of ['w1', 'w2', 'w3', 'w4', 'w5', 'w6', 'w7', 'w8', 'w9', 'w10', 'w11', 'w12', 'w13', 'w14', 'w15', 'w16', 'w17', 'w18', 'w19', 'w20', 'h']) {
+for (const wid of ['w1', 'w2', 'w3', 'w4', 'w5', 'w6', 'w7', 'w8', 'w9', 'w10', 'w11', 'w12', 'w13', 'w14', 'w15', 'w16', 'w17', 'w18', 'w19', 'w20', 'w21', 'w22', 'w23', 'w24', 'w25', 'h']) {
   const w = W(wid);
   for (const [type, deck, kindOf, WORDS] of [['deal', w.deals || [], dealK, { ...T.DEAL_WORDS, ...((T.DEAL_WORDS_W || {})[wid] || {}) }], ['market', w.market || [], mktK, { ...T.MARKET_WORDS, ...((T.MARKET_WORDS_W || {})[wid] || {}) }]]) {
     const tile = Object.values(w.tiles).find((t) => t.type === type); if (!tile) continue;
@@ -239,6 +241,34 @@ const uiKeys = new Set([...game.matchAll(/\bS\.ui\.(\w+)\s*(?:\?\?=|=(?!=))/g)].
   const tt = (Wd, type) => T.tileText(Object.values(Wd.tiles).find((t) => t.type === type), Wd).desc;
   ok(/מעילה/.test(tt(W14, 'crisis')) && /חברת הניסויים/.test(tt(W17, 'crisis')) && /שיטפון/.test(tt(W18, 'crisis')) && /חטיבה/.test(tt(W19, 'crisis')) && /מערכת המסחר/.test(tt(W20, 'crisis')), 'the five crisis tiles: their own decks in words');
   ok(/בנק ישראל/.test(tt(W14, 'market')) && /בועת ביוטק/.test(tt(W17, 'market')) && /ביטוח משנה/.test(tt(W18, 'market')) && /תום תקופת החסימה/.test(tt(W19, 'market')) && /סחיטת שורט/.test(tt(W20, 'market')) && !/איסור ייצוא/.test(tt(W20, 'market')), 'the five market tiles: their own news (w20 "ban" in its own words)');
+}
+/* T-w21 / w22 / w23 / w24 / w25: tile W — auction (💼 briefcase), cityOffer (🏗️ crane), tradeOffer (🚢 ship), stateOffer (🏛️ columns), groupOffer
+   (👑 crown): number-free until prepareWorldText builds them from the modules' constants (lbo.js LB.ddFee / BIDS; capture.js CP.ppp / pppM;
+   carry.js CP.lc; public.js ISLAND; apex.js); safe = pass; the crisis / market tiles in each deck's words (w21's "תקלה בקרן" in its own cards,
+   not w20's; w22 / w23 / w24 / w25 market kinds that mean something else elsewhere read in their own words) */
+{
+  const cnt = (Wd, ch) => [...Wd.board].filter((c) => c === ch).length;
+  const SP = [[W21, 'auction', 'briefcase', '#15803d', '#ffffff', '💼'], [W22, 'cityOffer', 'crane', '#2563eb', '#ffffff', '🏗️'], [W23, 'tradeOffer', 'ship', '#d97706', '#ffffff', '🚢'], [W24, 'stateOffer', 'columns', '#0f766e', '#ffffff', '🏛️'], [W25, 'groupOffer', 'crown', '#d4af37', '#111827', '👑']];
+  for (const [Wd, type, icon, color, ink, emoji] of SP) {
+    const t = Wd.tiles.W; ok(t && t.type === type && t.icon === icon && t.color === color && t.ink === ink && cnt(Wd, 'W') >= 6, `${Wd.id} tile W: ${type} (${icon}, ${color} / ${ink}), ${cnt(Wd, 'W')} on the board`);
+    ok(!/\d/.test(T.TILE_TEXT[type].desc), `${Wd.id} ${type} before prepareWorldText: number-free`);
+    ok((await T.prepareWorldText(Wd)).includes(type), `prepareWorldText builds ${Wd.id} ${type} (from ${Wd.mech[0].id})`);
+    const x = T.tileText(t, Wd); ok(x.emoji === emoji && x.short.length <= T.SHORT_MAX && /לוותר/.test(x.desc) && x.desc.length <= 180, `${Wd.id} W ${emoji} "${x.short}": ${x.desc}`);
+    ok(Wd.mech[0].tiles.W.safe === 'pass', `${Wd.id} W: safe = pass`);
+    for (const tt of Object.values(Wd.tiles)) ok(T.tileText(tt, Wd).short.length <= T.SHORT_MAX, `${Wd.id}: tile ${tt.type} short name ≤ 10`);
+  }
+  const LBm = await import('../js/worlds/adapters/lbo.js'), CPm = await import('../js/worlds/adapters/capture.js'), CYm = await import('../js/worlds/adapters/carry.js'), PBm = await import('../js/worlds/mech/public.js');
+  const d21 = T.tileText(W21.tiles.W, W21).desc; ok(d21.includes(`${Math.round(LBm.LB.ddFee * 1000) / 10}%`) && d21.includes(`${Math.round(LBm.BIDS.low * 100)}%`) && d21.includes(`${Math.round(LBm.BIDS.high * 100)}%`), 'w21 W text = lbo.js LB.ddFee / BIDS');
+  const d22 = T.tileText(W22.tiles.W, W22).desc; ok(d22.includes(`${Math.round(CPm.CP.ppp * 100)}%`) && d22.includes(`${Math.round(CPm.CP.pppM / 12)} שנים`), 'w22 W text = capture.js CP.ppp / pppM');
+  ok(T.tileText(W23.tiles.W, W23).desc.includes(`${Math.round(CYm.CP.lc * 1000) / 10}%`), 'w23 W text = carry.js CP.lc');
+  ok(T.tileText(W24.tiles.W, W24).desc.includes(PBm.ISLAND), 'w24 W text = public.js ISLAND (the fictional island)');
+  const tt = (Wd, type) => T.tileText(Object.values(Wd.tiles).find((t) => t.type === type), Wd).desc;
+  ok(/תובע על דיווח/.test(tt(W21, 'crisis')) && !/מערכת המסחר/.test(tt(W21, 'crisis')) && /מערכת המסחר/.test(tt(W20, 'crisis')) && /קבלן/.test(tt(W22, 'crisis')) && /חברת שילוח/.test(tt(W23, 'crisis')) && /ספק שתובע את המשרד/.test(tt(W24, 'crisis')) && /המטה/.test(tt(W25, 'crisis')), 'the five crisis tiles: their own decks in words (w21 ≠ w20 under the same name)');
+  ok(/שוק האשראי נסגר/.test(tt(W21, 'market')) && /חלון יציאה/.test(tt(W21, 'market')) && !/הקפאת היתרים/.test(tt(W21, 'market')), 'w21 market: its own news ("freeze" in its words)');
+  ok(/שביתה בבתי הספר/.test(tt(W22, 'market')) && !/מפעל הבטון/.test(tt(W22, 'market')) && /עתירה/.test(tt(W22, 'market')), 'w22 market: its own news ("strike" / "recession" in its words)');
+  ok(/הלם היצע/.test(tt(W23, 'market')) && /מחסור בדולרים/.test(tt(W23, 'market')) && !/סחיטת שורט|יבול שיא|הבורסה זזה/.test(tt(W23, 'market')), 'w23 market: its own news ("shock" / "squeeze" / "glut" in its words)');
+  ok(/מיתון בעולם/.test(tt(W24, 'market')) && /בהלה בשוק האג"ח/.test(tt(W24, 'market')) && !/ישראל/.test(tt(W24, 'market') + tt(W24, 'stateOffer') + tt(W24, 'crisis')), 'w24 market: its own news, no real institution');
+  ok(/רשות התחרות/.test(tt(W25, 'market')) && !/עוד שדות סולאריים/.test(tt(W25, 'market')), 'w25 market: its own news ("boom" / "antitrust" in its words)');
 }
 /* T-w12 / w16: tile Z (division, 👑 crown, #166534 / #fff) and tile H (produce, 📊 bars, #0284c7 / #fff): number-free until prepareWorldText
    builds them from holding.js (HD.down, SLOTS) / adapters/harvest.js (HV.water); the deal / market / crisis tiles name what their decks do */
