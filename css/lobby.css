@@ -1192,9 +1192,9 @@ body.lb-lobby-open { overflow: hidden; }
 .map-tag-learn { background: rgba(37, 99, 235, .92) !important; }
 /* T09: ∞ opened */
 .end-open { margin: 8px 20px 0; padding: 10px 14px; border-radius: 14px; background: light-dark(#efe7ff, #2c2446); font-size: 15px; line-height: 1.4; text-align: center; }
-/* T35 / R1-17: achievement toasts never sit on the end-screen title while the lobby overlay is up */
-/* (mid-screen: the title is at the top, the sticky actions at the bottom; both toasts ignore the pointer) */
-body.lb-lobby-open #achv, body:has(.lb-end) #lb-toast { top: 42%; bottom: auto; }
+/* T35 / R1-17: the lobby toast never sits on the end-screen title (mid-screen: the title is at the top, the sticky actions at the
+   bottom; it ignores the pointer). The in-game #achv card's matching rule lives with #achv in css/game-play.css (A4: one z / place scale). */
+body:has(.lb-end) #lb-toast { top: 42%; bottom: auto; }
 /* T35: on a phone the (≤ 3) secondary actions share one row under the primary, so the sticky bar stays two rows high */
 @media (max-width: 560px) { .end-acts > :not(.lb-big) { flex: 1 1 88px; min-width: 0; padding-inline: 6px; font-size: 14px; white-space: nowrap; } }
 /* A4 (T06): the yes / no sheet (restore a code, switch to / remove a saved account) and the list of accounts saved on this device */
