@@ -51,7 +51,7 @@
      backdrop < the HUD (one compact row while a card is open, the card starts under it) < floating chips < coach < story < modal
      dialogs (#gm) < transient feedback (news line, verdict, paper, toast, coins, achievement) < recovery < loading. */
   --z-board:0; --z-panel:3; --z-banner:4; --z-card:6; --z-hud:7; --z-float:8; --z-coach:25; --z-story:28; --z-modal:30;
-  --z-news:32; --z-verdict:33; --z-paper:34; --z-toast:35; --z-coin:36; --z-celebrate:40; --z-hudmenu:45; --z-recover:60; --z-loading:100;
+  --z-news:32; --z-verdict:33; --z-paper:34; --z-toast:35; --z-coin:36; --z-celebrate:40; --z-hudmenu:45; --z-loading:100; --z-recover:110; --z-skip:120;
   /* motion (js mirror: vocab.js MOTION). Feedback motion never exceeds --dur-max. */
   --dur-1:120ms; --dur-2:200ms; --dur-3:350ms; --dur-4:480ms; --dur-max:600ms;
   --ease-out:cubic-bezier(.2,.8,.2,1); --ease-pop:cubic-bezier(.2,1.4,.4,1);
@@ -115,6 +115,10 @@ textarea{padding:10px 12px}
 .num,.lb-num{font-family:var(--font)}
 :is(h1,h2,h3,.end-title,.banner b,.st-age b,.ach b,#coach .bubble b,.map-name,.wv-cname b,.lb-dh-txt b,.life-age,.life-q,.np-h b,.pf-dq b,.end-place b,.duel-title) :is(.num,.lb-num),
 :is(.st-age b,.end-place b,.pf-dq b,.ach b).num{font-weight:800}
+/* a11y: "לדלג לקוביות" — the first Tab stop of the game screen, visible only while focused */
+.skip{position:fixed;top:8px;inset-inline-start:8px;z-index:var(--z-skip);padding:10px 16px;border-radius:12px;background:var(--paper);color:var(--ink);font-weight:800;text-decoration:none;box-shadow:var(--shadow);transform:translateY(-200%);opacity:0;pointer-events:none}
+.skip[hidden],body:has(#start:not([hidden])) .skip,body:has(#loading:not([hidden])) .skip{display:none}
+.skip:focus,.skip:focus-visible{transform:none;opacity:1;pointer-events:auto;outline:3px solid var(--focus)}
 .sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
 svg{fill:currentColor}
 small{font-size:max(var(--fs-cap),.8333em)} /* the browser default "smaller" drops below 12px under 14px text */

@@ -16,7 +16,7 @@ globalThis.document = { addEventListener: noop, querySelector: () => null, query
 if (!globalThis.localStorage) globalThis.localStorage = { getItem: () => null, setItem: noop, removeItem: noop };
 const ui = await import('../js/ui.js');
 
-let deals = 0, cashLines = 0, cfLines = 0, offers = 0, loans = 0;
+let deals = 0, cashLines = 0, cfLines = 0, offers = 0, loans = 0, priced = 0;
 for (const wid of ['w1', 'w2', 'w3', 'w4']) {
   for (const seed of [11, 12, 13, 14, 15, 16]) {
     const st = E.createGame({ worldId: wid, seed, mode: 'free' }); const r = prng(seed * 7 + 1);
@@ -42,7 +42,11 @@ for (const wid of ['w1', 'w2', 'w3', 'w4']) {
           }
           for (const o of ev.options.filter((x) => /^offer:/.test(x.id))) {
             offers++; const t = ui.offerText(o, ev); const pct = +o.id.split(':')[1];
-            ok(t.startsWith(`להציע ${E.fmtM(d0(ev) - o.saved)}`) && t.includes(`${pct}%`) && t.includes(`${E.fmtM(o.saved)} פחות`) && (o.chance == null || t.includes(`סיכוי ${Math.round(o.chance * 100)}%`)), `offer label names the price offered: "${t}"`);
+            // the label's price is the price the engine accepts: run the offer on a copy with the seller saying yes
+            const sh = structuredClone(st); sh.pending.negR = -1; if (sh.pending.rv) sh.pending.rv.close = 0;
+            let accepted = null; try { const x = E.choose(sh, null, o.id, {}); const ne = (x && x.event) || E.currentEvent(sh); accepted = ne && ne.type === 'deal' ? ne.data.cost : null; } catch (e) { accepted = null; }
+            if (accepted != null) { priced++; ok(ui.offerPrice(o, ev) === accepted, `offer ${pct}%: label price ${ui.offerPrice(o, ev)} = the engine's accepted price ${accepted}`); ok(t.startsWith(`להציע ${E.fmtM(accepted)}`) && t.includes(`${E.fmtM(d0(ev) - accepted)} פחות`), `offer label: "${t}"`); }
+            ok(t.includes(`${pct}%`) && (o.chance == null || t.includes(`סיכוי ${Math.round(o.chance * 100)}%`)), `offer label names the discount and the chance: "${t}"`);
             ok(!/פחות \(₪[\d,]+\) ·/.test(t), 'no bare "(₪X)" after "פחות"');
           }
           ok(ui.declineOption(ev) && ui.declineOption(ev).id === 'pass', `${wid}/${seed}: Escape on a deal = "${(ev.options.find((o) => o.id === 'pass') || {}).label}"`);
@@ -57,7 +61,10 @@ for (const wid of ['w1', 'w2', 'w3', 'w4']) {
   }
 }
 function d0(ev) { return ev.data.cost; }
-ok(deals > 40 && offers > 40, `deal cards checked: ${deals} (${offers} offers, ${loans} buy options with a loan)`);
+ok(deals > 40 && offers > 40 && priced > 40, `deal cards checked: ${deals} (${offers} offers, ${priced} priced against the engine, ${loans} buy options with a loan)`);
+// T37: HUD units — rounding happens before the unit is chosen
+const HP = (n) => { const x = ui.hudMoneyParts(n); return `${x.sign}${x.num} ${x.unit}`; };
+for (const [n, want] of [[100000, '100 א׳'], [999499, '999 א׳'], [999500, '1 מ׳'], [1000000, '1 מ׳'], [2770000, '2.77 מ׳'], [-384000, '−384 א׳'], [999500000, '1 מיליארד'], [12345, '12.3 א׳']]) ok(HP(n) === want, `hudMoneyParts(${n}) = "${want}" (got "${HP(n)}")`);
 if (VERBOSE) console.log({ deals, cashLines, cfLines, offers, loans });
 // T13: the grid's equity label is only used when no part of the down payment is borrowed (source contract)
 const src = readFileSync(new URL('../js/ui.js', import.meta.url), 'utf8');

@@ -1381,7 +1381,8 @@ body:has(#evm:not([hidden])) #boardTools{display:none}
 /* ============================================================ A2 (audit 2026-11-28): in-game UI fixes */
 /* T29 (R4-01 / R4-02): while a card is open the HUD folds to ONE row (cash · cash flow · month · tools); the card starts under the
    HUD's real bottom (ui.js placeCard → --ev-top), so no HUD chip covers it; the card gets the rest of the screen. */
-body.ev-open .hlife,body.ev-open .hist,body.ev-open #hNext{display:none!important}
+body.ev-open .hlife,body.ev-open #hNext{display:none!important}
+@media (max-width:1023px),(max-height:520px){ body.ev-open .hist{display:none!important} }
 @media (max-width:600px){
   body.ev-open .hud{grid-template-areas:"home stats stats tools"}
   body.ev-open .hud .hworld,body.ev-open .hud .hgoal,body.ev-open .hud .hen{display:none}
@@ -1401,7 +1402,11 @@ body.ev-open #evCard{max-height:calc(100dvh - var(--ev-top,96px) - 12px)}
   body.ev-open #evCard h2{font-size:21px}
 }
 /* T64: modal dialogs sit above every side panel; persistent side panels step aside while any dialog is open */
-body.dlg-open :is(.hist,#t6news,#boardTools,#turnChip,.gpanel,.debtc,#t6branch){visibility:hidden}
+body.dlg-open :is(#boardTools,#turnChip,.gpanel,.debtc,#t6branch){visibility:hidden}
+/* desktop keeps the news line and the history strip readable beside a card; phones / short screens give the dialog the room */
+@media (max-width:1023px),(max-height:520px){ body.dlg-open :is(.hist,#t6news){visibility:hidden} }
+/* short landscape: a toast never covers the card's title or the sticky decision column — it drops to the bottom edge */
+@media (orientation:landscape) and (max-height:520px){ body.dlg-open #toast{top:auto;bottom:calc(6px + var(--safe-b))} }
 /* T29: at 1280 the docked report starts under the HUD + life chips row (its title was under the chips) */
 @media (min-width:821px){ body.has-life #sheet{top:184px} }
 

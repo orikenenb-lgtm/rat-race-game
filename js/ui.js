@@ -96,11 +96,23 @@ const compact = () => innerWidth < 600;
 const money = (n) => (compact() && Math.abs(n) >= 1e5 ? moneyOf(Math.round(n), 'short') : fmtM(n));
 /** the HUD's money stats on a phone (HTML): up to ₪99,999 the full figure (as on the cards and the report); from ₪100,000 3 significant
  *  digits + a small Hebrew unit ("₪384 א׳", "₪2.77 מ׳") — about the width the old Latin "₪384K" had; the unit word in full for screen readers */
+/** 3 significant digits + unit, the rounding done BEFORE the unit is chosen (₪999,500 → "1 מ׳", never "1000 א׳"). Pure, exported for tests. */
+export function hudMoneyParts(n) {
+  const a = Math.abs(Math.round(n)); const sign = n < 0 && a ? '−' : '';
+  const sig3 = (x) => (x >= 100 ? Math.round(x) : x >= 10 ? Math.round(x * 10) / 10 : Math.round(x * 100) / 100);
+  const U = [[1e9, 'מיליארד', 'מיליארד'], [1e6, 'מ׳', 'מיליון'], [1e3, 'א׳', 'אלף']];
+  for (let i = 0; i < U.length; i++) {
+    const [base, unit, word] = U[i]; if (a < base && i < U.length - 1) continue;
+    const v = sig3(a / base);
+    if (v >= 1000 && i > 0) { const [b2, u2, w2] = U[i - 1]; return { sign, num: String(sig3(a / b2)), unit: u2, word: w2 }; }
+    return { sign, num: String(v), unit, word };
+  }
+  return { sign, num: String(a), unit: '', word: '' };
+}
 function hudMoneyHtml(n) {
   const a = Math.abs(Math.round(n)); if (!compact() || a < 1e5) return esc(fmtM(n));
-  const sg = n < 0 ? '−' : ''; const [v, u, w] = a >= 1e9 ? [a / 1e9, 'מיליארד', 'מיליארד'] : a >= 1e6 ? [a / 1e6, 'מ׳', 'מיליון'] : [a / 1e3, 'א׳', 'אלף'];
-  const t = v >= 100 ? String(Math.round(v)) : v >= 10 ? (Math.round(v * 10) / 10).toString() : (Math.round(v * 100) / 100).toString();
-  return `${sg}₪${t}<small class="u" aria-hidden="true">${u}</small><span class="sr"> ${w}</span>`;
+  const P = hudMoneyParts(n);
+  return `${P.sign}₪${P.num}<small class="u" aria-hidden="true">${P.unit}</small><span class="sr"> ${P.word}</span>`;
 }
 const moneyS = (n) => (Math.round(n) > 0 ? '+' : '') + money(n);
 
@@ -1113,6 +1125,12 @@ export function setRollEnabled(b) {
   // wave 3a (review MAJOR-1): the tile list waits while the roll waits (a move, a card, the end) — it can never stack with a card
   const l = $('#tilesBtn'); if (l) { l.disabled = !b; l.setAttribute('aria-disabled', String(!b)); }
 }
+/** a11y (review): the skip link (index.html #skipRoll, first in the Tab order) jumps to the dice; with the roll not ready, to the open card */
+document.addEventListener('click', (e) => {
+  const a = e.target && e.target.closest ? e.target.closest('a.skip') : null; if (!a) return;
+  e.preventDefault(); const r = $('#roll');
+  if (r && !r.disabled) r.focus(); else { const t = $('#evm') && !$('#evm').hidden ? $('#evTitle') : null; if (t) { t.setAttribute('tabindex', '-1'); t.focus(); } else if (r) { r.setAttribute('tabindex', '0'); r.focus(); } }
+});
 export function focusRoll() { const r = $('#roll'); if (r && !r.disabled && $('#evm').hidden && $('#gm').hidden && !lobbyOpen()) r.focus({ preventScroll: true }); }
 
 /* ============================================================ flying coins */
@@ -1223,6 +1241,7 @@ export function openEvent(ev, ctx, onChoose) {
   if (gpOpen) goalPanel(false);   // wave 2: the card wins over the goal panel
   debtChip(null);                 // … and over the new-debt chip (the card is the next thing to read)
   evState = { ev, ctx, onChoose, q: 0, roi: false, hint: null, imp: { open: null, ref: null, cache: new Map() }, shownAt: performance.now() };
+  keyBlock = false;
   if (phoneQ()) { const vd = $('#verdict'); if (vd && /\bon\b/.test(vd.className)) vd.className = vd.className.replace(/\bon\b/, '').trim(); toastAside(); stickyAside(); } // phones: the new card wins
   renderEvent(true);
   document.body.classList.add('ev-open'); dlgSync();   // T29: the HUD folds to its money row; the card starts right under it
@@ -1304,6 +1323,9 @@ let keyBlock = false;
 function onCardKey(e) {
   if (!evState) return;
   if (e.key === 'Escape') {
+    // only a money card (buy / sell / borrow) declines on Escape: never the tutorial intro (skipping it is permanent), never a held key,
+    // never another card's "לא עכשיו" that costs something (a course offer)
+    if (e.repeat || !evState.ev || evState.ev.type === 'intro' || !moneyCard(evState.ev)) return;
     if (e.target && e.target.closest && e.target.closest('details[open] > summary, .rvpop')) return;
     const d = declineOption(evState.ev); if (!d) return;
     e.preventDefault(); e.stopPropagation(); sfx('click'); evState.onChoose(d.id, {}); return;
@@ -1626,17 +1648,24 @@ function effectChoices(ev) {
 /** Negotiation: offer −5/−10/−15% with the acceptance chance (and the risk of losing the deal).
  *  T31: the offer is named by the PRICE offered ("להציע ₪49,400"), the discount and the saving next to it — never a bare "(₪2,600)". */
 const offerPct = (o) => +String(o.id).split(':')[1] || 0;
-function offerPrice(o, ev) { const cost = ev && ev.data && +ev.data.cost; return cost && o.saved != null ? cost - o.saved : null; }
+/** the price the seller accepts — the engine's own rounding (engine.js negotiate: the down payment and the debt are cut separately, each to ₪100) */
+const r100u = (x) => Math.round(x / 100) * 100;
+function offerCut(o, ev) {
+  const d = ev && ev.data; const cost = d && +d.cost; if (!cost) return null; const down = +d.down || 0; const f = offerPct(o) / 100;
+  return r100u(down * f) + r100u((cost - down) * f);
+}
+export function offerPrice(o, ev) { const cut = offerCut(o, ev); return cut == null ? null : +ev.data.cost - cut; }
 export function offerText(o, ev) {
   const pct = offerPct(o); const pr = offerPrice(o, ev); const ch = o.chance != null ? Math.round(o.chance * 100) : null;
-  return `${pr != null ? `להציע ${fmtM(pr)} — מחיר נמוך ב־${pct}%` : `להציע מחיר נמוך ב־${pct}%`}${o.saved != null ? ` (${fmtM(o.saved)} פחות)` : ''}${ch != null ? ` · סיכוי ${ch}%` : ''}`;
+  const cut = offerCut(o, ev) ?? o.saved;
+  return `${pr != null ? `להציע ${fmtM(pr)} — מחיר נמוך ב־${pct}%` : `להציע מחיר נמוך ב־${pct}%`}${cut != null ? ` (${fmtM(cut)} פחות)` : ''}${ch != null ? ` · סיכוי ${ch}%` : ''}`;
 }
 /** the card's options as shown: offer options carry the T31 label (ids unchanged) */
 function viewOf(ev) { return ev.options.some((o) => /^offer:/.test(o.id)) ? { ...ev, options: ev.options.map((o) => (/^offer:/.test(o.id) ? { ...o, label: offerText(o, ev) } : o)) } : ev; }
 function offerRow(offers, ev) {
   return `<div class="nego"><p class="mh">🤝 להציע מחיר נמוך יותר? <small>אם המוכר יסרב — העסקה נסגרת.</small></p><div class="nrow">${offers.map((o) => {
     const pct = offerPct(o); const ch = o.chance != null ? Math.round(o.chance * 100) : null; const pr = offerPrice(o, ev);
-    return `<button class="noff" data-o="${esc(o.id)}" ${o.enabled ? '' : 'disabled'} aria-label="${esc(offerText(o, ev))}${o.rivalRisk > 0 ? ` · ${Math.round(o.rivalRisk * 100)}% שיקדימו אותך` : ''}"><span class="nlab">${pr != null ? `להציע <b class="num">${fmtM(pr)}</b>` : 'להציע'}</span><small>${iso(pct + '%')} פחות${o.saved != null ? ` (${iso(fmtM(o.saved))})` : ''}</small>${ch != null ? `<small class="${ch >= 60 ? 'pos' : ch >= 35 ? '' : 'neg'}">סיכוי ${iso(ch + '%')}</small><i class="chbar"><i style="width:${ch}%"></i></i>` : ''}${rvChip(o)}</button>`;
+    return `<button class="noff" data-o="${esc(o.id)}" ${o.enabled ? '' : 'disabled'} aria-label="${esc(offerText(o, ev))}${o.rivalRisk > 0 ? ` · ${Math.round(o.rivalRisk * 100)}% שיקדימו אותך` : ''}"><span class="nlab">${pr != null ? `להציע <b class="num">${fmtM(pr)}</b>` : 'להציע'}</span><small>${iso(pct + '%')} פחות${(offerCut(o, ev) ?? o.saved) != null ? ` (${iso(fmtM(offerCut(o, ev) ?? o.saved))})` : ''}</small>${ch != null ? `<small class="${ch >= 60 ? 'pos' : ch >= 35 ? '' : 'neg'}">סיכוי ${iso(ch + '%')}</small><i class="chbar"><i style="width:${ch}%"></i></i>` : ''}${rvChip(o)}</button>`;
   }).join('')}</div></div>`;
 }
 

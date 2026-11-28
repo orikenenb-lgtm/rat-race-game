@@ -70,6 +70,7 @@
 <link rel="modulepreload" href="js/worlds/open-economy.js">
 </head>
 <body data-world="w1">
+<a href="#roll" class="skip" id="skipRoll">לדלג לקוביות</a>
 <canvas id="c" aria-label="לוח המשחק התלת־ממדי"></canvas>
 <div id="board2d" hidden></div>
 
@@ -92,9 +93,6 @@
   </div>
 </header>
 
-<aside id="sheet" aria-label="הדוח הכספי"></aside>
-<div id="sheetBack"></div>
-
 <section id="bar" aria-label="המנטור והקובייה">
   <div id="mentor">
     <div class="av" aria-hidden="true">אע</div>
@@ -108,6 +106,9 @@
     <button id="sheetBtn" class="chip" aria-controls="sheet" aria-expanded="false"></button>
   </div>
 </section>
+
+<aside id="sheet" aria-label="הדוח הכספי"></aside>
+<div id="sheetBack"></div>
 
 <div id="recover" class="recover" hidden role="alertdialog" aria-labelledby="recoverT" aria-describedby="recoverD"></div>
 <div id="toast" role="status" aria-live="polite"></div>
