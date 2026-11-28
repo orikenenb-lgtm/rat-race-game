@@ -372,7 +372,7 @@ function onContext(ev) {
 }
 
 /* ============================================================ מצב קל (lite) switch + notices */
-let liteJustOn = false, noticeDone = false;
+let liteJustOn = false, noticeDone = false, liteAfterRoll = false, rolledHere = false;   // A4 (A2 hook): the N7 "מצב קל" offer waits for the first roll
 function syncLiteBtn() {
   const b = $('#liteBtn'); if (!b) return;
   const on = scene.kind !== '3d';
@@ -410,6 +410,9 @@ function rendererNotice() {
   if (rendererInfo.kind === '3d') { try { failed = scene.failedModels(); } catch (e) { failed = []; } }
   const n = OV.noticeFor({ ...rendererInfo, failed: failed.length, lowPower: !!scene.lowPower, liteOffered: !!settings.liteOffered, liteAllowed: flag('board2d') !== 'off' });
   if (!n) return;
+  // A4 / A2 review: "התלת־ממד כבד?" is a guess from the device class — offered only once the player has rolled in this page (they have
+  // seen the board move), never over the world banner of a new game. A cause the player must know about (N1–N8 failures) is not delayed.
+  if (n.id === 'N7' && !rolledHere) { liteAfterRoll = true; return; }
   noticeDone = true;
   if (!n.text) return;
   if (n.id === 'N7') { settings.liteOffered = true; writeSettings({ liteOffered: true }); }
@@ -1263,12 +1266,13 @@ function wireHold() {
 /* ============================================================ turn */
 async function turn() {
   if (stuck || busy || !S || S.over || summarized || ui.isEventOpen() || !$('#start').hidden) return;
-  if (D && !D.canRoll()) { ui.toast(D.waiting() ? 'סיימת את הסבב — מחכים ליריבים' : 'רגע…'); return; }
+  if (D && !D.canRoll()) { ui.toast(D.waiting() ? 'סיימת את הסבב — מחכים לשחקנים בחדר' : 'רגע…'); return; }
   const my = gen; busy = true; ui.setRollEnabled(false); ui.toggleSheet(false); ui.hidePractice?.(); ui.clearStickyNews?.();
   flows++; flowTick++;
   try { await turnBody(my); }
   catch (e) { if (my === gen && !stuck) enterStuck(e, 'turn'); }
   finally { flows--; flowTick++; rolling = false; setOutPending(false); }
+  if (liteAfterRoll && rolledHere && my === gen && !stuck && S && !S.over) { liteAfterRoll = false; rendererNotice(); }
 }
 async function turnBody(my) {
   const m0 = E.metrics(S);
@@ -1286,7 +1290,7 @@ async function turnBody(my) {
   ui.turnChip?.('זורקים…');   // §13 turn state
   ui.debtChip?.(null);          // wave 2 (G-07): the new-debt chip stays until the next roll (no timed dismissal)
   try { out = D ? await D.roll(S) : E.rollDice(S); } catch (e) { console.error(e); scene.cancelHold(); busy = false; ui.setRollEnabled(true); ui.turnChip?.(null); return; }
-  setOutPending(true);
+  setOutPending(true); rolledHere = true;
   persist(); // T1: save the rolled state before any scene/ui work (a reload or a broken flow resumes at the landing, same dice, no extra ⚡)
   flowTick++;
   const faces = Array.isArray(out.dice) && out.dice.length ? out.dice : [out.die];
