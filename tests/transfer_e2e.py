@@ -114,7 +114,7 @@ async def main():
         await D.fill('.lb-profile form[data-form=nick] input[name=nick]', 'טסט־דלת'); await D.click('.lb-profile form[data-form=nick] button')
         await D.wait_for_function("() => import('./js/net.js').then(n => n.net.hasMe())", timeout=20000); await D.wait_for_timeout(2500)
         dme = await D.evaluate("() => import('./js/net.js').then(n => n.net.me())")
-        await D.evaluate("() => document.querySelector('[data-act=profile]').click()"); await D.wait_for_selector('#pfRestore')
+        await D.evaluate("() => { const b = document.querySelector('[data-act=profile]'); if (b) b.click(); }"); await D.wait_for_selector('#pfRestore')
         check(await D.locator('.pf-idbak').count() == 0, 'D: no saved accounts listed before any restore')
         # the short code, next to the full code
         await D.click('[data-act=code-short]'); sc = (await D.inner_text('#pfCodeS')).strip()
