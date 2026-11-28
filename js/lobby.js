@@ -248,7 +248,7 @@ function achToast(a) {
   a = achText(a);
   if (lobbyVisible()) { sfx('achievement'); miniToast(`🏅 הישג חדש: ${a.name}`); return; }
   // ui.achievementToast plays its own sound
-  ui().then((u) => { if (u.achievementToast) u.achievementToast({ name: a.name, desc: a.desc, icon: ACH_ICON[a.icon] || '🏅' }); else { sfx('achievement'); miniToast(`🏅 ${a.name}`); } });
+  ui().then((u) => { if (u.achievementToast) u.achievementToast({ id: a.id, name: a.name, desc: a.desc, icon: ACH_ICON[a.icon] || '🏅' }); else { sfx('achievement'); miniToast(`🏅 ${a.name}`); } });
 }
 async function copyText(text, okMsg = 'הועתק') {
   try { await navigator.clipboard.writeText(text); toast(okMsg); }

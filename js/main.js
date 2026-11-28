@@ -109,7 +109,7 @@ function useFallback() {
   if (fbOn) return; fbOn = true;
   openLobby = fallbackLobby; lobbyResume = null;
   bus.on('game:end', (p) => fallbackEnd(p));
-  bus.on('achievement', ({ ids = [] } = {}) => ids.forEach((id) => { const a = achText(achievementById(id)); if (a) loadUI().then((u) => u && u.achievementToast({ name: a.name, desc: a.desc })); }));
+  bus.on('achievement', ({ ids = [] } = {}) => ids.forEach((id) => { const a = achText(achievementById(id)); if (a) loadUI().then((u) => u && u.achievementToast({ id: a.id, name: a.name, desc: a.desc })); }));
 }
 // the built-in picker / end screen only run after loadUI() resolved (useFallback callers await it); plain fallbacks keep them safe
 const esc = (t) => (UI ? UI.esc(t) : String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));

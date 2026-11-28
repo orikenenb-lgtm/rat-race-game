@@ -5,6 +5,7 @@ import { fmt, fmtM, sgn, fmtP, genderize, starThresholds, money as moneyOf } fro
 import { goalPanelModel, monthsText, partTag, meterLabel, isStreak, covX, partText1420, partText2125, debtExpenseLines } from './hudgoal.js';
 import { displayLesson } from './data/lessons-meta.js';   // wave 3a: misleading lesson titles → display overrides   // 3D upgrade wave 2 (A2 G-04): the "יעד העולם" panel model (pure, engine outputs only)
 import { sfx } from './audio.js';
+import { achText } from './achv-text.js';   // A4 / T15: an achievement shown in-game uses the display texts (the engine copy is pinned)
 import { mapLabel, mapNo, groupOf } from './worlds-groups.js';   // 2026-11-25: a level is a מפה inside one of 6 עולמות ("מפה 2 · הכסף הגדול")
 import { reducedMotion } from './motion.js';
 import { bus } from './bus.js';
@@ -260,6 +261,8 @@ const coversContent = () => !!evState || shown('#gm') || shown('#story') || lobb
 const aq = []; let aBusy = false;
 /** Celebratory slide-in card with sound (used for achievements and unlocks). */
 export function achievementToast(a = {}) {
+  // A4: an engine achievement (it carries its id; level-up / exit cards do not) → the T15 display text, whoever called
+  if (a && a.id && !a.kind) { const t = achText({ id: a.id, name: a.name, desc: a.desc }); a = { ...a, name: t.name, desc: t.desc }; }
   if (a.first) { const i = aq.findIndex((x) => !x.first); aq.splice(i < 0 ? aq.length : i, 0, a); } else aq.push(a);   // §4.2 rule 3: level-up / world entry first
   if (!aBusy) nextAch();
 }
