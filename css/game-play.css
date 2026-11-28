@@ -1411,7 +1411,7 @@ body.dlg-open :is(.hist,#t6news,#boardTools,#turnChip,.gpanel,.debtc,#t6branch){
 #evCard.ev-deal.golden .ev-head{background:light-dark(#fff4cf,#3a2f17)}
 @media (max-width:600px){ #evCard.ev-deal .ev-head{top:-18px;margin:0 -16px;padding:6px 16px} }
 @media (orientation:landscape) and (max-height:520px){ body.ev-open #evCard.ev-deal .ev-head{top:-14px;margin:0;padding:4px 0} }
-#evCard .ev-head h2{margin:0}
+#evCard.ev-deal .ev-head h2{margin:4px 0 0}
 .ev-sum{margin:2px 0 0;font-size:14px;font-weight:700;color:var(--mut)}
 .ev-sum .num{color:var(--ink)}
 .bname{font-weight:700;opacity:.9}

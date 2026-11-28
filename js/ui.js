@@ -1689,7 +1689,6 @@ function renderEvent(first) {
   c.className = 'card ev-' + ev.type + (ev.golden ? ' golden' : '') + (first ? '' : ' pop-off');
   if (ev.type === 'trade') { if (first || !c.querySelector('#qs')) { c.innerHTML = tradeHtml(ev); fillCandles(ev); } tradeUpd(true); return; }
   const fn = BODY[ev.type] || (() => '');
-  evState.dealMore = '';
   let body = '';
   try { body = fn(ev, ctx) || ''; } catch (e) { console.error('card body', e); }
   if (ev.type === 'life' || ev.type === 'story') body += storyTagsHtml(ev);   // T3 UI-2: tags + the chain's odds right under the text
@@ -1718,9 +1717,9 @@ function renderEvent(first) {
   const hev = (bizM && ev.data && (ev.data.l1 || (ev.data.summary && ev.data.summary.l1))) || pdCompact ? { ...ev, text: '' } : ev;   // T3: L1 says the numbers once (payday: the summary line does)
   const imp = impactPanelHtml(ev, M);
   const keepOpen = first ? [] : [...c.querySelectorAll('details.pdmore[open], details.pddet[open]')].map((d) => d.classList[0]);   // wave 3a: a re-render keeps them open
-  // T28: on a deal, the calculation and the "game vs real world" line are one folded "פרטים" (the impact panel is its own disclosure)
-  const more = ev.type === 'deal' ? [evState.dealMore || '', realityLine(ev.data)].filter(Boolean).join('') : '';
-  const moreHtml = more ? `<details class="evmore"${dealMoreOpen ? ' open' : ''}><summary>ℹ️ פרטים: החישוב, ומה שונה במציאות</summary>${more}</details>` : '';
+  // T28: on a deal the long "game vs real world" paragraph is folded (the calculation is already on demand, the impact panel is its own disclosure)
+  const more = ev.type === 'deal' ? realityLine(ev.data) : '';
+  const moreHtml = more ? `<details class="evmore"${dealMoreOpen ? ' open' : ''}><summary>ℹ️ במשחק מול המציאות</summary>${more}</details>` : '';
   c.innerHTML = head(hev, M) + (bizM ? '' : vlineHtml(evState.verdict)) + body + shortfallLine(ev.data) + (ev.type === 'deal' ? moreHtml : realityLine(ev.data)) + hintPanelHtml(ev) + (pdCompact ? '' : imp) + '<p class="err" role="alert"></p>' + actions + later + focus + (pdCompact ? planDetails(ev, imp) : '');
   for (const k of keepOpen) c.querySelector('details.' + k)?.setAttribute('open', '');
   markHint(c, ev);
@@ -2121,8 +2120,7 @@ const BODY = {
       <div class="roi" id="roiBox" ${evState.roi ? '' : 'hidden'}>תשואה על ההון = תזרים שנתי ÷ ${d.loanNeeded > 0 ? 'התשלום הראשון (חלק ממנו בהלוואה)' : 'הון עצמי'}<br>${roiEq(d)}<br><span class="note">התזרים כבר כולל את תשלומי ה${esc(d.debtLabel)}.${d.roiFix != null ? ` בריבית קבועה: ${iso(d.roiFix + '%')} בשנה.` : ''}</span>${d.roiVsLoan ? `<p class="vs">${escI(d.roiVsLoan)}</p>` : ''}</div>` : '';
     const cash = `<p class="note">יש לך ${num(fmtM(d.cash))} במזומן.${short ? ` חסרים ${num(fmtM(short))}${d.loanNeeded ? ` — הבנק ילווה ${num(fmtM(d.loanNeeded))} (עולה ${num(fmtM(d.loanMonthly))} בחודש)` : ''}.` : ''}</p>`;
     const neg = d.negotiated ? `<p class="okmsg">🤝 המוכר הסכים: ${iso('−' + d.negotiated.pct + '%')} — חסכת ${num(fmtM(d.negotiated.saved), 'pos')}</p>` : '';
-    evState.dealMore = roiBtn;   // T28: the calculation goes into "פרטים" (renderEvent), the numbers + inspections stay open
-    return neg + rivalsRow(ev) + grid(rows) + ddBox(ev) + extra + cash;
+    return neg + rivalsRow(ev) + grid(rows) + ddBox(ev) + extra + roiBtn + cash;
   },
   doodad(ev) {
     const d = ev.data; const canSkip = ev.options.some((o) => o.id === 'skip');
