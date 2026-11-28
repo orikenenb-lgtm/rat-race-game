@@ -1168,8 +1168,15 @@ body.lb-lobby-open { overflow: hidden; }
 .lb-cont-home small { font-size: 14px; color: var(--mut); text-align: center; }
 /* T07: the invite asks before joining */
 .lb-invite .lb-acts { margin-top: 12px; }
-.lb-invite .lb-acts button:not(.primary), .lb-inv-no { background: rgba(255, 255, 255, .16); color: #fff; border: 1px solid rgba(255, 255, 255, .45); }
-.lb-inv-no { margin-top: 8px; }
+/* the secondary answer ("לא עכשיו" / "לא תודה"): solid white on the purple card — not a translucent chip (.lb-shell .chip would win and
+   paint cream with white text). Fixed colours: the invite card is the same gradient in light and dark, #4c1d95 on #fff ≈ 10:1. */
+.lb-shell .lb-invite .lb-acts button:not(.primary), .lb-shell .lb-invite .lb-inv-no { background: #fff; color: #4c1d95; border: 2px solid #fff; font-weight: 800; font-size: 15px; min-height: 44px; padding: 0 18px; border-radius: 999px; }
+.lb-shell .lb-invite .lb-acts button:not(.primary):hover, .lb-shell .lb-invite .lb-inv-no:hover { background: #f3e8ff; border-color: #f3e8ff; }
+.lb-shell .lb-invite .lb-inv-no { margin-top: 10px; }
+/* the guest's nickname form inside the invite: the field takes the whole line, the button goes under it (390 / 360: placeholder visible) */
+.lb-shell .lb-invite .inl { flex-wrap: wrap; }
+.lb-shell .lb-invite .inl input { flex: 1 1 100%; min-width: 0; min-height: 44px; }
+.lb-shell .lb-invite .inl button { flex: 1 1 100%; min-height: 44px; }
 .lb-invite h2 bdi { font-family: ui-monospace, monospace; letter-spacing: .08em; }
 /* T38: the trail names its next locked steps instead of a wall of 🔒 dots */
 .map-trail li.tease span:first-child { min-width: 30px; }

@@ -132,6 +132,15 @@ async def run_join(b, fb, vp, tag):
     await home(C, BASE + '?join=' + code); await C.wait_for_selector('.lb-invite')
     bt = await C.inner_text('.lb-invite [data-form="nick"] button')
     check(f'[{tag}] T07/T33 guest: the invite button says "לבחור כינוי ולהצטרף"', bt.strip() == 'לבחור כינוי ולהצטרף', bt)
+    G = await C.evaluate(GEOM)
+    check(f'[{tag}] review 5: the guest nickname field takes the line (≥ 240 px) and its placeholder fits', G['inW'] >= 240 and G['phW'] <= G['inW'] - 16, G)
+    check(f'[{tag}] review 1: "לא תודה" is visible, ≥ 44 px high, contrast ≥ 4.5:1', G['no'] and G['no']['h'] >= 44 and G['no']['cr'] >= 4.5 and G['no']['vis'], G['no'])
+    await shot(C, f'join_guest_{tag}')
+    await C.click('.lb-invite [data-act="join-decline"]'); await C.wait_for_timeout(500)
+    check(f'[{tag}] review 1: "לא תודה" hides the card and drops the link', not await C.locator('.lb-invite').count() and 'join=' not in C.url, C.url)
+    await home(C)
+    check(f'[{tag}] review 1: after a reload the card does not come back', not await C.locator('.lb-invite').count())
+    await home(C, BASE + '?join=' + code); await C.wait_for_selector('.lb-invite')
     await C.click('.lb-player'); await C.wait_for_selector('.pf-head')
     await C.fill('.pf-id [data-form="nick"] input', 'טסט־A3ג'); await C.press('.pf-id [data-form="nick"] input', 'Enter'); await C.wait_for_timeout(1500)
     check(f'[{tag}] T07 a nickname saved elsewhere does not join', fb.calls['rr_join_group'] == n1, fb.calls['rr_join_group'] - n1)
@@ -176,7 +185,70 @@ async def run_ranked(b, fb, vp, tag):
     check(f'[{tag}] T16 no page errors', not pg.__errs, pg.__errs)
     await ctx.close()
 
+async def run_challenge(b, fb, vp, tag):
+    """review 3+4: a challenge's rule day = rr_begin date_key, else created_at, else (v1 rows only) starts_at; not listed → "ישן מדי"."""
+    ctx, pg = await page(b, fb, vp)
+    await home(pg); await register(pg, 'טסט־A3ה')
+    gid = await pg.evaluate("""async () => { const { net } = await import('./js/net.js'); const g = await net.createGroup('טסט אתגרי A3');
+      await net.createChallenge({ groupId: g.id, title: 'טסט אתגר', world: 'w1', charId: 'teacher', days: 3 }); return g.id; }""")
+    real_g = FB.FakeBackend._rr_group; real_b = FB.FakeBackend._rr_begin
+    async def try_chal(expect_start):
+        await pg.evaluate("(g) => import('./js/lobby.js').then((m) => m.openLobby({ k: 'group', id: g }))", gid); await pg.wait_for_selector('[data-act="chal"]', timeout=20000)
+        n = await pg.evaluate('(window.__cfgs || []).length')
+        if expect_start:
+            cfg = await started(pg, lambda: pg.click('[data-act="chal"]'))
+            await pg.evaluate("window.__stubEnd('lost', 20, { progress: 0.3 })"); await pg.wait_for_selector('.lb-end'); await pg.wait_for_timeout(1200)
+            return cfg, ''
+        await pg.click('[data-act="chal"]'); await pg.wait_for_timeout(2500)
+        t = await pg.evaluate("() => (document.querySelector('#lb-toast') || {}).textContent || ''")
+        return (None if await pg.evaluate('(window.__cfgs || []).length') == n else 'started'), t
+    start_day = await pg.evaluate("(g) => import('./js/net.js').then(({ net }) => net.group(g)).then((x) => x.challenges[0].starts_at)", gid)
+    il = await pg.evaluate("(at) => import('./js/progress.js').then((P) => P.israelDate(new Date(at)))", start_day)
+    cfg, _ = await try_chal(True)
+    check(f'[{tag}] T16 v1 challenge row (live shape: starts_at only): dateKey = its Israel day ({il})', cfg and cfg.get('dateKey') == il, cfg and cfg.get('dateKey'))
+    # a v2-shaped row (status) whose starts_at is not its creation day, with created_at → created_at wins
+    def v2(self, body, created='2026-01-07T10:00:00+00:00', drop=False):
+        out = real_g(self, body); out = dict(out); ch = []
+        for c in out['challenges']:
+            c = dict(c); c['status'] = 'open'; c['starts_at'] = '2026-02-01T10:00:00+00:00'
+            if created: c['created_at'] = created
+            if not drop: ch.append(c)
+        out['challenges'] = ch; return out
+    fb._over['rr_group'] = lambda self, body: v2(self, body)
+    # replay: the result exists (lost) — rr_begin answers its status; use a fresh challenge per case
+    async def fresh():
+        await pg.evaluate("""async (g) => { const { net } = await import('./js/net.js'); await net.createChallenge({ groupId: g, title: 'טסט אתגר ' + Math.random().toString(36).slice(2, 6), world: 'w1', charId: 'teacher', days: 3 }); }""", gid)
+    await fresh(); cfg, _ = await try_chal(True)
+    check(f'[{tag}] T16 a row with created_at: dateKey = created_at\'s day (not starts_at)', cfg and cfg.get('dateKey') == '2026-01-07', cfg and cfg.get('dateKey'))
+    fb._over['rr_group'] = lambda self, body: v2(self, body, created=None)
+    await fresh(); st, t = await try_chal(False)
+    check(f'[{tag}] T16 a scheduled (v2) row without created_at does not start ("תאריך היצירה")', st is None and 'תאריך היצירה' in t, (st, t))
+    # rr_begin date_key wins over everything
+    fb._over['rr_begin'] = lambda self, body: {**real_b(self, body), 'date_key': '2026-01-05'}
+    cfg, _ = await try_chal(True)
+    check(f'[{tag}] T16 rr_begin date_key wins: dateKey 2026-01-05', cfg and cfg.get('dateKey') == '2026-01-05', cfg and cfg.get('dateKey'))
+    del fb._over['rr_begin']
+    # the challenge is not in rr_group's list (older than the 20 newest) → "ישן מדי", not "אין חיבור לשרת"
+    await fresh()
+    cid = await pg.evaluate("(g) => import('./js/net.js').then(({ net }) => net.group(g)).then((x) => x.challenges[0].id)", gid)
+    fb._over['rr_group'] = lambda self, body: {**real_g(self, body), 'challenges': [c for c in real_g(self, body)['challenges'] if c['id'] != cid]}
+    await pg.evaluate("(g) => import('./js/lobby.js').then((m) => m.openLobby({ k: 'group', id: g }))", gid); await pg.wait_for_selector('.gp-code', timeout=20000); await pg.wait_for_timeout(800)
+    n = await pg.evaluate('(window.__cfgs || []).length')
+    await pg.evaluate("([c, g]) => { const b = document.createElement('button'); b.dataset.act = 'chal'; b.dataset.id = c; b.dataset.g = g; b.id = 'a3old'; document.querySelector('#lobby-root .lb-shell').appendChild(b); }", [cid, gid])
+    await pg.click('#a3old'); await pg.wait_for_timeout(2500)
+    t = await pg.evaluate("() => (document.querySelector('#lb-toast') || {}).textContent || ''")
+    check(f'[{tag}] T16 a challenge missing from rr_group: no start, "ישן מדי" (not "אין חיבור")', await pg.evaluate('(window.__cfgs || []).length') == n and 'ישן מדי' in t and 'אין חיבור' not in t, t)
+    del fb._over['rr_group']
+    check(f'[{tag}] T16 no page errors (challenge)', not pg.__errs, pg.__errs)
+    await ctx.close()
+
 LEARN = {'decisionQuality': 88, 'luck': {'total': -2000}, 'decisions': 12, 'principles': {}, 'sentence': 'החלטות טובות. ככה בונים הצלחה שחוזרת על עצמה.'}
+GEOM = r"""() => { const lum = (c) => { const m = c.match(/[\d.]+/g).map(Number); const [r, g, b] = m.slice(0, 3).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const inp = document.querySelector('.lb-invite [data-form="nick"] input'); const cs = getComputedStyle(inp); const cv = document.createElement('canvas').getContext('2d'); cv.font = cs.font;
+  const pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+  const no = document.querySelector('.lb-invite [data-act="join-decline"]'); let n = null;
+  if (no) { const s = getComputedStyle(no); const r = no.getBoundingClientRect(); const a = lum(s.color), b = lum(s.backgroundColor); n = { h: Math.round(r.height), w: Math.round(r.width), vis: r.width > 0 && s.visibility !== 'hidden' && +s.opacity > 0.9, cr: Math.round(((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)) * 10) / 10, fg: s.color, bg: s.backgroundColor }; }
+  return { inW: Math.round(inp.clientWidth), phW: Math.round(cv.measureText(inp.placeholder).width + pad), no: n }; }"""
 ACTS = """() => { const a = document.querySelector('.end-acts'); const m = document.querySelector('.end-more');
   return { prim: [...a.querySelectorAll('.primary')].map((x) => x.dataset.act), vis: [...a.children].length, acts: [...a.children].map((x) => x.dataset.act || x.id),
     moreIsDetails: !m || m.tagName === 'DETAILS', moreOpen: !!(m && m.open), more: m ? [...m.querySelectorAll('[data-act]')].map((x) => x.dataset.act) : [] }; }"""
@@ -231,9 +303,9 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=ARGS)
         for vp, tag in ((PHONE, '390'), (DESK, '1280')):
-            for name, fn in (('home', run_home), ('profile', run_profile), ('join', run_join), ('ranked', run_ranked), ('end', run_end), ('open', run_open)):
+            for name, fn in (('home', run_home), ('profile', run_profile), ('join', run_join), ('ranked', run_ranked), ('challenge', run_challenge), ('end', run_end), ('open', run_open)):
                 if only and name not in only: continue
-                if name in ('ranked', 'open', 'join') and tag == '1280' and not OPT.get('all'): continue   # logic, not layout: one viewport
+                if name in ('ranked', 'open', 'join', 'challenge') and tag == '1280' and not OPT.get('all'): continue   # logic, not layout: one viewport
                 try: await fn(b, fb, vp, tag)
                 except Exception as e: check(f'[{tag}] {name} ran to the end', False, repr(e))
         await b.close()

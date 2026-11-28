@@ -299,6 +299,16 @@ async def main():
         # ------------------------------------------------ groups v2: roles, description, invite rotation (revoked code), removal, history
         if not LOCAL:
             if not LOCAL: fb._offset = __import__('datetime').timedelta(0)   # the rooms part moved the fake clock hours ahead; competitions use the device clock for their end
+            # T16 (A3): a competition (v2 row: `status` / `rules`) starts only with its created_at — the verifier's challenge day. The
+            # competitions draft must send it in rr_group (wiring note in docs/full-upgrade/DATEKEY_RELEASE.md); the fake models that here.
+            _rg = FB.FakeBackend._rr_group
+            def _rg_created(self, body):
+                out = _rg(self, body)
+                for c in out.get('challenges', []):
+                    if 'status' in c and 'created_at' not in c:
+                        src = self.C.get(c['id'], {}); c['created_at'] = self.iso(src.get('created_at') or min(src.get('starts_at') or self.now(), self.now()))
+                return out
+            fb._over['rr_group'] = _rg_created
             await A.goto(BASE); await A.wait_for_selector('#lbGname')
             await A.fill('#lbGname', 'טסט קבוצה ' + TAG); await A.click('form[data-form="newgroup"] button'); await A.wait_for_selector('.lb-group')
             await A.wait_for_selector('#gpV2 .gp-v2')

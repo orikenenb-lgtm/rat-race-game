@@ -284,7 +284,7 @@ let token = 0;
 let booted = false; let installed = false;
 /** T07 (audit R3-S8): ?join=CODE never joins by itself — home asks first ("להצטרף לקבוצה…?"); no RPC is sent before the player accepts.
  *  Only a plausible code is kept (it is shown on screen); anything else is dropped. */
-let pendingJoin = safe(() => { const c = new URLSearchParams(location.search).get('join'); return c && /^[A-Za-z0-9]{4,12}$/.test(c.trim()) ? c.trim().toUpperCase() : null; });
+let pendingJoin = safe(() => { const c = new URLSearchParams(location.search).get('join'); if (c == null) return null; if (/^[A-Za-z0-9]{4,12}$/.test(c.trim())) return c.trim().toUpperCase(); dropJoinParam(); return null; });   // an invalid value leaves the URL too
 function dropJoinParam() { safe(() => { const q = new URLSearchParams(location.search); if (!q.has('join')) return; q.delete('join'); const qs = q.toString(); history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '')); }); }
 function declineJoin() { pendingJoin = null; dropJoinParam(); }
 /** The invite card on home: a guest picks a nickname to join (the form says so), a player confirms — both can say no. */
@@ -381,6 +381,14 @@ function goRender(v) {
   }
 }
 const rerender = () => { if (lobbyVisible() && view.k !== 'end') go(view); };
+/** A background redraw (modules landed / the server merged progress) keeps the player's place: a focused radio or checkbox (the dream /
+ *  mode rows) is focused again after the view's own initial focus (focusSoon, 30 ms) — the redraw never steals it. */
+function rerenderKeepFocus() {
+  const a = document.activeElement; const r = root();
+  const keep = a && r && r.contains(a) && a.tagName === 'INPUT' && /^(radio|checkbox)$/i.test(a.type) && a.name ? { name: a.name, value: a.value } : null;
+  rerender();
+  if (keep) setTimeout(() => { const el = [...(root() || document).querySelectorAll('input')].find((x) => x.name === keep.name && x.value === keep.value); if (el && lobbyVisible()) safe(() => el.focus({ preventScroll: true })); }, 60);
+}
 
 /** wave 3b: a boot-time re-render never wipes what the player is typing (a nickname typed before the game modules finished loading
  *  was replaced together with its form, and its Enter went nowhere — seen as a flaky "#lbDaily" wait in the lobby suites). */
@@ -427,8 +435,8 @@ function boot() {
   runEndRepair();
   migrateReveal();   // T4 §4.6: once — existing players → rr2-reveal.all (no tutorial, gradual HUD or hints)
   // CR-33: the in-game graph starts loading right AFTER this first render (a task later), so it never delays the home itself
-  setTimeout(() => Promise.all([game(), t6Mods(), cmP(), playCss()]).then(([m]) => { if ((m || CM) && lobbyVisible() && (view.k === 'home' || view.k === 'world') && !typing()) rerender(); }), 0);
-  P.syncFromServer().then((ch) => { if (ch) revealAfterMerge(); if (ch && lobbyVisible() && (view.k === 'home' || view.k === 'profile') && !typing()) rerender(); });
+  setTimeout(() => Promise.all([game(), t6Mods(), cmP(), playCss()]).then(([m]) => { if ((m || CM) && lobbyVisible() && (view.k === 'home' || view.k === 'world') && !typing()) rerenderKeepFocus(); }), 0);
+  P.syncFromServer().then((ch) => { if (ch) revealAfterMerge(); if (ch && lobbyVisible() && (view.k === 'home' || view.k === 'profile') && !typing()) rerenderKeepFocus(); });
   flushPending();
   scenarios(); LIB.lessons().then(() => { const el = $('.map-lib'); if (el) el.outerHTML = libraryCard(); });
   // T07: a ?join= link is NOT joined here any more — home shows the invite card and joins only after the player accepts
@@ -537,7 +545,7 @@ async function playRanked(mode, challengeId = null, groupId = null, title = '') 
       return launch(launchCfg({ ...cfg, state: server, checkpointTurn: cpTurn }));
     }
     if (sv) return launch(launchCfg({ ...sv.cfg, resume: true }));
-    if (!dk.key) { toast(dk.why === 'flip' ? DATEKEY_FLIP : DATEKEY_NONE); return; }
+    if (!dk.key) { toast(dk.why === 'flip' ? (mode === 'weekly' ? DATEKEY_FLIP_W : DATEKEY_FLIP) : DATEKEY_MSG[dk.why] || DATEKEY_NONE); return; }
     return launch(launchCfg(cfg));
   } finally { rankedBusy = false; }
 }
@@ -548,6 +556,10 @@ async function playRanked(mode, challengeId = null, groupId = null, title = '') 
  *  pick another rule set than the verifier. → {key} or {key: null, why: 'none' | 'flip'} (the caller refuses to start a new game). */
 const DATEKEY_NONE = 'אין חיבור לשרת — בלי התאריך של השרת אי אפשר להתחיל משחק מדורג. נסה שוב בעוד רגע.';
 const DATEKEY_FLIP = 'היום התחלף בדיוק עכשיו — לחץ שוב כדי להתחיל את האתגר של היום.';
+const DATEKEY_FLIP_W = 'השבוע התחלף בדיוק עכשיו — לחץ שוב כדי להתחיל את האתגר של השבוע.';
+const DATEKEY_OLD = 'האתגר הזה ישן מדי ולא מופיע ברשימת האתגרים של הקבוצה, אז אי אפשר לדעת באיזה חוקים לשחק בו. אפשר לפתוח אתגר חדש בקבוצה.';
+const DATEKEY_NODATE = 'השרת לא שלח את תאריך היצירה של האתגר, אז אי אפשר לדעת באיזה חוקים לשחק בו. נסה שוב מאוחר יותר.';
+const DATEKEY_MSG = { none: DATEKEY_NONE, old: DATEKEY_OLD, nodate: DATEKEY_NODATE };
 /** The daily / weekly key the server answers right now (also refreshes the cache), or null. */
 async function periodKey(mode) {
   const d = mode === 'daily' ? await net.daily() : await net.weekly();
@@ -565,10 +577,17 @@ async function rankedDateKey(mode, r, challengeId, groupId, keyBefore = null) {
     return { key: keyForm(after) };
   }
   if (mode === 'challenge') {
-    const pick = (g) => { const c = g && (g.challenges || []).find((x) => x.id === challengeId); const at = c && (c.created_at || c.starts_at); return at && !isNaN(new Date(at)) ? P.israelDate(new Date(at)) : null; };
-    let day = groupId ? pick(cache.group[groupId]) : null;
-    if (!day && groupId) { try { const g = await net.group(groupId); cache.group[g.id] = g; day = pick(g); } catch (e) { day = null; } }
-    return day ? { key: day } : { key: null, why: 'none' };
+    // the verifier dates a challenge by its created_at (index.ts challenge_day). rr_group lists only the 20 newest challenges, and the live
+    // one sends starts_at, not created_at (draft 20261128_datekey.sql adds it + rr_begin date_key). A starts_at counts only on a v1 row (no
+    // `status` / `rules` keys): there both columns are the same insert's default now() (production_baseline.sql game.challenges). A
+    // scheduled (v2) challenge's starts_at is NOT its creation day — without created_at it does not start.
+    const find = (g) => (g && (g.challenges || []).find((x) => x.id === challengeId)) || null;
+    const dayOfRow = (c) => { const at = c.created_at || (!('status' in c) && !('rules' in c) ? c.starts_at : null); return at && !isNaN(new Date(at)) ? P.israelDate(new Date(at)) : null; };
+    let g = groupId ? cache.group[groupId] : null; let c = find(g);
+    if (!c && groupId) { try { g = await net.group(groupId); cache.group[g.id] = g; c = find(g); } catch (e) { g = null; } }
+    if (!c) return { key: null, why: g ? 'old' : 'none' };
+    const day = dayOfRow(c);
+    return day ? { key: day } : { key: null, why: 'nodate' };
   }
   return { key: null, why: 'none' };
 }
@@ -2318,7 +2337,8 @@ function learnHtml(e, res) {
   // T14 (audit R2-03): the sentence follows the outcome (summary.js endSentence) — the engine's learning.sentence only for a won game.
   // Without summary.js (a failed lazy load) a lost game simply gets no closing sentence.
   const won = e.status === 'won'; const prog = +(e.progress ?? (e.end && e.end.progress) ?? 0) || 0;
-  const sentence = T6S && T6S.endSentence ? T6S.endSentence({ won, progress: prog, q, luck: Math.abs(lr) < 0.08 ? 0 : luck, engine: L.sentence || null }) : won ? (L.sentence || '') : '';
+  const band = Math.abs(lr) < 0.08 ? 0 : lr > 0 ? 1 : -1;   // = summary.js luckBand: the sentence and the bar never disagree about luck
+  const sentence = T6S && T6S.endSentence ? T6S.endSentence({ won, progress: prog, q, luck: band, engine: L.sentence || null }) : won && !/מזל/.test(L.sentence || '') ? (L.sentence || '') : '';
   const lr2 = (res && res.learn) || {};
   const ps = P.gamePrinciples(L);
   const improved = lr2.improved; const strongest = lr2.strongest || (ps.length ? ps.reduce((a, b) => (b.mastery > a.mastery ? b : a)) : null);

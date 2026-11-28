@@ -6,6 +6,7 @@ import { unlock, sfx } from './audio.js';
 import { flag } from './flags.js';
 import * as EN from './engine.js';
 import * as saves from './saves.js';
+import { achText } from './achv-text.js';   // T15: display texts of achievements (the engine copy is pinned)
 const { worldList, getWorld, fmtM, sgn, achievementById, starThresholds } = EN;
 
 // T7 CR-33: the lobby home must not wait for in-game modules. ui.js (+ summary.js) and game.js (+ its whole graph: ghosts,
@@ -108,7 +109,7 @@ function useFallback() {
   if (fbOn) return; fbOn = true;
   openLobby = fallbackLobby; lobbyResume = null;
   bus.on('game:end', (p) => fallbackEnd(p));
-  bus.on('achievement', ({ ids = [] } = {}) => ids.forEach((id) => { const a = achievementById(id); if (a) loadUI().then((u) => u && u.achievementToast({ name: a.name, desc: a.desc })); }));
+  bus.on('achievement', ({ ids = [] } = {}) => ids.forEach((id) => { const a = achText(achievementById(id)); if (a) loadUI().then((u) => u && u.achievementToast({ name: a.name, desc: a.desc })); }));
 }
 // the built-in picker / end screen only run after loadUI() resolved (useFallback callers await it); plain fallbacks keep them safe
 const esc = (t) => (UI ? UI.esc(t) : String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));

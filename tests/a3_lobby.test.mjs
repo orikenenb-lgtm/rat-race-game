@@ -27,6 +27,13 @@ const WARM = 'החלטות טובות. ככה בונים הצלחה שחוזרת
 const POSITIVE = /ככה בונים הצלחה|החלטות טובות|ההחלטות שלך היו טובות/;
 eq(S.endSentence({ won: true, progress: 1, q: 88, luck: -2000, engine: WARM }), WARM, 'T14 won: the engine sentence is kept');
 eq(S.endSentence({ won: true, progress: 1, q: 88, luck: 500 }), S.END_SENT.good, 'T14 won, no engine sentence, DQ ≥ 70: the warm line');
+// review 2: a WIN whose engine sentence talks about luck follows the bar's band (win, DQ 82, luck −₪100 on ₪7,300 expenses → "המזל לא הכריע")
+const BADLUCK = 'ההחלטות שלך היו טובות — המזל פחות. במשחק הבא עם אותן החלטות, סביר שתצא מהר יותר.';
+eq(S.luckBand(-100, 7300), 0, 'T14 luckBand: −₪100 on ₪7,300 expenses is neutral (the bar says "המזל לא הכריע")');
+eq(S.luckBand(-26000, 7300), -1, 'T14 luckBand: −₪26,000 is against you'); eq(S.luckBand(30000, 7300), 1, 'T14 luckBand: +₪30,000 helped');
+eq(S.endSentence({ won: true, progress: 1, q: 82, luck: S.luckBand(-100, 7300), engine: BADLUCK }), S.END_SENT.good, 'T14 won, neutral band: not the engine\'s "המזל פחות"');
+eq(S.endSentence({ won: true, progress: 1, q: 82, luck: S.luckBand(-26000, 7300), engine: BADLUCK }), S.END_SENT.goodBadLuck, 'T14 won, luck against you: the bad-luck line');
+ok(!/מזל/.test(S.endSentence({ won: true, q: 60, luck: 0, engine: 'המזל עזר לך מאוד' })), 'T14 won, neutral band: no luck claim at all');
 for (const [q, luck] of [[88, -2000], [88, 0], [88, 900], [40, -100], [40, 900], [100, 0]]) {
   for (const pr of [0, 0.1, 0.3, 0.49]) {
     const t = S.endSentence({ won: false, progress: pr, q, luck, engine: WARM });

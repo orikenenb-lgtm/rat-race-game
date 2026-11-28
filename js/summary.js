@@ -87,9 +87,18 @@ export const END_SENT = {
   shortBadLuck: 'הפעם זה לא הספיק — וגם המזל היה נגדך. בפעם הבאה: נכסים שמכניסים כל חודש, כרית בצד, וחוב רק כשהוא משתלם.',
   short: 'הפעם זה לא הספיק. בפעם הבאה: נכסים שמכניסים כל חודש, כרית בצד, וחוב רק כשהוא משתלם.',
 };
+/** The luck band the end screen's luck bar shows: −1 against you, 0 "המזל לא הכריע" (|tanh(luck / 6 months of expenses)| < 0.08), +1 helped. */
+export const LUCK_NEUTRAL = 0.08;
+export function luckBand(luck, expenses) {
+  const E = Math.max(1000, +expenses || 0); const lr = Math.tanh((+luck || 0) / (6 * E));
+  return Math.abs(lr) < LUCK_NEUTRAL ? 0 : lr > 0 ? 1 : -1;
+}
+/** {won, progress, q, luck: the BANDED luck (luckBand) — or raw ₪ when no expenses are known, engine} */
 export function endSentence({ won = false, progress = 0, q = 0, luck = 0, engine = null } = {}) {
   const pr = Math.max(0, Math.min(1, +progress || 0)); q = +q || 0; luck = +luck || 0;
-  if (won) return (typeof engine === 'string' && engine.trim()) ? engine : q >= 70 && luck < 0 ? END_SENT.goodBadLuck : q >= 70 ? END_SENT.good : luck > 0 ? END_SENT.luckHelped : END_SENT.improve;
+  // a won game keeps the engine's sentence — unless it talks about luck: then the luck clause must agree with the bar (the band), so the
+  // sentence is ours (e.g. a win with luck −₪100: the bar says "המזל לא הכריע", the engine's "…המזל פחות" would contradict it)
+  if (won) return (typeof engine === 'string' && engine.trim() && !/מזל/.test(engine)) ? engine : q >= 70 && luck < 0 ? END_SENT.goodBadLuck : q >= 70 ? END_SENT.good : luck > 0 ? END_SENT.luckHelped : END_SENT.improve;
   if (pr >= 0.5) return q >= 70 && luck < 0 ? END_SENT.halfGoodBadLuck : q >= 70 ? END_SENT.halfGood : luck > 0 ? END_SENT.luckHelped : END_SENT.improve;
   return luck < 0 ? END_SENT.shortBadLuck : END_SENT.short;
 }
@@ -184,7 +193,7 @@ export const escapedVerb = (p) => (p && p.escaped) || (p && p.g === 'f' ? 'יצ�
 /* ============================================================ copy (§14) */
 export const T6 = {
   more: 'עוד פרטים', pending: 'היריבים מסיימים לשחק…', missing: '—',
-  sec: { dl: 'החלטות ומזל', crisis: 'המשבר הגדול', rivals: 'מול היריבים', life: 'סיפור החיים', full: 'ניתוח מלא', ach: 'הישגים ושיעורים' },
+  sec: { dl: 'החלטות ומזל', crisis: 'המשבר הגדול', rivals: 'מול שחקני המחשב', life: 'סיפור החיים', full: 'ניתוח מלא', ach: 'הישגים ושיעורים' },
   place: 'מקום {r} מתוך {of} · הכי טוב: {icon} {name} — {short}', placeFirst: 'מקום 1 מתוך {of} · אחריך: {icon} {name} — {short}', placeTie: 'מקום {r} (שווה) מתוך {of} · הכי טוב: {icon} {name} — {short}',
   sugTitle: '💡 לפעם הבאה', sugCta: '🔁 לנסות את ההחלטה הזו אחרת', sugSub: 'נפתח ענף תרגול. המשחק המקורי נשמר.', gridCta: '🔁 לנסות אחרת',
   lastCta: '🔁 לחזור לרגע מהמשחק', thPlayer: 'שחקן', atMonth: 'בחודש {m}', nwAt: 'שווי נקי {nw}', you: 'אתה',
@@ -374,7 +383,7 @@ export function focusedLesson(sug, recap = null) {
   const text = m != null && c ? `בחודש ${m}, בכרטיס "${c}": ${why}. זה הלקח לפעם הבאה.` : `הלקח לפעם הבאה: ${why}.`;
   return { ...sug, text, m: m ?? null, card: c || null, why };
 }
-/** "מול היריבים" — the full table (§5.2) + each persona's rule card + lost deals */
+/** "מול שחקני המחשב" (T36 wording: scripted rivals, not players) — the full table (§5.2) + each persona's rule card + lost deals */
 export function rivalsSection(e, ctx = {}) {
   const end = e.end || {}; const t6 = e.t6 || {};
   const dims = (end.recap && end.recap.dims) || t6.dims; if (!dims) return '';
