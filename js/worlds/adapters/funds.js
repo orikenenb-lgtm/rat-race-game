@@ -22,7 +22,17 @@ export const REG = Object.freeze({
 /** TUNE: book limits and step, fees, cash rate, borrow fee, flow sensitivities, redemption gate, the index product, squeeze / fraud odds. */
 export const FL = Object.freeze({ step: 0.05, coCap: 0.3, longCap: 1, shortCap: 0.5, mgmt: 0.015, perf: 0.2, cash: 0.003, borrow: 0.01, borrowK: 0.15, aMax: 0.013,
   flowK: 0.06, ddCut: -0.08, ddFlow: -0.02, fMin: -0.15, fMax: 0.06, gate: 0.1, gateM: 3, gateRep: 0.15, repLow: 0.6, repHigh: 1.2,
-  idxFee: 0.003, idxIn: 0.005, idxCost: 5000000, idxStart: 0.05, seed: 10000000, squeeze: 0.05, fraud: 0.03, crowdSq: 0.55, anchorCut: 0.3 });
+  idxFee: 0.003, idxIn: 0.005, idxCost: 5000000, idxStart: 0.05, seed: 10000000, squeeze: 0.05, fraud: 0.03, crowdSq: 0.55, anchorCut: 0.3,
+  closet: 0.1, closetOut: 0.003, gateRun: 0.04 });
+/** The balance stamp of a game (st.world.funds.bv, written by the engine at creation — js/engine.js stampMechs; a replay carries it in cfg.wbv): 2 = the balance round of 2026-11-27 — no new money comes into a gated
+ *  fund and a run follows when the gate lifts; a book that only copies the index (active share < FL.closet) loses FL.closetOut of its clients'
+ *  money a month to cheap index funds. A save made before it has no stamp and keeps the rules it started with. */
+export const BV = 2;
+const bv2 = (S) => (S.bv || 1) >= 2;
+/** Stamp 2: no new money comes into a gated fund (the W mandate's take / lock are shut while the gate is on; pass stays safe). */
+const shutOf = (st) => bv2(F(st)) && F(st).gateUntil >= st.month;
+/** Active share: half the distance between the book and the index (1/12 each). 0 = a copy of the index. */
+export const activeShare = (st) => round3(F(st).cos.reduce((t, c) => t + Math.abs(c.w - 1 / N), 0) / 2);
 const CO = Object.freeze(KEYS.map((k) => COMPANIES.find((c) => c.key === k)));
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const frac = (x) => x - Math.floor(x);
@@ -52,7 +62,7 @@ function shock(st, k, s) { const S = F(st); const R = Math.max(-0.9, S.cos.reduc
 const mostCrowded = (st) => { const S = F(st); let k = 0; for (let i = 1; i < N; i++) if (S.cos[i].crowd > S.cos[k].crowd) k = i; return k; };
 
 export const funds = {
-  id: ID, draws: DRAWS, uses: ['market', 'portfolio'],
+  id: ID, draws: DRAWS, bv: BV, uses: ['market', 'portfolio'],
   lessons: ['other_money', 'short_squeeze'],
   mentorKeys: ['regime', 'outflow', 'inflow', 'squeeze', 'fraud', 'ban', 'anchor', 'offerAsk', 'offerTake', 'offerPass'],
   sealed: ['world.funds.cos[].a', 'world.funds.anchor.m', 'world.funds.hot', 'pending.wr', 'pending.item.h'],
@@ -100,11 +110,13 @@ export const funds = {
     const ix = S.idxP ? Math.round(S.idxP.aum * FL.idxFee / 12) : 0; const fee = r1000(mg + pf + ix); S.ext = Math.max(0, S.ext - mg - pf); S.fees += fee; S.feeM = r1000(mg + ix); S.perfM = r1000(pf);
     if (fee > 0) { st.cash += fee; ctx.cashFx(out, fee, 'דמי ניהול והצלחה'); }
     // 6. the clients: flows by the trailing 12-month return vs the index, the regime and a drawdown (one draw); outflows are a NOTICE
-    const rl = rel12(st); let f = S.react * (RG.flow + FL.flowK * rl + (dd3(st) < FL.ddCut ? FL.ddFlow : 0) + (rs[N + 2] - 0.5) * 0.01); if (f > 0) f *= S.rep; f = clamp(round4(f), FL.fMin, FL.fMax);
+    const rl = rel12(st); let f = S.react * (RG.flow + FL.flowK * rl + (dd3(st) < FL.ddCut ? FL.ddFlow : 0) + (rs[N + 2] - 0.5) * 0.01); if (f > 0) f *= S.rep;
+    if (bv2(S)) { if (f > 0 && gateOn(st)) f = 0; if (m > 6 && activeShare(st) < FL.closet) { f -= S.react * FL.closetOut; if (!S.closetSeen) { S.closetSeen = 1; news(out, `לקוחות התחילו לעבור לקרן מדד זולה: התיק שלך מחקה את המדד, אז למה לשלם ${FL.mgmt * 100}% בשנה? כל עוד התיק לא שונה מהמדד — עוד כסף ייצא כל חודש.`); } } } f = clamp(round4(f), FL.fMin, FL.fMax);
     if (f > 0) { const add = Math.round(S.ext * f); S.ext += add; if (add > 0.02 * S.ext) news(out, ctx.mentorLine(st, 'inflow', {}) || `לקוחות חדשים: ${ctx.fmtM(add)} נכנסו לקרן.`); }
     else if (f < 0) S.pend += Math.round(S.ext * -f);
     if (S.hot > 0 && dd3(st) < -0.05 && S.hotLock < m) { S.pend += Math.min(S.hot, S.ext); news(out, `משקיע שנכנס לאחרונה ביקש את כל כספו בחזרה אחרי שלושה חודשים רעים: ${ctx.fmtM(Math.min(S.hot, S.ext))}.`); S.hot = 0; }
     if (S.anchor && !S.anchor.done && m >= S.anchor.m) { const amt = Math.round(S.ext * S.anchor.frac * FL.anchorCut); S.pend += amt; S.anchor.done = true; ctx.lesson(st, out, 'other_money'); news(out, ctx.mentorLine(st, 'anchor', {}) || `הלקוח הגדול שלך הודיע: הוא מושך ${ctx.fmtM(amt)} בחודש הבא. זה לא קשור אלייך — הוא צריך את הכסף.`); }
+    if (bv2(S) && S.gateUntil === m - 1 && S.ext > 0) { const run = Math.round(S.ext * FL.gateRun); S.pend += run; news(out, `הנעילה הסתיימה, ועוד לקוחות ממהרים לצאת לפני שתנעל שוב: ${ctx.fmtM(run)} ביקשו פדיון.`); }
     if (S.pend > 0.08 * S.ext) ctx.lesson(st, out, 'other_money');
     // 7. reputation, the spiral record, the index product
     if (rl > 0.05) S.rep = clamp(round3(S.rep + 0.01), FL.repLow, FL.repHigh); else if (rl < -0.1) S.rep = clamp(round3(S.rep - 0.01), FL.repLow, FL.repHigh);
@@ -147,14 +159,15 @@ funds.tiles.W = {
     ev.text = `${ctx.fmtM(it.amt)} לקרן, בתנאי שתגבה ממנו רק ${Math.round(it.fee * 100)}% מדמי הניהול וההצלחה. ${it.label === 2 ? 'כסף כזה נוטה לברוח בחודש רע.' : it.label === 0 ? 'כסף כזה נוטה להישאר.' : 'קשה לדעת כמה הוא סבלני.'}`;
     ev.mentor = ctx.mentorLine(st, 'offerAsk', {}) || 'כסף חדש מגדיל את הקרן — אבל אם הוא יברח בחודש רע, תמכור בתחתית בשבילו.';
     ev.data = { kind: 'mandate', amount: it.amt, feeShare: it.fee, type: HOT[it.label], patience: ['high', 'mixed', 'low'][it.label], lockFee: round3(it.fee * 0.8) };
-    ev.options = [ctx.opt('take', `לקבל (${ctx.fmtM(it.amt)})`, true, { kind: 'buy', preview: { cash: 0, monthly: 0, months: 0, risk: 'sealed:h' }, note: 'הכסף יכול לברוח בחודש רע' }),
-      ctx.opt('lock', `לקבל עם נעילה לשנה (רק ${Math.round(it.fee * 80)}% מהדמים)`, true, { kind: 'buy', preview: { cash: 0, monthly: 0, months: 0, risk: null }, note: 'לא יכול למשוך שנה' }),
+    const shut = shutOf(st); const why = shut ? 'הקרן נעולה לפדיונות: אף משקיע חדש לא נכנס עד שהנעילה נגמרת' : undefined;
+    ev.options = [ctx.opt('take', `לקבל (${ctx.fmtM(it.amt)})`, !shut, { kind: 'buy', preview: { cash: 0, monthly: 0, months: 0, risk: 'sealed:h' }, note: 'הכסף יכול לברוח בחודש רע', reason: why }),
+      ctx.opt('lock', `לקבל עם נעילה לשנה (רק ${Math.round(it.fee * 80)}% מהדמים)`, !shut, { kind: 'buy', preview: { cash: 0, monthly: 0, months: 0, risk: null }, note: 'לא יכול למשוך שנה', reason: why }),
       ctx.opt('pass', 'לוותר', true, { preview: { cash: 0, monthly: 0, months: 0, risk: null } })];
-    ev.forcePrimary = it.label === 2 ? 'lock' : 'take';
+    ev.forcePrimary = shut ? 'pass' : it.label === 2 ? 'lock' : 'take';
   },
   choose(st, p, o, params, out, ctx) {
     const S = F(st); const it = p.item;
-    if (o.id === 'pass') { out.mentor = ctx.mentorLine(st, 'offerPass', {}) || null; ctx.logDecision(st, 'משקיע חדש', 'ויתר'); return true; }
+    if (o.id === 'pass' || shutOf(st)) { out.mentor = ctx.mentorLine(st, 'offerPass', {}) || null; ctx.logDecision(st, 'משקיע חדש', 'ויתר'); return true; }
     const k = o.id === 'lock' ? round3(it.fee * 0.8) : it.fee; S.feeK = round4((S.feeK * S.ext + k * it.amt) / Math.max(1, S.ext + it.amt)); S.ext += it.amt;
     if (o.id === 'lock') S.hotLock = Math.max(S.hotLock, st.month + 12); S.hot += Math.round(it.amt * it.h);
     revalue(st); ctx.lesson(st, out, 'other_money'); out.mentor = ctx.mentorLine(st, 'offerTake', {}) || null; ctx.logDecision(st, 'משקיע חדש', o.id === 'lock' ? 'קיבל עם נעילה' : 'קיבל', it.amt); return true;
@@ -176,7 +189,7 @@ funds.act = {
   hug(st, p, out) { const S = F(st); if (S.cos.every((c) => c.w === 1 / N)) return fail(out, 'כבר כך'); for (const c of S.cos) c.w = 1 / N; out.toast = 'התיק מחקה את המדד: בלי שורט, בלי הימורים.'; return true; },
   derisk(st, p, out) { const S = F(st); if (gross(st) < 0.1) return fail(out, 'אין מה להקטין'); for (const c of S.cos) c.w = round3(Math.round(c.w / 2 / 0.001) * 0.001); out.toast = 'הקטנת את כל הפוזיציות בחצי.'; return true; },
   gate(st, p, out) { const S = F(st); if (gateOn(st)) return fail(out, 'כבר נעול'); if (S.pend <= 0) return fail(out, 'אין בקשות פדיון'); S.gateUntil = st.month + FL.gateM - 1; S.gates++; S.rep = clamp(round3(S.rep - FL.gateRep), FL.repLow, FL.repHigh);
-    out.toast = 'נעלת פדיונות לשלושה חודשים: עד 10% בחודש. הלקוחות יזכרו את זה.'; return true; },
+    out.toast = bv2(S) ? 'נעלת פדיונות לשלושה חודשים: עד 10% בחודש. בזמן הנעילה אף לקוח חדש לא נכנס, וכשהיא נגמרת — עוד לקוחות ימהרו לצאת.' : 'נעלת פדיונות לשלושה חודשים: עד 10% בחודש. הלקוחות יזכרו את זה.'; return true; },
   launch(st, p, out, ctx) { const S = F(st); if (S.idxP) return fail(out, 'כבר קיימת'); if (st.cash < FL.idxCost) return fail(out, 'אין מספיק מזומן'); st.cash -= FL.idxCost; S.idxP = { aum: r1000(S.ext * FL.idxStart), m: st.month };
     out.toast = `השקת קרן מדד: ${ctx.fmtM(S.idxP.aum)} ממשקיעים שרוצים משהו יציב. דמי ניהול נמוכים — אבל הכסף נשאר.`; ctx.cashFx(out, -FL.idxCost, 'השקת קרן מדד'); return true; },
   seed(st, p, out, ctx) { const S = F(st); if (st.cash < FL.seed) return fail(out, 'אין מספיק מזומן'); st.cash -= FL.seed; S.mine += FL.seed; revalue(st); ctx.cashFx(out, -FL.seed, 'כסף שלך לקרן'); out.toast = `${ctx.fmtM(FL.seed)} מהכסף שלך נכנסו לקרן.`; return true; },
@@ -196,9 +209,9 @@ function actionList(st, ctx) {
     out.push({ id: 'buy', param: c.k, label: c.w < 0 ? `${name}: לכסות 5% מהשורט` : `${name}: לקנות 5% מהקרן`, enabled: stepTo(c.w, FL.step) <= FL.coCap + 1e-9 && (stepTo(c.w, FL.step) <= 0 || longSum(st) + Math.max(0, stepTo(c.w, FL.step)) - Math.max(0, c.w) <= FL.longCap + 1e-9), suggested: c.w < t[i] - 0.001 && (t[i] > 0 || c.w < 0), ...info });
     const sw = stepTo(c.w, -FL.step); out.push({ id: 'sell', param: c.k, label: c.w > 0 ? `${name}: למכור 5%` : `${name}: שורט של 5% (עמלת השאלה ${round3(borrowFee(c) * 100)}% בשנה)`, enabled: sw >= -FL.coCap - 1e-9 && (sw >= 0 || (!ban && shortSum(st) + Math.max(0, -sw) - Math.max(0, -c.w) <= FL.shortCap + 1e-9)), suggested: c.w > t[i] + 0.001 && (c.w > 0 || t[i] < 0), ...info });
     if (c.w) out.push({ id: 'close', param: c.k, label: `${name}: לסגור`, enabled: true, suggested: false, ...info }); });
-  out.push({ id: 'hug', param: null, label: 'לחקות את המדד (בלי הימורים, בלי דמי הצלחה)', enabled: !S.cos.every((c) => c.w === 1 / N), suggested: false });
+  out.push({ id: 'hug', param: null, label: bv2(S) ? `לחקות את המדד (בלי הימורים, בלי דמי הצלחה — ולקוחות שמשלמים ${FL.mgmt * 100}% בשנה על המדד עוברים לאט לקרן מדד זולה)` : 'לחקות את המדד (בלי הימורים, בלי דמי הצלחה)', enabled: !S.cos.every((c) => c.w === 1 / N), suggested: false });
   out.push({ id: 'derisk', param: null, label: `להקטין את כל הסיכון בחצי (היום ${Math.round(gross(st) * 100)}%)`, enabled: gross(st) >= 0.1, suggested: false });
-  out.push({ id: 'gate', param: null, label: 'לנעול פדיונות (עד 10% בחודש, שלושה חודשים)', enabled: !gateOn(st) && S.pend > 0, suggested: false });
+  out.push({ id: 'gate', param: null, label: bv2(S) ? 'לנעול פדיונות (עד 10% בחודש, שלושה חודשים; בזמן הנעילה אין כסף חדש, ואחריה עוד לקוחות יוצאים)' : 'לנעול פדיונות (עד 10% בחודש, שלושה חודשים)', enabled: !gateOn(st) && S.pend > 0, suggested: false });
   if (!S.idxP) out.push({ id: 'launch', param: null, label: `להשיק קרן מדד יציבה (${ctx.fmtM(FL.idxCost)})`, enabled: st.cash >= FL.idxCost, suggested: st.cash >= FL.idxCost + 3 * ctx.expenses(st) && st.month >= 3 });
   out.push({ id: 'seed', param: null, label: `להשקיע ${ctx.fmtM(FL.seed)} שלך בקרן`, enabled: st.cash >= FL.seed, suggested: st.cash >= FL.seed + 6 * ctx.expenses(st) + (S.idxP ? 0 : FL.idxCost) && S.regime !== 'crash' });
   out.push({ id: 'draw', param: null, label: `למשוך ${ctx.fmtM(FL.seed)} מהקרן`, enabled: S.mine >= FL.seed, suggested: false });

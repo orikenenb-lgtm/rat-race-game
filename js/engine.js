@@ -33,7 +33,7 @@ export const RIVALS = RV.ARCH;
 export const DREAMS = DR.DREAMS;
 export { DIM_META };
 /** T6 §2.6: bumped with every outcome-changing engine release (part of the ghost cache key; add to the re-pin checklist). */
-export const OUTCOME_REV = 1;
+export const OUTCOME_REV = 2; // 2: the world balance stamps of 2026-11-27 (w20 funds, w21 lbo: new games play bv 2)
 /** T4 E-2: the first N rolls of a brand-new player's first game cost no ⚡ (st.tutorialFree). */
 export const TUTORIAL_FREE_ROLLS = 10;
 /** CR-29: the rule set a ranked game is created (and verified) with, from its date key — shared with verify_core.js rulesFor. */
@@ -151,7 +151,7 @@ export function createGame(o = {}) {
   if (ch.impact) st.world.impact = ch.impact;
   if (rules0 >= 7 && Array.isArray(w.streams)) for (const nm of w.streams) if (LAZY_STREAMS.includes(nm)) st.rng[nm] = lazyStreamSeed(seed, nm); // CATALOG §3.8: lazy streams, only here
   if (rules0 >= 7 && w.content && st.rng.content != null) CT.initContent(st, w.content, () => next(st.rng, 'content')); // §4.4: the seeded active packs (1 draw per pool)
-  if (mechsOf(w).length) { st.rules = rules0; for (const M of mechsOf(w)) if (M.init) M.init(st, w, ch, MCTX); } // worlds wave 0: module state (0 'world' draws; w1–w4 untouched)
+  if (mechsOf(w).length) { st.rules = rules0; for (const M of mechsOf(w)) if (M.init) M.init(st, w, ch, MCTX); stampMechs(st, w, o.wbv); } // worlds wave 0: module state (0 'world' draws; w1–w4 untouched)
   updateDerivedPrices(st);
   for (const a of ch.assets || []) addAsset(st, a, { start: true, fixed: a.fixedRate != null });
   for (const [tk, q] of Object.entries(ch.holdings || {})) {
@@ -412,6 +412,15 @@ const NO_MECH = [];
 /** The mechanic modules of a world (w.mech: an array of module objects attached by the world file). [] for w1–w4 / h. */
 const mechsOf = (w) => (w && Array.isArray(w.mech) ? w.mech : NO_MECH);
 const mechs = (st) => mechsOf(W(st));
+/** World balance stamps (balance round 2026-11-27): a module that changed its numbers for new games declares `bv` (its newest stamp) and keeps
+ *  its state in st.world[M.bvState || M.id]. A new game gets the newest stamp; a replay passes the stamp its game was played with
+ *  (replayConfig → cfg.wbv; a module missing from cfg.wbv — the replay of a save made before the stamp — plays stamp 1). Stamp 1 = no `bv`
+ *  key at all, so such a state is byte-identical to the engine before stamps. Seasons and rooms carry cfg.wbv the same way. No draws. */
+function stampMechs(st, w, wbv) { const given = wbv && typeof wbv === 'object' ? wbv : null;
+  for (const M of mechsOf(w)) { if (!M.bv) continue; const S = st.world[M.bvState || M.id]; if (!S || typeof S !== 'object') continue;
+    const v = given ? (Number.isInteger(given[M.id]) && given[M.id] >= 1 && given[M.id] <= M.bv ? given[M.id] : 1) : M.bv; if (v >= 2) S.bv = v; else delete S.bv; } }
+/** The stamps a game was created with (for replayConfig): { [module id]: bv } over the modules that declare one, or null. */
+function stampsOf(st) { let o = null; for (const M of mechs(st)) { if (!M.bv) continue; const S = st.world && st.world[M.bvState || M.id]; (o ||= {})[M.id] = (S && S.bv) || 1; } return o; }
 /** The module that owns a hook (first one that defines it), or null. */
 const mechWith = (st, key) => { for (const M of mechs(st)) if (M[key]) return M; return null; };
 // Systems config of a registered later world (I4): world data first, then the system's own table, then a named preset.
@@ -4978,6 +4987,7 @@ export function replayConfig(st) {
   if (st.dream) cfg.dream = st.dream.id;
   if (st.tutorialFree) cfg.tutorialFree = true;
   if (st.self) cfg.self = st.self;                        // T6 §10.2 (ghost games)
+  const wbv = stampsOf(st); if (wbv) cfg.wbv = wbv;        // world balance stamps (only worlds with a stamped module)
   return cfg;
 }
 /** The mentor level the game STARTED with (mid-game changes are replayed through 'M'). */

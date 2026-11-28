@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as E from '../js/engine.js';
 import { prng } from './lib/random-player.mjs';
-import { DRAWS, LEV, PROG, COS, CP, potential, primary, debtGdp, spread, ratingIx, perRes, satTarget, def12 } from '../js/worlds/mech/public.js';
+import { DRAWS, LEV, PROG, COS, CP, potential, primary, debtGdp, spread, ratingIx, perRes, satTarget, def12, privPrice } from '../js/worlds/mech/public.js';
 
 let passed = 0, failed = 0;
 async function test(name, fn) { const t0 = Date.now(); try { await fn(); passed++; console.log(`✔ ${name} (${Date.now() - t0}ms)`); } catch (e) { failed++; console.log(`✘ ${name}\n   ${String(e && e.stack || e).split('\n').slice(0, 6).join('\n   ')}`); } }
@@ -105,6 +105,9 @@ await test('the fiscal rule: announcing raises credibility (lesson credibility);
 await test('state companies: privatising cuts the debt now and loses the dividend; W: a port concession (cash now, a fee lost) and an investor (growth for a tax break); pass (the safe option) changes nothing', () => {
   const st = E.createGame({ worldId: 'w24', charId: 'reformer', seed: 11 }); const S = S_(st); const d0 = S.debt, p0 = primary(st); assert.ok(E.worldAction(st, 'priv', '0').ok);
   assert.equal(d0 - S.debt, Math.round(S.gdp * COS[0].price / 1000) * 1000); assert.ok(Math.abs(p0 - primary(st) - COS[0].div) < 1e-9); assert.equal(E.worldAction(st, 'priv', '0').ok, false);
+  // a second sale within CP.rushM months fetches CP.rush of the price (buyers see a seller in a hurry); a year later the full price again
+  const a1 = E.worldActions(st).find((a) => a.id === 'priv' && a.param === '1'); assert.equal(a1.rush, true); assert.equal(a1.now, privPrice(st, 1)); assert.equal(a1.now, Math.round(S.gdp * COS[1].price * CP.rush / 1000) * 1000);
+  const d1 = S.debt; assert.ok(E.worldAction(st, 'priv', '1').ok); assert.equal(d1 - S.debt, a1.now); S.lastPriv = st.month - CP.rushM; const a2 = E.worldActions(st).find((a) => a.id === 'priv' && a.param === '2'); assert.equal(a2.rush, false); assert.equal(a2.now, Math.round(S.gdp * COS[2].price / 1000) * 1000);
   let port = 0, inv = 0;
   for (let s = 1; s < 80 && (!port || !inv); s++) { const g = E.createGame({ worldId: 'w24', charId: 'economist', seed: s }); const ev = toW(g); if (!ev) continue; const it = g.pending.item; const G = S_(g);
     if (it.kind === 'port' && !port) { const d = G.debt; E.choose(g, E.currentEvent(g), 'take'); assert.ok(G.debt < d && G.port); port++; }

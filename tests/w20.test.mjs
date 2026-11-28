@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as E from '../js/engine.js';
 import { prng } from './lib/random-player.mjs';
-import { DRAWS, N, KEYS, FL, REG, aum, fundAum, longSum, shortSum, gross, rel12, borrowFee, targetBook } from '../js/worlds/adapters/funds.js';
+import { DRAWS, N, KEYS, FL, REG, BV, aum, fundAum, longSum, shortSum, gross, rel12, borrowFee, targetBook, activeShare } from '../js/worlds/adapters/funds.js';
 
 let passed = 0, failed = 0;
 async function test(name, fn) { const t0 = Date.now(); try { await fn(); passed++; console.log(`✔ ${name} (${Date.now() - t0}ms)`); } catch (e) { failed++; console.log(`✘ ${name}\n   ${String(e && e.stack || e).split('\n').slice(0, 6).join('\n   ')}`); } }
@@ -99,6 +99,27 @@ await test('clients: outflows are a notice paid next payday by selling (a liquid
   const e = E.createGame({ worldId: 'w20', charId: 'endowmentPm', seed: 8 }); const A = F(e).anchor; assert.ok(A.m >= 6 && A.m <= 54); untilPay(e, A.m + 1); assert.equal(F(e).anchor.done, true);
 });
 
+await test('balance stamp 2 (2026-11-27): a new game carries bv 2; a book that copies the index loses clients to cheap index funds (react × 0.3 % a month after month 6); no new money comes into a gated fund and a run follows when the gate lifts; a save without the stamp keeps its old rules', () => {
+  const st = E.createGame({ worldId: 'w20', charId: 'endowmentPm', seed: 21 }); const S = F(st); assert.equal(S.bv, BV); assert.equal(BV, 2); assert.equal(activeShare(st), 0, 'the inherited book copies the index');
+  const old = E.deserialize(E.serialize(st)); delete F(old).bv; S.anchor = null; F(old).anchor = null;
+  for (const x of [S, F(old)]) { x.regime = 'normal'; x.rep = 1; }
+  let g = 0; while (st.month <= 7 && g++ < 400) step(st); g = 0; while (old.month <= 7 && g++ < 400) step(old);
+  const flowOf = (X) => X.last.f; untilPay(st, 1); untilPay(old, 1);
+  assert.ok(flowOf(S) <= flowOf(F(old)) - S.react * FL.closetOut + 1e-9, `stamped flow ${flowOf(S)} vs old ${flowOf(F(old))}`);
+  const t = targetBook(st); S.cos.forEach((c, i) => { c.w = t[i]; }); assert.ok(activeShare(st) >= FL.closet, 'the guide\'s book is active');
+  const y = E.createGame({ worldId: 'w20', charId: 'starPicker', seed: 8 }); const Y = F(y); Y.pend = Math.round(Y.ext * 0.05); assert.ok(E.worldAction(y, 'gate', null).ok); const until = Y.gateUntil;
+  Y.rep = 1.2; Y.ring = Array(12).fill(0.03); Y.iring = Array(12).fill(0); Y.gateUntil = y.month + 4; untilPay(y, 2); assert.ok(Y.last.f <= 0, 'no inflow while gated: ' + Y.last.f);
+  Y.gateUntil = y.month; const p0 = Y.pend; const e0 = Y.ext; untilPay(y, 1); assert.ok(Y.pend - p0 + Y.last.paid >= Math.round(e0 * FL.gateRun) * 0.9, `a run when the gate lifts: ${Y.pend} ${p0} ${Y.last.paid}`);
+  void until;
+  // stamp 2: a gated fund takes no new mandate (take / lock shut with a note, pass stays the safe option); stamp 1 keeps them open
+  for (const stamp of [2, 1]) { const g = E.createGame({ worldId: 'w20', charId: 'starPicker', seed: 8, ...(stamp === 1 ? { wbv: { funds: 1 } } : {}) }); const ev0 = toW(g); assert.ok(ev0);
+    F(g).gateUntil = g.month + 2; const ev = E.currentEvent(g); const en = (id) => ev.options.find((o) => o.id === id).enabled;
+    assert.equal(en('take'), stamp === 1); assert.equal(en('lock'), stamp === 1); assert.equal(en('pass'), true); if (stamp === 2) assert.ok(/נעולה/.test(ev.options[0].reason || ''), 'the note says why'); }
+  // stamp 2: the first month of the closet outflow says so once in the news
+  const c = E.createGame({ worldId: 'w20', charId: 'quantAnalyst', seed: 5 }); F(c).anchor = null; let seen = 0; g = 0;
+  while (c.month <= 12 && g++ < 900) { step(c); if (F(c).closetSeen) seen++; } assert.ok(seen > 0 && F(c).closetSeen === 1);
+});
+
 await test('side actions: the index product (once, ₪5M, stable money under management with a low fee), own money in / out of the fund', () => {
   const st = E.createGame({ worldId: 'w20', charId: 'starPicker', seed: 12 }); const S = F(st); const c0 = st.cash; const a0 = aum(st);
   assert.ok(E.worldAction(st, 'launch', null).ok); assert.equal(st.cash, c0 - FL.idxCost); assert.ok(S.idxP.aum > 0 && aum(st) > a0); assert.equal(E.worldAction(st, 'launch', null).ok, false);
@@ -110,6 +131,18 @@ await test('W card: take (fee share, hot money may leave in a bad quarter), lock
   const st = E.createGame({ worldId: 'w20', charId: 'endowmentPm', seed: 21 }); const ev = toW(st); assert.ok(ev); assert.deepEqual(ev.options.map((o) => o.id), ['take', 'lock', 'pass']);
   const it = st.pending.item; const e0 = F(st).ext; E.choose(st, E.currentEvent(st), 'lock'); assert.equal(F(st).ext, e0 + it.amt); assert.ok(F(st).feeK < 1); assert.equal(F(st).hotLock, st.month + 12);
   const f = E.createGame({ worldId: 'w20', charId: 'quantAnalyst', seed: 22 }); toW(f); const snap = JSON.stringify(f.world.funds); const cx = f.cash; E.choose(f, E.currentEvent(f), 'pass'); assert.equal(JSON.stringify(f.world.funds), snap); assert.equal(f.cash, cx);
+});
+
+await test('balance stamps replay: replayConfig carries cfg.wbv; a game made before the stamp (no bv key, wbv { funds: 1 }) and a new game (bv 2) both replay byte-identically; an unknown stamp plays 1; OUTCOME_REV 2 drops caches of the old outcomes', () => {
+  assert.equal(E.OUTCOME_REV, 2);
+  for (let seed = 1; seed <= 4; seed++) for (const wbv of [undefined, { funds: 1 }]) {
+    const st = play({ worldId: 'w20', charId: CH[seed % CH.length], seed: 900 + seed, ...(wbv ? { wbv } : {}) }, prng(seed), { maxTurns: 120 });
+    assert.equal(st.world.funds.bv, wbv ? undefined : 2, 'stamp 1 writes no bv key (byte-identical to the engine before stamps)');
+    const rc = E.replayConfig(st); assert.deepEqual(rc.wbv, { funds: wbv ? 1 : 2 });
+    assert.equal(E.serialize(E.replay(rc, st.actions)), E.serialize(st), `seed ${seed} wbv ${JSON.stringify(wbv)}`);
+    const old = E.deserialize(E.serialize(st)); assert.deepEqual(E.replayConfig(old).wbv, rc.wbv, 'a resumed save replays with its own stamp'); }
+  assert.equal(E.createGame({ worldId: 'w20', seed: 3, wbv: { funds: 9 } }).world.funds.bv, undefined, 'an unknown stamp plays 1');
+  assert.equal(E.replayConfig(E.createGame({ worldId: 'w1', seed: 3 })).wbv, undefined, 'worlds without a stamped module: cfg unchanged');
 });
 
 await test('Z actions logged, replayed byte-identically, refused ones never logged; serialize round-trip at rest points', () => {
