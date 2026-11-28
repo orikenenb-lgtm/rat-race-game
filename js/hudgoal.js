@@ -304,6 +304,25 @@ export function goalPanelModel(m, o = {}) {
 /** Debt-bearing monthly lines of the engine's statement (bank-loan and card interest): their sum. */
 const DEBT_LINES = new Set(['loan', 'credit']);
 export function debtMonthly(m) { return (m.expenseLines || []).reduce((s, l) => s + (DEBT_LINES.has(l.id) ? +l.amount || 0 : 0), 0); }
+/** T10 (interim, until the engine models starting debts — T11): a character's fixed expense whose label names a debt payment
+ *  ("הלוואת סטודנט", "משכנתא", "החזר כרטיס אשראי"…). The engine lists it as an expense with no balance, so the UI must never say
+ *  "אין חובות" while one exists. Bank-loan / card interest lines (ids loan / credit) are NOT these — they have a real balance. */
+export const DEBT_WORD = /הלוואה|הלוואת|משכנתא|משכנתה|החזר|חוב|אשראי|תשלומים|ליסינג/;
+export function debtExpenseLines(m) { return (m.expenseLines || []).filter((l) => !DEBT_LINES.has(l.id) && DEBT_WORD.test(String(l.label || '')) && +l.amount > 0); }
+/** every liability the statement lists (= metrics.totalLiabilities), split: bank loan · card · loans on assets (the rest) */
+export function debtParts(m) {
+  const loans = +m.loans || 0, card = +m.credit || 0;
+  const total = m.totalLiabilities != null ? +m.totalLiabilities || 0 : (m.liabilities || []).reduce((s, x) => s + (+x.amount || 0), 0);
+  return { total, loans, card, assets: Math.max(0, total - loans - card) };
+}
+/** The money hub's 🏦 row text: the total equals the report's "סה"כ התחייבויות"; a fixed debt payment without a balance is named as such. */
+export function debtRowText(m) {
+  const P = debtParts(m); const monthly = debtMonthly(m); const fixed = debtExpenseLines(m);
+  const fx = fixed.length ? `תשלום חוב קבוע ${fmtM(fixed.reduce((s, l) => s + (+l.amount || 0), 0))} בחודש (${fixed.map((l) => l.label).join(', ')})` : '';
+  if (!P.total) return fx ? `אין הלוואות פתוחות בבנק · ${fx}` : 'אין חובות';
+  const parts = [P.loans ? `הלוואות ${fmtM(P.loans)}` : '', P.card ? `אשראי ${fmtM(P.card)}` : '', P.assets ? `הלוואות על נכסים ${fmtM(P.assets)}` : ''].filter(Boolean);
+  return `סה"כ חובות ${fmtM(P.total)}${parts.length > 1 || P.assets ? ` (${parts.join(' · ')})` : ''}${monthly ? ` · ריבית ${fmtM(monthly)} בחודש` : ''}${fx ? ` · ${fx}` : ''}`;
+}
 /** The snapshot game.js keeps between renders (engine values only). */
 export const debtSnap = (m) => ({ total: +m.totalLiabilities || 0, monthly: debtMonthly(m) });
 /**
@@ -394,7 +413,7 @@ export function moneyHubModel(m) {
   const rows = [
     { id: 'fund', icon: '🛟', title: 'קרן חירום', value: `${Math.round((+E.months || 0) * 10) / 10} מתוך ${E.target || 3} חודשי הוצאות · ${fmtM(+E.balance || 0)}`,
       acts: [{ act: 'save', label: 'להפקיד', on: (+m.cash || 0) > 0 }, { act: 'unsave', label: 'למשוך', on: (+E.balance || 0) > 0 }] },
-    { id: 'loans', icon: '🏦', title: 'הלוואות ואשראי', value: loans || card ? `הלוואות ${fmtM(loans)}${card ? ` · אשראי ${fmtM(card)}` : ''}${monthly ? ` · ריבית ${fmtM(monthly)} בחודש` : ''}` : 'אין חובות',
+    { id: 'loans', icon: '🏦', title: 'הלוואות ואשראי', value: debtRowText(m), total: debtParts(m).total,   // T10: the total = every liability the report lists (asset loans included)
       acts: [{ act: 'loan', label: `לקחת ${fmtM(+m.loanUnit || 0)}`, on: m.canBorrow !== false }, { act: 'repay', label: `להחזיר ${fmtM(+m.loanUnit || 0)}`, on: !!m.canRepay }, ...(card ? [{ act: 'credit', label: 'לסגור אשראי', on: !!m.canPayCredit }] : [])] },
   ];
   if (ix) rows.push({ id: 'index', icon: '📊', title: 'קרן מדד', value: `${nf(ix.qty)} יחידות · ${fmtM(+ix.value || 0)}${ix.autoInvest ? ` · הוראת קבע ${fmtM(ix.autoInvest)} בחודש` : ' · בלי הוראת קבע'}`,

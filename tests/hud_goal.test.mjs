@@ -435,5 +435,31 @@ ok(debts > 0, `new-debt chips seen in play (${debts})`);
     ok(html.includes('במחיר של היום') && html.includes('בשוק רגיל') && !/NaN|undefined/.test(html), 'w25+: the panel gauge shows the market stake beside the goal\'s, the box and the chip name it', html.slice(0, 300));
   }
 }
+/* T10 (A2, R1-02 interim / R1-18): the money hub never says "אין חובות" while a fixed debt payment exists; its total = every liability */
+{
+  const { moneyHubModel, debtExpenseLines, debtParts } = await import('../js/hudgoal.js');
+  const teach = E.createGame({ worldId: 'w1', charId: 'teacher', seed: 3, mode: 'free' }); const m0 = E.metrics(teach);
+  const row0 = moneyHubModel(m0).rows.find((r) => r.id === 'loans');
+  ok(debtExpenseLines(m0).some((l) => l.label === 'הלוואת סטודנט'), 'w1 teacher: the student loan is a fixed debt payment', m0.expenseLines);
+  ok(!/אין חובות/.test(row0.value) && /אין הלוואות פתוחות בבנק/.test(row0.value) && row0.value.includes('תשלום חוב קבוע') && row0.value.includes(E.fmtM(400)), `w1 teacher hub: "${row0.value}"`);
+  ok(row0.total === (+m0.totalLiabilities || 0), 'w1 teacher hub total = totalLiabilities');
+  // asset loans count: play w1–w4 states and compare the hub total with the report's total liabilities every time
+  let seen = 0, withAsset = 0;
+  for (const wid of ['w1', 'w2', 'w3', 'w4']) {
+    const st = E.createGame({ worldId: wid, seed: 77, mode: 'free' }); const r = prng(77);
+    for (let k = 0; k < 160 && !st.over; k++) {
+      if (st.phase === 'roll') E.rollDice(st);
+      let ev = E.landing(st) || E.currentEvent(st); let g = 0;
+      while (ev && !st.over && g++ < 30) { const os = ev.options.filter((o) => o.enabled !== false); const buy = os.find((o) => o.kind === 'buy'); const o = buy && r() < 0.7 ? buy : os[Math.floor(r() * os.length)]; if (!o) break; let x = null; try { x = E.choose(st, ev, o.id, { qty: 1 }); } catch (e) { break; } ev = (x && x.event) || E.currentEvent(st); }
+      const m = E.metrics(st); const H = moneyHubModel(m).rows.find((x) => x.id === 'loans'); const P = debtParts(m); seen++;
+      const sum = (m.liabilities || []).reduce((a, x) => a + (+x.amount || 0), 0);
+      if (H.total !== Math.round(+m.totalLiabilities || 0) && H.total !== sum) { ok(false, `${wid} hub total = report total`, { H: H.total, T: m.totalLiabilities }); break; }
+      if (P.assets > 0) { withAsset++; if (!H.value.includes(E.fmtM(P.total)) || !H.value.includes('הלוואות על נכסים')) { ok(false, `${wid} hub row names the asset loans: "${H.value}"`); break; } }
+      if (P.total === 0 && !debtExpenseLines(m).length && H.value !== 'אין חובות') { ok(false, `${wid} no debt at all → "אין חובות" ("${H.value}")`); break; }
+      if (debtExpenseLines(m).length && /אין חובות/.test(H.value)) { ok(false, `${wid} never "אין חובות" with a fixed debt payment ("${H.value}")`); break; }
+    }
+  }
+  ok(seen > 200 && withAsset > 10, `hub debt row checked on ${seen} states (${withAsset} with loans on assets)`);
+}
 console.log(`hud_goal: ${n - fails}/${n} passed (${checks} mid-game checks, ${wins} won games, ${agree} star predictions = engine, ${debts} debt chips)`);
 process.exit(fails ? 1 : 0);
