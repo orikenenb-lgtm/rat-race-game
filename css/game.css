@@ -47,8 +47,11 @@
   /* spacing / radii */
   --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:24px; --sp-6:32px; --sp-7:48px;
   --r-xs:6px; --r-sm:10px; --r-md:12px; --r-lg:18px; --r-xl:24px; --r-pill:999px;
-  /* layers (documents the existing z-indexes; no behaviour change) */
-  --z-board:0; --z-banner:4; --z-hud:20; --z-toast:35; --z-celebrate:40; --z-modal:50; --z-coach:55; --z-recover:60; --z-loading:100;
+  /* layers (T29 / T64, R4-02): THE stacking order — every in-game layer uses these. Board < side panels < the event card and its
+     backdrop < the HUD (one compact row while a card is open, the card starts under it) < floating chips < coach < story < modal
+     dialogs (#gm) < transient feedback (news line, verdict, paper, toast, coins, achievement) < recovery < loading. */
+  --z-board:0; --z-panel:3; --z-banner:4; --z-card:6; --z-hud:7; --z-float:8; --z-coach:25; --z-story:28; --z-modal:30;
+  --z-news:32; --z-verdict:33; --z-paper:34; --z-toast:35; --z-coin:36; --z-celebrate:40; --z-hudmenu:45; --z-recover:60; --z-loading:100;
   /* motion (js mirror: vocab.js MOTION). Feedback motion never exceeds --dur-max. */
   --dur-1:120ms; --dur-2:200ms; --dur-3:350ms; --dur-4:480ms; --dur-max:600ms;
   --ease-out:cubic-bezier(.2,.8,.2,1); --ease-pop:cubic-bezier(.2,1.4,.4,1);
@@ -155,10 +158,10 @@ small{font-size:max(var(--fs-cap),.8333em)} /* the browser default "smaller" dro
 .acts .opt button{width:100%;min-height:48px;padding:8px 14px;line-height:1.3}
 .acts.col{flex-direction:column}
 .acts .why{font-size:12px;color:var(--red);text-align:center}
-.modal{position:fixed;inset:0;background:rgba(20,10,0,.38);display:grid;place-items:center;padding:16px;z-index:6;backdrop-filter:blur(1.5px)}
-.modal.top{z-index:30}
+.modal{position:fixed;inset:0;background:rgba(20,10,0,.38);display:grid;place-items:center;padding:16px;z-index:var(--z-card);backdrop-filter:blur(1.5px)}
+.modal.top{z-index:var(--z-modal)}
 .modal[hidden]{display:none}
-.overlay{position:fixed;inset:0;z-index:8;display:grid;place-items:center;padding:16px;overflow:auto;background:linear-gradient(180deg,color-mix(in srgb,var(--sky1) 55%,transparent),color-mix(in srgb,var(--sky2) 65%,transparent));backdrop-filter:blur(3px)}
+.overlay{position:fixed;inset:0;z-index:var(--z-float);display:grid;place-items:center;padding:16px;overflow:auto;background:linear-gradient(180deg,color-mix(in srgb,var(--sky1) 55%,transparent),color-mix(in srgb,var(--sky2) 65%,transparent));backdrop-filter:blur(3px)}
 .overlay[hidden]{display:none}
 @media(max-height:900px),(max-width:600px){.overlay{place-items:start center}}
 .intro{width:min(880px,100%);background:var(--paper);border-radius:26px;padding:clamp(18px,4vw,34px);box-shadow:0 30px 80px rgba(60,20,0,.35)}
@@ -186,7 +189,7 @@ small{font-size:max(var(--fs-cap),.8333em)} /* the browser default "smaller" dro
    css/game-play.css, enabled once the lobby is open; see the header there.) */
 
 /* ============================================================ loading */
-.loading{z-index:50;background:linear-gradient(180deg,var(--sky1),var(--sky2));place-items:center!important}
+.loading{z-index:var(--z-loading);background:linear-gradient(180deg,var(--sky1),var(--sky2));place-items:center!important}
 .ld{display:flex;flex-direction:column;align-items:center;gap:10px;color:#3a1f00;text-align:center}
 body[data-world=w2] .ld,body[data-world=w4] .ld{color:#fff}
 .ld .logo{font:clamp(38px,8vw,64px)/1 var(--title);text-shadow:0 3px 0 rgba(255,255,255,.35)}

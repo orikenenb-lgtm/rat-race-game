@@ -2,7 +2,7 @@
 // toasts, achievement toast, coach marks, flying coins. Generic helpers (toast/modal/confirmBox/achievementToast)
 // are also used by the lobby.
 import { fmt, fmtM, sgn, fmtP, genderize, starThresholds, money as moneyOf } from './engine.js';
-import { goalPanelModel, monthsText, partTag, meterLabel, isStreak, covX, partText1420, partText2125 } from './hudgoal.js';
+import { goalPanelModel, monthsText, partTag, meterLabel, isStreak, covX, partText1420, partText2125, debtExpenseLines } from './hudgoal.js';
 import { displayLesson } from './data/lessons-meta.js';   // wave 3a: misleading lesson titles → display overrides   // 3D upgrade wave 2 (A2 G-04): the "יעד העולם" panel model (pure, engine outputs only)
 import { sfx } from './audio.js';
 import { mapLabel, mapNo, groupOf } from './worlds-groups.js';   // 2026-11-25: a level is a מפה inside one of 6 עולמות ("מפה 2 · הכסף הגדול")
@@ -16,6 +16,7 @@ import * as WV2 from './render/worldview1216.js';
 import * as WV3 from './render/worldview1420.js';   // w14 / w17 / w18 / w19 / w20: cards, news, panels, the chip / sheet text, the two-tap words (HTML only; the engine's numbers)   // w12 / w16: cards, panels, the chip / sheet text, the two-tap words (HTML only; the engine's numbers)   // w11 / w15: cards, panels and the chip text (HTML only; the engine's numbers)
 import * as WV4 from './render/worldview2125.js';   // w21 / w22 / w23 / w24 / w25: cards, news, panels, the chip / sheet text, the two-tap words (HTML only; the engine's numbers)
 import * as MV from './render/marketview.js';   // w10: the market screen (HTML only; the engine's numbers)
+import { displayOrder, quizKey, practiceOrder } from './quizorder.js';   // T63: quiz answers in a per-question display order (pure; no RNG draw)
 import { marketSeries } from './candlelog.js';  // w10: the engine's candles in the one chart component's series shape   // CATALOG-25 §3.9: light candle view (SVG, no dependency)
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -90,11 +91,17 @@ export function fmtC(n) {
   return fmt(n);
 }
 const compact = () => innerWidth < 600;
-const tiny = () => innerWidth < 420;
-/** HUD money: exact on desktop, ₪16.6K on phones (₪1.6K on the narrowest ones). */
-// worlds wave 1: from ₪100K up a phone uses E.money 'tiny' (3 significant digits, ≤ 6 chars: "₪127K", "₪1.8M", "₪1.25B") — w5's
-// "+₪127.1K" overlapped the cash next to it at 390 px; below ₪100K the old wording stays (w1–w4 phones unchanged)
-const money = (n) => (tiny() && Math.abs(n) >= 1e5 ? moneyOf(n, 'tiny') : tiny() && Math.abs(n) >= 1000 ? (n < 0 ? '−' : '') + '₪' + (Math.abs(n) >= 1e6 ? (Math.abs(n) / 1e6).toFixed(2).replace(/\.?0+$/, '') + 'M' : (Math.round(Math.abs(n) / 100) / 10) + 'K') : compact() ? fmtC(n) : fmtM(n));
+/** HUD money (T37, R4-15): the full figure up to ₪99,999 everywhere ("₪20,875", the same as the cards and the report); from ₪100,000 a
+ *  phone uses E.money 'short' in Hebrew words ("₪850 אלף", "₪2.77 מיליון") — never a Latin K / M. Desktop: always the full figure. */
+const money = (n) => (compact() && Math.abs(n) >= 1e5 ? moneyOf(Math.round(n), 'short') : fmtM(n));
+/** the HUD's money stats on a phone (HTML): up to ₪99,999 the full figure (as on the cards and the report); from ₪100,000 3 significant
+ *  digits + a small Hebrew unit ("₪384 א׳", "₪2.77 מ׳") — about the width the old Latin "₪384K" had; the unit word in full for screen readers */
+function hudMoneyHtml(n) {
+  const a = Math.abs(Math.round(n)); if (!compact() || a < 1e5) return esc(fmtM(n));
+  const sg = n < 0 ? '−' : ''; const [v, u, w] = a >= 1e9 ? [a / 1e9, 'מיליארד', 'מיליארד'] : a >= 1e6 ? [a / 1e6, 'מ׳', 'מיליון'] : [a / 1e3, 'א׳', 'אלף'];
+  const t = v >= 100 ? String(Math.round(v)) : v >= 10 ? (Math.round(v * 10) / 10).toString() : (Math.round(v * 100) / 100).toString();
+  return `${sg}₪${t}<small class="u" aria-hidden="true">${u}</small><span class="sr"> ${w}</span>`;
+}
 const moneyS = (n) => (Math.round(n) > 0 ? '+' : '') + money(n);
 
 /* ============================================================ icons */
@@ -130,6 +137,9 @@ const tq = []; let tBusy = false, tWait = 0, tCur = null;
 /** Short message pill under the HUD (queued). kind: ''|'gold'|'bad' */
 export function toast(text, opts = {}) {
   if (!text) return;
+  // T34 (R1-07): a renderer notice (it carries the "פרטים טכניים" code line) is not a toast over the board: a small banner in the
+  // bottom bar, the code only on demand, one tap closes it, and a device-level cause is not repeated on the next load
+  if (opts.sub && /^פרטים טכניים/.test(String(opts.sub))) { rendererBanner(String(text), { sub: String(opts.sub), action: opts.action || null }); return; }
   // T5 §4.2 rules 5–6 (T5 verify D1): identical consecutive texts are dropped; the queue keeps 6 and drops the OLDEST ordinary item
   // first — important feedback (opts.keep: level-down, milestones, dream missions, lessons; every 'bad' toast) is never dropped
   const it = { text: String(text), kind: opts.kind || '', ms: opts.ms || 0, action: opts.action || null, sub: opts.sub ? String(opts.sub) : '', keep: !!opts.keep || opts.kind === 'bad' };
@@ -139,6 +149,25 @@ export function toast(text, opts = {}) {
   if (opts.urgent) tq.unshift(it); else tq.push(it);
   while (tq.length > 6) { const i = tq.findIndex((x) => !x.keep); if (i < 0) break; tq.splice(i, 1); }
   if (!tBusy) nextToast();
+}
+/** T34: the renderer banner (above the mentor / dice bar — never over the board). Device causes (no WebGL, old WebGL, WebGL that does
+ *  not start) are shown once per device; a retry offer (three failed / slow / context lost) every time it happens. */
+const RN_KEY = 'rr2-rnotice'; const RN_ONCE = /no-webgl2?|webgl-init-failed/;
+const rnCode = (sub) => { const m = /\u2066([^\u2069·]+)/.exec(sub) || /:\s*([\w-]+)/.exec(sub); return m ? m[1].trim() : ''; };
+function rnSeen() { try { return JSON.parse(localStorage.getItem(RN_KEY) || '{}') || {}; } catch (e) { return {}; } }
+export function rendererBanner(text, { sub = '', action = null } = {}) {
+  const code = rnCode(sub); try { console.info('[renderer]', sub.replace(/[\u2066-\u2069]/g, '')); } catch (e) { /* ignore */ }
+  if (code && RN_ONCE.test(code) && rnSeen()[code]) return;
+  const bar = $('#bar'); if (!bar) return;
+  $('#rnote')?.remove();
+  const el = document.createElement('div'); el.id = 'rnote'; el.className = 'rnote'; el.setAttribute('role', 'status');
+  el.innerHTML = `<p class="rn-t">${escI(text)}</p><div class="rn-a">${action ? '<button type="button" class="rn-go"></button>' : ''}<details class="rn-d"><summary>פרטים טכניים</summary><small dir="ltr">${esc(sub.replace(/^פרטים טכניים:\s*/, '').replace(/[\u2066-\u2069]/g, ''))}</small></details><button type="button" class="ibtn sm rn-x" aria-label="סגירת ההודעה">✕</button></div>`;
+  if (action) { const b = el.querySelector('.rn-go'); b.textContent = action.label; b.onclick = () => { el.remove(); try { action.fn(); } catch (e) { console.error(e); } }; }
+  el.querySelector('.rn-x').onclick = () => { el.remove(); if (code && RN_ONCE.test(code)) { try { localStorage.setItem(RN_KEY, JSON.stringify({ ...rnSeen(), [code]: 1 })); } catch (e) { /* private mode */ } } };
+  if (code && RN_ONCE.test(code)) { try { localStorage.setItem(RN_KEY, JSON.stringify({ ...rnSeen(), [code]: 1 })); } catch (e) { /* private mode */ } }   // seen = not again on the next load
+  bar.insertBefore(el, bar.firstChild);
+  bar.classList.add('has-rnote');
+  const obs = new MutationObserver(() => { if (!el.isConnected) { bar.classList.remove('has-rnote'); obs.disconnect(); } }); obs.observe(bar, { childList: true });
 }
 function nextToast() {
   const el = $('#toast'); if (!el) return;
@@ -290,13 +319,13 @@ export function modal({ tag = '', color = '#2f6fdb', title = '', html = '', acti
   const prevFocus = document.activeElement;
   const vd = $('#verdict'); if (vd && /\bon\b/.test(vd.className)) vd.className = vd.className.replace(/\bon\b/, '').trim(); // a dialog on top: the pill steps aside
   if (phoneQ()) { toastAside(); stickyAside(); }   // T2 verify D7: and so does a toast on phones (T7: and a T6 reveal line)
-  m.hidden = false; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop');
+  m.hidden = false; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); dlgSync();
   if (onOpen) try { onOpen(c); } catch (e) { console.error(e); }
   setTimeout(() => (c.querySelector('.acts button.primary:not(:disabled)') || c.querySelector('.acts button:not(:disabled)'))?.focus(), 40);
   const release = trapFocus(c);
   const openedAt = performance.now();
   return new Promise((res) => {
-    const close = (v) => { release(); m.hidden = true; c.onclick = null; m.onkeydown = null; restoreFocus(prevFocus); res(v); };
+    const close = (v) => { release(); m.hidden = true; c.onclick = null; m.onkeydown = null; dlgSync(); restoreFocus(prevFocus); res(v); };
     c.onclick = (e) => {
       const b = e.target.closest('button[data-i]');
       if (!b) { if (onExtra) onExtra(e); return; }
@@ -341,6 +370,7 @@ export function worldBanner(w, sub = '') {
 }
 
 /* ============================================================ HUD */
+let practiceSeed = '';   // T63: the current game's seed (renderHUD) — part of the practice answers' display-order key
 let shownCash = null, cashRaf = 0, shownMonth = null;
 const ind = { key: null, v: null, dir: 0, good: 0, t: 0 };
 
@@ -352,9 +382,9 @@ export function setCash(v, animate = true) {
   if (animate && from !== v) {
     st.classList.remove('up', 'down'); void st.offsetWidth; st.classList.add(v > from ? 'up' : 'down');
     const t0 = performance.now(), dur = 650 * speed;
-    const step = (now) => { const p = Math.min(1, (now - t0) / dur); const e = 1 - Math.pow(1 - p, 3); el.textContent = money(from + (v - from) * e); if (p < 1) cashRaf = requestAnimationFrame(step); };
+    const step = (now) => { const p = Math.min(1, (now - t0) / dur); const e = 1 - Math.pow(1 - p, 3); el.innerHTML = hudMoneyHtml(from + (v - from) * e); if (p < 1) cashRaf = requestAnimationFrame(step); };
     cashRaf = requestAnimationFrame(step);
-  } else el.textContent = money(v);
+  } else el.innerHTML = hudMoneyHtml(v);
 }
 export function resetHud() { shownCash = null; shownMonth = null; ind.key = null; ind.v = null; ind.dir = 0; msBase = null; goalPanel(false); debtChip(null); }
 export function setMonth(month, max, star = 0) {
@@ -373,8 +403,9 @@ function starOf(m, ctx) { return m.mode === 'free' && !m.afterWin && !(ctx && ct
 /** ctx: {world, st} */
 export function renderHUD(m, ctx, { animate = true } = {}) {
   const w = ctx.world;
+  if (ctx.st && ctx.st.seed != null) practiceSeed = ctx.st.seed;   // T63: the practice answers' display order follows this game's seed
   setCash(m.cash, animate);
-  const cf = $('#hCf'); cf.textContent = moneyS(m.cashflow); cf.className = 'num ' + cls(m.cashflow);
+  const cf = $('#hCf'); cf.innerHTML = (Math.round(m.cashflow) > 0 ? '+' : '') + hudMoneyHtml(m.cashflow); cf.className = 'num ' + cls(m.cashflow);
   setMonth(m.month, m.mode === 'free' ? 0 : m.maxMonths, starOf(m, ctx));
   // world indicator
   const wi = m.worldIndicators || {}; const box = $('#hInd');
@@ -486,7 +517,7 @@ export function renderHUD(m, ctx, { animate = true } = {}) {
     g.dataset.sig = sig;
     // wave 2 (A2 G-04): the meter is an inner role=meter (a meter's children are presentational) + a full-card toggle that opens "יעד העולם"
     for (const a of ['role', 'aria-label', 'aria-valuemin', 'aria-valuemax', 'aria-valuenow', 'aria-valuetext']) g.removeAttribute(a);
-    g.innerHTML = `<div class="gm" role="meter" aria-valuemin="0" aria-valuemax="100"><div class="gl"><span>${label}</span><b class="num"></b></div>` +
+    g.innerHTML = `<div class="gm" role="meter" aria-valuemin="0" aria-valuemax="100"><div class="gl"><span>${label}</span><b class="num"></b><small class="gstar" aria-hidden="true"></small></div>` +
       parts.map((p) => `<div class="gbar" title="${esc(p.label)}"><s></s><i></i>${parts.length > 1 ? `<em>${partTag(p, m)}</em>` : ''}</div>`).join('') +
       '<div class="gsub"></div></div>' +
       `<button type="button" class="gx" id="hGoalBtn" aria-controls="goalPanel" aria-expanded="${gpOpen}"><span class="gchev" aria-hidden="true"></span></button>`;
@@ -494,6 +525,8 @@ export function renderHUD(m, ctx, { animate = true } = {}) {
   }
   const gm = g.querySelector('.gm');
   g.querySelector('.gl b').textContent = pc + '%';
+  // T37 (R4-09): phones show the ★ deadline beside the goal meter ("★ עד חודש 52") — the month box keeps only the month (room for full figures)
+  { const sr = starOf(m, ctx); const gs = g.querySelector('.gstar'); if (gs) { gs.textContent = sr ? (m.month > sr ? `★ עבר (חודש ${sr})` : `★ עד חודש ${sr}`) : ''; gs.hidden = !sr; } }
   if (m.goalType !== 'benchmark') milestoneCheck(pc);
   const bars = g.querySelectorAll('.gbar');
   parts.forEach((p, i) => {
@@ -734,7 +767,7 @@ function wireLifeMore(box) {
 function t6Chips(T) {
   if (!T) return '';
   const out = [];
-  if (T.rivals) out.push(`<button class="lc t6rv" data-life="rivals" aria-label="יריבים על אותו לוח" title="יריבים על אותו לוח"><span aria-hidden="true">👥</span><b>יריבים</b></button>`);
+  if (T.rivals) out.push(`<button class="lc t6rv" data-life="rivals" aria-label="שחקני מחשב על אותו לוח" title="🤖 שחקני מחשב — לא שחקנים אמיתיים"><span aria-hidden="true">🤖</span><b>שחקני מחשב</b></button>`);
   if (T.moments) out.push(`<button class="lc t6mo" data-life="moments" aria-label="רגעי החלטה" title="לחזור לרגע של החלטה (ענף תרגול)"><span aria-hidden="true">⏪</span><b>רגעי החלטה</b></button>`);
   if (T.afterWin) out.push(`<button class="lc t6aw" data-life="afterwin" aria-label="${esc(`אחרי החופש · ${T.afterWin.n} חודשים`)}" title="אחרי החופש — אפשר לפרוש"><span aria-hidden="true">🌴</span><b>אחרי החופש · ${num(String(T.afterWin.n))} חודשים</b></button>`);
   return out.join('');
@@ -777,7 +810,7 @@ export function lifeDetails(kind, m, extra = {}) {
     happy: ['אושר', `${Math.round(L.happiness)}/100${L.happinessBase != null && Math.round(L.happinessBase) !== Math.round(L.happiness) ? ` (מתוכם ${Math.round(L.happiness - L.happinessBase)} מ"צעצועים" — וזה דועך)` : ''}. ל־★★★ צריך גם לצאת מהר וגם אושר של לפחות 60.`],
     credit: ['דירוג אשראי', `${L.creditScore} — ${esc(L.creditBand || '')}. הלוואות כפויות ואשראי לא משולם מורידים; החזר בזמן מעלה. הדירוג קובע את הריבית שלך${L.loanPctAdj ? ` (כרגע ${iso((L.loanPctAdj > 0 ? '+' : '') + L.loanPctAdj + '%')})` : ''}.`],
     cpi: ['אינפלציה', `${L.inflationLastYear != null ? `בשנה שעברה המחירים עלו ב־${iso(L.inflationLastYear + '%')}.` : `בשנה הראשונה עוד אין נתון: הצפי הוא בערך ${iso(L.inflationYear + '%')} בשנה.`} המזומן שלך שווה היום ${iso(fmtM(L.realCash ?? m.cash))} במחירים של תחילת המשחק. כסף שלא עובד — מתכווץ.${extra.inflReality ? `<br><span class="reality">${escI(extra.inflReality)}</span>` : ''}`],
-    fund: ['🛟 קרן חירום', `${esc(e.text || '')} (${iso(fmtM(e.balance || 0))}). כשנגמר המזומן, הקרן משלמת לפני שהבנק נותן הלוואה כפויה — ומשבר שמכוסה לא פוגע באושר. ל־★★★ צריך לפחות ${e.target || 3} חודשים. להפקיד: ביום המשכורת, או ב"הדוח שלי".`],
+    fund: ['🛟 קרן חירום', `${esc(e.text || '')} (${iso(fmtM(e.balance || 0))}). כשנגמר המזומן, קרן החירום משלמת לפני שהבנק נותן הלוואה כפויה — ומשבר שמכוסה לא פוגע באושר. ל־★★★ צריך לפחות ${e.target || 3} חודשים. להפקיד: ביום המשכורת, או ב"הדוח שלי".`],
   }[kind];
   return T;
 }
@@ -785,23 +818,27 @@ export function lifeDetails(kind, m, extra = {}) {
 /* ============================================================ statement sheet */
 function payslipHtml(m, ctx) {
   const p = m.payslip; if (!p || !p.gross) return '';
-  const L = m.life || {};
-  const hist = (ctx.st && ctx.st.ui && ctx.st.ui.pensionHist) || [];
   const pctU = (x) => (x == null ? null : x > 1 ? x / 100 : x);
   const eff = pctU(p.effectiveTaxRate), marg = pctU(p.marginalRate);
   const lines = (p.lines && p.lines.length ? p.lines.filter((x) => !/^נטו/.test(x.label)) : [
     { label: 'ברוטו', amount: p.gross }, p.overtime ? { label: 'שעות נוספות', amount: p.overtime } : null,
     { label: 'מס הכנסה', amount: -p.incomeTax }, { label: 'ביטוח לאומי ובריאות', amount: -p.bl }, { label: 'פנסיה (6% שלך)', amount: -p.pensionEmployee },
   ].filter(Boolean));
-  return `<details class="slip" open><summary><span>🧾 התלוש שלך</span><b class="num">${fmtM(p.net)} נטו</b></summary>
-    <div class="slipb">${lines.map((x) => row(escI(x.label), (x.amount > 0 && x !== lines[0] ? '+' : '') + fmtM(x.amount), x.amount < 0 ? 'neg' : '')).join('')}
+  return `<div class="slipb">${lines.map((x) => row(escI(x.label), (x.amount > 0 && x !== lines[0] ? '+' : '') + fmtM(x.amount), x.amount < 0 ? 'neg' : '')).join('')}
     <div class="row net"><b>נטו לחשבון</b><b class="num pos">${fmtM(p.net)}</b></div>
     ${eff != null ? `<p class="note">מס אפקטיבי ${iso(Math.round(eff * 1000) / 10 + '%')} · מדרגת המס שלך ${iso(Math.round((marg || 0) * 100) + '%')} — מכל שקל נוסף בברוטו, זה החלק שהולך למס הכנסה (ועוד ביטוח לאומי ופנסיה).</p>` : ''}
     ${p.employerPension ? `<p class="note">המעסיק מפקיד עוד ${num(fmtM(p.employerPension))} לפנסיה${p.severanceDeposit ? ` ו־${num(fmtM(p.severanceDeposit))} לפיצויים` : ''} — זה הכסף שלך, גם אם לא רואים אותו בעו"ש.</p>` : ''}
-    ${realityLine(p)}</div></details>
-    ${L.pension != null ? `<div class="wbox pens"><div class="wl"><span>🏝️ קרן הפנסיה שלך</span><b class="num">${fmtM(L.pension)}</b></div>${hist.length > 1 ? spark(hist, { color: 'var(--green)', w: 300, h: 34 }) : ''}<p class="note">גדלה כל חודש מהפקדות ומהתשואה — ריבית דריבית. לא מזומן, אבל נספרת בשווי הנקי.</p></div>` : ''}
-    ${L.realCash != null ? `<div class="wbox"><div class="wl"><span>🛒 ${L.inflationLastYear != null ? `אינפלציה בשנה שעברה: ${iso(L.inflationLastYear + '%')}` : `אינפלציה צפויה: ${iso((L.inflationYear ?? 0) + '%')} בשנה`}</span><b class="num">מדד ${(L.cpi ?? 1).toFixed(3)}</b></div>
-      ${row('מזומן (נומינלי)', fmtM(m.cash))}${row('מזומן בכסף של היום הראשון (ריאלי)', fmtM(L.realCash), L.realCash < m.cash ? 'neg' : '')}${L.realNetWorth != null ? row('שווי נקי ריאלי', fmtM(L.realNetWorth)) : ''}</div>` : ''}`;
+    ${realityLine(p)}</div>`;
+}
+/** T32: the pension box and the inflation box (their own folded sections of the sheet) */
+function pensionHtml(m, ctx) {
+  const L = m.life || {}; const hist = (ctx.st && ctx.st.ui && ctx.st.ui.pensionHist) || [];
+  return `${L.pension != null ? `<div class="wbox pens"><div class="wl"><span>🏝️ קרן הפנסיה שלך</span><b class="num">${fmtM(L.pension)}</b></div>${hist.length > 1 ? spark(hist, { color: 'var(--green)', w: 300, h: 34 }) : ''}<p class="note">גדלה כל חודש מהפקדות ומהתשואה — ריבית דריבית. לא מזומן ולא נזילה: היא לא נספרת בשווי הנקי (נזיל) וביעד, רק ב"שווי נקי כולל פנסיה".</p></div>` : ''}`;
+}
+function inflationHtml(m) {
+  const L = m.life || {};
+  return `${L.realCash != null ? `<div class="wbox"><div class="wl"><span>🛒 ${L.inflationLastYear != null ? `אינפלציה בשנה שעברה: ${iso(L.inflationLastYear + '%')}` : `אינפלציה צפויה: ${iso((L.inflationYear ?? 0) + '%')} בשנה`}</span><b class="num">מדד ${(L.cpi ?? 1).toFixed(3)}</b></div>
+      ${row('מזומן (נומינלי)', fmtM(m.cash))}${row('מזומן בכסף של היום הראשון (ריאלי)', fmtM(L.realCash), L.realCash < m.cash ? 'neg' : '')}${L.realNetWorth != null ? row('שווי נקי (נזיל) בכסף של היום הראשון', fmtM(L.realNetWorth)) : ''}</div>` : ''}`;
 }
 /** 🛟 emergency fund (m.emergency — engine numbers only) + move money in / out (E.moveSavings via data-act) */
 function fundHtml(m) {
@@ -809,8 +846,8 @@ function fundHtml(m) {
   const tgt = e.target || 3; const p = Math.min(100, (e.months / tgt) * 100);
   return `<div class="wbox fund ${e.covered ? 'ok' : ''}"><div class="wl"><span>🛟 קרן חירום</span><b class="num">${num(String(e.months))} <small>מתוך ${tgt} חודשי הוצאות</small></b></div>
     <div class="track"><i style="width:${Math.max(1, p)}%"></i></div>
-    <p class="note">${fmtM(e.balance || 0)} בצד${e.rate ? ` · ריבית ${iso(e.rate + '%')} בשנה` : ''}. כשנגמר המזומן — הקרן משלמת לפני שהבנק נותן הלוואה כפויה. ${e.covered ? 'יש לך כרית — ★★★ אפשרי.' : `ל־★★★ צריך לפחות ${tgt} חודשי הוצאות בצד.`}</p>
-    <div class="loans"><button data-act="save" ${m.cash > 0 ? '' : 'disabled'}>להפקיד לקרן</button><button data-act="unsave" ${e.balance > 0 ? '' : 'disabled'}>למשוך מהקרן</button></div></div>`;
+    <p class="note">${fmtM(e.balance || 0)} בצד${e.rate ? ` · ריבית ${iso(e.rate + '%')} בשנה` : ''}. כשנגמר המזומן — קרן החירום משלמת לפני שהבנק נותן הלוואה כפויה. ${e.covered ? 'יש לך כרית — ★★★ אפשרי.' : `ל־★★★ צריך לפחות ${tgt} חודשי הוצאות בצד.`}</p>
+    <div class="loans"><button data-act="save" ${m.cash > 0 ? '' : 'disabled'}>להפקיד לקרן החירום</button><button data-act="unsave" ${e.balance > 0 ? '' : 'disabled'}>למשוך מקרן החירום</button></div></div>`;
 }
 /** side hustle: reported to the tax authority? (st.life.sideReport, read-only) */
 function sideHtml(m, st) {
@@ -836,6 +873,7 @@ function spark(hist, { color = 'currentColor', w = 120, h = 30 } = {}) {
   return `<svg class="spark" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 }
 const row = (a, b, c = '') => `<div class="row"><span>${a}</span>${num(b, c)}</div>`;
+const sheetOpen = new Map();   // T32: which report sections the player opened / closed (this session only)
 
 /** ctx: {world, st, busy} */
 export function renderSheet(m, ctx) {
@@ -939,36 +977,55 @@ export function renderSheet(m, ctx) {
   const totA = m.totalAssets ?? null, totL = m.totalLiabilities ?? null; // engine sums (audit D3) — the UI only displays
   const done = m.angels.filter((x) => x.status !== 'active');
   const angelDone = done.length ? `<p class="note">${done.length} השקעות נסגרו: ${done.map((x) => `${esc(x.name)} ${x.mult ? '×' + x.mult : '✗'}`).join(' · ')}</p>` : '';
-  el.innerHTML = `<div class="sh-head"><div><h2>הדוח הכספי</h2><p class="sub">${esc(st.charName)} · ${esc(w.name)} · חודש ${m.month}${m.mode !== 'free' ? '/' + m.maxMonths : ''}</p></div><button class="ibtn sh-close" data-act="close" aria-label="סגירת הדוח">${ICON.close}</button></div>
-  <div class="freedom"><div class="fl"><span>${esc(goalTitle)}</span><span class="num">${shownPct(m)}%</span></div>
-   ${m.goalParts.map((p) => `<div class="track" title="${esc(p.label)}"><i style="width:${Math.max(1, p.progress * 100)}%"></i></div><p class="gpl"><span>${esc(p.label)}</span>${num(partText2125(p, wi) ? partText2125(p, wi).long : partText1420(p) ? partText1420(p).long : p.key === 'impact' ? `${N(p.value)} / ${N(p.target)}` : isStreak(p) ? `${Math.round(p.value)} / ${p.target} חודשים ברצף` : p.unit === 'months' && wi.holding ? `${monthsText(p.value, 'cov')} (כיסוי ${covX(p.value)}) / ${p.target} חודשים` : p.unit === 'months' ? `${monthsText(p.value, !!wi.platform)} / ${p.target} חודשים` : p.cmp === 'le' ? `${pctI(p.value)} · היעד: עד ${pctI(p.target)}` : `${fmtM(p.value)} / ${fmtM(p.target)}`)}</p>`).join('')}
-   ${holdLine(m)}<p>${goalHelp}</p></div>
-  ${world}
-  ${m.econ ? `<div class="wbox econbox"><div class="wl"><span>📊 מד הכלכלה</span></div>${econBlockHtml(m.econ)}</div>` : ''}
-  ${payslipHtml(m, ctx)}
-  ${m.index ? `<div class="wbox idx"><div class="wl"><span>📈 קרן מחקה מדד</span><b class="num">${fmtM(m.index.value || 0)}</b></div>
-    ${m.index.history && m.index.history.length > 1 ? spark(m.index.history, { color: 'var(--green)', w: 300, h: 30 }) : ''}
+  // T32 (R1-06 / R4-05): a five-line summary first (cash · cash flow · assets · liabilities · net worth (liquid), pension on its own
+  // line), then every topic as a folded section with a one-line summary. Nothing is removed; the open state is kept per session.
+  const L = m.life || {}; const fixedDebt = debtExpenseLines(m); const fixedSum = fixedDebt.reduce((a, l) => a + (+l.amount || 0), 0);
+  const totLn = totL != null ? totL : m.liabilities.reduce((a, x) => a + (+x.amount || 0), 0);
+  const sumRows = [row('💵 מזומן', fmtM(m.cash)), row('🔁 תזרים חודשי', sgn(m.cashflow), cls(m.cashflow)),
+    row('🏠 נכסים', fmtM(totA != null ? totA : m.cash)), row('🏦 התחייבויות', fmtM(totLn), totLn ? 'neg' : ''),
+    `<div class="row nw"><span><b>שווי נקי (נזיל)</b><small class="rw">מה שיש לך פחות מה ש${gw('אתה חייב', 'את חייבת')}, בלי הפנסיה</small></span>${num(fmtM(m.netWorth), cls(m.netWorth))}</div>`];
+  const pens = m.netWorthTotal != null && m.netWorthTotal !== m.netWorth ? `<div class="row nwt"><span>🏝️ שווי נקי כולל פנסיה<small class="rw">קרן הפנסיה ${num(fmtM(L.pension ?? (m.netWorthTotal - m.netWorth)))} — לא נזילה, לא נספרת ליעד</small></span>${num(fmtM(m.netWorthTotal))}</div>` : '';
+  const fixedNote = fixedDebt.length ? `<p class="note debtfix">ℹ️ ${escI(fixedDebt.map((l) => l.label).join(', '))}: תשלום חוב קבוע של ${num(fmtM(fixedSum))} בחודש. במשחק הוא רשום כהוצאה בלי יתרת חוב, לכן הוא לא נספר בהתחייבויות.</p>` : '';
+  const sec = (id, title, sum, body, def = false) => body ? `<details class="shsec" data-sec="${id}"${(sheetOpen.has(id) ? sheetOpen.get(id) : def) ? ' open' : ''}><summary><span>${title}</span>${sum ? `<b class="num rtl">${sum}</b>` : ''}</summary><div class="shb">${body}</div></details>` : '';
+  const expRow = (x) => (fixedDebt.includes(x) ? `<div class="row"><span>${escI(x.label)} <em class="b warn">תשלום חוב קבוע</em></span>${num(fmtM(x.amount))}</div>` : row(escI(x.label), fmtM(x.amount)));
+  const flowBody = `<h3>הכנסות בחודש</h3>${m.incomeLines.map((x) => row(escI(x.label), sgn(x.amount), cls(x.amount))).join('')}
+    <h3>הוצאות בחודש</h3>${m.expenseLines.map(expRow).join('')}
+    <div class="total"><span>תזרים חודשי</span>${num(sgn(m.cashflow), cls(m.cashflow))}</div>`;
+  const balBody = `<h3>נכסים</h3><div class="arow cashrow"><div><span>מזומן</span></div><div class="av2">${num(fmtM(m.cash))}</div></div>${m.savings ? `<div class="arow cashrow"><div><span>🛟 קרן חירום (חיסכון)</span>${m.emergency ? `<small class="note">${num(String(m.emergency.months))} חודשי הוצאות${m.emergency.rate ? ` · ${num(m.emergency.rate + '%')} בשנה` : ''}</small>` : ''}</div><div class="av2">${num(fmtM(m.savings))}</div></div>` : ''}${assetRows + holdRows + angelRows}${assetRows || holdRows || angelRows ? '' : '<p class="empty">עוד אין נכסים שמכניסים כסף. נכס = משהו שמכניס כסף לכיס שלך.</p>'}${angelDone}${candleSrc && st && st.prices && Object.keys(st.prices).length ? '<div class="loans cdl-sheet"><button type="button" data-act="candles">📈 מחירים, נרות וחדשות</button></div>' : ''}
+    ${totA != null ? row('<b>סה"כ נכסים</b>', fmtM(totA)) : ''}
+    <h3>התחייבויות</h3>${m.liabilities.length ? m.liabilities.map(liabRow).join('') + (totL != null ? row('<b>סה"כ התחייבויות</b>', fmtM(totL)) : '') : `<p class="empty">${fixedDebt.length ? 'אין הלוואות פתוחות בבנק ואין חוב על נכסים.' : 'אין חובות.'}</p>`}${fixedNote}
+    <div class="total nw"><span>שווי נקי (נזיל)</span>${num(fmtM(m.netWorth), cls(m.netWorth))}</div>
+    ${m.netWorthTotal != null && m.netWorthTotal !== m.netWorth ? `<div class="row nwt"><span>שווי נקי כולל קרן הפנסיה (לא נספרת ליעד — אי אפשר למשוך אותה עכשיו)</span>${num(fmtM(m.netWorthTotal))}</div>` : ''}
+    <div class="loans"><button data-act="loan" ${m.canBorrow === false ? 'disabled title="הבנק בודק שתוכל להחזיר — כרגע הוא לא ילווה לך עוד"' : ''}>לקחת הלוואה ${fmtM(m.loanUnit)}</button><button data-act="repay" ${m.canRepay ? '' : 'disabled'}>להחזיר ${fmtM(m.loanUnit)}</button>${m.credit ? `<button data-act="credit" ${m.canPayCredit ? '' : 'disabled'}>לסגור חוב אשראי</button>` : ''}</div>
+    <p class="note">כל ${num(fmtM(m.loanUnit))} הלוואה עולים ${num(fmtM(m.loanUnitCost))} בחודש${m.creditPct != null ? ` · חוב אשראי: ${iso(m.creditPct + '%')} בחודש` : ''}.${m.loanRoom != null ? (m.canBorrow === false ? ' הבנק בודק שתוכל להחזיר — כרגע הוא לא ילווה לך עוד.' : ` הבנק ילווה לך עוד עד ${num(fmtM(m.loanRoom))}.`) : ''}</p>
+    ${m.realWorldRates && m.realWorldRates.bankLoan && m.realWorldRates.bankLoan.text ? `<p class="reality">${m.liabilities.some((x) => x.realText || x.realWorldRate != null) ? '' : `🌍 הלוואה: ${escI(m.realWorldRates.bankLoan.text)}. `}⚠ הריביות במשחק מוגזמות בכוונה — כדי שתרגיש אותן.</p>` : ''}`;
+  const goalBody = `${m.goalParts.map((p) => `<div class="track" title="${esc(p.label)}"><i style="width:${Math.max(1, p.progress * 100)}%"></i></div><p class="gpl"><span>${esc(p.label)}</span>${num(partText2125(p, wi) ? partText2125(p, wi).long : partText1420(p) ? partText1420(p).long : p.key === 'impact' ? `${N(p.value)} / ${N(p.target)}` : isStreak(p) ? `${Math.round(p.value)} / ${p.target} חודשים ברצף` : p.unit === 'months' && wi.holding ? `${monthsText(p.value, 'cov')} (כיסוי ${covX(p.value)}) / ${p.target} חודשים` : p.unit === 'months' ? `${monthsText(p.value, !!wi.platform)} / ${p.target} חודשים` : p.cmp === 'le' ? `${pctI(p.value)} · היעד: עד ${pctI(p.target)}` : `${fmtM(p.value)} / ${fmtM(p.target)}`)}</p>`).join('')}
+   ${holdLine(m)}<p>${goalHelp}</p>`;
+  const taxBody = m.taxes && m.taxes.total ? (() => { const t = m.taxes; return `${t.income ? row('מס הכנסה', fmtM(t.income)) : ''}${t.bl ? row('ביטוח לאומי ובריאות', fmtM(t.bl)) : ''}${t.capGains ? row('מס רווחי הון', fmtM(t.capGains)) : ''}${t.rental ? row('מס על שכירות', fmtM(t.rental)) : ''}${t.betterment ? row('מס שבח', fmtM(t.betterment)) : ''}${t.side ? row('מס על העסק הצדדי', fmtM(t.side)) : ''}${t.business ? row('מס חברות ודיבידנד מהעסק', fmtM(t.business)) : ''}${t.savings ? row('מס על ריבית החיסכון', fmtM(t.savings)) : ''}`; })() : '';
+  const idxBody = m.index ? `${m.index.history && m.index.history.length > 1 ? spark(m.index.history, { color: 'var(--green)', w: 300, h: 30 }) : ''}
     <p class="note">${m.index.qty ? `${N(m.index.qty)} יחידות · ${iso(fmtP(m.index.price))} ליחידה` : 'עוד לא השקעת. משעמם, זול, ועובד לאורך זמן.'}${m.index.autoInvest ? ` · הוראת קבע ${iso(fmtM(m.index.autoInvest))} בחודש` : ''}${m.index.maxBuy ? ` · אפשר לקנות עד ${N(m.index.maxBuy)} יחידות` : ''}</p>
     ${projLine(m.index.projection)}
-    <div class="loans"><button data-act="invest">להשקיע / למכור</button></div></div>` : ''}
-  ${fundHtml(m)}
-  ${m.taxes && m.taxes.total ? (() => { const t = m.taxes; return `<details class="slip"><summary><span>🏛️ מסים ששילמת עד עכשיו</span><b class="num">${fmtM(t.total)}</b></summary><div class="slipb">${t.income ? row('מס הכנסה', fmtM(t.income)) : ''}${t.bl ? row('ביטוח לאומי ובריאות', fmtM(t.bl)) : ''}${t.capGains ? row('מס רווחי הון', fmtM(t.capGains)) : ''}${t.rental ? row('מס על שכירות', fmtM(t.rental)) : ''}${t.betterment ? row('מס שבח', fmtM(t.betterment)) : ''}${t.side ? row('מס על העסק הצדדי', fmtM(t.side)) : ''}${t.business ? row('מס חברות ודיבידנד מהעסק', fmtM(t.business)) : ''}${t.savings ? row('מס על ריבית החיסכון', fmtM(t.savings)) : ''}</div></details>`; })() : ''}
+    <div class="loans"><button data-act="invest">להשקיע / למכור</button></div>` : '';
+  const ps = m.payslip && m.payslip.gross ? payslipHtml(m, ctx) : ''; const pen = pensionHtml(m, ctx); const inf = inflationHtml(m); const fund = fundHtml(m);
+  el.innerHTML = `<div class="sh-head"><div><h2>הדוח הכספי</h2><p class="sub">${esc(st.charName)} · ${esc(w.name)} · חודש ${m.month}${m.mode !== 'free' ? '/' + m.maxMonths : ''}</p></div><button class="ibtn sh-close" data-act="close" aria-label="סגירת הדוח">${ICON.close}</button></div>
+  <div class="shsum" role="group" aria-label="בקצרה">${sumRows.join('')}${pens}${fixedDebt.length && !totLn ? `<p class="note debtfix">ℹ️ יש לך ${escI(fixedDebt.map((l) => l.label).join(', '))} — תשלום חוב קבוע של ${num(fmtM(fixedSum))} בחודש (בהוצאות).</p>` : ''}</div>
+  ${sec('flow', '📋 הכנסות והוצאות', `תזרים ${sgn(m.cashflow)}`, flowBody, true)}
+  ${sec('bal', '🏦 נכסים והתחייבויות', `שווי נקי (נזיל) ${fmtM(m.netWorth)}`, balBody, true)}
+  ${sec('goal', `🎯 ${esc(goalTitle)}`, `${shownPct(m)}%`, goalBody)}
+  ${world ? sec('world', '🧭 המפה', '', world, true) : ''}
+  ${m.econ ? sec('econ', '📊 מד הכלכלה', '', econBlockHtml(m.econ)) : ''}
+  ${sec('slip', '🧾 התלוש שלך', ps ? `${fmtM(m.payslip.net)} נטו` : '', ps)}
+  ${sec('pension', '🏝️ קרן הפנסיה', L.pension != null ? fmtM(L.pension) : '', pen)}
+  ${sec('infl', '🛒 אינפלציה וערך אמיתי', L.realCash != null ? `מזומן ריאלי ${fmtM(L.realCash)}` : '', inf)}
+  ${sec('index', '📈 קרן מחקה מדד', m.index ? fmtM(m.index.value || 0) : '', idxBody)}
+  ${sec('fund', '🛟 קרן חירום', m.emergency ? `${m.emergency.months} מתוך ${m.emergency.target || 3} חודשים` : '', fund, true)}
+  ${sec('tax', '🏛️ מסים ששילמת עד עכשיו', m.taxes && m.taxes.total ? fmtM(m.taxes.total) : '', taxBody)}
   ${sideHtml(m, st)}
-  <h3>הכנסות בחודש</h3>${m.incomeLines.map((x) => row(escI(x.label), sgn(x.amount), cls(x.amount))).join('')}
-  <h3>הוצאות בחודש</h3>${m.expenseLines.map((x) => row(escI(x.label), fmtM(x.amount))).join('')}
-  <div class="total"><span>תזרים חודשי</span>${num(sgn(m.cashflow), cls(m.cashflow))}</div>
-  <h3>נכסים</h3><div class="arow cashrow"><div><span>מזומן</span></div><div class="av2">${num(fmtM(m.cash))}</div></div>${m.savings ? `<div class="arow cashrow"><div><span>🛟 קרן חירום (חיסכון)</span>${m.emergency ? `<small class="note">${num(String(m.emergency.months))} חודשי הוצאות${m.emergency.rate ? ` · ${num(m.emergency.rate + '%')} בשנה` : ''}</small>` : ''}</div><div class="av2">${num(fmtM(m.savings))}</div></div>` : ''}${assetRows + holdRows + angelRows}${assetRows || holdRows || angelRows ? '' : '<p class="empty">עוד אין נכסים שמכניסים כסף. נכס = משהו שמכניס כסף לכיס שלך.</p>'}${angelDone}${candleSrc && st && st.prices && Object.keys(st.prices).length ? '<div class="loans cdl-sheet"><button type="button" data-act="candles">📈 מחירים, נרות וחדשות</button></div>' : ''}
-  ${totA != null ? row('<b>סה"כ נכסים</b>', fmtM(totA)) : ''}
-  <h3>התחייבויות</h3>${m.liabilities.length ? m.liabilities.map(liabRow).join('') + (totL != null ? row('<b>סה"כ התחייבויות</b>', fmtM(totL)) : '') : '<p class="empty">אין חובות.</p>'}
-  <div class="total nw"><span>שווי נקי</span>${num(fmtM(m.netWorth), cls(m.netWorth))}</div>
-  ${m.netWorthTotal != null && m.netWorthTotal !== m.netWorth ? `<div class="row nwt"><span>כולל קרן הפנסיה (לא נספרת ליעד — אי אפשר למשוך אותה עכשיו)</span>${num(fmtM(m.netWorthTotal))}</div>` : ''}
-  <div class="loans"><button data-act="loan" ${m.canBorrow === false ? 'disabled title="הבנק בודק שתוכל להחזיר — כרגע הוא לא ילווה לך עוד"' : ''}>לקחת הלוואה ${fmtM(m.loanUnit)}</button><button data-act="repay" ${m.canRepay ? '' : 'disabled'}>להחזיר ${fmtM(m.loanUnit)}</button>${m.credit ? `<button data-act="credit" ${m.canPayCredit ? '' : 'disabled'}>לסגור חוב אשראי</button>` : ''}</div>
-  <p class="note">כל ${num(fmtM(m.loanUnit))} הלוואה עולים ${num(fmtM(m.loanUnitCost))} בחודש${m.creditPct != null ? ` · חוב אשראי: ${iso(m.creditPct + '%')} בחודש` : ''}.${m.loanRoom != null ? (m.canBorrow === false ? ' הבנק בודק שתוכל להחזיר — כרגע הוא לא ילווה לך עוד.' : ` הבנק ילווה לך עוד עד ${num(fmtM(m.loanRoom))}.`) : ''}</p>
-  ${m.realWorldRates && m.realWorldRates.bankLoan && m.realWorldRates.bankLoan.text ? `<p class="reality">${m.liabilities.some((x) => x.realText || x.realWorldRate != null) ? '' : `🌍 הלוואה: ${escI(m.realWorldRates.bankLoan.text)}. `}⚠ הריביות במשחק מוגזמות בכוונה — כדי שתרגיש אותן.</p>` : ''}
   <p class="disclaimer">סימולציה חינוכית — לא ייעוץ השקעות. המספרים מפושטים; לפני החלטה בכסף אמיתי בודקים מקורות רשמיים ומתייעצים עם בעל רישיון.</p>`;
   el.scrollTop = top;
 }
 let sheetRelease = null;
+document.addEventListener('toggle', (e) => { const d = e.target; if (d && d.classList && d.classList.contains('shsec') && d.dataset.sec) sheetOpen.set(d.dataset.sec, d.open); }, true);
 export function toggleSheet(force) {
   const s = $('#sheet'), b = $('#sheetBack'); const open = force ?? !s.classList.contains('open');
   s.classList.toggle('open', open); b.classList.toggle('on', open);
@@ -1161,10 +1218,12 @@ export function openEvent(ev, ctx, onChoose) {
   evState = { ev, ctx, onChoose, q: 0, roi: false, hint: null, imp: { open: null, ref: null, cache: new Map() }, shownAt: performance.now() };
   if (phoneQ()) { const vd = $('#verdict'); if (vd && /\bon\b/.test(vd.className)) vd.className = vd.className.replace(/\bon\b/, '').trim(); toastAside(); stickyAside(); } // phones: the new card wins
   renderEvent(true);
-  m.hidden = false;
+  document.body.classList.add('ev-open'); dlgSync();   // T29: the HUD folds to its money row; the card starts right under it
+  m.hidden = false; placeCard();
   c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop');
   c.scrollTop = 0;
   c.onclick = onCardClick;
+  c.onkeydown = onCardKey; c.onkeyup = onCardKeyUp;   // T30: Escape = decline; no Enter / Space activation right after open or held down
   c.oninput = (e) => { if (e.target.id === 'qs') { evState.q = +e.target.value; tradeUpd(); } };
   if (evRelease) evRelease(); evRelease = trapFocus(c);
   setTimeout(() => focusPrimary(), 60);
@@ -1190,15 +1249,33 @@ export function openEvent(ev, ctx, onChoose) {
 export function closeEvent() {
   const m = $('#evm'), c = $('#evCard');
   if (m) m.hidden = true;
-  if (c) { c.onclick = null; c.oninput = null; }
+  document.body.classList.remove('ev-open');
+  if (c) { c.onclick = null; c.oninput = null; c.onkeydown = null; c.onkeyup = null; }
   if (evRelease) { evRelease(); evRelease = null; }
-  evState = null;
+  evState = null; dlgSync();
 }
 const lobbyOpen = () => { const st = $('#start'); return !!st && !st.hidden; };
+/** T29 (R4-01 / R4-02): while a card is open the HUD shows one compact row (cash · cash flow · month · tools — css body.ev-open);
+ *  the card's top is set right under the HUD's real bottom (--ev-top), so no HUD chip ever covers the card, on any screen. */
+function placeCard() {
+  if (!evState) return; const h = $('#hud'); const r = h ? h.getBoundingClientRect() : null;
+  const top = r && r.height && r.bottom > 0 && r.bottom < innerHeight / 2 ? Math.ceil(r.bottom) + 6 : 8;
+  document.body.style.setProperty('--ev-top', top + 'px');
+}
+addEventListener('resize', () => placeCard());
+/** T64: a dialog (#evm card / #gm modal) is open → body.dlg-open: persistent side panels step aside (css) and stay under it */
+function dlgSync() {
+  const open = !!evState || (!!$('#gm') && !$('#gm').hidden) || document.body.classList.contains('ev-open');
+  document.body.classList.toggle('dlg-open', open);
+  if (open && lifeMoreOpen) setLifeMore(false);
+}
 /** Keyboard focus on open: the highlighted option at guide; with nothing highlighted (hint / pro, personal cards) the TITLE —
  *  so Enter never picks an option the player did not choose (T2 §15.2). */
 function focusPrimary() {
   const c = $('#evCard'); if (!c || !evState || lobbyOpen()) return;
+  // T30 (R4-08): a card that buys, sells or borrows opens with focus on its TITLE — Enter / Space never lands on a money decision
+  // the player did not pick (a held or repeated key from the roll used to buy). Arrow / Tab reach the options.
+  if (moneyCard(evState.ev)) { const t = c.querySelector('#evTitle'); if (t) { t.setAttribute('tabindex', '-1'); t.focus({ preventScroll: true }); return; } }
   const p = c.querySelector('.acts button.primary:not(:disabled), .plans button.primary:not(:disabled), .choices button.primary:not(:disabled)');
   if (p) { p.focus({ preventScroll: true }); return; }
   const t = c.querySelector('#evTitle');
@@ -1210,6 +1287,26 @@ function focusPrimary() {
  *  activations (detail 0) and deliberate repeats after the window are unaffected. */
 const GHOST_MS = 320;
 function ghostTap(e, since) { return !!e && e.detail > 0 && performance.now() - since < GHOST_MS; }
+/** T30: buy / sell / borrow cards (focus starts on the title) */
+const MONEY_ID = /^(buy|sell|loan|borrow|start|refi|prepay)\b/;
+function moneyCard(ev) { return !!ev && (ev.options || []).some((o) => o.enabled && (o.kind === 'buy' || o.kind === 'sell' || MONEY_ID.test(o.id))); }
+/** T30: the option Escape picks — the card's own "no" (לוותר / לא עכשיו), never a default that spends */
+const DECLINE_IDS = ['pass', 'decline', 'skip', 'walk'];
+export function declineOption(ev) { for (const id of DECLINE_IDS) { const o = (ev && ev.options || []).find((x) => x.id === id && x.enabled); if (o) return o; } return null; }
+let keyBlock = false;
+function onCardKey(e) {
+  if (!evState) return;
+  if (e.key === 'Escape') {
+    if (e.target && e.target.closest && e.target.closest('details[open] > summary, .rvpop')) return;
+    const d = declineOption(evState.ev); if (!d) return;
+    e.preventDefault(); e.stopPropagation(); sfx('click'); evState.onChoose(d.id, {}); return;
+  }
+  if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Spacebar') return;
+  const b = e.target && e.target.closest ? e.target.closest('button[data-o], button[data-i]') : null; if (!b) return;
+  // a held key (auto-repeat) or a key within GHOST_MS of the card opening / changing is never a decision
+  if (e.repeat || performance.now() - (evState.shownAt || 0) < GHOST_MS) { e.preventDefault(); e.stopPropagation(); keyBlock = true; }
+}
+function onCardKeyUp(e) { if (keyBlock && (e.key === ' ' || e.key === 'Spacebar' || e.key === 'Enter')) { e.preventDefault(); e.stopPropagation(); keyBlock = false; } }
 function onCardClick(e) {
   if (!evState) return;
   const sb = e.target.closest('[data-say]');
@@ -1291,14 +1388,37 @@ function impactPanelHtml(ev, M) {
     I.ref = (pr || ms.find((o) => o.kind === 'buy') || ms.find((o) => o.id === 'start') || ms[0]).id;
   }
   // guide: open for the highlighted option — except on a T3 offer, whose setup tiles already carry the numbers (UI-6: setups first)
-  if (I.open == null) I.open = !!(M && M.level === 'guide' && ms.some((o) => o.primary)) && !(ev.type === 'business' && ev.data && Array.isArray(ev.data.setups) && ev.data.setups.length);
+  if (I.open == null) I.open = !!(M && M.level === 'guide' && ms.some((o) => o.primary)) && !(ev.type === 'deal' && (compact() || innerHeight < 700)) && !(ev.type === 'business' && ev.data && Array.isArray(ev.data.setups) && ev.data.setups.length);
   const tabs = ms.length > 1 ? `<div class="imp-tabs" role="group" aria-label="איזו אפשרות?">${ms.map((o) => `<button type="button" class="chip" data-imp="${esc(o.id)}" aria-pressed="${o.id === I.ref}">${escI(shortLabel(o))}</button>`).join('')}</div>` : '';
   return `<details class="imp" id="impP" ${I.open ? 'open' : ''}><summary><span>📊 מה זה עושה לי?</span><small>${escI(ms.length > 1 ? 'לפני שבוחרים' : shortLabel(ms[0]))}</small></summary>${tabs}<div class="imp-body" aria-live="polite">${I.open ? impactBodyFor(I.ref) : ''}</div></details>`;
 }
 function impactBodyFor(ref) {
   const I = evState.imp;
   if (!I.cache.has(ref)) { let v = null; try { v = evState.ctx.api.impact(ref); } catch (e) { console.error(e); } I.cache.set(ref, v); }
-  return impactHtml(I.cache.get(ref));
+  const ev = evState.ev; return impactHtml(I.cache.get(ref), { ev, o: ev && ev.options.find((x) => x.id === ref) });
+}
+/** T12 (R4-03): a deal card repeats two numbers — what you pay and the monthly cash flow — on the buy button, in the grid and in the
+ *  before/after table. Where the table (the engine's dry run) differs, say why in a labelled line; numbers only from the card's data
+ *  and the impact (no finance math beyond a difference). → [{key, text}] */
+export function reconcileLines(I, ev, o) {
+  if (!I || !ev || !o || ev.type !== 'deal' || o.kind !== 'buy' || !ev.data) return [];
+  const d = ev.data; const out = [];
+  const loan = +o.loanAmount || 0; const paid = Math.max(0, (+d.down || 0) - loan);
+  const spent = (I.cashBefore - I.cashAfter) + ((I.fundBefore || 0) - (I.fundAfter || 0));
+  const extra = Math.round(spent - paid);
+  if (Math.abs(extra) >= 1) {
+    const rep = d.dd && d.dd.expected && Math.abs((+d.dd.expected.repair || 0) - extra) <= 1;
+    out.push({ key: 'cash', text: `המזומן יורד ב־${fmtM(Math.round(spent))}: ${fmtM(paid)} ${loan ? 'מהתשלום הראשון (השאר בהלוואה)' : 'תשלום ראשון'} ${extra > 0 ? 'ועוד' : 'פחות'} ${fmtM(Math.abs(extra))} ${rep ? 'לתיקונים הצפויים אחרי הקנייה' : extra > 0 ? (d.dd ? 'צפי לתיקונים והוצאות אחרי הקנייה' : 'הוצאות נלוות לקנייה') : 'שחוזרים אליך'}` });
+  }
+  const claimed = Math.round((d.cfVar != null && o.id === 'buyVar' ? d.cfVar : d.cfFix != null && o.id === 'buyFix' ? d.cfFix : d.cf) - (+o.loanMonthly || 0));
+  const delta = Math.round(I.cfAfter - I.cfBefore);
+  if (Number.isFinite(claimed) && claimed !== delta) {
+    const lv = d.dd ? d.dd.level : -1;
+    const cl = o.loanMonthly > 0 ? `לפי המוכר, אחרי ריבית ההלוואה: ${sgn(claimed)}` : `המוכר הצהיר ${sgn(claimed)}`;
+    const why = lv === 0 ? `${cl} — עוד לא נבדק, אז הטבלה לפי הצפי של המשחק` : lv === 1 ? `הטווח מהבדיקה ${d.dd.range && d.dd.range.cf ? `${sgn(d.dd.range.cf[0])} עד ${sgn(d.dd.range.cf[1])}` : ''} — הטבלה לפי הצפי באמצע` : `בכרטיס ${sgn(claimed)}; ההפרש הוא מס והוצאות שמשתנים עם ההכנסה`;
+    out.push({ key: 'cf', text: `השינוי בתזרים בטבלה: ${sgn(delta)} בחודש. ${why} (הפרש ${fmtM(Math.abs(claimed - delta))})` });
+  }
+  return out;
 }
 function paintImpact() {
   const d = $('#impP'); if (!d || !evState) return;
@@ -1309,12 +1429,13 @@ const mo1 = (x) => (x == null || !Number.isFinite(+x) ? '—' : String(Math.roun
 let fundMonthsNow = null;   // the HUD's metrics().emergency.months (the impact's "before" for the fund row)
 const BASIS = { expected: 'לפי הצפי — לא בטוח', branches: 'שתי אפשרויות' };
 /** The impact layout (T2 §15.7): before → after summary, the main risk, then "פרטים" (fund, assumptions, two scenarios). Always the disclaimer. */
-export function impactHtml(I) {
+export function impactHtml(I, { ev = null, o = null } = {}) {
   if (!I) return '<p class="note">אין כאן נתונים להצגה כרגע.</p>';
+  const rec = reconcileLines(I, ev, o);
   const tr = (label, a, b, c = '') => `<tr><th scope="row">${label}</th><td>${num(a)}</td><td>${num(b, c)}</td></tr>`;
   const rows = [tr('מזומן', fmtM(I.cashBefore), fmtM(I.cashAfter), cls(I.cashAfter - I.cashBefore)),
     tr('תזרים חודשי', sgn(I.cfBefore), sgn(I.cfAfter), cls(I.cfAfter - I.cfBefore)),
-    tr('כרית: מזומן + קרן (חודשים)', mo1(I.cushionMonthsBefore), mo1(I.cushionMonthsAfter), cls(I.cushionMonthsAfter - I.cushionMonthsBefore))];
+    tr('כרית: מזומן + קרן חירום (חודשים)', mo1(I.cushionMonthsBefore), mo1(I.cushionMonthsAfter), cls(I.cushionMonthsAfter - I.cushionMonthsBefore))];
   // playtest: the cushion counts cash, but ★★★ needs the separate 🛟 fund — its own row, in months toward 3, always shown
   if (I.fundMonthsAfter != null) rows.push(tr('🛟 קרן חירום (ל־★★★: 3 חודשים)', fundMonthsNow != null ? `${mo1(fundMonthsNow)}/3` : '—', `${mo1(I.fundMonthsAfter)}/3`, cls(I.fundAfter - I.fundBefore)));
   else if (I.fundBefore !== I.fundAfter) rows.push(tr('🛟 קרן חירום', fmtM(I.fundBefore), fmtM(I.fundAfter), cls(I.fundAfter - I.fundBefore)));
@@ -1327,14 +1448,18 @@ export function impactHtml(I) {
   const S = I.scenarios;
   const col = (t, x, what) => `<div class="scol"><b>${t}</b>${row('מזומן', fmtM(x.cash))}${row('תזרים חודשי', sgn(x.cf), cls(x.cf))}${row('כרית (חודשים)', mo1(x.cushionMonths))}${x.forcedLoan > 0 ? `<p class="warn">הבנק ייתן הלוואה של ${num(fmtM(x.forcedLoan))}</p>` : ''}${what && what.length ? `<ul>${what.map((w) => `<li>${escI(w)}</li>`).join('')}</ul>` : ''}</div>`;
   const scen = S ? `<div class="scen">${col('תרחיש רגיל', S.base)}${col('תרחיש קשה (6 חודשים)', S.hard, S.hard.what)}</div>` : '';
-  const assum = (I.assumptions || []).length ? `<p class="mh">הנחות</p><ul>${I.assumptions.map((a) => `<li>${escI(a)}</li>`).join('')}</ul>` : '';
+  // T12: when the table is not the seller's number, the engine's "לפי מה שהמוכר הצהיר" assumption would contradict it — the line above says what it is
+  const asm = (I.assumptions || []).filter((a) => !(rec.some((x) => x.key === 'cf') && /המוכר הצהיר/.test(a)));
+  const assum = asm.length ? `<p class="mh">הנחות</p><ul>${asm.map((a) => `<li>${escI(a)}</li>`).join('')}</ul>` : '';
   const time = I.time && I.time.note ? `<p class="note">🎓 ${escI(I.time.note)}${I.time.studyMonths ? ` (${num(String(I.time.studyMonths))} חודשים)` : ''}</p>` : '';
   const more = scen || assum || time ? `<details class="more"><summary>פרטים</summary>${time}${scen}${assum}</details>` : '';
   return `${BASIS[I.basis] ? `<p class="chipline"><em class="b">${BASIS[I.basis]}</em></p>` : ''}
     <table class="ba"><thead><tr><td></td><th scope="col">לפני</th><th scope="col">אחרי</th></tr></thead><tbody>${rows.join('')}</tbody></table>
-    ${liab}${risk}${br}${more}<p class="disc">${escI(I.disclaimer || 'זה תרחיש לפי מה שידוע עכשיו — לא תחזית ולא הבטחה.')}</p>`;
+    ${rec.length ? `<ul class="recon">${rec.map((x) => `<li data-rec="${x.key}"><span aria-hidden="true">≠</span> ${escI(x.text)}</li>`).join('')}</ul>` : ''}${liab}${risk}${br}${more}<p class="disc">${escI(I.disclaimer || 'זה תרחיש לפי מה שידוע עכשיו — לא תחזית ולא הבטחה.')}</p>`;
 }
+let dealMoreOpen = false;   // T28: the deal card's "פרטים" stays as the player left it (this session)
 document.addEventListener('toggle', (e) => {   // the impact <details> opens: load the selected option's numbers (on demand only)
+  if (evState && e.target && e.target.classList && e.target.classList.contains('evmore')) { dealMoreOpen = e.target.open; return; }
   if (!evState || !e.target || e.target.id !== 'impP') return;
   evState.imp.open = e.target.open;
   if (e.target.open) paintImpact();
@@ -1343,16 +1468,19 @@ document.addEventListener('toggle', (e) => {   // the impact <details> opens: lo
 const PAREN_MONEY = /\s*\((?:[+−-]\u2060?)?[₪$][\d,.]+(?:\s*מיליון)?\)\s*$/;
 /** "label (long explanation)" → the label on the button and the explanation as a small second line (doodad credit, tax). */
 const SPLIT_PAREN = /^(.{4,}?)\s*\(([^()]{12,})\)\s*$/;
-function optLabel(o, split = false) {
+function optLabel(o, split = false, name = '') {
   if (split && !o.netLabel) { const m = SPLIT_PAREN.exec(o.label); if (m) return `<span>${escI(m[1])}</span><small class="net sub">${escI(m[2])}</small>`; }
   const base = o.netLabel ? o.label.replace(` (${o.netLabel})`, '').replace(`(${o.netLabel})`, '').replace(PAREN_MONEY, '').trim() : o.label;
+  // T28: a deal's buy button says WHAT it buys (the title may have scrolled away): "לקנות ב־₪10,400 · מכבסה בשירות עצמי"
+  const nm = name && o.kind === 'buy' ? `<span class="bname"> · ${esc(name)}</span>` : '';
   const net = o.netLabel ? `<small class="net ${cls(o.net)}">${escI(o.netLabel)}</small>` : '';
-  return `<span>${escI(base)}</span>${net}`;
+  return `<span>${escI(base)}${nm}</span>${net}`;
 }
 function optButtons(ev, filter = () => true, extraCls = '', split = false) {
   const opts = ev.options.filter(filter);
   const long = opts.some((o) => o.label.length > 26 || o.netLabel) || opts.length > 3;
-  return `<div class="acts ${long ? 'col' : ''} ${extraCls}">${opts.map((o, i) => { const sp = split && SPLIT_PAREN.test(o.label); return `<div class="opt"><button data-o="${esc(o.id)}" class="${o.primary ? 'primary' : ''} ${o.kind === 'sell' ? 'sell' : ''} ${o.netLabel || sp ? 'hasnet' : ''}" ${o.enabled ? '' : `disabled aria-describedby="why${i}"`}>${optLabel(o, split)}</button>${!o.enabled && o.reason ? `<small class="why" id="why${i}">${escI(o.reason)}</small>` : ''}</div>`; }).join('')}</div>`;
+  const name = ev.type === 'deal' && ev.data && ev.data.name ? ev.data.name : '';
+  return `<div class="acts ${long ? 'col' : ''} ${extraCls}">${opts.map((o, i) => { const sp = split && SPLIT_PAREN.test(o.label); return `<div class="opt"><button data-o="${esc(o.id)}" class="${o.primary ? 'primary' : ''} ${o.kind === 'sell' ? 'sell' : ''} ${o.netLabel || sp ? 'hasnet' : ''}" ${o.enabled ? '' : `disabled aria-describedby="why${i}"`}>${optLabel(o, split, name)}</button>${!o.enabled && o.reason ? `<small class="why" id="why${i}">${escI(o.reason)}</small>` : ''}</div>`; }).join('')}</div>`;
 }
 const PLAN_ICON = { work: '💼', overtime: '⏱️', study: '🎓', side: '🛠️', rest: '🌿' };
 /** Effect chips (T3 UI-1 / UI-10). Every chip carries its sign and words, never colour alone.
@@ -1488,11 +1616,20 @@ function effectChoices(ev) {
     (d.cushion && d.cushion.text && story ? `<p class="note cush">🛟 ${escI(d.cushion.text)}</p>` : '') +
     (dflt ? `<p class="note dfl" id="evDflt">${escI(gz(`אם לא תחליט ${d.dueText || 'עד המשכורת הבאה'}: ${dflt.label}`))}</p>` : '');
 }
-/** Negotiation: offer −5/−10/−15% with the acceptance chance (and the risk of losing the deal). */
-function offerRow(offers) {
+/** Negotiation: offer −5/−10/−15% with the acceptance chance (and the risk of losing the deal).
+ *  T31: the offer is named by the PRICE offered ("להציע ₪49,400"), the discount and the saving next to it — never a bare "(₪2,600)". */
+const offerPct = (o) => +String(o.id).split(':')[1] || 0;
+function offerPrice(o, ev) { const cost = ev && ev.data && +ev.data.cost; return cost && o.saved != null ? cost - o.saved : null; }
+export function offerText(o, ev) {
+  const pct = offerPct(o); const pr = offerPrice(o, ev); const ch = o.chance != null ? Math.round(o.chance * 100) : null;
+  return `${pr != null ? `להציע ${fmtM(pr)} — מחיר נמוך ב־${pct}%` : `להציע מחיר נמוך ב־${pct}%`}${o.saved != null ? ` (${fmtM(o.saved)} פחות)` : ''}${ch != null ? ` · סיכוי ${ch}%` : ''}`;
+}
+/** the card's options as shown: offer options carry the T31 label (ids unchanged) */
+function viewOf(ev) { return ev.options.some((o) => /^offer:/.test(o.id)) ? { ...ev, options: ev.options.map((o) => (/^offer:/.test(o.id) ? { ...o, label: offerText(o, ev) } : o)) } : ev; }
+function offerRow(offers, ev) {
   return `<div class="nego"><p class="mh">🤝 להציע מחיר נמוך יותר? <small>אם המוכר יסרב — העסקה נסגרת.</small></p><div class="nrow">${offers.map((o) => {
-    const pct = +o.id.split(':')[1]; const ch = o.chance != null ? Math.round(o.chance * 100) : null;
-    return `<button class="noff" data-o="${esc(o.id)}" ${o.enabled ? '' : 'disabled'}><b>${iso('−' + pct + '%')}</b>${ch != null ? `<small class="${ch >= 60 ? 'pos' : ch >= 35 ? '' : 'neg'}">סיכוי ${iso(ch + '%')}</small><i class="chbar"><i style="width:${ch}%"></i></i>` : ''}${rvChip(o)}</button>`;
+    const pct = offerPct(o); const ch = o.chance != null ? Math.round(o.chance * 100) : null; const pr = offerPrice(o, ev);
+    return `<button class="noff" data-o="${esc(o.id)}" ${o.enabled ? '' : 'disabled'} aria-label="${esc(offerText(o, ev))}${o.rivalRisk > 0 ? ` · ${Math.round(o.rivalRisk * 100)}% שיקדימו אותך` : ''}"><span class="nlab">${pr != null ? `להציע <b class="num">${fmtM(pr)}</b>` : 'להציע'}</span><small>${iso(pct + '%')} פחות${o.saved != null ? ` (${iso(fmtM(o.saved))})` : ''}</small>${ch != null ? `<small class="${ch >= 60 ? 'pos' : ch >= 35 ? '' : 'neg'}">סיכוי ${iso(ch + '%')}</small><i class="chbar"><i style="width:${ch}%"></i></i>` : ''}${rvChip(o)}</button>`;
   }).join('')}</div></div>`;
 }
 
@@ -1502,20 +1639,30 @@ function shortfallLine(d) {
   const loan = d.loanAmount || 0;
   return `<p class="warn" role="note"><b>חסרים ${num(fmtM(d.shortfall))}</b>${loan ? ` — הבנק ייתן הלוואה של ${num(fmtM(loan))}${d.loanMonthly ? ` (עולה ${num(fmtM(d.loanMonthly))} בחודש)` : ''}` : ''}</p>`;
 }
-/** Quiz answers: no pre-highlighted answer, shuffled visually (stable per event; ids unchanged). */
-function quizView(ev) {
-  const h = (x) => { let k = 2166136261 ^ ev.id; for (const ch of x) k = Math.imul(k ^ ch.charCodeAt(0), 16777619); return k >>> 0; };
-  return { ...ev, options: ev.options.map((o) => ({ ...o, primary: false })).sort((a, b) => h(a.id) - h(b.id)) };
+/** Quiz answers: no pre-highlighted answer, shown in a display order from the question + the game seed (T63: the data lists the right
+ *  answer in the middle; stable per event, no RNG draw, option ids unchanged — the engine still gets 'a<original index>'). */
+export function quizView(ev, seed = (evState && evState.ctx && evState.ctx.st && evState.ctx.st.seed) ?? '') {
+  const ord = displayOrder(ev.options.length, quizKey(ev.id, (ev.data && ev.data.question) || ev.title, ev.options.map((o) => o.label), seed));
+  return { ...ev, options: ord.map((i) => ({ ...ev.options[i], primary: false })) };
 }
  /** The mentor's question as a speech bubble at the top of the card (2 lines; tap to read all). */
 function say(text) {
   if (!text) return '';
   return `<button type="button" class="say" data-say aria-expanded="false"><span class="av sm" aria-hidden="true">אע</span><span class="sr">אבא עשיר אומר: </span><span class="st" id="evSay">${escI(gz(text))}</span></button>`;
 }
+/** T28: the deal's one-line summary under the title (sticky with it): what you pay now and the monthly cash flow — whose number it is */
+function evSum(ev) {
+  if (ev.type !== 'deal' || !ev.data || ev.data.down == null) return '';
+  const d = ev.data; const D = d.dd; const lv = D ? D.level : -1; const rng = D && lv === 1 && D.range && D.range.cf ? D.range.cf : null;
+  const cf = rng ? `${sgn(rng[0])} עד ${sgn(rng[1])}` : sgn(d.cfVar != null ? d.cfVar : d.cf);
+  const who = D && ev.options.some((o) => o.kind === 'inspect') && lv === 0 ? ' (לפי המוכר)' : '';
+  const loan = d.loanNeeded > 0 ? ` (${fmtM(Math.max(0, d.down - d.loanNeeded))} שלך + הלוואה ${fmtM(d.loanNeeded)})` : '';
+  return `<p class="ev-sum" aria-hidden="true">מחיר ${num(fmtM(d.cost))} · ${num(fmtM(d.down))} עכשיו${escI(loan)} · ${num(cf)} בחודש${who}</p>`;
+}
 function head(ev, M = null) {
   const hb = M ? hintBtnHtml(ev, M) : '';
   const rem = ev.remember || (ev.data && ev.data.remember);   // T3 UI-2: "זוכר?" — the world remembers (distinct style, under the title)
-  return `${say(ev.mentor)}<div class="taghead"><span class="tag" style="--c:${esc(ev.color || '#2f6fdb')};--ink:${esc(ev.ink || '#fff')}">${esc(ev.tag || '')}</span>${hb}</div><h2 id="evTitle" tabindex="-1">${escI(ev.title)}</h2>${rem ? `<p class="remember"><span aria-hidden="true">💭</span> ${escI(rem)}</p>` : ''}${ev.text && !(ev.data && ev.data.summaryOnly) ? `<p class="d">${escI(ev.text)}</p>` : ''}${flagsHtml(ev)}`;   // summaryOnly: the numbers are in data.l1 / l2
+  return `${say(ev.mentor)}<div class="taghead"><span class="tag" style="--c:${esc(ev.color || '#2f6fdb')};--ink:${esc(ev.ink || '#fff')}">${esc(ev.tag || '')}</span>${hb}</div><div class="ev-head"><h2 id="evTitle" tabindex="-1">${escI(ev.title)}</h2>${evSum(ev)}</div>${rem ? `<p class="remember"><span aria-hidden="true">💭</span> ${escI(rem)}</p>` : ''}${ev.text && !(ev.data && ev.data.summaryOnly) ? `<p class="d">${escI(ev.text)}</p>` : ''}${flagsHtml(ev)}`;   // summaryOnly: the numbers are in data.l1 / l2
 }
 /** T2 due diligence: the deal's public flags under the title — icon + text, never colour alone */
 function flagsHtml(ev) {
@@ -1538,10 +1685,11 @@ const grid = (rows) => `<div class="grid">${rows.filter(Boolean).join('')}</div>
 const big = (n, c) => `<b class="big num ${c ?? cls(n)}">${sgn(n)}</b>`;
 
 function renderEvent(first) {
-  const { ev, ctx } = evState; const c = $('#evCard');
+  const { ctx } = evState; const ev = viewOf(evState.ev); const c = $('#evCard');
   c.className = 'card ev-' + ev.type + (ev.golden ? ' golden' : '') + (first ? '' : ' pop-off');
   if (ev.type === 'trade') { if (first || !c.querySelector('#qs')) { c.innerHTML = tradeHtml(ev); fillCandles(ev); } tradeUpd(true); return; }
   const fn = BODY[ev.type] || (() => '');
+  evState.dealMore = '';
   let body = '';
   try { body = fn(ev, ctx) || ''; } catch (e) { console.error('card body', e); }
   if (ev.type === 'life' || ev.type === 'story') body += storyTagsHtml(ev);   // T3 UI-2: tags + the chain's odds right under the text
@@ -1561,7 +1709,7 @@ function renderEvent(first) {
     : ev.type === 'mech' && ev.data && ((ev.data.rateG != null && Array.isArray(ev.data.beta)) || (ev.data.kind === 'export' && ev.data.range) || (ev.data.kind === 'water' && ev.data.quota != null)) ? WV2.riskActions(WVH2, ev)   // w12 Z / w16 H: cash · month · risk in words
     : WV4.cardKind(ev) ? WV4.cardActions(WVH2, ev)   // w21 / w22 / w23 / w24 / w25: money now (or from the fund / HQ / the state) · months · the risk in words
     : WV3.cardKind(ev) ? WV3.cardActions(WVH2, ev)   // w14 / w17 / w18 / w19 / w20: money now · months · the risk in words
-    : (offers.length ? offerRow(offers) : '') + optButtons(ev, (o) => !/^offer:/.test(o.id) && !inDd(o), '', ev.type === 'doodad' || ev.type === 'tax');
+    : (offers.length ? offerRow(offers, ev) : '') + optButtons(ev, (o) => !/^offer:/.test(o.id) && !inDd(o), '', ev.type === 'doodad' || ev.type === 'tax');
   const bizM = ev.type === 'business' && ev.data.mode === 'manage';
   const focus = !(hasPlans && ev.type === 'payday') && (ev.type === 'payday' || ev.type === 'edu') && ev.data && ev.data.focus ? focusSection(ev.data.focus, M) : '';
   const pdCompact = hasPlans && ev.type === 'payday';   // wave 3a (J1 P0-3): impact panel + payslip + plan numbers under "פירוט"
@@ -1570,7 +1718,10 @@ function renderEvent(first) {
   const hev = (bizM && ev.data && (ev.data.l1 || (ev.data.summary && ev.data.summary.l1))) || pdCompact ? { ...ev, text: '' } : ev;   // T3: L1 says the numbers once (payday: the summary line does)
   const imp = impactPanelHtml(ev, M);
   const keepOpen = first ? [] : [...c.querySelectorAll('details.pdmore[open], details.pddet[open]')].map((d) => d.classList[0]);   // wave 3a: a re-render keeps them open
-  c.innerHTML = head(hev, M) + (bizM ? '' : vlineHtml(evState.verdict)) + body + shortfallLine(ev.data) + realityLine(ev.data) + hintPanelHtml(ev) + (pdCompact ? '' : imp) + '<p class="err" role="alert"></p>' + actions + later + focus + (pdCompact ? planDetails(ev, imp) : '');
+  // T28: on a deal, the calculation and the "game vs real world" line are one folded "פרטים" (the impact panel is its own disclosure)
+  const more = ev.type === 'deal' ? [evState.dealMore || '', realityLine(ev.data)].filter(Boolean).join('') : '';
+  const moreHtml = more ? `<details class="evmore"${dealMoreOpen ? ' open' : ''}><summary>ℹ️ פרטים: החישוב, ומה שונה במציאות</summary>${more}</details>` : '';
+  c.innerHTML = head(hev, M) + (bizM ? '' : vlineHtml(evState.verdict)) + body + shortfallLine(ev.data) + (ev.type === 'deal' ? moreHtml : realityLine(ev.data)) + hintPanelHtml(ev) + (pdCompact ? '' : imp) + '<p class="err" role="alert"></p>' + actions + later + focus + (pdCompact ? planDetails(ev, imp) : '');
   for (const k of keepOpen) c.querySelector('details.' + k)?.setAttribute('open', '');
   markHint(c, ev);
   if (first) c.scrollTop = 0;
@@ -1584,7 +1735,7 @@ function rivalsRow(ev) {
   const who = (R.who || []).filter((w) => w && w.id);
   const head = who.length && R.text.includes(':') ? R.text.slice(0, R.text.indexOf(':') + 1) : R.text;
   const chips = who.map((w) => `<button type="button" class="rvp" data-rv="${esc(w.id)}" aria-expanded="false" aria-controls="rvPop">${esc(w.icon || '')} ${esc(w.name || '')}</button>`).join('');
-  return `<div class="rvrow ${R.n ? 'on' : ''}"><p class="rvt">${escI(head)}${chips ? ` <span class="rvwho">${chips}</span>` : ''}</p>${R.n >= 1 && R.note ? `<p class="rvnote">${escI(R.note)}</p>` : ''}<div class="rvpop" id="rvPop" hidden></div></div>`;
+  return `<div class="rvrow ${R.n ? 'on' : ''}"><p class="rvt">${escI(head)}${chips ? ` <span class="rvwho"><em class="b bot">🤖 שחקני מחשב</em> ${chips}</span>` : ''}</p>${R.n >= 1 && R.note ? `<p class="rvnote">${escI(R.note)}</p>` : ''}<div class="rvpop" id="rvPop" hidden></div></div>`;
 }
 /** the delay chip on inspect / lower-offer buttons: icon + text, never colour only; it is part of the button's name */
 const rvChip = (o) => (o && o.rivalRisk > 0 ? `<small class="rvchip">👥 ${num(Math.round(o.rivalRisk * 100) + '%')} שיקדימו אותך</small>` : '');
@@ -1595,7 +1746,7 @@ function rivalPop(btn) {
   if (open) { pop.hidden = true; return; }
   const P = personas()[id] || null;
   if (!P) { pop.hidden = true; return; }
-  pop.innerHTML = `<b>${esc(P.icon)} ${esc(P.name)} · ${esc(P.label)}</b><p>${esc(P.rule)}</p><p><b>חזקים כש:</b> ${esc(P.strong)}</p><p><b>חלשים כש:</b> ${esc(P.weak)}</p>`;
+  pop.innerHTML = `<b>${esc(P.icon)} ${esc(P.name)} · ${esc(P.label)}</b><p class="note">🤖 שחקן מחשב — משחק לפי כלל קבוע</p><p>${esc(P.rule)}</p><p><b>חזקים כש:</b> ${esc(P.strong)}</p><p><b>חלשים כש:</b> ${esc(P.weak)}</p>`;
   pop.hidden = false; btn.setAttribute('aria-expanded', 'true');
 }
 
@@ -1924,7 +2075,12 @@ const BODY = {
     const d = ev.data; const w = ctx.world;
     const rows = [row('מחיר', fmtM(d.cost))];
     if (d.value !== d.cost) rows.push(`<div class="row"><span>שווי בשוק</span><span class="num rtl">${fmtM(d.value)} <small class="${d.discount > 0 ? 'pos' : 'neg'}">(${d.discount > 0 ? 'מציאה: ' : 'מעל השווי: '}${iso(sgn(d.discount))})</small></span></div>`);
-    rows.push(`<div class="row"><span>הון עצמי (משלמים עכשיו)</span><b class="num">${fmtM(d.down)}</b></div>`);
+    // T13: a down payment the bank lends is not equity — split it (ממזומן שלך / הלוואה לתשלום הראשון)
+    if (d.loanNeeded > 0) {
+      rows.push(`<div class="row"><span>תשלום ראשון (משלמים עכשיו)</span><b class="num">${fmtM(d.down)}</b></div>`);
+      rows.push(row('· ממזומן שלך (הון עצמי)', fmtM(Math.max(0, d.down - d.loanNeeded))));
+      rows.push(row(`· הלוואה לתשלום הראשון${d.loanMonthly ? ` (${fmtM(d.loanMonthly)} בחודש)` : ''}`, fmtM(d.loanNeeded), 'neg'));
+    } else rows.push(`<div class="row"><span>הון עצמי (משלמים עכשיו)</span><b class="num">${fmtM(d.down)}</b></div>`);
     if (d.debt > 0) rows.push(row(`${esc(d.debtLabel)} (חוב)`, fmtM(d.debt)));
     if (d.grow) rows.push(row(d.grow > 0 ? 'עליית ערך' : 'ירידת ערך', iso(`${d.grow > 0 ? '+' : '−'}${Math.round(Math.abs(d.grow) * 1000) / 10}%`) + ' בחודש', d.grow > 0 ? 'pos' : 'neg'));
     if (d.impact) rows.push(row('השפעה', `+${d.impact} בחודש`, 'pos'));
@@ -1962,10 +2118,11 @@ const BODY = {
     }
     const short = Math.max(0, d.down - d.cash);
     const roiBtn = d.down ? `<button class="chip" data-roi aria-expanded="${evState.roi}" aria-controls="roiBox">${gw('תראה', 'תראי')} לי את החישוב</button>
-      <div class="roi" id="roiBox" ${evState.roi ? '' : 'hidden'}>תשואה על ההון = תזרים שנתי ÷ הון עצמי<br>${roiEq(d)}<br><span class="note">התזרים כבר כולל את תשלומי ה${esc(d.debtLabel)}.${d.roiFix != null ? ` בריבית קבועה: ${iso(d.roiFix + '%')} בשנה.` : ''}</span>${d.roiVsLoan ? `<p class="vs">${escI(d.roiVsLoan)}</p>` : ''}</div>` : '';
+      <div class="roi" id="roiBox" ${evState.roi ? '' : 'hidden'}>תשואה על ההון = תזרים שנתי ÷ ${d.loanNeeded > 0 ? 'התשלום הראשון (חלק ממנו בהלוואה)' : 'הון עצמי'}<br>${roiEq(d)}<br><span class="note">התזרים כבר כולל את תשלומי ה${esc(d.debtLabel)}.${d.roiFix != null ? ` בריבית קבועה: ${iso(d.roiFix + '%')} בשנה.` : ''}</span>${d.roiVsLoan ? `<p class="vs">${escI(d.roiVsLoan)}</p>` : ''}</div>` : '';
     const cash = `<p class="note">יש לך ${num(fmtM(d.cash))} במזומן.${short ? ` חסרים ${num(fmtM(short))}${d.loanNeeded ? ` — הבנק ילווה ${num(fmtM(d.loanNeeded))} (עולה ${num(fmtM(d.loanMonthly))} בחודש)` : ''}.` : ''}</p>`;
     const neg = d.negotiated ? `<p class="okmsg">🤝 המוכר הסכים: ${iso('−' + d.negotiated.pct + '%')} — חסכת ${num(fmtM(d.negotiated.saved), 'pos')}</p>` : '';
-    return neg + rivalsRow(ev) + grid(rows) + ddBox(ev) + extra + roiBtn + cash;
+    evState.dealMore = roiBtn;   // T28: the calculation goes into "פרטים" (renderEvent), the numbers + inspections stay open
+    return neg + rivalsRow(ev) + grid(rows) + ddBox(ev) + extra + cash;
   },
   doodad(ev) {
     const d = ev.data; const canSkip = ev.options.some((o) => o.id === 'skip');
@@ -2583,7 +2740,9 @@ export function practiceChip(q, onAnswer) {
   b.onclick = async () => {
     hidePractice();
     let done = false;
-    const html = `<p class="lesson">${escI(q.q || '')}</p><div class="pans">${(q.answers || []).map((a, i) => `<button type="button" data-pa="${i}">${escI(a)}</button>`).join('')}</div><p class="note">לא משפיע על הכסף במשחק.</p><div class="pres" aria-live="polite"></div>`;
+    // T63: data-pa stays the ORIGINAL answer index (what the engine checks); only the on-screen order changes (question + game seed)
+    const ans = q.answers || []; const ord = practiceOrder(q, q.seed ?? practiceSeed);
+    const html = `<p class="lesson">${escI(q.q || '')}</p><div class="pans">${ord.map((i) => `<button type="button" data-pa="${i}">${escI(ans[i])}</button>`).join('')}</div><p class="note">לא משפיע על הכסף במשחק.</p><div class="pres" aria-live="polite"></div>`;
     await modal({ tag: `💡 שאלת רגע${q.topicName ? ' · ' + q.topicName : ''}`, color: '#0e7490', html, dismissable: true, cls: 'practice',
       actions: [{ label: 'דלג', v: null }],
       onExtra: async (e) => {
@@ -2770,10 +2929,11 @@ function milestoneCheck(pc) {
 
 /* ============================================================ T6: rivals panel, deal competition outcomes, practice rewind chrome */
 const RP = {
-  title: 'היריבים על אותו לוח', sub: 'אותן קוביות ואותם קלפים — כל אחד מחליט אחרת. רואים רק עד החודש שלך.', you: gw('אתה', 'את'),
+  // T36 (R2-05): the personas are scripted — "🤖 שחקני מחשב", never the word used for live players
+  title: '🤖 שחקני מחשב על אותו לוח', sub: 'שחקני מחשב — לא אנשים אמיתיים: כל אחד מהם משחק לפי כלל קבוע. אותן קוביות ואותם קלפים — כל אחד מחליט אחרת. רואים רק עד החודש שלך.', you: gw('אתה', 'את'),
   row: 'שווי נקי {nw} · הכנסה פסיבית {pas}', pct: '{p}% מהדרך לחופש', foot: 'מה יקרה להם הלאה — בסוף המשחק.',
-  computing: 'היריבים משחקים…', noworker: 'היריבים יופיעו בסוף המשחק.', unavailable: 'היריבים לא זמינים כרגע.',
-  lost: 'עסקאות שהלכו ליריבים', revealIn: 'נשמע איך זה הלך בעוד {n} חודשים', rules: 'הכללים של {name}',
+  computing: 'שחקני המחשב משחקים…', noworker: 'שחקני המחשב יופיעו בסוף המשחק.', unavailable: 'שחקני המחשב לא זמינים כרגע.',
+  lost: 'עסקאות שהלכו לשחקני המחשב', revealIn: 'נשמע איך זה הלך בעוד {n} חודשים', rules: 'הכללים של {name}',
 };
 const fillT = (t, v) => String(t).replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m));
 const MARK_TXT = { buy: 'קנה', sell: 'מכר', forced: 'הלוואה כפויה', crisis: 'משבר', burnout: 'שחיקה', win: 'יצא מהמירוץ', bailout: 'הבנק נכנס', jobless: 'פיטורים', recession: 'מיתון', crash: 'נפילה במדד', story: 'החלטה בחיים', rivalLost: 'הפסיד עסקה', rivalReveal: 'שמע איך הלך' };
@@ -2799,7 +2959,7 @@ export function rivalsPanelHtml(d) {
 }
 /** the 👥 bottom sheet (dialog: focus trap + Escape). Live: game.js calls rivalsPanelUpdate while it is open. */
 export function rivalsPanel(d) {
-  return modal({ tag: '👥 יריבים', color: '#6b4fd8', title: RP.title, html: `<div id="t6rpBody">${rivalsPanelHtml(d)}</div>`, actions: [{ label: 'סגירה', cls: 'primary' }], dismissable: true, cls: 't6-sheet' });
+  return modal({ tag: '🤖 שחקני מחשב', color: '#6b4fd8', title: RP.title, html: `<div id="t6rpBody">${rivalsPanelHtml(d)}</div>`, actions: [{ label: 'סגירה', cls: 'primary' }], dismissable: true, cls: 't6-sheet' });
 }
 export function rivalsPanelOpen() { return !!document.getElementById('t6rpBody') && shown('#gm'); }
 export function rivalsPanelUpdate(d) { const b = document.getElementById('t6rpBody'); if (b && shown('#gm')) { const open = [...b.querySelectorAll('details[open]')].map((x) => [...b.querySelectorAll('details')].indexOf(x)); b.innerHTML = rivalsPanelHtml(d); const all = b.querySelectorAll('details'); open.forEach((i) => all[i] && (all[i].open = true)); } }
