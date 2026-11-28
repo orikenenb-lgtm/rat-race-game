@@ -85,10 +85,11 @@ ok(resumeCases === cases && divergedResume === 0, `T05: old form through the rea
   ok(RW.pickRankedState(l, srv) === l, 'T05 equal seq, equal log → local');
   ok(RW.pickRankedState({ ...l, actions: [['r'], ['c', 'buy']] }, srv) === srv, 'T05 equal seq, other log → server');
   ok(RW.pickRankedState({ ...l, ui: { seq: 11 } }, srv) === srv, 'T05 older local → server');
+  ok(RW.pickRankedState(l, srv, { strict: true }) === srv && RW.pickRankedState({ ...l, ui: { seq: 13 }, actions: [...l.actions, ['r']] }, srv, { strict: true }).ui.seq === 13, 'review: a migrated local save (strict) yields on a tie, wins only when newer');
   ok(RW.pickRankedState({ ...l, seed: 8 }, srv) === srv, 'T05 other seed → server');
   ok(RW.checkpointForm(null) === null && RW.checkpointForm('{"ck":2,"json":"{}"}') === 'v2' && RW.checkpointForm({ seed: 1 }) === 'old' && RW.checkpointForm('nope') === null, 'T05 checkpointForm');
   const src = (await import('node:fs')).readFileSync(new URL('../js/game.js', import.meta.url), 'utf8');
-  ok(/rewind\.serverState\(cfg\.state, ckForm\)/.test(src) && /rewind\.pickRankedState\(local, srv\)/.test(src), 'T05 game.js startInner resumes through rewind.serverState + pickRankedState');
+  ok(/rewind\.serverState\(cfg\.state, ckForm\)/.test(src) && /rewind\.pickRankedState\(local, srv, \{ strict: lr\.status === 'migrated' \}\)/.test(src), 'T05 game.js startInner resumes through rewind.serverState + pickRankedState');
 }
 console.log(`${n - fails} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);

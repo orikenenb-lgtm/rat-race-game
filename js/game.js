@@ -799,7 +799,7 @@ async function startInner(cfg, my) {
       let srv = null;
       try { srv = rewind.serverState(cfg.state, ckForm); } catch (e) { console.warn('bad server checkpoint', e); }
       if (!srv || !srv.worldId) return rankedFail();
-      st = rewind.pickRankedState(local, srv);
+      st = rewind.pickRankedState(local, srv, { strict: lr.status === 'migrated' });   // review: a migrated local copy yields to the server on a tie
       if (st === local && lr.status === 'migrated') note = 'migrated';
     } else {
       st = local;

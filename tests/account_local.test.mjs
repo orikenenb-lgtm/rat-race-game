@@ -75,5 +75,13 @@ test('T06: the identity backup (other accounts held before a restore) is never r
   }
 });
 
+test('T06 policy: clearLocal({identities:true}) also removes rr2-id-bak; the dialog text names how many', () => {
+  const s = FULL(); s.setItem(A.IDENTITY_BAK, '{"v":1,"items":[]}');
+  const out = A.clearLocal({ device: true, identities: true, storage: s, session: mem() });
+  assert.ok(out.includes(A.IDENTITY_BAK) && s.getItem(A.IDENTITY_BAK) == null);
+  assert.match(A.STR.idsL(1), /שחקן נוסף אחד/); assert.match(A.STR.idsL(3), /3 שחקנים נוספים שמורים במכשיר הזה/);
+  assert.match(A.deleteSectionHtml('x', { id: 'q' }), /name="ids" checked/);
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

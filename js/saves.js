@@ -43,7 +43,7 @@ export const STR = {
 /* ------------------------------------------------------------ storage access (injectable) */
 let ST = null;
 /** Node tests: use this storage ({getItem, setItem, removeItem, key(i), length}). null = globalThis.localStorage. */
-export function _setStorage(s) { ST = s; checked.clear(); seen.clear(); }
+export function _setStorage(s) { ST = s; checked.clear(); seen.clear(); evictedHere.clear(); }
 const store = () => ST || globalThis.localStorage;
 function get(k) { try { return store().getItem(k); } catch (e) { return null; } }
 function del(k) { try { store().removeItem(k); return true; } catch (e) { return false; } }
@@ -77,9 +77,9 @@ function newerRules(st) {
   if (!isObj(st.world) || typeof E.getWorld !== 'function' || typeof st.worldId !== 'string') return false;
   let w = null; try { w = E.getWorld(st.worldId); } catch (e) { w = null; }   // a lazy world that is not loaded yet: checked at load time
   for (const M of (w && Array.isArray(w.mech) ? w.mech : [])) {
-    if (!M) continue;
+    if (!M || !M.bv) continue;   // a module without stamps ignores st.world[…].bv
     const S = st.world[M.bvState || M.id];
-    if (isObj(S) && Number.isInteger(S.bv) && S.bv > (Number.isInteger(M.bv) ? M.bv : 1)) return true;
+    if (isObj(S) && Number.isInteger(S.bv) && S.bv > M.bv) return true;
   }
   return false;
 }
@@ -157,7 +157,8 @@ function softList(except) {
   const out = [];
   if (get('rr2-ghosts') != null) out.push({ kind: 'key', key: 'rr2-ghosts' });
   const savedAt = (k) => { try { return +JSON.parse(get(k)).savedAt || 0; } catch (e) { return 0; } };
-  out.push(...keys().filter((k) => k.startsWith(BRANCH) && k !== except).map((k) => ({ kind: 'key', key: k, at: savedAt(k) })).sort((a, b) => a.at - b.at));
+  // review 1: never the branch this page is playing (it holds it in `seen`) — that would look like "removed in another tab" next persist
+  out.push(...keys().filter((k) => k.startsWith(BRANCH) && k !== except && !(seen.has(k) && seen.get(k) != null)).map((k) => ({ kind: 'key', key: k, at: savedAt(k) })).sort((a, b) => a.at - b.at));
   return out;
 }
 /** T6 verify D4 (spec §7.2): soft data is removed only when that makes the write succeed. tryPut() takes soft items one by one
@@ -169,10 +170,12 @@ function softTake(except) {
     taken,
     *steps() { for (const c of softList(except)) { const raw = get(c.key); if (raw == null || !del(c.key)) continue; taken.push([c.key, raw]); yield c; } },
     rollback() { for (let i = taken.length - 1; i >= 0; i--) { try { put(taken[i][0], taken[i][1]); } catch (e) { /* cannot happen: its own space is free */ } } taken.length = 0; },
-    commit() { const gone = taken.map(([k]) => k).filter((k) => k.startsWith(BRANCH)); if (gone.length) branchesGone(gone); taken.length = 0; return gone; },
+    commit() { const gone = taken.map(([k]) => k).filter((k) => k.startsWith(BRANCH)); for (const k of gone) evictedHere.add(k); if (gone.length) branchesGone(gone); taken.length = 0; return gone; },
   };
 }
 const removedLog = [];
+/** slots this page itself removed to make room (conflictOf: an empty slot is then not "removed in another tab") */
+const evictedHere = new Set();
 function branchesGone(keys0) {
   const ws = keys0.map((k) => k.slice(BRANCH.length));
   for (const w of ws) if (!removedLog.includes(w)) removedLog.push(w);
@@ -297,7 +300,7 @@ function conflictOf(key, state) {
   if (!seen.has(key)) return null;
   const cur = get(key);
   if (cur === seen.get(key)) return null;
-  if (cur == null) return { stored: null, behind: false };                      // removed elsewhere (finished / deleted in another tab)
+  if (cur == null) return evictedHere.has(key) ? null : { stored: null, behind: false };   // removed elsewhere (finished / deleted in another tab)
   const c = classify(cur);
   if (c.status === 'corrupt') return null;                                       // nothing readable to protect (load / sweep keep their copy)
   const s = c.state; const mine = actionsOf(state);
@@ -346,7 +349,7 @@ export function write(key, cfg, state) {
     return { ok: false, quota: false, conflict: true, behind: cf.behind, backedUp };
   }
   const r = putRoom(key, val, { softOnly: key.startsWith(BRANCH) });
-  if (r.ok) remember(key, val);
+  if (r.ok) { remember(key, val); evictedHere.delete(key); }
   return r;
 }
 /** T03: write any other key (progress, the pending ranked results) through the same quota path as a game. value = string. */

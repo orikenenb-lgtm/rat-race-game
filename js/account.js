@@ -28,13 +28,14 @@ export const isDeviceKey = (k) => { const b = base(k); return DEVICE_KEYS.includ
 /** → the keys of `all` to remove (device = the checkbox) */
 export function keysToClear(all, { device = false } = {}) { return all.filter((k) => isServerKey(k) || (device && isDeviceKey(k))); }
 /** Removes them from localStorage (+ the one-shot resume config from sessionStorage). → removed keys */
-export function clearLocal({ device = false, storage = null, session = null } = {}) {
+export function clearLocal({ device = false, storage = null, session = null, identities = false } = {}) {
   let st = storage, ss = session;
   try { st = st || globalThis.localStorage; } catch (e) { st = null; }
   try { ss = ss || globalThis.sessionStorage; } catch (e) { ss = null; }
   const all = [];
   try { for (let i = 0; i < st.length; i++) { const k = st.key(i); if (k != null) all.push(k); } } catch (e) { /* blocked storage */ }
   const out = keysToClear(all, { device });
+  if (identities && all.includes(IDENTITY_BAK)) out.push(IDENTITY_BAK);   // T06 policy: "also the other players saved on this device"
   for (const k of out) { try { st.removeItem(k); } catch (e) { /* ignore */ } }
   try { if (ss) for (const k of SESSION_REMOVED) ss.removeItem(k); } catch (e) { /* ignore */ }
   return out;
@@ -55,6 +56,7 @@ export const STR = {
   kept: 'לא נשאר שום מידע אישי עליך. שם של קבוצה או אתגר שיצרת בקבוצה שממשיכה להתקיים נשאר אצל החברים שלה, בלי שום קישור אליך. זריקות ⚡ ששלחת וחבר עוד לא אסף יישארו אצלו.',
   nickL: 'כדי לאשר, הקלד את הכינוי שלך',
   devL: 'למחוק גם את ההתקדמות במכשיר הזה',
+  idsL: (n) => (n === 1 ? 'למחוק גם שחקן נוסף אחד ששמור במכשיר הזה (חשבון שהחלפת ממנו)' : `למחוק גם ${n} שחקנים נוספים שמורים במכשיר הזה (חשבונות שהחלפת מהם)`),
   devHint: 'כוכבים, משחקים שמורים, שיעורים ו־⚡ ששמורים בדפדפן הזה. בלי הסימון הם יישארו כאן ואפשר להמשיך לשחק כאורח.',
   next: 'המשך', cancel: 'ביטול',
   sure: (n) => `בטוח? החשבון „${n}” יימחק לצמיתות. אי אפשר לשחזר אותו, גם לא עם קוד השחזור.`,
@@ -87,6 +89,7 @@ export function deleteSectionHtml(nickname, { idp = 'acct', cls = 'lb-card pf-de
         <input id="${idp}Nick" name="confirm" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" dir="auto" maxlength="40" aria-describedby="${idp}Err1" required>
         <label class="acct-check"><input type="checkbox" id="${idp}Dev" name="device" checked aria-describedby="${idp}DevHint"><span>${STR.devL}</span></label>
         <p class="lb-note" id="${idp}DevHint">${STR.devHint}</p>
+        <div class="acct-ids-w" hidden><label class="acct-check acct-ids"><input type="checkbox" id="${idp}Ids" name="ids" checked><span class="acct-ids-l"></span></label></div>
         <p class="err" id="${idp}Err1" role="alert"></p>
         <div class="acct-acts"><button type="submit" class="acct-next">${STR.next}</button><button type="button" class="chip" data-acct="cancel">${STR.cancel}</button></div>
       </form>
@@ -109,7 +112,7 @@ export function mountDelete(sec, { net, onDeleted = null, online = () => (typeof
   sec.dataset.mounted = '1';
   const $ = (s) => sec.querySelector(s);
   const box = $('.acct-box'), openB = $('[data-acct="open"]'), form = $('[data-acct="form"]'), input = form.querySelector('input[name="confirm"]');
-  const dev = form.querySelector('input[name="device"]'), err1 = $('#' + sec.id + 'Err1'), err2 = $('#' + sec.id + 'Err2');
+  const dev = form.querySelector('input[name="device"]'), idsBox = form.querySelector('.acct-ids-w'), ids = form.querySelector('input[name="ids"]'), err1 = $('#' + sec.id + 'Err1'), err2 = $('#' + sec.id + 'Err2');
   const steps = [...sec.querySelectorAll('.acct-step')];
   const step = (n) => { steps.forEach((s) => { s.hidden = s.dataset.step !== String(n); }); };
   const focus = (el) => setTimeout(() => { try { el.focus(); } catch (e) { /* ignore */ } }, 30);
@@ -121,12 +124,17 @@ export function mountDelete(sec, { net, onDeleted = null, online = () => (typeof
     sec.querySelectorAll('.acct-nick').forEach((el) => { el.textContent = nick(); });
     return nick() !== before;
   };
+  /** T06 policy: other accounts this device keeps from earlier restores (net.identityBackups) — shown, and cleared on request, only
+   *  together with "למחוק גם את ההתקדמות במכשיר הזה" */
+  const others = () => { try { const me0 = net.me() || {}; return (net.identityBackups ? net.identityBackups() : []).filter((x) => x.id !== me0.id).length; } catch (e) { return 0; } };
+  const syncIds = () => { if (!idsBox) return; const n = others(); idsBox.hidden = !(n > 0 && dev.checked); const l = idsBox.querySelector('.acct-ids-l'); if (l) l.textContent = STR.idsL(n); };
+  dev.addEventListener('change', syncIds);
   const show = (on) => {
-    box.hidden = !on; openB.setAttribute('aria-expanded', String(on)); openB.hidden = on;
+    box.hidden = !on; if (on) syncIds(); openB.setAttribute('aria-expanded', String(on)); openB.hidden = on;
     if (on) { step(1); err1.textContent = ''; err2.textContent = ''; input.value = ''; focus(input); refresh(); } else focus(openB);
   };
-  const finish = (device, result, gone) => {
-    const removed = clearLocal({ device });
+  const finish = (device, result, gone, idsToo = false) => {
+    const removed = clearLocal({ device, identities: !!(device && idsToo) });
     const done = $('#' + sec.id + 'Done'); done.textContent = gone ? STR.gone : `${STR.done} ${device ? STR.doneDev : STR.doneKeep}`;
     step(3); openB.hidden = true; focus(done);
     if (onDeleted) onDeleted({ device, result, removed, gone: !!gone });
@@ -154,7 +162,7 @@ export function mountDelete(sec, { net, onDeleted = null, online = () => (typeof
       err2.textContent = code === 'offline' ? STR.offline : code === 'missing_rpc' ? STR.unavailable : (e && e.message) || STR.offline;
       focus(b); return;
     }
-    finish(!!dev.checked, result, false);
+    finish(!!dev.checked, result, false, !!(ids && ids.checked && idsBox && !idsBox.hidden));
   });
   form.addEventListener('submit', (ev) => {
     ev.preventDefault(); ev.stopPropagation();

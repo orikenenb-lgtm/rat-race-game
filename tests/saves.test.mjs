@@ -372,5 +372,22 @@ const bakOf = (s, k = K) => JSON.parse(s.m.get(SV.BAK + k) || 'null');
   globalThis.dispatchEvent = hadDE; globalThis.CustomEvent = hadCE;
 }
 
+{ // review 1: a progress write on full storage never evicts the practice branch THIS page is playing (it would look like "another tab")
+  const s = mkStore({ limit: 70000 }); SV._setStorage(s);
+  const bst = (seed) => { const st = game(seed); st.pad = 'b'.repeat(15000); return st; };
+  const KB = 'rr2-save-branch-w1', KO = 'rr2-save-branch-w2';
+  ok(SV.write(KB, { worldId: 'w1', mode: 'free', learn: true, slot: 'branch' }, bst(1)).ok, 'R1 this page plays branch w1');
+  s.m.set(KO, wrap(bst(2)));   // another (idle) branch
+  const live = SV.load(KB).state; void live;
+  const used = () => { let n = 0; for (const [k, v] of s.m) n += k.length + v.length; return n; };
+  const free = 70000 - used(); const koSize = KO.length + s.m.get(KO).length; ok(free > 0 && koSize > 5000, 'R1 fixture sizes ' + free + ' / ' + koSize);
+  const r = SV.writeKey('rr2-progress', 'p'.repeat(free + 2000));
+  ok(r.ok && s.m.has(KB) && !s.m.has(KO), 'R1 room is made from the OTHER branch, the live one stays ' + JSON.stringify(r));
+  const r2 = SV.writeKey('rr2-progress', 'p'.repeat(free + koSize + 3000), { report: false });
+  ok(!r2.ok && s.m.has(KB), 'R1 when only the live branch could make room: the progress write fails, the branch stays');
+  const st2 = bst(1); st2.actions = [...live.actions]; ok(SV.write(KB, { worldId: 'w1', mode: 'free', learn: true, slot: 'branch' }, st2).ok, 'R1 the next persist of the branch is not a conflict');
+  SV.takeRemovedBranches();
+}
+
 console.log(`${n - fails} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);

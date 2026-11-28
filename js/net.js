@@ -122,41 +122,56 @@ function decodeCode(code) {
 }
 // Its own key, not 'rr2-bak:…': the saves.js of the site before this one evicts and caps rr2-bak: items, and its account.js deletes
 // rr2-bak:rr-player — a rollback must never lose another account's only copy. Old sites ignore this key entirely.
-const IDBAK = 'rr2-id-bak', IDBAK_MAX = 5;
-function readIdBak() { const r = parseJson((() => { try { return localStorage.getItem(IDBAK); } catch (e) { return null; } })()); return r && Array.isArray(r.items) ? { v: 1, items: r.items.filter((x) => x && typeof x.raw === 'string') } : { v: 1, items: [] }; }
-/** copy the identity on this device (and its rr2-progress) into rr2-bak:rr-player — newest first, one item per player id, ≤ 5.
- *  Never evicted by js/saves.js (outside its eviction lists). Throws when it cannot be stored: an identity is never replaced without its copy. */
+// Policy (coordinator 2026-11-28): bounded and visible — ≤ 5 entries, an entry expires after 90 days (pruned when this module loads,
+// never during a restore), listed for the player (identityBackups / forgetBackup), cleared on request by the account-deletion dialog.
+const IDBAK = 'rr2-id-bak', IDBAK_MAX = 5, IDBAK_TTL = 90 * 864e5;
+const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+function readIdBak() { const r = parseJson(lsGet(IDBAK)); return r && Array.isArray(r.items) ? { v: 1, items: r.items.filter((x) => x && typeof x.raw === 'string') } : { v: 1, items: [] }; }
+/** write rr2-id-bak: through js/saves.js's quota path when progress.js registered it (progressSrc.write), else plain setItem. → bool */
+function writeIdBak(items) {
+  const val = JSON.stringify({ v: 1, items });
+  try { if (progressSrc && typeof progressSrc.write === 'function') { const r = progressSrc.write(IDBAK, val); if (r && r.ok) return true; if (r && r.ok === false) return false; } } catch (e) { /* fall back */ }
+  try { localStorage.setItem(IDBAK, val); return true; } catch (e) { return false; }
+}
+function setIdBak(items) { if (items.length) return writeIdBak(items); try { localStorage.removeItem(IDBAK); } catch (e) { /* ignore */ } return true; }
+/** copy the identity on this device (and its rr2-progress) into rr2-id-bak — newest first, one item per player id, ≤ 5.
+ *  Throws when it cannot be stored: an identity is never replaced without its copy. On a full storage only the NEW item's progress copy
+ *  is left out (older entries are never thinned). */
 function backupIdentity(cur) {
   const rec = readIdBak();
   const item = { at: Date.now(), reason: 'restore', raw: JSON.stringify(cur) }; const pr = progressRaw(); if (pr) item.progress = pr;
-  const items = [item, ...rec.items.filter((x) => (parseJson(x.raw) || {}).id !== cur.id)].slice(0, IDBAK_MAX);
-  try { localStorage.setItem(IDBAK, JSON.stringify({ v: 1, items })); }
-  catch (e) {   // full storage: keep the progress copy out, but never the identity itself
-    try { localStorage.setItem(IDBAK, JSON.stringify({ v: 1, items: [{ ...item, progress: undefined }, ...items.slice(1).map((x) => ({ ...x, progress: undefined }))] })); }
-    catch (e2) { throw new Error('אין מקום במכשיר לשמור את החשבון הנוכחי לפני השחזור. פנה מקום ונסה שוב.'); }
-  }
+  const rest = rec.items.filter((x) => (parseJson(x.raw) || {}).id !== cur.id);
+  if (writeIdBak([item, ...rest].slice(0, IDBAK_MAX))) return;
+  const { progress: _p, ...bare } = item; void _p;
+  if (!writeIdBak([bare, ...rest].slice(0, IDBAK_MAX))) throw new Error('אין מקום במכשיר לשמור את החשבון הנוכחי לפני השחזור. פנה מקום ונסה שוב.');
 }
-/** remove every identity-backup entry of one player id (after that account was deleted) */
+/** remove every identity-backup entry of one player id */
 function dropIdBak(id) {
   if (!id) return;
   const rec = readIdBak(); const items = rec.items.filter((x) => (parseJson(x.raw) || {}).id !== id);
-  if (items.length === rec.items.length) return;
-  try { if (items.length) localStorage.setItem(IDBAK, JSON.stringify({ v: 1, items })); else localStorage.removeItem(IDBAK); } catch (e) { /* ignore */ }
+  if (items.length !== rec.items.length) setIdBak(items);
 }
-/** check the candidate with the server, then make it the identity (backing up a different one first) */
+/** the newest stored rr2-progress copy of a player id (or null) */
+function idBakProgress(id) { const it = readIdBak().items.find((x) => (parseJson(x.raw) || {}).id === id && typeof x.progress === 'string'); return it ? it.progress : null; }
+(function pruneIdBak() {   // (c) 90-day expiry, at module load only
+  try { const rec = readIdBak(); const cut = Date.now() - IDBAK_TTL; const items = rec.items.filter((x) => +x.at > cut); if (items.length !== rec.items.length) setIdBak(items); } catch (e) { /* ignore */ }
+})();
+/** check the candidate with the server (the live identity is untouched until then), then make it the identity (backing up a different
+ *  one first). The candidate's own backup entries are NOT dropped here: progress.adoptRestore drops them once it used their progress
+ *  (net.dropIdentityBackup); until then the newest copy rides along as localProgress. A failed write of rr-player throws (no silent "restored"). */
 async function adopt(cand, transfer, localProgress) {
   const prev = me;
-  me = { ...cand };
   let p;
-  try { p = await rpc('rr_profile', auth()); }
-  catch (e) { me = prev; throw new Error('קוד שחזור לא תקין'); }
+  try { p = await rpc('rr_profile', { p_id: cand.id, p_secret: cand.secret }); }
+  catch (e) { throw new Error('קוד שחזור לא תקין'); }
   const differentId = !!(prev && prev.id && prev.id !== cand.id);
-  if (differentId) { try { backupIdentity(prev); } catch (e) { me = prev; throw e; } }
-  if (p && typeof p.nickname === 'string' && p.nickname) me.nickname = p.nickname;
-  store();
-  // the restored identity is the live one now: its own older copies leave the backup list — only once rr-player really holds it
-  try { if ((parseJson(localStorage.getItem(KEY)) || {}).id === cand.id) dropIdBak(cand.id); } catch (e) { /* keep the copies */ }
-  return { ...(p || {}), transfer: transfer || null, differentId, previous: differentId ? { id: prev.id, nickname: prev.nickname || '' } : null, ...(localProgress ? { localProgress } : {}) };
+  if (differentId) backupIdentity(prev);   // throws → nothing changed
+  const next = { ...cand }; if (p && typeof p.nickname === 'string' && p.nickname) next.nickname = p.nickname;
+  try { localStorage.setItem(KEY, JSON.stringify(next)); if ((parseJson(localStorage.getItem(KEY)) || {}).id !== next.id) throw new Error('verify'); }
+  catch (e) { throw new Error('לא הצלחנו לשמור את החשבון במכשיר (אין מקום?). החשבון הקודם נשאר. פנה מקום ונסה שוב.'); }
+  me = next;
+  const lp = localProgress || idBakProgress(cand.id);
+  return { ...(p || {}), transfer: transfer || null, differentId, previous: differentId ? { id: prev.id, nickname: prev.nickname || '' } : null, ...(lp ? { localProgress: lp } : {}) };
 }
 
 async function rpc(fn, args = {}) {
@@ -266,7 +281,9 @@ export const net = {
    *  T01 v2 = [id, secret, nickname, progress] — progress = js/progress.js transferBlob() (every map's ★ / best / practice clear / kept, ∞),
    *  so maps past w4 and practice clears travel too (the server keeps w1–w4 only until T02). The site before v2 reads arr[0..2] only:
    *  a v2 code still restores the account there. */
-  recoveryCode: () => { if (!me) return null; const pz = progressBlob(); return encodeCode(pz ? [me.id, me.secret, me.nickname, pz] : [me.id, me.secret, me.nickname]); },
+  recoveryCode: ({ short = false } = {}) => { if (!me) return null; const pz = short ? null : progressBlob(); return encodeCode(pz ? [me.id, me.secret, me.nickname, pz] : [me.id, me.secret, me.nickname]); },
+  /** the short v1 code (no map progress) — the A4 label: */
+  SHORT_CODE_LABEL: 'קוד קצר לכתיבה ביד (בלי התקדמות מפות 5+)',
   /** T06: read a code without using it → {v: 1|2, id, nickname, progress|null, differentId, same}; throws 'קוד שחזור לא תקין'. */
   parseRecoveryCode(code) { const c = decodeCode(code); return { v: c.progress ? 2 : 1, id: c.id, nickname: c.nickname, progress: c.progress, differentId: !!(me && me.id !== c.id), same: !!(me && me.id === c.id) }; },
   /** Restore an identity from a code. T06: when this device holds ANOTHER identity it is copied first (with its local progress) into
@@ -277,7 +294,13 @@ export const net = {
     return adopt({ id: c.id, secret: c.secret, nickname: c.nickname }, c.progress, null);
   },
   /** T06: identities this device held before a restore, newest first → [{at, id, nickname, hasProgress}] (no secrets). */
-  identityBackups: () => readIdBak().items.map((x) => { const m = parseJson(x.raw) || {}; return { at: x.at, id: m.id || null, nickname: m.nickname || '', hasProgress: typeof x.progress === 'string' }; }),
+  identityBackups: () => readIdBak().items.map((x) => { const m = parseJson(x.raw) || {}; return { at: x.at, id: m.id || null, nickname: m.nickname || '', hasProgress: typeof x.progress === 'string', current: !!(me && m.id === me.id) }; }),
+  /** (b) remove one backed-up identity (index from identityBackups) → bool */
+  forgetBackup(index) { const rec = readIdBak(); if (!(index >= 0 && index < rec.items.length)) return false; rec.items.splice(index, 1); return setIdBak(rec.items); },
+  /** remove them all (the account-deletion dialog's "also the other players saved here") */
+  forgetAllBackups() { return setIdBak([]); },
+  /** progress.adoptRestore: the restored account's own entries go once their progress copy was used */
+  dropIdentityBackup(id) { dropIdBak(id); },
   /** T06: switch back to a backed-up identity (index from identityBackups) → like restore(), plus localProgress (the stored rr2-progress
    *  copy of that identity, for progress.adoptRestore). The identity on the device now is backed up first, the same way. */
   async restoreBackup(index = 0) {
@@ -288,7 +311,7 @@ export const net = {
   /** T06 / T03: is this error worth trying again later (network, server busy)? Anything else is final (the caller drops the item). */
   retryable: (e) => !!e && (['offline', 'engine_unavailable', 'rate_limited', 'server_error'].includes(e.code) || !e.code || +e.status >= 500 || /^http_5/.test(String(e.code || ''))),
   /** js/progress.js registers {blob, raw}: the progress that goes into a code / an identity backup (net.js never imports progress.js). */
-  setProgressSource(src) { progressSrc = src && typeof src === 'object' ? src : null; },
+  setProgressSource(src) { progressSrc = src && typeof src === 'object' ? src : null; },   // {blob, raw, write(key, value) → {ok}}
   /* ---------------- groups v2 (draft 20261124_groups_v2.sql; ONLINE.md §7). Members are addressed by the opaque per-membership
    * `handle` from rr_group — never by nickname or player id. Every permission is decided by the server. */
   groupUpdate: (groupId, name, description) => rpc('rr_group_update', { ...auth(), p_group: groupId, p_name: name, p_description: description ?? null }),

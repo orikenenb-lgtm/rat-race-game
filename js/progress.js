@@ -657,13 +657,16 @@ export function adoptRestore(prof, { keepLocal = false } = {}) {
   }
   // a restored local copy (net.restoreBackup → prof.localProgress) comes back whole first, then the server's / code's progress is merged in
   if (typeof prof.localProgress === 'string') {
-    try { const raw = JSON.parse(prof.localProgress); if (raw && typeof raw === 'object' && !Array.isArray(raw)) { const cur = P; P = cleanRaw(raw); if (prof.differentId && keepLocal) mergeFrom(cur); } } catch (e) { /* unreadable copy: the server's progress below */ }
+    // another account and no merge wanted: the device becomes that copy; otherwise (same account, a guest, or keepLocal) it is merged in
+    try { const raw = JSON.parse(prof.localProgress); if (raw && typeof raw === 'object' && !Array.isArray(raw)) { if (prof.differentId && !keepLocal) P = cleanRaw(raw); else mergeFrom(cleanRaw(raw)); } } catch (e) { /* unreadable copy: the server's progress below */ }
   }
   const ch = mergeProfile(prof);
   changed();
+  // the copy is in local progress now (and stored, if the write worked): only then does its backup entry go (review 2)
+  if (typeof prof.localProgress === 'string' && prof.id && saveOk && net && typeof net.dropIdentityBackup === 'function') net.dropIdentityBackup(prof.id);
   return ch;
 }
-/** (adoptRestore keepLocal) raise P with another progress object (max ★ / min best / union) */
+/** (adoptRestore) raise P with another progress object (max ★ / min best / union of cleared, kept, achievements; max games) */
 function mergeFrom(o) { mergeTransfer(transferBlob(o)); for (const id of o.achievements || []) if (!P.achievements.includes(id)) P.achievements.push(id); P.gamesPlayed = Math.max(P.gamesPlayed, o.gamesPlayed || 0); P.wins = Math.max(P.wins, o.wins || 0); }
 /** T08 helper: the most stars there are (3 per playable map) and how many playable maps are finished (an escape at any speed, a ★, or a
  *  practice escape) — {done, total}. P.stars is not changed. */
@@ -765,4 +768,4 @@ export function recordOpenSeason(e = {}, { idOf, limit, points, max = 999 }) {
 }
 
 // T01 / T06: js/net.js puts this device's progress into a recovery code (v2) and into the identity backup made before a restore
-if (net && typeof net.setProgressSource === 'function') net.setProgressSource({ blob: () => transferBlob(), raw: () => JSON.stringify({ ...P, unlockAll: undefined }) });
+if (net && typeof net.setProgressSource === 'function') net.setProgressSource({ blob: () => transferBlob(), raw: () => JSON.stringify({ ...P, unlockAll: undefined }), write: (k, v) => saves.writeKey(k, v, { report: false }) });

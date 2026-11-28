@@ -47,9 +47,10 @@ function writeKey(k, v) {
 export function isPrefix(a, b) { return Array.isArray(a) && Array.isArray(b) && a.length <= b.length && a.every((x, i) => JSON.stringify(x) === JSON.stringify(b[i])); }
 /** the local save wins when it is at least as new (ui.seq) AND its action log extends (or equals) the server's; otherwise the server state.
  *  T05 (R3-C1): an EQUAL seq used to pick the server copy — an old-form checkpoint whose keys jsonb re-ordered, which can play on differently. */
-export function pickRankedState(local, srv) {
+export function pickRankedState(local, srv, { strict = false } = {}) {
   const seqOf = (x) => (x && x.ui && x.ui.seq) || 0;
-  return local && srv && local.seed === srv.seed && seqOf(local) >= seqOf(srv) && isPrefix(srv.actions || [], local.actions || []) ? local : srv;
+  const newer = strict ? seqOf(local) > seqOf(srv) : seqOf(local) >= seqOf(srv);   // strict: a migrated local save wins only when newer
+  return local && srv && local.seed === srv.seed && newer && isPrefix(srv.actions || [], local.actions || []) ? local : srv;
 }
 /** T05: the form of a ranked checkpoint as rr_begin returned it: 'v2' (ckcodec wrapper, byte-exact) | 'old' (a bare state, keys possibly
  *  re-ordered by jsonb) | null (missing / unreadable). */
@@ -75,12 +76,12 @@ export function serverState(state, form) {
 }
 /** T05: the state a ranked game resumes from: the local save (lr.state, or null) or the server checkpoint (raw = what rr_begin returned).
  *  → {state, from: 'local'|'server', replayed} — game.js startInner and tests/ckpt_roundtrip.test.mjs (the real resume path). */
-export function resumeRanked(local, raw) {
+export function resumeRanked(local, raw, { migrated = false } = {}) {
   const form = checkpointForm(raw);
   const obj = unpackCheckpoint(raw);
   if (!obj) return { state: null, from: 'server', replayed: false };
   const srv = serverState(obj, form);
-  const st = pickRankedState(local, srv);
+  const st = pickRankedState(local, srv, { strict: migrated });
   return { state: st, from: st === local ? 'local' : 'server', replayed: st !== local && form === 'old' && Array.isArray(srv.actions) && srv.actions.length > 0 };
 }
 

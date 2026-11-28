@@ -246,6 +246,54 @@ eq([S2.games, S2.dqHistory, S2.principles.map((x) => [x.id, x.mastery])], [0, [5
   store0['rr2-id-bak'] = JSON.stringify({ v: 1, items: [{ at: 2, raw: JSON.stringify({ id: 'A', secret: 's-A' }) }, { at: 1, raw: JSON.stringify({ id: 'C', secret: 's-C' }) }] });
   await n6.deleteAccount('ניק-A');
   eq(n6.identityBackups().map((x) => x.id), ['C'], 'T06 deleting A drops A\'s own backup entry, keeps C');
+  // review 2: A was backed up (with its w5+ progress) — restoring A later by its OLD v1 code still brings that progress back
+  const srvFetch = async (url, o) => { const bd = JSON.parse(o.body); calls.push([url.split('/').pop(), bd]); const pp = srv[bd.p_id]; return pp && bd.p_secret === 's-' + bd.p_id ? { ok: true, json: async () => pp } : { ok: false, json: async () => ({ message: 'unauthorized' }) }; };
+  globalThis.fetch = srvFetch; srv.A = prof('A'); srv.B = prof('B', { stars: { w1: 3 } });
+  for (const k of Object.keys(store0)) delete store0[k];
+  store0['rr-player'] = JSON.stringify({ id: 'A', secret: 's-A', nickname: 'ניק-A' });
+  P._reset(JSON.parse(JSON.stringify(A0)));
+  const N7 = await import('../js/net.js?fresh=7'); const n7 = N7.net;
+  n7.setProgressSource({ blob: () => P.transferBlob(), raw: () => JSON.stringify(P.getProgress()) });
+  P.adoptRestore(await n7.restore(codeB));                              // A → B (A backed up with its progress)
+  eq(P.getProgress().stars.w5, 0, 'R2 the device is B now');
+  const v1A = btoa(unescape(encodeURIComponent(JSON.stringify(['A', 's-A', 'ניק-A']))));
+  const pA1 = await n7.restore(v1A);
+  ok(typeof pA1.localProgress === 'string' && pA1.transfer === null, 'R2 a v1 code of a backed-up account carries its stored progress copy');
+  eq(n7.identityBackups().map((x) => [x.id, x.current]), [['B', false], ['A', true]], 'R2 A\'s entry is still there until adoptRestore used it');
+  P.adoptRestore(pA1);
+  eq([P.getProgress().stars.w5, P.getProgress().cleared.w7, P.unlockedWorlds().includes('w8')], [2, true, true], 'R2 A\'s w5+ progress is back');
+  eq(n7.identityBackups().map((x) => x.id), ['B'], 'R2 … and only then its backup entry goes');
+  // a guest device (no identity) restoring a backed-up account: the copy is MERGED, the guest's own progress stays
+  store0['rr2-id-bak'] = JSON.stringify({ v: 1, items: [{ at: Date.now(), raw: JSON.stringify({ id: 'A', secret: 's-A' }), progress: JSON.stringify({ v: 1, stars: { w6: 3 }, cleared: {} }) }] });
+  delete store0['rr-player']; const N8 = await import('../js/net.js?fresh=8');
+  P._reset({ stars: { w9: 1 }, kept: [] });
+  const pg = await N8.net.restore(v1A); ok(pg.differentId === false && typeof pg.localProgress === 'string', 'R2 guest restore: localProgress offered');
+  P.adoptRestore(pg); eq([P.getProgress().stars.w6, P.getProgress().stars.w9], [3, 1], 'R2 guest restore merges the copy (keeps the guest\'s w9)');
+  // nit: the live identity is untouched while rr_profile is pending; a failed rr-player write is an error, not "restored"
+  store0['rr-player'] = JSON.stringify({ id: 'A', secret: 's-A', nickname: 'ניק-A' });
+  const N9 = await import('../js/net.js?fresh=9'); const n9 = N9.net;
+  let seenMe = null; globalThis.fetch = async (url, o) => { seenMe = n9.me() && n9.me().id; return srvFetch(url, o); };
+  await n9.restore(codeB); ok(seenMe === 'A', 'nit: me is still A while rr_profile for B is in flight');
+  globalThis.fetch = srvFetch;
+  const realSet = globalThis.localStorage.setItem; globalThis.localStorage.setItem = (k, v) => { if (k === 'rr-player') { const e = new Error('full'); e.name = 'QuotaExceededError'; throw e; } return realSet(k, v); };
+  let werr = null; try { await n9.restore(v1A); } catch (e) { werr = e.message; }
+  globalThis.localStorage.setItem = realSet;
+  ok(/לא הצלחנו לשמור את החשבון/.test(werr || '') && n9.me().id === 'B' && JSON.parse(store0['rr-player']).id === 'B', 'nit: a failed rr-player write throws and keeps the current account ' + werr);
+  // nit: backupIdentity on a full storage drops only the NEW item's progress copy (older entries untouched)
+  store0['rr2-id-bak'] = JSON.stringify({ v: 1, items: [{ at: Date.now() - 1000, raw: JSON.stringify({ id: 'C', secret: 's-C' }), progress: '{"v":1,"keep":true}' }] });
+  n9.setProgressSource({ blob: () => null, raw: () => 'x'.repeat(50), write: (k, v) => (JSON.parse(v).items[0].progress ? { ok: false } : (store0[k] = v, { ok: true })) });
+  await n9.restore(v1A);
+  const items9 = JSON.parse(store0['rr2-id-bak']).items;
+  ok(items9[0].progress === undefined && JSON.parse(items9[0].raw).id === 'B' && items9.find((x) => JSON.parse(x.raw).id === 'C').progress === '{"v":1,"keep":true}', 'nit: quota → only the new entry loses its progress copy');
+  // (b) forgetBackup / forgetAllBackups · (c) 90-day expiry at module load · short v1 code
+  n9.setProgressSource({ blob: () => null, raw: () => '{}' });
+  const fb5 = n9.forgetBackup(5), fb0 = n9.forgetBackup(0); ok(fb5 === false && fb0 && n9.identityBackups().map((x) => x.id).join() === 'C', '(b) forgetBackup(i) ' + JSON.stringify([fb5, fb0, n9.identityBackups()]));
+  ok(n9.forgetAllBackups() && !('rr2-id-bak' in store0), '(b) forgetAllBackups');
+  store0['rr2-id-bak'] = JSON.stringify({ v: 1, items: [{ at: Date.now() - 91 * 864e5, raw: '{"id":"old","secret":"s"}' }, { at: Date.now() - 89 * 864e5, raw: '{"id":"young","secret":"s"}' }] });
+  const N10 = await import('../js/net.js?fresh=10');
+  eq(N10.net.identityBackups().map((x) => x.id), ['young'], '(c) entries older than 90 days expire when the module loads');
+  n9.setProgressSource({ blob: () => ({ v: 1, w5: { s: 2 } }), raw: () => '{}' });
+  ok(n9.parseRecoveryCode(n9.recoveryCode()).v === 2 && n9.parseRecoveryCode(n9.recoveryCode({ short: true })).v === 1 && n9.recoveryCode({ short: true }).length < n9.recoveryCode().length && /קוד קצר/.test(n9.SHORT_CODE_LABEL), 'short v1 code on request');
   // net.retryable: what the lobby keeps queued
   eq([n6.retryable({ code: 'offline' }), n6.retryable({ code: 'engine_unavailable' }), n6.retryable({ code: 'http_503', status: 503 }), n6.retryable({ code: 'challenge_closed' }), n6.retryable({ code: 'bad_values' }), n6.retryable(null)],
     [true, true, true, false, false, false], 'T03 net.retryable: network / 5xx yes; challenge_closed / bad_values no');
