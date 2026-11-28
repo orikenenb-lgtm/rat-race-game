@@ -21,7 +21,7 @@ Policies: **guideTapper** (mentor מתחיל, taps the highlighted option and th
 | A7 no option top in > 85% (allowlist: save, skip on wants; personal/values life cards and quizzes listed separately) | **NOT met** | w2 upgrade:trim:e2 103/103 · w2 upgrade:trim:e1 122/142 · w2 upgrade:trim:e5 29/34 — no-answer cards (personal/values life events score 100 for every option; quiz = knowledge): w1 life:withdraw 56/56 · w1 life:registry 29/29 · w1 life:private 97/101 · w1 life:bus 61/61 · w1 life:take 136/141 · w1 life:periphery 22/22 · w1 life:local 67/72 · w1 life:later 58/58 · w1 life:object 32/32 · w2 life:object 45/45 · w2 life:take 138/152 · w2 life:withdraw 33/34 · w2 life:public 168/168 · w2 life:later 79/79 · w2 life:bus 45/45 · w2 life:registry 20/20 · w3 life:bus 39/39 · w3 life:public 87/87 · w3 life:withdraw 34/34 · w3 life:object 40/40 · w3 life:take 133/133 · w3 life:later 38/38 · w3 life:smaller 20/20 · w4 life:withdraw 40/40 · w4 life:object 37/37 · w4 life:later 60/60 · w4 life:take 142/142 · w4 life:bus 57/57 · w4 life:registry 26/26 |
 | A8 ramp | **NOT met** | smart w1 87% w2 71% w3 76% w4 76% · guideTapper w1 71% w2 61% w3 79% w4 64% |
 | A9 ablation changes smart in time by ≥ 3 points in ≥ 1 world | **NOT met** | abl:noCycle: w1 0pt/-1mo w2 2pt/-2mo w3 -1pt/0mo w4 -1pt/-3mo · abl:noDD: w1 11pt/-8mo w2 17pt/-10mo w3 15pt/-9mo w4 16pt/-12mo · f:none: w1 2pt/-4mo w2 1pt/-3mo w3 3pt/-1mo w4 2pt/-1mo |
-| A10 performance | **NOT met** | describe p95 0.252 ms · impactFor p95 10.841 ms (728 calls) · sim 1.65 games/s |
+| A10 performance | met | describe p95 0.152 ms · impactFor p95 1.981 ms (728 calls) · sim 4.04 games/s |
 
 ## Director targets (T2 review M4, owner wants a harder game)
 
@@ -169,4 +169,26 @@ which meets A5 and A9 with every other gate.
 **Still open.** A1 (guide ≥ 65 %: w2 63 %, w4 64 %), A3 / A8 (w1 smart 90 %), A7 (`plan:study`, review m13) were open before this pass; A5 / A9 above.
 G9 (report): the sim sample (2–2.7k competed cards per world) is within ±5 pp of the table; the 300,000-card AC-8 check is the binding one.
 
-Engine measured: 8dfce34703b1 (sha256 of the canonical bundle, tools/build-edge.mjs).
+## Regenerated 2026-11-27 (balance lane) — core engine 8dfce34703b1
+
+Every file `tests/balance_gates.mjs` reads (matrix-w1..w4 N = 100, dominance-w1..w4 N = 40, stories-w1..w4 N = 60, perf, rivals N = 80) and
+`tools/balance-report.md` were re-run on core engine `8dfce34703b1` (they named `d1d75867c5b6` and printed STALE). The harness now prints no
+STALE line: PASS 11, FAIL 9, REPORT 16, ACCEPTED 1 (G5), MISSING 11 (the optional `--strategies` set and CR-21 columns were not produced
+before either). Measured: guide 71 / 61 / 79 / 64 % in time (w1–w4; the 22 Nov reading said 71 / 63 / 79 / 64), blind ≤ 7 %, smart 87 / 71 / 76
+/ 76 %. A10 (impactFor p95 10.8 ms) failed on a box running three other lanes' suites at once (load ≈ 12 on 2 cores) — not an engine reading.
+The world-gate files gates-w5..w24.json were re-run on the same core engine (rules 7, N = 36; w5–w9 were rules 6 / w5 N = 40 before);
+numbers are unchanged except in the worlds this round changed (w20, w21, w24).
+
+Two readings that moved without any change on this branch (core drift between the recorded files and core `8dfce34703b1`):
+* **K-keep, w1:** smart 87 % is no longer ≥ naive 82.8 % + 5 pp (it was in the 22 Nov reading); the w1 matrix moved with the core, not with a
+  balance change here (w1–w4 code is byte-identical: replay corpus 144/144).
+* **w18:** the re-run changed record-level numbers of the recorded file (core `f0f3bace`): net worth at the end differs by ≈ 0.1 % in 748 of
+  1,620 games and 3 games end a month or two apart; every gate status and every in-time share is identical (`js/worlds/mech/insure.js`
+  is unchanged on this branch). w5–w9 (older recorder: the end net worth column) and w13 (the modStat column) differ in those columns only.
+
+After the stamp-replay fix (core `353acc6320c3`, OUTCOME_REV 2) every file above was re-run once more on the new core (gates-w25.json, the
+unregistered draft, keeps its own engine hash). Every record file is identical to the 8dfce34703b1 one apart from engineSha / secs, except
+gates-w20.json: with the W mandate's take / lock shut while a fund is gated, `gateEarly` falls 60 → 24 % in time (Δ 68 pp) and naive 1 → 0 %;
+every w20 gate status is unchanged. perf.json was measured on a quieter box (load ≈ 4): impactFor p95 2.0 ms, 4.0 games/s — A10 is met.
+
+Engine measured: 353acc6320c3 (sha256 of the canonical bundle, tools/build-edge.mjs).

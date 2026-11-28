@@ -50,8 +50,8 @@ The pack is w24.js + mech/public.js. The state's money is **not** the player's c
   kept: +0.5 a month (to 90); broken: −25 and the rule ends (lesson `credibility`); dropping it: −15. Without a rule credibility drifts to 45.
 - **Satisfaction** moves 25 %/month toward 54 + the levers + growth ((real − 2 %) × 250, ± 8) − 8 in the global fund's programme − 12 for
   3 months after a disaster + the character's start bonus (decaying 1.5 %/month).
-- **State companies:** privatise (debt − 4 / 3 / 2.5 % of GDP now; the dividend is lost). A sale within 12 months of the previous one fetches
-  40 % of the price (balance round 2026-11-27: buyers see a seller in a hurry; the label shows the price of today). **The global fund** (when the spread ≥ 3.5 %):
+- **State companies:** privatise (debt − 4 / 3 / 2.5 % of GDP now; the dividend is lost). A fast privatisation — a sale less than 12 months after
+  the previous one — fetches 40 % of the price (balance round 2026-11-27: buyers see a seller in a hurry; the label says so and shows today's price). **The global fund** (when the spread ≥ 3.5 %):
   the spread capped at 1.5 % for 24 months; taxes not low, transfers not high; credibility +10.
 
 ### Market cards
@@ -124,7 +124,10 @@ The pack is w24.js + mech/public.js. The state's money is **not** the player's c
 so the debt falls much less while every dividend is lost all the same. Lesson: selling assets is a one-off — selling them in a hurry is a
 cheap one-off. The guide sells one a year apart. w24 is not live yet (no saves), so no balance stamp is needed. Tries: rush price 60 % →
 Δ 3 pp; 45 % → Δ 4.6 pp; 50 % with a 24-month window → Δ 1 pp (the guide waits too long); dividends × 1.4 → no change (reverted).
-N = 36, rules 7, core engine 8dfce34703b1:
+Review fix: the label calls it a fast privatisation (less than 12 months after the previous one). Re-run on core 353acc6320c3: every number
+below is unchanged (the label only; the record file is identical apart from the engine hash).
+
+N = 36, rules 7, core engine 353acc6320c3:
 
 | policy | in time | won | median months | bankrupt |
 |---|---|---|---|---|

@@ -1,1 +1,1 @@
-{"engineSha":"8dfce34703b1e0bf1afa4b74ebe20e5421c8f3dec3f27308e4b2938141a46c48","states":408,"describe":{"p50":0.052,"p95":0.252},"impactFor":{"n":728,"p50":1.353,"p95":10.841},"sim":{"games":78,"secs":47.368,"gamesPerSec":1.65}}
+{"engineSha":"353acc6320c3ba7abfb2ff85db460165ed7a4a28d34c5bda2930f1594bf2c4a2","states":408,"describe":{"p50":0.033,"p95":0.152},"impactFor":{"n":728,"p50":0.799,"p95":1.981},"sim":{"games":78,"secs":19.317,"gamesPerSec":4.04}}

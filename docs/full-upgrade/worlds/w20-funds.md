@@ -120,13 +120,18 @@ New games carry `st.world.funds.bv = 2`; a save from before has no stamp and kee
   of the clients' money a month after month 6 to cheap index funds — clients do not pay 1.5 % a year for the index. benchmarkHug misses
   the AUM goal in 61 % (was 45 %); the hug button says so. Tries: a flat 0.3 % → 56 %; a flat 0.5 % → 61 % (moved to × client reaction so
   a fund with no reactive clients is untouched).
-N = 36, rules 7, core engine 8dfce34703b1:
+- **Review fixes (same stamp):** while the gate is on, the W mandate's take / lock are shut with a note (pass stays the safe option); the
+  first month of the closet outflow puts one line in the news. A replay carries the stamp (`replayConfig` → `cfg.wbv`, js/engine.js
+  `stampMechs`): a game made before the stamp replays with stamp 1, byte-identical (live-engine saves in tests/stamp_replay.test.mjs).
+  With take / lock shut while gated, `gateEarly` falls further: 60 → 24 % in time (Δ 68 pp); naive 1 → 0 %. Re-run on core 353acc6320c3:
+
+N = 36, rules 7, core engine 353acc6320c3:
 
 | policy | in time | won | median months | bankrupt |
 |---|---|---|---|---|
 | guideTapper | 92% | 100% | 55 | 0% |
 | blindTapper | 4% | 15% | 104 | 0% |
-| naive | 1% | 2% | 96 | 0% |
+| naive | 0% | 0% | — | 0% |
 | smart | 92% | 100% | 55 | 0% |
 | saver | 1% | 6% | 102 | 0% |
 | founder | 44% | 72% | 75 | 0% |
@@ -138,16 +143,16 @@ N = 36, rules 7, core engine 8dfce34703b1:
 | benchmarkHug | 9% | 29% | 95 | 0% |
 | maxActive | 69% | 91% | 68 | 0% |
 | shortHeavy | 43% | 89% | 85 | 0% |
-| gateEarly | 60% | 90% | 71 | 0% |
+| gateEarly | 24% | 42% | 80 | 0% |
 
 | gate | status | numbers |
 |---|---|---|
 | G-guide guideTapper in time ≥ 60 % pooled, worst character ≥ 50 % | met | 92% · worst 89% · quantAnalyst 92% starPicker 89% endowmentPm 94% |
 | G-blind blindTapper in time ≤ 8 % | met | 4% |
-| G-smart smart ≥ naive + 5 pp and smart median months < naive | met | smart 92% med 55 · naive 1% med 96 |
+| G-smart smart ≥ naive + 5 pp and smart median months < naive | met | smart 92% med 55 · naive 0% med — |
 | G-reach every character: smart in time ≥ 40 % | met | quantAnalyst 92% · starPicker 89% · endowmentPm 94% |
-| G-loss naive or maxDebt bankrupt / out of time ≥ 15 % AND smart loses ≥ 5 % | met | naive 99% (bankrupt 0%) · maxDebt 8% (bankrupt 0%) · smart loses 8% |
-| G-dom no archetype best in > 60 % of cells (A4); every module ablation loses to smart by ≥ 5 pp | NOT met | cells 6: saver 0% founder 17% diversified 83% gambler 0% · ablations: gateEarly 60% (Δ 31 pp) |
+| G-loss naive or maxDebt bankrupt / out of time ≥ 15 % AND smart loses ≥ 5 % | met | naive 100% (bankrupt 0%) · maxDebt 8% (bankrupt 0%) · smart loses 8% |
+| G-dom no archetype best in > 60 % of cells (A4); every module ablation loses to smart by ≥ 5 pp | NOT met | cells 6: saver 0% founder 17% diversified 83% gambler 0% · ablations: gateEarly 24% (Δ 68 pp) |
 | G-frugal f:frugal is not the best (it does not beat smart by > 5 pp) | met | f:frugal 92% vs smart 92% · f:none 92% |
 | G-durable ≥ 85 % of winners (smart, guide) still meet the goal 24 months after the win | met | 216/216 = 100% |
 | G-time median won rolls (smart + guide) 60–100 | met | median 79 rolls (p10 51, p90 117) · median won months smart 55 guide 55 |

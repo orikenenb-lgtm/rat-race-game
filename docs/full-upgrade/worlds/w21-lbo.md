@@ -122,7 +122,11 @@ New games carry `st.world.lbo.bv = 2`; a save from before has no stamp and keeps
   in time vs smart 69 % (Δ 1 → 11 pp); recapAlways 45 → 25 %. A company keeps the premium it was bought with.
 - **W21-curse — tried, not shipped:** a high bid of 1.25 × the market (with the premium) moved bidMaxAlways' DPI < 1.5 only 25 → 33 % and
   cut the guide to 60 % in time (it outbids less often and loses good targets); reverted. Still open.
-N = 36, rules 7, core engine 8dfce34703b1:
+- **Review fixes (same stamp):** the recap label shows the rate after the recap; the leverage buttons name the normal-market rate and the
+  +2 % of a bear market, a crash or a credit freeze. A replay carries the stamp (`cfg.wbv`), so a game made before it replays with stamp 1
+  (live-engine saves in tests/stamp_replay.test.mjs). Re-run on core 353acc6320c3: every number below is unchanged (labels only).
+
+N = 36, rules 7, core engine 353acc6320c3:
 
 | policy | in time | won | median months | bankrupt |
 |---|---|---|---|---|

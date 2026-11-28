@@ -68,3 +68,15 @@ before either). Measured: guide 71 / 61 / 79 / 64 % in time (w1–w4; the 22 Nov
 / 76 %. A10 (impactFor p95 10.8 ms) failed on a box running three other lanes' suites at once (load ≈ 12 on 2 cores) — not an engine reading.
 The world-gate files gates-w5..w24.json were re-run on the same core engine (rules 7, N = 36; w5–w9 were rules 6 / w5 N = 40 before);
 numbers are unchanged except in the worlds this round changed (w20, w21, w24).
+
+Two readings that moved without any change on this branch (core drift between the recorded files and core `8dfce34703b1`):
+* **K-keep, w1:** smart 87 % is no longer ≥ naive 82.8 % + 5 pp (it was in the 22 Nov reading); the w1 matrix moved with the core, not with a
+  balance change here (w1–w4 code is byte-identical: replay corpus 144/144).
+* **w18:** the re-run changed record-level numbers of the recorded file (core `f0f3bace`): net worth at the end differs by ≈ 0.1 % in 748 of
+  1,620 games and 3 games end a month or two apart; every gate status and every in-time share is identical (`js/worlds/mech/insure.js`
+  is unchanged on this branch). w5–w9 (older recorder: the end net worth column) and w13 (the modStat column) differ in those columns only.
+
+After the stamp-replay fix (core `353acc6320c3`, OUTCOME_REV 2) every file above was re-run once more on the new core (gates-w25.json, the
+unregistered draft, keeps its own engine hash). Every record file is identical to the 8dfce34703b1 one apart from engineSha / secs, except
+gates-w20.json: with the W mandate's take / lock shut while a fund is gated, `gateEarly` falls 60 → 24 % in time (Δ 68 pp) and naive 1 → 0 %;
+every w20 gate status is unchanged. perf.json was measured on a quieter box (load ≈ 4): impactFor p95 2.0 ms, 4.0 games/s — A10 is met.
