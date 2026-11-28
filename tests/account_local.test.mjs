@@ -64,5 +64,16 @@ test('deleteSectionHtml escapes the nickname and has labels for the nickname fie
   assert.match(h, /<label for="tNick">/); assert.match(h, /id="tNick"/); assert.match(h, /<input type="checkbox" id="tDev" name="device" checked/);
   assert.ok(h.includes(A.STR.devL) && h.includes(A.STR.h));
 });
+test('T06: the identity backup (other accounts held before a restore) is never removed by clearLocal, box on or off', () => {
+  assert.equal(A.IDENTITY_BAK, 'rr2-id-bak');
+  assert.ok(!A.isServerKey(A.IDENTITY_BAK) && !A.isDeviceKey(A.IDENTITY_BAK) && A.KEPT_KEYS.includes(A.IDENTITY_BAK));
+  for (const device of [false, true]) {
+    const s = FULL(); s.setItem(A.IDENTITY_BAK, '{"v":1,"items":[]}');
+    const out = A.clearLocal({ device, storage: s, session: mem() });
+    assert.ok(!out.includes(A.IDENTITY_BAK) && s.getItem(A.IDENTITY_BAK) != null, 'device=' + device);
+    assert.ok(out.includes('rr-player'));
+  }
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

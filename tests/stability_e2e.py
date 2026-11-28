@@ -619,6 +619,48 @@ async def s10(p):
     await saw_toast(pg, S['S7'], 30); await pg.wait_for_timeout(1000)
     tl = await toasts(pg)
     check(sc, 'A-29 S-S7 exactly once', tl.count(S['S7']) == 1, json.dumps(tl, ensure_ascii=False)[:400])
+    # A1 T03 (R3-P2): "נשמר" only after a successful write — the HUD home button and the save status say so
+    hb = await pg.evaluate("() => { const b = document.getElementById('homeBtn'); return [b.title, b.getAttribute('aria-label'), b.dataset.save]; }")
+    check(sc, 'T03 home button never says "המשחק נשמר" after a failed write', 'המשחק נשמר' not in hb[0] and 'המשחק נשמר' not in (hb[1] or '') and 'לא נשמר' in hb[0] and hb[2] == 'failed', json.dumps(hb, ensure_ascii=False))
+    errors_ok(sc, c)
+    await b.close()
+
+# ------------------------------------------------------------------ S13 (A1 T04): two tabs on one game — never a silent rollback
+CONFLICT = 'המשחק המשיך בלשונית אחרת או במכשיר אחר. שמרנו את המצב האחרון, ואפשר להמשיך ממנו מהלובי.'
+async def s13(p):
+    sc = 'S13'; b = await launch(p, NOGL)
+    ctx, A, c = await open_page(b, sc, init=[NO_GL_INIT])
+    await A.goto(BASE); await picker_start_w1(A)
+    await play_turns(A, 1, sc); await to_roll(A)
+    hb = await A.evaluate("() => [document.getElementById('homeBtn').title, document.getElementById('homeBtn').dataset.save]")
+    check(sc, 'T03 after a good write the home button says "המשחק נשמר"', 'המשחק נשמר' in hb[0] and hb[1] == 'ok', json.dumps(hb, ensure_ascii=False))
+    # tab B: the same browser profile (shared localStorage) continues the same game
+    B = await ctx.new_page(); B.set_default_timeout(90000)
+    for pat, fn in [(re.compile(r'https?://[^/]*\.supabase\.co/.*'), lambda r: r.fulfill(status=503, content_type='application/json', body='{}')),
+                    ('**/fonts.googleapis.com/**', lambda r: r.fulfill(status=200, content_type='text/css', body='')), ('**/fonts.gstatic.com/**', lambda r: r.fulfill(status=404, body='')),
+                    ('**/js/lobby.js', lambda r: r.fulfill(status=404, body=''))]: await B.route(pat, fn)
+    B.on('pageerror', lambda e: (c.pageerrors.append(str(e)), log('PAGEERR', sc, 'B', e)))
+    await B.goto(BASE); await picker_start_w1(B, cont=True); await to_roll(B)
+    nB = (await save(B))['state']['actions'].__len__()
+    # A plays on: B (idle, behind) must notice, stop and never write its older state back
+    await A.bring_to_front(); await play_turns(A, 2, sc); await to_roll(A)
+    nA = len((await save(A))['state']['actions'])
+    check(sc, 'T04 A moved the game on', nA > nB, f'{nB} → {nA}')
+    seen = await saw_toast(B, CONFLICT, 20)
+    check(sc, 'T04 tab B tells the player the game went on elsewhere', seen, json.dumps(await toasts(B), ensure_ascii=False)[:300])
+    await B.bring_to_front(); await B.wait_for_timeout(800)
+    sb = await st(B)
+    check(sc, 'T04 tab B left the game (start screen, no roll)', sb['start'] and not sb['roll'], json.dumps(sb, ensure_ascii=False))
+    await B.evaluate("() => { try { dispatchEvent(new Event('pagehide')); } catch (e) {} }"); await B.wait_for_timeout(500)
+    check(sc, 'T04 the slot still holds A\'s newer game (no rollback)', len((await save(A))['state']['actions']) == nA)
+    # B continues from the newest save; then A is the stale one and is stopped the same way
+    await picker_start_w1(B, cont=True); await to_roll(B)
+    check(sc, 'T04 B continues from the newest state', len((await save(B))['state']['actions']) == nA)
+    await play_turns(B, 1, sc); await to_roll(B)
+    nB2 = len((await save(B))['state']['actions'])
+    check(sc, 'T04 A is told too', await saw_toast(A, CONFLICT, 20))
+    await A.bring_to_front(); await A.wait_for_timeout(500)
+    check(sc, 'T04 A never rolls B back', len((await save(A))['state']['actions']) == nB2, f'{nB2}')
     errors_ok(sc, c)
     await b.close()
 
@@ -673,7 +715,7 @@ async def s12(p):
     await b.close()
 
 SCEN = [('S0', s0, False), ('S1', s1, False), ('S2', s2, False), ('S3', s3, True), ('S4', s4, False), ('S5', s5, False), ('S6', s6, False),
-        ('S7', s7, False), ('S8', s8, False), ('S9', s9, False), ('S10', s10, False), ('S11', s11, False), ('S12', s12, True)]
+        ('S7', s7, False), ('S8', s8, False), ('S9', s9, False), ('S10', s10, False), ('S11', s11, False), ('S12', s12, True), ('S13', s13, False)]
 
 async def main():
     import os; os.makedirs(SHOTS, exist_ok=True)

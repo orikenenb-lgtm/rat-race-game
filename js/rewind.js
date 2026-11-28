@@ -15,6 +15,7 @@ import * as saves from './saves.js';
 import { flagFor, isRankedCfg } from './flags.js';
 import { tlOf, tlUpTo, TL_COLS } from './summary.js';
 import { looksOpen } from './worlds/open-economy.js';
+import { isPacked, unpackCheckpoint } from './ckcodec.js';
 
 export const META_KEY = 'rr2-branches', LAST_KEY = 'rr2-last-game', MAX_BRANCHES = 4;
 export const branchKey = (w) => `rr2-save-branch-${w || 'w1'}`;
@@ -44,10 +45,43 @@ function writeKey(k, v) {
 /* ---------------------------------------------------------------- ranked resume (§8.1 V3) */
 /** a is a prefix of b (element-wise JSON equality) */
 export function isPrefix(a, b) { return Array.isArray(a) && Array.isArray(b) && a.length <= b.length && a.every((x, i) => JSON.stringify(x) === JSON.stringify(b[i])); }
-/** the local save wins only when it is newer (ui.seq) AND its action log extends the server's; otherwise the server state */
+/** the local save wins when it is at least as new (ui.seq) AND its action log extends (or equals) the server's; otherwise the server state.
+ *  T05 (R3-C1): an EQUAL seq used to pick the server copy — an old-form checkpoint whose keys jsonb re-ordered, which can play on differently. */
 export function pickRankedState(local, srv) {
   const seqOf = (x) => (x && x.ui && x.ui.seq) || 0;
-  return local && srv && local.seed === srv.seed && seqOf(local) > seqOf(srv) && isPrefix(srv.actions || [], local.actions || []) ? local : srv;
+  return local && srv && local.seed === srv.seed && seqOf(local) >= seqOf(srv) && isPrefix(srv.actions || [], local.actions || []) ? local : srv;
+}
+/** T05: the form of a ranked checkpoint as rr_begin returned it: 'v2' (ckcodec wrapper, byte-exact) | 'old' (a bare state, keys possibly
+ *  re-ordered by jsonb) | null (missing / unreadable). */
+export function checkpointForm(x) {
+  try { if (typeof x === 'string') x = JSON.parse(x); } catch (e) { return null; }
+  if (!x || typeof x !== 'object' || Array.isArray(x)) return null;
+  return isPacked(x) ? 'v2' : 'old';
+}
+/** T05: the server checkpoint as a live state. state = the unpacked state object, form = checkpointForm(raw). An old-form state is rebuilt
+ *  by replaying its own action log (arrays keep their order through jsonb, objects do not) — the same replay the verifier runs — and kept
+ *  only when it lands on the same point (seed, turn, month, log length); otherwise (or when the replay throws) the deserialized copy is used,
+ *  as before. Throws like E.deserialize when the state does not load. */
+export function serverState(state, form) {
+  const srv = E.deserialize(state);
+  if (form !== 'old' || !Array.isArray(srv.actions) || !srv.actions.length) return srv;
+  try {
+    const re = E.replay(E.replayConfig(srv), srv.actions);
+    if ((re.seed >>> 0) !== (srv.seed >>> 0) || re.turn !== srv.turn || re.month !== srv.month || (re.actions || []).length !== srv.actions.length || !!re.over !== !!srv.over) return srv;
+    if (srv.ui !== undefined) re.ui = srv.ui;
+    else if (state && state.ui !== undefined) re.ui = state.ui;
+    return re;
+  } catch (e) { return srv; }
+}
+/** T05: the state a ranked game resumes from: the local save (lr.state, or null) or the server checkpoint (raw = what rr_begin returned).
+ *  → {state, from: 'local'|'server', replayed} — game.js startInner and tests/ckpt_roundtrip.test.mjs (the real resume path). */
+export function resumeRanked(local, raw) {
+  const form = checkpointForm(raw);
+  const obj = unpackCheckpoint(raw);
+  if (!obj) return { state: null, from: 'server', replayed: false };
+  const srv = serverState(obj, form);
+  const st = pickRankedState(local, srv);
+  return { state: st, from: st === local ? 'local' : 'server', replayed: st !== local && form === 'old' && Array.isArray(srv.actions) && srv.actions.length > 0 };
 }
 
 /* ---------------------------------------------------------------- who may rewind (§7.1) */
@@ -178,6 +212,7 @@ export async function createBranch({ origin = 'live', w, k0, originKey = null, c
 /** delete only the branch slot + its meta entry (the caller confirms) */
 export function deleteBranch(w) {
   try { store().removeItem(branchKey(w)); } catch (e) { /* ignore */ }
+  if (typeof saves.forget === 'function') saves.forget(branchKey(w));   // T04: removed on purpose — not "another tab's newer save"
   const list = branches().filter((b) => b.w !== w);
   try { writeKey(META_KEY, JSON.stringify(list)); } catch (e) { /* ignore */ }
   return true;

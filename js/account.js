@@ -11,7 +11,10 @@ export const SERVER_KEYS = ['rr-player', 'rr2-pending-finish', 'rr2-seen-chal', 
 export const DEVICE_KEYS = ['rr2-progress', 'rr2-energy', 'rr2-library', 'rr2-quiz-credit', 'rr2-coach', 'rr2-onboarded', 'rr2-reveal',
   'rr2-ghosts', 'rr2-branches', 'rr2-last-game', 'rr2-sum-offered', 'rr2-ref'];
 /** Never removed: device preferences that are not progress and not personal (sound / motion / theme, feature flags, renderer fallback). */
-export const KEPT_KEYS = ['rr2-settings', 'rr2-flags', 'rr2-fallback', 'rr2-chat-mute'];
+export const KEPT_KEYS = ['rr2-settings', 'rr2-flags', 'rr2-fallback', 'rr2-chat-mute', 'rr2-id-bak'];
+/** T06: rr2-id-bak (in KEPT_KEYS) = the identities this device held BEFORE a restore (js/net.js) — other accounts, still alive, maybe with
+ *  no other copy. Never removed here: net.deleteAccount drops the deleted account's own entries from it before the identity is forgotten. */
+export const IDENTITY_BAK = 'rr2-id-bak';
 /** sessionStorage (this tab only): the one-shot resume config may hold a ranked game → removed; the tab's connection id and the
  *  lobby's "account deleted" notice flag (js/lobby.js DEL_FLAG) are not personal → kept. */
 export const SESSION_REMOVED = ['rr2-resume-once'], SESSION_KEPT = ['rr2-conn', 'rr2-acct-deleted'];
