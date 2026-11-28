@@ -142,14 +142,61 @@ export function saveKeyFor(cfg) {
 }
 const keyOf = (k) => (typeof k === 'string' ? k : saveKeyFor(k));
 let quotaWarned = false;
+/** T03 (R3-P2): did the last local write of this game succeed? "נשמר" is said only then. null = nothing written yet. */
+let savedOk = null;
+/** T04: this page's game lost the slot to another tab / device (the newer save is kept) — nothing more is written from here */
+let conflicted = false;
 function persist() {
-  if (!S || !CFG || D) return;
-  const r = saves.write(saveKeyFor(CFG), CFG, S);
+  if (!S || !CFG || D || conflicted) return;
+  const key = saveKeyFor(CFG);
+  const r = saves.write(key, CFG, S);
+  if (r.conflict) { onSlotConflict(); return; }
+  savedOk = !!r.ok || !!r.future;   // a refused future-save overwrite keeps that save on purpose: not a storage failure
   // full (quota) or blocked storage (SecurityError, review m-2): tell the player once per game; a refused future-save
   // overwrite is not a storage failure (the future save is kept on purpose)
   if (!r.ok && !r.future && !quotaWarned) { quotaWarned = true; toastWhenIdle(r.quota ? SS.S7 : SS.S7b, { kind: 'bad', ms: 8000 }); }
+  saveState();
   branchNotice();
 }
+/** T03: the HUD home button says "נשמר" only after a successful write; a ranked game also shows whether the server has the latest
+ *  checkpoint. → {local: true|false|null, server: 'ok'|'pending'|'offline'|null} (also on bus 'save:state' and #homeBtn[data-save|data-sync]). */
+let syncSt = null;
+export function saveStatus() { return { local: savedOk, server: syncSt }; }
+function saveState() {
+  const b = typeof document !== 'undefined' ? document.getElementById('homeBtn') : null;
+  if (b) {
+    const loc = savedOk === false ? 'המשחק לא נשמר במכשיר' : savedOk ? 'המשחק נשמר' : '';
+    const srv = syncSt === 'ok' ? 'נשמר גם בשרת' : syncSt === 'pending' ? 'שולחים לשרת…' : syncSt === 'offline' ? 'השרת עוד לא קיבל את המהלך האחרון' : '';
+    const say = [loc, srv].filter(Boolean).join(' · ');
+    b.setAttribute('aria-label', say ? `לובי (${say})` : 'לובי'); b.title = say ? `חזרה ללובי — ${say}` : 'חזרה ללובי';
+    b.dataset.save = savedOk === false ? 'failed' : savedOk ? 'ok' : 'none';
+    if (syncSt) b.dataset.sync = syncSt; else delete b.dataset.sync;
+  }
+  try { bus.emit('save:state', saveStatus()); } catch (e) { /* ignore */ }
+}
+function setSync(s) { if (syncSt !== s) { syncSt = s; saveState(); } }
+/** T04: another tab (or device) moved this game's slot on — stop here, keep the newer save, never roll it back. */
+function onSlotConflict() {
+  if (conflicted) return;
+  conflicted = true; gen++; busy = false;
+  try { closeCard(); } catch (e) { /* no card */ }
+  try { ui.setRollEnabled(false); } catch (e) { /* no HUD */ }
+  toastWhenIdle(saves.STR_CONFLICT, { kind: 'bad', ms: 8000 });
+  bus.emit('lobby:open', {});
+}
+// T04: the slot of the running game written by another tab → stop at once (the write guard would refuse our next write anyway)
+if (typeof addEventListener === 'function') addEventListener('storage', (ev) => {
+  try { if (!S || S.over || D || conflicted || !CFG || !ev || ev.key !== saveKeyFor(CFG)) return; if (saves.stale(ev.key, S)) onSlotConflict(); } catch (e) { /* ignore */ }
+});
+// T03: a progress / pending-result write that failed even after making room is never silent (once per kind per page)
+const saveFailWarned = new Set();
+if (typeof addEventListener === 'function') addEventListener('rr:save-failed', (ev) => {
+  // only while a game is on screen (the lobby has its own toast: wiring lane A4 listens too and skips an event with detail.shown)
+  const d = (ev && ev.detail) || {}; if (d.what === 'game' || !S || S.over || summarized) return;   // game slots: persist() above
+  if (saveFailWarned.has(d.what)) { d.shown = true; return; }
+  saveFailWarned.add(d.what); d.shown = true;
+  try { toastWhenIdle(d.text || saves.STR_SAVE_FAILED.progress, { kind: 'bad', ms: 9000 }); } catch (e) { /* no UI yet */ }
+});
 /** T6 verify D4: a practice branch that saves.js removed to make room (this write, a backup, a new branch) is never silent */
 function branchNotice() {
   const gone = typeof saves.takeRemovedBranches === 'function' ? saves.takeRemovedBranches() : [];
@@ -166,26 +213,27 @@ function toastWhenIdle(text, opts) { ui.toast(text, { ...opts, urgent: true }); 
 let ckBusy = false, ckNext = null, ckTimer = 0;
 const ranked = () => !!(CFG && CFG.resultId && CFG.mode && CFG.mode !== 'free' && (!net.hasMe || net.hasMe()));
 function checkpoint() {
-  if (!S || D || !ranked()) return;
+  if (!S || D || !ranked() || conflicted) return;   // T04: a tab that lost its game to another one sends nothing more
   S.ui.seq = (S.ui.seq || 0) + 1;
   persist();
   ckNext = { rid: CFG.resultId, seq: S.ui.seq, state: packCheckpoint(S) };   // wave 3a (ONLINE §13): key-order safe (js/ckcodec.js)
+  if (syncSt !== 'offline') setSync('pending');
   pumpCheckpoint();
 }
 async function pumpCheckpoint() {
   if (ckBusy || !ckNext) return;
   const job = ckNext; ckNext = null; ckBusy = true;
   let retry = false;
-  try { await net.checkpoint(job.rid, job.seq, job.state); }
+  try { await net.checkpoint(job.rid, job.seq, job.state); if (CFG && CFG.resultId === job.rid && !ckNext) setSync('ok'); }
   catch (e) {
     const code = e && e.code;
-    if (code === 'stale_checkpoint') { /* a newer state is already on the server */ }
+    if (code === 'stale_checkpoint') { if (CFG && CFG.resultId === job.rid && !ckNext) setSync('ok'); /* a newer state is already on the server */ }
     else if (code === 'diverged_checkpoint') { ckNext = null; ckBusy = false; divergedFromServer(e); return; } // T6 §8.1 (server trigger awaiting the owner)
     else if (!code) retry = true; // network / no answer
-    else console.warn('checkpoint rejected', code);
+    else { console.warn('checkpoint rejected', code); if (CFG && CFG.resultId === job.rid) setSync('offline'); }
   }
   ckBusy = false;
-  if (retry && !ckNext) { ckNext = job; clearTimeout(ckTimer); ckTimer = setTimeout(pumpCheckpoint, 8000); return; }
+  if (retry && !ckNext) { ckNext = job; if (CFG && CFG.resultId === job.rid) setSync('offline'); clearTimeout(ckTimer); ckTimer = setTimeout(pumpCheckpoint, 8000); return; }
   if (ckNext) pumpCheckpoint();
 }
 addEventListener('online', () => pumpCheckpoint());
@@ -206,7 +254,7 @@ export function savedGame(k) {
   return out;
 }
 export function clearSave(k) { saves.clear(keyOf(k)); }
-export function hasActiveGame() { return !!(S && !S.over && !summarized); }   // wave 3a: a summarised run has ended (E.endNow)
+export function hasActiveGame() { return !!(S && !S.over && !summarized && !conflicted); }   // wave 3a: a summarised run has ended (E.endNow); T04: nor a game another tab took over
 export function activeConfig() { return CFG ? { ...CFG } : null; }
 
 /* ============================================================ init */
@@ -665,7 +713,7 @@ async function startInner(cfg, my) {
   initShell();
   if (endObs) { endObs.disconnect(); endObs = null; }
   prevLevels.clear();
-  busy = true; quotaWarned = false;
+  busy = true; quotaWarned = false; savedOk = null; syncSt = null; conflicted = false; saveState();
   closeCard(); ui.hideCoach(); ui.toggleSheet(false); ui.setRollEnabled(false);
   // WebGL died while the lobby was up: this start uses the 2D board
   if (ctxDead && scene.kind === '3d') { ctxDead = false; try { scene.dispose(); } catch (e) { /* ignore */ } scene = nullScene; initDone = false; initP = null; forced2d = 'context-lost'; noticeDone = false; }
@@ -731,6 +779,7 @@ async function startInner(cfg, my) {
   const key = saveKeyFor(cfg);
   const isRanked = !!cfg.resultId;
   let st = null, srcCfg = null, srcUi = null, note = null;
+  const ckForm = cfg.state != null ? rewind.checkpointForm(cfg.state) : null;   // T05: an old-form checkpoint is rebuilt from its log
   if (cfg.state != null) { cfg.state = unpackCheckpoint(cfg.state); if (!cfg.state) return rankedFail(); }   // wave 3a: v2 wrapper or the old bare state
   if (D && cfg.room) st = D.adopt({ ui: {} });   // wave 3b: the server's view is the state (no local save)
   else if (cfg.state || cfg.resume) {
@@ -746,10 +795,11 @@ async function startInner(cfg, my) {
     if (local) { srcCfg = lr.cfg; srcUi = lr.ui; }
     if (cfg.state) {
       // server checkpoint: the source of truth for ranked games — unless this device already got further
+      // T05 (R3-C1): an equal local save is preferred; an old-form (jsonb re-ordered) server state is replayed from its action log
       let srv = null;
-      try { srv = E.deserialize(cfg.state); } catch (e) { console.warn('bad server checkpoint', e); }
+      try { srv = rewind.serverState(cfg.state, ckForm); } catch (e) { console.warn('bad server checkpoint', e); }
       if (!srv || !srv.worldId) return rankedFail();
-      st = rewind.pickRankedState(local, srv);
+      st = rewind.pickRankedState(local, srv, { strict: lr.status === 'migrated' });   // review: a migrated local copy yields to the server on a tie
       if (st === local && lr.status === 'migrated') note = 'migrated';
     } else {
       st = local;
@@ -1009,14 +1059,14 @@ function showNoEnergy(en, info = false) {
   // (its own slot rr2-save-learn-<w>; this game's slot is not touched).
   persist();
   const sv = safe0(() => saves.peek(saveKeyFor(CFG)));
-  const saved = !!(sv && (sv.status === 'current' || sv.status === 'old'));
+  const saved = savedOk !== false && !!(sv && (sv.status === 'current' || sv.status === 'old'));   // T03: an older copy in the slot is not "saved"
   const who = S ? `${ui.esc(S.charName || '')} · חודש ${S.month}` : '';
   const p = ui.modal({
     tag: '⚡ זריקות', color: '#f2b632', title: 'נגמרו הזריקות ⚡',
     html: `<div class="noen"><div class="noen-ring"><b id="noenT" class="num">${fmtMs(left())}</b><small>עד הזריקה הבאה</small></div>
       <p class="d noen-saved">${saved ? `💾 <b>המשחק שלך שמור</b>${who ? ` (${who})` : ''}. כשתחזור זריקה ממשיכים בדיוק מכאן — שום דבר לא הולך לאיבוד.` : ui.esc(SS.S7)}</p>
       <p class="note">כל הטלה במשחק רגיל עולה זריקה אחת ⚡. הן מתמלאות לבד${g.max ? ` עד ${g.max}` : ''}, אחת כל כמה דקות.</p>
-      <div class="noen-acts main"><button class="primary" data-go="later">⏸️ להמשיך אחר כך — המשחק נשמר</button><button data-go="learn">🎓 לתרגל בינתיים בחינם (מצב תרגול, בלי ⚡) — המשחק הזה נשאר שמור</button></div>
+      <div class="noen-acts main"><button class="primary" data-go="later">${saved ? '⏸️ להמשיך אחר כך — המשחק נשמר' : '⏸️ חזרה ללובי'}</button><button data-go="learn">${saved ? '🎓 לתרגל בינתיים בחינם (מצב תרגול, בלי ⚡) — המשחק הזה נשאר שמור' : '🎓 לתרגל בינתיים בחינם (מצב תרגול, בלי ⚡)'}</button></div>
       <p class="note">ועוד:</p>
       <div class="noen-acts"><button data-go="library">📚 ספריית השיעורים</button><button data-go="daily">📅 האתגר היומי (בלי ⚡)</button><button data-go="groups">🎁 לשלוח זריקות לחברים</button><button data-go="sheet">📊 להציץ בדוח</button></div></div>`,
     actions: [{ label: 'סגירה', cls: '', v: 'close' }],

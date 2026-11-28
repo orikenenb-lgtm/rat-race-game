@@ -33,6 +33,7 @@
 //       map in ORDER finished, or admin / unlockAll) · openState() · startOpenRun(seed, pool) · openSeasonId(idOf) · recordOpenSeason(e, {idOf, limit, points, max}) ·
 //       endOpenRun()
 import { net } from './net.js';
+import * as saves from './saves.js';
 import { WORLDS, getWorld, ensureWorld, isLoaded } from './worlds/index.js';
 import { starThresholds } from './engine.js';
 import { ACHIEVEMENTS, achievementById, checkMetaAchievements, titleFor, TITLES } from './achievements.js';
@@ -91,6 +92,10 @@ let P = load();
 function load() {
   let raw = null;
   try { raw = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { raw = null; }
+  return cleanRaw(raw);
+}
+/** a stored progress object (or null) → the cleaned shape (load(), adoptRestore of a backed-up copy) */
+function cleanRaw(raw) {
   const p = { ...fresh(), ...(raw && typeof raw === 'object' ? raw : {}) };
   delete p.unlockAll;                 // never from storage (see save())
   p.stars = { ...fresh().stars, ...(p.stars || {}) };
@@ -154,7 +159,18 @@ function finishedStars() { const o = {}; for (const w of WIDS) o[w] = Math.max(P
 export function worldFinished(worldId, p = P) { return (p.stars[worldId] || 0) >= 1 || (p.best || {})[worldId] != null || !!(p.cleared && p.cleared[worldId]); }
 // unlockAll (the owner / test override) lives in memory only: never written, and a stored value is dropped on load (load() below) —
 // so no saved, imported or hand-edited progress can open every map; the owner's own "everything open" comes from ADMIN (server-confirmed).
-function save() { try { localStorage.setItem(KEY, JSON.stringify({ ...P, unlockAll: undefined })); } catch (e) { /* storage full / private mode */ } }
+// T03 (R1-11): a failed write is never silent — saves.writeKey makes room first (ghost cache, practice branches, old backups; never a game,
+// the identity or the pending results), then reports 'rr:save-failed' {what:'progress'} once per failure streak. The next change retries.
+let saveOk = true;
+function save() {
+  const raw = JSON.stringify({ ...P, unlockAll: undefined });
+  let r;
+  try { r = saves.writeKey(KEY, raw, { report: false }); } catch (e) { r = { ok: false, quota: false }; }
+  if (!r || !r.ok) { if (saveOk) saves.failed(KEY, r || {}); saveOk = false; return false; }
+  saveOk = true; return true;
+}
+/** T03: did the last progress write reach storage? (false = what the player sees now may be gone after a reload) */
+export const progressSaved = () => saveOk;
 
 const listeners = new Set();
 /** Subscribe to progress changes (returns unsubscribe). */
@@ -578,6 +594,8 @@ export function mergeProfile(prof) {
     // T4 §4.6 (review M-3): a player the server knows has finished games is never onboarded again on a new device
     if (+m.games > 0 && !P.tutorialDone) { P.tutorialDone = true; ch = true; }
   }
+  // T01: the progress of every map — from a recovery code v2 (prof.transfer, net.restore) or, once the server stores it (T02), prof.progress
+  for (const pz of [prof.transfer, prof.progress]) if (mergeTransfer(pz)) ch = true;
   if (prof.pawn && !P.pawnChosenAt && prof.pawn !== P.pawn && PAWNS.some((x) => x.id === prof.pawn)) { P.pawn = prof.pawn; ch = true; }
   if (prof.daily_streak != null || prof.best_streak != null || prof.last_daily !== undefined) {
     const before = JSON.stringify([P.streak, P.bestStreak, P.lastDaily]);
@@ -590,6 +608,71 @@ export function mergeProfile(prof) {
   if (ch) changed();
   return ch;
 }
+/* ---------------- T01: device transfer of every map (recovery code v2 — js/net.js; the same shape the server will keep, T02)
+   pz = { v: 1, <map id>: { s: ★ 1–3, b: best months, c: 1 (cleared in practice), k: 1 (kept open) }, open: 1 (∞ open) } — only maps with
+   something to carry; ids outside this client's playable maps are ignored on merge. Merging only ever RAISES: max ★, min best, union of
+   cleared / kept, ∞ stays open. Nothing in it can lower or lock anything, and unlockAll / admin never travel. */
+const PZ_V = 1;
+export function transferBlob(p = P) {
+  const o = { v: PZ_V };
+  for (const w of WIDS) {
+    const e = {}; const s0 = Math.max(0, Math.min(3, +p.stars[w] || 0)); const b = p.best ? p.best[w] : null;
+    if (s0 > 0) e.s = s0;
+    if (b != null && +b > 0) e.b = Math.round(+b);
+    if (p.cleared && p.cleared[w] === true) e.c = 1;
+    if (Array.isArray(p.kept) && p.kept.includes(w)) e.k = 1;
+    if (Object.keys(e).length) o[w] = e;
+  }
+  if (p.open && p.open.unlocked === true) o.open = 1;
+  return o;
+}
+/** Max-merge a transfer blob into local progress. → true when something was raised. Bad / foreign input is ignored, never thrown. */
+export function mergeTransfer(pz) {
+  if (!pz || typeof pz !== 'object' || Array.isArray(pz)) return false;
+  let ch = false; const kept = new Set(P.kept);
+  for (const w of WIDS) {
+    const e = pz[w]; if (!e || typeof e !== 'object' || Array.isArray(e)) continue;
+    const s0 = Math.max(0, Math.min(3, Math.floor(+e.s) || 0));
+    if (s0 > (P.stars[w] || 0)) { P.stars[w] = s0; ch = true; }
+    const b = Math.floor(+e.b);
+    if (b > 0 && b < 10000 && (P.best[w] == null || b < P.best[w])) { P.best[w] = b; ch = true; }
+    if (e.c === 1 || e.c === true) { if (!P.cleared[w]) { P.cleared = { ...P.cleared, [w]: true }; ch = true; } }
+    if ((e.k === 1 || e.k === true) && w !== 'w1' && !kept.has(w)) { kept.add(w); ch = true; }
+  }
+  P.kept = WIDS.filter((w) => kept.has(w));
+  if ((pz.open === 1 || pz.open === true) && !P.open.unlocked) { P.open = { ...P.open, unlocked: true }; ch = true; }
+  return ch;
+}
+/** T06: after net.restore of ANOTHER account (prof.differentId): keepLocal = true merges this device's progress into it (the old behaviour;
+ *  the caller may then pushNow); false (default) starts this device over from the restored account — the previous progress was copied into
+ *  the identity backup by net.restore (rr2-id-bak), so it stays recoverable (net.identityBackups / restoreBackup). Device-only
+ *  settings (onboarding, tutorial, mentor, pawn colour) are kept. Same account (or no differentId): a plain merge. → mergeProfile's answer */
+export function adoptRestore(prof, { keepLocal = false } = {}) {
+  if (!prof || typeof prof !== 'object') return false;
+  if (prof.differentId && !keepLocal) {
+    const keep = { onboarded: P.onboarded, tutorialDone: P.tutorialDone, mentorPref: P.mentorPref, pawnColor: P.pawnColor, seenWorlds: P.seenWorlds, lastMode: P.lastMode };
+    P = { ...fresh(), ...keep, groupsV: GROUPS_V };
+    P.cleared = {}; P.kept = [];
+    session = new Set(); lastSig = null; lastResult = null; lastLearn = null; lastLearnSig = null; lastLearnRes = null; lastDreamSig = null;
+  }
+  // a restored local copy (net.restoreBackup → prof.localProgress) comes back whole first, then the server's / code's progress is merged in
+  if (typeof prof.localProgress === 'string') {
+    // another account and no merge wanted: the device becomes that copy; otherwise (same account, a guest, or keepLocal) it is merged in
+    try { const raw = JSON.parse(prof.localProgress); if (raw && typeof raw === 'object' && !Array.isArray(raw)) { if (prof.differentId && !keepLocal) P = cleanRaw(raw); else mergeFrom(cleanRaw(raw)); } } catch (e) { /* unreadable copy: the server's progress below */ }
+  }
+  const ch = mergeProfile(prof);
+  changed();
+  // the copy is in local progress now (and stored, if the write worked): only then does its backup entry go (review 2)
+  if (typeof prof.localProgress === 'string' && prof.id && saveOk && net && typeof net.dropIdentityBackup === 'function') net.dropIdentityBackup(prof.id);
+  return ch;
+}
+/** (adoptRestore) raise P with another progress object (max ★ / min best / union of cleared, kept, achievements; max games) */
+function mergeFrom(o) { mergeTransfer(transferBlob(o)); for (const id of o.achievements || []) if (!P.achievements.includes(id)) P.achievements.push(id); P.gamesPlayed = Math.max(P.gamesPlayed, o.gamesPlayed || 0); P.wins = Math.max(P.wins, o.wins || 0); }
+/** T08 helper: the most stars there are (3 per playable map) and how many playable maps are finished (an escape at any speed, a ★, or a
+ *  practice escape) — {done, total}. P.stars is not changed. */
+export function starsMax() { return WIDS.length * 3; }
+export function mapsDone(p = P) { return { done: WIDS.filter((w) => worldFinished(w, p)).length, total: WIDS.length }; }
+
 function serverBehind(prof) {
   if (!prof) return true;
   for (const w of SYNC_IDS) if ((P.stars[w] || 0) > (+((prof.stars || {})[w]) || 0)) return true;
@@ -683,3 +766,6 @@ export function recordOpenSeason(e = {}, { idOf, limit, points, max = 999 }) {
   else { closeRun(); out.ended = true; out.newBest = P.open.bestSeasons > b0[0] || P.open.bestScore > b0[1]; }
   changed(); return { ...out, ...openState() };
 }
+
+// T01 / T06: js/net.js puts this device's progress into a recovery code (v2) and into the identity backup made before a restore
+if (net && typeof net.setProgressSource === 'function') net.setProgressSource({ blob: () => transferBlob(), raw: () => JSON.stringify({ ...P, unlockAll: undefined }), write: (k, v) => saves.writeKey(k, v, { report: false }) });

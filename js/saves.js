@@ -13,7 +13,8 @@ const SWEEP_KEYS = [['rr2-progress', 'obj'], ['rr-player', 'obj'], [PENDING, 'ar
   ['rr2-coach', 'any'], ['rr2-fallback', 'any'], ['rr2-flags', 'any'], ['rr2-seen-chal', 'any'], ['rr2-quiz-credit', 'any'],
   ['rr2-ghosts', 'arr'], ['rr2-branches', 'arr'], ['rr2-last-game', 'obj']];   // T6 §11.2 note 8 (rr2-ghosts is evictable; branch saves are rr2-save-branch-<w>)
 /** never evicted to make room */
-const NEVER_EVICT = /^(rr2-save-|rr2-progress$|rr-player$|rr2-pending-finish$|rr2-energy$)/;
+// (T06: the identity backup rr2-id-bak — js/net.js — is outside every eviction list too: not a rr2-bak: / rr2-quarantine: / soft key)
+const NEVER_EVICT = /^(rr2-save-|rr2-progress$|rr-player$|rr2-pending-finish$|rr2-energy$|rr2-id-bak$)/;
 
 /** Save messages (UI strings, Hebrew). */
 export const STR = {
@@ -42,7 +43,7 @@ export const STR = {
 /* ------------------------------------------------------------ storage access (injectable) */
 let ST = null;
 /** Node tests: use this storage ({getItem, setItem, removeItem, key(i), length}). null = globalThis.localStorage. */
-export function _setStorage(s) { ST = s; checked.clear(); }
+export function _setStorage(s) { ST = s; checked.clear(); seen.clear(); evictedHere.clear(); }
 const store = () => ST || globalThis.localStorage;
 function get(k) { try { return store().getItem(k); } catch (e) { return null; } }
 function del(k) { try { store().removeItem(k); return true; } catch (e) { return false; } }
@@ -66,6 +67,22 @@ export function isQuotaError(e) {
 }
 
 /* ------------------------------------------------------------ classification */
+/** T05 (rollback guard for a rules / balance-stamp release): a state played under a rule set this client does not know — st.rules above
+ *  E.RULES_CURRENT, or a module balance stamp (st.world[M.bvState || M.id].bv) above the module's own `bv` — would replay differently here.
+ *  Such a save is 'future': opened read-only ("נשמר בגרסה חדשה יותר"), backed up before any overwrite, never deleted. Stamps are checked only
+ *  when the world's rules are loaded (game.js loads them before saves.load); w1–w4 have no modules. Pure, no writes. */
+function newerRules(st) {
+  const cur = Number(E.RULES_CURRENT);
+  if (typeof st.rules === 'number' && Number.isFinite(cur) && st.rules > cur) return true;
+  if (!isObj(st.world) || typeof E.getWorld !== 'function' || typeof st.worldId !== 'string') return false;
+  let w = null; try { w = E.getWorld(st.worldId); } catch (e) { w = null; }   // a lazy world that is not loaded yet: checked at load time
+  for (const M of (w && Array.isArray(w.mech) ? w.mech : [])) {
+    if (!M || !M.bv) continue;   // a module without stamps ignores st.world[…].bv
+    const S = st.world[M.bvState || M.id];
+    if (isObj(S) && Number.isInteger(S.bv) && S.bv > M.bv) return true;
+  }
+  return false;
+}
 /** Classify an engine state object (or JSON string) on its own (e.g. a ranked server checkpoint). */
 export function classifyState(st, wrapperV = WRAP_V) {
   if (typeof st === 'string') { try { st = JSON.parse(st); } catch (e) { return { status: 'corrupt' }; } }
@@ -73,6 +90,7 @@ export function classifyState(st, wrapperV = WRAP_V) {
   const stateV = st.v;
   if (typeof stateV !== 'number') return { status: 'old', state: st, stateV };
   if (stateV > engV() || wrapperV > WRAP_V) return { status: 'future', state: st, stateV };
+  if (newerRules(st)) return { status: 'future', state: st, stateV, rules: true };   // T05 rollback guard: same save version, newer rule set
   if (st.over) return { status: 'over', state: st, stateV };
   if (stateV < engV()) return { status: 'old', state: st, stateV };
   return { status: 'current', state: st, stateV };
@@ -139,7 +157,8 @@ function softList(except) {
   const out = [];
   if (get('rr2-ghosts') != null) out.push({ kind: 'key', key: 'rr2-ghosts' });
   const savedAt = (k) => { try { return +JSON.parse(get(k)).savedAt || 0; } catch (e) { return 0; } };
-  out.push(...keys().filter((k) => k.startsWith(BRANCH) && k !== except).map((k) => ({ kind: 'key', key: k, at: savedAt(k) })).sort((a, b) => a.at - b.at));
+  // review 1: never the branch this page is playing (it holds it in `seen`) — that would look like "removed in another tab" next persist
+  out.push(...keys().filter((k) => k.startsWith(BRANCH) && k !== except && !(seen.has(k) && seen.get(k) != null)).map((k) => ({ kind: 'key', key: k, at: savedAt(k) })).sort((a, b) => a.at - b.at));
   return out;
 }
 /** T6 verify D4 (spec §7.2): soft data is removed only when that makes the write succeed. tryPut() takes soft items one by one
@@ -151,10 +170,12 @@ function softTake(except) {
     taken,
     *steps() { for (const c of softList(except)) { const raw = get(c.key); if (raw == null || !del(c.key)) continue; taken.push([c.key, raw]); yield c; } },
     rollback() { for (let i = taken.length - 1; i >= 0; i--) { try { put(taken[i][0], taken[i][1]); } catch (e) { /* cannot happen: its own space is free */ } } taken.length = 0; },
-    commit() { const gone = taken.map(([k]) => k).filter((k) => k.startsWith(BRANCH)); if (gone.length) branchesGone(gone); taken.length = 0; return gone; },
+    commit() { const gone = taken.map(([k]) => k).filter((k) => k.startsWith(BRANCH)); for (const k of gone) evictedHere.add(k); if (gone.length) branchesGone(gone); taken.length = 0; return gone; },
   };
 }
 const removedLog = [];
+/** slots this page itself removed to make room (conflictOf: an empty slot is then not "removed in another tab") */
+const evictedHere = new Set();
 function branchesGone(keys0) {
   const ws = keys0.map((k) => k.slice(BRANCH.length));
   for (const w of ws) if (!removedLog.includes(w)) removedLog.push(w);
@@ -217,6 +238,7 @@ export function restoreBackup(key, index = 0) {
   if (c.status !== 'empty' && c.status !== 'over') return false;
   const rec = readBak(BAK + key); const it = rec.items[index]; if (!it) return false;
   try { put(key, it.raw); } catch (e) { return false; }
+  remember(key, it.raw);
   dropItem(BAK + key, it);
   return true;
 }
@@ -246,8 +268,9 @@ function quarantine(key, raw, extraItems = null) {
 export function load(key, { allowNoBackup = false } = {}) {
   const raw = get(key);
   const c = classify(raw);
+  remember(key, raw);   // T04: this page now knows this content
   if (c.status === 'empty') return { status: 'empty' };
-  if (c.status === 'corrupt') { if (backup(key, raw, 'corrupt')) del(key); return { status: 'corrupt' }; }
+  if (c.status === 'corrupt') { if (backup(key, raw, 'corrupt') && del(key)) remember(key, null); return { status: 'corrupt' }; }
   if (c.status === 'future') return { status: 'future', wrapper: c.wrapper, cfg: c.wrapper.cfg };
   if (c.status === 'over') return { status: 'over', wrapper: c.wrapper, state: c.state, cfg: c.wrapper.cfg };
   if (c.status === 'old' && !backup(key, raw, 'migrate') && !allowNoBackup) return { status: 'backup_failed', wrapper: c.wrapper };
@@ -255,21 +278,41 @@ export function load(key, { allowNoBackup = false } = {}) {
   try { st = E.deserialize(c.state); } catch (e) {
     const msg = String(e && e.message);
     const status = /save_incompatible|save_future/.test(msg) ? 'incompatible' : 'corrupt';
-    if (backup(key, raw, status)) del(key);
+    if (backup(key, raw, status) && del(key)) remember(key, null);
     return { status, error: msg };
   }
   return { status: c.status === 'old' ? 'migrated' : 'ok', state: st, cfg: c.wrapper.cfg, ui: c.wrapper.ui, wrapper: c.wrapper };
 }
 
 const checked = new Set(); // slots whose current content was checked once this page (future-save guard)
-/** Write a game. Quota → evict backups, then quarantine, retry. Never overwrites a future save without a backup. */
-export function write(key, cfg, state) {
-  if (!checked.has(key)) {
-    const raw = get(key); const c = classify(raw);
-    if (c.status === 'future' && !backup(key, raw, 'future')) return { ok: false, quota: false, future: true };
-    checked.add(key);
-  }
-  const val = JSON.stringify({ v: WRAP_V, app: APP_VERSION, sv: engV(), cfg, state, savedAt: Date.now() });
+/** T04: what THIS page last read from / wrote to each slot (raw string, null = empty). A slot whose content differs from it was written by
+ *  another tab (or device sync); write() then refuses to roll it back. Slots this page never read or wrote are not guarded. */
+const seen = new Map();
+const remember = (key, raw) => { seen.set(key, raw == null ? null : raw); };
+/** Forget the guard of a slot (its owner removed it on purpose, e.g. rewind.deleteBranch). */
+export function forget(key) { seen.delete(key); }
+const actionsOf = (st) => (st && Array.isArray(st.actions) ? st.actions : []);
+const sameGame = (a, b) => isObj(a) && isObj(b) && (a.seed >>> 0) === (b.seed >>> 0) && a.worldId === b.worldId && (a.charId ?? null) === (b.charId ?? null) && (a.mode || 'free') === (b.mode || 'free');
+const prefixOf = (a, b) => a.length <= b.length && a.every((x, i) => JSON.stringify(x) === JSON.stringify(b[i]));
+/** T04: has another tab moved this slot past what `state` knows? → null (safe to write) | {stored, behind} where behind = our state is a
+ *  plain earlier point of the stored game (nothing of ours is lost by keeping the stored one). */
+function conflictOf(key, state) {
+  if (!seen.has(key)) return null;
+  const cur = get(key);
+  if (cur === seen.get(key)) return null;
+  if (cur == null) return evictedHere.has(key) ? null : { stored: null, behind: false };   // removed elsewhere (finished / deleted in another tab)
+  const c = classify(cur);
+  if (c.status === 'corrupt') return null;                                       // nothing readable to protect (load / sweep keep their copy)
+  const s = c.state; const mine = actionsOf(state);
+  if (sameGame(s, state) && prefixOf(actionsOf(s), mine)) return null;           // the stored one is an earlier point of this game: ours extends it
+  return { stored: c, behind: sameGame(s, state) && prefixOf(mine, actionsOf(s)) };
+}
+/** T04: would writing `state` to `key` overwrite a newer save from another tab? (game.js: the `storage` event) */
+export function stale(key, state) { return !!conflictOf(key, state); }
+export const STR_CONFLICT = 'המשחק המשיך בלשונית אחרת או במכשיר אחר. שמרנו את המצב האחרון, ואפשר להמשיך ממנו מהלובי.';
+/** put() with the quota path: ghost cache / other practice branches first (put back when the write still fails), then — unless
+ *  `softOnly` — ordinary backups oldest first and quarantine (never 'future' backups, never NEVER_EVICT keys). → {ok, quota?, evicted?, removedBranches?} */
+function putRoom(key, val, { softOnly = false } = {}) {
   try { put(key, val); return { ok: true }; }
   catch (e) {
     if (!isQuotaError(e)) return { ok: false, quota: false };
@@ -280,7 +323,7 @@ export function write(key, cfg, state) {
       void c;
       try { put(key, val); return { ok: true, evicted: true, removedBranches: soft.commit() }; } catch (e2) { if (!isQuotaError(e2)) { soft.rollback(); return { ok: false, quota: false }; } }
     }
-    if (key.startsWith(BRANCH)) { soft.rollback(); return { ok: false, quota: true }; }
+    if (softOnly) { soft.rollback(); return { ok: false, quota: true }; }
     for (const c of evictionList({ withFuture: false })) {
       evictOne(c);
       try { put(key, val); return { ok: true, evicted: true, removedBranches: soft.commit() }; } catch (e2) { if (!isQuotaError(e2)) { soft.rollback(); return { ok: false, quota: false }; } }
@@ -289,10 +332,47 @@ export function write(key, cfg, state) {
     return { ok: false, quota: true };
   }
 }
+/** Write a game. Quota → evict backups, then quarantine, retry. Never overwrites a future save without a backup.
+ *  T04: never rolls back a slot another tab moved on — → {ok:false, conflict:true, behind, backedUp}: the stored (newer) game stays; our
+ *  state is kept as a 'conflict' backup when it has moves the stored one lacks (behind = false). */
+export function write(key, cfg, state) {
+  if (!checked.has(key)) {
+    const raw = get(key); const c = classify(raw);
+    if (c.status === 'future' && !backup(key, raw, 'future')) return { ok: false, quota: false, future: true };
+    checked.add(key);
+  }
+  const val = JSON.stringify({ v: WRAP_V, app: APP_VERSION, sv: engV(), cfg, state, savedAt: Date.now() });
+  const cf = conflictOf(key, state);
+  if (cf) {
+    if (cf.stored && cf.stored.status === 'future') return { ok: false, quota: false, future: true, conflict: true, behind: cf.behind };
+    const backedUp = cf.behind ? false : backup(key, val, 'conflict');
+    return { ok: false, quota: false, conflict: true, behind: cf.behind, backedUp };
+  }
+  const r = putRoom(key, val, { softOnly: key.startsWith(BRANCH) });
+  if (r.ok) { remember(key, val); evictedHere.delete(key); }
+  return r;
+}
+/** T03: write any other key (progress, the pending ranked results) through the same quota path as a game. value = string. */
+export function writeKey(key, value, { report = true } = {}) {
+  const r = putRoom(key, String(value));
+  if (!r.ok && report) failed(key, r);
+  return r;
+}
+/** T03: the queue of finished-but-unsent ranked results (rr2-pending-finish; lobby flushPending). A failure is reported (rr:save-failed). */
+export function readPending() { try { const v = JSON.parse(get(PENDING) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+export function writePending(list) { return writeKey(PENDING, JSON.stringify(Array.isArray(list) ? list : [])); }
+/** T03: a key that could not be stored → window event 'rr:save-failed' {key, what:'progress'|'pending'|'game'|'other', quota}. */
+export const STR_SAVE_FAILED = { progress: 'אין מקום לשמור את ההתקדמות במכשיר. מה שפתחת עכשיו עלול להיעלם אחרי רענון. כדאי לפנות מקום בדפדפן או לצאת מגלישה בסתר.',
+  pending: 'התוצאה לא נשמרה במכשיר. אל תסגור את הדף עד שהיא תישלח לשרת.', game: 'אין מקום במכשיר לשמור את המשחק.' };
+export function failed(key, r = {}) {
+  const what = key === 'rr2-progress' ? 'progress' : key === PENDING ? 'pending' : key && key.startsWith(SLOT) ? 'game' : 'other';
+  try { if (typeof globalThis.dispatchEvent === 'function' && typeof globalThis.CustomEvent === 'function') globalThis.dispatchEvent(new CustomEvent('rr:save-failed', { detail: { key, what, quota: !!r.quota, text: STR_SAVE_FAILED[what] || STR_SAVE_FAILED.game } })); } catch (e) { /* no window (Node) */ }
+  return what;
+}
 /** Before the first write of a NEW game: back up whatever unfinished game the slot holds (unless same seed / finished). */
 export function claimSlot(key, seed) {
   const raw = get(key); const c = classify(raw);
-  checked.add(key);
+  checked.add(key); remember(key, raw);   // T04: a new game of this page takes the slot as it is now
   if (c.status === 'empty' || c.status === 'over') return { ok: true };
   let reason = null;
   // a state that does not load (unknown world, broken migration…) counts as unreadable, whatever its seed
@@ -316,7 +396,8 @@ export function clear(key) {
     if (!backup(key, raw, reason)) return false;
   }
   checked.delete(key);
-  return del(key);
+  const gone = del(key); if (gone) remember(key, null);
+  return gone;
 }
 
 /* ------------------------------------------------------------ boot sweep */
