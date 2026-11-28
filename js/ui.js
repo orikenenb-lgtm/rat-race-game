@@ -282,6 +282,13 @@ function restoreFocus(prev) {
 const FOCUSABLE = 'button:not([disabled]),[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex]:not([tabindex="-1"])';
 /** Tab / Shift+Tab cycle inside `root` while it is open. Returns release(). */
 const traps = [];   // stack: only the topmost open dialog traps Tab
+/** A11y (K-5): a control inside a closed <details> (not its summary) is not reachable — the trap must not wrap to it (focus fell to <body>) */
+function inClosedDetails(x) {
+  for (let d = x.parentElement && x.parentElement.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) {
+    if (!d.open) { const sm = d.querySelector(':scope > summary'); if (!(sm && sm.contains(x))) return true; }
+  }
+  return false;
+}
 export function trapFocus(root) {
   if (!root) return () => {};
   traps.push(root);
@@ -291,7 +298,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key !== 'Tab' || !traps.length) return;
   const root = traps[traps.length - 1];
   if (!root.isConnected || !root.getClientRects().length) return;
-  const els = [...root.querySelectorAll(FOCUSABLE)].filter((x) => x.getClientRects().length && !x.closest('[hidden],[inert]'));
+  const els = [...root.querySelectorAll(FOCUSABLE)].filter((x) => x.getClientRects().length && !x.closest('[hidden],[inert]') && !inClosedDetails(x) && getComputedStyle(x).visibility !== 'hidden');
   if (!els.length) { e.preventDefault(); return; }
   const first = els[0], last = els[els.length - 1], a = document.activeElement;
   if (!root.contains(a)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); return; }
