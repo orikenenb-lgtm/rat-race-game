@@ -6,6 +6,10 @@
 #   3. an old 3-field code still restores the account;
 #   4. device C already holds another account (C): restoring A's code there keeps C in rr2-id-bak (recoverable) and the
 #      restored account's server stars are not raised by C's local progress when the caller adopts without merging (progress.adoptRestore).
+#   5. A4 (the lobby wiring): device D holds account D; the restore form asks first (names both accounts, says D is kept as a backup);
+#      "ביטול" changes nothing; "לעבור" switches to A, D is listed under "חשבונות קודמים במכשיר הזה"; "לעבור לחשבון הזה" goes back to D
+#      (A is listed now); "למחוק מהמכשיר" asks (Escape = no) and removes A's backup; the short code is a v1 code of D; a full storage
+#      while the lobby is up -> one toast "השמירה נכשלה — האחסון במכשיר מלא…" (progress) and the pending-result wording.
 # Run: bash tests/serve_copies.sh  then  python3 tests/transfer_e2e.py [lobby base url, default http://localhost:8771/]
 import asyncio, json, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import fakebackend as FB
@@ -22,6 +26,8 @@ PROG = {'v': 1, 'stars': {w: (2 if w in ('w1', 'w2', 'w3', 'w4', 'w5', 'w6') els
 Q = ("() => import('./js/progress.js').then(P => ({open: P.unlockedWorlds(), total: P.totalStars(), cleared: P.getProgress().cleared, "
      "best: P.getProgress().best, inf: P.openUnlocked()}))")
 LIVE = "(c) => { const a = JSON.parse(decodeURIComponent(escape(atob(String(c).trim())))); return [a[0], a[1], a[2]]; }"   # js/net.js:214 before v2
+FULL = ("() => { const o = Storage.prototype.setItem; window.__rrFull = true; Storage.prototype.setItem = function (k, v) { "
+        "if (window.__rrFull && /^rr2-(progress|pending-finish)$/.test(k)) throw new DOMException('full', 'QuotaExceededError'); return o.call(this, k, v); }; }")
 async def newctx(b, fb, init):
     ctx = await b.new_context(viewport={'width': 1280, 'height': 820}, **FB.new_context_kwargs()); await FB.install_mode(ctx, fb, 'offline')
     await ctx.add_init_script(init); pg = await ctx.new_page(); pg.set_default_timeout(90000)
@@ -31,11 +37,15 @@ def seed_init(tag, prog=None, player=None):
     if prog is not None: s += f"localStorage.setItem('rr2-progress',{json.dumps(json.dumps(prog))});"
     if player is not None: s += f"localStorage.setItem('rr-player',{json.dumps(json.dumps(player))});"
     return s + '}'
-async def restore_via_form(pg, code):
+async def restore_via_form(pg, code, answer='yes'):
     if await pg.query_selector('[data-act=welcome-restore]'): await pg.click('[data-act=welcome-restore]')
-    else: await pg.evaluate("() => document.querySelector('[data-act=profile]').click()")
+    elif not await pg.query_selector('#pfRestore'): await pg.evaluate("() => document.querySelector('[data-act=profile]').click()")
     await pg.wait_for_selector('#pfRestore'); await pg.fill('#pfRestore', code); await pg.click('form[data-form=restore] button')
-    await pg.wait_for_function("() => /שוחזר|לא תקין/.test(document.body.innerText)", timeout=20000); await pg.wait_for_timeout(1500)
+    await pg.wait_for_selector('#lbAsk', timeout=20000); ask = await pg.inner_text('#lbAsk')   # A4: the restore asks first
+    await pg.click(f'#lbAsk [data-ask={answer}]')
+    if answer == 'yes': await pg.wait_for_function("() => /שוחזר|לא תקין/.test(document.body.innerText)", timeout=20000); await pg.wait_for_timeout(1500)
+    else: await pg.wait_for_timeout(500)
+    return ask
 async def main():
     fb = FB.FakeBackend()
     async with async_playwright() as p:
@@ -55,7 +65,8 @@ async def main():
         # ---- 2. clean device B
         ctxB, B = await newctx(b, fb, seed_init('b'))
         await B.goto(BASE + 'index.html'); await B.wait_for_selector('.lb-home, .lb-welcome, [data-act=welcome-restore]', timeout=120000); await B.wait_for_timeout(800)
-        await restore_via_form(B, code)
+        askB = await restore_via_form(B, code)
+        check('ייכנס למכשיר' in askB and 'טסט־העברה' in askB, f'B (guest): the restore asks first and names the account ({askB[:80]!r})')
         b1 = await B.evaluate(Q); log('B', b1)
         check(b1['open'] == a1['open'], f"B: unlockedWorlds identical ({len(b1['open'])} / {len(a1['open'])})")
         check(b1['total'] == a1['total'] and b1['cleared'] == a1['cleared'] and b1['best'] == a1['best'] and b1['inf'] == a1['inf'],
@@ -65,7 +76,8 @@ async def main():
         ctxO, O = await newctx(b, fb, seed_init('o'))
         await O.goto(BASE + 'index.html'); await O.wait_for_selector('.lb-home, .lb-welcome, [data-act=welcome-restore]', timeout=120000)
         old = await O.evaluate("(m) => btoa(unescape(encodeURIComponent(JSON.stringify([m.id, m.secret, m.nickname]))))", me)
-        await restore_via_form(O, old)
+        askO = await restore_via_form(O, old)
+        check('קוד קצר' in askO, 'old / short code: the question says it carries no map 5+ progress')
         o1 = await O.evaluate("() => import('./js/net.js').then(n => n.net.me())"); oq = await O.evaluate(Q)
         check(o1 and o1['id'] == me['id'] and oq['total'] >= 8, f"old 3-field code: the account restores (w1–w4 ★ from the server: {oq['total']})")
         await ctxO.close()
@@ -93,6 +105,58 @@ async def main():
         back = await C.evaluate("""async () => { const { net } = await import('./js/net.js'); const P = await import('./js/progress.js');
             const prof = await net.restoreBackup(0); P.adoptRestore(prof); return { me: net.me().id, w1: P.getProgress().stars.w1, best: P.getProgress().best.w1 }; }""")
         check(back['me'] == cme['id'] and back['w1'] == 3 and back['best'] == 12, 'C: the previous account comes back whole from the device backup')
+        await ctxC.close()
+        # ---- 5. A4: the lobby UI on device D (holds account D)
+        DP = {'v': 1, 'stars': {'w1': 1, 'w2': 1}, 'best': {}, 'onboarded': True, 'tutorialDone': True, 'groupsV': 1, 'kept': []}
+        ctxD, D = await newctx(b, fb, seed_init('d', DP))
+        await D.goto(BASE + 'index.html'); await D.wait_for_selector('.lb-home', timeout=120000)
+        await D.evaluate("() => document.querySelector('[data-act=profile]').click()"); await D.wait_for_selector('.lb-profile')
+        await D.fill('.lb-profile form[data-form=nick] input[name=nick]', 'טסט־דלת'); await D.click('.lb-profile form[data-form=nick] button')
+        await D.wait_for_function("() => import('./js/net.js').then(n => n.net.hasMe())", timeout=20000); await D.wait_for_timeout(2500)
+        dme = await D.evaluate("() => import('./js/net.js').then(n => n.net.me())")
+        await D.evaluate("() => document.querySelector('[data-act=profile]').click()"); await D.wait_for_selector('#pfRestore')
+        check(await D.locator('.pf-idbak').count() == 0, 'D: no saved accounts listed before any restore')
+        # the short code, next to the full code
+        await D.click('[data-act=code-short]'); sc = (await D.inner_text('#pfCodeS')).strip()
+        sv = await D.evaluate("(c) => import('./js/net.js').then(n => { const r = n.net.parseRecoveryCode(c); return [r.v, r.id]; })", sc)
+        lab = await D.inner_text('[data-act=code-short]')
+        check(sv == [1, dme['id']] and 'קוד קצר' in lab, f'D: the short code is a v1 code of D, labelled ({lab!r})')
+        # "ביטול" changes nothing
+        askD = await restore_via_form(D, code, 'no')
+        stay = await D.evaluate("() => import('./js/net.js').then(n => [n.net.me().id, localStorage.getItem('rr2-id-bak')])")
+        check('טסט־דלת' in askD and 'טסט־העברה' in askD and 'גיבוי' in askD, f'D: the question names both accounts and says D is kept as a backup ({askD[:120]!r})')
+        check(stay == [dme['id'], None], 'D: "ביטול" changes nothing (same account, no backup written)')
+        await restore_via_form(D, code, 'yes')
+        nowA = await D.evaluate("() => import('./js/net.js').then(n => n.net.me().id)")
+        await D.wait_for_selector('.pf-idbak', timeout=10000); lst = await D.inner_text('.pf-idbak')
+        check(nowA == me['id'] and 'טסט־דלת' in lst and 'טסט־העברה' not in lst, f'D: switched to A; D listed under saved accounts ({lst[:100]!r})')
+        dw1 = await D.evaluate("() => import('./js/progress.js').then(P => P.getProgress().stars.w1)")
+        check(dw1 == 2, f"D: A's own progress on the device, not mixed with D's (w1 ★ {dw1})")
+        # back to D with the profile button
+        await D.click(f".pf-iditem[data-id='{dme['id']}'] [data-act=idbak-use]"); await D.wait_for_selector('#lbAsk'); askU = await D.inner_text('#lbAsk')
+        await D.click('#lbAsk [data-ask=yes]')
+        await D.wait_for_function("(id) => import('./js/net.js').then(n => n.net.me().id === id)", arg=dme['id'], timeout=20000); await D.wait_for_timeout(1200)
+        lst2 = await D.inner_text('.pf-idbak'); back2 = await D.evaluate("() => import('./js/progress.js').then(P => P.getProgress().stars)")
+        check('טסט־דלת' in askU and 'טסט־העברה' in lst2 and 'טסט־דלת' not in lst2 and back2.get('w1') == 1 and back2.get('w2') == 1,
+              f'D: "לעבור לחשבון הזה" brings D back with its own progress; A is listed now ({lst2[:80]!r} {back2.get("w1")}/{back2.get("w2")})')
+        # remove A's backup: Escape = no, then yes
+        sel = f".pf-iditem[data-id='{me['id']}'] [data-act=idbak-del]"
+        await D.click(sel); await D.wait_for_selector('#lbAsk'); askX = await D.inner_text('#lbAsk'); await D.keyboard.press('Escape'); await D.wait_for_timeout(400)
+        still = await D.evaluate("() => import('./js/net.js').then(n => n.net.identityBackups().map(x => x.id))")
+        check(me['id'] in still and await D.locator('#lbAsk').count() == 0 and 'בלי קוד השחזור' in askX, 'D: "למחוק מהמכשיר" asks first; Escape keeps it')
+        await D.click(sel); await D.wait_for_selector('#lbAsk'); await D.click('#lbAsk [data-ask=yes]'); await D.wait_for_timeout(800)
+        gone = await D.evaluate("() => import('./js/net.js').then(n => [n.net.identityBackups().map(x => x.id), n.net.me().id])")
+        check(me['id'] not in gone[0] and gone[1] == dme['id'] and await D.locator('.pf-idbak').count() == 0, 'D: A removed from the device; D still signed in; the list is gone')
+        # a full storage while the lobby is up → one honest toast (progress), then the pending wording
+        await D.evaluate(FULL)
+        await D.click('.pf-col:not(.on)'); await D.wait_for_timeout(700)
+        t1 = await D.evaluate("() => (document.getElementById('lb-toast') || {}).textContent || ''")
+        check('השמירה נכשלה — האחסון במכשיר מלא' in t1 and 'לא אבד' in t1, f'D: full storage → the lobby says the save failed and what was kept ({t1[:90]!r})')
+        await D.evaluate("() => import('./js/saves.js').then(S => S.writePending([{ resultId: 'x1' }]))"); await D.wait_for_timeout(500)
+        t2 = await D.evaluate("() => (document.getElementById('lb-toast') || {}).textContent || ''")
+        check('התוצאה לא נשמרה במכשיר — האחסון מלא' in t2, f'D: a pending result that cannot be stored → its own wording ({t2[:80]!r})')
+        await D.evaluate("() => { window.__rrFull = false; }")
+        await ctxD.close()
         await b.close()
     bad = [m for c, m in results if not c]
     log(f'{len(results) - len(bad)} passed, {len(bad)} failed')

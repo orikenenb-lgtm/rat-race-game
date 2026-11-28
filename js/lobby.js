@@ -14,6 +14,7 @@ import { ACHIEVEMENTS, titleFor, TITLES } from './achievements.js';
 import { achText } from './achv-text.js';   // T15: display texts (ids / logic stay the engine's)
 import { dayOf } from './systems/rules.js';   // T16: a server date key → its day (read only; the module is the verifier's twin)
 import * as P from './progress.js';
+import * as saves from './saves.js';   // A4: the pending-results queue and the storage-full report (T03) go through its quota path
 import * as EN from './energy.js';
 import * as LIB from './library.js';
 import { reducedMotion, motionPref, setMotionPref, initMotion } from './motion.js';
@@ -238,10 +239,10 @@ function toast(text) {
   if (!lobbyVisible()) { ui().then((u) => (u.toast ? u.toast(text) : miniToast(text))); return; }
   miniToast(text);
 }
-function miniToast(text) {
+function miniToast(text, ms = 2600) {
   let el = $('#lb-toast');
   if (!el) { el = document.createElement('div'); el.id = 'lb-toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
-  el.textContent = text; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2600);
+  el.textContent = text; el.classList.toggle('long', String(text).length > 64); el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), ms);
 }
 function achToast(a) {
   a = achText(a);
@@ -599,10 +600,32 @@ function needNick() {
 
 /* ============================================================ pending finishes (offline-safe ranked submit) */
 const PKEY = 'rr2-pending-finish';
-function pendingList() { try { const l = JSON.parse(localStorage.getItem(PKEY) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
-function setPending(l) { try { localStorage.setItem(PKEY, JSON.stringify(l)); } catch (e) { /* ignore */ } }
+// A4 (T03): the queue is written through saves.writePending (it makes room first and reports 'rr:save-failed' {what:'pending'}).
+// A result whose write still failed is kept HERE, in this page's memory, and flushPending keeps sending it — so the toast's "do not
+// close the page until it is sent" is true. The stored list stays the source of truth for everything that did reach the device.
+const pendingMem = new Map();   // resultId → item not (yet) on the device
+function pendingList() {
+  const st = saves.readPending(); const ids = new Set(st.map((x) => x && x.resultId));
+  return [...st.map((x) => (x && pendingMem.get(x.resultId)) || x), ...[...pendingMem.values()].filter((x) => !ids.has(x.resultId))];
+}
+function setPending(l) { let r; try { r = saves.writePending(l); } catch (e) { r = null; } if (r && r.ok) pendingMem.clear(); else for (const x of l) if (x && x.resultId) pendingMem.set(x.resultId, x); }
 function addPending(a) { setPending([...pendingList().filter((x) => x.resultId !== a.resultId), a]); }
-function dropPending(id) { setPending(pendingList().filter((x) => x.resultId !== id)); }
+function dropPending(id) { pendingMem.delete(id); setPending(pendingList().filter((x) => x.resultId !== id)); }
+/** A4 (T03): a progress / pending-result write that failed even after making room → one toast, worded by what happened (saves.js
+ *  saveFailedText: full storage or a browser that refuses storage). game.js shows it while a game is on screen and marks detail.shown;
+ *  this one covers the lobby, the end screen and the moments in between. Once per kind per page until a later write works again. */
+const saveFailShown = new Set();
+if (typeof addEventListener === 'function') addEventListener('rr:save-failed', (ev) => {
+  const d = (ev && ev.detail) || {}; if (d.what === 'game') return;
+  setTimeout(() => {
+    if (d.shown || saveFailShown.has(d.what)) return;
+    saveFailShown.add(d.what); d.shown = true;
+    const text = d.text || saves.saveFailedText(d.what, d.quota);
+    if (lobbyVisible()) { miniToast(text, 9000); return; }
+    ui().then((u) => (u.toast ? u.toast(text, { kind: 'bad', ms: 9000, urgent: true }) : miniToast(text, 9000)));
+  }, 0);
+});
+P.onProgress(() => { if (saveFailShown.has('progress') && P.progressSaved && P.progressSaved()) saveFailShown.delete('progress'); });
 /* -------- server verification (docs/VERIFY_INTEGRATION.md §3): finish → verify(resultId, actions).
    The action log rides in the pending item, NEVER inside the finish stats (rr_finish drops stats ≥ 16 KB).
    Retryable answers (offline, 503 engine_unavailable during a release, 5xx, 429, 409 not_finished) keep the item
@@ -1086,6 +1109,65 @@ function closeLesson(restore = true) {
   lessonOpener = null;
   return true;
 }
+
+/* ============================================================ A4: a yes / no sheet (restore, switch / remove a saved account) */
+let askDone = null;
+/** → Promise<boolean>. lines = HTML strings (escape every value). Escape / the backdrop / "ביטול" = false. Focus starts on "ביטול". */
+function askSheet({ title, lines = [], yes, no = 'ביטול', danger = false }) {
+  closeAsk(false);
+  const opener = document.activeElement;
+  return new Promise((resolve) => {
+    const el = document.createElement('div'); el.id = 'lbAsk'; el.className = 'lb-sheet';
+    el.innerHTML = `<div class="lb-sheet-card lb-ask" role="alertdialog" aria-modal="true" aria-labelledby="lbAskT" aria-describedby="lbAskD"><h2 id="lbAskT">${esc(title)}</h2><div id="lbAskD">${lines.map((l) => `<p>${l}</p>`).join('')}</div><div class="lb-ask-acts"><button type="button" class="${danger ? 'chip danger lb-ask-yes' : 'primary lb-ask-yes'}" data-ask="yes">${esc(yes)}</button><button type="button" class="chip" data-ask="no">${esc(no)}</button></div></div>`;
+    root().appendChild(el);
+    const release = trapFocus(el);
+    askDone = (v) => { askDone = null; release(); el.remove(); if (opener && opener.isConnected) safe(() => opener.focus({ preventScroll: true })); resolve(!!v); };
+    el.addEventListener('click', (ev) => { const b = ev.target.closest('[data-ask]'); if (b) { ev.stopPropagation(); askDone(b.dataset.ask === 'yes'); } else if (ev.target === el) askDone(false); });
+    focusSoon(el.querySelector('[data-ask="no"]'));
+  });
+}
+function closeAsk(v) { if (!askDone) return false; askDone(v); return true; }
+const qn = (n) => `<b>„${esc(n || 'בלי כינוי')}”</b>`;
+/** T06 / A4: what restoring this code does to THIS device — said before anything changes (net.parseRecoveryCode reads it offline) */
+function restoreAsk(pk) {
+  const me = net.me(); const name = pk.nickname || 'השחקן מהקוד'; const p = P.getProgress();
+  const lines = [];
+  if (pk.same) {
+    lines.push(`זה החשבון שכבר מחובר במכשיר הזה (${qn(me.nickname)}).`);
+    lines.push(pk.v === 2 ? 'ההתקדמות שבקוד תתווסף להתקדמות שבמכשיר. שום דבר לא יורד.' : 'הכוכבים שנשמרו בשרת יתווספו להתקדמות שבמכשיר. שום דבר לא יורד.');
+  } else if (me) {
+    lines.push(`במכשיר הזה מחובר עכשיו ${qn(me.nickname)}. אחרי השחזור המכשיר יעבור ל־${qn(name)}.`);
+    lines.push(`ההתקדמות של ${qn(me.nickname)} לא תתערבב עם ${qn(name)}: היא נשמרת במכשיר כגיבוי (עד 90 יום), ואפשר לחזור אליה מהפרופיל, ב„חשבונות קודמים במכשיר הזה”. החשבון ${qn(me.nickname)} עצמו נשאר בשרת, וקוד השחזור שלו ממשיך לעבוד.`);
+  } else {
+    lines.push(`החשבון ${qn(name)} ייכנס למכשיר הזה.`);
+    lines.push(P.totalStars(p) > 0 || p.gamesPlayed > 0 ? 'ההתקדמות שכבר יש במכשיר (כאורח) תצורף לחשבון הזה ותישמר בו.' : 'אין במכשיר הזה התקדמות קודמת.');
+  }
+  if (pk.v !== 2 && !pk.same) lines.push('זה קוד קצר: הוא מחזיר את החשבון ואת הכוכבים שנשמרו בשרת (מפות 1–4). התקדמות במפות 5 ומעלה לא נמצאת בו.');
+  return askSheet({ title: pk.same ? `לשחזר את „${name}”?` : me ? `לעבור ל„${name}”?` : `לשחזר את „${name}”?`, lines, yes: me && !pk.same ? `לעבור ל„${name}”` : 'לשחזר' });
+}
+/** after net.restore / net.restoreBackup: adopt (never mergeProfile — T06: another account's progress is not mixed in), push, refresh */
+async function afterRestore(prof) {
+  P.adoptRestore(prof);
+  await P.pushNow(); revealAfterMerge();
+  cache.daily = cache.weekly = cache.groups = null; cache.group = {};
+  checkAdmin(); sfx('unlock');
+  const nick = (net.me() && net.me().nickname) || prof.nickname || '';
+  toast(prof.differentId && prof.previous ? `השחקן שוחזר: עברת ל„${nick}”. „${prof.previous.nickname || 'החשבון הקודם'}” נשמר במכשיר — אפשר לחזור אליו מהפרופיל.` : `השחקן שוחזר. ברוך שובך, ${nick}!`);
+  return renderProfile();
+}
+/** T06: the identities this device keeps from earlier restores (net.identityBackups, no secrets) — listed so the player can go back to
+ *  one or remove it (privacy.html promises this). The current identity is never listed. */
+function idBackupsHtml() {
+  const list = (typeof net.identityBackups === 'function' ? safe(() => net.identityBackups()) : null) || [];
+  const rows = list.filter((x) => x && x.id && !x.current);
+  if (!rows.length) return '';
+  const day = (t) => { const d = new Date(+t || 0); return isNaN(d) ? '' : d.toLocaleDateString('he-IL'); };
+  return `<section class="lb-card pf-idbak"><h2>חשבונות קודמים במכשיר הזה</h2>
+      <p class="lb-note">כשמשחזרים כאן קוד של חשבון אחר, החשבון שהיה במכשיר נשמר כגיבוי עד 90 יום, כדי שלא יאבד.</p>
+      <ul class="pf-idlist">${rows.map((x) => `<li class="pf-iditem" data-id="${esc(x.id)}"><span class="pf-idname"><b>${esc(x.nickname || 'בלי כינוי')}</b><small>נשמר ב־${esc(day(x.at))} · ${x.hasProgress ? 'עם ההתקדמות שהייתה במכשיר' : 'בלי התקדמות מקומית (הכוכבים יחזרו מהשרת)'}</small></span><span class="pf-idacts"><button class="chip" data-act="idbak-use" data-id="${esc(x.id)}">לעבור לחשבון הזה</button><button class="chip danger" data-act="idbak-del" data-id="${esc(x.id)}">למחוק מהמכשיר</button></span></li>`).join('')}</ul>
+    </section>`;
+}
+const idBakIndex = (id) => ((typeof net.identityBackups === 'function' ? net.identityBackups() : []) || []).findIndex((x) => x && x.id === id && !x.current);
 
 /* ============================================================ ⏳ מכונת הזמן (history mode) */
 const HIST_ART = asset('assets/history/card.webp');
@@ -1876,10 +1958,12 @@ function renderProfile() {
     ${adminHtml()}
     ${settingsHtml()}
     <section class="lb-card pf-recover"><h2>להעביר את השחקן למכשיר אחר</h2>
-      ${me ? `<p class="lb-note">קוד השחזור מעביר את השחקן, הכוכבים והקבוצות למכשיר אחר. <b>אל תשלח אותו לאף אחד</b> — מי שמחזיק בו שולט בשחקן שלך.</p>
-        <div class="pf-code"><button class="chip" data-act="code-show">👁️ להציג את הקוד</button><button class="chip" data-act="code-copy">📋 להעתיק</button></div><div id="pfCode" class="pf-codebox" hidden></div>` : '<p class="lb-note">יש לך שחקן במכשיר אחר? הדבק כאן את קוד השחזור שלו.</p>'}
+      ${me ? `<p class="lb-note">קוד השחזור מעביר את השחקן, הכוכבים של כל המפות והקבוצות למכשיר אחר. <b>אל תשלח אותו לאף אחד</b> — מי שמחזיק בו שולט בשחקן שלך.</p>
+        <div class="pf-code"><button class="chip" data-act="code-show">👁️ להציג את הקוד</button><button class="chip" data-act="code-copy">📋 להעתיק</button></div><div id="pfCode" class="pf-codebox" hidden></div>
+        <div class="pf-code pf-code-s"><button class="chip" data-act="code-short" aria-expanded="false" aria-controls="pfCodeS">✍️ ${esc(net.SHORT_CODE_LABEL || 'קוד קצר')}</button><button class="chip" data-act="code-copy-short">📋 להעתיק את הקוד הקצר</button></div><div id="pfCodeS" class="pf-codebox" hidden></div>` : '<p class="lb-note">יש לך שחקן במכשיר אחר? הדבק כאן את קוד השחזור שלו.</p>'}
       <form class="lb-form" data-form="restore"><label for="pfRestore">שחזור מקוד</label><div class="inl"><input id="pfRestore" name="code" placeholder="הדבק קוד שחזור" dir="ltr" autocomplete="off"><button>לשחזר</button></div><p class="err" aria-live="polite"></p></form>
     </section>
+    ${idBackupsHtml()}
     ${!me ? '' : P.isAdmin() ? '<section class="lb-card pf-delete" id="pfDeleteAdmin"><h2>מחיקת החשבון</h2><p class="lb-note">את החשבון של מנהל המשחק אי אפשר למחוק מתוך המשחק (השרת מסרב). אם צריך, עושים את זה ידנית בשרת.</p></section>' : deleteSectionHtml(me.nickname, { idp: 'pfDelete' })}
     <p class="lb-note pf-legal"><a href="privacy.html" target="_blank" rel="noopener">מדיניות פרטיות</a> · <a href="delete-account.html" target="_blank" rel="noopener">מחיקת חשבון</a></p>
   </div>`);
@@ -2691,6 +2775,7 @@ function install() {
     if (ev.key !== 'Escape' || !lobbyVisible()) return;
     if (!document.getElementById('gm')?.hidden && document.getElementById('gm')) return;   // a ui.modal on top owns Escape
     // A11Y-2: topmost first — the lesson / legend sheet, then an open "עוד פרטים", then the view itself
+    if (closeAsk(false)) { ev.preventDefault(); return; }   // A4: the yes / no sheet is topmost
     if ($('#lbLesson')) { ev.preventDefault(); closeLesson(); return; }
     const more = document.activeElement && document.activeElement.closest && document.activeElement.closest('.wv-char');
     const openMore = more && more.querySelector('.wv-more[aria-expanded="true"]');
@@ -2768,6 +2853,29 @@ async function onClick(ev) {
     case 'rename-open': { const f = $('[data-form="rename"]'); if (f) { f.hidden = !f.hidden; if (!f.hidden) f.querySelector('input').select(); } return; }
     case 'code-show': { const box = $('#pfCode'); if (box) { box.hidden = !box.hidden; box.textContent = net.recoveryCode() || ''; b.textContent = box.hidden ? '👁️ להציג את הקוד' : '🙈 להסתיר'; } return; }
     case 'code-copy': return copyText(net.recoveryCode() || '', 'קוד השחזור הועתק. שמור אותו במקום בטוח');
+    case 'code-short': { const box = $('#pfCodeS'); if (box) { box.hidden = !box.hidden; box.textContent = box.hidden ? '' : net.recoveryCode({ short: true }) || ''; b.setAttribute('aria-expanded', String(!box.hidden)); } return; }
+    case 'code-copy-short': return copyText(net.recoveryCode({ short: true }) || '', 'הקוד הקצר הועתק. הוא מחזיר את החשבון בלי התקדמות מפות 5 ומעלה');
+    case 'idbak-use': {
+      const i = idBakIndex(id); if (i < 0) return renderProfile();
+      const it = net.identityBackups()[i]; const me = net.me(); const name = it.nickname || 'בלי כינוי';
+      const lines = [me ? `${qn(me.nickname)} (החשבון שבמכשיר עכשיו) יישמר כאן כגיבוי, ואפשר יהיה לחזור אליו באותה דרך.` : 'ההתקדמות שבמכשיר עכשיו (כאורח) תצורף לחשבון הזה.',
+        it.hasProgress ? `ההתקדמות של ${qn(name)} שנשמרה במכשיר תחזור.` : `הכוכבים של ${qn(name)} יחזרו מהשרת (מפות 1–4).`];
+      if (!(await askSheet({ title: `לעבור ל„${name}”?`, lines, yes: 'לעבור לחשבון הזה' }))) return;
+      b.disabled = true;
+      try { const j = idBakIndex(id); if (j < 0) throw new Error('החשבון הזה כבר לא שמור במכשיר'); return await afterRestore(await net.restoreBackup(j)); }
+      catch (e) { toast(e.message || 'לא הצלחנו לעבור לחשבון. בדוק את החיבור ונסה שוב.'); if (b.isConnected) b.disabled = false; }
+      return;
+    }
+    case 'idbak-del': {
+      const i = idBakIndex(id); if (i < 0) return renderProfile();
+      const it = net.identityBackups()[i]; const name = it.nickname || 'בלי כינוי';
+      const lines = [`הגיבוי של ${qn(name)} יימחק מהמכשיר הזה. החשבון עצמו נשאר בשרת, אבל בלי קוד השחזור שלו לא תוכל לחזור אליו.`];
+      if (it.hasProgress) lines.push('גם ההתקדמות שנשמרה איתו במכשיר (כולל מפות 5 ומעלה, שהשרת עוד לא שומר) תימחק. אי אפשר לבטל את זה.');
+      if (!(await askSheet({ title: `למחוק את „${name}” מהמכשיר?`, lines, yes: 'למחוק מהמכשיר', danger: true }))) return;
+      const j = idBakIndex(id);
+      if (j >= 0 && net.forgetBackup(j)) toast(`„${name}” נמחק מהמכשיר`); else toast('לא הצלחנו למחוק. נסה שוב.');
+      return renderProfile();
+    }
     case 't6-rewind': sfx('click'); return bus.emit('t6:rewind', { k0: +b.dataset.k0, origin: 'last' });       // T6 §7.4 (rewind.js refuses ranked)
     case 't6-moments': sfx('click'); return bus.emit('t6:moments', { origin: 'last' });
     case 't6-afterwin': sfx('click'); return bus.emit('game:afterwin', {});                                       // T6 §9.3
@@ -2855,10 +2963,11 @@ async function onSubmit(ev) {
     if (kind === 'admin-search') { await loadAdminList(f.q.value.trim()); return; }
     if (kind === 'restore') {
       const code = f.code.value.trim(); if (!code) throw new Error('הדבק קוד שחזור');
-      const prof = await net.restore(code);
-      P.mergeProfile(prof); await P.pushNow(); revealAfterMerge();
-      cache.daily = cache.weekly = cache.groups = null; cache.group = {};
-      checkAdmin(); sfx('unlock'); toast(`השחקן שוחזר. ברוך שובך, ${prof.nickname}!`); return renderProfile();
+      const pk = net.parseRecoveryCode(code);   // throws 'קוד שחזור לא תקין' — nothing changed
+      if (btn) btn.disabled = false;
+      if (!(await restoreAsk(pk))) return;
+      if (btn && btn.isConnected) btn.disabled = true;
+      return await afterRestore(await net.restore(code));
     }
   } catch (e) {
     if (err) err.textContent = e.message; else toast(e.message);

@@ -364,9 +364,19 @@ export function writePending(list) { return writeKey(PENDING, JSON.stringify(Arr
 /** T03: a key that could not be stored → window event 'rr:save-failed' {key, what:'progress'|'pending'|'game'|'other', quota}. */
 export const STR_SAVE_FAILED = { progress: 'אין מקום לשמור את ההתקדמות במכשיר. מה שפתחת עכשיו עלול להיעלם אחרי רענון. כדאי לפנות מקום בדפדפן או לצאת מגלישה בסתר.',
   pending: 'התוצאה לא נשמרה במכשיר. אל תסגור את הדף עד שהיא תישלח לשרת.', game: 'אין מקום במכשיר לשמור את המשחק.' };
+/** A4: the toast for a failed write, worded by what actually happened — `quota` (the storage is full even after making room) or not
+ *  (the browser refuses storage: private mode / blocked). What was stored before stays; only the newest change is not on the device.
+ *  pending: the lobby keeps the unsent result in memory (js/lobby.js pendingMem) and still sends it, so the page must stay open. */
+export const STR_SAVE_FAILED_Q = {
+  progress: ['השמירה נכשלה — האחסון במכשיר מלא. מה שנשמר עד עכשיו לא אבד, אבל ההתקדמות האחרונה עוד לא נשמרה ועלולה להיעלם אחרי רענון. נסה לפנות מקום בדפדפן.',
+    'השמירה נכשלה — הדפדפן לא מאפשר לשמור במכשיר (אולי גלישה בסתר?). מה שנשמר עד עכשיו לא אבד, אבל ההתקדמות האחרונה עלולה להיעלם אחרי רענון.'],
+  pending: ['התוצאה לא נשמרה במכשיר — האחסון מלא. היא עדיין נשלחת לשרת מהדף הזה: אל תסגור אותו עד שהיא תישלח. נסה לפנות מקום בדפדפן.',
+    'התוצאה לא נשמרה במכשיר — הדפדפן לא מאפשר לשמור. היא עדיין נשלחת לשרת מהדף הזה: אל תסגור אותו עד שהיא תישלח.'],
+};
+export function saveFailedText(what, quota) { const q = STR_SAVE_FAILED_Q[what]; return q ? q[quota ? 0 : 1] : STR_SAVE_FAILED[what] || STR_SAVE_FAILED.game; }
 export function failed(key, r = {}) {
   const what = key === 'rr2-progress' ? 'progress' : key === PENDING ? 'pending' : key && key.startsWith(SLOT) ? 'game' : 'other';
-  try { if (typeof globalThis.dispatchEvent === 'function' && typeof globalThis.CustomEvent === 'function') globalThis.dispatchEvent(new CustomEvent('rr:save-failed', { detail: { key, what, quota: !!r.quota, text: STR_SAVE_FAILED[what] || STR_SAVE_FAILED.game } })); } catch (e) { /* no window (Node) */ }
+  try { if (typeof globalThis.dispatchEvent === 'function' && typeof globalThis.CustomEvent === 'function') globalThis.dispatchEvent(new CustomEvent('rr:save-failed', { detail: { key, what, quota: !!r.quota, text: saveFailedText(what, !!r.quota) } })); } catch (e) { /* no window (Node) */ }
   return what;
 }
 /** Before the first write of a NEW game: back up whatever unfinished game the slot holds (unless same seed / finished). */

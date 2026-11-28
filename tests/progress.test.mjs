@@ -321,7 +321,7 @@ eq([S2.games, S2.dqHistory, S2.principles.map((x) => [x.id, x.mastery])], [0, [5
   limit = size() + 50;   // now nothing more fits
   P._reset({ ...P.getProgress(), cleared: { w2: true }, history: { big: { plays: 2, best: null, pad: 'y'.repeat(14000) } } });
   ok(!P.progressSaved(), 'T03 a write that cannot fit → progressSaved() false');
-  ok(evs.length === 1 && evs[0].detail.what === 'progress' && /אין מקום לשמור את ההתקדמות/.test(evs[0].detail.text), 'T03 → one rr:save-failed {what:progress} with the Hebrew warning');
+  ok(evs.length === 1 && evs[0].detail.what === 'progress' && /השמירה נכשלה — האחסון במכשיר מלא/.test(evs[0].detail.text) && evs[0].detail.quota, 'T03 → one rr:save-failed {what:progress, quota} with the Hebrew warning (A4: worded by what happened)');
   P.setDream('biz'); P.setDream('family');
   eq(evs.length, 1, 'T03 one warning per failure streak (not one per change)');
   limit = 1e9; P.setDream('stable');

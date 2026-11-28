@@ -60,6 +60,7 @@ async def main():
         cY, Y = await page(b, PHONE, 'dark', 'Y')
         await Y.goto(BASE); await Y.wait_for_selector('.lb-home'); await Y.click('.lb-player'); await Y.wait_for_selector('.pf-recover')
         await Y.fill('#pfRestore', code); await Y.press('#pfRestore', 'Enter')
+        await Y.click('#lbAsk [data-ask=yes]')   # A4: the restore asks first
         await Y.wait_for_function("document.querySelector('.pf-name h1') && document.querySelector('.pf-name h1').textContent.startsWith('טסט־צק')", timeout=20000)
         await Y.click('[data-act="home"]'); await Y.wait_for_selector('[data-act="daily"]', timeout=20000)
         check('להמשיך' in await Y.inner_text('[data-act="daily"]'), 'daily card offers "continue" on the new device')

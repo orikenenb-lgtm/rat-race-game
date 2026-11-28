@@ -59,6 +59,7 @@ body.lb-lobby-open { overflow: hidden; }
 /* ---------------- toast (above the overlay) */
 #lb-toast { position: fixed; top: 14px; left: 50%; transform: translate(-50%, -10px); z-index: 1000; background: var(--ink); color: var(--paper); padding: 9px 18px; border-radius: 999px; font: 700 15px Rubik, system-ui, sans-serif; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; max-width: calc(100vw - 24px); text-align: center; direction: rtl; }
 #lb-toast.on { opacity: 1; transform: translate(-50%, 0); }
+#lb-toast.long { border-radius: 16px; width: min(560px, calc(100vw - 24px)); line-height: 1.45; }   /* A4: a storage-full warning is a sentence or two */
 
 /* ---------------- stars + titles + pawn sprite */
 .lb-stars { display: inline-flex; gap: 1px; white-space: nowrap; line-height: 1; }
@@ -1196,3 +1197,15 @@ body.lb-lobby-open { overflow: hidden; }
 body.lb-lobby-open #achv, body:has(.lb-end) #lb-toast { top: 42%; bottom: auto; }
 /* T35: on a phone the (≤ 3) secondary actions share one row under the primary, so the sticky bar stays two rows high */
 @media (max-width: 560px) { .end-acts > :not(.lb-big) { flex: 1 1 88px; min-width: 0; padding-inline: 6px; font-size: 14px; white-space: nowrap; } }
+/* A4 (T06): the yes / no sheet (restore a code, switch to / remove a saved account) and the list of accounts saved on this device */
+.lb-ask h2 { font-size: 22px; }
+.lb-ask p b { white-space: nowrap; }
+.lb-ask-acts { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 14px; }
+.lb-ask-acts > button { min-height: 48px; padding-inline: 18px; font-size: 16px; }
+.lb-ask .chip.danger { border-color: var(--red); color: var(--red); }
+.pf-idlist { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.pf-iditem { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 14px; background: var(--paper2); }
+.pf-idname { display: flex; flex-direction: column; min-width: 0; }
+.pf-idname small { color: var(--mut); font-size: 13px; }
+.pf-idacts { display: flex; flex-wrap: wrap; gap: 6px; }
+.pf-code-s { margin-top: 6px; }

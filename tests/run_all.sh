@@ -56,6 +56,7 @@ admin_e2e|2|all|browser|tests/admin_e2e.py:owner|fake|n/a|swiftshader|900|python
 game_e2e_w1|1|engine,shell,rendering,ui,lobby,tests|browser|tests/game_e2e.py:game|none|n/a|swiftshader|2400|python3 tests/game_e2e.py w1 8 --base=$G --prefix=run_
 lobby_e2e|2|lobby,backend,tests,engine,shell|browser|tests/lobby_e2e.py:T7|fake|accept|swiftshader|2400|python3 tests/lobby_e2e.py $L
 account_delete_e2e|2|lobby,backend,tests|browser|tests/account_delete_e2e.py:lobby|fake|accept|swiftshader|1200|python3 tests/account_delete_e2e.py $L
+transfer_e2e|2|lobby,backend,tests|browser|tests/transfer_e2e.py:lobby (A1 / A4)|fake|n/a|swiftshader|1500|python3 tests/transfer_e2e.py $L
 lobby_v21|2|lobby,backend,tests,engine,shell|browser|tests/lobby_v21.py:T7|fake|accept|swiftshader|2400|python3 tests/lobby_v21.py $L
 lobby_v3|2|lobby,backend,tests,engine,shell|browser|tests/lobby_v3.py:T7|fake|replay|swiftshader|3000|python3 tests/lobby_v3.py $L
 lobby_v3b|2|lobby,backend,tests,engine,shell|browser|tests/lobby_v3b.py:T7|fake|scripted|swiftshader|3600|python3 tests/lobby_v3b.py $L

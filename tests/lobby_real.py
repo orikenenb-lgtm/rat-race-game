@@ -78,6 +78,7 @@ async def checkpoint_resume(b):
     pg.on('pageerror', lambda e: log('PAGEERR cp2', e))
     await pg.goto(BASE); await pg.wait_for_selector('.lb-home', timeout=120000)
     await pg.click('.lb-player'); await pg.wait_for_selector('.pf-recover'); await pg.fill('#pfRestore', code); await pg.press('#pfRestore', 'Enter')
+    await pg.click('#lbAsk [data-ask=yes]')   # A4: the restore asks first
     await pg.wait_for_function("document.querySelector('.pf-name h1') && document.querySelector('.pf-name h1').textContent.startsWith('טסט־צקא')", timeout=30000)
     await pg.click('[data-act="home"]'); await pg.wait_for_selector('[data-act="daily"]', timeout=30000)
     await pg.click('[data-act="daily"]'); await pg.wait_for_selector('#start', state='hidden', timeout=60000)

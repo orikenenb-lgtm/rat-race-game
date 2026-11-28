@@ -176,6 +176,7 @@ async def main():
         cC, C = await page(b, PHONE, 'light', 'C')
         await C.goto(BASE); await C.wait_for_selector('.lb-home'); await C.click('.lb-player'); await C.wait_for_selector('.pf-recover')
         await C.fill('#pfRestore', rc); await C.press('#pfRestore', 'Enter')
+        await C.click('#lbAsk [data-ask=yes]')   # A4: the restore asks first (which account, what happens to this device)
         await C.wait_for_function("document.querySelector('.pf-name h1') && document.querySelector('.pf-name h1').textContent.startsWith('טסט־לובי־ב')", timeout=20000)
         cprog = await C.evaluate("JSON.parse(localStorage.getItem('rr2-progress'))")
         check(cprog['stars']['w2'] >= 1, f'restore merged server progress {cprog["stars"]}')
