@@ -65,6 +65,34 @@ const cushionOf = (liq, exp) => (exp > 0 ? (liq * 100) / exp : 99);
 const heM = (n) => (+n === 1 ? 'חודש' : +n === 2 ? 'חודשיים' : `${n} חודשים`);
 export const DIMS = ['speed', 'resilience', 'decisions', 'happiness', 'business'].map((id) => { const d = (E.DIM_META || {})[id] || {}; return { id, icon: d.icon || '', title: d.title || id, order: d.orderText || '' }; });
 const oneDec = (x) => (Math.round(x * 10) / 10).toFixed(1).replace(/\.0$/, '');
+/** T35 (audit R1-16): a cushion in months as a reader can take it in — "1173.4 חודשים" (big-money maps) becomes "יותר מ־100 חודשים". */
+export const CUSHION_CAP = 100;
+export function cushionMonthsText(x) { const n = Math.max(0, +x || 0); return n > CUSHION_CAP ? `יותר מ־${CUSHION_CAP} חודשים` : heM(oneDec(n)); }
+/** The same rule over a finished sentence (the engine's recap.dims headlines, the crisis line): only the cushion phrase is touched. */
+export function readableCushion(text) {
+  return String(text ?? '').replace(/(הכרית הכי נמוכה:\s*)(\d+(?:\.\d+)?)\s*חודשים/g, (m, lead, n) => lead + cushionMonthsText(+n));
+}
+/**
+ * T14 (audit R2-03): the closing sentence of "החלטות מול מזל" follows the OUTCOME. The engine's learning.sentence (and the warm lines)
+ * only for a won game; a game that ended before half the way never gets a congratulating sentence, whatever the decision score says.
+ * {won, progress 0..1, q decision quality 0..100, luck ₪, engine: learning.sentence} → the sentence.
+ */
+export const END_SENT = {
+  goodBadLuck: 'ההחלטות שלך היו טובות — המזל פחות. עם אותן החלטות, בפעם הבאה סביר שתצא מהר יותר.',
+  good: 'החלטות טובות. ככה בונים הצלחה שחוזרת על עצמה.',
+  luckHelped: 'המזל עזר יותר מההחלטות. בפעם הבאה: תזרים, כרית וחוב לפני כל קנייה.',
+  improve: 'יש מקום לשפר: תסתכל על הכרית, על עלות החוב ועל מה שכל נכס מכניס באמת.',
+  halfGoodBadLuck: 'הגעת רחוק, והמזל לא עזר. עוד כמה החלטות כמו האלה — ובפעם הבאה יש סיכוי טוב לצאת מהמירוץ.',
+  halfGood: 'עברת יותר מחצי הדרך. כדי לצאת מהמירוץ חסרו עוד נכסים שמכניסים יותר ממה שהם עולים.',
+  shortBadLuck: 'הפעם זה לא הספיק — וגם המזל היה נגדך. בפעם הבאה: נכסים שמכניסים כל חודש, כרית בצד, וחוב רק כשהוא משתלם.',
+  short: 'הפעם זה לא הספיק. בפעם הבאה: נכסים שמכניסים כל חודש, כרית בצד, וחוב רק כשהוא משתלם.',
+};
+export function endSentence({ won = false, progress = 0, q = 0, luck = 0, engine = null } = {}) {
+  const pr = Math.max(0, Math.min(1, +progress || 0)); q = +q || 0; luck = +luck || 0;
+  if (won) return (typeof engine === 'string' && engine.trim()) ? engine : q >= 70 && luck < 0 ? END_SENT.goodBadLuck : q >= 70 ? END_SENT.good : luck > 0 ? END_SENT.luckHelped : END_SENT.improve;
+  if (pr >= 0.5) return q >= 70 && luck < 0 ? END_SENT.halfGoodBadLuck : q >= 70 ? END_SENT.halfGood : luck > 0 ? END_SENT.luckHelped : END_SENT.improve;
+  return luck < 0 ? END_SENT.shortBadLuck : END_SENT.short;
+}
 /** Fallback dims while the engine has no result.recap (T6 ENGINE part pending): facts read from checkEnd()/metrics() output and the
  *  timeline only; headlines are the §14.5 templates. {end, m (metrics at the end), tl, worldId, charId}. */
 export function dimsFallback({ end = {}, m = null, tl = null, worldId, charId, summary = null } = {}) {
@@ -82,7 +110,7 @@ export function dimsFallback({ end = {}, m = null, tl = null, worldId, charId, s
   for (const r of rows) { const c = cushionOf(r[2], r[5]); if (c < 1) under1++; if (minC == null || c < minC) { minC = c; minM = r[0]; } }
   const forced = int(st.autoLoans);
   const resilience = { facts: { crises: int(st.crises), crisisNoLoan: int(st.crisisNoLoan), forcedLoans: forced, forcedTotal: int(st.forcedLoans), negMonths: int(st.negMonths), minCushion: minC == null ? null : Math.round(minC * 10) / 10, minCushionM: minM, monthsUnder1: under1, bailout: !!(end.bailoutUsed) } };
-  const low = minC == null ? '' : fill(' הכרית הכי נמוכה: {x} (חודש {m}).', { x: heM(oneDec(Math.max(0, minC))), m: minM });
+  const low = minC == null ? '' : fill(' הכרית הכי נמוכה: {x} (חודש {m}).', { x: cushionMonthsText(minC), m: minM });
   resilience.headline = (int(st.crises) ? fill('עברת {c} משברים — {n} בלי הלוואה כפויה.', { c: int(st.crises), n: int(st.crisisNoLoan) }) : 'לא היו משברים.') + low;
   resilience.short = `${forced} הלוואות כפויות`;
   // decisions: the engine's verdict counts (learning.verdicts)
@@ -317,7 +345,7 @@ export function dimRowsHtml(dims, ctx = {}) {
   return `<ul class="t6-dims" id="t6Dims">${DIMS.map((d) => {
     const me = dims[d.id]; if (!me) return '';
     const cmp = ctx.rivals === 'done' ? compareLine(d.id, me, gl) : ctx.rivals === 'pending' ? `<small class="t6-cmp pend">${esc(T6.pending)}</small>` : '';
-    return `<li class="t6-dim" data-dim="${d.id}"><span class="t6-di" aria-hidden="true">${d.icon}</span><div><b>${esc(d.title)}</b><span class="t6-dh">${isoT(me.headline || '')}</span>${cmp}</div></li>`;
+    return `<li class="t6-dim" data-dim="${d.id}"><span class="t6-di" aria-hidden="true">${d.icon}</span><div><b>${esc(d.title)}</b><span class="t6-dh">${isoT(readableCushion(me.headline || ''))}</span>${cmp}</div></li>`;
   }).join('')}</ul>`;
 }
 /** §6.2.3 — the engine's recap.suggestion; until it exists, the engine's own tip (tipFor) with no rewind point */
@@ -377,7 +405,7 @@ export function renderMore(e, ctx = {}) {
   let crisis = '';
   if (R && 'crisis' in R) {
     const C = R.crisis;
-    crisis = !C ? `<p>${esc(T6.noCrisis)}</p>` : `<p><b>${esc(fill('המשבר הגדול: חודשים {from}–{to}', C))}</b></p><p>${isoT(fill('השווי הנקי ירד ב־{depth}. הכרית הכי נמוכה: {x} חודשים (חודש {m}).', { depth: fmtM(C.depth), x: C.trough ? C.trough.cushion : '', m: C.trough ? C.trough.m : '' }))}</p>${(C.responses || []).length ? `<p>מה עשית:</p><ul>${C.responses.map((r) => `<li>${isoT(r.text)}</li>`).join('')}</ul>` : ''}<p>${esc(C.recoveredAt != null ? fill('חזרת לשווי שלפני המשבר אחרי {n} חודשים.', { n: C.recoveredAt - C.to }) : 'עד סוף המשחק לא חזרת לשווי שלפני המשבר.')}</p>`;
+    crisis = !C ? `<p>${esc(T6.noCrisis)}</p>` : `<p><b>${esc(fill('המשבר הגדול: חודשים {from}–{to}', C))}</b></p><p>${isoT(readableCushion(fill('השווי הנקי ירד ב־{depth}. הכרית הכי נמוכה: {x} חודשים (חודש {m}).', { depth: fmtM(C.depth), x: C.trough ? C.trough.cushion : '', m: C.trough ? C.trough.m : '' })))}</p>${(C.responses || []).length ? `<p>מה עשית:</p><ul>${C.responses.map((r) => `<li>${isoT(r.text)}</li>`).join('')}</ul>` : ''}<p>${esc(C.recoveredAt != null ? fill('חזרת לשווי שלפני המשבר אחרי {n} חודשים.', { n: C.recoveredAt - C.to }) : 'עד סוף המשחק לא חזרת לשווי שלפני המשבר.')}</p>`;
   }
   const rivals = ctx.rivals && ctx.rivals !== 'off' ? rivalsSection(e, ctx) : '';
   const secs = [det(T6.sec.dl, dl), det(T6.sec.crisis, crisis), det(T6.sec.rivals, rivals), det(T6.sec.life, ctx.lifeHtml || ''), det(T6.sec.full, ctx.analysisHtml || ''), det(T6.sec.ach, (ctx.newsHtml || '') + (ctx.lessonHtml || ''), !!ctx.achOpen)].filter(Boolean).join('');

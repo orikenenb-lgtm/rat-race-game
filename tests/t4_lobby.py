@@ -42,7 +42,7 @@ async def t_welcome(b):
     head = (await pg.inner_text('.wl-card h1')) + ' ' + (await pg.inner_text('.wl-lead'))
     check(len(head.split()) <= 35 and '⚡' not in txt and '★★★' not in txt and 'תוכנית' not in txt, 'AC-O2 welcome: ≤ 35 words, no ⚡ / ★★★ / plan text')
     check(await pg.evaluate("document.activeElement && document.activeElement.dataset.act") == 'welcome-go', 'A11Y-3 initial focus on S-W3')
-    check((await pg.inner_text('[data-act=welcome-go]')).strip() == 'יאללה, משחק ראשון ←', 'S-W3 text')
+    check((await pg.inner_text('[data-act=welcome-go]')).strip() == 'להתחיל משחק ראשון ←', 'S-W3 text (T33: action-named)')
     await pg.screenshot(path=SHOT + 't4_01_welcome_phone.png')
     await pg.click('[data-act=welcome-pick]'); await pg.wait_for_selector('.lb-world', timeout=10000)
     tr = await pg.evaluate('(window.__t4trace||[]).map(x=>x.screen)')
@@ -796,7 +796,7 @@ async def t_review(b):
     c = await pg.evaluate('window.__lastCfg')
     check(c['tutorial'] is True and not c.get('tutorialFree'), f'review M-2 replayed tutorial: coaches yes, free rolls no ({c["tutorial"]}, {c.get("tutorialFree")})')
     await ctx.close()
-    # M-4: "יאללה, משחק ראשון" from a re-shown welcome never replaces a saved game silently
+    # M-4: "להתחיל משחק ראשון" from a re-shown welcome never replaces a saved game silently
     ctx, pg = await page(b, onboarded=False)
     await goto_lobby(pg, '.lb-welcome')
     await pg.click('[data-act=welcome-pick]'); await pg.wait_for_selector('.wv-char')

@@ -448,8 +448,14 @@ body.lb-lobby-open { overflow: hidden; }
 .end-acts { position: sticky; bottom: -40px; z-index: 3; display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 0; padding: 14px 20px calc(16px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(180deg, color-mix(in srgb, var(--paper) 0%, transparent), var(--paper) 16px); }
 .end-acts > * { flex: 1 1 160px; }
 .end-acts .lb-big { flex-basis: 100%; box-shadow: 0 4px 0 var(--gold2), 0 8px 22px rgba(201, 138, 18, .35); }
-.end-more { display: flex; gap: 10px; margin: 2px 20px 0; }
-.end-more .chip { flex: 1; min-height: var(--tap); }
+/* T35: the end screen's "עוד אפשרויות" — a disclosure, so only 1 primary + ≤ 3 secondary actions are on screen */
+.end-more { margin: 4px 20px 0; }
+.end-more > summary { min-height: var(--tap); display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 999px; border: 1px solid var(--line); font-weight: 700; cursor: pointer; list-style: none; }
+.end-more > summary::-webkit-details-marker { display: none; }
+.end-more > summary::after { content: '▾'; font-size: 12px; }
+.end-more[open] > summary::after { content: '▴'; }
+.end-more-b { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.end-more-b > * { flex: 1 1 140px; min-height: var(--tap); }
 @media (min-width: 601px) {
   .end-new { grid-template-columns: 1fr 1fr; }
   .end-new > .end-unlock, .end-new > :only-child, .end-new > :last-child:nth-child(odd) { grid-column: 1 / -1; }
@@ -1150,3 +1156,36 @@ body.lb-lobby-open { overflow: hidden; }
 .acct-done { margin: 0; padding: 12px; border-radius: 12px; background: light-dark(#e3f6ec, #173527); color: var(--green); font-weight: 700; }
 .pf-legal { text-align: center; }
 .pf-legal a { color: inherit; }
+
+/* ===== A3 (audit 2026-11-28): lobby & end screen ===== */
+/* T33: secondary calls to action — gold outline, never a second gold fill next to the view's primary */
+.lb-cta2 { background: var(--paper); color: var(--ink); font-weight: 800; border: 2px solid var(--gold); box-shadow: 0 3px 0 var(--gold2); }
+.lb-cta2:hover:not(:disabled) { background: light-dark(#fff4d6, #3a3020); }
+.lb-cta2:focus-visible { box-shadow: 0 3px 0 var(--gold2), 0 0 0 4px var(--paper), 0 0 0 7px var(--gold2); }
+/* T33: the saved game is the first action on home */
+.lb-cont-home { display: flex; flex-direction: column; gap: 4px; }
+.lb-cont-home .primary { width: 100%; min-height: 58px; font-size: 18px; border-radius: 18px; }
+.lb-cont-home small { font-size: 14px; color: var(--mut); text-align: center; }
+/* T07: the invite asks before joining */
+.lb-invite .lb-acts { margin-top: 12px; }
+.lb-invite .lb-acts button:not(.primary), .lb-inv-no { background: rgba(255, 255, 255, .16); color: #fff; border: 1px solid rgba(255, 255, 255, .45); }
+.lb-inv-no { margin-top: 8px; }
+.lb-invite h2 bdi { font-family: ui-monospace, monospace; letter-spacing: .08em; }
+/* T38: the trail names its next locked steps instead of a wall of 🔒 dots */
+.map-trail li.tease span:first-child { min-width: 30px; }
+.map-trail li.tease .tr-txt { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; height: auto; padding: 2px 4px 2px 0; border-radius: 0; background: none; box-shadow: none; font-size: 12px; font-weight: 700; color: var(--ink); text-align: start; }
+.map-trail li.tease .tr-txt b { font-size: 13px; line-height: 1.2; }
+.map-trail li.tease .tr-txt small { font-size: 12px; font-weight: 600; color: var(--mut); line-height: 1.2; }
+.map-trail li.more span { padding: 0 10px; font-size: 12px; }
+/* T08: totals + the practice badge */
+.pf-title { flex-wrap: wrap; }
+.pf-done { font-weight: 700; color: var(--mut); font-size: 14px; }
+.pf-practice { display: inline-block; margin-top: 2px; font-style: normal; font-size: 12px; font-weight: 800; color: light-dark(#0f5e3a, #7fe0b0); }
+.map-tag-learn { background: rgba(37, 99, 235, .92) !important; }
+/* T09: ∞ opened */
+.end-open { margin: 8px 20px 0; padding: 10px 14px; border-radius: 14px; background: light-dark(#efe7ff, #2c2446); font-size: 15px; line-height: 1.4; text-align: center; }
+/* T35 / R1-17: achievement toasts never sit on the end-screen title while the lobby overlay is up */
+/* (mid-screen: the title is at the top, the sticky actions at the bottom; both toasts ignore the pointer) */
+body.lb-lobby-open #achv, body:has(.lb-end) #lb-toast { top: 42%; bottom: auto; }
+/* T35: on a phone the (≤ 3) secondary actions share one row under the primary, so the sticky bar stays two rows high */
+@media (max-width: 560px) { .end-acts > :not(.lb-big) { flex: 1 1 88px; min-width: 0; padding-inline: 6px; font-size: 14px; white-space: nowrap; } }

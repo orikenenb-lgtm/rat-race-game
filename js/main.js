@@ -145,7 +145,7 @@ function fallbackLobby() {
       <div class="row"><span>★★★</span><span class="num">עד חודש ${t.t3}</span></div></button>`; }).join('')}</div>
     <label class="fbt"><input type="checkbox" id="fbTut" ${pick.tutorial ? 'checked' : ''}> משחק ראשון? הדרכה קצרה + עסקה ראשונה קלה</label>
     ${(typeof EN.scenarioList === 'function' ? EN.scenarioList() : []).length ? `<h3 class="fbh">🕰️ מכונת הזמן — שוק אמיתי</h3><div class="fbw">${EN.scenarioList().map((x) => `<button class="fbworld histw" data-h="${esc(x.id)}" style="--s1:#efe2c4;--s2:#c9b089"><small>${esc(x.start || '')}</small><b>${esc(x.name)}</b><span>${esc(x.blurb || '')}</span></button>`).join('')}</div>` : ''}
-    <button class="primary wide" id="fbGo">${sv ? 'משחק חדש' : 'יאללה, משחקים'}</button>
+    <button class="${sv ? '' : 'primary '}wide" id="fbGo">${sv ? 'להתחיל משחק חדש' : 'להתחיל משחק'}</button>
     <p class="note">המספרים מפושטים כדי שהמשחק יזרום — העקרונות אמיתיים.</p></div>`;
   const r = root();
   r.onclick = (e) => {

@@ -63,8 +63,8 @@ class Mock:
     def answer(s, fn, b):
         if fn in ('rr_profile', 'rr_sync_progress2'): return s.profile()
         if fn == 'rr_claim_energy': return {'total': 0, 'from': []}
-        if fn == 'rr_daily': return {'key': 'd', 'world': 'w1', 'char_index': 0, 'max_months': X1, 'ends_at': FUT, 'my_status': None, 'streak': X1, 'board': rows(s.my_verified)}
-        if fn == 'rr_weekly': return {'key': 'w', 'world': 'w1', 'char_index': 1, 'ends_at': FUT, 'my_status': None, 'board': rows(s.my_verified)}
+        if fn == 'rr_daily': return {'key': s.fb.day_key(), 'world': 'w1', 'char_index': 0, 'max_months': X1, 'ends_at': FUT, 'my_status': None, 'streak': X1, 'board': rows(s.my_verified)}
+        if fn == 'rr_weekly': return {'key': s.fb.week_key(), 'world': 'w1', 'char_index': 1, 'ends_at': FUT, 'my_status': None, 'board': rows(s.my_verified)}
         if fn == 'rr_my_groups': return [{'id': 'g1', 'code': 'ABC123', 'name': X1, 'is_owner': True, 'members': X1, 'active': X2}]
         if fn == 'rr_group':
             return {'id': 'g1', 'code': 'ABC123', 'name': X1, 'is_owner': True,
@@ -301,7 +301,8 @@ async def learning_flow(b):
     L = await pg.inner_text('.end-learn')
     check('איכות ההחלטות' in L and 'מזל' in L and '78/100' in L, 'two bars: decision quality vs luck')
     check(await pg.evaluate("parseFloat(document.querySelector('.lr-bar.dq i').style.width)") == 78 and await pg.locator('.lr-bar.luck i.neg').count() == 1, 'bar widths: quality 78%, luck against you')
-    check('המזל פחות' in L, 'one-line explanation from the engine')
+    # T14 (audit R2-03): the engine's sentence is shown only for a WON game; this one is lost (87 % of the way, DQ 78, luck against)
+    check('המזל פחות' not in L and 'הגעת רחוק, והמזל לא עזר' in L, 'one-line explanation follows the outcome (lost: not the engine\'s won-game sentence)')
     check('כדאי לחזק' in L and 'כרית ביטחון' in L, 'weakest principle (cushion 42%) shown')
     check('הכי חזק' in L and 'זמן וכוח' in L, 'strongest principle shown on the first game (T4 N12: "זמן וכוח")')
     check('בניין 4 דירות' in L, 'the decision worth rethinking is named')
