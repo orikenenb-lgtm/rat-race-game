@@ -197,6 +197,8 @@ async def csp_check(b):
     M = Mock(); ctx, pg = await page(b, DESK, 'light', 'csp', mock=M, csp=csp)
     await ctx.route('**/assets/history/card.webp', lambda r: r.fulfill(status=404, body='nope'))
     await pg.goto(BASE); await pg.wait_for_selector('.lb-home'); await pg.wait_for_timeout(1500)
+    # the art is loading="lazy": since w25 + the ∞ card the history row sits below the fold, so bring it into view before it can fail
+    await pg.evaluate("document.querySelector('.map-hist-art') && document.querySelector('.map-hist-art').scrollIntoView({ block: 'center' })"); await pg.wait_for_timeout(1200)
     check(await pg.evaluate("!!document.querySelector('.map-hist-art img') && getComputedStyle(document.querySelector('.map-hist-art img')).display === 'none'"), 'broken history art hides itself (no inline onerror)')
     await pg.evaluate("import('./js/progress.js').then(P => P._reset({ stars: { w1: 1 }, tutorialDone: true, gamesPlayed: 2 }))")
     await pg.evaluate("import('./js/lobby.js').then(m => m.openLobby('history'))"); await pg.wait_for_selector('.hs-head'); await pg.wait_for_timeout(1200)
