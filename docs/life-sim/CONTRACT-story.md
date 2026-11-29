@@ -4,7 +4,7 @@ Owner: teams 2 + 3 (simulation, `js/lifesim/sim/*`, `js/lifesim/time.js`). Reade
 `content/events/*`, `content/people.js`). Branch `work/life-a`. A change here goes through the owner.
 
 Status line (kept current by the owner):
-**v1 — signature frozen. Implementation: see the "Implementation status" table at the end of this file.**
+**v1 — signature frozen and implemented (commit `7db0065` and later on `work/life-a`); covered by `tests/lifesim_recovery.test.mjs` section D (31 checks) and `tests/lifesim_time.test.mjs` section E.**
 
 ## 1. The one hook point
 
@@ -57,7 +57,7 @@ Rules of the helpers:
 | `rng` | Stream `story` (`state.rng.story`). The tick draws **exactly two** numbers from it every month — also when no hook is installed and when there is no card — so the stream position is always `2 × months`. The story engine must not call `rng.next(state, …)` itself on any stream. `extra(tag)` is for secondary detail (a delay inside `after: [3, 6]`, a `chanceBp`); it never moves a stream. |
 | `pay` / `receive` | `amount` = positive integer agorot (throws otherwise). `tag` is a short `[a-z0-9_-]+` string, unique within the month — the ledger key is `m<month>:story:<tag>` and a repeated key throws (use `<eventId>-<choiceId>`). `account` must match `X:story` / `X:story:<sub>` for `pay` and `I:story` / `I:story:<sub>` for `receive`. Entry kind is `'story'`, `memo` is the Hebrew line the ledger shows. |
 | money model | There are no receivables in schema 2. Lending to a friend is `pay` (an expense) now and `receive` (income) if it comes back. Net worth stays `cash − liabilities`. |
-| `spendBlocks` | Takes from the blocks that are still free this month. A choice that costs a block is only applicable when it returns `true`; the UI can ask in advance with `time.planMonth(state, choice).free`. Story blocks cost no energy by themselves (use `addEnergy`), but a month with no free block left has no rest (+2 is lost). |
+| `spendBlocks` | Takes from the blocks that are still free this month. `n` = integer ≥ 0. With a `label` it leaves a log line `story-blocks`. A choice that costs a block is only applicable when it returns `true`; the UI can ask in advance with `time.planMonth(state, choice).free`. Story blocks cost no energy by themselves (use `addEnergy`), but a month with no free block left has no rest (+2 is lost). |
 | `ctx.plan.people` | `1` when the player gave a block to people this month (+1 energy is already counted by the simulation); the story engine decides whom it moves. |
 
 ## 3. What the story engine may read and write
@@ -90,7 +90,7 @@ Simulation facts an event may test (all plain state, all saved):
 
 | Fact | Where |
 |---|---|
-| what happened last month / this month so far | `state.log` entries `{m, t, d}` with `t` in: `hired`, `laid-off`, `quit`, `raise`, `shock`, `loan-new`, `loan-refused`, `loan-missed`, `loan-closed`, `plan-rejected`, `burnout-drop`, `low-energy`, `arrangement-start`, `arrangement-more`, `arrangement-end`, `moved`. The unplanned expense (`shock`) and month-end notes of month `m` are written after the hook: read them in month `m + 1`. |
+| what happened last month / this month so far | `state.log` entries `{m, t, d}` with `t` in: `hired`, `laid-off`, `quit`, `hours`, `unpaid-leave`, `raise`, `shock`, `loan-new`, `loan-refused`, `loan-missed`, `loan-closed`, `lifestyle-refused`, `plan-rejected`, `burnout-drop`, `low-energy`, `story-blocks`, `arrangement-start`, `arrangement-more`, `arrangement-missed`, `arrangement-end`, `moved`, `rules-upgraded`, `bankrupt` (rules-1 lives only). The log keeps the last 60 lines. The unplanned expense (`shock`) and month-end notes of month `m` are written after the hook: read them in month `m + 1`. |
 | collapse and recovery (GDD §12, task T7-05) | `state.arrangement` — `null`, or `{start, count, balance, payment, monthsLeft, …}` while a debt arrangement runs; `state.record.arrangements` (how many ever), `state.record.lastEnd` (month the last one was fully paid). A collapse no longer stops the life: `state.status` stays `'active'`. |
 | warning before a collapse | `view(state).collapse` → `{arrearsBp, missed, of}` (unpaid bills as a share of the collapse threshold in bp; the worst run of missed loan payments; out of 3) |
 | time and energy | `state.time.energy`, `view(state).blocks`, `view(state).lowEnergy` |
@@ -121,9 +121,30 @@ Every field stays optional; an invalid field is ignored and, for the plan, repor
 
 | Part | State |
 |---|---|
-| This document | written first, before the code |
-| `tick(state, choice, hooks)` with `hooks.story` | not yet — follows the split of `sim.js` |
-| `ctx.rng`, stream `story`, schema 2 fields | not yet |
-| `ctx.pay` / `receive` / `note` | not yet |
-| `ctx.spendBlocks` / `freeBlocks` / `plan` / `addEnergy` | not yet — arrives with `time.js` |
-| `state.arrangement`, `view().collapse` | not yet |
+| This document | written first, before the code (`65f7bba`) |
+| `tick(state, choice, hooks)` / `step(…)` with `hooks.story` at step 3b | built — `js/lifesim/sim/month.js` |
+| `ctx.rng` (`card`, `followUp`, `extra(tag)`), stream `story`, schema-2 fields `state.story` / `state.people` | built — `rng.js` `STREAMS`, `state.js` |
+| `ctx.pay` / `receive` / `note` | built; bad input throws (tested) |
+| `ctx.spendBlocks` / `freeBlocks` / `plan` / `addEnergy` | built — `js/lifesim/time.js` |
+| `state.arrangement`, `state.record`, `view().collapse`, `view().arrangement` | built — `sim/credit.js` |
+
+## Notes for team 7 after the implementation
+
+1. **Lives on rules 1.** A schema-1 save is migrated with `state.rules === 1` and keeps the old economy (no time plan, a collapse
+   ends the game) until the player accepts the new rules (`upgradeRules(state)`). The hook is still called for such a life while
+   it is active: `ctx.plan` is then 8 loose blocks, `spendBlocks` works against those 8, `addEnergy` does nothing (returns 0),
+   `ctx.energy` is 7 and `ctx.low` is false. A life that has ended (`status === 'bankrupt'`, rules 1 only) never calls the hook.
+2. **Run your tests against this branch**: `import { tick, step, view, generateOpening, problems } from '../js/lifesim/index.js'`
+   in `/home/claude/wt-life-a`. `index.js` also exports `time` (`time.planMonth`, `time.timeSummary`, `time.NAMES`).
+3. **The import scan is now recursive.** `tests/lifesim_core.test.mjs` (section C) reads every `.js` under `js/lifesim/` except
+   `ui/`, `view3d/`, `services/`: only relative imports that stay inside `js/lifesim`, and none of the words `document`,
+   `window`, `localStorage`, `requestAnimationFrame`, `performance`, `THREE` outside comments. `story.js`, `content/people.js` and
+   `content/events/*` are covered by it as soon as they exist.
+4. **`state.story.flags`** is created empty for you; `state.story` may hold more keys of yours (it is plain JSON and is saved).
+   `problems(state)` only checks that `state.story` and `state.people` are objects.
+5. **People block.** `ctx.plan.people === 1` is the only signal; which person it was is yours to store (for example from
+   `ctx.answer` or a field of your own in `choice.event`).
+6. **Collapse storyline (T7-05).** The month a collapse happens ends with `state.arrangement.restart === state.month` and a log
+   line `arrangement-start` (first) or `arrangement-more` (again); you see it in the hook of the next month. A renter's move is
+   the log line `moved`. The end is `arrangement-end` and `state.record.lastEnd`. While it runs: no loans, no overdraft, the
+   lifestyle `comfortable` is refused, and a chapter does not open.

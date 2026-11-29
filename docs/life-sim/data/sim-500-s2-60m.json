@@ -1,0 +1,564 @@
+{
+ "seeds": 500,
+ "months": 60,
+ "firstSeed": 1,
+ "ticks": 450000,
+ "rows": [
+  {
+   "policy": "steady",
+   "bg": "rich",
+   "n": 500,
+   "collapsePct": 0,
+   "recoveredPct": 0,
+   "arrangementsPerCollapsed": 0,
+   "chapterPct": 100,
+   "medianChapterMonth": 9,
+   "employedAt12Pct": 99.2,
+   "medianNetWorth12": 9194733,
+   "medianNetWorthEnd": 40223379,
+   "medianCollapseMonth": null,
+   "monthsLived": 30000,
+   "lowEnergyMonthsPct": 0,
+   "burnoutLivesPct": 0,
+   "burnoutMonths": 0,
+   "medianEnergyEnd": 10,
+   "rejectedPlanMonths": 0,
+   "byTemplate": {
+    "r1": {
+     "n": 154,
+     "collapsePct": 0,
+     "chapterPct": 100
+    },
+    "r3": {
+     "n": 158,
+     "collapsePct": 0,
+     "chapterPct": 100
+    },
+    "r2": {
+     "n": 188,
+     "collapsePct": 0,
+     "chapterPct": 100
+    }
+   }
+  },
+  {
+   "policy": "steady",
+   "bg": "middle",
+   "n": 500,
+   "collapsePct": 0,
+   "recoveredPct": 0,
+   "arrangementsPerCollapsed": 0,
+   "chapterPct": 99.6,
+   "medianChapterMonth": 9,
+   "employedAt12Pct": 99,
+   "medianNetWorth12": 4504068,
+   "medianNetWorthEnd": 28341819,
+   "medianCollapseMonth": null,
+   "monthsLived": 30000,
+   "lowEnergyMonthsPct": 0,
+   "burnoutLivesPct": 0,
+   "burnoutMonths": 0,
+   "medianEnergyEnd": 10,
+   "rejectedPlanMonths": 0,
+   "byTemplate": {
+    "m1": {
+     "n": 154,
+     "collapsePct": 0,
+     "chapterPct": 100
+    },
+    "m3": {
+     "n": 158,
+     "collapsePct": 0,
+     "chapterPct": 100
+    },
+    "m2": {
+     "n": 188,
+     "collapsePct": 0,
+     "chapterPct": 98.9
+    }
+   }
+  },
+  {
+   "policy": "steady",
+   "bg": "poor",
+   "n": 500,
+   "collapsePct": 1,
+   "recoveredPct": 100,
+   "arrangementsPerCollapsed": 1,
+   "chapterPct": 100,
+   "medianChapterMonth": 10,
+   "employedAt12Pct": 99.2,
+   "medianNetWorth12": 2944004,
+   "medianNetWorthEnd": 25012672,
+   "medianCollapseMonth": 4,
+   "monthsLived": 30000,
+   "lowEnergyMonthsPct": 0,
+   "burnoutLivesPct": 0,
+   "burnoutMonths": 0,
+   "medianEnergyEnd": 10,
+   "rejectedPlanMonths": 0,
+   "byTemplate": {
+    "p1": {
+     "n": 154,
+     "collapsePct": 0.6,
+     "chapterPct": 100
+    },
+    "p3": {
+     "n": 158,
+     "collapsePct": 1.9,
+     "chapterPct": 100
+    },
+    "p2": {
+     "n": 188,
+     "collapsePct": 0.5,
+     "chapterPct": 100
+    }
+   }
+  },
+  {
+   "policy": "spender",
+   "bg": "rich",
+   "n": 500,
+   "collapsePct": 0,
+   "recoveredPct": 0,
+   "arrangementsPerCollapsed": 0,
+   "chapterPct": 100,
+   "medianChapterMonth": 9,
+   "employedAt12Pct": 98.8,
+   "medianNetWorth12": 5378030,
+   "medianNetWorthEnd": 16550546,
+   "medianCollapseMonth": null,
+   "monthsLived": 30000,
+   "lowEnergyMonthsPct": 33.8,
+   "burnoutLivesPct": 37.6,
+   "burnoutMonths": 3175,
+   "medianEnergyEnd": 9,
+   "rejectedPlanMonths": 0,
+   "byTemplate": {
+    "r1": {
+     "n": 154,
+     "collapsePct": 0,
+     "chapterPct": 100
+    },
+    "r3": {
+     "n": 158,
+     "collapsePct": 0,
+     "chapterPct": 100
+    },
+    "r2": {
+     "n": 188,
+     "collapsePct": 0,
+     "chapterPct": 100
+    }
+   }
+  },
+  {
+   "policy": "spender",
+   "bg": "middle",
+   "n": 500,
+   "collapsePct": 36,
+   "recoveredPct": 91.1,
+   "arrangementsPerCollapsed": 1,
+   "chapterPct": 95.4,
+   "medianChapterMonth": 11,
+   "employedAt12Pct": 98.2,
+   "medianNetWorth12": 1889708,
+   "medianNetWorthEnd": 11541577,
+   "medianCollapseMonth": 30,
+   "monthsLived": 30000,
+   "lowEnergyMonthsPct": 0,
+   "burnoutLivesPct": 0,
+   "burnoutMonths": 0,
+   "medianEnergyEnd": 10,
+   "rejectedPlanMonths": 0,
+   "byTemplate": {
+    "m1": {
+     "n": 154,
+     "collapsePct": 0,
+     "chapterPct": 100
+    },
+    "m3": {
+     "n": 158,
+     "collapsePct": 0,
+     "chapterPct": 100
+    },
+    "m2": {
+     "n": 188,
+     "collapsePct": 95.7,
+     "chapterPct": 87.8
+    }
+   }
+  },
+  {
+   "policy": "spender",
+   "bg": "poor",
+   "n": 500,
+   "collapsePct": 31,
+   "recoveredPct": 52.9,
+   "arrangementsPerCollapsed": 1,
+   "chapterPct": 86.8,
+   "medianChapterMonth": 11,
+   "employedAt12Pct": 98.6,
+   "medianNetWorth12": 432472,
+   "medianNetWorthEnd": 8059595,
+   "medianCollapseMonth": 34,
+   "monthsLived": 30000,
+   "lowEnergyMonthsPct": 0,
+   "burnoutLivesPct": 0,
+   "burnoutMonths": 0,
+   "medianEnergyEnd": 10,
+   "rejectedPlanMonths": 0,
+   "byTemplate": {
+    "p1": {
+     "n": 154,
+     "collapsePct": 0.6,
+     "chapterPct": 100
+    },
+    "p3": {
+     "n": 158,
+     "collapsePct": 4.4,
+     "chapterPct": 100
+    },
+    "p2": {
+     "n": 188,
+     "collapsePct": 78.2,
+     "chapterPct": 64.9
+    }
+   }
+  },
+  {
+   "policy": "idle",
+   "bg": "rich",
+   "n": 500,
+   "collapsePct": 92.8,
+   "recoveredPct": 0,
+   "arrangementsPerCollapsed": 6.3,
+   "chapterPct": 0,
+   "medianChapterMonth": null,
+   "employedAt12Pct": 0,
+   "medianNetWorth12": 1551346,
+   "medianNetWorthEnd": -9058388,
+   "medianCollapseMonth": 24,
+   "monthsLived": 30000,
+   "lowEnergyMonthsPct": 0,
+   "burnoutLivesPct": 0,
+   "burnoutMonths": 0,
+   "medianEnergyEnd": 10,
+   "rejectedPlanMonths": 0,
+   "byTemplate": {
+    "r1": {
+     "n": 154,
+     "collapsePct": 76.6,
+     "chapterPct": 0
+    },
+    "r3": {
+     "n": 158,
+     "collapsePct": 100,
+     "chapterPct": 0
+    },
+    "r2": {
+     "n": 188,
+     "collapsePct": 100,
+     "chapterPct": 0
+    }
+   }
+  },
+  {
+   "policy": "idle",
+   "bg": "middle",
+   "n": 500,
+   "collapsePct": 100,
+   "recoveredPct": 0,
+   "arrangementsPerCollapsed": 8.2,
+   "chapterPct": 0,
+   "medianChapterMonth": null,
+   "employedAt12Pct": 0,
+   "medianNetWorth12": -2564044,
+   "medianNetWorthEnd": -19501146,
+   "medianCollapseMonth": 8,
+   "monthsLived": 30000,
+   "lowEnergyMonthsPct": 0,
+   "burnoutLivesPct": 0,
+   "burnoutMonths": 0,
+   "medianEnergyEnd": 10,
+   "rejectedPlanMonths": 0,
+   "byTemplate": {
+    "m1": {
+     "n": 154,
+     "collapsePct": 100,
+     "chapterPct": 0
+    },
+    "m3": {
+     "n": 158,
+     "collapsePct": 100,
+     "chapterPct": 0
+    },
+    "m2": {
+     "n": 188,
+     "collapsePct": 100,
+     "chapterPct": 0
+    }
+   }
+  },
+  {
+   "policy": "idle",
+   "bg": "poor",
+   "n": 500,
+   "collapsePct": 100,
+   "recoveredPct": 0,
+   "arrangementsPerCollapsed": 8.7,
+   "chapterPct": 0,
+   "medianChapterMonth": null,
+   "employedAt12Pct": 0,
+   "medianNetWorth12": -4656464,
+   "medianNetWorthEnd": -24513012,
+   "medianCollapseMonth": 4,
+   "monthsLived": 30000,
+   "lowEnergyMonthsPct": 0,
+   "burnoutLivesPct": 0,
+   "burnoutMonths": 0,
+   "medianEnergyEnd": 10,
+   "rejectedPlanMonths": 0,
+   "byTemplate": {
+    "p1": {
+     "n": 154,
+     "collapsePct": 100,
+     "chapterPct": 0
+    },
+    "p3": {
+     "n": 158,
+     "collapsePct": 100,
+     "chapterPct": 0
+    },
+    "p2": {
+     "n": 188,
+     "collapsePct": 100,
+     "chapterPct": 0
+    }
+   }
+  },
+  {
+   "policy": "grinder",
+   "bg": "rich",
+   "n": 500,
+   "collapsePct": 0,
+   "recoveredPct": 0,
+   "arrangementsPerCollapsed": 0,
+   "chapterPct": 100,
+   "medianChapterMonth": 9,
+   "employedAt12Pct": 98.8,
+   "medianNetWorth12": 10522393,
+   "medianNetWorthEnd": 41692688,
+   "medianCollapseMonth": null,
+   "monthsLived": 30000,
+   "lowEnergyMonthsPct": 93.6,
+   "burnoutLivesPct": 100,
+   "burnoutMonths": 26222,
+   "medianEnergyEnd": 0,
+   "rejectedPlanMonths": 0,
+   "byTemplate": {
+    "r1": {
+     "n": 154,
+     "collapsePct": 0,
+     "chapterPct": 100
+    },
+    "r3": {
+     "n": 158,
+     "collapsePct": 0,
+     "chapterPct": 100
+    },
+    "r2": {
+     "n": 188,
+     "collapsePct": 0,
+     "chapterPct": 100
+    }
+   }
+  },
+  {
+   "policy": "grinder",
+   "bg": "middle",
+   "n": 500,
+   "collapsePct": 0,
+   "recoveredPct": 0,
+   "arrangementsPerCollapsed": 0,
+   "chapterPct": 100,
+   "medianChapterMonth": 9,
+   "employedAt12Pct": 98.6,
+   "medianNetWorth12": 5832385,
+   "medianNetWorthEnd": 29545830,
+   "medianCollapseMonth": null,
+   "monthsLived": 30000,
+   "lowEnergyMonthsPct": 92.9,
+   "burnoutLivesPct": 100,
+   "burnoutMonths": 26038,
+   "medianEnergyEnd": 0,
+   "rejectedPlanMonths": 0,
+   "byTemplate": {
+    "m1": {
+     "n": 154,
+     "collapsePct": 0,
+     "chapterPct": 100
+    },
+    "m3": {
+     "n": 158,
+     "collapsePct": 0,
+     "chapterPct": 100
+    },
+    "m2": {
+     "n": 188,
+     "collapsePct": 0,
+     "chapterPct": 100
+    }
+   }
+  },
+  {
+   "policy": "grinder",
+   "bg": "poor",
+   "n": 500,
+   "collapsePct": 1,
+   "recoveredPct": 100,
+   "arrangementsPerCollapsed": 1,
+   "chapterPct": 100,
+   "medianChapterMonth": 10,
+   "employedAt12Pct": 98.8,
+   "medianNetWorth12": 4168664,
+   "medianNetWorthEnd": 26546431,
+   "medianCollapseMonth": 4,
+   "monthsLived": 30000,
+   "lowEnergyMonthsPct": 94,
+   "burnoutLivesPct": 100,
+   "burnoutMonths": 26287,
+   "medianEnergyEnd": 0,
+   "rejectedPlanMonths": 0,
+   "byTemplate": {
+    "p1": {
+     "n": 154,
+     "collapsePct": 0.6,
+     "chapterPct": 100
+    },
+    "p3": {
+     "n": 158,
+     "collapsePct": 1.9,
+     "chapterPct": 100
+    },
+    "p2": {
+     "n": 188,
+     "collapsePct": 0.5,
+     "chapterPct": 100
+    }
+   }
+  },
+  {
+   "policy": "parttime",
+   "bg": "rich",
+   "n": 500,
+   "collapsePct": 0,
+   "recoveredPct": 0,
+   "arrangementsPerCollapsed": 0,
+   "chapterPct": 100,
+   "medianChapterMonth": 9,
+   "employedAt12Pct": 99,
+   "medianNetWorth12": 4745894,
+   "medianNetWorthEnd": 11717909,
+   "medianCollapseMonth": null,
+   "monthsLived": 30000,
+   "lowEnergyMonthsPct": 0,
+   "burnoutLivesPct": 0,
+   "burnoutMonths": 0,
+   "medianEnergyEnd": 10,
+   "rejectedPlanMonths": 0,
+   "byTemplate": {
+    "r1": {
+     "n": 154,
+     "collapsePct": 0,
+     "chapterPct": 100
+    },
+    "r3": {
+     "n": 158,
+     "collapsePct": 0,
+     "chapterPct": 100
+    },
+    "r2": {
+     "n": 188,
+     "collapsePct": 0,
+     "chapterPct": 100
+    }
+   }
+  },
+  {
+   "policy": "parttime",
+   "bg": "middle",
+   "n": 500,
+   "collapsePct": 37.4,
+   "recoveredPct": 2.7,
+   "arrangementsPerCollapsed": 1.9,
+   "chapterPct": 63.2,
+   "medianChapterMonth": 10,
+   "employedAt12Pct": 98.4,
+   "medianNetWorth12": 854415,
+   "medianNetWorthEnd": 3834681,
+   "medianCollapseMonth": 19,
+   "monthsLived": 30000,
+   "lowEnergyMonthsPct": 0,
+   "burnoutLivesPct": 0,
+   "burnoutMonths": 0,
+   "medianEnergyEnd": 10,
+   "rejectedPlanMonths": 0,
+   "byTemplate": {
+    "m1": {
+     "n": 154,
+     "collapsePct": 0,
+     "chapterPct": 100
+    },
+    "m3": {
+     "n": 158,
+     "collapsePct": 0,
+     "chapterPct": 100
+    },
+    "m2": {
+     "n": 188,
+     "collapsePct": 99.5,
+     "chapterPct": 2.1
+    }
+   }
+  },
+  {
+   "policy": "parttime",
+   "bg": "poor",
+   "n": 500,
+   "collapsePct": 38.6,
+   "recoveredPct": 2.1,
+   "arrangementsPerCollapsed": 2,
+   "chapterPct": 57.2,
+   "medianChapterMonth": 23,
+   "employedAt12Pct": 98.6,
+   "medianNetWorth12": -431462,
+   "medianNetWorthEnd": 1176949,
+   "medianCollapseMonth": 13,
+   "monthsLived": 30000,
+   "lowEnergyMonthsPct": 0,
+   "burnoutLivesPct": 0,
+   "burnoutMonths": 0,
+   "medianEnergyEnd": 10,
+   "rejectedPlanMonths": 0,
+   "byTemplate": {
+    "p1": {
+     "n": 154,
+     "collapsePct": 1.3,
+     "chapterPct": 83.1
+    },
+    "p3": {
+     "n": 158,
+     "collapsePct": 1.9,
+     "chapterPct": 100
+    },
+    "p2": {
+     "n": 188,
+     "collapsePct": 100,
+     "chapterPct": 0
+    }
+   }
+  }
+ ],
+ "bad": []
+}
