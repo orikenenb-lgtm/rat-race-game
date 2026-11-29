@@ -3,7 +3,7 @@
 // the end; on later rules it becomes a debt arrangement). Read-only: every line is a field of the saved state.
 import { h, rich, money, num, lines } from '../dom.js';
 import { L, story } from '../store.js';
-import { BG_NAME, HOUSING, gg } from '../text.js';
+import { BG_NAME, HOUSING } from '../text.js';
 import { storyNote } from './board.js';
 
 const row = (a, b, cls = '') => h('div', { class: 'row ' + cls }, h('span', null, a), h('b', null, b));
@@ -11,7 +11,7 @@ const CLOSE = ['עוד רחוק', 'מכרים', 'קשר רגיל', 'קשר טו�
 const monthsText = (n) => (n === 1 ? 'חודש אחד' : n + ' חודשים');
 
 export function renderSummary(ctx) {
-  const st = ctx.st, p = st.person, O = L.openings, ended = st.status !== 'active', g = gg(st);
+  const st = ctx.st, p = st.person, O = L.openings, ended = st.status !== 'active';
   const tpl = O.TEMPLATES.find((t) => t.id === p.tpl) || { name: '' }, dream = O.DREAMS.find((d) => d.id === p.dream) || { name: p.dream };
   const ch = L.chapterStatus(st), nw = L.netWorth(st), open = st.goals.openNetWorth, job = st.job ? L.jobById(st.job.id) : null;
   const owned = st.assets || [], people = story.peopleView(st).filter((x) => x.met), notes = ctx.journal().items;
@@ -27,7 +27,7 @@ export function renderSummary(ctx) {
   if (lost.length) crises.push(`${lost.length === 1 ? 'יעד אחד שהושג הפסיק' : lost.length + ' יעדים שהושגו הפסיקו'} להיספר, ומחכים לחזור.`);
   return h('div', { class: 'ls-summary', id: 'lsSummary', 'data-ended': ended ? '1' : '0' },
     h('p', { class: 'ls-kicker' }, ended ? 'סוף הדרך של החיים האלה' : 'סיכום החיים עד עכשיו'),
-    h('h1', { id: 'lsH', tabindex: '-1' }, ended ? 'החיים האלה נעצרו' : 'גיל ' + L.ageYears(st) + ' — ' + monthsText(st.month) + ' מאז גיל 18'),
+    h('h1', { id: 'lsH', tabindex: '-1' }, ended ? 'החיים האלה נעצרו' : 'גיל ' + L.ageYears(st) + (st.month ? ' — ' + monthsText(st.month) + ' מאז גיל 18' : ' — החודש הראשון')),
     ended ? h('section', { class: 'ls-panel ls-end', 'aria-labelledby': 'endH', id: 'lsEnd' },
       h('h2', { id: 'endH' }, 'מה קרה'),
       h('p', null, 'בחודש ', num((st.endedMonth == null ? st.month : st.endedMonth) + 1), ' החובות עברו את הסף: חשבונות שלא שולמו בגובה שלושה חודשי הוצאות, או שלושה תשלומי הלוואה שהוחמצו ברצף. בכללים שהחיים האלה התחילו בהם, זה היה הסוף.'),
@@ -64,6 +64,6 @@ export function renderSummary(ctx) {
         crises.length ? lines(crises) : h('p', { class: 'empty' }, 'עד עכשיו בלי משבר: בלי פיטורים, בלי הסדר חוב ובלי הוצאה לא צפויה.'))),
     notes.length ? h('section', { class: 'ls-panel ls-journal', 'aria-labelledby': 'smStoryH' }, h('h2', { id: 'smStoryH' }, 'רגעים מהדרך'),
       h('div', { class: 'ls-notes' }, notes.slice(-8).reverse().map((n) => h('div', { class: 'ls-note-wrap' }, h('p', { class: 'ls-note-d' }, rich(n.date)), storyNote(n))))) : null,
-    ended ? null : h('div', { class: 'acts' }, h('button', { class: 'primary', k: 'sum-back', id: 'lsSumBack', act: () => ctx.go('board', 'lsH') }, g('חוזר ללוח|חוזרת ללוח|חזרה ללוח'), ' ←')),
+    ended ? null : h('div', { class: 'acts' }, h('button', { class: 'primary', k: 'sum-back', id: 'lsSumBack', act: () => ctx.go('board', 'lsH') }, 'חזרה ללוח ←')),
   );
 }

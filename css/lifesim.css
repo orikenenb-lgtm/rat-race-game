@@ -160,9 +160,8 @@ body.ls{overflow:visible;height:auto;min-height:100dvh;background:transparent}
 .ls-back{margin-top:var(--sp-2);font-weight:700}
 .ls-scene-cols{display:grid;gap:var(--sp-3);grid-template-columns:minmax(0,1fr);align-items:start}
 @media(min-width:900px){
-  .ls-scene-cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-  .ls-sec.s-known{grid-column:1;grid-row:1 / span 4}
-  .ls-sec:not(.s-known){grid-column:2}
+  .ls-scene-cols{display:block;columns:2;column-gap:var(--sp-3);margin-top:var(--sp-3)}
+  .ls-scene-cols>.ls-sec{break-inside:avoid;margin:0 0 var(--sp-3)}
   .ls-secbar{display:none!important}
 }
 @media(max-width:899px){.ls-sec{display:none}.ls-sec.on{display:block}}
@@ -311,3 +310,10 @@ dialog.ls-dialog::backdrop{background:rgba(20,10,0,.55)}
 .ls-end{border:2px solid var(--red)}
 .ls-advq .acts,.ls-summary>.acts{margin-top:var(--sp-2)}
 .ls-roll[data-skip]{background:var(--paper2);font-weight:700}
+@media(max-width:620px){
+  .ls-scene-head{padding:var(--sp-3)}
+  .ls-scene-head h1{font-size:var(--fs-xl)}
+  .ls-scene-head .ls-avatar{width:44px;height:44px;font-size:24px}
+  .ls-scene-head p{margin-top:6px}
+  .ls-keyline{font-size:var(--fs-md)}
+}
