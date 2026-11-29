@@ -20,6 +20,7 @@ const eq = (a, b, msg) => { const x = JSON.stringify(a), y = JSON.stringify(b); 
 const { rng: R, ledger: LG, storage: ST } = L;
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const byId = Object.fromEntries(EVENTS.map((e) => [e.id, e]));
+const SEEDS = Number(process.env.STORY_SEEDS) || 500, MONTHS = Number(process.env.STORY_MONTHS) || 36;   // section D; e.g. STORY_SEEDS=2000 STORY_MONTHS=60
 const FREE_BLOCKS = 3;                       // the stand-in for time.js: three free blocks a month
 
 /* ------------------------------------------------------------------ the simulation's hook: the real one, or a stand-in */
@@ -219,15 +220,15 @@ function forceCard(st, id, variant = null) {
 }
 
 /* ------------------------------------------------------------------ D. 500 seeds × 36 months, random answers */
-const STATS = { withdrawn: 0, blocksRefused: 0, lives: 0, months: 0, quiet: 0, cards: 0, turns: 0, waiting: 0, byEvent: {}, hard: 0, dropped: 0, auto: 0, refused: 0, paid: 0, received: 0, unpaid: 0, bankrupt: 0, lapsed: 0, oppEnded: 0, perLifeQuiet: [] };
+const STATS = { bytes: 0, withdrawn: 0, blocksRefused: 0, lives: 0, months: 0, quiet: 0, cards: 0, turns: 0, waiting: 0, byEvent: {}, hard: 0, dropped: 0, auto: 0, refused: 0, paid: 0, received: 0, unpaid: 0, bankrupt: 0, lapsed: 0, oppEnded: 0, perLifeQuiet: [] };
 {
   const bad = { cast: [], asset: [], need: [], follow: [], repeat: [], cool: [], hardGap: [], choices: [], health: [], names: [], oneCard: [], tag: [] };
   const push = (k, msg) => { if (bad[k].length < 5) bad[k].push(msg); else bad[k].count = (bad[k].count || 5) + 1; };
   const followMap = globalThis.__followMap;
-  for (let seed = 1; seed <= 500; seed++) {
+  for (let seed = 1; seed <= SEEDS; seed++) {
     const st = newLife(seed), p = player(seed); STATS.lives++;
     const lastShown = {}, lastTag = {}; let lastHard = -99, q = 0, mths = 0;
-    for (let i = 0; i < 36; i++) {
+    for (let i = 0; i < MONTHS; i++) {
       const log = { paid: 0, received: 0, unpaid: 0, blocks: 0, energy: 0 };
       // checked on the state the story saw when it drew the card: who is around, what is held, the card's own conditions
       const atHook = (s, r) => { const S0 = s.story, m0 = s.month; for (const e of r.events) if (e.type === 'card') { const ev = byId[e.id];
@@ -280,8 +281,9 @@ const STATS = { withdrawn: 0, blocksRefused: 0, lives: 0, months: 0, quiet: 0, c
     if (st.status !== 'active' || (st.record && st.record.arrangements > 0)) STATS.bankrupt++;
     if (st.story) { if (st.story.opp.outcome === 'lapsed') STATS.lapsed++; if (st.story.opp.ended != null) STATS.oppEnded++; }
     if (mths >= 30) STATS.perLifeQuiet.push(q / mths);
+    if (st.story) STATS.bytes = Math.max(STATS.bytes, JSON.stringify(st.story).length);
   }
-  eq(bad.cast, [], 'D no card casts a person who is absent, not yet met or departed (500 seeds × 36 months)');
+  eq(bad.cast, [], `D no card casts a person who is absent, not yet met or departed (${SEEDS} seeds × ${MONTHS} months)`);
   eq(bad.asset, [], 'D no card about an asset that is not held');
   eq(bad.need, [], 'D every card\'s own conditions hold when it is shown (housing, job, flags, opportunity)');
   eq(bad.follow, [], 'D every follow-up was scheduled by the event and choice it names, and the player made that choice');
@@ -300,7 +302,8 @@ const STATS = { withdrawn: 0, blocksRefused: 0, lives: 0, months: 0, quiet: 0, c
   ok(STATS.hard * 3 <= STATS.cards, `D hard cards shown: ${STATS.hard} of ${STATS.cards} (at most a third)`);
   eq(STATS.lapsed, 0, 'D no opportunity lapsed because a stage could not be shown');
   const never = EVENTS.filter((e) => !STATS.byEvent[e.id]).map((e) => e.id);
-  ok(never.length <= 3, 'D almost every event appears in 500 lives; never seen: ' + JSON.stringify(never));
+  ok(never.length <= 3, `D almost every event appears in ${SEEDS} lives; never seen: ` + JSON.stringify(never));
+  ok(STATS.bytes < 12000, 'D the story part of a save stays small: largest ' + STATS.bytes + ' bytes');
 }
 
 /* ------------------------------------------------------------------ E. memory: who left, what was sold, what happened */
@@ -491,6 +494,12 @@ const OPP = { table: {}, bands: {}, outcomes: {} };
     for (const t of TURNS) { const out = Story.renderText(t.text, st, { id: t.id }, null, form); total++; if (/[{}|]/.test(out)) left.push(t.id); }
     for (const pv of Story.peopleView(st, { form })) for (const s of [pv.role, pv.wants, pv.limit, pv.helps, pv.remembers, pv.title || '']) { total++; if (/[{}|]/.test(s)) left.push('people ' + pv.id); }
   }
+  const masc = [];
+  { const st = newLife(17, { bg: 'middle', tpl: 'm2' }); const S = Story.init(st); for (const id in S.people) S.people[id].met = true;
+    const say = (x, ev, v) => { try { const out = Story.renderText(x, st, ev, v, 'f'); if (/(^|[\s"(])(אתה|עצמך לבד|בעצמך)([\s,.?!":]|$)/.test(out) && /(^|[\s"(])אתה([\s,.?!":]|$)/.test(out)) masc.push(out.slice(0, 50)); } catch (e) { /* amounts of another variant */ } };
+    for (const ev of EVENTS) for (const v of ev.variants || [null]) for (const x of textsOf(ev)) say(x, ev, v);
+    for (const t of TURNS) say(t.text, { id: t.id }, null); }
+  eq(masc, [], 'I in the feminine form no sentence still says "אתה"');
   eq(left.slice(0, 5), [], 'I every string renders with no leftover token in both forms of the player × both forms of the characters (' + total + ' renderings)');
   const gendered = [...EVENTS.flatMap(textsOf), ...TURNS.map((t) => t.text)].filter((s) => /\{g:[^{}|]*\|[^{}]*\}/.test(s));
   for (const s of gendered) { const st = newLife(17); Story.init(st); const ev = EVENTS.find((e) => textsOf(e).includes(s)) || { id: 'x' }; try { if (Story.renderText(s, st, ev, (ev.variants || [])[0] || null, 'm') !== Story.renderText(s, st, ev, (ev.variants || [])[0] || null, 'f')) differs++; else console.log('  same in both forms: ' + s.slice(0, 80)); } catch (e) { differs++; } }
