@@ -1,0 +1,129 @@
+# CONTRACT — the story hook of the month tick
+
+Owner: teams 2 + 3 (simulation, `js/lifesim/sim/*`, `js/lifesim/time.js`). Reader: team 7 (`js/lifesim/story.js`,
+`content/events/*`, `content/people.js`). Branch `work/life-a`. A change here goes through the owner.
+
+Status line (kept current by the owner):
+**v1 — signature frozen. Implementation: see the "Implementation status" table at the end of this file.**
+
+## 1. The one hook point
+
+```js
+import { tick, step } from './sim.js';          // sim.js stays as a facade over sim/{month,work,credit,macro,goals}.js
+
+tick(state, choice = {}, hooks = {})            // mutates and returns state — one month
+step(state, choice = {}, hooks = {})            // the same on a copy (what the UI uses)
+
+hooks.story?.(state, ctx)                       // ← the only place the story engine is called from the simulation
+```
+
+- Called **exactly once per `tick`** of a life whose `state.status === 'active'`, and never otherwise.
+- Position in the month ("3b"): after `state.month` was advanced, after the economy moved (1), after work events —
+  layoff, application, hiring — (2) and after income was posted (3: salary, family support); **before** borrowing (4), bills
+  (5), early repayment (6), clearing of unpaid bills / overdraft (7) and month end (8: raise, energy, collapse check, goals).
+  So money the story takes is paid from this month's income, and the bills of the month still come after it.
+- The return value is ignored. The hook must be synchronous and deterministic (no clock, no `Math.random`, no I/O).
+- The simulation does not catch: an exception in the hook leaves `tick` unfinished. `step()` works on a copy, so the UI's
+  committed state is safe; in tests a throw should fail loudly.
+- With no hook installed the month runs exactly the same, minus the story.
+
+## 2. `ctx`
+
+```js
+ctx = {
+  month,                     // int — state.month (already this month's number)
+  answer,                    // choice.event passed through untouched (shape is team 7's: {id, choice}); null when absent
+  rng: {
+    card,                    // float in [0,1) — THE draw for "which card this month"
+    followUp,                // float in [0,1) — THE draw for "does a follow-up happen"
+    extra(tag),              // float in [0,1) — deterministic function of (the story stream's position, tag:string);
+  },                         //   consumes nothing; the same tag in the same month returns the same number
+  energy,                    // int 0–10 at the start of this month
+  low,                       // bool — energy ≤ ECON.time.lowAt (3)
+  plan,                      // frozen copy {work, extra, study, side, people, story, free, total} — time blocks of this month
+  freeBlocks(),              // int — blocks still free right now
+  spendBlocks(n, label),     // → true and the blocks are taken (counted as `story` blocks) | false and nothing changed
+  pay(tag, memo, amount, account = 'X:story'),      // → {paid, unpaid}: from cash, then overdraft, the rest becomes an unpaid bill
+  receive(tag, memo, amount, account = 'I:story'),  // → amount: cash in
+  addEnergy(delta, label),   // int; the month's total from the story is limited to −2…+2; shown in the month summary with `label`
+  note(t, d),                // a line in state.log {m, t, d}
+}
+```
+
+Rules of the helpers:
+
+| Helper | Rule |
+|---|---|
+| `rng` | Stream `story` (`state.rng.story`). The tick draws **exactly two** numbers from it every month — also when no hook is installed and when there is no card — so the stream position is always `2 × months`. The story engine must not call `rng.next(state, …)` itself on any stream. `extra(tag)` is for secondary detail (a delay inside `after: [3, 6]`, a `chanceBp`); it never moves a stream. |
+| `pay` / `receive` | `amount` = positive integer agorot (throws otherwise). `tag` is a short `[a-z0-9_-]+` string, unique within the month — the ledger key is `m<month>:story:<tag>` and a repeated key throws (use `<eventId>-<choiceId>`). `account` must match `X:story` / `X:story:<sub>` for `pay` and `I:story` / `I:story:<sub>` for `receive`. Entry kind is `'story'`, `memo` is the Hebrew line the ledger shows. |
+| money model | There are no receivables in schema 2. Lending to a friend is `pay` (an expense) now and `receive` (income) if it comes back. Net worth stays `cash − liabilities`. |
+| `spendBlocks` | Takes from the blocks that are still free this month. A choice that costs a block is only applicable when it returns `true`; the UI can ask in advance with `time.planMonth(state, choice).free`. Story blocks cost no energy by themselves (use `addEnergy`), but a month with no free block left has no rest (+2 is lost). |
+| `ctx.plan.people` | `1` when the player gave a block to people this month (+1 energy is already counted by the simulation); the story engine decides whom it moves. |
+
+## 3. What the story engine may read and write
+
+| | |
+|---|---|
+| Writes directly | only `state.story` and `state.people` |
+| Writes through `ctx` | money (`pay`, `receive`), time (`spendBlocks`), energy (`addEnergy`), log (`note`) |
+| Reads | anything in `state` except `state.rng` (it gets its numbers from `ctx.rng`); derived numbers from `view(state)` |
+| Never | `state.rng`, the ledger, `household`, `job`, `loans`, `overdraft`, `arrears`, `arrangement`, `time`, `goals`, `macro` |
+
+Not offered in v1 (ask the owner when an event needs it): changing the job, the housing, the family obligation or the support
+from an event. `opp_city` (a move) and `r2` (refusing the family firm) need these; they will come as `ctx.*` helpers, not as
+direct writes.
+
+## 4. State the simulation provides for the story (schema 2)
+
+```js
+state.story  = { seen: {}, pending: [], cooldown: {}, current: null, flags: {} }   // created empty; the inside is team 7's
+state.people = {}                                                                  // created empty; team 7 fills it on its first call
+state.rng.story                                                                    // uint32 — do not touch
+```
+
+- The migration from schema 1 creates the same three for an old save. The opening generator does not create people: build the
+  cast on the first hook call (`if (!state.story.cast) …`), from `state.person.tpl` / `state.person.connections`.
+- A card shown to the player before month `m` lives in `state.story.current`; the player's answer arrives in the tick of month
+  `m` as `ctx.answer`.
+
+Simulation facts an event may test (all plain state, all saved):
+
+| Fact | Where |
+|---|---|
+| what happened last month / this month so far | `state.log` entries `{m, t, d}` with `t` in: `hired`, `laid-off`, `quit`, `raise`, `shock`, `loan-new`, `loan-refused`, `loan-missed`, `loan-closed`, `plan-rejected`, `burnout-drop`, `low-energy`, `arrangement-start`, `arrangement-more`, `arrangement-end`, `moved`. The unplanned expense (`shock`) and month-end notes of month `m` are written after the hook: read them in month `m + 1`. |
+| collapse and recovery (GDD §12, task T7-05) | `state.arrangement` — `null`, or `{start, count, balance, payment, monthsLeft, …}` while a debt arrangement runs; `state.record.arrangements` (how many ever), `state.record.lastEnd` (month the last one was fully paid). A collapse no longer stops the life: `state.status` stays `'active'`. |
+| warning before a collapse | `view(state).collapse` → `{arrearsBp, missed, of}` (unpaid bills as a share of the collapse threshold in bp; the worst run of missed loan payments; out of 3) |
+| time and energy | `state.time.energy`, `view(state).blocks`, `view(state).lowEnergy` |
+| work | `state.job` (`hours: 'full' | 'part'`), `state.work.*` |
+
+## 5. The `choice` object after this wave (02-ARCHITECTURE §4)
+
+```js
+choice = {
+  lifestyle, apply, quit, borrow: {amount, months, label?}, repay: {loanId, amount},        // schema 1, unchanged
+  hours: 'full' | 'part',          // with `apply`: the kind of position asked for; alone: change hours in the current job
+  plan: { extra: 0–2, study: 0|2|3, side: 0–3, people: 0|1 },   // time blocks; kept from month to month until changed
+  drop: 'extra' | 'side' | 'study' | 'work',   // which activity to give up in a month that starts with energy 0
+  event: <anything>,               // the answer to the current story card → ctx.answer
+}
+```
+
+Every field stays optional; an invalid field is ignored and, for the plan, reported (`plan-rejected` in the log, reason in
+`state.time.last.rejected`).
+
+## 6. Test obligations on team 7's side that this contract makes possible
+
+- "story draws never move `macro` / `job` / `shock`": compare `state.rng` of a life played with and without the hook — every
+  stream, including `story`, must be identical.
+- A hook that only uses `ctx` can never break `problems(state)`; run it after every month.
+
+## Implementation status
+
+| Part | State |
+|---|---|
+| This document | written first, before the code |
+| `tick(state, choice, hooks)` with `hooks.story` | not yet — follows the split of `sim.js` |
+| `ctx.rng`, stream `story`, schema 2 fields | not yet |
+| `ctx.pay` / `receive` / `note` | not yet |
+| `ctx.spendBlocks` / `freeBlocks` / `plan` / `addEnergy` | not yet — arrives with `time.js` |
+| `state.arrangement`, `view().collapse` | not yet |
