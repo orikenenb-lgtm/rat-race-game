@@ -120,8 +120,9 @@ function schedule() {
 }
 /** "להמשיך להגיש כל חודש": an application is a one-time request of the plan; the player may ask the UI to send it again. */
 function keepApplying() {
-  const st = store.state, p = store.prefs(); if (!p.keep || !st || st.status !== 'active' || st.flow.state !== 'board-ready') return;
+  const st = store.state, p = store.prefs(); if (!p.keep || !st || st.status !== 'active') return;
   if (st.job && !st.job.ending) { store.setPrefs({ keep: null }); ui.autoNote = 'התקבלת לעבודה, ולכן הפסקנו להגיש מועמדות.'; return; }
+  if (st.flow.state !== 'board-ready') return;
   const job = L.jobById(p.keep); if (!job || !L.canApply(st, job)) { store.setPrefs({ keep: null }); return; }
   if (st.plan.apply) return;                                                        // already waiting for an answer
   const r = store.send({ type: 'plan', choice: { apply: job.id, hours: p.keepHours === 'part' ? 'part' : 'full' } });

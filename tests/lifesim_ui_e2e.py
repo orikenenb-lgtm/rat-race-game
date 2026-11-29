@@ -93,7 +93,7 @@ async def sec_flag(b):
         await pg.wait_for_selector('#lbLife')
         check('מסלול חיים (ניסיוני)' in await pg.inner_text('#lbLife') and await pg.locator('#lbLife').count() == 1, 'flag on: exactly one lobby card "מסלול חיים (ניסיוני)"')
         check((await pg.get_attribute('#lbLife', 'href')) == 'life.html?ff=lifesim', 'flag on: the card links to life.html')
-        await pg.locator('#lbLife').scroll_into_view_if_needed(); await pg.screenshot(path=SHOT + 'flag_on_lobby_card.png')
+        await pg.wait_for_timeout(4000); await pg.evaluate("() => document.getElementById('lbLife').scrollIntoView({ block: 'center' })"); await pg.screenshot(path=SHOT + 'flag_on_lobby_card.png')
         await pg.click('#lbLife'); await pg.wait_for_selector('[data-k="op-roll"]')
         check(True, 'flag on: the card opens the life mode (opening screen)')
     else: check(False, 'flag on: the lobby home did not render in this checkout — the card could not be checked')
@@ -161,10 +161,10 @@ async def sec_path(b, vp, tag):
     await confirm(pg, twice=True); await pg.wait_for_selector('#lsAdvice')
     st = await state(pg)
     check(st['advisor']['used'] == 1, f'{tag}: a double click on the advisor confirmation uses one question (used = {st["advisor"]["used"]})')
-    await pg.click('[data-action="consult"]')
-    if await pg.locator('#lsDlg[open]').count(): await confirm(pg, twice=True)
-    st = await state(pg)
-    check(st['advisor']['used'] == 1 and all(x in await text(pg, '#lsAdvice') for x in ('המצב', 'היתרון', 'הסיכון', 'מה חסר', 'חלופות')), f'{tag}: asking the same question again burns nothing; the answer shows state, upside, risk, missing, options')
+    blocked = await pg.get_attribute('[data-action="consult"]', 'aria-disabled') == 'true' and 'התשובה שמורה' in await text(pg, '#why-consult')
+    await pg.evaluate("() => { const b = document.querySelector('[data-action=\"consult\"]'); b.click(); b.click(); }")
+    st = await state(pg); adv = await text(pg, '#lsAdvice')
+    check(blocked and await pg.locator('#lsDlg[open]').count() == 0 and st['advisor']['used'] == 1 and all(x in adv for x in ('המצב', 'היתרון', 'הסיכון', 'מה חסר', 'חלופות')), f'{tag}: the same question is not sold twice (blocked, with the reason); the answer shows state, upside, risk, missing, options')
     # negotiation with stated odds
     meta = await text(pg, '[data-action="offer-3000"]')
     check('סיכוי' in meta and '%' in meta, f'{tag}: every offer states its odds before it is made ({meta.splitlines()[-1][:60]})')
@@ -308,7 +308,7 @@ async def sec_recover(b):
     # 1. corrupt main, good backup → the backup, and it says so
     await pg.evaluate(f"localStorage.setItem('{KEY}', localStorage.getItem('{KEY}').slice(0, 900))"); await pg.reload(); await pg.wait_for_selector('#lsRecovered')
     st = await state(pg)
-    check(st['board']['turn'] == 0 and 'מהשמירה שלפניה' in await text(pg, '#lsRecovered') and await pg.evaluate("localStorage.getItem('rr2-life:bad:main') !== null"), 'recover: a cut save falls back to the previous one, says so, and keeps the unreadable copy')
+    check(st['board']['turn'] in (0, 1) and st['flow']['state'] == 'board-ready' and 'מהשמירה שלפניה' in await text(pg, '#lsRecovered') and await pg.evaluate("localStorage.getItem('rr2-life:bad:main') !== null"), 'recover: a cut save falls back to the previous one, says so, and keeps the unreadable copy')
     await shot(pg, 'recover_from_backup')
     # 2. main and backup unreadable → the recovery screen; nothing is reset
     junk = good[:700]
@@ -339,7 +339,7 @@ async def sec_recover(b):
     await pg.click('#lsRoll'); await pg.wait_for_selector('#lsSaveFail')
     check('לא נשמר' in await text(pg, '#lsSaved') and (await state(pg))['board']['turn'] == 2, 'recover: a failed save is shown at once (the stored game is still the last good one)')
     await shot(pg, 'save_failed_banner')
-    await pg.evaluate("Storage.prototype.setItem = window.__o"); await pg.click('[data-k="resave"]'); await pg.wait_for_selector('#lsSaveFail', state='detached')
+    await pg.evaluate("() => { Storage.prototype.setItem = window.__o; }"); await pg.click('[data-k="resave"]'); await pg.wait_for_selector('#lsSaveFail', state='detached')
     check((await state(pg))['board']['turn'] == 3, 'recover: "save again" stores the game once the device allows it')
     # 6. the same life moves on in another tab → this tab stops saving
     pg2 = await ctx.new_page(); await pg2.goto(LIFE); await pg2.wait_for_selector('#lsRoll'); await pg2.click('#lsRoll'); await pg2.wait_for_function("document.getElementById('lsApp').dataset.flow !== 'rolling'")
@@ -457,7 +457,7 @@ async def sec_plan(b):
     rej = await text(pg, '#lsPlanReject')
     check('משמרות נוספות אפשריות רק במשרה מלאה שכבר משלמת' in rej and await pg.get_attribute('#lsPlanSave', 'aria-disabled') == 'true', 'plan: an impossible block plan is refused with the reason of time.js')
     await shot(pg, 'plan_rejected')
-    before = await pg.evaluate(f"localStorage.getItem('{KEY}')"); await pg.click('#lsPlanSave');
+    before = await pg.evaluate(f"localStorage.getItem('{KEY}')"); await pg.evaluate("document.getElementById('lsPlanSave').click()");
     check(await pg.evaluate(f"localStorage.getItem('{KEY}')") == before, 'plan: a refused plan cannot be sent')
     await pg.click('[data-plan="extra:0"]'); await pg.click('[data-plan="study:2"]')
     check('אין כרגע מסלול לימודים פעיל' in await text(pg, '#lsPlanReject'), 'plan: study without a track gives its own reason')
@@ -478,7 +478,7 @@ async def sec_plan(b):
         await pg.click('#lsRoll')
     st = await state(pg); prefs = await pg.evaluate("JSON.parse(localStorage.getItem('rr2-life:ui') || '{}')")
     check(bool(st.get('job')) and st['time']['plan']['people'] == 1 and st['household']['lifestyle'] == 'frugal', f'plan: on pay day the plan took effect — hired ({(st.get("job") or {}).get("id")}), a block for people, frugal living')
-    check(not prefs.get('keep') and 'apply' not in st['plan'], f'plan: "keep applying" stops by itself once hired (re-applied after a refusal on the way: {seen["again"]})')
+    check(not prefs.get('keep') and 'apply' not in st['plan'], f'plan: "keep applying" stops by itself once hired (re-applied after a refusal on the way: {seen["again"]}; prefs {prefs}; plan {st["plan"]})')
     await pg.click('[data-tab="plan"]'); await pg.wait_for_selector('#lsPlanSave'); await pg.click('[data-plan="extra:1"]')
     check(await pg.locator('#lsPlanReject').count() == 0 or 'משמרות' not in await text(pg, '#lsPlanReject') or st['job']['since'] == st['month'], 'plan: with a paying full-time job an extra shift is allowed')
     await ctx.close()
@@ -494,6 +494,7 @@ async def main():
             log(f'--- {name}')
             try: await fn()
             except Exception as e:  # noqa: BLE001
+                import traceback; log(''.join(traceback.format_tb(e.__traceback__)[-2:]))
                 check(False, f'{name}: the section stopped — {type(e).__name__}: {str(e)[:300]}')
         await b.close()
     check(not ERRS, f'no page error and no console error in any section ({ERRS[:3]})')

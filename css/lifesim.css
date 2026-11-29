@@ -6,8 +6,8 @@ html:has(body.ls){height:auto;min-height:100%;background:linear-gradient(180deg,
 body.ls{overflow:visible;height:auto;min-height:100dvh;background:transparent}
 .ls-app{max-width:1180px;margin:0 auto;padding:max(10px,env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) calc(24px + var(--safe-b)) max(10px,env(safe-area-inset-left,0px))}
 .ls-app[hidden]{display:none}
-.ls-skip{position:fixed;top:8px;inset-inline-start:8px;z-index:var(--z-skip);padding:10px 16px;border-radius:12px;background:var(--paper);color:var(--ink);font-weight:800;text-decoration:none;box-shadow:var(--shadow);transform:translateY(-200%)}
-.ls-skip:focus{transform:none}
+.ls-skip{position:fixed;top:8px;inset-inline-start:8px;z-index:var(--z-skip);padding:10px 16px;border-radius:12px;background:var(--paper);color:var(--ink);font-weight:800;text-decoration:none;box-shadow:var(--shadow);transform:translateY(-200%);opacity:0;pointer-events:none}
+.ls-skip:focus{transform:none;opacity:1;pointer-events:auto}
 .ls-app :is(h1,h2,h3){margin:0;text-wrap:balance}
 .ls-app h1{font:var(--fs-2xl)/1.15 var(--title)}
 .ls-app h2{font:var(--fs-xl)/1.2 var(--title)}
@@ -219,3 +219,6 @@ dialog.ls-dialog::backdrop{background:rgba(20,10,0,.55)}
 :root[data-motion=reduce] .ls-die.rolling{animation:none}
 :root[data-motion=reduce] .ls-app *{transition:none!important}
 .ls-tab[aria-current=page]:hover{background:var(--gold)}
+.ls-jump{display:none}
+@media(max-width:899px){.ls-jump{display:block}}
+.ls-scene-head .ls-btn{background:var(--paper3)}
