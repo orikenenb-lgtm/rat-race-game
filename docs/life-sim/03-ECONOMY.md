@@ -353,5 +353,5 @@ Reading it honestly:
 
 A turn costs 5 days whatever the dice show. Short squares: an errand ₪40–240 (`X:errand`, paid like any bill: cash → overdraft
 → unpaid) · money that comes back ₪30–180 (`I:other`) · the economy news (no change) · a meeting in the street (a signal for
-the story engine, no money) · an ordinary day. With 8 errand and 5 refund squares of 24 the board costs a player on the order
-of ₪100–150 a month net — an assumption, not yet balanced against the living costs of §4.
+the story engine, no money) · an ordinary day. With 6 errand and 4 refund squares of 24 the board costs a player about ₪100 a
+month net (6 turns) — an assumption, not yet balanced against the living costs of §4.

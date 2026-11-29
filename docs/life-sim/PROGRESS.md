@@ -74,16 +74,64 @@ run" line above.
 ## Worker C — brief v2 (board → life scene → board): branch `work/life-c`, worktree `/home/claude/wt-life-c`
 
 Cut from `work/life-a` `450d491`. No push / PR / deploy. Story files (`story.js`, `content/events/*`, `content/people.js`,
-`tests/lifesim_story.test.mjs`) belong to worker B and are not touched here.
+`tests/lifesim_story.test.mjs`) belong to worker B (`work/life-b`) and were not touched. Brief v2: `0aa0e895-attachment.txt`.
 
 | # | Step | Status | Evidence |
 |---|---|---|---|
-| C1 | Golden fixture of schema 2, recorded with the untouched `450d491` code | done | `fa3dffd`; `tools/lifesim-golden2.mjs` 1,500/1,500 |
+| C1 | Golden fixture of schema 2, recorded with the untouched `450d491` code | done | `fa3dffd`; `node tools/lifesim-golden2.mjs` → 1,500/1,500 |
 | C2 | Schema 3 state + migration 2 → 3; month split into `tickOpen` / `tickClose` | done | `52a0ddf`; golden 1: 2,400/2,400, golden 2: 1,500/1,500 |
-| C3 | `clock.js`, `board.js`, `flow.js`, `game.js`, `scenes/contract.js`, `scenes/shop.js`, `sim/business.js`, content | code written, smoke-run only | this commit |
-| C4 | Tests `lifesim_clock`, `lifesim_flow`, `lifesim_shop` | next | — |
-| C5 | Text driver `tools/lifesim-play.mjs` | next | — |
-| C6 | Docs: `06-BRIEF-V2-DELTA`, `CONTRACT-scene`, updates to 01 / 02 / 05, `CONTRACT-story` §7 | next | — |
+| C3 | `clock.js`, `board.js`, `flow.js`, `game.js`, `scenes/contract.js`, `scenes/shop.js`, `sim/business.js`, content | done | `d6f9346` |
+| C4 | `tests/lifesim_clock.test.mjs` | done | 82 passed, 0 failed |
+| C5 | `tests/lifesim_flow.test.mjs` | done | 68 passed, 0 failed |
+| C6 | `tests/lifesim_shop.test.mjs`, `tools/lifesim-shop.mjs`, `data/shop-500.json` | done | 71 passed, 0 failed |
+| C7 | Text driver `tools/lifesim-play.mjs` (automatic and `-i`) | done | run: seeds 7 rich (declined), 5 rich naive (bought, 3 months of results), 7 middle — exit 0, health check ✔ |
+| C8 | Docs: `06-BRIEF-V2-DELTA`, `CONTRACT-scene`, `01` §2 / §11, `02` §9 / §12, `03` §15, `05` (v2 teams and stages), `CONTRACT-story` §7 | done | this commit |
 
-How to resume: `cd /home/claude/wt-life-c && git status && git log --oneline -8`; run the four existing suites
-(`lifesim_core`, `_golden`, `_time`, `_recovery`) and `node tools/lifesim-golden2.mjs`; continue from the first row not `done`.
+Last full run on this branch (all pure Node, run one after another): `lifesim_core` 171/0 · `lifesim_golden` 30/0 ·
+`lifesim_time` 75/0 · `lifesim_recovery` 90/0 · `lifesim_clock` 82/0 · `lifesim_flow` 68/0 · `lifesim_shop` 71/0 · `saves` 156/0 ·
+`progress` 109/109 · `preload` 221/0 · `render_api` 234/0 · `fallback_reasons` 150/150 · `flags` 16/0 ·
+`node tools/build-edge.mjs --check` exit 0 · `tests/guard_lint.py` 0 violations.
+Not run here: every browser (Playwright) suite — nothing on this branch touches a page — and worker B's `lifesim_story`.
+
+Mutation spot-checks (a guard was removed by `sed`, the suite run, the file restored; all were caught):
+
+| Guard removed / rule broken | Caught by |
+|---|---|
+| `board.applyShort`: "this turn already applied" | `lifesim_flow` — 2 failures |
+| `shop.apply`: "this decision id was already applied" | `lifesim_flow` — 2 failures |
+| clock: a cycle half due exactly on the target day is skipped | `lifesim_clock` — 13 failures |
+| clock: a processed item is not removed from the queue | `lifesim_clock` — crash (runaway guard) |
+| a turn costs as many days as the dice show | `lifesim_flow` — 3 failures |
+| `confirm` jumps back instead of going to `applying` | `lifesim_flow` — crash on the first played game |
+| an inspection changes the true turnover | `lifesim_shop` — 1 failure |
+| offers accepted ₪3,000 under the owner's lowest price | `lifesim_shop` — 2 failures |
+| the odds ignore what a high counter-offer shows | `lifesim_shop` — 1 failure (calibration) |
+| the shop generated from seed + day of landing | `lifesim_shop` — 1 failure (check added after the first run missed it) |
+| the next monthly result of a shop drifts by a day | `lifesim_shop` — 1 failure |
+
+Files touched outside the worker's new files, each because the task required it (review these first):
+- `js/lifesim/state.js` (team 1): `SCHEMA = 3`, `FLOW_STATES`, `schema3Fields`, `MIGRATIONS[2]`, `assetsBook`, `netWorth` counts
+  active assets at book value, `problems()` checks for the clock, the cycle, the board, the flow, scenes, assets, signals.
+- `js/lifesim/rng.js` (team 1): `STREAMS` gets `board` (append only).
+- `js/lifesim/sim/month.js` (v2 team 2): `tick` = `tickOpen` + `tickClose`; the clock day follows in month mode. No step moved.
+- `js/lifesim/sim/legacy.js`: `toSchema2`; `toSchema1` goes through it. `js/lifesim/sim.js`, `index.js`: new exports.
+- `js/lifesim/sim/goals.js`: the "living on your salary" streak does not count `X:business:*` as personal spending.
+- `tests/lifesim_recovery.test.mjs`, `tests/lifesim_core.test.mjs`: schema numbers now read `L.SCHEMA` (7 assertions' texts and
+  expected values; no check removed).
+- `docs/life-sim/CONTRACT-story.md`: status line + §7 (additive).
+
+Known gaps / honest notes:
+- No screen, no 3D, no globe, no flag: the loop is played by tests and by the text driver only.
+- The story hook is passed through (`dispatch(state, action, {hooks})`) and tested with a probe hook; worker B's real engine
+  was not run on this branch. After merging B: run `lifesim_story` here and add one test that plays the board with B's hook.
+- A debt arrangement while owning a shop: the books stay healthy, but there is no rule for the shop (not seized, not sold).
+- An application for a job is a one-time request in the standing plan: it is sent once and removed. A UI must offer
+  "keep applying" itself (the pilots re-send it every month).
+- `tools/lifesim-play.mjs -i` needs a terminal; with piped input it stops at end of input without saving.
+- The shop is expensive for an 18-year-old (see `06-BRIEF-V2-DELTA` §6, O-1) — measured, not decided.
+- A tracked file `tests/__pycache__/fakebackend.cpython-313.pyc` is rewritten by Python test runs: run with
+  `PYTHONDONTWRITEBYTECODE=1` (as done here) or restore it before committing.
+
+How to resume: `cd /home/claude/wt-life-c && git status && git log --oneline -12`; run the seven `lifesim_*` suites and
+`node tools/build-edge.mjs --check`; `node tools/lifesim-play.mjs --seed=5 --bg=rich --style=naive --capital=80000` to watch
+the loop; then `docs/life-sim/05-TASKS.md` §3, stage 3 (visual proof) and stage 4 (board screen and the scene's light view).

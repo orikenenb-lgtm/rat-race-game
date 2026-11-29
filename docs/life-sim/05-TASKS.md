@@ -1,28 +1,52 @@
 # 05 — TASK BOARD: "מסלול חיים"
 
-Date 2026-11-29 · Branch `work/life-sim`. Roles: **מנהל ראשי** (vision, decisions between teams) · **מנהל פרויקט** (waves,
-dependencies, integration) · per team a **manager** (defines, reviews, accepts — by running the result, never on a report
-alone) and **workers**. Agents were not run as ten parallel teams in this wave: one tech-lead agent did waves 0 and 1 in
-sequence and says so here.
+Date 2026-11-29 · re-cut for **brief v2** (teams of v2 §3, stages of v2 §28) on branch `work/life-c`.
+Roles: **מנהל ראשי** (vision, decisions between teams, the final result) · **מנהל פרויקט** (plan, dependencies, priorities,
+integration, follow-up) · per team a **task manager** (defines, splits, reviews, accepts — by running the result, never on a
+report alone) and **workers**.
 
-Status: ✅ done and verified by running · 🔨 in progress · ⬜ not started · ⛔ blocked (reason given).
+How agents were really used so far (no number is inflated): waves 0–1 — one tech-lead agent, in sequence. Then **three
+workers**, at most two at a time on this 2-core machine: worker A (simulation: time blocks, debt arrangement, the story hook —
+`work/life-a`), worker B (story engine and content — `work/life-b`, in parallel with C), worker C (this branch: clock, board,
+flow, scene contract, the shop's logic). Ten parallel teams were not run. Where one worker did both the building and the
+checking of a task, the row says so; an independent review is still owed for those rows (§5 rule 4).
 
-## 1. Teams (brief §3) and their three duties
+Status: ✅ done and verified by running · 🔨 built, awaiting an independent review · ⬜ not started · ⛔ blocked (reason given).
 
-| # | Team | Manager | Implementation | Content / data / assets | Verification |
+## 1. Teams (brief v2 §3) and their three duties
+
+| # | Team (v2) | Was (v1) | Implementation | Content / assets / data | Review and tests |
 |---|---|---|---|---|---|
-| 1 | Code research, architecture, saves | M1 | core modules, storage, lobby wiring | schema, migration fixtures | save / load / migration tests |
-| 2 | Economy, credit, balance | M2 | formulas in `sim/*` | `content/economy.js`, jobs, loans, assets | ledger tests, 500-seed tables |
-| 3 | Time, progress, game loop | M3 | month plan, time blocks, chapters | chapter goals data | loop and 80 % tests, first-10-minutes timing |
-| 4 | Human characters, rig, animation | M4 | `view3d/character.js`, lab | character GLBs, clips, portraits | lab checklist, charlab e2e |
-| 5 | 3D environments, light, art | M5 | `view3d/scene.js`, loaders | six scenes, stills, lightmaps | budgets, disposal test |
-| 6 | Globe, countries, assets | M6 | `view3d/globe.js`, list view | country data, simplified shapes | marker / cluster / keyboard tests |
-| 7 | Story, relationships, emotion | M7 | event engine, people memory | events, characters, opportunity texts | story simulation (no absent cast, follow-ups) |
-| 8 | UI, mobile, Hebrew, accessibility | M8 | `ui/*`, `css/lifesim.css` | Hebrew strings | e2e desktop + phone, axe, keyboard |
-| 9 | Advisor, data, service security | M9 | advisor UI, topics | answer rules | quota tests, "sees only allowed data" test |
-| 10 | Tests, performance, integration | M10 | harness rows, probes | fixtures, budgets | regression matrix, perf probes, release checklist |
+| 1 | חקירה, ארכיטקטורה ושמירות | 1 | core modules, schema, storage, lobby wiring behind the flag | migration fixtures (golden schema 1, schema 2) | save / load / migration / recovery tests |
+| 2 | לוח, זמן, תורות ומעברים | 3 (time, loop) | `clock.js`, `board.js`, `flow.js`, `game.js`, `time.js`, month halves | `content/calendar.js`, `content/board.js` | `lifesim_clock`, `lifesim_flow`, `lifesim_time` |
+| 3 | דמויות, ריג ואנימציה | 4 | `view3d/character.js`, the character lab | character GLBs, clips, portraits, licences | lab checklist, animation checks (feet, joints, clothes, transitions) |
+| 4 | סביבות, חומרים, תאורה ומצלמה | 5 | `view3d/{scene,loader,quality,camera}.js` | the six environments of v2 §8, shared kit (doors, windows, furniture, lights, signs) | budgets, disposal, camera-in-wall, context loss |
+| 5 | אינטראקציות וסצנות משחק | — (new) | `scenes/contract.js`, `scenes/<id>.js`, `view3d/interact.js`, the light view | scene data: anchors, texts, per-scene sheet | `lifesim_shop`, scene e2e (no stuck, every blocked point explains itself, no exit that loses a decision) |
+| 6 | כלכלה, נכסים ועסקים | 2 | `sim/*` (work, credit, macro, business, later study / property / fund) | `content/economy.js`, `content/scenes/shop.js` numbers, jobs | ledger tests, 500-seed tables, balance targets |
+| 7 | סיפור, דיאלוגים וקשרים | 7 | `story.js` (the hook adapter), people memory | events, characters, opportunity texts, scene dialogue wording | story simulation (no absent cast, follow-ups), read-through |
+| 8 | גלובוס והתקדמות | 6 + chapters of 3 | `view3d/globe.js`, the list view, `sim/goals.js`, chapters | country data, chapter goals (20–25 chapter frame) | 80 % rule, marker / cluster / keyboard tests |
+| 9 | ממשק, יועץ, נגישות ומובייל | 8 + 9 | `ui/*`, `css/lifesim.css`, `advisor.js`, `ui/advisor.js` | Hebrew strings, answer rules | e2e desktop + phone, axe, keyboard, RTL, reduced motion, quota tests |
+| 10 | בדיקות, אבטחה וביצועים | 10 | harness rows, probes, pilots (`tools/lifesim-pilot.mjs`) | fixtures, budgets | regression matrix, perf probes, mutation spot-checks, release checklist |
+
+Task ids of the first plan (`T1-…` … `T10-…`) are kept as they are in §4 — they are referenced by commits and documents.
+Their **team number is the v1 number**; the column "v2 team" in the mapping below says who owns them now. New tasks of
+brief v2 are `V<team>-<nn>` with the v2 team number.
+
+| v1 ids | v2 team |
+|---|---|
+| `T1-*` | 1 |
+| `T2-*` | 6 |
+| `T3-01…03` (time, loop) | 2 · `T3-04`, `T3-05` (near goal, chapter 2) → 8 |
+| `T4-*` | 3 |
+| `T5-*` | 4 |
+| `T6-*` | 8 |
+| `T7-*` | 7 |
+| `T8-*`, `T9-*` | 9 |
+| `T10-*` | 10 |
 
 ## 2. File ownership (no file has two owners; a wave never has two tasks on one file)
+
+Team numbers in this table are the **v1** numbers unless a row says "v2 team".
 
 | Path | Owner team | Others |
 |---|---|---|
@@ -32,6 +56,10 @@ Status: ✅ done and verified by running · 🔨 in progress · ⬜ not started 
 | `js/lifesim/content/openings.js`, `content/events/*`, `content/people.js`, `story.js` | 7 | 2 reviews numbers |
 | `js/lifesim/opening.js` | 3 | 7 supplies data |
 | `js/lifesim/time.js`, `content/chapters/*` | 3 | — |
+| `js/lifesim/{clock,board,flow,game}.js`, `content/{calendar,board}.js`, `sim/month.js` | v2 team 2 | a scene registers its clock handlers through `game.js` |
+| `js/lifesim/scenes/contract.js`, `scenes/<id>.js`, `content/scenes/<id>.js` (texts: with v2 team 7; numbers: with v2 team 6), `docs/life-sim/CONTRACT-scene.md` | v2 team 5 | 3D and UI teams read the contract, never the instance |
+| `js/lifesim/sim/business.js` | v2 team 6 | — |
+| `tools/lifesim-{pilot,shop,play,golden2}.mjs`, `tests/lifesim_{clock,flow,shop}.test.mjs`, `tests/fixtures/lifesim/*` | v2 team 10 (each team adds its own suite file) | — |
 | `js/lifesim/advisor.js`, `ui/advisor.js` | 9 | — |
 | `js/lifesim/bots.js`, `tools/lifesim-sim.mjs`, `tests/lifesim_*.test.mjs`, `tests/lifesim_*.py` | 10 (each team adds its own suite file) | — |
 | `js/lifesim/ui/**` (except `ui/advisor.js`), `css/lifesim.css` | 8 | — |
@@ -44,17 +72,57 @@ Status: ✅ done and verified by running · 🔨 in progress · ⬜ not started 
 Interface contracts between teams: the `choice` object and `view(state)` (`02` §4), the event format (`01` §7), the 3D view
 model (`02` §9), the save wrapper (`02` §7). A contract changes only through its owner, with a schema or rules bump.
 
-## 3. Waves (sized for 2 cores: at most 2 workers at a time; browser suites strictly one at a time)
+## 3. Stages (brief v2 §28) — at most 2 workers at a time on 2 cores; browser suites strictly one at a time
 
-- **Wave 0 — research and protection** ✅ (this run)
-- **Wave 1 — design + simulation core** ✅ (this run)
-- **Wave 2 — playable first year, 2D** : T3-03 ∥ T7-01 → T2-04 ∥ T7-02 → T8-01 ∥ T7-03 → T8-02 ∥ T9-02 → T1-07 → T10-02
-- **Wave 3 — depth and balance** : T2-05 ∥ T3-04 → T2-06 ∥ T7-04 → T2-08 → T10-03
-- **Wave 4 — character and scenes** : T4-01 ∥ T5-01 → T4-02 (⛔ tooling) → T4-03 ∥ T5-02 → T5-03 → T10-04
-- **Wave 5 — globe, chapter 2, expansion** : T6-01 ∥ T3-05 → T6-02 → T2-07 → T7-05
-- **Wave 6 — integration and hand-over** : T1-08 → T10-05 → T10-06
+| Stage (v2 §28) | Content | Tasks, in order (∥ = may run in parallel) | State |
+|---|---|---|---|
+| 1 — חקירה, גיבוי, ענף, מדידות | system map, restore point, baseline | T1-01, T1-02 | ✅ |
+| 2 — מנוע זמן, מצבי משחק, חוזי סצנות | the day clock next to the month economy, the ten flow states, the scene contract, schema 3 | (T1-03…06, T2-01…04, T3-01…03 before it) → V1-01 → V2-01 ∥ V5-01 → V2-02 → V2-03 | 🔨 built on `work/life-c`, awaiting review |
+| 3 — הוכחת היתכנות חזותית | one character, one environment (street + shop), light, camera, one interaction; **measure before expanding**; the camera trial of v2 §10 (isometric / fixed / third person) and the control trial of v2 §12 | V4-01 ∥ V3-01 → V4-02 (camera trial) → V5-03 (one interaction point wired to the contract) → V10-02 (measurements) | ⬜ — V3-01 ⛔ tooling (no Blender here, O-6) |
+| 4 — סצנת החנות המלאה, מחוברת ללוח, לכלכלה ולשמירה | logic ✅ here; the app shell and the board screen; the light view of the scene; then the 3D scene on the same contract | V5-02 (logic) ✅🔨 → V6-01 🔨 → T8-01 → V9-01 (board screen) ∥ V9-02 (scene light view) → T1-07 (flag) → V5-04 (3D scene) → V10-03 (e2e path) | logic 🔨, screens ⬜ |
+| 5 — בדיקת משחק חוזר | is the scene still interesting the third time? repetition and delays; pace of the board (O-3) | V10-04 (three plays per background, timed, notes) → V5-05 (variation: owner types, second and third offers) → V2-04 (tune `turnDays`, ring) | ⬜ |
+| 6 — השנה הראשונה | background, home, work, family, dream, business, advisor | T7-01…04 (worker B) ∥ V4-03 (home, workplace) → V5-06 (home and work scenes on the contract) → T2-05 (study) → T3-04 (near goal) → T9-02, T9-03 → T2-08 (balance pass incl. the shop and the board squares) | T7-01…03 in work on `work/life-b` |
+| 7 — גלובוס, יעדים, מעבר פרקים | list view first, then the globe; chapter 2 | T6-01 → T3-05 → T6-02 | ⬜ |
+| 8 — הרחבת תוכן וסביבות | more scenes and environments on the shared kit and the same contract | V4-04 (first flat, meeting place) ∥ V5-07 (bank, job interview as level B; one level C chapter) → T2-07 → T7-05, T7-06 | ⬜ |
+| 9 — אינטגרציה, אבטחה, נגישות, ביצועים | full regression with the flag off and on, a11y, perf budgets on named devices | T8-03 → T10-04 → T10-05 → V10-05 (security review: saves, no secrets, O-5) | ⬜ |
+| 10 — מסירה לבדיקה | a working version, the eight answers of v2 §30 in Hebrew | T1-08 → T10-06 | ⬜ |
+
+Do not start stage 5 before stage 4 is playable on a screen; do not copy the scene (stage 8) before stage 5 judged it.
 
 ## 4. Tasks
+
+The v2 tasks come first. The tables after them are the first plan, under their **v1** team headings (mapping in §1).
+
+### Tasks of brief v2 (ids `V<v2 team>-<nn>`)
+
+| Id | Manager / worker | Goal | Depends | Input → output | Files (owned) | Acceptance | Tests | Status · blockers |
+|---|---|---|---|---|---|---|---|---|
+| V1-01 | M1 / worker C | Schema 3: clock, cycle, plan, board, flow, scenes, assets, signals; migration 2 → 3; golden record of schema 2 taken **before** the change | T2-04, T3-03 | schema-2 saves → schema-3 saves, nothing lost | `state.js`, `rng.js` (`board` stream), `sim/legacy.js` (`toSchema2`), `tools/lifesim-golden2.mjs`, `tests/fixtures/lifesim/golden-schema2.json` | six real schema-2 saves load, are byte-identical under `toSchema2`, and continue for 12 months exactly as schema 2 would | `lifesim_clock` G; `lifesim_golden` 30/0; `lifesim_recovery` 90/0 | 🔨 built and tested by worker C — review owed |
+| V2-01 | M2 / worker C | The central clock in days; the month split into pay day / bills day with `tick()` unchanged; scheduled items; preview; summary | V1-01 | `advance(state, days)` | `clock.js`, `content/calendar.js`, `sim/month.js` (`tickOpen`, `tickClose`) | any split of a period = one jump; nothing due is skipped or processed twice; 1,500 schema-2 and 2,400 schema-1 golden lives identical | `lifesim_clock` 82/0 | 🔨 review owed |
+| V2-02 | M2 / worker C | The life board: ring, three levels, dice for circumstances, short squares through the ledger | V2-01 | `rollTurn`, `applyShort` | `board.js`, `content/board.js` | a turn is 5 days whatever the dice; only the `board` stream moves; a square pays once | `lifesim_flow` D, E, G | 🔨 review owed |
+| V2-03 | M2 / worker C | The flow state machine (ten states), atomic dispatch, unique ids, resume after load, the standing plan, board-level decisions | V2-02, V5-01 | `dispatch`, `allowed`, `resume` | `flow.js`, `game.js` | wrong-state actions change nothing; no double roll / purchase / charge / reward; reload after every action gives the same final state; an engine error commits nothing | `lifesim_flow` 68/0 | 🔨 review owed |
+| V2-04 | M2 / — | Tune the pace (`turnDays`), the ring, the mix of squares after stage 5 | V10-04 | play notes → constants | `content/calendar.js`, `content/board.js` | written reason for each change; the 500-seed tables re-run | tables | ⬜ · needs O-3 |
+| V5-01 | M5 / worker C | The scene contract, in code and in prose, before any scene or view | — | — | `scenes/contract.js`, `docs/life-sim/CONTRACT-scene.md` | `checkView` / `checkProposal` reject every violation listed in the contract; a module that does not follow it cannot be defined | `lifesim_flow` I; `lifesim_shop` B | 🔨 review owed (the 3D and UI teams should read it first) |
+| V5-02 | M5 / worker C | The reference scene's logic: generated once; questions; five inspections; the advisor; bargaining with honest odds; buy / check more / counter / walk away; coming back; explained changes; the follow-up | V5-01, V2-01 | seed → instance → decisions → ledger | `scenes/shop.js`, `content/scenes/shop.js` | brief v2 §13, all 12 steps as logic; refresh and re-entry change nothing | `lifesim_shop` 71/0 | 🔨 review owed; texts need team 7's read-through |
+| V5-03 | M5 / — | One interaction point of the 3D proof wired to the contract (the owner: `talk`) | V4-01, V5-01 | a point → `dispatch` | `view3d/interact.js` | selecting the point and pressing the plain button do the same thing | scene e2e | ⬜ |
+| V5-04 | M5 / — | The full 3D shop scene on the contract: all anchors, blocked points with their reason, transitions, `sceneFailed` → light view | V9-02, V4-02, V3-01 | — | `view3d/scenes/shop.js` | brief v2 §29 for the scene; no stuck spot; no camera in a wall | `lifesim_scene_e2e.py` | ⬜ · ⛔ behind V3-01 for the character |
+| V5-05 | M5 / — | Variation after the replay test: wording per owner type, second and third offers that do not feel the same | V10-04 | — | `content/scenes/shop.js` | the third visit is still read, not skipped (play notes) | read-through | ⬜ |
+| V5-06 | M5 / — | Home and workplace as scenes (level B) on the contract | V4-03 | — | `scenes/{home,work}.js` | the background changes the home scene, not only the balance (v2 §16) | scene tests | ⬜ |
+| V5-07 | M5 / — | Bank and job interview (level B); one level C chapter with its own save points | V5-06 | — | `scenes/*.js` | a level C scene can be left and resumed between its steps | scene tests | ⬜ |
+| V6-01 | M6 / worker C | Owning the first shop: asset at cost, monthly result through the ledger, hidden facts on their days, seller's instalments, the owner's time, closing | V5-02 | — | `sim/business.js` | 24 months: every result once and on its day; the ledger's turnover equals the shop's total; the table's "truth" is what the running shop delivers | `lifesim_shop` K, L | 🔨 review owed; no rule yet for a collapse while owning a shop |
+| V6-02 | M6 / — | Balance target for the shop and the board squares; decide O-1 (who can afford it) | O-1 | table → constants | `content/scenes/shop.js`, `content/board.js` | a written target and the table inside it | `tools/lifesim-shop.mjs` | ⬜ · needs the owner |
+| V3-01 | M3 / — | Character v0 with the animations the shop needs (walk, stop, turn, talk / listen, inspect a paper, restrained reactions), one movement method | owner decision O-6 | — | as T4-02 / T4-03 | lab checklist | lab | ⛔ no Blender on this machine |
+| V4-01 | M4 / — | The street + shop environment, greybox to scale with the anchors of `CONTRACT-scene` §7 | V5-01 | — | `view3d/scene.js`, `assets/lifesim/env/street-shop/*` | every anchor exists; budgets of `04` §6 at the low tier | budget readout | ⬜ |
+| V4-02 | M4 / — | Camera trial: isometric vs. fixed vs. third person on the street + shop; choose by control, phone, readability, cost | V4-01 | three short builds → a decision note | `view3d/camera.js`, `docs/life-sim/04-VISUAL-3D.md` | a written choice with measurements on a named device | notes + probe | ⬜ |
+| V4-03 | M4 / — | Parents' room and first workplace | V4-02 | — | `assets/lifesim/env/*` | as V4-01 | budget readout | ⬜ |
+| V4-04 | M4 / — | First flat and a business-meeting place | V4-03 | — | same | same | same | ⬜ |
+| V9-01 | M9 / — | The board screen: date, cash, the plan, what the next turn costs, the open offer, the time summary | T8-01, V2-03 | `boardView` → screen | `ui/board.js` | playable with keyboard and at 390 × 844; the days a turn costs are visible before rolling | `lifesim_e2e.py` | ⬜ |
+| V9-02 | M9 / — | The scene's light view: `facts` + `actions` + the confirmation sheet + the dialogue sheet — the accessible way to play any scene | V9-01, V5-01 | `sceneView` → screen | `ui/scene.js` | the whole shop scene playable without 3D; every blocked action reads its reason | `lifesim_e2e.py`, axe | ⬜ |
+| V10-01 | M10 / worker C | Pilots, the text driver, the shop table, mutation spot-checks of the guards | V2-03, V5-02 | — | `tools/lifesim-{pilot,play,shop}.mjs` | the loop of v2 §27 "מסלול מלא" runs in a terminal incl. save and load; removing a guard fails a test | `node tools/lifesim-play.mjs`; mutation runs recorded in `PROGRESS.md` | ✅ run by worker C |
+| V10-02 | M10 / — | Measurements of the visual proof: fps, load time, memory over 20 scene entries, on named hardware | V4-01 | — | `tests/lifesim_perf_probe.py` | numbers with browser, device, tier; emulation never called a phone | probe | ⬜ |
+| V10-03 | M10 / — | Browser path: opening → board → scene → decision → save → reload → continue, desktop and phone viewport | V9-02, T1-07 | — | `tests/lifesim_e2e.py` | the path of v2 §27 on a screen | the suite | ⬜ |
+| V10-04 | M10 / — | Replay test (v2 §28 stage 5): the scene three times per background, timed | V9-02 | play notes | `docs/life-sim/data/replay-notes.md` | a list of repetitions and delays, each with a fix or a reason | — | ⬜ |
+| V10-05 | M10 / — | Security review of the mode: saves, no secrets, what ranked play would need (O-5) | T1-07 | — | `docs/life-sim/07-SECURITY.md` | every item of v2 §25 answered for the local mode | review | ⬜ |
 
 ### Team 1 — code, architecture, saves
 
