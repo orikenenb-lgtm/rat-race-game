@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffd9a0">
+<meta name="robots" content="noindex">
+<title>מסלול חיים (ניסיוני) — מירוץ העכברים</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Ccircle cx=%2232%22 cy=%2232%22 r=%2228%22 fill=%22%23f2b632%22/%3E%3Ctext x=%2232%22 y=%2243%22 font-size=%2230%22 text-anchor=%22middle%22 font-family=%22Arial%22 font-weight=%22bold%22 fill=%22%233a1f00%22%3E%E2%82%AA%3C/text%3E%3C/svg%3E">
+<!-- מסלול חיים: the experimental life mode, behind the flag `lifesim` (js/flags.js, default off; ?ff=lifesim).
+     The design tokens and shared classes are the game's (css/game.css); the fonts are the self-hosted ones (css/stability.css). -->
+<link rel="stylesheet" href="css/game.css">
+<link rel="stylesheet" href="css/stability.css">
+<link rel="stylesheet" href="css/lifesim.css">
+</head>
+<body class="ls">
+<a class="ls-skip" href="#lsMain">לדלג לתוכן</a>
+<div id="lsApp" class="ls-app" data-screen="loading">
+  <div id="lsView">
+    <main id="lsMain"><div class="ls-load" role="status">טוען את מסלול חיים…</div></main>
+  </div>
+  <dialog id="lsDlg" class="ls-dialog"></dialog>
+  <p id="lsLive" class="sr" role="status" aria-live="polite"></p>
+</div>
+<div id="lsBootErr" class="ls-app" hidden>
+  <div class="ls-panel ls-sys" role="alert">
+    <h1>מסלול חיים לא נטען</h1>
+    <p>חלק מהקבצים של המשחק לא הגיעו (אולי אין חיבור, או שהדפדפן ישן מדי). השמירה שלך במכשיר לא נפגעה.</p>
+    <p><button class="primary" onclick="location.reload()">לנסות שוב</button> <a class="ls-btn" href="./index.html">חזרה למשחק</a></p>
+  </div>
+</div>
+<noscript><div class="ls-app"><div class="ls-panel ls-sys"><h1>מסלול חיים</h1><p>המשחק צריך JavaScript פעיל בדפדפן.</p></div></div></noscript>
+<script>
+/* loading and failure are states, not a blank page: if the module graph did not start within 10 s (or failed to load), say so */
+(function () {
+  function fail() { var a = document.getElementById('lsApp'); if (a && !a.dataset.ready) { a.hidden = true; document.getElementById('lsBootErr').hidden = false; } }
+  window.__lsBootFail = fail; setTimeout(fail, 10000);
+})();
+</script>
+<script type="module" src="js/lifesim/ui/main.js" onerror="window.__lsBootFail()"></script>
+</body>
+</html>

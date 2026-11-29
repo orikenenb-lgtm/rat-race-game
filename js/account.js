@@ -19,12 +19,15 @@ export const IDENTITY_BAK = 'rr2-id-bak';
  *  lobby's "account deleted" notice flag (js/lobby.js DEL_FLAG) are not personal → kept. */
 export const SESSION_REMOVED = ['rr2-resume-once'], SESSION_KEPT = ['rr2-conn', 'rr2-acct-deleted'];
 const SLOT = 'rr2-save-', BAK = 'rr2-bak:', QUAR = 'rr2-quarantine:';
+/** מסלול חיים (js/lifesim/storage.js): rr2-life:<slot>, rr2-life:bak:<slot>, rr2-life:bad:<slot>, rr2-life:ui — local, unranked, never sent:
+ *  device progress (removed only with "למחוק גם את ההתקדמות במכשיר הזה"). 'rr-lifesim' is the app tag written INSIDE such a save, not a key. */
+export const LIFE_PREFIX = 'rr2-life:', LIFE_APP_TAG = 'rr-lifesim';
 /** free-play slots (free / learning / history / practice branch) belong to the device; every other slot is a ranked game of the account
  *  (rr2-save-<result id>, rr2-save-<daily|weekly|challenge…>-<world>-<seed>). */
 const DEVICE_SLOT = /^rr2-save-(free|learn|history|branch)-/;
 const base = (k) => (k.startsWith(BAK) ? k.slice(BAK.length) : k.startsWith(QUAR) ? k.slice(QUAR.length) : k);
 export const isServerKey = (k) => { const b = base(k); return SERVER_KEYS.includes(b) || (b.startsWith(SLOT) && !DEVICE_SLOT.test(b)); };
-export const isDeviceKey = (k) => { const b = base(k); return DEVICE_KEYS.includes(b) || b.startsWith(SLOT) || k.startsWith(BAK) || k.startsWith(QUAR); };
+export const isDeviceKey = (k) => { const b = base(k); return DEVICE_KEYS.includes(b) || b.startsWith(SLOT) || k.startsWith(BAK) || k.startsWith(QUAR) || b.startsWith(LIFE_PREFIX) || b === LIFE_APP_TAG; };
 /** → the keys of `all` to remove (device = the checkbox) */
 export function keysToClear(all, { device = false } = {}) { return all.filter((k) => isServerKey(k) || (device && isDeviceKey(k))); }
 /** Removes them from localStorage (+ the one-shot resume config from sessionStorage). → removed keys */
