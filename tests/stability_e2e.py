@@ -66,6 +66,10 @@ PROBE = r"""(() => {
     new MutationObserver(() => { const m = t.querySelector('.tmain'); const s = (m ? m.textContent : t.firstChild && t.firstChild.nodeType === 3 ? t.firstChild.textContent : t.textContent) || '';
       if (t.className.includes('on') && s && window.__toasts[window.__toasts.length - 1] !== s) window.__toasts.push(s); })
       .observe(t, { childList: true, characterData: true, subtree: true, attributes: true });
+    // A2 T34: a renderer notice with a "פרטים טכניים" line is a banner in #bar (#rnote .rn-t), not a toast — recorded the same way
+    const bar = document.getElementById('bar');
+    if (bar) new MutationObserver(() => { const r = document.querySelector('#rnote .rn-t'); const s = r && r.textContent;
+      if (s && window.__toasts[window.__toasts.length - 1] !== s) window.__toasts.push(s); }).observe(bar, { childList: true, subtree: true, characterData: true });
   };
   hook();
 })();"""
