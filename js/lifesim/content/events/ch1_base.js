@@ -38,7 +38,7 @@ export const CH1_BASE = Object.freeze([
     ], wait: 2, default: 'decline' },
 
   { id: 'boss_extra_shift', kind: 'story', base: true, tone: 'neutral', feel: 'doubt', title: 'משמרת נוספת',
-    when: { need: ['jobMonths>=2'], notWithin: { self: 5 } }, max: 3, weight: 3, cast: ['employer'], amounts: { shift: 420, half: 210 },
+    when: { need: ['jobMonths>=2'], notWithin: { self: 6 } }, max: 3, weight: 2, cast: ['employer'], amounts: { shift: 420, half: 210 },
     context: '{name:employer} {g.employer:תופס|תופסת} אותך בסוף המשמרת: "ביטלו לי את שישי. {g:אתה יכול|את יכולה} לכסות? משלמים כרגיל, ועוד קצת."',
     choices: [
       { id: 'take', kind: 'time', label: 'לקחת את המשמרת (תוספת של {amt:shift}, בלוק זמן)', later: 'שישי אחד פחות לנוח.',
@@ -64,7 +64,7 @@ export const CH1_BASE = Object.freeze([
     ], wait: 1, default: 'video' },
 
   { id: 'mentor_coffee', kind: 'story', base: true, tone: 'good', feel: 'doubt', title: 'קפה ושאלה אחת',
-    when: { minMonth: 3, need: ['!flag:mentor_waiting', 'rel:mentor>=1'], notWithin: { self: 8 } }, max: 3, weight: 3, cast: ['mentor'],
+    when: { minMonth: 3, need: ['!flag:mentor_waiting', 'rel:mentor>=1'], notWithin: { self: 9 } }, max: 3, weight: 2, cast: ['mentor'],
     context: '{name:mentor}, {title:mentor}, {g.mentor:מציע|מציעה} קפה. אצל {name:mentor} זה תמיד מגיע עם שאלה אחת לא נוחה: "מה {g:אתה רוצה|את רוצה} שיהיה אחרת בעוד שנה, ומה נעשה החודש בשביל זה?"',
     choices: [
       { id: 'go', kind: 'time', label: 'ללכת, ולנסות לענות בכנות (בלוק זמן)', later: 'אין הבטחה שיוצאים עם תשובה. בדרך כלל יוצאים עם שאלה טובה יותר.',
@@ -107,7 +107,7 @@ export const CH1_BASE = Object.freeze([
 
   { id: 'rival_brags', kind: 'story', base: true, tone: 'neutral', feel: 'humour', title: 'קטנוע חדש',
     when: { minMonth: 3 }, weight: 2, cast: ['rival'],
-    context: '{name:rival}, מהשכבה שלך, {g.rival:מעלה|מעלה} תמונה עם קטנוע חדש וכיתוב: "מי שעובד חכם לא צריך לעבוד קשה." שעה אחר כך מגיעה הודעה פרטית: "ומה איתך? עדיין באותו מקום?"',
+    context: '{name:rival}, מהשכבה שלך, מעלה תמונה עם קטנוע חדש וכיתוב: "מי שעובד חכם לא צריך לעבוד קשה." שעה אחר כך מגיעה הודעה פרטית: "ומה איתך? עדיין באותו מקום?"',
     choices: [
       { id: 'congrats', kind: 'other', label: 'לפרגן, בלי ציניות', effects: [{ rel: ['rival', 1] }, { mem: ['rival', 'congratulated'] }, { follow: { id: 'rival_stumbles', after: [4, 8], chanceBp: 5000 } }] },
       { id: 'compare', kind: 'check', label: 'לשאול ישר: כמה עלה, וכמה זה יוצא בחודש?', later: 'אולי יש כאן משהו ללמוד. אולי התמונה יפה מהמספרים.',
@@ -151,7 +151,7 @@ export const CH1_BASE = Object.freeze([
     ], wait: 1, default: 'skip' },
 
   { id: 'quiet_weekend', kind: 'story', base: true, tone: 'good', feel: 'rest', title: 'סוף שבוע ריק',
-    when: { minMonth: 2, notWithin: { self: 7 } }, max: 3, weight: 3, cast: [],
+    when: { minMonth: 2, notWithin: { self: 8 } }, max: 3, weight: 2, cast: [],
     context: 'סוף שבוע בלי שום תוכנית. הטלפון שקט, ואף אחד לא צריך ממך כלום.',
     choices: [
       { id: 'rest', kind: 'other', label: 'לא לעשות כלום, ולעשות את זה היטב', effects: [{ energy: 2 }] },

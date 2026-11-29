@@ -34,7 +34,7 @@ export const OPP_COURSE = Object.freeze([
     ], wait: 1, default: 'none' },
 
   { id: 'course_choice', kind: 'opportunity', opp: 'opp_course', stage: 3, tone: 'neutral', feel: 'doubt', title: 'ההרשמה נסגרת',
-    cast: ['partner'], amounts: { fee: { var: 'fee' }, feeSub: { var: 'fee', bp: 6000 } },
+    cast: ['partner'], about: ['mentor'], amounts: { fee: { var: 'fee' }, feeSub: { var: 'fee', bp: 6000 } },
     context: 'ההרשמה נסגרת בסוף החודש.',
     variants: [
       { id: 'grads', need: ['chose:course_terms=grads'], context: 'שני הבוגרים אמרו דברים שונים. אחת עובדת בתחום ומרוצה. השני חיפש חצי שנה ועדיין מחפש, ו"לא מתחרט". על דבר אחד הסכימו: בלי תרגול בבית זה לא שווה הרבה.' },

@@ -3,7 +3,7 @@
 //   1 preparation (stand_idea) → 2 partial information: one check can be bought with time (stand_numbers) → 3 the choice:
 //   partner / lend / help with time / decline (stand_choice) → 4 the outcome, in four bands that depend on the economy of
 //   the seed and on the check that was made (stand_result) → 5 continuation: the partnership goes on to a second season
-//   (stand_next_season — only while the stake was not sold) or the friend comes back with the story (stand_without_you).
+//   (stand_next_season — only while the stake was not sold; a share can also be earned with work, without money) or the friend comes back with the story (stand_without_you).
 // The stake is state.story.vars.stake (₪6,000–9,000, fixed by the seed). No path is "the right one": a partner can lose
 // money, a lender can wait for it, and the person who declined keeps both the money and the friend.
 export const OPP_STAND = Object.freeze([
@@ -32,8 +32,8 @@ export const OPP_STAND = Object.freeze([
     ], wait: 1, default: 'trust' },
 
   { id: 'stand_choice', kind: 'opportunity', opp: 'opp_stand', stage: 3, tone: 'neutral', feel: 'doubt', title: 'להיכנס או לא',
-    cast: ['friend', 'partner'], amounts: { stake: { var: 'stake' }, half: { var: 'stake', bp: 5000 } },
-    context: 'הגיע הזמן להחליט. {name:friend} {g.friend:מחכה|מחכה} לתשובה, ומ{name:partner} כבר הגיעה טיוטה של חלוקת תפקידים.',
+    cast: ['friend', 'partner'], about: ['mentor'], amounts: { stake: { var: 'stake' }, half: { var: 'stake', bp: 5000 } },
+    context: 'הגיע הזמן להחליט. {name:friend} מחכה לתשובה, ומ{name:partner} כבר הגיעה טיוטה של חלוקת תפקידים.',
     variants: [
       { id: 'count', need: ['chose:stand_numbers=count'], context: 'מה שספרת בשוק: עוברים פחות אנשים ממה שכתוב בדף, אבל מי שעוצר כמעט תמיד קונה. צריך פחות סחורה ממה שתוכנן, ושלט גדול יותר.' },
       { id: 'licence', need: ['chose:stand_numbers=licence'], context: 'מה שמצאת ברישיון: דמי הדוכן עולים באמצע העונה, ואסור למכור אחרי שלוש. שני דברים שלא הופיעו בדף.' },
@@ -72,6 +72,8 @@ export const OPP_STAND = Object.freeze([
       // ---- lent money
       { id: 'collect', kind: 'money', label: 'לקבל את ההלוואה בחזרה', need: ['chose:stand_choice=lend', 'variant:great,ok'],
         effects: [{ repay: ['friend', 'back', 'החזר הלוואה מ{name:friend}'] }, { trust: ['friend', 1] }, { mem: ['friend', 'repaid'] }, { oppEnd: 'lender' }, { follow: { id: 'stand_without_you', after: [4, 6] } }] },
+      { id: 'collect_note', kind: 'check', label: 'לקבל, ולסכם שהלוואה נוספת, אם תהיה, תיכתב על דף', need: ['chose:stand_choice=lend', 'variant:great,ok'],
+        effects: [{ repay: ['friend', 'back', 'החזר הלוואה מ{name:friend}'] }, { trust: ['friend', 1] }, { mem: ['friend', 'repaid'] }, { flag: 'loans_in_writing' }, { oppEnd: 'lender' }, { follow: { id: 'stand_without_you', after: [4, 6] } }] },
       { id: 'spread', kind: 'check', label: 'לקחת חצי עכשיו, ואת השאר כש{name:friend} {g.friend:יוכל|תוכל}', need: ['chose:stand_choice=lend', 'variant:thin,loss'],
         effects: [{ repay: ['friend', 'back', 'החזר חלקי מ{name:friend}'] }, { mem: ['friend', 'talked'] }, { oppEnd: 'lender' }, { follow: { id: 'friend_settles', after: [3, 4] } }, { follow: { id: 'stand_without_you', after: [5, 7] } }] },
       { id: 'forgive', kind: 'other', label: 'לקחת חצי, ולוותר על החצי השני', need: ['chose:stand_choice=lend', 'variant:thin,loss'],
@@ -81,6 +83,8 @@ export const OPP_STAND = Object.freeze([
         effects: [{ in: ['side', 'thanks', 'תודה מהדוכן'] }, { oppEnd: 'helper' }, { follow: { id: 'stand_without_you', after: [4, 6] } }] },
       { id: 'pita', kind: 'other', label: 'לסרב למעטפה, ולדרוש פיתה חינם לכל החיים', need: ['chose:stand_choice=hands', 'variant:great,ok'],
         effects: [{ rel: ['friend', 1] }, { oppEnd: 'helper' }, { follow: { id: 'stand_without_you', after: [4, 6] } }] },
+      { id: 'share', kind: 'time', label: 'לוותר על המעטפה, ולבקש במקומה חלק קטן בעונה הבאה, תמורת עבודה', need: ['chose:stand_choice=hands', 'variant:great,ok'], later: 'חלק בלי השקעה הוא חלק קטן. הוא גם לא יכול להימחק.',
+        effects: [{ grant: 'stand' }, { rel: ['friend', 1] }, { flag: 'stand_continues' }, { oppEnd: 'partner' }, { follow: { id: 'stand_next_season', after: [3, 5] } }] },
       { id: 'pack', kind: 'time', label: 'לבוא לעזור לפרק ולאחסן את הדוכן (בלוק זמן)', need: ['chose:stand_choice=hands', 'variant:thin,loss'],
         effects: [{ time: 1 }, { rel: ['friend', 1] }, { mem: ['friend', 'helped_time'] }, { oppEnd: 'helper' }, { follow: { id: 'stand_without_you', after: [4, 6] } }] },
       { id: 'word', kind: 'other', label: 'להגיד ל{name:friend} שלנסות זה שווה משהו, גם כשזה לא יוצא', need: ['chose:stand_choice=hands', 'variant:thin,loss'],
@@ -89,12 +93,12 @@ export const OPP_STAND = Object.freeze([
 
   { id: 'stand_next_season', kind: 'opportunity', opp: 'opp_stand', stage: 5, tone: 'good', feel: 'hope', title: 'עונה שנייה',
     cast: ['friend', 'partner'], assets: ['stand'], rates: { par: 10000 },
-    context: 'העונה הבאה מתקרבת. {name:friend} {g.friend:רוצה|רוצה} לפתוח גם בימי שלישי. {name:partner} {g.partner:מניח|מניחה} דף אחד על השולחן: "אם ממשיכים, ממשיכים על הנייר. מי שם כמה, מי מקבל כמה, ומה קורה כשמישהו רוצה לצאת."',
+    context: 'העונה הבאה מתקרבת. {name:friend} רוצה לפתוח גם בימי שלישי. {name:partner} {g.partner:מניח|מניחה} דף אחד על השולחן: "אם ממשיכים, ממשיכים על הנייר. מי שם כמה, מי מקבל כמה, ומה קורה כשמישהו רוצה לצאת."',
     choices: [
       { id: 'formal', kind: 'check', label: 'לחתום על הסכם שותפות פשוט', later: 'מכאן זה כבר עסק קטן, עם כל מה שבא איתו. זה הפרק הבא.',
         effects: [{ flag: 'stand_formal' }, { trust: ['partner', 1] }, { mem: ['partner', 'worked_together'] }] },
       { id: 'silent', kind: 'other', label: 'להישאר בפנים עם הכסף, ועם פחות שישי בשוק', effects: [{ flag: 'stand_silent' }] },
-      { id: 'sell', kind: 'money', label: 'למכור את החלק שלך ל{name:partner}, לפי מה שנשאר מההשקעה', later: 'הכסף חוזר אליך. מה שהדוכן ירוויח מכאן כבר לא שלך.',
+      { id: 'sell', kind: 'money', label: 'למכור את החלק שלך ל{name:partner}, לפי מה שנשאר מההשקעה', need: ['staked:stand>=1'], later: 'הכסף חוזר אליך. מה שהדוכן ירוויח מכאן כבר לא שלך.',
         effects: [{ payout: ['stand', 'par', 'מכירת החלק בדוכן'] }, { flag: 'stand_sold' }, { mem: ['friend', 'partnered_out'] }] },
     ], wait: 2, default: 'silent' },
 

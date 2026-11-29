@@ -34,7 +34,7 @@ import { ROLES, NAMES, MENTOR_TITLES, TURNS } from './content/people.js';
 import { EVENTS, OPPORTUNITIES } from './content/events/index.js';
 
 export const STORY_V = 1;
-export const CARD_BP = 5600;       // chance that a free month draws a base card at all (the rest are quiet months)
+export const CARD_BP = 4000;       // chance that a free month draws a base card at all (the rest are quiet months)
 export const HARD_GAP = 2;         // months after a hard card in which no new hard base card is drawn
 export const DROP_GRACE = 2;       // a follow-up whose conditions do not hold waits this long, then is dropped
 /** A number in [0,1) that depends only on the game seed and a tag (no stream is consumed). */
@@ -97,6 +97,7 @@ function value(key, st, S, x) {
     case 'since': return S.flags[a] == null ? -1 : st.month - S.flags[a];
     case 'count': return S.count[a] || 0;
     case 'lent': return Math.floor((S.lent[a] || 0) / AG);
+    case 'staked': return S.assets[a] && S.assets[a].status === 'active' ? Math.floor(S.assets[a].stake / AG) : 0;
     case 'energy': return st.time && Number.isInteger(st.time.energy) ? st.time.energy : 7;
     default: throw new Error('story: unknown number "' + key + '"');
   }
@@ -178,6 +179,7 @@ function run(st, S, ev, vr, src, list, r5, out) {
     else if (e.repay) { const owed = S.lent[e.repay[0]] || 0, a = mulDiv(owed, rateOf(ev, vr, e.repay[1]), 10000); S.lent[e.repay[0]] = owed - a; receive('repaid', a, e.repay[2]); }
     else if (e.writeoff) S.lent[e.writeoff] = 0;                    // nothing in the books: the loan was an expense when it was given
     else if (e.invest) { const a = amountOf(S, ev, vr, e.invest[1]); S.assets[e.invest[0]] = { status: 'active', stake: a, since: m, ended: null }; pay('stake', a, e.invest[2]); }
+    else if (e.grant) S.assets[e.grant] = { status: 'active', stake: 0, since: m, ended: null };          // a share earned with work, not money
     else if (e.payout || e.dividend) {                      // payout: leave with rate × stake · dividend: stay, take (or absorb) the difference
       const [id, rk, memo] = e.payout || e.dividend, A = S.assets[id], stake = A.stake, back = mulDiv(stake, rateOf(ev, vr, rk), 10000);
       if (e.payout) {
@@ -326,6 +328,7 @@ export function step(st, ctx = {}) {
   // 2 — a character's development (at most one a month; a note, not a decision)
   for (const t of TURNS) {
     if (S.turns[t.id] != null || !castOk(st, S, t.person) || !all(t.need, st, S, {})) continue;
+    if (S.current && t.effects.some((e) => e.leave) && (BY_ID[S.current.id].cast || []).includes(t.person)) continue;   // nobody leaves in the middle of their own card
     S.turns[t.id] = m;
     run(st, S, { id: t.id }, null, { event: t.id, choice: '@turn' }, t.effects, uDelay, []);
     events.push({ type: 'turn', id: t.id, person: t.person });

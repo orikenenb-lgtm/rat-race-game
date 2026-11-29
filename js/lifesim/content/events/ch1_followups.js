@@ -14,7 +14,7 @@ export const CH1_FOLLOWUPS = Object.freeze([
 
   { id: 'friend_avoids', kind: 'follow-up', tone: 'hard', feel: 'disappointment', title: 'שקט בנושא אחד',
     when: { need: ['lent:friend>=1'] }, cast: ['friend'],
-    context: 'המועד עבר לפני שבועיים. {name:friend} {g.friend:עונה|עונה} להודעות על כל נושא, חוץ מאחד.',
+    context: 'המועד עבר לפני שבועיים. {name:friend} עונה להודעות על כל נושא, חוץ מאחד.',
     choices: [
       { id: 'plan', kind: 'check', label: 'לדבר ישר, בלי כעס: "{g.friend:בוא|בואי} נפרוס את זה"', later: 'שיחה לא נעימה. בדרך כלל פחות לא נעימה מהשתיקה.',
         effects: [{ mem: ['friend', 'talked'] }, { follow: { id: 'friend_pays_part', after: [2, 3] } }] },
@@ -38,6 +38,8 @@ export const CH1_FOLLOWUPS = Object.freeze([
         effects: [{ repay: ['friend', 'part', 'החזר חלקי מ{name:friend}'] }, { writeoff: 'friend' }, { rel: ['friend', 1] }, { mem: ['friend', 'reconciled'] }] },
       { id: 'thanks', kind: 'other', label: 'לקחת, ולהגיד שזה מאחוריכם', need: ['variant:all'],
         effects: [{ repay: ['friend', 'part', 'החזר הלוואה מ{name:friend}'] }, { trust: ['friend', 1] }, { mem: ['friend', 'repaid'] }, { mem: ['friend', 'reconciled'] }] },
+      { id: 'ask', kind: 'check', label: 'לקחת, ולשאול מה היה עוזר {g.friend:לו|לה} לומר את זה מוקדם יותר', need: ['variant:all'],
+        effects: [{ repay: ['friend', 'part', 'החזר הלוואה מ{name:friend}'] }, { trust: ['friend', 1] }, { rel: ['friend', 1] }, { mem: ['friend', 'repaid'] }, { mem: ['friend', 'reconciled'] }] },
     ], wait: 1, default: 'take' },
 
   { id: 'friend_settles', kind: 'follow-up', tone: 'good', feel: 'trust', title: 'היתרה נסגרה',
@@ -113,6 +115,8 @@ export const CH1_FOLLOWUPS = Object.freeze([
     ],
     choices: [
       { id: 'take', kind: 'other', label: 'לקחת את החלק שלך', need: ['chose:partner_bulk_deal=in'], effects: [{ payout: ['gig', 'ret', 'החלק שלך ממכירות השוק'] }, { trust: ['partner', 1] }] },
+      { id: 'box', kind: 'time', label: 'לקחת את החלק, ולקחת ארגז הביתה כדי לנסות למכור אותו לבד (בלוק זמן)', need: ['chose:partner_bulk_deal=in', 'variant:half'], later: 'אולי יימכר. אולי יישאר מתחת למיטה.',
+        effects: [{ payout: ['gig', 'ret', 'החלק שלך ממכירות השוק'] }, { time: 1 }, { rel: ['partner', 1] }, { flag: 'gig_leftovers' }] },
       { id: 'again', kind: 'other', label: 'לקחת את החלק, ולהגיד שבפעם הבאה שוב', need: ['chose:partner_bulk_deal=in', 'variant:sold'], later: 'פעם אחת שהצליחה היא עדיין לא שיטה.',
         effects: [{ payout: ['gig', 'ret', 'החלק שלך ממכירות השוק'] }, { rel: ['partner', 1] }, { flag: 'gig_again' }] },
       { id: 'paid', kind: 'money', label: '{name:partner} {g.partner:מתעקש|מתעקשת} לשלם על היום ({amt:day}). לקבל', need: ['chose:partner_bulk_deal=hands'],
@@ -130,6 +134,7 @@ export const CH1_FOLLOWUPS = Object.freeze([
     ],
     choices: [
       { id: 'ok', kind: 'other', label: 'להודות לו, ולשמור את ההתכתבות', need: ['variant:fixes'], effects: [{ flag: 'lease_precedent' }] },
+      { id: 'direct', kind: 'check', label: 'להודות, ולבקש את המספר של הטכנאי לפעם הבאה', need: ['variant:fixes'], effects: [{ flag: 'lease_precedent' }, { flag: 'knows_technician' }] },
       { id: 'push', kind: 'check', label: 'לשלוח תזכורת מנומסת עם הסעיף מהחוזה, ולחכות', need: ['variant:drags'], later: 'עוד שבוע קר, אולי. בסוף זה בדרך כלל עובד.', effects: [{ energy: -1 }, { flag: 'lease_precedent' }] },
       { id: 'split', kind: 'money', label: 'להתפשר: לשלם {amt:half} כדי שזה ייגמר', need: ['variant:drags'], effects: [{ out: ['home', 'half', 'חצי מתיקון הדוד'] }] },
     ], wait: 0 },

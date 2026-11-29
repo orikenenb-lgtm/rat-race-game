@@ -57,9 +57,9 @@ export const MENTOR_TITLES = Object.freeze([
 // It fires once, in the first month its conditions hold and the person is around. Order = priority.
 export const TURNS = Object.freeze([
   // ---- family: trust grows · the grip loosens · hurt (which a later talk can mend)
-  { id: 'family_asks_less', person: 'family', need: ['trust:family>=4', 'month>=6'], effects: [{ rel: ['family', 1] }],
+  { id: 'family_asks_less', person: 'family', need: ['trust:family>=4', 'month>=8'], effects: [{ rel: ['family', 1] }],
     text: 'שמת לב ש{name:family} כבר לא {g.family:שואל|שואלת} כל ערב מה נשאר בחשבון. {g.family:הוא שואל|היא שואלת} איך היה היום, ומחכה לתשובה.' },
-  { id: 'family_loosens', person: 'family', need: ['worked>=12', 'trust:family>=3'], effects: [{ flag: 'family_loosened' }, { trust: ['family', 1] }],
+  { id: 'family_loosens', person: 'family', need: ['worked>=14', 'trust:family>=3'], effects: [{ flag: 'family_loosened' }, { trust: ['family', 1] }],
     text: 'שנה של עבודה רצופה. {name:family}: "אני כבר לא {g.family:צריך|צריכה} לבדוק. {g:אתה מסתדר|את מסתדרת}." זה נאמר כאילו בדרך אגב, ליד הכיור.' },
   { id: 'family_hurt', person: 'family', need: ['memCount:family:missed>=2', '!flag:family_mended'], effects: [{ trust: ['family', -1] }, { flag: 'family_hurt' }],
     text: '{name:family} לא {g.family:אמר|אמרה} כלום, אבל בפעם השלישית כבר לא {g.family:שאל|שאלה} אם {g:תבוא|תבואי}. הכיסא שלך ליד השולחן נשאר ריק, ואף אחד לא העיר על זה.' },
@@ -69,7 +69,7 @@ export const TURNS = Object.freeze([
   { id: 'friend_drifts', person: 'friend', need: ['memCount:friend:declined>=3', 'rel:friend<=2', 'opp:idle', '!lent:friend>=1'], effects: [{ leave: 'friend' }],
     text: '{name:friend} {g.friend:מצא|מצאה} מישהו אחר לרעיונות. אין ריב ואין הודעה כועסת, רק פחות ופחות תשובות. גם זה קורה.' },
   { id: 'friend_grows', person: 'friend', need: ['month>=18', 'mem:friend:repaid|mem:friend:reconciled|mem:friend:budget'], effects: [{ trust: ['friend', 1] }],
-    text: '{name:friend} {g.friend:מנהל|מנהלת} עכשיו פנקס הוצאות בטלפון, ו{g.friend:מראה|מראה} לך אותו בגאווה של מי שגילה את הגלגל. "ממך למדתי. אל {g:תגיד|תגידי} לאף אחד."' },
+    text: '{name:friend} {g.friend:מנהל|מנהלת} עכשיו פנקס הוצאות בטלפון, ומראה לך אותו בגאווה של מי שגילה את הגלגל. "ממך למדתי. אל {g:תגיד|תגידי} לאף אחד."' },
   // ---- employer: relies on you · cools after repeated refusals · teaches
   { id: 'employer_relies', person: 'employer', need: ['memCount:employer:took_shift>=2'], effects: [{ trust: ['employer', 1] }, { flag: 'key_holder' }],
     text: '{name:employer} {g.employer:השאיר|השאירה} אצלך את המפתח של הקופה. בלי טקס: "{g:אתה סוגר|את סוגרת} היום, נכון?"' },
@@ -79,21 +79,21 @@ export const TURNS = Object.freeze([
     text: '{name:employer} {g.employer:מושיב|מושיבה} אותך מול דף ההזמנות: "מי שיודע להזמין סחורה שווה יותר ממי שיודע רק למכור אותה." שעה של הסבר, על חשבון העסק.' },
   // ---- mentor: opens a door · steps back (the player can come back) · shares a failure
   { id: 'mentor_opens', person: 'mentor', need: ['memCount:mentor:came>=2'], effects: [{ trust: ['mentor', 1] }],
-    text: '{name:mentor} כבר לא {g.mentor:מחכה|מחכה} שתקבע. "יום שלישי הראשון בכל חודש, אותה שעה. אם לא מתאים, רק {g:תגיד|תגידי}."' },
+    text: '{name:mentor} כבר לא מחכה שתקבע. "יום שלישי הראשון בכל חודש, אותה שעה. אם לא מתאים, רק {g:תגיד|תגידי}."' },
   { id: 'mentor_waits', person: 'mentor', need: ['memCount:mentor:declined>=2', '!mem:mentor:came'], effects: [{ flag: 'mentor_waiting' }],
-    text: '{name:mentor}: "אני לא {g.mentor:ארדוף|ארדוף} אחריך. הדלת פתוחה, והקפה עליי, כש{g:תרצה|תרצי}."' },
+    text: '{name:mentor}: "אני לא ארדוף אחריך. הדלת פתוחה, והקפה עליי, כש{g:תרצה|תרצי}."' },
   { id: 'mentor_confides', person: 'mentor', need: ['trust:mentor>=4', 'rel:mentor>=3', 'month>=10'], effects: [{ rel: ['mentor', 1] }],
     text: '{name:mentor} {g.mentor:מספר|מספרת} לך בפעם הראשונה על העסק ש{g.mentor:סגר|סגרה} בגיל 30. "לא נפלתי על רעיון רע. נפלתי על זה שלא ספרתי כמה חודשים אני {g.mentor:יכול|יכולה} להחזיק בלי הכנסה."' },
   // ---- partner: puts things in writing · offers more · moves on
-  { id: 'partner_writes', person: 'partner', need: ['mem:partner:worked_together|mem:partner:checked'], effects: [{ trust: ['partner', 1] }],
+  { id: 'partner_writes', person: 'partner', need: ['memCount:partner:worked_together>=2'], effects: [{ trust: ['partner', 1] }],
     text: 'אחרי כל שיחה מגיעה מ{name:partner} הודעה קצרה: מה סוכם, מי עושה מה, עד מתי. בהתחלה זה נראה מוגזם. אחרי חודש כבר קשה בלי זה.' },
-  { id: 'partner_offers', person: 'partner', need: ['trust:partner>=4'], effects: [{ flag: 'partner_trusts' }, { rel: ['partner', 1] }],
+  { id: 'partner_offers', person: 'partner', need: ['trust:partner>=4', 'memCount:partner:worked_together>=3'], effects: [{ flag: 'partner_trusts' }, { rel: ['partner', 1] }],
     text: '{name:partner}: "בפעם הבאה שיש לי משהו רציני, {g:אתה הראשון|את הראשונה} שאני {g.partner:מתקשר|מתקשרת} {g:אליו|אליה}. לא {g.partner:מבטיח|מבטיחה} שיהיה כדאי. {g.partner:מבטיח|מבטיחה} שיהיה כתוב."' },
   { id: 'partner_moves_on', person: 'partner', need: ['memCount:partner:declined>=2', 'opp:idle', 'rel:partner<=1'], effects: [{ leave: 'partner' }],
     text: '{name:partner} {g.partner:נכנס|נכנסה} לשותפות עם מישהו אחר ו{g.partner:עדכן|עדכנה} אותך בהודעה מנומסת. בלי טינה: פשוט אין {g.partner:לו|לה} זמן לשניים.' },
   // ---- rival: softens · gets ahead (and it matters less) · moves away
-  { id: 'rival_softens', person: 'rival', need: ['mem:rival:was_there|memCount:rival:congratulated>=1', 'rel:rival>=2'], effects: [{ trust: ['rival', 1] }],
-    text: '{name:rival} עדיין {g.rival:משווה|משווה}, אבל עכשיו זה נשמע אחרת: "{g:קיבלת|קיבלת} העלאה? יפה. כמה? לא, באמת, אני {g.rival:צריך|צריכה} לדעת מה לבקש."' },
+  { id: 'rival_softens', person: 'rival', need: ['mem:rival:was_there', 'rel:rival>=2'], effects: [{ trust: ['rival', 1] }],
+    text: '{name:rival} עדיין משווה, אבל עכשיו זה נשמע אחרת: "קיבלת העלאה? יפה. כמה? לא, באמת, אני {g.rival:צריך|צריכה} לדעת מה לבקש."' },
   { id: 'rival_ahead', person: 'rival', need: ['month>=10', 'mem:rival:ignored|mem:rival:compared'], effects: [{ flag: 'rival_ahead' }],
     text: '{name:rival} {g.rival:קיבל|קיבלה} קידום, והפעם שמעת על זה ממישהו אחר. מוזר: זה מזיז לך פחות ממה שחשבת.' },
   { id: 'rival_moves', person: 'rival', need: ['month>=24', 'rel:rival<=1'], effects: [{ leave: 'rival' }],
