@@ -6,6 +6,7 @@ Owner: teams 2 + 3 (simulation, `js/lifesim/sim/*`, `js/lifesim/time.js`). Reade
 Status line (kept current by the owner):
 **v1 — signature frozen and implemented (commit `7db0065` and later on `work/life-a`); covered by `tests/lifesim_recovery.test.mjs` section D and `tests/lifesim_time.test.mjs` section E.**
 **v1.1 (branch `work/life-c`, schema 3) — additive only: §7 below (`state.signals`, the hook's day). Nothing of v1 changed.**
+**v1.2 (branch `work/life-fix`, schema 4) — additive only: §8 below (`ctx.asset`, `ctx.day`, the story as the board's default hook, the signal cards). Nothing of v1 / v1.1 changed.**
 
 ## 1. The one hook point
 
@@ -184,3 +185,62 @@ Rules:
    line `arrangement-start` (first) or `arrangement-more` (again); you see it in the hook of the next month. A renter's move is
    the log line `moved`. The end is `arrangement-end` and `state.record.lastEnd`. While it runs: no loans, no overdraft, the
    lifestyle `comfortable` is refused, and a chapter does not open.
+
+## 8. Addendum v1.2 — the story on the board, real assets, signal cards (schema 4; nothing above changed)
+
+### 8.1 The hook is the game's default
+
+`js/lifesim/game.js` installs `story.hook` itself: `game.dispatch(state, action)`, `game.resume(state)` and
+`game.advance(state, days)` run it on every pay day without the caller passing anything (`game.HOOKS`). `{hooks: {}}` turns
+it off; `tick(state, choice, hooks)` is unchanged (month mode still takes the hook as an argument).
+`tests/lifesim_board_story.test.mjs` F: 60 lives × 24 months through the clock are, month for month, the lives
+`tick(state, choice, {story: hook})` gives.
+
+### 8.2 `ctx` — two new members
+
+```js
+ctx.asset = {                      // a share in a small partnership as a REAL asset of the simulation (sim/business.js)
+  open(id, name, amount, memo),    // amount ≥ 0 agorot from cash (0 = a share earned with work) → the asset; throws if amount > cash
+  yield(id, value, memo),          // the end of a season for a partner who stays: value > book → the gain is paid out as taxed
+                                   //   business income; value < book → the share is written down. → {profit, tax, net, writeDown}
+  close(id, back, memo),           // leave for `back`: a gain is taxed income, a shortfall is written off → {back, gain, tax, writeOff}
+}
+ctx.day                            // state.clock.day at the hook (pay day on the board; bills day − 9 in month mode)
+```
+
+- The asset lives in `state.assets` (`kind: 'stake'`, `book`, `status`), in the ledger under `A:business:<id>`, in the net
+  worth at half its book value (`STAKE.realBp`), and its season (three months from `open`) counts as months of running a
+  business for the chapter goals. `id` follows the tag rule (`[a-z0-9_-]+`).
+- The engine's own output for it is an effect `{type:'asset', op:'open' | 'yield' | 'close', id, name, amount | value | back, stake,
+  tag, memo, src}`; `story.hook` sends it to `ctx.asset`. **A ctx without `asset` (a v1 harness) still gets the v1 entries**
+  (`pay … X:story:stake`, `receive … I:story:stake` / `I:story:side`) — tested.
+- The money model line of §2 is therefore narrower now: "no receivables" still holds for a loan to a friend; a stake in the
+  stand is no longer an expense. Sub-accounts in use: `X:story:{social,leisure,home,study,lent,shop}` · `I:story:{extra,side,repaid}`.
+
+### 8.3 `state.signals` is now read, and starts cards
+
+`story.step()` reads `state.signals` every month (never writes it) and remembers each descriptor it used in
+`state.story.sig[id]`. Memory: `state.story.shop = {instance, asset, state: 'bought' | 'closed' | 'declined' | 'expired', since}`.
+Cards started by signals live in `content/events/shop_life.js` (`SIGNAL_EVENTS`, never in the monthly pool; `SIGNAL_CARDS` is
+the table):
+
+| Signal | Card | Condition |
+|---|---|---|
+| `shop.followup` (`outcome: 'bought'`) | `shop_first_month` → `shop_owner_call` → `shop_regular` → `shop_tab_back` | only while the shop is still run by the player |
+| `business.closed` | `shop_closed_after`, a month later | every pending shop card is dropped; a shop card on the table is withdrawn |
+| `shop.followup` (`outcome: 'declined'`, `after: 'sold' \| 'relist'`) | `shop_passed_sold` \| `shop_passed_relist` | — |
+| `shop.expired` | `shop_missed` (at most three in a life, six months apart) | — |
+| `board.people` | `street_meet` (the friend; at most four, five months apart) | the friend is around |
+
+- A pending card born from a signal is `{id, due, from: null, choice: null, sig, ref}`; `card().sig` names the signal.
+- New tokens for these cards: `{shop:name}`, `{shop:owner}`, `{g.owner:זכר|נקבה}` — read from
+  `state.scenes.list[ref]` (`name`, `owner.name`, `owner.g` only). New conditions: `biz`, `shop:<state>`, and the asset id
+  `'@shop'` in an event's `assets` ("a shop the player runs right now").
+- On the simulation side: closing a shop now cancels the queued `…:fu` signal item (and the migration 3 → 4 removes one that
+  an old save still carries), so `shop.followup` never arrives for a shop that is gone.
+
+### 8.4 The player's form
+
+`input.form` / `card(st, {form})` accept `'n'` (neutral) next to `'m'` and `'f'`; the default is `state.person.gender`, which
+every schema-4 life has (`'n'` unless the player chose). A `{g:זכר|נקבה}` token renders both forms for `'n'`
+("עומד/ת", "את/ה", "יוכל/תוכל"); a third alternative `{g:…|…|ניטרלי}` gives an explicit neutral wording.

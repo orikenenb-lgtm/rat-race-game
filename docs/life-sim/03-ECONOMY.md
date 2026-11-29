@@ -355,3 +355,120 @@ A turn costs 5 days whatever the dice show. Short squares: an errand ₪40–240
 → unpaid) · money that comes back ₪30–180 (`I:other`) · the economy news (no change) · a meeting in the street (a signal for
 the story engine, no money) · an ordinary day. With 6 errand and 4 refund squares of 24 the board costs a player about ₪100 a
 month net (6 turns) — an assumption, not yet balanced against the living costs of §4.
+
+## 16. Rules 3 — what the independent review changed **[built, schema 4]** — `ECON.rules = 3`, constants in `ECON.v3`, `ECON.housing`, `ECON.chapter1`
+
+A life keeps the rules number it started with. Rules 1 and 2 are untouched, byte for byte (`tests/lifesim_golden.test.mjs`:
+2,400 schema-1 lives; `tests/lifesim_clock.test.mjs` G: 1,500 schema-2 lives). A new life starts on rules 3;
+`upgradeRules(state)` moves an older one there when the player accepts. Everything below is a game assumption.
+
+### 16.1 What changed
+
+| Area | Rules 2 | Rules 3 | Where |
+|---|---|---|---|
+| The opening | two poor templates added 6–30 months of experience and a skill floor; family contacts (`ex_boss`, `community`, `family_lawyer`, `club`) raised the hiring chance | experience (0–18 months) and skills are the same draw for every background; only a contact the person rolled (`teacher` → office, `friend_biz` → service, `cousin_trade` → trade) helps an application. A background decides capital, housing, support, obligations, a guarantor, the family firm and who the mentor is | `opening.js`, `sim/work.js` |
+| Chapter goals | five milestones; `work` and `self` needed a salary | five goals in four tracks (§16.2); earned income = salary **or** business; `cushion`, `clean`, `grow` count only while they hold | `sim/goals.js`, `content/chapters/ch1.js` |
+| Net worth | a business at the price paid | **conservative**: a business at what it would fetch today (`liquidation − one month's rent`, never below 0; a share in the stand at half its book value). `netWorthBook()` keeps the ledger's number; `grow` counts the conservative one | `state.js` |
+| Unplanned expense | 5 % of months, ₪400–3,500 | 8 % of months, ₪500–8,000 (average ₪340 a month); still never within 3 months of the last one. Same two draws of `shock` | `sim/credit.js`, `ECON.v3.shock` |
+| Losing a job | the job's base × unemployment | × 2 (shift work 2.4 % a month in a normal economy) | `ECON.v3.layoffBp` |
+| Wear | low energy: harder to be hired, a study month not counted | + a month that starts with energy ≤ 3 doubles the chance of losing the job; a month that starts with energy 0 pays 90 % of the slip ("ימי מחלה") | `ECON.v3.lowLayoffBp`, `zeroPayBp` |
+| Housing | family home or a rented room, fixed | a renter can move (`plan.move`): a room in a shared flat ₪1,200 + living 2,100 / 2,900 / 4,200 (move ₪500), or back to a place of their own ₪2,500 (move ₪1,200); re-priced by the index a year after moving in | `sim/credit.js stepMove`, `ECON.housing`, `ECON.living.room` |
+| Debt arrangement | every collapse re-spread the whole debt with a new 5 % fee, without limit | re-spread once (`maxCount` 2). After that new unpaid bills join **without a fee**, and the debt can never be more than 12 months of the household's own costs (housing + frugal living + what it sends home): the excess is written off (`I:relief`) and recorded (`record.written`, log `debt-capped`) | `sim/credit.js`, `ECON.v3.arrangement` |
+| Advisor quota | 3 for the whole life | 3 + 1 at each milestone: first earned month, first business, every year lived, the chapter | `advisor.js MILESTONES` |
+
+The streams of a seed move exactly as on rules 2 (same draws every month), so two players with one seed still meet the same
+economy; only the tables read from the draws differ.
+
+### 16.2 Chapter 1 goals — four tracks, what exactly counts
+
+Need `ceil(0.8 × 5) = 4`, at the same bills day, with no unpaid bill and no running arrangement. The opening is recorded once
+and stays. `chapterStatus(state).rows` carries these sentences with the life's own numbers.
+
+| Goal | Tracks | Keep | Counted |
+|---|---|---|---|
+| `work` — nine months of livelihood | career · business | once | `state.chapter.earn ≥ 9`: a month a salary was paid **or** a month a business of the player ran (a shop that posted its monthly result; the three-month season of a share in the stand). One month counts once |
+| `cushion` — two months of costs in the account | stability | **held** | no overdraft and cash ≥ 2 × the ordinary monthly outgo. Lost when the cash is spent, counted again when it is back |
+| `self` — four months in a row carried by one's own income | career · business | once | net salary + what the businesses left after tax ≥ every household expense of the month, four months running. Family support and loans are not earned income. A deliberate "achieved once" rule: it proves the player can carry themselves |
+| `clean` — nine months without an unpaid bill | stability | **held** | nine clean months in a row; lost the month a bill is not paid or a loan payment is missed; regained after **three** clean months in a row (`cleanRegain`), not nine |
+| `grow` — net worth up by three months of costs since 18 | assets | **held** | the **conservative** net worth ≥ opening net worth + 3 × the monthly outgo. The price paid for a shop is not growth |
+
+Measured (`tests/lifesim_review.test.mjs` T): 25 lives with a profitable shop (true profit ≥ ₪4,500), three blocks a month in
+it and no job for 36 months — **24 of 25 open the chapter** (median month 9; `work` 25, `self` 24). The same lives on rules 2:
+0 of 8. A steady career life loses its cushion in month 2 and has it back in month 3; a life whose cash is spent every month
+never opens the chapter on a cushion it no longer has.
+
+### 16.3 Balance targets of rules 3, and what was measured
+
+500 seeds × 3 forced backgrounds × 5 scripted players × 36 months, month mode, no story (`node tools/lifesim-sim.mjs --seeds=500
+--months=36 --policies=steady,spender,idle,grinder,parttime --out=docs/life-sim/data/sim-500-s3.json`; 270,000 months, 0
+unhealthy states). "In the red" = a month that ended with an overdraft or an unpaid bill. "No salary" = a month without a
+salary after the first one. The tests of section E hold the targets on 300 seeds.
+
+| # | Target | Measured (rich / middle / poor) | Verdict |
+|---|---|---|---|
+| R1 | steady: 30–52 % of the lives have a month without a salary | 40.6 / 41.2 / 42.2 % (rules 2: about 24 % laid off, almost none felt it) | met |
+| R2 | steady: a month in the red — rich ≤ 3 %, middle 4–20 %, poor ≥ 80 % | 0.6 / 9.4 / 92.0 % | met |
+| R3 | steady: a debt arrangement — rich ≤ 1 %, middle ≤ 3 %, poor 2–9 %; ≥ 70 % of them out of it by month 36 | 0 / 0.2 / 4.2 %; 95 % of the poor ones recovered | met — for a rich careful worker the risk stays the lost months of pay, not debt; that is deliberate |
+| R4 | steady: chapter by month 12 — rich ≥ 95 %, middle 85–97 %, poor 60–85 %; by 36 ≥ 97 % | 99.6 / 93.4 / 75.2 %; by 36: 100 / 99 / 99.6 % | met |
+| R5 | overwork does not dominate: the grinder ends with less than the steady worker in every background | ₪211,347 < ₪227,091 · ₪131,722 < ₪145,885 · ₪105,078 < ₪118,929; a month without a salary 64 % against 41 % | met (rules 2: the grinder ended ₪13–14K **ahead**) |
+| R6 | part-time holds a room in a shared flat: lowest open-market part-time pay − (room + frugal living) ≥ 2 × the average unplanned expense; arrangement ≤ 6 % for a middle renter, ≤ 14 % for a poor one | ₪4,018 − ₪3,300 = ₪718 ≥ ₪680; m2 1.6 %, p2 8.0 % (rules 2: 36.8 % / 38.6 % of the background) | met |
+| R7 | idle: the debt is bounded — at most 2 arrangements in a life, a capped balance never above 12 months of costs | most arrangements in one life 2; median debt at month 36 ₪23,780 / ₪41,180 / ₪46,542 (rules 2: net worth −₪32,616 / −₪103,856 / −₪136,412 and growing); over 60 months, 240 lives: never above the ceiling | met |
+
+Before → after, the same tool (median net worth at month 36 in brackets):
+
+| Player | Background | Arrangement % before → after | Chapter opened % before → after | Median net worth before → after |
+|---|---|---|---|---|
+| steady | rich | 0 → 0 | 100 → 100 | ₪236,187 → ₪227,091 |
+| steady | middle | 0 → 0.2 | 99.4 → 99 | ₪157,130 → ₪145,885 |
+| steady | poor | 1 → 4.2 | 100 → 99.6 | ₪134,511 → ₪118,929 |
+| spender | rich | 0 → 0 | 100 → 99.8 | ₪97,733 → ₪84,535 |
+| spender | middle | 33.2 → 34.4 | 63 → 63 | ₪65,279 → ₪51,766 |
+| spender | poor | 16.6 → 18.8 | 73.6 → 66.8 | ₪41,732 → ₪29,582 |
+| idle | rich | 70 → 74.6 | 0 → 0 | −₪32,616 → −₪23,801 |
+| idle | middle | 100 → 100 | 0 → 0 | −₪103,856 → −₪41,243 |
+| idle | poor | 100 → 100 | 0 → 0 | −₪136,412 → −₪46,781 |
+| grinder | rich | 0 → 0 | 100 → 100 | ₪250,555 → ₪211,347 |
+| grinder | middle | 0 → 0.2 | 100 → 99.4 | ₪170,686 → ₪131,722 |
+| grinder | poor | 1 → 3.8 | 100 → 99.2 | ₪147,699 → ₪105,078 |
+| parttime | rich | 0 → 0 | 100 → 100 | ₪79,429 → ₪71,725 |
+| parttime | middle | 36.8 → 0.8 | 62.4 → 71.2 | ₪21,893 → ₪15,198 |
+| parttime | poor | 38.6 → 8.2 | 47.4 → 45.8 | ₪5,237 → ₪4,603 |
+
+Reading it honestly:
+
+- The steady worker's median chapter month is still 9–10: the review's "100 % by month 9–10" became 93 % / 75 % by month 12
+  for middle / poor, but a rich or careful middle start still opens the chapter as early as the goals allow. The goals'
+  thresholds were not raised (their wording carries the numbers); if chapter 1 should take longer, that is a goals decision.
+- A poor part-time start still opens the chapter in under half of the lives: a room is held, a cushion of two months is not
+  built on ₪718 a month. That is the price of part-time, not a bug.
+- The spender is as before: the warning player.
+- Not measured in this table: lives on the board with the story and a shop (the tests play 270 of them for health, not for
+  balance). The shop's own table is §15.
+
+### 16.4 The shop after the review (addendum to §15)
+
+- **Bargaining.** A counter-offer is `max(the middle between the standing price and the offer, the owner's lowest price +
+  his margin)`; the margin is 2–8 % of the asking price, fixed per owner and hidden. An offer under 60 % of the asking price
+  is an insult: a quarter of the owners end the talks (the price stays), half raise their lowest price by 5 % of the asking
+  price, and it is answered as if it had been made at the 60 % line — so it can never buy a lower counter than the lowest
+  polite offer. The rule is printed on the confirmation sheet. A rival buyer raises the standing price by the same amount as
+  the lowest price, so the new price reveals nothing.
+- **The odds shown** are the exact posterior: among all owners the generator could have made for this asking price (reason,
+  lowest price, margin, patience), those who would have given every answer this owner gave. Measured on 4,000 shops, shown →
+  accepted: first offers 3.5 → 3.9, 29.9 → 29.8, 50.2 → 50.2, 70.9 → 71.1, 92.4 → 93.1 %; later offers 2.5 → 2.1,
+  30.4 → 32.9, 49.7 → 51.0, 70.1 → 63.9, 91.0 → 90.4 % (n ≈ 330 a band; a separate run of 16,000 shops, split by
+  inspections and by drift, has every group within 1.3 standard errors).
+- **One offer at the minimum, 2,000 shops:** the counter is the hidden lowest price in 0 (the review: 892 of 1,000); talks
+  ended 23.5 %, lowest price raised 50.5 %; against the lowest polite offer it is never cheaper and dearer in more than 60 %.
+  Mean price paid, of asking: no bargaining 100 % · one offer 5 % under 94.9 % · one lowball 91.2 % · lowballs until it ends
+  90.9 % · a polite ladder 84.3 %.
+- **The scripted players** (500 seeds, `docs/life-sim/data/shop-500.json`): naive unchanged (100 % bought, median −₪6,626);
+  haggler paid 85 % of asking, median +₪1,052 (was +₪2,089: it no longer lands on the floor); careful 72.2 % bought, 81.2 %
+  good, median +₪18,882, paid 80 %.
+- **Net worth.** What a shop would fetch is a median 3 % of an asking price paid (10th–90th percentile 0–12 %; the review
+  measured 9 % before the lease break is taken off). Paying the asking price moves the book net worth by nothing and the
+  shown net worth down by almost the whole price.
+- **Follow-up.** Closing the shop cancels its queued follow-up signal; the story then tells the closing, not the first month.
+- **The poor background** still cannot pay for a shop on day one, by design (the review's recommendation: keep the price, do
+  not subsidise). Its low-capital entry is the stand of the story: a share is a real asset (`sim/business.js openStake`),
+  ₪6–9K for a full partner, or nothing for a share earned with work — offered to the same seeds whatever the background.

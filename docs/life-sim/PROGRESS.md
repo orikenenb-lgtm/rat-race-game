@@ -145,6 +145,69 @@ the loop; then `docs/life-sim/05-TASKS.md` §3, stage 3 (visual proof) and stage
 
 ---
 
+## Review fixes — the independent review of `work/life-c` @ `2db43d7`: branch `work/life-fix`, worktree `/home/claude/wt-life-fix`
+
+Base `2db43d7`. Not pushed, no PR, no deploy. No file of the UI worker (`js/lifesim/ui/**`, `css/lifesim.css`, `life.html`,
+`js/flags.js`, lobby, `saves.js`, `account.js`) and no pinned engine file was touched. Every contract addition is listed in
+`CONTRACT-scene.md` §8 (v1.1) and `CONTRACT-story.md` §8 (v1.2); nothing a v1 caller reads was removed or reshaped.
+
+| Finding | What was done | Test |
+|---|---|---|
+| MUST 1 — story not wired; follow-up after closing | `game.dispatch / resume / advance` install `story.hook` by default; the story reads `state.signals` and starts real cards (`content/events/shop_life.js`, 9 cards: first month with the shop → the former owner's call → the regular's tab → end of month; the closing; the shop that was passed, sold or still for sale; the offer that ran out; a meeting in the street); closing a shop cancels the queued follow-up and drops / withdraws its cards | `lifesim_board_story` A–F, Z |
+| MUST 2 — a business-only life cannot open the chapter | goals by track on rules 3 (03 §16.2): `work` and `self` count a salary or a business; held goals stop counting when lost; `chapterStatus().rows` says what counts | `lifesim_review` T |
+| 3 — net worth at the price paid | `netWorth()` = conservative (liquidation less the lease break); `netWorthBook()` = the ledger's; `grow` counts the conservative one; the board view shows both | `lifesim_review` W |
+| 4 — the lowball | a counter-offer stops a hidden 2–8 % margin above the lowest price; an insult ends the talks (25 %) or raises the lowest price (50 %), stated on the sheet, and never buys a lower counter than a polite offer; odds = exact posterior | `lifesim_review` B |
+| 5 — Hebrew gender | `person.gender` m / f / n (neutral default), `lang.js`, owner's form in the shop, player's form everywhere; texts a screen prints directly carry no token; lint | `lifesim_review` H |
+| 6 — background ↔ ability | rules 3: experience and skills never depend on the background; family contacts no longer raise the hiring chance | `lifesim_review` O |
+| 7 — advisor | milestones granted (first income, first business, every year, the chapter); a question from the board (`consult`); free help (`game.help`) | `lifesim_review` A |
+| 8 — `problems()` | refuses flow states that cannot move and anything processed after "now"; `resume()` recovers a decision state with nothing pending | `lifesim_review` P |
+| 9 — `save()` over an unreadable main | keeps a `bad:` copy | `lifesim_review` S |
+| 10 — balance | rules 3: shocks to ₪8,000, jobs half as safe, wear, a room a part-time pay holds, a debt arrangement capped; targets R1–R7 and before / after tables in 03 §16.3 | `lifesim_review` E |
+| The stand | a share is a real asset through `sim/business.js` (`openStake` / `yieldStake` / `closeStake`), reached by the story through `ctx.asset`; a share earned with work costs nothing | `lifesim_review` T, `lifesim_board_story` G |
+| NITs | own-property lookups (`flow.js`, `scenes/shop.js`); clock ids kept for the whole life; advisor payback after tax; dead ternary; date text "12.3, שנה 1" | `lifesim_review` N, A |
+
+**Schema 4, rules 3.** Migration 3 → 4 keeps every schema-3 field and the life's rules number; fixture
+`tests/fixtures/lifesim/golden-schema3.json` — 18 complete schema-3 saves from every flow state, recorded on `2db43d7` before
+any change (`tools/lifesim-golden3.mjs`). The golden tools now ask for the opening of the rules they record
+(`generateOpening(seed, {rules})`); the fixtures themselves were not regenerated.
+
+**Run on this branch (real counts):** `lifesim_clock` 83 / 0 · `lifesim_core` 172 / 0 · `lifesim_flow` 68 / 0 ·
+`lifesim_golden` 30 / 0 (2,400 schema-1 lives byte-identical) · `lifesim_recovery` 90 / 0 · `lifesim_shop` 72 / 0 ·
+`lifesim_story` 109 / 0 · `lifesim_time` 75 / 0 · **new** `lifesim_review` 167 / 0 · **new** `lifesim_board_story` 52 / 0 ·
+`saves` 156 / 0 · `progress` 109 · `preload` 221 / 0 · `flags` 16 / 0 · `guard_lint` 0 violations ·
+`node tools/build-edge.mjs --check` exit 0 · `tools/lifesim-golden2.mjs` 1,500 / 1,500 schema-2 lives identical ·
+`tools/lifesim-golden3.mjs` 18 / 18.
+
+**Existing tests that were changed, and why** (each change is a deliberate consequence of a fix, not a relaxed check):
+`lifesim_clock` — schema literals → `L.SCHEMA`; processed ids are now remembered for ever (the old assertion required them to
+be forgotten); its clock helper measures the economy alone (`{hooks: {}}`). `lifesim_core` — goal count may fall on rules 3
+(the monotone check moved to a rules-2 life); advisor quota grows at milestones. `lifesim_recovery` — `upgradeRules` now ends
+on rules 3; `ctx` has `asset` and `day`. `lifesim_shop` — book net worth is unchanged by a purchase, the shown one falls; an
+insulted owner may stop bargaining sooner. `lifesim_story` — the test harness logs the stake through `ctx.asset`.
+
+### Known gaps (do not present as finished)
+
+- **A migrated schema-3 life stays on rules 2** until `upgradeRules(state)` is called: the goals by track, the conservative
+  `grow`, the capped arrangement and the milestones are rules 3. The UI has to offer "להמשיך לפי הכללים החדשים"; a new life
+  starts on rules 3. (Story wiring, bargaining, the conservative net worth shown, `problems()` and storage apply to every life.)
+- Balance was measured in month mode without the story (03 §16.3). Lives on the board with the story and a shop are played
+  for health (270 lives + 60,000 random actions), not for balance; the cost of story cards to a household is not in a table.
+- The steady worker's median chapter month is still 9–10; the goals' thresholds were not raised.
+- The Hebrew lint is a curated list (51 second-person masculine verb forms, the pronoun, a few adjectives) with four
+  allow-listed third-person-feminine sentences — it catches the lines of the review and their kind, not every possible form.
+  A read-through by a Hebrew editor is still open (T7-06). Job titles (`JOBS[].name`) are ledger memos of older saves and
+  were left as they are ("עוזר טכנאי").
+- `street_meet` is started by every "פגישה ברחוב" square but shown at most four times a life; the rest are dropped (the
+  log of a 150-turn life shows many `dropped`). The shop's cards never change the shop's own numbers.
+- The UI worker's e2e may assert texts that changed here: `clock.dateText` ("12.3, שנה 1"), the wording of three chapter
+  goals, opening lines of `r1`, `p1`, `p3`, the trait names (now nouns), `ex_boss`.
+
+### How to resume
+
+1. `cd /home/claude/wt-life-fix && git status && git log --oneline -12`
+2. `for t in clock core flow golden recovery shop story time review board_story; do node tests/lifesim_$t.test.mjs | tail -1; done`
+3. `node tools/build-edge.mjs --check`; balance: `node tools/lifesim-sim.mjs --seeds=500 --months=36 --policies=steady,spender,idle,grinder,parttime`; shop: `node tools/lifesim-shop.mjs --seeds=500`.
+
 ## Team 7 — story, relationships (worker B, branch `work/life-b`, worktree `/home/claude/wt-life-b`)
 
 Tasks T7-01 (event engine), T7-02 (six recurring characters), T7-03 (central opportunity), and most of T7-04's content.

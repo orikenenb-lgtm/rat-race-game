@@ -248,6 +248,7 @@ const resigned = (st, edit) => { const s = clone(st); edit(s); return ST.parse(S
   for (const seed of seeds.slice(0, 8)) if (L.chapterStatus(runOwner(seed, 2)).completedMonth == null) never++;
   months.sort((a, b) => a - b);
   ok(seeds.length === 25 && healthy === 25 && noJob === 25 && work === 25 && opened >= 20, `T 25 lives with a profitable shop, three blocks a month in it and no job for 36 months: ${opened}/25 opened the chapter (median month ${months[Math.floor(months.length / 2)]}); "work" reached by ${work}, "self" by ${self}`);
+  console.log(`   business-only lives (a profitable shop, no job, 36 months): ${opened}/25 opened the chapter, median month ${months[Math.floor(months.length / 2)]}; "work" ${work}/25, "self" ${self}/25 · on rules 2: ${8 - never}/8`);
   eq(never, 8, 'T (the same lives on rules 2, where only a salary counts: none of 8 opens — the finding of the review)');
 
   // ---- what exactly counts
@@ -314,6 +315,7 @@ const resigned = (st, edit) => { const s = clone(st); edit(s); return ST.parse(S
     const v = G.boardView(st); if (v.netWorth !== L.netWorth(st) || v.netWorthBook !== L.netWorthBook(st) || v.business.realisable !== L.realisable(a) || v.business.book !== a.book) n = -999;
   }
   ratio.sort((x, y) => x - y);
+  console.log(`   60 shops bought at the asking price: realisable value / price — median ${ratio[30]} %, p10 ${ratio[6]} %, p90 ${ratio[54]} %`);
   ok(n === 60 && paper === 60 && real === 60, `W 60 shops bought at the asking price: the book net worth does not move, the net worth that is shown and counted falls to what the shop would fetch (median ${ratio[30]} % of the price, ${ratio[6]}–${ratio[54]} % for most)`);
   const st = buy(7, 'naive'), a = st.assets[0], q = L.business.closeQuote(st, a.id), nwBefore = L.netWorth(st);
   const r = G.dispatch(st, { type: 'propose', kind: 'close-business', args: { id: a.id } }, NOSTORY); G.dispatch(st, { type: 'confirm', id: r.proposal.id }, NOSTORY); G.dispatch(st, { type: 'apply' }, NOSTORY);

@@ -295,5 +295,48 @@ function live(st, days, { answer = true, seen = [] } = {}) {
   ok(health(up).length === 0 && up.chapter.earn > up.work.employedMonths - 1, 'M … and it plays on under them (a year, healthy; its shop months now count as earned months)');
 }
 
+/* ------------------------------------------------------------------ Z — random play: every allowed action, sensible and not */
+{
+  // 24 lives × 2,500 random actions through game.dispatch with the story: whatever is sent, the state stays healthy, a
+  // refused action changes nothing, a save taken anywhere loads, and the board can always be reached again.
+  const TOPICS = ['board', 'loan', 'job', 'cushion', '__proto__', 'x'], WHAT = ['look', 'watch', 'books', 'lease', 'tech', 'constructor'], QS = ['reason', 'revenue', 'lease', 'equip', 'area', 'debt', 'finance', 'toString'];
+  let sent = 0, accepted = 0, bad = [], changedOnRefusal = 0, loads = 0, kinds = {}, bought = 0, closed = 0, cards = 0, consults = 0, moves = 0;
+  for (let seed = 1; seed <= 24 && !bad.length; seed++) {
+    const st = L.generateOpening(seed, { bg: ['rich', 'middle', 'poor'][seed % 3], gender: ['m', 'f', 'n'][seed % 3] }); if (seed % 2) capital(st, 15000000);
+    for (let k = 0; k < 2500 && !bad.length; k++) {
+      const r = (n) => Math.floor(u(seed * 7919 + k, n) * 1000000), pick = (arr, n) => arr[r(n) % arr.length];
+      const allowed = G.allowed(st); if (!allowed.length) break;
+      let type = r(1) % 23 === 0 ? pick(['roll', 'apply', 'confirm', 'land', 'buy', 'returned', 'leave'], 2) : pick(allowed, 2); const a = { type };
+      const v = st.flow.cur && st.flow.cur.scene && st.flow.state !== 'scene-loading' ? G.sceneView(st) : null;
+      if (type === 'plan') {
+        const card = G.boardView(st).card, opt = r(3) % 8;
+        a.choice = opt === 0 ? { apply: pick(['service', 'trade', 'office', 'family_firm', 'nope'], 4) } : opt === 1 ? { lifestyle: pick(['frugal', 'normal', 'comfortable'], 4) } : opt === 2 ? { plan: { extra: r(4) % 3, study: 0, side: r(5) % 4, people: r(6) % 2 } }
+          : opt === 3 ? { move: pick(['room', 'rent', 'moon'], 4) } : opt === 4 ? { hours: pick(['full', 'part'], 4) } : opt === 5 ? { borrow: { amount: (1 + r(4) % 20) * 100000, months: 12 + r(5) % 30 } }
+            : card ? { event: { id: card.id, choice: pick(card.choices, 4).id } } : { event: { id: 'no_such_card', choice: 'x' } };
+        if (a.choice.move) moves++;
+      } else if (type === 'propose') {
+        if (!v) { const biz = BZ.activeBusiness(st); if (biz && r(3) % 9 === 0) { a.kind = 'close-business'; a.args = { id: biz.id }; } else { a.kind = 'consult'; a.args = { topic: pick(TOPICS, 4) }; } }
+        else { const acts = v.actions.filter((x) => !['talk', 'leave'].includes(x.type)); const x = acts.length ? pick(acts, 3) : { type: 'decline', args: {} }; a.kind = x.type; a.args = x.type === 'inspect' && r(5) % 11 === 0 ? { what: pick(WHAT, 6) } : x.type === 'offer' && r(5) % 4 === 0 ? { amount: Math.round(v.numbers.minOffer / 10000 + (r(6) % 50)) * 10000 } : x.args; }
+      } else if (type === 'confirm') a.id = r(3) % 13 === 0 ? 'wrong-id' : st.flow.cur && st.flow.cur.pending ? st.flow.cur.pending.id : 'x';
+      else if (type === 'ask') a.q = pick(QS, 3);
+      else if (type === 'roll' && r(3) % 17 === 0) a.turn = 't999';
+      else if (type === 'leave' && v && v.status === 'open' && r(3) % 3) { a.type = 'talk'; }
+      const before = JSON.stringify(st), res = G.dispatch(st, a); sent++; kinds[a.type] = (kinds[a.type] || 0) + 1;
+      if (!res.ok) { if (JSON.stringify(st) !== before) changedOnRefusal++; if (res.reason === 'failed') bad.push(`seed ${seed} #${k}: ${JSON.stringify(a)} failed — ${res.error}`); continue; }
+      accepted++;
+      if (res.applied && a.type === 'apply') { if (res.result && res.result.kind === 'buy') bought++; if (res.result && res.result.proceeds != null) closed++; if (res.result && res.result.kind === 'consult') consults++; }
+      const p = health(st); if (p.length) bad.push(`seed ${seed} #${k} after ${JSON.stringify(a)}: ${p[0]}`);
+      if (st.story.current) cards++;
+      if (k % 97 === 0) { const back = ST.parse(ST.serialize(st)); if (!back.ok || JSON.stringify(back.state) !== JSON.stringify(st)) bad.push(`seed ${seed} #${k}: save did not load (${back.reason} ${JSON.stringify(back.problems || '')})`); else { loads++; const c = back.state; G.resume(c); G.resume(c); if (health(c).length) bad.push(`seed ${seed} #${k}: resume left ${health(c)[0]}`); } }
+    }
+    // from wherever the random play stopped, the board is reachable and a turn can be played
+    G.resume(st); for (let g = 0; g < 8 && st.flow.state !== 'board-ready'; g++) { const al = G.allowed(st); const t = ['returned', 'land', 'leave', 'sceneReady', 'apply', 'cancel', 'closeDialogue', 'skip'].find((x) => al.includes(x)); if (!t) break; G.dispatch(st, { type: t }); }
+    if (st.flow.state !== 'board-ready' || (st.status === 'active' && !G.dispatch(st, { type: 'roll' }).ok)) bad.push(`seed ${seed}: the board could not be reached (${st.flow.state})`);
+  }
+  console.log(`   random play: ${sent} actions sent, ${accepted} accepted · ${bought} shops bought, ${closed} closed, ${consults} questions to the advisor, ${moves} move requests · ${loads} saves loaded`);
+  eq([bad.slice(0, 3), changedOnRefusal], [[], 0], 'Z 24 lives of random actions with the story: no engine failure, no unhealthy state, a refused action never changes the state, every save loads and resumes, the board is always reachable');
+  ok(accepted > 20000 && bought > 3 && consults > 20 && loads > 400, 'Z the random play reached purchases, closings, advisor questions and the story');
+}
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

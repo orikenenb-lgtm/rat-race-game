@@ -247,3 +247,15 @@ Run today (branch `work/life-c`, schema 3): `lifesim_core` **171 / 0** · `lifes
 
 Test hygiene: pure Node suites join tier 0 of `tests/run_all.sh`; browser suites run one at a time (2 cores) on ports
 14700–14720.
+
+## 13. Schema 4 and rules 3 — after the independent review **[built]** (branch `work/life-fix`)
+
+| What | Where |
+|---|---|
+| `SCHEMA = 4`: `state.chapter {earn, bizNet, bizRan, lost, regain}`, `state.person.gender`; migration 3 → 4 (`state.js migrate3`) keeps every schema-3 field and the life's rules number, and removes a stale shop follow-up from the queue | `state.js`; fixture `tests/fixtures/lifesim/golden-schema3.json` (18 saves, every flow state) |
+| `ECON.rules = 3`; a life keeps its number: `rulesOf(state)` switches `tracks`, `fairOpen`, `debtCap`, `wear`, `grants`. `generateOpening(seed, {rules})` rolls the opening of an older number (the golden runs use it) | `content/economy.js`, `opening.js`, `sim/legacy.js` (`legacy1.open`, `legacy2`) |
+| The story is wired into the game: `game.HOOKS`; the hook's `ctx.asset`; `story.absorb()` reads `state.signals` | `game.js`, `sim/month.js`, `story.js`, `content/events/shop_life.js` |
+| `problems()` also refuses: a flow state that cannot move (a decision state with nothing pending, a scene state without its instance, a turn that does not match the board), and anything processed after "now" (clock ids, signals, ledger months, goals, loans) | `state.js` |
+| Import cycle, on purpose and safe: `clock.js → sim/month.js → sim/business.js → clock.js` (only functions are used across it, never at module evaluation) | — |
+| Hebrew form: `lang.js` (`pick`, `render`, `g`, `formOf`); texts that reach a screen directly carry no token | `lang.js`, lint in `tests/lifesim_review.test.mjs` H |
+

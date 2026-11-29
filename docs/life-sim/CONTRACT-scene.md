@@ -5,7 +5,8 @@ Owner: team 5 (interactions and scenes) with team 2 (board, time, turns). Reader
 (the state machine), `js/lifesim/game.js` (what a view imports). Reference implementation: `js/lifesim/scenes/shop.js`.
 A change here goes through the owner, with a `CONTRACT_VERSION` bump.
 
-Status line: **v1 — implemented and tested** (`tests/lifesim_flow.test.mjs`, `tests/lifesim_shop.test.mjs`; `checkView()` runs
+Status line: **v1.1 (branch `work/life-fix`, schema 4) — additive only: §8 lists every addition; nothing of v1 was renamed, removed or changed in shape.**
+**v1 — implemented and tested** (`tests/lifesim_flow.test.mjs`, `tests/lifesim_shop.test.mjs`; `checkView()` runs
 on every view of 500 seeds).
 
 ## 1. The one rule
@@ -160,3 +161,79 @@ instance's serial number, and stored. No draw after that. A level C scene additi
 | Player animations needed | walk, stop, turn, talk and listen, inspect a paper, look around, a restrained reaction to success and to disappointment |
 | Time passing | an inspection that takes days returns `result.time.lines`; the view may show a short "days pass" beat — it must not block reading the result |
 | Light alternative | the plain screen built from `facts` + `actions` (+ a still image); it is the `useLite` path and the low-end fallback |
+
+## 8. Addendum v1.1 — what was added after the independent review (schema 4; additive only)
+
+Nothing a v1 view reads has moved. A view that ignores this section keeps working. `CONTRACT_VERSION` stays 1 (no shape of
+v1 changed); every item is covered by `tests/lifesim_review.test.mjs` or `tests/lifesim_board_story.test.mjs`.
+
+### 8.1 `game.dispatch` / `game.resume` / `game.advance` — the story is on by default
+
+| Call | What runs |
+|---|---|
+| `dispatch(state, action)` · `resume(state)` · `advance(state, days)` | the game **with the story** (`game.HOOKS = {story: story.hook}`) |
+| `…(…, {hooks: G.HOOKS})` | the same (what the UI passes today keeps working) |
+| `…(…, {hooks: {}})` | the economy alone — balance tools and tests that measure only the simulation |
+
+New action payloads (the action *types* and flow states are unchanged):
+
+| Action | Meaning |
+|---|---|
+| `{type:'plan', choice:{move:'room' \| 'rent'}}` | a renter moves to a room in a shared flat, or back to a place of their own; carried out once, on the next pay day; refused (log `move-refused`) for a life in the family home |
+| `{type:'propose', kind:'consult', args:{topic:'board' \| 'loan' \| 'job' \| 'cushion'}}` | a question to the advisor **from the board**: `propose` → `confirm` → `apply`, like `close-business`. `proposal.question` is `1`, or `0` when the answer to this question in this situation is already stored (then it is free). The answer is in the `apply` result (`result.answer`, `result.lines`, `result.consumed`) and stays in `state.advisor.answered[proposal.id]`. Refusals: `bad-topic`, `no-quota`, `busy` — each with a Hebrew `text` |
+| `{type:'plan', choice:{event:{id, choice}}}` | (unchanged) the answer to the story card; now it really is applied on the board, on the next pay day |
+
+New pure helpers on `game`: `help(topic)` → `{topic, title, lines}` \| `null` and `helpTopics()` → `[{id, title}]` (free: no
+state goes in, so no question can be consumed) · `storyCard(state)` → the rendered card or `null` · `HOOKS`.
+
+### 8.2 `game.boardView(state)` — new fields
+
+| Field | Content |
+|---|---|
+| `netWorth` | **changed meaning, same field**: the *conservative* net worth — a business at what it would fetch today (liquidation less the lease break), not at the price paid. A life without a business sees the same number as before |
+| `netWorthBook` | the ledger's number (a business at what was paid). Show both when `assets.length > 0` |
+| `assets` | `[{id, kind: 'business' \| 'stake', name, book, realisable}]` — everything owned and active (a shop, a share in the stand) |
+| `business.realisable` | what closing the shop would bring in today (`business.book` is unchanged) |
+| `chapter` | `chapterStatus(state)` — see 8.4 |
+| `card` | the story card on the table (the object `story.card()` returns, with `sig`: the signal that started it, or `null`) |
+| `storyEvents` | what the story did on the last pay day (`[{type:'card' \| 'answered' \| 'withdrawn' \| 'dropped' \| …}]`) |
+| `advisor` | `{left, quota, used, topics:[{id, label, question}], answers:[{id, topic, month, answer}], milestones:[{id, n, text, granted}], help:[{id, title}]}` |
+
+### 8.3 `SceneView` of the shop — new fields
+
+| Field | Content |
+|---|---|
+| `cast[].g` | `'m' \| 'f'` — the owner's grammatical form (every text of the view is already written in it) |
+| `cast[].mood` | one more value: the owner who was insulted and stopped bargaining ("נעלב — אין יותר על מה לדבר במחיר") |
+| `actions[].insult` (+ `risk`) | on an `offer` action that is below the insult line: `true`, with the rule in Hebrew in `risk` |
+| `offers[].ended`, `offers[].hardened` | what an insulting offer did (`counter` is `null` when the talks ended) |
+| `numbers.ended`, `numbers.insultBelow`, `numbers.insult` | talks ended by an insult · the insult line in agorot · `{endBp, hardenBp, shiftBp}` — the stated rule |
+| `proposal.insult` | on the confirmation sheet of an insulting offer: `{endBp, hardenBp, shiftBp}`; the same rule is one of `proposal.lines` |
+| apply result of an offer | `result.ended`, `result.hardened` next to `accepted`, `counter`, `final` |
+
+Changed behaviour behind unchanged fields: a counter-offer is never the owner's lowest price (it stops a hidden margin above
+it), so no line says "this is the lowest price" any more; `oddsBp` / `odds` remain the true acceptance frequency.
+
+### 8.4 `chapterStatus(state)` — new fields (and what `CHAPTER1_GOALS` now carries)
+
+`total`, `need`, `done`, `missing`, `completedMonth` are as before. `open` now stays `true` once the chapter was opened.
+
+| Field | Content |
+|---|---|
+| `holding` | enough goals hold right now (can become `false` again after the chapter was opened) |
+| `rows[]` | per goal: `{id, track, tracks[], trackNames[], text, keep: 'once' \| 'held', done, since, lost, have, need, unit: 'months' \| 'agorot', progress, counts}` — `progress` is one Hebrew line with the numbers, `counts` says exactly what is counted, `lost` is the month a held goal stopped counting |
+| `tracks` | `{career, business, assets, stability: {name, total, done}}` |
+| `rule` | the rule of the chapter in one Hebrew sentence |
+
+`CHAPTER1_GOALS[i]` keeps `id`, `track`, `text` and adds `tracks`, `keep`, `legacy`. `state.goals.done[id]` is still "the month
+it was reached, or absent" — but on rules 3 a **held** goal (`cushion`, `clean`, `grow`) is removed from it when it is lost.
+For the exact wording per life use `rows[].text` (a life on rules ≤ 2 has the old, salary-only goals).
+
+### 8.5 Texts and the player's form
+
+`state.person.gender` is `'m' | 'f' | 'n'` (`generateOpening(seed, {gender})`; default `'n'`, neutral wording). Everything the
+core *returns* (scene views, proposals, results, story cards, `time.timeSummary(state)`, advisor answers) is already
+rendered in it. Tables a screen prints directly — `openings.TEMPLATES / DREAMS / PERSONA / CONNECTIONS`, `JOBS`,
+`CHAPTER1_GOALS`, `time.RULES_TEXT / REASONS / NAMES`, `BOARD.types`, `advisor.TOPICS`, `game.help()` — carry no token and no
+second-person masculine form. `time.rulesText(state)` gives the rules of *this* life (rules 3 add what wear costs).
+`lang.g(state, 'זכר|נקבה|ניטרלי')` is available for a screen's own strings. `clock.dateText(day)` now reads `"12.3, שנה 1"`.

@@ -224,8 +224,12 @@ for money more than once in six months (the `money-ask` tag above).
 
 ## 9. The advisor **[core: quota + 3 topics · design: UI, more topics]**
 
-- **Quota**: 3 questions per game; +1 at each chapter opening and at the dream's second milestone (`advisor.grant`, once per
-  milestone). Help about the interface and the rules is a separate "?" and costs nothing.
+- **Quota**: 3 questions at the start; +1 at each milestone, once (`advisor.MILESTONES`, granted at the end of the month on
+  rules 3): the first month with earned income, the first business, every year lived, the opening of the chapter. (The
+  dream's second milestone will join when dreams have milestones.) Help about the interface and the rules is a separate "?"
+  and costs nothing: `game.help(topic)` takes no state.
+- **From the board**: `{type:'propose', kind:'consult', args:{topic}}` — `board` ("what now?"), `loan`, `job`, `cushion` — through
+  the same confirm → apply path as every decision; inside the shop scene the question is about that shop.
 - **Flow**: the player picks a topic → the sheet shows the exact wording of the question and "נשארו לך 2 שאלות מתוך 3" → an
   explicit button "לשאול (שאלה אחת)". Only then `request(id)` is called.
 - **Semantics** (tested, section G):
@@ -254,14 +258,18 @@ Three different things (brief §10):
 
 - **Rule [core]**: a chapter opens the next when `done ≥ ceil(80 % × counted)` and the player has no unpaid bills. Integer
   arithmetic: `goalsNeeded(n) = floor((n·8000 + 9999) / 10000)` — 5 → 4, 6 → 5, 11 → 9, 25 → 20 (tested for n = 1…40).
-- A goal is a milestone: once reached it stays reached. The opening is recorded once (`goals.completedMonth`) and saved.
+- **Rules 3**: a goal is either a milestone (`keep: 'once'` — `work`, `self`) or a state (`keep: 'held'` — `cushion`, `clean`,
+  `grow`): a held goal that is lost stops counting until it is regained. The opening is recorded once
+  (`goals.completedMonth`) and stays. (Rules ≤ 2: every goal is a milestone.) Details and the exact wording: `03` §16.2.
 - The screen lists every counted goal with ✓ or what is missing in numbers; uncounted goals (dream, optional tracks) are
   listed separately and labelled "לא נספר".
 - **Tracks**: goals are tagged career / business / assets / stability. From chapter 2 a chapter offers 8–10 goals across the
   four tracks and counts the best `k` of them, so a pure career player and a pure business player both pass.
 - Opening a chapter never removes anything: countries and assets stay.
-- **Chapter 1 today [core]**: 5 counted goals — 9 months of work · a cushion of two months · four months in a row in which net
-  pay covers all spending · nine clean months · net worth up by three months of spending since 18. Need 4.
+- **Chapter 1 today [core]**: 5 counted goals in four tracks — nine months of livelihood, from a job **or** a business of your
+  own (career · business) · a cushion of two months (stability) · four months in a row in which earned income covers all
+  spending (career · business) · nine clean months (stability) · the conservative net worth up by three months of spending
+  since 18 (assets). Need 4. A life with a shop and no employer can open the chapter.
 - **Plan for 20–25 chapters [design]**: difficulty grows by responsibility, not multiplication: 1 first year · 2 first
   business or certificate · 3 first property (tenants, vacancy) · 4 employees · 5 a second country (currency) · 6 partners …
   A chapter is marked "ready" only when it has content, a balance run and tests; until then it is not offered.
