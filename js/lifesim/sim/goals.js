@@ -3,16 +3,11 @@ import { monthTotals } from '../ledger.js';
 import { netWorth } from '../state.js';
 import { ECON } from '../content/economy.js';
 import { monthlyOutgo } from './credit.js';
+import { CHAPTER1_GOALS } from '../content/chapters/ch1.js';
 
 /** How many of `n` counted goals open the next chapter at `bp` (8000 = 80 %): rounded UP, integer arithmetic. */
 export const goalsNeeded = (n, bp = ECON.chapter1.needBp) => Math.floor((n * bp + 9999) / 10000);
-export const CHAPTER1_GOALS = Object.freeze([
-  { id: 'work', track: 'career', text: 'תשעה חודשי עבודה' },
-  { id: 'cushion', track: 'stability', text: 'כרית של חודשיים הוצאות בחשבון' },
-  { id: 'self', track: 'stability', text: 'ארבעה חודשים רצופים שבהם השכר נטו מכסה את כל ההוצאות' },
-  { id: 'clean', track: 'stability', text: 'תשעה חודשים רצופים בלי חשבון שלא שולם ובלי פיגור בהלוואה' },
-  { id: 'grow', track: 'assets', text: 'השווי הנקי גדל בשלושה חודשי הוצאות מאז גיל 18' },
-]);
+export { CHAPTER1_GOALS };
 export function updateGoals(st, netSalary, missedNow) {
   const g = st.goals, c = ECON.chapter1, m = st.month;
   const t = monthTotals(st, m); let spent = 0;
