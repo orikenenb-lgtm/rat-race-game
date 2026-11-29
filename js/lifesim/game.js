@@ -1,0 +1,56 @@
+// מסלול חיים — the board game assembled: the flow machine with the built scenes, every clock handler, and the board-level
+// decisions. This is what a UI, the 3D layer and the text driver (tools/lifesim-play.mjs) talk to:
+//   dispatch(state, action, {hooks})   one action through the state machine (flow.js) — the only way the game moves
+//   allowed(state)                     the action types the current state accepts
+//   resume(state)                      after a load
+//   boardView(state) / sceneView(state)   what to draw — pure functions of the saved state
+//   advance(state, days, {hooks})      the clock with every handler installed (tools and tests; the game itself uses dispatch)
+import { makeFlow } from './flow.js';
+import * as clock from './clock.js';
+import * as board from './board.js';
+import { fmt } from './money.js';
+import { netWorth, ageYears } from './state.js';
+import { CAL } from './content/calendar.js';
+import { shop } from './scenes/shop.js';
+import * as business from './sim/business.js';
+import { view as simView } from './sim/month.js';
+
+export const SCENES = Object.freeze({ shop });
+export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers });
+
+/** Board-level decisions that need a confirmation (the same confirm → applying path as a scene decision). */
+const BOARD_DECISIONS = {
+  'close-business': {
+    propose(st, args) {
+      const q = business.closeQuote(st, args.id), a = business.businessOf(st, args.id);
+      if (!q) return { ok: false, reason: 'no-business', text: 'אין עסק פעיל כזה.' };
+      const lines = [`מכירת המלאי והציוד: ${fmt(q.proceeds)} לחשבון.`, `סיום חוזה השכירות: ${fmt(q.lease)}.`,
+        q.writeOff > 0 ? `מהמחיר ששילמת (${fmt(a.price)}) יירשם הפסד של ${fmt(q.writeOff)}.` : 'בלי הפסד על ההשקעה.'];
+      if (q.loanLeft > 0) lines.push(`החוב לבעלים הקודם (${fmt(q.loanLeft)}) נשאר וממשיכים לשלם אותו.`);
+      lines.push('אי אפשר לבטל סגירה.');
+      return { ok: true, proposal: { id: 'close:' + a.id, scene: 'board', instance: a.id, kind: 'close-business', args: { id: a.id }, label: 'לסגור את ' + a.name, lines, cost: { money: 0, days: 0 }, confirm: true, exit: false } };
+    },
+    apply(st, p) { const r = business.closeBusiness(st, p.args.id); return r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: 'העסק כבר לא פעיל.' }; },
+  },
+};
+
+const flow = makeFlow({ scenes: SCENES, handlers: HANDLERS, boardDecisions: BOARD_DECISIONS });
+export const { dispatch, allowed, resume, sceneView } = flow;
+export const advance = (st, days, env = {}) => clock.advance(st, days, { handlers: HANDLERS, hooks: env.hooks });
+
+/** What the board screen shows. Pure. */
+export function boardView(st) {
+  const v = simView(st), open = st.scenes.open ? st.scenes.list[st.scenes.open] : null, biz = business.activeBusiness(st), next = clock.cycleNext(st);
+  return {
+    date: clock.dateOf(st.clock.day), dateText: clock.dateText(st.clock.day), age: ageYears(st), status: st.status,
+    flow: st.flow.state, allowed: allowed(st), turn: st.board.turn, pos: st.board.pos, laps: st.board.laps,
+    squares: board.squares(), current: st.flow.cur ? { id: st.flow.cur.id, kind: st.flow.cur.kind, dice: st.flow.cur.dice || null, to: st.flow.cur.to == null ? null : st.flow.cur.to } : null,
+    cash: st.household.cash, netWorth: netWorth(st), outgo: v.outgo, job: st.job ? st.job.id : null,
+    turnDays: CAL.turnDays, nextTurn: clock.preview(st, CAL.turnDays),                // "the next turn takes 5 days and meets: pay day"
+    nextCycle: next ? { kind: next.kind, day: next.due, text: clock.dateText(next.due), inDays: next.due - st.clock.day } : null,
+    plan: st.plan,
+    openScene: open ? { scene: open.scene, instance: open.id, title: open.name, price: open.price, deadline: open.deadline, daysLeft: open.deadline - st.clock.day, visitDays: CAL.visitDays } : null,
+    business: biz ? { id: biz.id, name: biz.name, months: biz.months, last: biz.last, book: biz.book } : null,
+    lastTime: clock.describe(st.clock.last),
+  };
+}

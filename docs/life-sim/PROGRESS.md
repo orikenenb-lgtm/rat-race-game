@@ -70,3 +70,20 @@ Known gaps / honest notes:
 
 How to resume: `cd /home/claude/wt-life-a && git status && git log --oneline -8`, then the five commands of the "last full
 run" line above.
+
+## Worker C — brief v2 (board → life scene → board): branch `work/life-c`, worktree `/home/claude/wt-life-c`
+
+Cut from `work/life-a` `450d491`. No push / PR / deploy. Story files (`story.js`, `content/events/*`, `content/people.js`,
+`tests/lifesim_story.test.mjs`) belong to worker B and are not touched here.
+
+| # | Step | Status | Evidence |
+|---|---|---|---|
+| C1 | Golden fixture of schema 2, recorded with the untouched `450d491` code | done | `fa3dffd`; `tools/lifesim-golden2.mjs` 1,500/1,500 |
+| C2 | Schema 3 state + migration 2 → 3; month split into `tickOpen` / `tickClose` | done | `52a0ddf`; golden 1: 2,400/2,400, golden 2: 1,500/1,500 |
+| C3 | `clock.js`, `board.js`, `flow.js`, `game.js`, `scenes/contract.js`, `scenes/shop.js`, `sim/business.js`, content | code written, smoke-run only | this commit |
+| C4 | Tests `lifesim_clock`, `lifesim_flow`, `lifesim_shop` | next | — |
+| C5 | Text driver `tools/lifesim-play.mjs` | next | — |
+| C6 | Docs: `06-BRIEF-V2-DELTA`, `CONTRACT-scene`, updates to 01 / 02 / 05, `CONTRACT-story` §7 | next | — |
+
+How to resume: `cd /home/claude/wt-life-c && git status && git log --oneline -8`; run the four existing suites
+(`lifesim_core`, `_golden`, `_time`, `_recovery`) and `node tools/lifesim-golden2.mjs`; continue from the first row not `done`.

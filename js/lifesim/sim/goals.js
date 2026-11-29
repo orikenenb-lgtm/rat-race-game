@@ -11,7 +11,7 @@ export { CHAPTER1_GOALS };
 export function updateGoals(st, netSalary, missedNow) {
   const g = st.goals, c = ECON.chapter1, m = st.month;
   const t = monthTotals(st, m); let spent = 0;
-  for (const k in t) if (k.startsWith('X:') && k !== 'X:tax') spent += t[k];
+  for (const k in t) if (k.startsWith('X:') && k !== 'X:tax' && !k.startsWith('X:business:')) spent += t[k];   // a shop's costs are paid from its own turnover
   g.selfStreak = netSalary > 0 && netSalary >= spent ? g.selfStreak + 1 : 0;
   g.cleanStreak = st.arrears.balance === 0 && !missedNow ? g.cleanStreak + 1 : 0;
   const outgo = monthlyOutgo(st);

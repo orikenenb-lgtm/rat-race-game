@@ -1,0 +1,126 @@
+// מסלול חיים — a business the player owns (v1: the first shop bought in the scene scenes/shop.js). Pure.
+// GAME ASSUMPTIONS (03-ECONOMY §15): the shop is carried in the books at what was paid for it (A:business:<id>); its month is
+// turnover in (I:business), goods / rent / wages / other out (X:business:*), and the pay-slip tax rule on a positive profit.
+// One result a month, on the day of the month the shop was bought, as a clock item that schedules its successor — so a jump
+// of several months meets every result once, in order. What the owner did not know when buying (a lease renewal, a failing
+// fridge, a new neighbour, a supplier's bill) was fixed when the offer was generated and arrives here on its own day.
+import { pctBp, mulDiv, fmt } from '../money.js';
+import { post } from '../ledger.js';
+import { mix32 } from '../rng.js';
+import { rulesOf } from '../content/economy.js';
+import { CAL } from '../content/calendar.js';
+import { SHOP } from '../content/scenes/shop.js';
+import { schedule, cancel, signal } from '../clock.js';
+import { pay } from './credit.js';
+import { taxOn } from './work.js';
+import { note } from './util.js';
+
+const RUN = SHOP.run;
+const must = (r) => { if (!r.ok) throw new Error('business: could not schedule (' + r.reason + ')'); return r; };
+export const businessOf = (st, id) => st.assets.find((a) => a.id === id) || null;
+export const activeBusiness = (st) => st.assets.find((a) => a.kind === 'business' && a.status === 'active') || null;
+
+/** The month's swing of the turnover (bp, 10000 = none): a fixed function of the shop and the month number — no stream. */
+export const seasonBp = (sub, k) => 10000 - RUN.seasonBp + (mix32((sub ^ Math.imul(k + 1, 0x9e3779b1)) >>> 0) % (2 * RUN.seasonBp + 1));
+/** What the owner's own time is worth (bp of turnover): the `side` blocks of the last month that was lived. */
+export function effortBp(st, a) {
+  if (!rulesOf(st).time || a.months === 0 || !st.time.last) return 10000;      // the first month is a handover: no penalty yet
+  return RUN.effortBp[Math.min(RUN.effortBp.length - 1, st.time.last.blocks.side | 0)];
+}
+/** The result of month `k` as it would be posted now. Changes nothing. */
+export function monthResult(st, a, k = a.months + 1) {
+  const idx = (x) => mulDiv(x, st.macro.cpiPpm, a.cpiAt), season = seasonBp(a.sub, k), effort = effortBp(st, a);
+  const rev = pctBp(pctBp(idx(a.model.rev), season), effort);
+  const goods = pctBp(rev, a.model.cogsBp), rent = a.model.rent, wages = idx(a.model.wages), other = idx(a.model.other);
+  const profit = rev - goods - rent - wages - other, tax = profit > 0 ? taxOn(profit) : 0;
+  return { k, rev, goods, rent, wages, other, profit, tax, net: profit - tax, seasonBp: season, effortBp: effort };
+}
+
+/**
+ * The player becomes the owner. spec = {id, name, type, sub, offer, price, down, finance:{months, spreadBp}|null, model, liquidation,
+ * events:[{key, due, type, ...}]}. One balanced entry: the shop in, cash out, and — with instalments — a debt to the seller,
+ * which is an ordinary prime-linked loan of the simulation (kind 'seller') and is paid on bills day like any other.
+ */
+export function openBusiness(st, spec) {
+  if (businessOf(st, spec.id)) throw new Error('business: ' + spec.id + ' exists');
+  const { price, down } = spec, owed = price - down, h = st.household;
+  if (!Number.isSafeInteger(price) || !Number.isSafeInteger(down) || down < 0 || owed < 0 || down > h.cash) throw new Error('business: bad purchase amounts');
+  const lines = [['A:business:' + spec.id, price], ['A:cash', -down]]; let loanId = null;
+  if (owed > 0) {
+    loanId = st.nextLoanId++; const rateBp = st.macro.primeBp + spec.finance.spreadBp;
+    st.loans.push({ id: loanId, kind: 'seller', label: 'תשלומים לבעלים הקודם של ' + spec.name, principal: owed, balance: owed, spreadBp: spec.finance.spreadBp, rateBp,
+      months: spec.finance.months, monthsLeft: spec.finance.months, payment: spec.payment, start: st.month, missed: 0, paidPrincipal: 0, paidInterest: 0 });
+    lines.push(['L:loan:' + loanId, -owed]);
+  }
+  post(st, 'm' + st.month + ':biz:' + spec.id + ':buy', 'business-buy', 'רכישת ' + spec.name, lines);
+  h.cash -= down;
+  const a = { id: spec.id, kind: 'business', status: 'active', name: spec.name, type: spec.type, sub: spec.sub, offer: spec.offer, since: st.clock.day, price, book: price,
+    loanId, cpiAt: st.macro.cpiPpm, model: { ...spec.model }, liquidation: spec.liquidation, months: 0, total: { rev: 0, net: 0, oneOff: 0 }, last: null, history: [] };
+  st.assets.push(a);
+  must(schedule(st, { id: 'biz:' + a.id + ':m1', due: st.clock.day + CAL.monthDays, kind: 'biz-month', data: { asset: a.id, k: 1, label: 'תוצאות החודש בחנות' } }));
+  for (const e of spec.events) must(schedule(st, { id: 'biz:' + a.id + ':' + e.key, due: Math.max(st.clock.day + 1, e.due), kind: 'biz-event', data: { asset: a.id, ...e } }));
+  note(st, 'business-bought', price);
+  return a;
+}
+
+const EVENT_LABEL = { lease: 'חידוש חוזה השכירות של החנות', equip: 'תקלה בציוד החנות', chain: 'מתחרה חדש ליד החנות', anchor: 'שכן חדש ליד החנות', debt: 'חוב ישן לספק' };
+export const eventLabel = (type) => EVENT_LABEL[type] || type;
+
+function onMonth(st, it) {
+  const a = businessOf(st, it.data.asset); if (!a || a.status !== 'active') return { text: null };
+  const k = it.data.k, r = monthResult(st, a, k), K = (s) => 'm' + st.month + ':biz:' + a.id + ':' + k + ':' + s, h = st.household;
+  post(st, K('rev'), 'business', a.name + ' — מחזור החודש', [['A:cash', r.rev], ['I:business', -r.rev]]); h.cash += r.rev;
+  let unpaid = 0;
+  for (const [key, acct, memo, amt] of [['goods', 'X:business:goods', 'סחורה', r.goods], ['rent', 'X:business:rent', 'שכירות החנות', r.rent],
+    ['wages', 'X:business:wages', 'שכר עובד', r.wages], ['other', 'X:business:other', 'חשמל, ביטוח ושונות', r.other], ['tax', 'X:tax', 'מס על רווחי החנות', r.tax]]) {
+    unpaid += pay(st, K(key), 'business', a.name + ' — ' + memo, acct, amt).unpaid;
+  }
+  a.months = k; a.total.rev += r.rev; a.total.net += r.net; a.last = { ...r, day: st.clock.day, unpaid };
+  a.history.push([k, r.rev, r.net]); if (a.history.length > 24) a.history.shift();
+  must(schedule(st, { id: 'biz:' + a.id + ':m' + (k + 1), due: it.due + CAL.monthDays, kind: 'biz-month', data: { asset: a.id, k: k + 1, label: 'תוצאות החודש בחנות' } }, { late: true }));
+  note(st, 'business-month', r.net);
+  const eff = r.effortBp < 10000 ? ' · לא הקדשת זמן לחנות, והמחזור נפגע' : r.effortBp > 10000 ? ' · הזמן שהקדשת לחנות הוסיף למחזור' : '';
+  return { text: `${a.name} — חודש ${k}: מחזור ${fmt(r.rev)}, ${r.net >= 0 ? 'רווח אחרי מס ' + fmt(r.net) : 'הפסד ' + fmt(-r.net)}${eff}` };
+}
+function onEvent(st, it) {
+  const a = businessOf(st, it.data.asset), d = it.data; if (!a || a.status !== 'active') return { text: null };
+  const K = 'm' + st.month + ':biz:' + a.id + ':' + d.key;
+  const pc = (bp) => (bp / 100).toFixed(1).replace(/\.0$/, '') + '%';
+  if (d.type === 'lease') {
+    const up = pctBp(a.model.rent, d.riseBp); a.model.rent += up; note(st, 'business-lease', up);
+    return { text: up > 0 ? `חוזה השכירות של ${a.name} חודש: השכירות עלתה ב־${pc(d.riseBp)} ל־${fmt(a.model.rent)} בחודש` : `חוזה השכירות של ${a.name} חודש בלי שינוי במחיר` };
+  }
+  if (d.type === 'chain' || d.type === 'anchor') {
+    const ch = pctBp(a.model.rev, d.bp); a.model.rev += d.type === 'chain' ? -ch : ch; note(st, 'business-area', d.type);
+    return { text: d.type === 'chain' ? `רשת גדולה פתחה סניף ליד ${a.name}: המחזור הרגיל ירד ב־${pc(d.bp)}` : `בניין משרדים נפתח ליד ${a.name}: המחזור הרגיל עלה ב־${pc(d.bp)}` };
+  }
+  const acct = d.type === 'equip' ? 'X:business:repair' : 'X:business:supplier';
+  const r = pay(st, K, 'business', a.name + ' — ' + eventLabel(d.type), acct, d.amount); a.total.oneOff += d.amount; note(st, 'business-' + d.type, d.amount);
+  return { text: (d.type === 'equip' ? `הציוד ב${a.name} התקלקל והוחלף: ${fmt(d.amount)}` : `ספק דרש חוב ישן של ${a.name}: ${fmt(d.amount)}`) + (r.unpaid > 0 ? ` (מתוכם ${fmt(r.unpaid)} לא שולמו)` : '') };
+}
+export const handlers = Object.freeze({ 'biz-month': onMonth, 'biz-event': onEvent });
+
+/** What closing the shop today would give and cost. Changes nothing. */
+export function closeQuote(st, id) {
+  const a = businessOf(st, id); if (!a || a.status !== 'active') return null;
+  const lease = a.model.rent * RUN.breakLeaseMonths;
+  return { proceeds: a.liquidation, writeOff: a.book - a.liquidation, lease, loanLeft: a.loanId != null ? (st.loans.find((l) => l.id === a.loanId) || { balance: 0 }).balance : 0 };
+}
+/**
+ * Close the shop: stock and equipment are sold for their liquidation value, the rest of the book value is written off, the
+ * lease is ended for one month's rent. A debt to the seller stays a debt. → {ok:true, ...quote} | {ok:false, reason}
+ */
+export function closeBusiness(st, id) {
+  const a = businessOf(st, id); if (!a) return { ok: false, reason: 'no-business' };
+  if (a.status !== 'active') return { ok: false, reason: 'closed' };
+  const q = closeQuote(st, id), K = 'm' + st.month + ':biz:' + a.id + ':close';
+  const lines = [['A:cash', q.proceeds], ['A:business:' + a.id, -a.book]];
+  lines.push(q.writeOff >= 0 ? ['X:business:writeoff', q.writeOff] : ['I:business:sale', q.writeOff]);
+  post(st, K, 'business-close', 'סגירת ' + a.name, lines); st.household.cash += q.proceeds;
+  pay(st, K + '-lease', 'business', a.name + ' — סיום חוזה השכירות', 'X:business:rent', q.lease);
+  a.status = 'closed'; a.book = 0; a.closed = st.clock.day;
+  for (const it of st.clock.items.filter((x) => x.data && x.data.asset === a.id)) cancel(st, it.id);
+  signal(st, 'biz:' + a.id + ':closed', 'business.closed', { asset: a.id, months: a.months });
+  note(st, 'business-closed', q.proceeds);
+  return { ok: true, ...q };
+}
