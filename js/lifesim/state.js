@@ -67,13 +67,14 @@ function schema3Fields(month) {
 /**
  * What schema 4 added (also what the migration from schema 3 creates): the working memory of the chapter goals by track.
  *   earn     months with earned income so far — a paid month of work or a month with an active business (counted once a month)
- *   bizNet   what the businesses brought in (after tax) since the last bills day; read and cleared by the goals of the month
+ *   bizNet   what the businesses brought in (after tax) since the last bills day, and bizRan how many results that was;
+ *            both are read and cleared by the goals of the month (sim/goals.js)
  *   lost     {goal id: the month a held goal stopped counting} — cleared when it is regained
  *   regain   months in a row without an unpaid bill since the `clean` goal was lost
  * (state.person.gender — the Hebrew form the game speaks in — is also new in schema 4; it lives in the person.)
  */
 function schema4Fields() {
-  return { chapter: { earn: 0, bizNet: 0, lost: {}, regain: 0 } };
+  return { chapter: { earn: 0, bizNet: 0, bizRan: 0, lost: {}, regain: 0 } };
 }
 
 export const ageMonths = (st) => ECON.startAgeMonths + st.month;
@@ -83,9 +84,21 @@ export const gameDate = (st) => ({ year: Math.floor(st.month / 12) + 1, month: (
 
 export const loansBalance = (st) => st.loans.reduce((s, l) => s + l.balance, 0);
 export const liabilities = (st) => loansBalance(st) + st.overdraft.balance + st.arrears.balance + (st.arrangement ? st.arrangement.balance : 0);
-/** Book value of what the player owns besides cash (a business is carried at what was paid for it — 03-ECONOMY §15). */
+/** Book value of what the player owns besides cash (a business is carried in the ledger at what was paid for it — 03-ECONOMY §15). */
 export const assetsBook = (st) => (Array.isArray(st.assets) ? st.assets.reduce((s, a) => s + (a && a.status === 'active' ? a.book : 0), 0) : 0);
-export const netWorth = (st) => st.household.cash + assetsBook(st) - liabilities(st);
+/** What one owned asset would bring in if it were given up today: a shop's stock and equipment at their liquidation value,
+ *  less the rent that ending the lease costs; a share in a partnership at the part of it that could be sold. Never below 0,
+ *  never above the book value's own cash-out (sim/business.js closeQuote is the same arithmetic). */
+export const realisable = (a) => (a && a.status === 'active' ? Math.max(0, (a.liquidation | 0) - (a.model ? a.model.rent * (a.breakLease == null ? 1 : a.breakLease) : 0)) : 0);
+export const assetsRealisable = (st) => (Array.isArray(st.assets) ? st.assets.reduce((s, a) => s + realisable(a), 0) : 0);
+/**
+ * NET WORTH — the conservative one: cash + what the assets would fetch today − every debt. This is the number the screens
+ * show as "שווי נקי" and the number the `grow` goal counts, so paying the asking price for a shop does not look like wealth.
+ * netWorthBook() is the accountant's number (assets at what was paid): it is what the ledger balances to, and it is shown
+ * next to the conservative one wherever a business is owned.
+ */
+export const netWorth = (st) => st.household.cash + assetsRealisable(st) - liabilities(st);
+export const netWorthBook = (st) => st.household.cash + assetsBook(st) - liabilities(st);
 
 const isInt = Number.isSafeInteger;
 /**
@@ -196,7 +209,7 @@ export function problems(st) {
   }
   if (isInt(bd.pos) && bd.pos >= BOARD.ring.length) bad('board position');
   const ch = st.chapter || {};
-  if (!isInt(ch.earn) || ch.earn < 0 || !isInt(ch.bizNet) || !ch.lost || typeof ch.lost !== 'object' || !isInt(ch.regain) || ch.regain < 0) bad('chapter');
+  if (!isInt(ch.earn) || ch.earn < 0 || !isInt(ch.bizNet) || !isInt(ch.bizRan) || ch.bizRan < 0 || !ch.lost || typeof ch.lost !== 'object' || !isInt(ch.regain) || ch.regain < 0) bad('chapter');
   if (!Array.isArray(st.signals)) bad('signals');
   else if (isInt(ck.day) && st.signals.some((x) => !x || !isInt(x.day) || x.day > ck.day)) bad('a signal from the future');
   // ---- nothing was processed after "now": a clock or a month that was moved back would post the same ledger keys again
@@ -218,6 +231,7 @@ export function problems(st) {
     const ids = new Set();
     for (const a of st.assets) {
       if (!a || typeof a.id !== 'string' || ids.has(a.id)) { bad('asset id'); continue; } ids.add(a.id);
+      if (!['business', 'stake'].includes(a.kind)) bad('asset kind ' + a.id);
       if (!['active', 'closed'].includes(a.status) || !isInt(a.book) || a.book < 0 || (a.status === 'closed' && a.book !== 0)) bad('asset ' + a.id);
       if (isInt(ck.day) && isInt(a.since) && a.since > ck.day) bad('asset ' + a.id + ' bought after today');
       if (st.ledger && st.ledger.bal && balance(st, 'A:business:' + a.id) !== a.book) bad('ledger asset ' + a.id);
@@ -269,7 +283,7 @@ export function problems(st) {
  * 3 → 4 (the review of work/life-c: goals by track, the player's Hebrew form, stricter health checks):
  *   field map   nothing is renamed or removed; every schema-3 field keeps its value; `rules` stays as it was — a life keeps
  *               the economy it started with until the player accepts the new rules (sim/legacy.js upgradeRules → rules 3)
- *   defaults    chapter {earn = work.employedMonths, bizNet 0, lost {}, regain 0} · person.gender 'n' (neutral wording)
+ *   defaults    chapter {earn = work.employedMonths, bizNet 0, bizRan 0, lost {}, regain 0} · person.gender 'n' (neutral wording)
  *   repaired    a queued shop follow-up whose shop was already closed is removed from the clock queue
  *   unchanged   processed clock ids are simply never forgotten any more; an open shop offer keeps every fact, and the new
  *               bargaining rules (scenes/shop.js) read their extra numbers from the offer's own seed — nothing is stored

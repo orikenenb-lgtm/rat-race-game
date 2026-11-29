@@ -301,7 +301,11 @@ const worker = (st) => (!st.job ? { apply: 'service', lifestyle: 'frugal' } : { 
   const st = L.generateOpening(70, { bg: 'middle', tpl: 'm1' }); let opened = [], prevDone = 0, monotone = true;
   for (let i = 0; i < 40; i++) { L.tick(st, L.POLICIES.steady(st)); const c = L.chapterStatus(st); if (c.done.length < prevDone) monotone = false; prevDone = c.done.length; if (c.completedMonth != null) opened.push(c.completedMonth); eq(c.done.length + c.missing.length, c.total, 'H counted = done + missing, month ' + st.month); if (i > 3) break; }
   play(st, 36, L.POLICIES.steady); const c = L.chapterStatus(st);
-  ok(c.open && c.completedMonth != null && c.need === 4 && c.total === 5 && monotone, 'H the chapter opens when 4 of 5 counted goals are done');
+  ok(c.open && c.completedMonth != null && c.need === 4 && c.total === 5, 'H the chapter opens when 4 of 5 counted goals are done');
+  // since rules 3 a held goal can stop counting (this life loses its cushion in month 2 and has it back in month 3) — tests/lifesim_review.test.mjs section T;
+  // on rules ≤ 2 every goal is a milestone and the count never falls
+  const old = L.generateOpening(70, { bg: 'middle', tpl: 'm1', rules: 2 }); let pd = 0, mono = true; for (let i = 0; i < 40; i++) { L.tick(old, L.POLICIES.steady(old)); const n = L.chapterStatus(old).done.length; if (n < pd) mono = false; pd = n; }
+  ok(mono && !monotone, 'H rules ≤ 2: the number of reached goals never falls; rules 3: it can (a held goal that was lost)');
   const cm = c.completedMonth; play(st, 12, L.POLICIES.steady); const back = ST.parse(ST.serialize(st)).state;
   eq([L.chapterStatus(st).completedMonth, L.chapterStatus(back).completedMonth], [cm, cm], 'H the opening is recorded once and survives a save');
   const at = clone(L.generateOpening(70, { bg: 'middle', tpl: 'm1' })); let first = null; for (let i = 0; i < 40; i++) { L.tick(at, L.POLICIES.steady(at)); if (first == null && L.chapterStatus(at).done.length >= 4) first = at.month; } eq(first, cm, 'H it is recorded in the first month the threshold is met');

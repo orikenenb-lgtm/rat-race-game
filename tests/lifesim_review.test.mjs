@@ -218,5 +218,114 @@ const resigned = (st, edit) => { const s = clone(st); edit(s); return ST.parse(S
     [false, true, true, false, true, true, true], 'O obligations, a guarantor, housing and the family\'s contacts follow the background');
 }
 
+/* ------------------------------------------------------------------ T — chapter goals by track (finding 2) */
+{
+  const { business: BZ, ledger: LG } = L;
+  const drain = (st, amount) => { LG.post(st, 'm' + st.month + ':test-drain:' + st.ledger.seq, 'test', 'הוצאה לבדיקה', [['X:shock', amount], ['A:cash', -amount]]); st.household.cash -= amount; };
+  const c0 = L.chapterStatus(L.generateOpening(1));
+  eq([c0.total, c0.need, L.goalsNeeded(5), Object.keys(c0.tracks), Object.values(c0.tracks).every((t) => t.total >= 1), c0.rows.find((r) => r.id === 'work').tracks, c0.rows.find((r) => r.id === 'self').tracks],
+    [5, 4, 4, ['career', 'business', 'assets', 'stability'], true, ['career', 'business'], ['career', 'business']], 'T five counted goals, ceil(80 %) = 4, four tracks; the two livelihood goals are open to a career and to a business');
+  ok(c0.rows.every((r) => r.text && r.progress && r.counts && ['once', 'held'].includes(r.keep) && typeof r.have === 'number' && typeof r.need === 'number') && /4 מתוך 5/.test(c0.rule), 'T every goal says in words and numbers what is counted and how far it is; the rule of the chapter is stated');
+
+  // ---- the review's case: a life with a profitable shop and no employer, 36 months on the board
+  const owner = (st) => { const out = {}, tp = st.time.plan; if (st.household.lifestyle !== 'frugal') out.lifestyle = 'frugal'; const side = BZ.activeBusiness(st) ? 3 : 0; if (tp.side !== side || tp.people !== 0) out.plan = { extra: 0, study: 0, side, people: 0 }; return out; };
+  const runOwner = (seed, rules) => {
+    const st = L.generateOpening(seed, { bg: 'middle', rules }); capital(st, 20000000);
+    st.flow = { state: 'landing', cur: { id: 't1', kind: 'turn', dice: [3, 4], steps: 7, from: 0, to: 7, lap: false, type: 'shop', level: 'B', detail: 0, timed: false, moved: false, applied: null, time: null, scene: null, dialogue: false, pending: null, last: null } };
+    G.dispatch(st, { type: 'land' }, NOSTORY); G.dispatch(st, { type: 'sceneReady' }, NOSTORY);
+    play(st, makePilot('naive', { turns: 0 }), NOSTORY); play(st, makePilot('decliner', { turns: 216, policy: owner }), NOSTORY);
+    return st;
+  };
+  const seeds = []; for (let seed = 1; seeds.length < 25 && seed < 400; seed++) { const i = L.shopScene.generate(seed, 1, 1000000, 0); if (i.truth.profit >= 450000 && i.hidden.area.kind !== 'chain') seeds.push(seed); }
+  let opened = 0, never = 0, healthy = 0, noJob = 0, work = 0, self = 0, months = [];
+  for (const seed of seeds) {
+    const st = runOwner(seed, undefined), c = L.chapterStatus(st);
+    if (!L.problems(st).length) healthy++; if (st.work.employedMonths === 0) noJob++;
+    if (c.completedMonth != null) { opened++; months.push(c.completedMonth); } if (st.goals.done.work != null) work++; if (st.goals.done.self != null) self++;
+  }
+  for (const seed of seeds.slice(0, 8)) if (L.chapterStatus(runOwner(seed, 2)).completedMonth == null) never++;
+  months.sort((a, b) => a - b);
+  ok(seeds.length === 25 && healthy === 25 && noJob === 25 && work === 25 && opened >= 20, `T 25 lives with a profitable shop, three blocks a month in it and no job for 36 months: ${opened}/25 opened the chapter (median month ${months[Math.floor(months.length / 2)]}); "work" reached by ${work}, "self" by ${self}`);
+  eq(never, 8, 'T (the same lives on rules 2, where only a salary counts: none of 8 opens — the finding of the review)');
+
+  // ---- what exactly counts
+  const st = runOwner(seeds[0], undefined), ch = L.chapterStatus(st), w = ch.rows.find((r) => r.id === 'work');
+  ok(st.chapter.earn >= 30 && st.work.employedMonths === 0 && w.done && w.have === st.chapter.earn && /0 חודשי משכורת/.test(w.counts), 'T "work" counts the months the shop ran (' + st.chapter.earn + '), and says how many were salary months');
+  ok(st.chapter.bizNet === 0 || st.chapter.bizRan > 0, 'T the business result of a month is consumed by the goals of the next bills day');
+  // a salary month and a business month in the same month count once
+  const both = L.generateOpening(3, { bg: 'middle' }); for (let i = 0; i < 12; i++) L.tick(both, { apply: 'service' });
+  ok(both.chapter.earn === both.work.employedMonths && both.chapter.earn <= 12, 'T a career life: earned months = salary months (' + both.chapter.earn + ')');
+  // an idle life earns nothing: support and loans are not earned income
+  const idle = L.generateOpening(3, { bg: 'rich', tpl: 'r1' }); for (let i = 0; i < 12; i++) L.tick(idle, {});
+  eq([idle.chapter.earn, idle.goals.selfStreak, idle.goals.done.work == null, idle.goals.done.self == null], [0, 0, true, true], 'T a life with no work and no business: no earned month, however much cash the family gave');
+
+  // ---- a held goal that is lost stops counting until it is regained (the review: "cushion at cash 0")
+  const h = L.generateOpening(70, { bg: 'middle', tpl: 'm1' }); for (let i = 0; i < 14; i++) L.tick(h, L.POLICIES.steady(h));
+  const before = L.chapterStatus(h); ok(before.done.includes('cushion') && before.done.includes('grow') && before.completedMonth != null, 'T (a steady life at month 14: cushion and growth hold, the chapter is open)');
+  drain(h, h.household.cash); L.tick(h, L.POLICIES.steady(h));
+  const lost = L.chapterStatus(h), row = lost.rows.find((r) => r.id === 'cushion');
+  eq([lost.done.includes('cushion'), row.done, row.lost, h.chapter.lost.cushion, lost.done.includes('work'), lost.done.includes('self')], [false, false, h.month, h.month, true, true], 'T cash spent to zero: the cushion stops counting that month (and says since when); the milestones "work" and "self" stay');
+  ok(lost.open && lost.completedMonth === before.completedMonth && lost.holding === (lost.done.length >= 4), 'T the chapter that was opened stays open; `holding` says whether enough goals hold now');
+  ok(h.log.some((e) => e.t === 'goal-lost' && e.d === 'cushion'), 'T the loss is in the log (goal-lost)');
+  let back = null; for (let i = 0; i < 12 && back == null; i++) { L.tick(h, L.POLICIES.steady(h)); if (h.goals.done.cushion != null) back = h.month; }
+  ok(back != null && h.chapter.lost.cushion == null && h.log.some((e) => e.t === 'goal-regained' && e.d === 'cushion'), 'T the cushion counts again once it is rebuilt (month ' + back + ')');
+  // a chapter is not opened by goals that no longer hold
+  const g2 = L.generateOpening(70, { bg: 'middle', tpl: 'm1' }); let m = 0; while (L.chapterStatus(g2).done.length < 3 && m++ < 20) L.tick(g2, L.POLICIES.steady(g2));
+  ok(g2.goals.completedMonth == null && L.chapterStatus(g2).done.includes('cushion'), 'T (three goals hold, the chapter is not open yet)');
+  for (let i = 0; i < 6 && g2.goals.completedMonth == null; i++) { drain(g2, g2.household.cash); L.tick(g2, L.POLICIES.steady(g2)); }
+  ok(g2.goals.completedMonth == null && g2.goals.done.cushion == null, 'T while the cushion is spent every month it never counts toward opening the chapter (on rules 2 it would have counted for ever)');
+  // clean: lost on an unpaid bill, regained after three clean months — not nine
+  const cl = L.generateOpening(70, { bg: 'middle', tpl: 'm1' }); for (let i = 0; i < 14; i++) L.tick(cl, L.POLICIES.steady(cl));
+  ok(cl.goals.done.clean != null, 'T (nine clean months: "clean" holds)');
+  cl.plan = {}; drain(cl, cl.household.cash); cl.overdraft.limit = 0; cl.job = null; L.tick(cl, { lifestyle: 'normal' });
+  ok(cl.arrears.balance > 0 && cl.goals.done.clean == null && cl.chapter.lost.clean === cl.month, 'T a bill that is not paid: "clean" stops counting');
+  let cm = null; for (let i = 0; i < 12 && cm == null; i++) { L.tick(cl, L.POLICIES.steady(cl)); if (cl.goals.done.clean != null) cm = cl.month; }
+  const firstClean = cl.month - cl.goals.cleanStreak + 1;
+  ok(cm != null && cm - firstClean === L.ECON.chapter1.cleanRegain - 1, 'T "clean" is back after ' + L.ECON.chapter1.cleanRegain + ' clean months in a row (clean from month ' + firstClean + ', counted again in month ' + cm + ')');
+
+  // ---- the stand: a real small asset through sim/business.js
+  const s = L.generateOpening(9, { bg: 'poor' }); for (let i = 0; i < 6; i++) L.tick(s, { apply: 'service' });
+  const cash0 = s.household.cash, nw0 = L.netWorthBook(s), a = BZ.openStake(s, { id: 'stand', name: 'דוכן בשוק', amount: 300000 });
+  eq([a.kind, a.book, cash0 - s.household.cash, LG.balance(s, 'A:business:stand'), L.netWorthBook(s) - nw0, L.realisable(a), L.problems(s)], ['stake', 300000, 300000, 300000, 0, 150000, []], 'T a share in the stand: an asset in the ledger at what was paid (not an expense), half of it in the conservative net worth');
+  const e0 = s.chapter.earn; s.job = null; for (let i = 0; i < 4; i++) L.tick(s, {});
+  eq([s.chapter.earn - e0, s.work.employedMonths], [3, 5], 'T with no salary at all, the three months of its season count as months of running a business — and the fourth month does not');
+  const y = BZ.yieldStake(s, 'stand', 345000, 'רווח עונתי');
+  eq([y.profit, y.tax, y.net, s.assets[0].book, -LG.balance(s, 'I:business'), L.problems(s)], [45000, L.taxOn(45000), 45000 - L.taxOn(45000), 300000, 45000, []], 'T a good season: the gain is taxed business income, the share stays at its book value');
+  L.tick(s, {}); const w2 = BZ.yieldStake(s, 'stand', 200000, 'עונה חלשה');
+  eq([w2.writeDown, s.assets[0].book, LG.balance(s, 'A:business:stand'), LG.balance(s, 'X:business:writeoff'), L.problems(s)], [100000, 200000, 200000, 100000, []], 'T a bad season writes the share down — a loss in the books, no money from nowhere');
+  L.tick(s, {}); const out = BZ.closeStake(s, 'stand', 200000, 'מכירת החלק');
+  eq([out.back, s.assets[0].status, s.assets[0].book, LG.balance(s, 'A:business:stand'), L.problems(s), BZ.closeStake(s, 'stand', 5, 'x').back], [200000, 'closed', 0, 0, [], 0], 'T selling the share: cash in, the asset closed, a second sale does nothing');
+  const free = BZ.openStake(s, { id: 'stand', name: 'דוכן בשוק', amount: 0 });
+  eq([free.book, free.round, L.realisable(free), L.problems(s)], [0, 2, 0, []], 'T a share earned with work costs nothing and is worth nothing in the books — the entry open to every background');
+  let threw = false; try { BZ.openStake(L.generateOpening(2, { bg: 'poor' }), { id: 'stand', name: 'x', amount: 99999999 }); } catch (e) { threw = true; }
+  ok(threw, 'T a share that costs more than the cash in the account cannot be bought');
+}
+
+/* ------------------------------------------------------------------ W — net worth at what the business would fetch (finding 3) */
+{
+  const buy = (seed, style) => { const st = inShop(seed, { bg: 'middle', cash: 20000000 }); play(st, makePilot(style, { turns: 0 }), NOSTORY); return st; };
+  let paper = 0, real = 0, n = 0, ratio = [];
+  for (let seed = 1; seed <= 60; seed++) {
+    const base = inShop(seed, { bg: 'middle', cash: 20000000 }), nw = L.netWorth(base), st = buy(seed, 'naive'), a = st.assets[0]; if (!a) continue; n++;
+    if (L.netWorthBook(st) === nw) paper++; if (L.netWorth(st) < nw && L.netWorth(st) === nw - a.price + L.realisable(a)) real++;
+    ratio.push(Math.round(L.realisable(a) * 100 / a.price));
+    const v = G.boardView(st); if (v.netWorth !== L.netWorth(st) || v.netWorthBook !== L.netWorthBook(st) || v.business.realisable !== L.realisable(a) || v.business.book !== a.book) n = -999;
+  }
+  ratio.sort((x, y) => x - y);
+  ok(n === 60 && paper === 60 && real === 60, `W 60 shops bought at the asking price: the book net worth does not move, the net worth that is shown and counted falls to what the shop would fetch (median ${ratio[30]} % of the price, ${ratio[6]}–${ratio[54]} % for most)`);
+  const st = buy(7, 'naive'), a = st.assets[0], q = L.business.closeQuote(st, a.id), nwBefore = L.netWorth(st);
+  const r = G.dispatch(st, { type: 'propose', kind: 'close-business', args: { id: a.id } }, NOSTORY); G.dispatch(st, { type: 'confirm', id: r.proposal.id }, NOSTORY); G.dispatch(st, { type: 'apply' }, NOSTORY);
+  eq([L.netWorth(st) - nwBefore, q.net === L.realisable(a) || q.net < 0, r.proposal.lines.some((l) => /נספרת בו היום בשווי הנקי|הסגירה תעלה/.test(l)), L.problems(st)], [Math.min(0, q.net), true, true, []], 'W closing the shop gives exactly what the net worth already counted — no hidden loss is left for that day, and the confirmation says so');
+  // the `grow` goal counts the conservative number
+  const g = L.generateOpening(12, { bg: 'middle' }); capital(g, 6000000); const target = g.goals.openNetWorth + L.view(g).outgo * 3;
+  L.ledger.post(g, 'm0:test-gift', 'opening', 'מתנה לבדיקה', [['A:cash', 6000000], ['I:other', -6000000]]); g.household.cash += 6000000;   // real growth: ₪60,000
+  ok(L.netWorth(g) >= target, 'W (a life whose net worth really grew by ₪60,000)');
+  const paperOnly = clone(g); L.tick(g, {}); ok(g.goals.done.grow != null, 'W … reaches "grow"');
+  paperOnly.assets.push({ id: 'bizx', kind: 'business', status: 'active', name: 'חנות', type: 'kiosk', sub: 1, offer: 'x', since: 0, price: 6000000, book: 6000000, loanId: null, cpiAt: 1000000, model: { rev: 0, cogsBp: 0, rent: 200000, wages: 0, other: 0 }, liquidation: 500000, months: 0, total: { rev: 0, net: 0, oneOff: 0 }, last: null, history: [] });
+  L.ledger.post(paperOnly, 'm0:test-buy', 'business-buy', 'קנייה לבדיקה', [['A:business:bizx', 6000000], ['A:cash', -6000000]]); paperOnly.household.cash -= 6000000;
+  ok(L.problems(paperOnly).length === 0 && L.netWorthBook(paperOnly) >= target && L.netWorth(paperOnly) < target, 'W (the same life after paying ₪60,000 for a shop worth ₪3,000 at liquidation: rich on paper only)');
+  L.tick(paperOnly, {}); ok(paperOnly.goals.done.grow == null && /מחיר ששולם על חנות לא נספר/.test(L.chapterStatus(paperOnly).rows.find((x) => x.id === 'grow').counts), 'W … does not reach "grow", and the goal says why');
+}
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

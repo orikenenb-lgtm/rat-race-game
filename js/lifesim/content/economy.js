@@ -27,7 +27,7 @@ export const ECON = Object.freeze({
   // --- unplanned expenses (brief §13: quiet periods — never two in a row)
   shock: { chanceBp: 500, cost: [400, 3500, 100], quietMonths: 3 },
   // --- chapter 1 (the first year or two): mandatory, counted goals. Open = ceil(80 % of them).
-  chapter1: { needBp: 8000, workMonths: 9, cushionMonths: 2, selfMonths: 4, cleanMonths: 9, growMonths: 3 },
+  chapter1: { needBp: 8000, workMonths: 9, cushionMonths: 2, selfMonths: 4, cleanMonths: 9, growMonths: 3, cleanRegain: 3 },   // cleanRegain (rules ≥ 3): clean months in a row that win the `clean` goal back
   // --- time blocks and energy (rules ≥ 2; docs/life-sim/01-GDD.md §4, 03-ECONOMY.md §12). A month has 8 blocks.
   //     energy: 0–10. A free block that is left over is rest (+2, once). The month's fall is limited so burnout builds gradually.
   time: { blocks: 8, energyStart: 7, energyMax: 10, lowAt: 3, lowHireBp: 7500, maxFall: 2, storyEnergyCap: 2,

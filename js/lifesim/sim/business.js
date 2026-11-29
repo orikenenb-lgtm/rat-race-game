@@ -1,4 +1,5 @@
-// מסלול חיים — a business the player owns (v1: the first shop bought in the scene scenes/shop.js). Pure.
+// מסלול חיים — what the player owns besides cash: a business (the first shop, bought in the scene scenes/shop.js) and a
+// share in a small partnership (the weekend stand of the story — the second half of this file). Pure.
 // GAME ASSUMPTIONS (03-ECONOMY §15): the shop is carried in the books at what was paid for it (A:business:<id>); its month is
 // turnover in (I:business), goods / rent / wages / other out (X:business:*), and the pay-slip tax rule on a positive profit.
 // One result a month, on the day of the month the shop was bought, as a clock item that schedules its successor — so a jump
@@ -76,6 +77,7 @@ function onMonth(st, it) {
     unpaid += pay(st, K(key), 'business', a.name + ' — ' + memo, acct, amt).unpaid;
   }
   a.months = k; a.total.rev += r.rev; a.total.net += r.net; a.last = { ...r, day: st.clock.day, unpaid };
+  if (st.chapter) { st.chapter.bizNet += r.net; st.chapter.bizRan += 1; }      // read by the goals of the next bills day (sim/goals.js)
   a.history.push([k, r.rev, r.net]); if (a.history.length > 24) a.history.shift();
   must(schedule(st, { id: 'biz:' + a.id + ':m' + (k + 1), due: it.due + CAL.monthDays, kind: 'biz-month', data: { asset: a.id, k: k + 1, label: 'תוצאות החודש בחנות' } }, { late: true }));
   note(st, 'business-month', r.net);
@@ -100,11 +102,71 @@ function onEvent(st, it) {
 }
 export const handlers = Object.freeze({ 'biz-month': onMonth, 'biz-event': onEvent });
 
+/* ---------------------------------------------------------------- a share in a small partnership (the weekend stand of the story) */
+// The low-capital way into a business, open to every background: a share bought with a few thousand shekels — or earned with
+// work, for nothing. It is a real asset: it sits in the ledger (A:business:<id>) at what was paid, it counts in the net worth
+// at what it could be sold for (STAKE.realBp of the book value), its season counts as months of running a business
+// (sim/goals.js), and what it earns is business income, taxed like a shop's profit. The story decides WHEN (the cards of
+// content/events/opp_stand.js); every shekel moves here.
+export const STAKE = Object.freeze({ realBp: 5000, seasonMonths: 3 });
+const stakeOf = (st, id) => { const a = businessOf(st, id); return a && a.kind === 'stake' ? a : null; };
+/** Become a partner. amount ≥ 0 (0 = a share earned with work). → the asset | throws on an impossible amount. */
+export function openStake(st, { id, name, amount, memo, months = STAKE.seasonMonths }) {
+  if (!Number.isSafeInteger(amount) || amount < 0 || amount > st.household.cash) throw new Error('business: bad stake amount');
+  const old = businessOf(st, id);
+  if (old && old.status === 'active') throw new Error('business: ' + id + ' exists');
+  const tag = old ? ':' + ((old.round || 1) + 1) : '';
+  post(st, 'm' + st.month + ':biz:' + id + ':stake' + tag, 'business-buy', memo || name, [['A:business:' + id, amount], ['A:cash', -amount]]);
+  st.household.cash -= amount;
+  const a = { id, kind: 'stake', status: 'active', name, type: id, since: st.clock.day, price: amount, book: amount, liquidation: pctBp(amount, STAKE.realBp),
+    season: { from: st.month, until: st.month + months }, round: old ? (old.round || 1) + 1 : 1, total: { in: 0, net: 0 }, last: null };
+  if (old) st.assets[st.assets.indexOf(old)] = a; else st.assets.push(a);
+  note(st, 'stake-bought', amount);
+  return a;
+}
+/**
+ * The end of a season for a partner who stays: `value` is what the share is worth now.
+ * More than the book value → the difference is paid out as business income (taxed like a shop's profit);
+ * less → the share is written down to it. → {profit, tax, net, writeDown}
+ */
+export function yieldStake(st, id, value, memo) {
+  const a = stakeOf(st, id); if (!a || a.status !== 'active') return { profit: 0, tax: 0, net: 0, writeDown: 0 };
+  if (!Number.isSafeInteger(value) || value < 0) throw new Error('business: bad stake value');
+  const K = 'm' + st.month + ':biz:' + id + ':yield:' + a.round;
+  let profit = 0, tax = 0, writeDown = 0;
+  if (value > a.book) {
+    profit = value - a.book; tax = taxOn(profit);
+    post(st, K, 'business', memo || a.name, [['A:cash', profit - tax], ['X:tax', tax], ['I:business', -profit]]); st.household.cash += profit - tax;
+  } else if (value < a.book) {
+    writeDown = a.book - value;
+    post(st, K, 'business', memo || a.name, [['X:business:writeoff', writeDown], ['A:business:' + id, -writeDown]]);
+    a.book = value; a.liquidation = pctBp(value, STAKE.realBp);
+  }
+  const net = profit - tax;
+  a.total.in += net; a.total.net += net - writeDown; a.last = { m: st.month, day: st.clock.day, net, writeDown };
+  if (st.chapter) { st.chapter.bizNet += net; st.chapter.bizRan += 1; }
+  note(st, 'stake-season', net - writeDown);
+  return { profit, tax, net, writeDown };
+}
+/** Leave the partnership for `back` (0 = the share is gone). A gain over the book value is taxed business income; a shortfall is written off. */
+export function closeStake(st, id, back, memo) {
+  const a = stakeOf(st, id); if (!a || a.status !== 'active') return { back: 0, gain: 0, tax: 0, writeOff: 0 };
+  if (!Number.isSafeInteger(back) || back < 0) throw new Error('business: bad stake payout');
+  const gain = Math.max(0, back - a.book), tax = gain > 0 ? taxOn(gain) : 0, writeOff = Math.max(0, a.book - back);
+  const lines = [['A:cash', back - tax], ['A:business:' + id, -a.book]];
+  if (gain > 0) lines.push(['X:tax', tax], ['I:business:sale', -gain]); if (writeOff > 0) lines.push(['X:business:writeoff', writeOff]);
+  post(st, 'm' + st.month + ':biz:' + id + ':out:' + a.round, 'business-close', memo || a.name, lines); st.household.cash += back - tax;
+  a.status = 'closed'; a.book = 0; a.liquidation = 0; a.closed = st.clock.day; a.total.in += back - tax; a.last = { m: st.month, day: st.clock.day, net: gain - tax, writeDown: writeOff };
+  if (st.chapter && gain > 0) { st.chapter.bizNet += gain - tax; st.chapter.bizRan += 1; }
+  note(st, 'stake-closed', back - tax);
+  return { back: back - tax, gain, tax, writeOff };
+}
+
 /** What closing the shop today would give and cost. Changes nothing. */
 export function closeQuote(st, id) {
-  const a = businessOf(st, id); if (!a || a.status !== 'active') return null;
+  const a = businessOf(st, id); if (!a || a.status !== 'active' || a.kind !== 'business') return null;
   const lease = a.model.rent * RUN.breakLeaseMonths;
-  return { proceeds: a.liquidation, writeOff: a.book - a.liquidation, lease, loanLeft: a.loanId != null ? (st.loans.find((l) => l.id === a.loanId) || { balance: 0 }).balance : 0 };
+  return { proceeds: a.liquidation, writeOff: a.book - a.liquidation, lease, net: a.liquidation - lease, loanLeft: a.loanId != null ? (st.loans.find((l) => l.id === a.loanId) || { balance: 0 }).balance : 0 };
 }
 /**
  * Close the shop: stock and equipment are sold for their liquidation value, the rest of the book value is written off, the
@@ -113,13 +175,16 @@ export function closeQuote(st, id) {
 export function closeBusiness(st, id) {
   const a = businessOf(st, id); if (!a) return { ok: false, reason: 'no-business' };
   if (a.status !== 'active') return { ok: false, reason: 'closed' };
+  if (a.kind !== 'business') return { ok: false, reason: 'no-business' };
   const q = closeQuote(st, id), K = 'm' + st.month + ':biz:' + a.id + ':close';
   const lines = [['A:cash', q.proceeds], ['A:business:' + a.id, -a.book]];
   lines.push(q.writeOff >= 0 ? ['X:business:writeoff', q.writeOff] : ['I:business:sale', q.writeOff]);
   post(st, K, 'business-close', 'סגירת ' + a.name, lines); st.household.cash += q.proceeds;
   pay(st, K + '-lease', 'business', a.name + ' — סיום חוזה השכירות', 'X:business:rent', q.lease);
   a.status = 'closed'; a.book = 0; a.closed = st.clock.day;
-  for (const it of st.clock.items.filter((x) => x.data && x.data.asset === a.id)) cancel(st, it.id);
+  // everything that was waiting for this shop leaves the queue: its monthly results, its hidden events, and the follow-up
+  // signal the scene scheduled at the purchase (a 'signal' item carries the asset one level deeper)
+  for (const it of st.clock.items.filter((x) => x.data && (x.data.asset === a.id || (x.data.data && x.data.data.asset === a.id)))) cancel(st, it.id);
   signal(st, 'biz:' + a.id + ':closed', 'business.closed', { asset: a.id, months: a.months });
   note(st, 'business-closed', q.proceeds);
   return { ok: true, ...q };

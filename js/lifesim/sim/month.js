@@ -19,7 +19,7 @@
 // same for every player (macro path, shock months); only "did my application succeed" depends on what was applied for.
 import { mulDiv } from '../money.js';
 import { compact, post } from '../ledger.js';
-import { netWorth } from '../state.js';
+import { netWorth, netWorthBook } from '../state.js';
 import { next, mix32, hashStr, ensureStream } from '../rng.js';
 import { ECON, rulesOf } from '../content/economy.js';
 import { CAL } from '../content/calendar.js';
@@ -35,7 +35,7 @@ export function view(st) {
   const np = st.job ? netPay(st.job.gross) : 0, R = rulesOf(st), a = st.arrangement;
   const p = R.time ? planMonth(st) : null;
   return { netPay: np, support: supportDue(st), outgo: monthlyOutgo(st), payments: loanPayments(st), living: livingCost(st),
-    netWorth: netWorth(st), odRoom: Math.max(0, st.overdraft.limit - st.overdraft.balance),
+    netWorth: netWorth(st), netWorthBook: netWorthBook(st), odRoom: Math.max(0, st.overdraft.limit - st.overdraft.balance),
     // time (null on rules 1): the plan that would run next month if nothing is changed
     energy: p ? p.energy.before : null, lowEnergy: p ? p.low : false, hours: st.job ? st.job.hours || 'full' : null,
     blocks: p ? p.blocks : null, freeBlocks: p ? p.free : null,

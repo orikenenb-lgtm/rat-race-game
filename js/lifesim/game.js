@@ -9,7 +9,7 @@ import { makeFlow } from './flow.js';
 import * as clock from './clock.js';
 import * as board from './board.js';
 import { fmt } from './money.js';
-import { netWorth, ageYears } from './state.js';
+import { netWorth, netWorthBook, realisable, ageYears } from './state.js';
 import { CAL } from './content/calendar.js';
 import { shop } from './scenes/shop.js';
 import * as business from './sim/business.js';
@@ -27,6 +27,7 @@ const BOARD_DECISIONS = {
       const lines = [`מכירת המלאי והציוד: ${fmt(q.proceeds)} לחשבון.`, `סיום חוזה השכירות: ${fmt(q.lease)}.`,
         q.writeOff > 0 ? `מהמחיר ששילמת (${fmt(a.price)}) יירשם הפסד של ${fmt(q.writeOff)}.` : 'בלי הפסד על ההשקעה.'];
       if (q.loanLeft > 0) lines.push(`החוב לבעלים הקודם (${fmt(q.loanLeft)}) נשאר וממשיכים לשלם אותו.`);
+      lines.push(q.net >= 0 ? `בסך הכול ייכנסו ${fmt(q.net)} — זה השווי שהחנות נספרת בו היום בשווי הנקי שלך.` : `בסך הכול הסגירה תעלה ${fmt(-q.net)}: סיום החוזה יקר ממה שהמלאי והציוד שווים.`);
       lines.push('אי אפשר לבטל סגירה.');
       return { ok: true, proposal: { id: 'close:' + a.id, scene: 'board', instance: a.id, kind: 'close-business', args: { id: a.id }, label: 'לסגור את ' + a.name, lines, cost: { money: 0, days: 0 }, confirm: true, exit: false } };
     },
@@ -45,12 +46,14 @@ export function boardView(st) {
     date: clock.dateOf(st.clock.day), dateText: clock.dateText(st.clock.day), age: ageYears(st), status: st.status,
     flow: st.flow.state, allowed: allowed(st), turn: st.board.turn, pos: st.board.pos, laps: st.board.laps,
     squares: board.squares(), current: st.flow.cur ? { id: st.flow.cur.id, kind: st.flow.cur.kind, dice: st.flow.cur.dice || null, to: st.flow.cur.to == null ? null : st.flow.cur.to } : null,
-    cash: st.household.cash, netWorth: netWorth(st), outgo: v.outgo, job: st.job ? st.job.id : null,
+    cash: st.household.cash, netWorth: netWorth(st), netWorthBook: netWorthBook(st), outgo: v.outgo, job: st.job ? st.job.id : null,
+    // netWorth is the conservative number (assets at what they would fetch today); netWorthBook carries them at what was paid
+    assets: st.assets.filter((a) => a.status === 'active').map((a) => ({ id: a.id, kind: a.kind, name: a.name, book: a.book, realisable: realisable(a) })),
     turnDays: CAL.turnDays, nextTurn: clock.preview(st, CAL.turnDays),                // "the next turn takes 5 days and meets: pay day"
     nextCycle: next ? { kind: next.kind, day: next.due, text: clock.dateText(next.due), inDays: next.due - st.clock.day } : null,
     plan: st.plan,
     openScene: open ? { scene: open.scene, instance: open.id, title: open.name, price: open.price, deadline: open.deadline, daysLeft: open.deadline - st.clock.day, visitDays: CAL.visitDays } : null,
-    business: biz ? { id: biz.id, name: biz.name, months: biz.months, last: biz.last, book: biz.book } : null,
+    business: biz ? { id: biz.id, name: biz.name, months: biz.months, last: biz.last, book: biz.book, realisable: realisable(biz) } : null,
     lastTime: clock.describe(st.clock.last),
   };
 }

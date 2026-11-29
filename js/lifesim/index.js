@@ -16,7 +16,7 @@ export * as shopScene from './scenes/shop.js';
 export { CAL } from './content/calendar.js';
 export { BOARD } from './content/board.js';
 export { SHOP } from './content/scenes/shop.js';
-export { SCHEMA, blankState, problems, migrate, MIGRATIONS, netWorth, assetsBook, FLOW_STATES, liabilities, loansBalance, ageYears, ageMonths, gameDate } from './state.js';
+export { SCHEMA, blankState, problems, migrate, MIGRATIONS, netWorth, netWorthBook, assetsBook, assetsRealisable, realisable, FLOW_STATES, liabilities, loansBalance, ageYears, ageMonths, gameDate } from './state.js';
 export { generateOpening, templatesOf } from './opening.js';
 export { tick, step, view, loanOffer, openJobs, canApply, hireChanceBp, layoffChanceBp, netPay, taxOn, livingCost, monthlyOutgo, chapterStatus, goalsNeeded, CHAPTER1_GOALS,
   supportDue, loanPayments, arrangementDue, collapseWarning, grossFor, toSchema1, toSchema2, legacy1, legacy2, upgradeRules, tickOpen, tickClose } from './sim.js';

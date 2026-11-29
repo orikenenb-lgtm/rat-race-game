@@ -204,10 +204,11 @@ const SEEDS = 500;
 
 /* ------------------------------------------------------------------ F. buying, through the ledger */
 {
-  const st = inShop(5, { bg: 'rich', cash: 9000000 }), i = inst1(st), cash0 = st.household.cash, nw0 = L.netWorth(st);
+  const st = inShop(5, { bg: 'rich', cash: 9000000 }), i = inst1(st), cash0 = st.household.cash, nw0 = L.netWorthBook(st), cnw0 = L.netWorth(st);
   const ask0 = i.ask, a = decide(st, 'buy', { pay: 'cash' }), e = st.ledger.entries.find((x) => x.kind === 'business-buy'), biz = st.assets[0], i2 = inst1(st);
-  eq([a.state, e.lines, cash0 - st.household.cash, biz.book, L.netWorth(st), L.problems(st), LG.balance(st, 'A:business:' + biz.id)], ['returning', [['A:business:biz1', ask0], ['A:cash', -ask0]], ask0, ask0, nw0, [], ask0],
-    'F cash purchase: one balanced entry (the shop in, cash out); the account fell by the price; net worth is unchanged at that moment');
+  eq([a.state, e.lines, cash0 - st.household.cash, biz.book, L.netWorthBook(st), L.problems(st), LG.balance(st, 'A:business:' + biz.id)], ['returning', [['A:business:biz1', ask0], ['A:cash', -ask0]], ask0, ask0, nw0, [], ask0],
+    'F cash purchase: one balanced entry (the shop in, cash out); the account fell by the price; the BOOK net worth is unchanged at that moment');
+  eq([cnw0 - L.netWorth(st), L.realisable(biz) < ask0 / 2], [ask0 - L.realisable(biz), true], 'F … and the conservative net worth (the one shown and counted) fell by the price less what the shop would fetch today');
   eq([i2.status, i2.result.price, st.scenes.open, C.isQueued(st, 'shop-1:expire'), C.isQueued(st, 'biz:biz1:m1'), C.isQueued(st, 'biz:biz1:lease')], ['bought', ask0, null, false, true, true], 'F the offer is closed and its deadline removed; the first monthly result and the lease renewal are on the clock');
   // instalments to the owner: an ordinary loan of the simulation, paid on bills day
   let s2 = null; for (let s = 1; s <= 100 && !s2; s++) { const t = inShop(s, { bg: 'rich', cash: 4000000 }); if (inst1(t).finance.ok) s2 = t; }
