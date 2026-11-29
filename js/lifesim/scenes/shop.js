@@ -35,7 +35,9 @@ const signedBp = (x, bp) => (bp < 0 ? -pctBp(x, -bp) : pctBp(x, bp));
 const pc = (bp) => (bp / 100).toFixed(1).replace(/\.0$/, '') + '%';
 const months = (days) => Math.max(1, Math.round(days / CAL.monthDays));
 const says = (o) => (o.g === 'f' ? 'אומרת' : 'אומר');
-export const instanceOf = (st, id) => st.scenes.list[id] || null;
+/** A lookup that never answers with something inherited ('__proto__', 'constructor'). */
+const own = (obj, key) => (typeof key === 'string' && Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : null);
+export const instanceOf = (st, id) => own(st.scenes.list, id);
 
 /* ------------------------------------------------------------------ generation (once) */
 function generator(seed, n) {
@@ -190,7 +192,7 @@ function blockOf(st, inst, kind, args = {}) {
   if (st.status !== 'active') return no('ended');
   if (inst.status !== 'open') return no('closed');
   if (kind === 'inspect') {
-    const I = SHOP.inspections[args.what]; if (!I) return no('bad-amount', 'אין בדיקה כזאת.');
+    const I = own(SHOP.inspections, args.what); if (!I) return no('bad-amount', 'אין בדיקה כזאת.');
     if (inst.inspections[args.what] != null) return no('done');
     const fee = feeOf(inst, args.what);
     if (fee > st.household.cash) return no('no-cash', B['no-cash'](fmt(fee - st.household.cash)));
@@ -332,7 +334,7 @@ function answerText(st, inst, q) {
 function talk(st, id, action) {
   const inst = instanceOf(st, id);
   if (!inst || inst.status !== 'open') return { ok: false, reason: 'closed', text: B.closed };
-  const q = action.q; if (!TEXT.questions[q]) return { ok: false, reason: 'bad-question', text: 'אין שאלה כזאת.' };
+  const q = action.q; if (!own(TEXT.questions, q)) return { ok: false, reason: 'bad-question', text: 'אין שאלה כזאת.' };
   const repeat = inst.asked[q] != null;
   if (!repeat) { inst.asked[q] = st.clock.day; if (q !== 'revenue') inst.known.said[q] = answerMode(inst, q); }
   return { ok: true, repeat, line: { who: inst.owner.name, q: TEXT.questions[q], text: answerText(st, inst, q) } };
@@ -476,7 +478,7 @@ function onDrift(st, it) {
   } else {
     inst.shift += signedBp(inst.ask, D.shiftBp);
     if (!inst.talks.agreed) { inst.price = Math.max(minOffer(inst), down(inst.price - pctBp(inst.price, D.priceBp), S(100))); text = `עבר זמן ואין קונה. ${inst.owner.name} ${inst.owner.g === 'f' ? 'הורידה' : 'הוריד'} את המחיר ל־${fmt(inst.price)}.`; }
-    else text = `עבר זמן. ${inst.owner.name} ${inst.owner.g === 'f' ? 'מחכה' : 'מחכה'} לתשובה שלך על המחיר שסיכמתם.`;
+    else text = `עבר זמן. ${inst.owner.name} מחכה לתשובה שלך על המחיר שסיכמתם.`;
   }
   inst.changes.push({ day: st.clock.day, text });
   return { text };

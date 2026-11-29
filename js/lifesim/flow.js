@@ -43,6 +43,8 @@ export const ACTIONS = Object.freeze({
 });
 const PLAN_KEYS = ['lifestyle', 'apply', 'quit', 'hours', 'plan', 'drop', 'event', 'borrow', 'repay'];
 const clone = (x) => JSON.parse(JSON.stringify(x));
+/** A lookup that never answers with something inherited ('__proto__', 'constructor', 'toString' are not kinds). */
+const own = (obj, key) => (typeof key === 'string' && Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : null);
 const commit = (st, work) => { for (const k of Object.keys(st)) delete st[k]; Object.assign(st, work); };
 const publicTurn = (c) => (c && c.kind === 'turn' ? { id: c.id, dice: c.dice, steps: c.steps, from: c.from, to: c.to, type: c.type, level: c.level, name: board.squareAt(c.to).name } : null);
 const timeRows = (sum) => (sum && sum.ok ? { from: sum.from, to: sum.to, days: sum.days, ended: sum.ended, lines: clock.describe(sum) } : null);
@@ -55,7 +57,7 @@ const timeRows = (sum) => (sum && sum.ok ? { from: sum.from, to: sum.to, days: s
  */
 export function makeFlow({ scenes = {}, handlers = {}, boardDecisions = {} } = {}) {
   const pass = (w, days, env) => clock.advance(w, days, { handlers, hooks: env.hooks });
-  const sceneOf = (w) => { const s = w.flow.cur && w.flow.cur.scene; if (!s || !scenes[s.id]) throw new Error('flow: no scene for this turn'); return scenes[s.id]; };
+  const sceneOf = (w) => { const s = w.flow.cur && w.flow.cur.scene; if (!s || !own(scenes, s.id)) throw new Error('flow: no scene for this turn'); return scenes[s.id]; };
   const toReturn = (w) => { w.flow.state = 'returning'; };
 
   const T = {
@@ -79,7 +81,7 @@ export function makeFlow({ scenes = {}, handlers = {}, boardDecisions = {} } = {
       revisit(w, a, env) {
         const inst = w.scenes.open ? w.scenes.list[w.scenes.open] : null;
         if (!inst || inst.status !== 'open' || (a.instance != null && a.instance !== inst.id)) return { ok: false, reason: 'no-open-scene', text: 'אין כרגע הזדמנות פתוחה לחזור אליה.' };
-        const scene = scenes[inst.scene]; if (!scene) throw new Error('flow: unknown scene ' + inst.scene);
+        const scene = own(scenes, inst.scene); if (!scene) throw new Error('flow: unknown scene ' + inst.scene);
         w.board.visits += 1; const id = 'v' + w.board.visits;
         w.flow.cur = { id, kind: 'visit', type: inst.scene, level: scene.level, timed: true, moved: true, applied: null, time: null, scene: null, dialogue: false, pending: null, last: null };
         w.flow.cur.time = timeRows(pass(w, CAL.visitDays, env));
@@ -90,7 +92,7 @@ export function makeFlow({ scenes = {}, handlers = {}, boardDecisions = {} } = {
         return { ok: true, time: w.flow.cur.time, scene: { id: inst.scene, instance: inst.id } };
       },
       propose(w, a) {
-        const d = boardDecisions[a.kind]; if (!d) return { ok: false, reason: 'bad-kind', text: 'פעולה לא מוכרת.' };
+        const d = own(boardDecisions, a.kind); if (!d) return { ok: false, reason: 'bad-kind', text: 'פעולה לא מוכרת.' };
         const r = d.propose(w, a.args || {}); if (!r.ok) return r;
         const bad = checkProposal(r.proposal); if (bad.length) throw new Error('flow: board proposal breaks the contract — ' + bad.join(', '));
         w.flow.cur = { id: 'b:' + r.proposal.id, kind: 'board', timed: true, moved: true, applied: null, time: null, scene: null, dialogue: false, pending: { ...r.proposal, scope: 'board' }, last: null };
@@ -159,7 +161,8 @@ export function makeFlow({ scenes = {}, handlers = {}, boardDecisions = {} } = {
       apply(w, a, env) {
         const c = w.flow.cur, p = c.pending;
         if (p.scope === 'board') {
-          const r = boardDecisions[p.kind].apply(w, p);
+          const d = own(boardDecisions, p.kind); if (!d) throw new Error('flow: no board decision ' + p.kind);
+          const r = d.apply(w, p);
           w.flow.cur = null; w.flow.state = 'board-ready';
           return r.ok ? { ok: true, applied: true, result: r.result } : { ok: true, applied: false, reason: r.reason, text: r.text };
         }
@@ -223,6 +226,13 @@ export function makeFlow({ scenes = {}, handlers = {}, boardDecisions = {} } = {
    */
   function resume(st, env = {}) {
     const from = st.flow.state, steps = [];
+    // belt and braces (problems() already refuses such a save): a decision state with nothing to decide goes back to where
+    // the decision would have been taken — nothing was applied, so nothing is lost and the game is never stuck
+    const cur0 = st.flow.cur;
+    if ((from === 'applying' || from === 'confirm') && (!cur0 || !cur0.pending)) {
+      if (cur0 && cur0.scene) { cur0.pending = null; st.flow.state = 'scene-active'; } else { st.flow.cur = null; st.flow.state = 'board-ready'; }
+      return { from, state: st.flow.state, steps: ['recover'], recovered: 'no-pending' };
+    }
     const run = (type) => { const r = dispatch(st, { type }, env); if (!r.ok) throw new Error('flow.resume: ' + type + ' → ' + r.reason + (r.error ? ' (' + r.error + ')' : '')); steps.push(type); };
     for (let g = 0; g < 6; g++) {
       const s = st.flow.state;

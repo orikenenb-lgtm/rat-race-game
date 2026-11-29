@@ -29,8 +29,8 @@ export const SIGNALS_KEEP = 80;
 /** day → {day, year ≥ 1, month 1–12, dom 1–30}. */
 export const dateOf = (day) => { const mi = Math.floor(day / MD); return { day, year: Math.floor(mi / CAL.yearMonths) + 1, month: (mi % CAL.yearMonths) + 1, dom: (day % MD) + 1 }; };
 export const dayOf = ({ year = 1, month = 1, dom = 1 }) => ((year - 1) * CAL.yearMonths + (month - 1)) * MD + (dom - 1);
-/** "12 בחודש 3, שנה 1" */
-export const dateText = (day) => { const d = dateOf(day); return `${d.dom} בחודש ${d.month}, שנה ${d.year}`; };
+/** "12.3, שנה 1" — day.month of the game calendar (30-day months; not a real calendar, so no month names). */
+export const dateText = (day) => { const d = dateOf(day); return `${d.dom}.${d.month}, שנה ${d.year}`; };
 export const today = (st) => st.clock.day;
 
 /** The next half of the month cycle and its day (null when the life has ended). */
@@ -42,7 +42,7 @@ export function cycleNext(st) {
 
 /**
  * Schedule a one-off item. → {ok:true, item} | {ok:false, reason:'bad-id'|'bad-due'|'past'|'bad-kind'|'duplicate'}
- * `id` is unique while it is queued and for CAL.doneKeepDays after it ran; `due` is a day ≥ today; `data` must be plain JSON.
+ * `id` is unique for the whole life: while it is queued and for ever after it ran (state.clock.done is never pruned); `due` is a day ≥ today; `data` must be plain JSON.
  */
 export function schedule(st, { id, due, kind, data = null }, { late = false } = {}) {
   const c = st.clock;
@@ -131,7 +131,6 @@ export function advance(st, days, env = {}) {
   }
   const ended = st.status !== 'active';
   if (!ended) c.day = to;
-  for (const id in c.done) if (c.day - c.done[id] > CAL.doneKeepDays) delete c.done[id];
   const out = { ok: true, from, to: c.day, days: c.day - from, ended, processed };
   c.last = { from, to: c.day, rows: processed.slice(-24).map((r) => ({ id: r.id, kind: r.kind, day: r.day, cash: r.cash, unpaid: r.unpaid, ...(r.text ? { text: r.text } : {}) })) };
   return out;

@@ -3,7 +3,8 @@
 // stub in Node tests); nothing is touched at import time.
 //   key  rr2-life:<slot>        the save        {app, schema, sum, state}
 //   key  rr2-life:bak:<slot>    the previous good save (one generation), written before every overwrite
-//   key  rr2-life:bad:<slot>    a copy of an unreadable save, kept for support — never deleted silently
+//   key  rr2-life:bad:<slot>    a copy of an unreadable save, kept for support — never deleted silently (written by load()
+//                               when the main save cannot be read, and by save() before it writes over such a save)
 // load() never resets: an unreadable save falls back to the backup and says so; when both are unreadable it returns
 // {ok:false} and the caller shows the recovery screen (GDD §12).
 import { hashStr } from './rng.js';
@@ -36,7 +37,10 @@ const set = (s, k, v) => { try { s.setItem(k, v); return true; } catch (e) { ret
 export function save(storage, slot, st) {
   const p = problems(st); if (p.length) return { ok: false, reason: 'invalid', problems: p };   // never store a broken state over a good one
   const text = serialize(st), old = get(storage, key(slot));
-  if (old && old !== text && parse(old).ok) set(storage, bakKey(slot), old);                    // best effort: a full disk must not block the save itself
+  if (old && old !== text) {                                                                    // best effort: a full disk must not block the save itself
+    if (parse(old).ok) set(storage, bakKey(slot), old);
+    else set(storage, badKey(slot), old);                                                       // unreadable (corrupt, foreign, invalid, newer): the evidence is kept, never silently replaced
+  }
   if (!set(storage, key(slot), text)) return { ok: false, reason: 'storage' };
   return { ok: true, bytes: text.length };
 }

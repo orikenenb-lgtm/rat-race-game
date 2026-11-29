@@ -5,6 +5,7 @@ import { newLedger, trialBalance, balance } from './ledger.js';
 import { makeStreams, STREAMS, ensureStream } from './rng.js';
 import { ECON, RULES } from './content/economy.js';
 import { CAL } from './content/calendar.js';
+import { BOARD } from './content/board.js';
 
 export const SCHEMA = 3;
 export const FLOW_STATES = Object.freeze(['board-ready', 'rolling', 'moving', 'landing', 'scene-loading', 'scene-active', 'dialogue', 'confirm', 'applying', 'returning']);
@@ -159,12 +160,50 @@ export function problems(st) {
   if (!FLOW_STATES.includes(fl.state)) bad('flow state ' + fl.state);
   else if ((fl.state === 'board-ready') !== (fl.cur == null)) bad('flow: ' + fl.state + (fl.cur == null ? ' without' : ' with') + ' a current turn');
   if (!st.scenes || typeof st.scenes !== 'object' || !st.scenes.list || typeof st.scenes.list !== 'object' || !isInt(st.scenes.n)) bad('scenes');
+  else {
+    const list = st.scenes.list, has = (id) => typeof id === 'string' && Object.prototype.hasOwnProperty.call(list, id) && list[id] && typeof list[id] === 'object';
+    if (st.scenes.open != null && (!has(st.scenes.open) || list[st.scenes.open].status !== 'open')) bad('scenes: the open offer ' + st.scenes.open + ' is not an open instance');
+    for (const id of Object.keys(list)) if (!list[id] || typeof list[id].scene !== 'string' || (isInt(ck.day) && (!isInt(list[id].created) || list[id].created > ck.day))) bad('scene instance ' + id);
+    // the flow state and what it needs: a state the machine cannot leave is a stuck game, so a save in one is refused here
+    const cur = fl.cur, s = fl.state;
+    if (cur != null && FLOW_STATES.includes(s) && s !== 'board-ready') {
+      const deciding = s === 'confirm' || s === 'applying', inScene = s === 'scene-loading' || s === 'scene-active' || s === 'dialogue';
+      if (typeof cur !== 'object' || typeof cur.id !== 'string' || !['turn', 'visit', 'board'].includes(cur.kind)) bad('flow: the current turn has no identity');
+      else {
+        if (cur.kind === 'turn' && (cur.id !== 't' + (bd.turn + 1) || !isInt(cur.to) || cur.to < 0 || cur.to >= BOARD.ring.length || !Array.isArray(cur.dice))) bad('flow: turn ' + cur.id + ' does not match the board');
+        if ((s === 'rolling' || s === 'moving' || s === 'landing') && cur.kind !== 'turn') bad('flow: ' + s + ' without a rolled turn');
+        const pd = cur.pending;
+        if (deciding && (!pd || typeof pd !== 'object' || typeof pd.id !== 'string' || typeof pd.kind !== 'string' || !['scene', 'board'].includes(pd.scope))) bad('flow: ' + s + ' without a pending decision');
+        if (!deciding && pd != null) bad('flow: a pending decision in ' + s);
+        if (cur.kind === 'board' && !deciding) bad('flow: a board decision in ' + s);
+        if ((inScene || (deciding && pd && pd.scope === 'scene')) && (!cur.scene || !has(cur.scene.instance) || list[cur.scene.instance].scene !== cur.scene.id)) bad('flow: ' + s + ' without its scene instance');
+      }
+    }
+  }
+  if (isInt(bd.pos) && bd.pos >= BOARD.ring.length) bad('board position');
   if (!Array.isArray(st.signals)) bad('signals');
+  else if (isInt(ck.day) && st.signals.some((x) => !x || !isInt(x.day) || x.day > ck.day)) bad('a signal from the future');
+  // ---- nothing was processed after "now": a clock or a month that was moved back would post the same ledger keys again
+  if (isInt(ck.day) && ck.done && typeof ck.done === 'object') {
+    for (const id of Object.keys(ck.done)) if (!isInt(ck.done[id]) || ck.done[id] > ck.day) { bad('clock: item ' + id + ' was processed after today'); break; }
+    if (ck.last && isInt(ck.last.to) && ck.last.to > ck.day) bad('clock: the last advance ended after today');
+  }
+  if (isInt(st.month) && st.ledger && Array.isArray(st.ledger.entries) && st.ledger.keys && st.ledger.archive) {
+    const L = st.ledger;
+    if (L.entries.some((e) => !e || !isInt(e.m) || e.m > st.month)) bad('ledger: an entry of a month after month ' + st.month);
+    for (const k of Object.keys(L.keys)) if (!isInt(L.keys[k]) || L.keys[k] > st.month) { bad('ledger: key ' + k + ' of a later month'); break; }
+    for (const k of Object.keys(L.archive)) if (!(Number(k) <= st.month)) { bad('ledger: archived month ' + k + ' after month ' + st.month); break; }
+    if (isInt(L.archivedThrough) && L.archivedThrough > st.month) bad('ledger: archived through a later month');
+    if (st.goals && st.goals.done && typeof st.goals.done === 'object') for (const k of Object.keys(st.goals.done)) if (!isInt(st.goals.done[k]) || st.goals.done[k] > st.month) bad('goal ' + k + ' reached in a later month');
+    if (Array.isArray(st.loans) && st.loans.some((l) => isInt(l.start) && l.start > st.month)) bad('a loan taken in a later month');
+    if (st.time && st.time.last && isInt(st.time.last.m) && st.time.last.m > st.month) bad('time: the last month is a later month');
+  }
   if (!Array.isArray(st.assets)) bad('assets'); else {
     const ids = new Set();
     for (const a of st.assets) {
       if (!a || typeof a.id !== 'string' || ids.has(a.id)) { bad('asset id'); continue; } ids.add(a.id);
       if (!['active', 'closed'].includes(a.status) || !isInt(a.book) || a.book < 0 || (a.status === 'closed' && a.book !== 0)) bad('asset ' + a.id);
+      if (isInt(ck.day) && isInt(a.since) && a.since > ck.day) bad('asset ' + a.id + ' bought after today');
       if (st.ledger && st.ledger.bal && balance(st, 'A:business:' + a.id) !== a.book) bad('ledger asset ' + a.id);
     }
   }

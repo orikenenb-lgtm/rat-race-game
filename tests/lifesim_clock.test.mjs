@@ -22,7 +22,7 @@ const rnd = (seed) => { let x = seed >>> 0; return () => { x = (Math.imul(x ^ (x
   eq([C.dateOf(0), C.dateOf(29), C.dateOf(30), C.dateOf(359), C.dateOf(360)],
     [{ day: 0, year: 1, month: 1, dom: 1 }, { day: 29, year: 1, month: 1, dom: 30 }, { day: 30, year: 1, month: 2, dom: 1 }, { day: 359, year: 1, month: 12, dom: 30 }, { day: 360, year: 2, month: 1, dom: 1 }], 'A dateOf: 30-day months, 12-month years, day 0 is 1.1 of year 1');
   let rt = true; for (let d = 0; d < 2000; d += 7) if (C.dayOf(C.dateOf(d)) !== d) rt = false; ok(rt, 'A dayOf(dateOf(d)) = d');
-  eq(C.dateText(69), '10 בחודש 3, שנה 1', 'A dateText');
+  eq(C.dateText(69), '10.3, שנה 1', 'A dateText');
   const st = L.generateOpening(3); eq([st.clock.day, st.month, st.cycle, C.cycleNext(st)], [0, 0, null, { id: 'cyc:1:open', kind: 'payday', due: 30 }], 'A a new life starts on day 0; the first pay day is day 30');
 }
 
@@ -136,8 +136,9 @@ const rnd = (seed) => { let x = seed >>> 0; return () => { x = (Math.imul(x ^ (x
   // cancel
   const s6 = L.generateOpening(26); C.schedule(s6, { id: 'gone', due: 4, kind: 'probe' });
   eq([C.cancel(s6, 'gone'), C.cancel(s6, 'gone'), C.advance(s6, 10, {}).processed.length], [true, false, 0], 'E a cancelled item is never processed');
-  // old processed ids are forgotten after CAL.doneKeepDays, recent ones are kept
-  ok(!C.isDone(st, 'a') && Object.keys(st.clock.done).length > 0 && Object.values(st.clock.done).every((d) => st.clock.day - d <= CAL.doneKeepDays), 'E the memory of processed ids is bounded (' + Object.keys(st.clock.done).length + ' kept after two years)');
+  // processed ids are remembered for the whole life: an id that ran two years ago still cannot be scheduled again (review NIT)
+  eq([C.isDone(st, 'a'), C.schedule(st, { id: 'a', due: st.clock.day + 5, kind: 'probe' }).reason, Object.values(st.clock.done).some((d) => st.clock.day - d > CAL.doneKeepDays)], [true, 'duplicate', true],
+    'E an id processed long ago is never forgotten and never scheduled twice (' + Object.keys(st.clock.done).length + ' ids after two years)');
 }
 
 /* ------------------------------------------------------------------ F. one-time requests in the standing plan */
