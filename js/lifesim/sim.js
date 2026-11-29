@@ -5,8 +5,8 @@
 // Time blocks and energy are in ../time.js. The story engine is called from one place: sim/month.js step 3b
 // (docs/life-sim/CONTRACT-story.md).
 // Everything that used to be imported from './sim.js' still is.
-export { tick, step, view } from './sim/month.js';
+export { tick, step, view, tickOpen, tickClose } from './sim/month.js';
 export { taxOn, netPay, supportDue, canApply, openJobs, hireChanceBp, layoffChanceBp, grossFor } from './sim/work.js';
 export { livingCost, loanPayments, monthlyOutgo, loanOffer, arrangementDue, collapseWarning } from './sim/credit.js';
-export { toSchema1, legacy1, upgradeRules } from './sim/legacy.js';
+export { toSchema1, toSchema2, legacy1, upgradeRules } from './sim/legacy.js';
 export { goalsNeeded, CHAPTER1_GOALS, chapterStatus } from './sim/goals.js';

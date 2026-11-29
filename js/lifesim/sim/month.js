@@ -22,6 +22,7 @@ import { compact, post } from '../ledger.js';
 import { netWorth } from '../state.js';
 import { next, mix32, hashStr, ensureStream } from '../rng.js';
 import { ECON, rulesOf } from '../content/economy.js';
+import { CAL } from '../content/calendar.js';
 import { planMonth, openMonth, closeMonth, takeBlocks, addStoryEnergy, BLOCKS } from '../time.js';
 import { note } from './util.js';
 import { stepMacro } from './macro.js';
@@ -83,9 +84,27 @@ function storyCtx(st, choice, rec, card, followUp) {
  *   event: <the answer to the story card; passed to the story hook untouched> }                 — every field optional.
  * hooks = { story(state, ctx) } — optional; docs/life-sim/CONTRACT-story.md.
  * → st (mutated). A game that ended (rules 1: bankrupt) does not move.
+ *
+ * Since schema 3 the month is two halves that the central clock (../clock.js) runs on their own days:
+ *   tickOpen   steps 0–3b — "pay day" (the 1st): plan of the month, economy, work, income, the story hook
+ *   tickClose  steps 4–8  — "bills day" (the 10th): borrowing, bills, repayment, clearing, month end
+ * Between the two the working record of the month waits in state.cycle (plain JSON, saved with the game).
+ * tick() runs both halves back to back — exactly the month of schema 2 (tests: lifesim_golden, lifesim_clock section G) — and
+ * is what the bots, the balance tools and month-mode tests use. The board game never calls tick(): it moves time only
+ * through clock.advance(), so that nothing scheduled between two dates is jumped over.
  */
 export function tick(st, choice = {}, hooks = {}) {
   if (st.status !== 'active') return st;
+  if (!choice || typeof choice !== 'object') choice = {};
+  if (!st.cycle) tickOpen(st, choice, hooks);
+  tickClose(st, choice);
+  if (st.clock) st.clock.day = Math.max(st.clock.day, st.month * CAL.monthDays + CAL.billsDom - 1);   // month mode: the clock follows
+  return st;
+}
+
+/** Steps 0–3b. → true when a month was opened (false: the life has ended, or a month is already open). */
+export function tickOpen(st, choice = {}, hooks = {}) {
+  if (st.status !== 'active' || st.cycle) return false;
   if (!choice || typeof choice !== 'object') choice = {};
   const R = rulesOf(st);
   st.month += 1;
@@ -102,6 +121,17 @@ export function tick(st, choice = {}, hooks = {}) {
   ensureStream(st, 'story');                                     // 3b — two draws every month, hook or no hook
   const card = next(st, 'story'), followUp = next(st, 'story');
   if (hooks && typeof hooks.story === 'function') hooks.story(st, storyCtx(st, choice, rec, card, followUp));
+  st.cycle = { m, rec, netSalary };
+  return true;
+}
+
+/** Steps 4–8. → true when the open month was closed. */
+export function tickClose(st, choice = {}) {
+  const c = st.cycle;
+  if (st.status !== 'active' || !c) return false;
+  if (!choice || typeof choice !== 'object') choice = {};
+  const m = st.month, h = st.household, K = (s) => 'm' + m + ':' + s, rec = c.rec, netSalary = c.netSalary;
+  st.cycle = null;
   stepBorrow(st, choice, K);                                     // 4
   const missedNow = stepBills(st, K);                            // 5
   stepRepay(st, choice, K);                                      // 6
@@ -118,7 +148,7 @@ export function tick(st, choice = {}, hooks = {}) {
   updateGoals(st, netSalary, missedNow);
   stepCollapse(st, K);
   compact(st);
-  return st;
+  return true;
 }
 
 /** tick() on a copy: the state passed in is never touched (the UI commits the result only after the month is fully computed,

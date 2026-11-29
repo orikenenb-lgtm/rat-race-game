@@ -4,8 +4,10 @@
 import { newLedger, trialBalance, balance } from './ledger.js';
 import { makeStreams, STREAMS, ensureStream } from './rng.js';
 import { ECON, RULES } from './content/economy.js';
+import { CAL } from './content/calendar.js';
 
-export const SCHEMA = 2;
+export const SCHEMA = 3;
+export const FLOW_STATES = Object.freeze(['board-ready', 'rolling', 'moving', 'landing', 'scene-loading', 'scene-active', 'dialogue', 'confirm', 'applying', 'returning']);
 export const STATUSES = ['active', 'bankrupt'];
 
 /** An empty state for a seed (the opening generator fills person / household / loans). */
@@ -26,6 +28,7 @@ export function blankState(seed) {
     goals: { chapter: 1, done: {}, selfStreak: 0, cleanStreak: 0, openNetWorth: 0, completedMonth: null },
     advisor: { quota: 3, used: 0, pending: null, answered: {}, granted: [] },
     ...schema2Fields(),
+    ...schema3Fields(0),
     log: [],                                   // short human-readable month notes [{m, t, d}] (capped)
     ledger: newLedger(),
   };
@@ -42,6 +45,23 @@ function schema2Fields() {
   };
 }
 
+/**
+ * What schema 3 added (also what the migration from schema 2 creates): the central clock, the board, the flow state machine,
+ * scenes, owned assets, neutral signals for the story engine, and the standing monthly plan. `month` = months already lived.
+ */
+function schema3Fields(month) {
+  return {
+    clock: { day: month > 0 ? month * CAL.monthDays + CAL.billsDom - 1 : 0, seq: 0, items: [], done: {}, last: null },   // js/lifesim/clock.js
+    cycle: null,                               // the open month cycle between pay day and bills day {m, rec, netSalary} (sim/month.js)
+    plan: {},                                  // the standing monthly choice the clock passes to the month cycle (board mode)
+    board: { pos: 0, turn: 0, laps: 0, visits: 0 },   // js/lifesim/board.js
+    flow: { state: 'board-ready', cur: null }, // js/lifesim/flow.js
+    scenes: { n: 0, open: null, lastClosed: null, list: {} },   // scene instances by id (js/lifesim/scenes/*)
+    assets: [],                                // owned businesses (sim/business.js)
+    signals: [],                               // neutral descriptors for the story engine [{id, day, type, data}] (CONTRACT-story §7)
+  };
+}
+
 export const ageMonths = (st) => ECON.startAgeMonths + st.month;
 export const ageYears = (st) => Math.floor(ageMonths(st) / 12);
 /** Game calendar: {year ≥ 1, month 1–12}. Month 0 (the opening) is year 1, month 1. Not a real date. */
@@ -49,7 +69,9 @@ export const gameDate = (st) => ({ year: Math.floor(st.month / 12) + 1, month: (
 
 export const loansBalance = (st) => st.loans.reduce((s, l) => s + l.balance, 0);
 export const liabilities = (st) => loansBalance(st) + st.overdraft.balance + st.arrears.balance + (st.arrangement ? st.arrangement.balance : 0);
-export const netWorth = (st) => st.household.cash - liabilities(st);
+/** Book value of what the player owns besides cash (a business is carried at what was paid for it — 03-ECONOMY §15). */
+export const assetsBook = (st) => (Array.isArray(st.assets) ? st.assets.reduce((s, a) => s + (a && a.status === 'active' ? a.book : 0), 0) : 0);
+export const netWorth = (st) => st.household.cash + assetsBook(st) - liabilities(st);
 
 const isInt = Number.isSafeInteger;
 /**
@@ -115,6 +137,37 @@ export function problems(st) {
   const a = st.advisor || {};
   if (!isInt(a.quota) || !isInt(a.used) || a.used < 0 || a.used > a.quota) bad('advisor quota');
   if (st.status === 'bankrupt' && !isInt(st.endedMonth)) bad('bankrupt without endedMonth');
+  // ---- schema 3: clock, cycle, board, flow, scenes, assets, signals
+  const ck = st.clock || {};
+  if (!isInt(ck.day) || ck.day < 0 || !Array.isArray(ck.items) || !ck.done || typeof ck.done !== 'object' || !isInt(ck.seq)) bad('clock');
+  else {
+    const ids = new Set();
+    for (const it of ck.items) {
+      if (!it || typeof it.id !== 'string' || !it.id || ids.has(it.id) || ck.done[it.id] != null) bad('clock item id ' + (it && it.id));
+      else ids.add(it.id);
+      if (!it || !isInt(it.due) || it.due < 0 || typeof it.kind !== 'string') bad('clock item ' + (it && it.id));
+    }
+    if (isInt(st.month) && st.month !== Math.floor(ck.day / CAL.monthDays)) bad('clock day ' + ck.day + ' does not match month ' + st.month);
+    const mid = st.month >= 1 && ck.day % CAL.monthDays < CAL.billsDom - 1;
+    if (st.status === 'active' && mid !== (st.cycle != null)) bad('month cycle ' + (st.cycle != null ? 'open' : 'closed') + ' on day ' + ck.day);
+  }
+  if (st.cycle != null && (typeof st.cycle !== 'object' || st.cycle.m !== st.month || !isInt(st.cycle.netSalary))) bad('cycle');
+  if (!st.plan || typeof st.plan !== 'object') bad('plan');
+  const bd = st.board || {};
+  if (!isInt(bd.pos) || bd.pos < 0 || !isInt(bd.turn) || bd.turn < 0 || !isInt(bd.laps) || !isInt(bd.visits)) bad('board');
+  const fl = st.flow || {};
+  if (!FLOW_STATES.includes(fl.state)) bad('flow state ' + fl.state);
+  else if ((fl.state === 'board-ready') !== (fl.cur == null)) bad('flow: ' + fl.state + (fl.cur == null ? ' without' : ' with') + ' a current turn');
+  if (!st.scenes || typeof st.scenes !== 'object' || !st.scenes.list || typeof st.scenes.list !== 'object' || !isInt(st.scenes.n)) bad('scenes');
+  if (!Array.isArray(st.signals)) bad('signals');
+  if (!Array.isArray(st.assets)) bad('assets'); else {
+    const ids = new Set();
+    for (const a of st.assets) {
+      if (!a || typeof a.id !== 'string' || ids.has(a.id)) { bad('asset id'); continue; } ids.add(a.id);
+      if (!['active', 'closed'].includes(a.status) || !isInt(a.book) || a.book < 0 || (a.status === 'closed' && a.book !== 0)) bad('asset ' + a.id);
+      if (st.ledger && st.ledger.bal && balance(st, 'A:business:' + a.id) !== a.book) bad('ledger asset ' + a.id);
+    }
+  }
   // ---- the books agree with the state
   if (!st.ledger || !st.ledger.bal) bad('ledger'); else {
     if (trialBalance(st) !== 0) bad('ledger does not balance');
@@ -127,6 +180,8 @@ export function problems(st) {
       const v = st.ledger.bal[k];
       if (!isInt(v)) bad('ledger ' + k + ' not an integer');
       if (k.startsWith('L:') && v > 0) bad('liability ' + k + ' is positive');
+      if (k.startsWith('A:') && v < 0) bad('asset account ' + k + ' is negative');
+      if (k.startsWith('A:business:') && v !== 0 && Array.isArray(st.assets) && !st.assets.some((a) => a && 'A:business:' + a.id === k)) bad('ledger has a business the state does not: ' + k);
       if (k.startsWith('L:loan:') && v !== 0 && Array.isArray(st.loans) && !st.loans.some((l) => 'L:loan:' + l.id === k)) bad('ledger has a loan the state does not: ' + k);
       if (k.startsWith('I:') && v > 0) bad('income account ' + k + ' is a debit');
       if (k.startsWith('X:') && v < 0) bad('expense account ' + k + ' is a credit');
@@ -146,9 +201,19 @@ export function problems(st) {
  *               A collapsed ('bankrupt') schema-1 life stays as it is until the player accepts the new rules
  *               (sim/legacy.js upgradeRules), which turns the collapse into a debt arrangement and lets the life go on.
  *   fixture     tests/fixtures/lifesim/golden-schema1.json → saves[] (eight complete schema-1 save texts)
+ *
+ * 2 → 3 (central clock in days, board, flow state machine, scenes, assets, signals, the standing plan, the `board` stream):
+ *   field map   nothing is renamed or removed; every schema-2 field keeps its value; `rules` stays as it was
+ *   defaults    clock.day = month × 30 + 9 (the bills day of the last month that was lived; 0 for a life at month 0), empty
+ *               queue · cycle null · plan {} · board at square 0, turn 0 · flow 'board-ready' · scenes empty · assets [] ·
+ *               signals [] · rng.board from the seed (by migrate() below)
+ *   economy     unchanged: tick() gives month for month the same state as schema 2 (tests/lifesim_clock.test.mjs section G,
+ *               1,500 lives) — the month was only split into its pay-day half and its bills-day half
+ *   fixture     tests/fixtures/lifesim/golden-schema2.json → saves[] (six complete schema-2 save texts)
  */
 export const MIGRATIONS = {
   1: (st) => ({ ...st, schema: 2, work: { ...st.work, partMonths: 0 }, ...schema2Fields() }),
+  2: (st) => ({ ...st, schema: 3, ...schema3Fields(Number.isInteger(st.month) && st.month > 0 ? st.month : 0) }),
 };
 export function migrate(raw, table = MIGRATIONS, target = SCHEMA) {
   if (!raw || typeof raw !== 'object' || !Number.isInteger(raw.schema)) return { ok: false, reason: 'no-schema' };

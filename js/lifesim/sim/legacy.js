@@ -9,9 +9,18 @@ import { parse } from '../storage.js';
 import { startArrangement } from './credit.js';
 import { note } from './util.js';
 
+const S3_KEYS = ['clock', 'cycle', 'plan', 'board', 'flow', 'scenes', 'assets', 'signals'];
+/** The state as schema 2 would have stored it (a copy): for a life that never used the board, a scene or an asset. */
+export function toSchema2(st) {
+  const s = JSON.parse(JSON.stringify(st));
+  s.schema = 2;
+  for (const k of S3_KEYS) delete s[k];
+  if (s.rng) delete s.rng.board;
+  return s;
+}
 /** The state as schema 1 would have stored it (a copy). Only meaningful for a life on rules 1. */
 export function toSchema1(st) {
-  const s = JSON.parse(JSON.stringify(st));
+  const s = toSchema2(st);
   s.schema = 1;
   for (const k of ['time', 'arrangement', 'record', 'story', 'people']) delete s[k];
   if (s.rng) delete s.rng.story;

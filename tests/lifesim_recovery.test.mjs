@@ -147,14 +147,14 @@ function untilCollapse(st, pol, max = 60) {
 /* ------------------------------------------------------------------ C. migration: real schema-1 saves */
 {
   const f = readFixture();
-  eq([L.SCHEMA, f.saves.length, typeof L.MIGRATIONS[1]], [2, 8, 'function'], 'C schema 2, a migration from 1, eight schema-1 save texts in the fixture');
+  eq([L.SCHEMA, f.saves.length, typeof L.MIGRATIONS[1], typeof L.MIGRATIONS[2]], [3, 8, 'function', 'function'], 'C schema 3, migrations from 1 and from 2, eight schema-1 save texts in the fixture');
   for (const s of f.saves) {
     const raw = JSON.parse(s.text); const r = ST.parse(s.text);
     ok(raw.schema === 1 && raw.state.schema === 1 && r.ok && r.migrated && r.from === 1, `C "${s.name}" (schema 1, month ${raw.state.month}) loads through the migration`);
     if (!r.ok) continue; const st = r.state;
     eq([st.schema, st.rules, L.problems(st), st.rng.story, st.time, st.arrangement, st.record, st.story, st.people, st.work.partMonths],
-      [2, 1, [], R.streamSeed(st.seed, 'story'), { energy: 7, plan: { extra: 0, study: 0, side: 0, people: 0 }, last: null }, null, { arrangements: 0, lastEnd: null }, { seen: {}, pending: [], cooldown: {}, current: null, flags: {} }, {}, 0],
-      `C "${s.name}": schema 2, rules kept at 1, healthy, defaults filled, the story stream created from the seed`);
+      [L.SCHEMA, 1, [], R.streamSeed(st.seed, 'story'), { energy: 7, plan: { extra: 0, study: 0, side: 0, people: 0 }, last: null }, null, { arrangements: 0, lastEnd: null }, { seen: {}, pending: [], cooldown: {}, current: null, flags: {} }, {}, 0],
+      `C "${s.name}": schema ${L.SCHEMA}, rules kept at 1, healthy, defaults filled, the story stream created from the seed`);
     ok(JSON.stringify(L.toSchema1(st)) === JSON.stringify(raw.state), `C "${s.name}": nothing of the old save was lost or changed (the schema-1 view of the migrated state is the original, byte for byte)`);
   }
   // through storage: load, play, save — the old text becomes the backup (rollback stays possible)
@@ -162,10 +162,10 @@ function untilCollapse(st, pol, max = 60) {
   const ld = ST.load(store, 'a');
   ok(ld.ok && ld.source === 'main' && ld.migrated && store.getItem('rr2-life:a') === s.text, 'C storage.load() migrates in memory and leaves the stored text untouched');
   const st = ld.state; L.tick(st, P.steady(st));
-  ok(ST.save(store, 'a', st).ok && JSON.parse(store.getItem('rr2-life:a')).schema === 2 && store.getItem('rr2-life:bak:a') === s.text, 'C the first save writes schema 2 and keeps the schema-1 text as the backup');
+  ok(ST.save(store, 'a', st).ok && JSON.parse(store.getItem('rr2-life:a')).schema === L.SCHEMA && store.getItem('rr2-life:bak:a') === s.text, 'C the first save writes the current schema and keeps the schema-1 text as the backup');
   const back = ST.load(store, 'a'); ok(back.ok && !back.migrated && JSON.stringify(back.state) === JSON.stringify(st), 'C and loads back exactly');
   store.setItem('rr2-life:a', '{broken'); const rb = ST.load(store, 'a');
-  ok(rb.ok && rb.source === 'backup' && rb.state.month === 7 && rb.state.schema === 2, 'C if the new save breaks, the schema-1 backup is still loadable');
+  ok(rb.ok && rb.source === 'backup' && rb.state.month === 7 && rb.state.schema === L.SCHEMA, 'C if the new save breaks, the schema-1 backup is still loadable');
   // a collapsed schema-1 life: stays as it was, until the player accepts the new rules
   const dead = ST.parse(f.saves.find((x) => x.name === 'chaos-poor-m18').text).state; const snap = JSON.stringify(dead);
   ok(dead.status === 'bankrupt' && JSON.stringify(L.tick(dead, {})) === snap, 'C a schema-1 life that had ended is not changed by loading it');
@@ -180,10 +180,10 @@ function untilCollapse(st, pol, max = 60) {
   for (let i = 0; i < 30; i++) L.tick(act, P.grinder(act));
   ok(!L.problems(act).length && act.time.last.m === act.month && act.status === 'active', 'C and plays on under the new rules');
   // newer than this code
-  const nw = clone(act); nw.schema = 3; eq(ST.parse(ST.serialize(nw)).reason, 'newer', 'C a schema-3 save is refused as newer');
+  const nw = clone(act); nw.schema = L.SCHEMA + 1; eq(ST.parse(ST.serialize(nw)).reason, 'newer', 'C a save of a newer schema is refused as newer');
   // a schema-1 state straight from the old generator shape: migrate() directly
   const mg = L.migrate(JSON.parse(f.saves[0].text).state);
-  eq([mg.ok, mg.from, mg.steps, mg.state.schema], [true, 1, 1, 2], 'C migrate(): one step, 1 → 2');
+  eq([mg.ok, mg.from, mg.steps, mg.state.schema], [true, 1, L.SCHEMA - 1, L.SCHEMA], 'C migrate(): 1 → 2 → current, one step per schema');
 }
 
 /* ------------------------------------------------------------------ D. the story hook (docs/life-sim/CONTRACT-story.md) */

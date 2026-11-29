@@ -1,4 +1,4 @@
-// מסלול חיים — simulation core tests (schema 2). Run: node tests/lifesim_core.test.mjs
+// מסלול חיים — simulation core tests (schema 3; the month-mode core — board, clock and scenes have their own suites). Run: node tests/lifesim_core.test.mjs
 // Pure Node, no browser, no network. Sections: A money / rng · B opening · C determinism · D ledger · E loans · F saves ·
 // G advisor quota · H chapters (80 % rule) · I many seeds (500 seeds × 3 backgrounds × 2 policies × 36 months).
 import * as L from '../js/lifesim/index.js';
