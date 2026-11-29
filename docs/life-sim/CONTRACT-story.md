@@ -4,7 +4,7 @@ Owner: teams 2 + 3 (simulation, `js/lifesim/sim/*`, `js/lifesim/time.js`). Reade
 `content/events/*`, `content/people.js`). Branch `work/life-a`. A change here goes through the owner.
 
 Status line (kept current by the owner):
-**v1 — signature frozen and implemented (commit `7db0065` and later on `work/life-a`); covered by `tests/lifesim_recovery.test.mjs` section D (31 checks) and `tests/lifesim_time.test.mjs` section E.**
+**v1 — signature frozen and implemented (commit `7db0065` and later on `work/life-a`); covered by `tests/lifesim_recovery.test.mjs` section D and `tests/lifesim_time.test.mjs` section E.**
 
 ## 1. The one hook point
 
