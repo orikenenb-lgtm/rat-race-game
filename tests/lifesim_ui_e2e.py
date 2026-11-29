@@ -298,6 +298,8 @@ async def sec_keys(b):
     await pg.goto(LIFE); await pg.wait_for_selector('[data-k="op-roll"]')
     await pg.keyboard.press('Tab')
     check(await pg.evaluate("document.activeElement.classList.contains('ls-skip')"), 'keys: the first Tab stop is "skip to content"')
+    await pg.evaluate("() => { const d = document.querySelector('.ls-seed'); d.open = true; }"); await pg.fill('#opSeed', '7'); await pg.dispatch_event('#opSeed', 'change')   # a fixed life (set-up, not part of the keyboard path)
+    await pg.wait_for_function("document.querySelector('.ls-seed summary').textContent.includes('7')")
     ok = await tab_to(pg, '[data-k="op-bg-poor"]'); ring = await pg.evaluate(RING); await pg.screenshot(path=SHOT + 'keys_focus_opening.png')
     await pg.keyboard.press('Enter'); await pg.wait_for_selector('[data-k="op-next"]')
     check(ok and ring, 'keys: a background is chosen with Tab + Enter, with a visible focus ring')
@@ -462,6 +464,7 @@ async def sec_axe(b):
             for x in ser: allv.append(f'{screen}: {x["id"]} {x["nodes"][:2]}')
             log(f'  axe {name} {screen}: serious/critical {len(ser)}, other {mod}')
         await pg.goto(LIFE); await pg.wait_for_selector('[data-k="op-roll"]'); await run('opening1')
+        await pg.click('.ls-seed summary'); await pg.fill('#opSeed', '7'); await pg.press('#opSeed', 'Enter')   # a fixed life: the same squares, the same offer
         await pg.click('[data-k="op-bg-poor"]'); await pg.wait_for_selector('[data-k="op-next"]'); await run('opening2')
         await pg.click('[data-k="op-next"]'); await pg.wait_for_selector('[data-k="op-start"]'); await run('opening3')
         await pg.click('[data-k="op-start"]'); await pg.wait_for_selector('#lsRoll'); await roll_until(pg, lambda q: q['board']['turn'] >= 1 and q['flow']['state'] == 'board-ready'); await run('board')
@@ -716,6 +719,7 @@ async def sec_first10(b):
     async def tap(sel):
         nonlocal taps; taps += 1; await pg.click(sel)
     await pg.goto(LIFE); await pg.wait_for_selector('[data-k="op-roll"]'); marks['open'] = time.monotonic() - t0
+    await pg.evaluate("() => { document.querySelector('.ls-seed').open = true; }"); await pg.fill('#opSeed', '7'); await pg.dispatch_event('#opSeed', 'change')   # a fixed life (set-up; not counted as a tap)
     await tap('[data-k="op-roll"]'); await pg.wait_for_selector('[data-k="op-next"]')
     vis = await pg.evaluate("() => { const r = document.querySelector('[data-k=\"op-next\"]').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }")
     await tap('[data-k="op-next"]'); await pg.wait_for_selector('[data-k="op-start"]'); marks['choice'] = (taps, time.monotonic() - t0)

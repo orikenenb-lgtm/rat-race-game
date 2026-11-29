@@ -347,3 +347,65 @@ Known gaps (do not present as finished):
 - A life that ended (rules-1 saves only) shows the board with the dice blocked and "new life"; no end screen.
 - One save slot. No export / import besides the copy offered on the recovery screen.
 - The lobby card is styled with an inline `style` (the worker may not edit `css/lobby.css`).
+
+## Worker UI 2 — the 2D layer on the fixed core (contract v1.1 / v1.2): branch `work/life-ui2`, worktree `/home/claude/wt-life-fix`
+
+Cut from `work/life-fix` `56a1b16` (fixed core, schema 4, rules 3, merged with `work/life-ui`). No push / PR / deploy. Files of this
+worker only: `js/lifesim/ui/**`, `css/lifesim.css`, `life.html`, `tests/lifesim_ui_e2e.py`. **No core file was changed.**
+Baseline before any change: `tests/lifesim_ui_e2e.py` on the merge → 143 passed, 0 failed.
+
+| # | Step | Status | Where |
+|---|---|---|---|
+| V1 | Contract v1.1: `generateOpening(seed, {gender})` with a three-way choice at the opening (neutral default, remembered in `rr2-life:ui`), `game.dispatch / resume` with the default story hook, `game.storyCard`, new date text | done | `ui/store.js`, `views/opening.js`, `views/story.js` |
+| V2 | Chapter panel from `chapterStatus()`: rows, tracks, rule, holding / open, "מה בדיוק נספר" per goal; the board shows "N מתוך 5" and the nearest goal with its numbers | done | `views/status.js` `chapterPanel`, `views/board.js` `goalPanel` |
+| V3 | Net worth: the conservative number, with the book value and every asset (today / in the books) explained; the shop panel shows what closing would bring | done | `views/status.js`, `views/board.js` |
+| V4 | Bargaining: the insult line and rule (`numbers.insultBelow / insult`), `actions[].insult / risk`, the risk on the confirmation sheet, `offers[].ended / hardened`, `numbers.ended` and the owner's mood | done | `views/scene.js`, `ui/main.js` dialog |
+| V5 | Advisor screen: `consult` topics from the board (confirm → one question; a stored answer is free), milestones with what was granted, free help through `game.helpTopics / help` | done | `views/advisor.js` |
+| V6 | Month plan: `move` (room / own place), loan request with the bank's offer or refusal reason (`loanOffer`), early repayment (loan or arrangement), what to give up at energy 0 (`drop`) | done | `views/plan.js` |
+| V7 | Story feedback: after pay day "מה קרה" says which card was answered (or closed by default), the choice, the money the ledger moved, time / energy of the month record, how people changed, a character's turn (`story.turnText`), a withdrawn / refused card. Kept under `rr2-life:log:main`, so it survives a reload; the full journal is in "המצב שלי" | done | `ui/journal.js`, `ui/store.js` |
+| V8 | The shop sheet in five sections (ידוע / לבדוק / לדבר / להתמקח / להחליט): one at a time under 900 px, all of them on a wide screen; a decision bar (price, decide, leave) always on screen | done | `views/scene.js`, `css/lifesim.css` |
+| V9 | Life summary (where it started, what was built, the people, crises passed, moments of the story) and the end screen of a finished life | done | `views/summary.js` |
+| V10 | "להמשיך לפי הכללים החדשים" (`upgradeRules`) with an explanation sheet — on the board of a rules ≤ 2 life and on the end screen (a collapse becomes a debt arrangement) | done | `ui/main.js` `askUpgrade`, `ui/store.js` `upgrade` |
+| V11 | Debt-arrangement screen: what it is, what it limits, progress, the way back in four steps; a warning before one | done | `views/status.js` `recoveryPanel` |
+| V12 | First ten minutes: sticky "continue / start" bar at the opening, compact header on phones (the first result is on the first screen at 390×844), a tap during the dice / walk skips the picture, a tap on a blocked control shows its reason on screen (toast), five tabs in one row | done | measured in the `first10` section |
+
+How it is built (additions to the notes of "Worker UI"):
+- `ui/journal.js` takes a picture before every action (`snap`) and compares after it (`notes`). It invents nothing: the card text
+  is the rendered card that was on the table, money comes from the ledger entries of kind `story` of that month, people from
+  `story.peopleView` before / after. `js/lifesim/story.js` is still imported by `ui/store.js`, now only for three read-only helpers
+  that `index.js` does not re-export (`peopleView`, `turnText`, `eventById` / `renderText`); the hook itself is the game's default.
+- `upgradeRules` is not a flow action, so the store calls it and saves (`store.upgrade()`), after an explicit confirmation.
+- A finished life is not resumed through the flow (it accepts no action); the shell shows the summary with the end panel.
+- The UI's own strings carry no second-person masculine form; where a form is needed they go through `lang.g(state, …)` (`text.js` `gg`).
+
+Last full run on this branch (real counts, all run here):
+`tests/lifesim_ui_e2e.py` **208 passed, 0 failed** (sections flag, path ×2, resume, keys, recover, layout, axe, motion, plan and the
+new gender, chapter, insult, advisor, planx, ended, first10, shots; layout: 22 screens at 360 / 390 / 844×390 and 19 at 1280; axe:
+0 serious / critical on 18 screens, desktop light and phone dark) · `lobby_e2e.py` 46 / 46 (private copy, port 14811) ·
+`lifesim_clock` 83 / 0 · `lifesim_core` 172 / 0 · `lifesim_flow` 68 / 0 · `lifesim_golden` 30 / 0 · `lifesim_recovery` 90 / 0 ·
+`lifesim_shop` 72 / 0 · `lifesim_story` 109 / 0 · `lifesim_time` 75 / 0 · `lifesim_review` 167 / 0 · `lifesim_board_story` 52 / 0 ·
+`flags` 19 / 0 · `saves` 156 / 0 · `account_local` 9 / 0 · `preload` 221 / 0 · `contrast` 847 / 0 · `progress` 109 ·
+`guard_lint` 0 violations · `node tools/build-edge.mjs --check` exit 0. Flag `lifesim` is still `false` by default; the flag-off
+lobby load made 0 lifesim requests (section `flag`).
+
+First ten minutes, measured by the `first10` section (scripted on 390×844 with animations on — a lower bound with no reading
+time, not a human time): first real choice 2 taps, first result 4 taps / about 2.5 s, first pay day 14–15 taps.
+A human timing on a real phone is still to be done.
+
+Screenshots: `/home/claude/audit/shots/life-ui2/` (324 files): `key_<desk|390|360|844x390>_<light|dark>_NN_*` (18 key screens × 8),
+`desk_*` / `p390_*` (the full path), `layout_*`, and the screens of each new section.
+
+Known gaps (do not present as finished):
+- No 3D and no illustrations; the owner is an emoji avatar.
+- The story journal starts when this layer first sees a life: months played before (or in another browser) are not in it, and a
+  share in the stand moved through `ctx.asset` is not listed as a money line of the answer (it is in the ledger screen).
+- A card has no authored "result" text in the content: the feedback is the choice, its `later` line and what really changed.
+- The end screen exists only for a rules-1 save (the only life that can stop); there is no retirement / end of chapter 1 screen.
+- The loan form offers fixed amounts (₪2,000–20,000) and terms (12 / 24 / 36 months), not free input.
+- The life summary reads the current state; it has no month-by-month history chart.
+- Hebrew of this layer was read by its author only (no editor); the engine's texts are as the core wrote them.
+- One save slot; no export / import besides the copy on the recovery screen. The lobby card still has an inline `style`.
+- The human "first ten minutes" on a phone was not timed.
+
+How to resume: `cd /home/claude/wt-life-fix && git status && git log --oneline -6`, serve with
+`python3 -m http.server 14800 --bind 127.0.0.1`, run `PYTHONDONTWRITEBYTECODE=1 python3 tests/lifesim_ui_e2e.py [--only=…]`.
