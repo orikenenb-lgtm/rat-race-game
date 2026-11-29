@@ -222,3 +222,7 @@ dialog.ls-dialog::backdrop{background:rgba(20,10,0,.55)}
 .ls-jump{display:none}
 @media(max-width:899px){.ls-jump{display:block}}
 .ls-scene-head .ls-btn{background:var(--paper3)}
+.ls-app .row{flex-wrap:wrap}
+.ls-app .row>b{white-space:normal;text-align:end;margin-inline-start:auto}
+.ls-actbtn.primary[aria-disabled=true]{color:var(--mut);box-shadow:none}
+.ls-actbtn.primary[aria-disabled=true] .ls-act-meta{color:var(--mut)}

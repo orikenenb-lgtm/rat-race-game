@@ -386,6 +386,7 @@ async def sec_layout(b):
             if m['over'] > 0: bad.append(f'{screen}: horizontal overflow {m["over"]}px')
             await shot(pg, f'layout_{name}_{screen}')
         await pg.goto(LIFE); await pg.wait_for_selector('[data-k="op-roll"]'); await measure('opening1')
+        await pg.click('.ls-seed summary'); await pg.fill('#opSeed', '1'); await pg.press('#opSeed', 'Enter')   # seed 1 + rich = the template with the longest rows
         meta = await pg.get_attribute('meta[name=viewport]', 'content')
         await pg.click('[data-k="op-bg-rich"]'); await pg.wait_for_selector('[data-k="op-next"]'); await measure('opening2')
         await pg.click('[data-k="op-next"]'); await pg.wait_for_selector('[data-k="op-start"]'); await measure('opening3')
@@ -416,7 +417,7 @@ async def sec_axe(b):
         await pg.goto(LIFE); await pg.wait_for_selector('[data-k="op-roll"]'); await run('opening1')
         await pg.click('[data-k="op-bg-poor"]'); await pg.wait_for_selector('[data-k="op-next"]'); await run('opening2')
         await pg.click('[data-k="op-next"]'); await pg.wait_for_selector('[data-k="op-start"]'); await run('opening3')
-        await pg.click('[data-k="op-start"]'); await pg.wait_for_selector('#lsRoll'); await pg.click('#lsRoll'); await pg.wait_for_function("document.getElementById('lsApp').dataset.flow === 'board-ready'"); await run('board')
+        await pg.click('[data-k="op-start"]'); await pg.wait_for_selector('#lsRoll'); await roll_until(pg, lambda q: q['board']['turn'] >= 1 and q['flow']['state'] == 'board-ready'); await run('board')
         if scheme == 'dark': await shot(pg, 'dark_board')
         for t in ('status', 'plan', 'ledger'):
             await pg.click(f'[data-tab="{t}"]'); await pg.wait_for_selector('#lsH'); await run(t)

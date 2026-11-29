@@ -248,3 +248,39 @@ context, amounts, rates}], choices[{id, kind, label, later, need[], effects[]}],
 1. `cd /home/claude/wt-life-b && git status && git log --oneline -6`
 2. `node tests/lifesim_story.test.mjs` (109 / 0), `node tests/lifesim_core.test.mjs` (170 / 0), `node tools/build-edge.mjs --check` (exit 0).
 3. After merging with `work/life-a`: the suite detects the hook by itself (first line of its report says which tick ran).
+
+## Worker UI — the playable 2D layer (team 9): branch `work/life-ui`, worktree `/home/claude/wt-life-ui`
+
+Cut from `work/life-c` `2db43d7`. No push / PR / deploy. Goal: board → scene → board playable in a browser in 2D (the accessible
+layer the 3D view will later sit on), behind the flag `lifesim` (default **off**).
+
+| # | Step | Status | Evidence |
+|---|---|---|---|
+| U1 | `life.html`, `css/lifesim.css`, `js/lifesim/ui/**` (store, dom, text, main, views: opening, board, scene, story, status + ledger, plan) | done | commit `1ae5cd7` and later |
+| U2 | Integration: `js/flags.js` (`lifesim: false`), `js/lobby.js` (one card, only with the flag), `js/saves.js` + `js/account.js` (`rr2-life:*` known), `tests/flags.test.mjs` (pinned defaults) | done | flags 19/0 · saves 156/0 · account_local 9/0 (was 8/1 on `2db43d7`: `rr2-life:` and `rr-lifesim` unclassified) · preload 221/0 |
+| U3 | `tests/lifesim_ui_e2e.py` (Playwright; sections flag, path ×2, resume, keys, recover, layout, axe, motion, plan) | done | see the last full run below |
+| U4 | Screenshots looked at and fixed (date comma isolation, page background, phone jump link, skip link) | done | `/home/claude/audit/shots/life-ui/` |
+
+How the layer is built (for whoever adds the 3D view):
+- `ui/store.js` is the only holder of the state: `boot()` (load + `resume()`), `send(action)` (dispatch with the story hook, then
+  `storage.save`), slot `main`. View preferences ("keep applying") live in `rr2-life:ui`, never in the game state.
+- `ui/main.js` rebuilds the screen from the saved state after every action. States that need no decision are sent by the UI at once
+  (`land`, `useLite`, `apply`, `returned`); `rolling` / `moving` are timers (650 ms dice, 120 ms a square) or `skip` under reduced motion.
+  `scene-loading` always answers `useLite` — this layer *is* the plain view; a 3D view would send `sceneReady` instead.
+- Clicks are delegated: a control of an older render is detached and its handler id is gone, so a double click cannot reach the
+  engine twice (and the engine refuses it anyway).
+- The engine has no confirmation for `revisit` (1 day) and for `plan {quit}`; the UI asks first, with `clock.preview()`.
+- `js/lifesim/story.js` is imported directly by `ui/store.js` (it is not exported from `index.js`, which this worker may not edit).
+
+Run it: `python3 -m http.server 14800 --bind 127.0.0.1` in the worktree, open `http://127.0.0.1:14800/life.html?ff=lifesim`
+(or the lobby with `?ff=lifesim` and the card "מסלול חיים (ניסיוני)"). Suite: `PYTHONDONTWRITEBYTECODE=1 python3 tests/lifesim_ui_e2e.py [--only=path,keys,…]`.
+
+Known gaps (do not present as finished):
+- No 3D and no illustrations: the scene is the plain decision sheet; the owner is an emoji avatar.
+- The month plan has no loan request / early repayment (`borrow`, `repay`) and no "which activity to drop at energy 0" (`drop`).
+- Hebrew is in the masculine form the engine writes; there is no gender choice (T7-06).
+- Only the outcome of the current page session is in "מה קרה"; after a reload it shows the clock's last summary only.
+- Story turns (character developments) and the result text of an answered card are not shown yet — only the card and the money in the ledger.
+- A life that ended (rules-1 saves only) shows the board with the dice blocked and "new life"; no end screen.
+- One save slot. No export / import besides the copy offered on the recovery screen.
+- The lobby card is styled with an inline `style` (the worker may not edit `css/lobby.css`).
