@@ -4,10 +4,10 @@
 // that was sold, an event that happened, a job that ended · F follow-ups name the right earlier choice · G the central
 // opportunity from start to end on every background · H save → load in the middle of the opportunity · I Hebrew forms.
 //
-// The simulation's hook (docs/life-sim/CONTRACT-story.md v1, branch work/life-a) does not exist on this branch yet, so
-// `month()` below plays the part of tick(state, choice, {story}): it runs the schema-1 tick, draws exactly two numbers from
-// the stream `story` (also when the story is off), builds the ctx of the contract and calls Story.hook. When the real hook
-// lands, month() becomes `L.tick(st, choice, { story: Story.hook })` and nothing else in this file changes.
+// The simulation's hook (docs/life-sim/CONTRACT-story.md v1, built on branch work/life-a): this file runs on both trees.
+// On a tree with the hook (schema 2) month() is L.tick(st, choice, { story: Story.hook }). On the schema-1 tree, where tick()
+// has no hook yet, month() stands in for it: it runs the tick, draws exactly two numbers from the stream `story` (also when
+// the story is off), builds the ctx of the contract and calls Story.hook. The first line of the output says which one ran.
 import * as L from '../js/lifesim/index.js';
 import * as Story from '../js/lifesim/story.js';
 import { EVENTS, OPPORTUNITIES, CH1_BASE, CH1_FOLLOWUPS, OPP_STAND, OPP_COURSE } from '../js/lifesim/content/events/index.js';
@@ -22,44 +22,67 @@ const clone = (x) => JSON.parse(JSON.stringify(x));
 const byId = Object.fromEntries(EVENTS.map((e) => [e.id, e]));
 const FREE_BLOCKS = 3;                       // the stand-in for time.js: three free blocks a month
 
-/* ------------------------------------------------------------------ the stand-in for the simulation's hook */
-function makeCtx(st, answer, card, followUp, log) {
-  const pos = st.rng.story; let free = FREE_BLOCKS; const tags = new Set();
-  const key = (tag) => { if (!/^[a-z0-9_-]+$/.test(tag)) throw new Error('ctx: bad tag ' + tag); if (tags.has(tag)) throw new Error('ctx: repeated tag ' + tag); tags.add(tag); return 'm' + st.month + ':story:' + tag; };
+/* ------------------------------------------------------------------ the simulation's hook: the real one, or a stand-in */
+/** true on a tree that has tick(state, choice, hooks) (schema 2, CONTRACT-story v1); false on the schema-1 tree. */
+const REAL = L.SCHEMA >= 2 && typeof L.time === 'object';
+const freeOf = (st, choice) => (REAL ? L.time.planMonth(st, choice).free : FREE_BLOCKS);
+/** The stand-in ctx (schema-1 tree only): the same shape and the same checks as storyCtx() of sim/month.js. */
+function makeCtx(st, answer, card, followUp) {
+  const pos = st.rng.story; let free = FREE_BLOCKS;
+  const key = (tag) => { if (typeof tag !== 'string' || !/^[a-z0-9_-]+$/.test(tag)) throw new Error('ctx: bad tag ' + tag); return 'm' + st.month + ':story:' + tag; };
   const amountOk = (a) => { if (!Number.isSafeInteger(a) || a <= 0) throw new Error('ctx: amount ' + a); };
   return {
-    month: st.month, answer: answer || null,
-    rng: { card, followUp, extra: (tag) => R.mix32(pos ^ R.mix32(R.hashStr(String(tag)))) / 4294967296 },
+    month: st.month, answer: answer == null ? null : answer,
+    rng: { card, followUp, extra: (tag) => R.mix32(R.mix32(pos ^ R.hashStr(String(tag))) + 0x6D2B79F5) / 4294967296 },
     energy: 7, low: false, plan: Object.freeze({ work: 5, extra: 0, study: 0, side: 0, people: 0, story: 0, free: FREE_BLOCKS, total: 8 }),
     freeBlocks: () => free,
-    spendBlocks: (n) => { if (!Number.isInteger(n) || n <= 0 || n > free) return false; free -= n; if (log) log.blocks += n; return true; },
+    spendBlocks: (n) => { if (!Number.isInteger(n) || n < 0 || n > free) return false; free -= n; return true; },
     pay(tag, memo, amount, account = 'X:story') {
-      amountOk(amount); if (!/^X:story(:[a-z0-9_-]+)?$/.test(account)) throw new Error('ctx.pay: account ' + account);
-      if (typeof memo !== 'string' || !memo || /[{}|]/.test(memo)) throw new Error('ctx.pay: memo ' + memo);
+      amountOk(amount); if (!/^X:story(:[a-z0-9_-]+)*$/.test(account)) throw new Error('ctx.pay: account ' + account);
       const h = st.household, od = st.overdraft, fromCash = Math.min(h.cash, amount), fromOd = Math.min(amount - fromCash, Math.max(0, od.limit - od.balance)), unpaid = amount - fromCash - fromOd;
-      LG.post(st, key(tag), 'story', memo, [[account, amount], ['A:cash', -fromCash], ['L:overdraft', -fromOd], ['L:arrears', -unpaid]]);
-      h.cash -= fromCash; od.balance += fromOd; st.arrears.balance += unpaid; if (log) { log.paid += amount; log.unpaid += unpaid + fromOd; }
+      LG.post(st, key(tag), 'story', String(memo), [[account, amount], ['A:cash', -fromCash], ['L:overdraft', -fromOd], ['L:arrears', -unpaid]]);
+      h.cash -= fromCash; od.balance += fromOd; st.arrears.balance += unpaid;
       return { paid: fromCash + fromOd, unpaid };
     },
     receive(tag, memo, amount, account = 'I:story') {
-      amountOk(amount); if (!/^I:story(:[a-z0-9_-]+)?$/.test(account)) throw new Error('ctx.receive: account ' + account);
-      if (typeof memo !== 'string' || !memo || /[{}|]/.test(memo)) throw new Error('ctx.receive: memo ' + memo);
-      LG.post(st, key(tag), 'story', memo, [['A:cash', amount], [account, -amount]]); st.household.cash += amount; if (log) log.received += amount;
+      amountOk(amount); if (!/^I:story(:[a-z0-9_-]+)*$/.test(account)) throw new Error('ctx.receive: account ' + account);
+      LG.post(st, key(tag), 'story', String(memo), [['A:cash', amount], [account, -amount]]); st.household.cash += amount;
       return amount;
     },
-    addEnergy: (d) => { if (log) log.energy += d; return d; },
-    note: (t, d) => { st.log.push({ m: st.month, t, d }); if (st.log.length > 60) st.log.splice(0, st.log.length - 60); },
+    addEnergy: (d) => d,
+    note: (t, d = null) => { st.log.push({ m: st.month, t: String(t), d }); if (st.log.length > 60) st.log.splice(0, st.log.length - 60); },
   };
 }
-/** One month of the game with (or without) the story hook. → the hook's result, or null. */
+/**
+ * One month of the game with (or without) the story hook. → the hook's result, or null when the hook did not run.
+ * opts.log {paid, received, unpaid, blocks, energy, memos[]} collects what went through ctx; opts.inert(fn) runs the hook with
+ * a ctx that does nothing and reports whether anything outside state.story changed.
+ */
 function month(st, choice = {}, opts = {}) {
   if (st.status !== 'active') return null;
+  let res = null;
+  const hook = (s, ctx) => {
+    const log = opts.log, memoOk = (memo) => { if (typeof memo !== 'string' || !memo || /[{}|]/.test(memo)) throw new Error('story memo is not rendered: ' + memo); };
+    if (opts.inert) {
+      const snap = clone(s); delete snap.story;
+      res = Story.hook(s, { ...ctx, pay: () => ({ paid: 0, unpaid: 0 }), receive: () => 0, spendBlocks: () => true, addEnergy: () => 0, note: () => {} });
+      const after = clone(s); delete after.story; opts.inert(JSON.stringify(snap) === JSON.stringify(after)); return;
+    }
+    res = Story.hook(s, { ...ctx,
+      pay: (tag, memo, amount, account) => { memoOk(memo); const r = ctx.pay(tag, memo, amount, account); if (log) { log.paid += amount; log.unpaid += r.unpaid; } return r; },
+      receive: (tag, memo, amount, account) => { memoOk(memo); const r = ctx.receive(tag, memo, amount, account); if (log) log.received += amount; return r; },
+      spendBlocks: (n, label) => { const r = ctx.spendBlocks(n, label); if (log) { if (r) log.blocks += n; else log.blocksRefused = (log.blocksRefused || 0) + 1; } return r; },
+      addEnergy: (d, label) => { if (log) log.energy += d; return ctx.addEnergy(d, label); } });
+    if (opts.atHook) opts.atHook(s, res);                                   // the state as the story saw it (step 3b of the month)
+  };
+  if (REAL) { const m0 = st.month; L.tick(st, choice, opts.story === false ? {} : { story: hook }); return st.month === m0 ? null : res; }
   L.tick(st, choice);
   if (st.status !== 'active') return null;
   R.ensureStream(st, 'story');
   const card = R.next(st, 'story'), followUp = R.next(st, 'story');          // exactly two a month, hook or no hook
   if (opts.story === false) return null;
-  return Story.hook(st, makeCtx(st, choice.event, card, followUp, opts.log));
+  hook(st, makeCtx(st, choice.event, card, followUp));
+  return res;
 }
 /** A test-side random source (never the game's streams). */
 const lcg = (seed) => { let s = (seed >>> 0) || 1; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; };
@@ -67,7 +90,7 @@ const lcg = (seed) => { let s = (seed >>> 0) || 1; return () => { s = (Math.imul
 function player(seed, { answerBp = 8500, prefer = null } = {}) {
   const rnd = lcg(seed * 7919 + 13);
   return (st) => {
-    const c = L.POLICIES.steady(st), card = Story.card(st, { freeBlocks: FREE_BLOCKS });
+    const c = L.POLICIES.steady(st), card = Story.card(st, { freeBlocks: freeOf(st, c) });
     if (card && rnd() * 10000 < answerBp) {
       const en = card.choices.filter((x) => x.enabled);
       const want = prefer && prefer[card.id] && en.find((x) => [].concat(prefer[card.id]).includes(x.id));
@@ -188,15 +211,7 @@ function forceCard(st, id, variant = null) {
   // the hook itself never writes state.rng, and writes nothing outside state.story except through ctx
   for (let seed = 1; seed <= 20; seed++) {
     const st = newLife(seed), p = player(seed); let clean = true;
-    for (let i = 0; i < 30 && st.status === 'active'; i++) {
-      const choice = p(st); L.tick(st, choice); if (st.status !== 'active') break;
-      R.ensureStream(st, 'story'); const c = R.next(st, 'story'), f = R.next(st, 'story');
-      const snap = clone(st); delete snap.story;
-      const ctx = makeCtx(st, choice.event, c, f); ctx.pay = () => ({ paid: 0, unpaid: 0 }); ctx.receive = () => 0; ctx.note = () => {};   // a ctx that does nothing
-      Story.hook(st, ctx);
-      const after = clone(st); delete after.story;
-      if (JSON.stringify(snap) !== JSON.stringify(after)) clean = false;
-    }
+    for (let i = 0; i < 30 && st.status === 'active'; i++) month(st, p(st), { inert: (same1) => { if (!same1) clean = false; } });
     if (clean) untouched++;
   }
   eq(untouched, 20, 'C with a ctx that does nothing, the hook changes state.story and nothing else (20 lives × 30 months)');
@@ -204,7 +219,7 @@ function forceCard(st, id, variant = null) {
 }
 
 /* ------------------------------------------------------------------ D. 500 seeds × 36 months, random answers */
-const STATS = { lives: 0, months: 0, quiet: 0, cards: 0, turns: 0, waiting: 0, byEvent: {}, hard: 0, dropped: 0, auto: 0, refused: 0, paid: 0, received: 0, unpaid: 0, bankrupt: 0, lapsed: 0, oppEnded: 0, perLifeQuiet: [] };
+const STATS = { withdrawn: 0, blocksRefused: 0, lives: 0, months: 0, quiet: 0, cards: 0, turns: 0, waiting: 0, byEvent: {}, hard: 0, dropped: 0, auto: 0, refused: 0, paid: 0, received: 0, unpaid: 0, bankrupt: 0, lapsed: 0, oppEnded: 0, perLifeQuiet: [] };
 {
   const bad = { cast: [], asset: [], need: [], follow: [], repeat: [], cool: [], hardGap: [], choices: [], health: [], names: [], oneCard: [], tag: [] };
   const push = (k, msg) => { if (bad[k].length < 5) bad[k].push(msg); else bad[k].count = (bad[k].count || 5) + 1; };
@@ -214,8 +229,15 @@ const STATS = { lives: 0, months: 0, quiet: 0, cards: 0, turns: 0, waiting: 0, b
     const lastShown = {}, lastTag = {}; let lastHard = -99, q = 0, mths = 0;
     for (let i = 0; i < 36; i++) {
       const log = { paid: 0, received: 0, unpaid: 0, blocks: 0, energy: 0 };
-      const res = month(st, p(st), { log }); if (!res) break;
-      const S = st.story, m = st.month; STATS.months++; mths++;
+      // checked on the state the story saw when it drew the card: who is around, what is held, the card's own conditions
+      const atHook = (s, r) => { const S0 = s.story, m0 = s.month; for (const e of r.events) if (e.type === 'card') { const ev = byId[e.id];
+        for (const pid of ev.cast) { const q2 = S0.people[pid]; if (!q2.present || !q2.met || q2.left != null || (pid === 'employer' && (!s.job || s.job.ending))) push('cast', `${seed}@${m0} ${e.id} casts ${pid}`); }
+        for (const id of ev.assets || []) if (!S0.assets[id] || S0.assets[id].status !== 'active') push('asset', `${seed}@${m0} ${e.id} needs ${id}`);
+        for (const c of (ev.when && ev.when.need) || []) if (!Story.test(c, s, S0, {})) push('need', `${seed}@${m0} ${e.id} shown although ${c} is false`);
+        if (ev.opp && S0.opp.id !== ev.opp) push('need', `${seed}@${m0} ${e.id} belongs to another opportunity`);
+      } if (r.events.some((e) => e.type === 'withdrawn')) STATS.withdrawn++; };
+      const res = month(st, p(st), { log, atHook }); if (!res) break;
+      const S = st.story, m = st.month; STATS.months++; mths++; STATS.blocksRefused += log.blocksRefused || 0;
       STATS.paid += log.paid; STATS.received += log.received; STATS.unpaid += log.unpaid;
       const cards = res.events.filter((e) => e.type === 'card');
       if (cards.length > 1) push('oneCard', seed + '@' + m);
@@ -229,12 +251,8 @@ const STATS = { lives: 0, months: 0, quiet: 0, cards: 0, turns: 0, waiting: 0, b
       }
       for (const e of cards) {
         const ev = byId[e.id]; STATS.cards++; STATS.byEvent[e.id] = (STATS.byEvent[e.id] || 0) + 1;
-        // cast: present, met, not departed; an employer only with a job
-        for (const pid of ev.cast) { const q2 = S.people[pid]; if (!q2.present || !q2.met || q2.left != null || (pid === 'employer' && !st.job)) push('cast', `${seed}@${m} ${e.id} casts ${pid}`); }
-        for (const id of ev.assets || []) if (!S.assets[id] || S.assets[id].status !== 'active') push('asset', `${seed}@${m} ${e.id} needs ${id}`);
-        // its own conditions hold on the state it is shown in (renters only for the landlord, a job for the employer, …)
-        for (const c of (ev.when && ev.when.need) || []) if (!Story.test(c, st, S, {})) push('need', `${seed}@${m} ${e.id} shown although ${c} is false`);
-        if (ev.opp && S.opp.id !== ev.opp) push('need', `${seed}@${m} ${e.id} belongs to another opportunity`);
+        // cast at the end of the month: still present, met, not departed; an employer only with a job that goes on
+        for (const pid of ev.cast) { const q2 = S.people[pid]; if (!q2.present || !q2.met || q2.left != null || (pid === 'employer' && (!st.job || st.job.ending))) push('cast', `${seed}@${m} ${e.id} casts ${pid} (end of month)`); }
         // follow-up: scheduled by exactly the event and the choice it names, and that choice is what the player did
         if (!ev.base) {
           if (!e.from || !followMap[e.id] || !followMap[e.id].has(e.from + ':' + e.choice)) push('follow', `${seed}@${m} ${e.id} from ${e.from}:${e.choice} is not a declared follow-up`);
@@ -257,9 +275,9 @@ const STATS = { lives: 0, months: 0, quiet: 0, cards: 0, turns: 0, waiting: 0, b
         if (/[{}|]/.test(txt)) push('names', `${seed}@${m} ${e.id} has an unrendered token`);
       }
       const hp = [...L.problems(st), ...Story.problems(st)]; if (hp.length) push('health', `${seed}@${m} ${hp[0]}`);
-      if (st.arrears.balance > 0 && log.unpaid > 0) push('health', `${seed}@${m} a story payment became an unpaid bill`);
+      if (log.unpaid > 0) push('health', `${seed}@${m} a story payment became an unpaid bill`);
     }
-    if (st.status !== 'active') STATS.bankrupt++;
+    if (st.status !== 'active' || (st.record && st.record.arrangements > 0)) STATS.bankrupt++;
     if (st.story) { if (st.story.opp.outcome === 'lapsed') STATS.lapsed++; if (st.story.opp.ended != null) STATS.oppEnded++; }
     if (mths >= 30) STATS.perLifeQuiet.push(q / mths);
   }
@@ -342,6 +360,10 @@ const STATS = { lives: 0, months: 0, quiet: 0, cards: 0, turns: 0, waiting: 0, b
     S.pending.find((q) => q.id === 'boss_remembers').chanceBp = 10000;
     st.job = null; let shown = false, dropped2 = false, fresh = null;         // the job ended
     for (let i = 0; i < 12; i++) { const res = month(st, { ...L.POLICIES.steady(st) }); if (!res) break; if (!fresh && st.job) fresh = [S.people.employer.name, S.people.employer.memory.length, S.people.employer.trust]; for (const e of res.events) { if (e.type === 'card' && e.id === 'boss_remembers') shown = true; if (e.type === 'dropped' && e.id === 'boss_remembers') dropped2 = true; } }
+    { const st2 = newLife(22, { bg: 'middle', tpl: 'm1' }); const p2 = player(22, { answerBp: 0 }); for (let i = 0; i < 6; i++) month(st2, p2(st2));
+      forceCard(st2, 'employer_feedback'); st2.story.current.jobKey = st2.story.jobKey; st2.job = null;
+      const r2 = month(st2, { lifestyle: 'frugal', event: { id: 'employer_feedback', choice: 'goal' } });
+      ok(r2.events.some((e) => e.type === 'withdrawn' && e.id === 'employer_feedback') && !r2.events.some((e) => e.type === 'answered') && r2.effects.length === 0 && !st2.story.people.employer.memory.length, 'E a card from an employer whose job ended is withdrawn, and an answer to it does nothing'); }
     ok(!shown && dropped2, 'E after the job ended, "boss remembers" is dropped, not shown by a new employer');
     ok(fresh && fresh[0] !== old && fresh[1] === 0 && fresh[2] === 2 && S.flags.job_ended != null, 'E the next workplace is a new person with an empty memory; the story remembers that a job ended');
   }
@@ -353,6 +375,13 @@ const STATS = { lives: 0, months: 0, quiet: 0, cards: 0, turns: 0, waiting: 0, b
     ok(ld.ok && JSON.stringify(ld.state.story) === JSON.stringify(st.story), 'E seen events, pending follow-ups, people and their memory survive a save and load unchanged');
     ok(Object.keys(st.story.seen).length >= 3, 'E (the saved life had seen ' + Object.keys(st.story.seen).length + ' events)');
   }
+}
+
+{
+  // E5 — a time block given to people moves one relationship, at most once in six months per person
+  const st = newLife(14); const S = Story.init(st); const u = { card: 0.99, followUp: 0.5, variant: 0.5, delay: 0.5 }; const c0 = S.people.friend.closeness, f0 = S.people.family.closeness; const who = [];
+  for (let i = 0; i < 6; i++) { st.month += 1; const r = Story.step(st, { u, people: i < 2 ? 'friend' : true }); who.push(...r.events.filter((e) => e.type === 'time-with').map((e) => e.person + (e.closer ? '+' : ''))); }
+  ok(who.length === 6 && who[0] === 'friend+' && who[1] === 'friend' && who.filter((x) => x === 'friend+').length === 1 && S.people.friend.closeness === c0 + 1 && S.people.family.closeness === Math.min(4, f0 + 1), 'E a block of time with people brings one person closer, not every month: ' + who.join(' '));
 }
 
 /* ------------------------------------------------------------------ F. follow-ups reference the right earlier choice */
@@ -483,8 +512,9 @@ const OPP = { table: {}, bands: {}, outcomes: {} };
 
 /* ------------------------------------------------------------------ report */
 const top = Object.entries(STATS.byEvent).sort((a, b) => b[1] - a[1]);
-console.log(`\nstory simulation: ${STATS.lives} lives, ${STATS.months} months · quiet ${(100 * STATS.quiet / STATS.months).toFixed(1)} % · cards ${STATS.cards} (hard ${STATS.hard}) · turns ${STATS.turns} · waiting months ${STATS.waiting} · defaults applied ${STATS.auto} · follow-ups dropped ${STATS.dropped} · answers refused ${STATS.refused}`);
-console.log(`  money through the story: paid ${L.money.fmt(STATS.paid)}, received ${L.money.fmt(STATS.received)}, turned into unpaid bills ${L.money.fmt(STATS.unpaid)} · lives collapsed (schema-1 sim) ${STATS.bankrupt} · opportunities ended ${STATS.oppEnded}/${STATS.lives}`);
+console.log(`\nhook: ${REAL ? 'the simulation\'s own tick(state, choice, { story }) — schema ' + L.SCHEMA : 'stand-in ctx on the schema-1 tick (no hook on this tree)'}`);
+console.log(`story simulation: ${STATS.lives} lives, ${STATS.months} months · quiet ${(100 * STATS.quiet / STATS.months).toFixed(1)} % · cards ${STATS.cards} (hard ${STATS.hard}) · turns ${STATS.turns} · waiting months ${STATS.waiting} · defaults applied ${STATS.auto} · follow-ups dropped ${STATS.dropped} · answers refused ${STATS.refused} · cards withdrawn (person or job gone) ${STATS.withdrawn}`);
+console.log(`  money through the story: paid ${L.money.fmt(STATS.paid)}, received ${L.money.fmt(STATS.received)}, turned into unpaid bills ${L.money.fmt(STATS.unpaid)} · lives that collapsed ${STATS.bankrupt} · time blocks refused by the sim ${STATS.blocksRefused} · opportunities ended ${STATS.oppEnded}/${STATS.lives}`);
 console.log('  most shown: ' + top.slice(0, 6).map((x) => x.join(' ')).join(', ') + ' · least: ' + top.slice(-6).map((x) => x.join(' ')).join(', '));
 console.log('  opportunity (48 months, 120 lives per row): ' + Object.entries(OPP.table).map(([k, v]) => `${k} ended ${v.ended}/${v.alive} avg ${v.avgMonths} mo`).join(' · '));
 console.log('  outcomes: ' + JSON.stringify(OPP.outcomes) + ' · stand bands: ' + JSON.stringify(OPP.bands));
