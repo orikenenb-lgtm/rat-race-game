@@ -7,15 +7,15 @@ import { ECON, RULES } from './content/economy.js';
 import { CAL } from './content/calendar.js';
 import { BOARD } from './content/board.js';
 
-export const SCHEMA = 3;
+export const SCHEMA = 4;
 export const FLOW_STATES = Object.freeze(['board-ready', 'rolling', 'moving', 'landing', 'scene-loading', 'scene-active', 'dialogue', 'confirm', 'applying', 'returning']);
 export const STATUSES = ['active', 'bankrupt'];
 
 /** An empty state for a seed (the opening generator fills person / household / loans). */
-export function blankState(seed) {
+export function blankState(seed, rules = ECON.rules) {
   const s = (seed >>> 0) || 1;
   return {
-    schema: SCHEMA, rules: ECON.rules, seed: s, month: 0, status: 'active', endedMonth: null,
+    schema: SCHEMA, rules: RULES[rules] ? rules : ECON.rules, seed: s, month: 0, status: 'active', endedMonth: null,
     rng: makeStreams(s),
     person: null,
     household: { cash: 0, housing: null, support: null, obligation: null, lifestyle: 'normal', guarantor: false },
@@ -30,6 +30,7 @@ export function blankState(seed) {
     advisor: { quota: 3, used: 0, pending: null, answered: {}, granted: [] },
     ...schema2Fields(),
     ...schema3Fields(0),
+    ...schema4Fields(),
     log: [],                                   // short human-readable month notes [{m, t, d}] (capped)
     ledger: newLedger(),
   };
@@ -63,6 +64,18 @@ function schema3Fields(month) {
   };
 }
 
+/**
+ * What schema 4 added (also what the migration from schema 3 creates): the working memory of the chapter goals by track.
+ *   earn     months with earned income so far — a paid month of work or a month with an active business (counted once a month)
+ *   bizNet   what the businesses brought in (after tax) since the last bills day; read and cleared by the goals of the month
+ *   lost     {goal id: the month a held goal stopped counting} — cleared when it is regained
+ *   regain   months in a row without an unpaid bill since the `clean` goal was lost
+ * (state.person.gender — the Hebrew form the game speaks in — is also new in schema 4; it lives in the person.)
+ */
+function schema4Fields() {
+  return { chapter: { earn: 0, bizNet: 0, lost: {}, regain: 0 } };
+}
+
 export const ageMonths = (st) => ECON.startAgeMonths + st.month;
 export const ageYears = (st) => Math.floor(ageMonths(st) / 12);
 /** Game calendar: {year ≥ 1, month 1–12}. Month 0 (the opening) is year 1, month 1. Not a real date. */
@@ -92,6 +105,7 @@ export function problems(st) {
   if (!h.housing || !['family', 'rent'].includes(h.housing.kind) || !isInt(h.housing.cost) || h.housing.cost < 0) bad('housing');
   if (!ECON.lifestyles.includes(h.lifestyle)) bad('lifestyle');
   if (!st.person || typeof st.person !== 'object') bad('person');
+  else if (!['m', 'f', 'n'].includes(st.person.gender)) bad('person gender');
   const od = st.overdraft || {};
   if (!isInt(od.limit) || !isInt(od.balance) || od.balance < 0 || od.limit < 0) bad('overdraft');
   // the limit can drop after a job loss while the balance stays: balance > limit is allowed, a NEW draw above the limit is not (sim.js)
@@ -181,6 +195,8 @@ export function problems(st) {
     }
   }
   if (isInt(bd.pos) && bd.pos >= BOARD.ring.length) bad('board position');
+  const ch = st.chapter || {};
+  if (!isInt(ch.earn) || ch.earn < 0 || !isInt(ch.bizNet) || !ch.lost || typeof ch.lost !== 'object' || !isInt(ch.regain) || ch.regain < 0) bad('chapter');
   if (!Array.isArray(st.signals)) bad('signals');
   else if (isInt(ck.day) && st.signals.some((x) => !x || !isInt(x.day) || x.day > ck.day)) bad('a signal from the future');
   // ---- nothing was processed after "now": a clock or a month that was moved back would post the same ledger keys again
@@ -249,11 +265,33 @@ export function problems(st) {
  *   economy     unchanged: tick() gives month for month the same state as schema 2 (tests/lifesim_clock.test.mjs section G,
  *               1,500 lives) — the month was only split into its pay-day half and its bills-day half
  *   fixture     tests/fixtures/lifesim/golden-schema2.json → saves[] (six complete schema-2 save texts)
+ *
+ * 3 → 4 (the review of work/life-c: goals by track, the player's Hebrew form, stricter health checks):
+ *   field map   nothing is renamed or removed; every schema-3 field keeps its value; `rules` stays as it was — a life keeps
+ *               the economy it started with until the player accepts the new rules (sim/legacy.js upgradeRules → rules 3)
+ *   defaults    chapter {earn = work.employedMonths, bizNet 0, lost {}, regain 0} · person.gender 'n' (neutral wording)
+ *   repaired    a queued shop follow-up whose shop was already closed is removed from the clock queue
+ *   unchanged   processed clock ids are simply never forgotten any more; an open shop offer keeps every fact, and the new
+ *               bargaining rules (scenes/shop.js) read their extra numbers from the offer's own seed — nothing is stored
+ *   fixture     tests/fixtures/lifesim/golden-schema3.json → saves[] (eighteen complete schema-3 save texts, from every
+ *               flow state; tests/lifesim_review.test.mjs section M loads, checks and plays each one)
  */
 export const MIGRATIONS = {
   1: (st) => ({ ...st, schema: 2, work: { ...st.work, partMonths: 0 }, ...schema2Fields() }),
   2: (st) => ({ ...st, schema: 3, ...schema3Fields(Number.isInteger(st.month) && st.month > 0 ? st.month : 0) }),
+  3: migrate3,
 };
+function migrate3(st) {
+  const out = { ...st, schema: 4, ...schema4Fields() };
+  if (out.person && typeof out.person === 'object') out.person = { ...out.person, gender: 'n' };
+  if (out.work && Number.isInteger(out.work.employedMonths)) out.chapter.earn = out.work.employedMonths;
+  // the follow-up of a shop that was closed before it arrived is taken out of the queue (schema 3 left it there)
+  if (out.clock && Array.isArray(out.clock.items) && Array.isArray(out.assets)) {
+    const closed = new Set(out.assets.filter((a) => a && a.status === 'closed').map((a) => a.id));
+    out.clock = { ...out.clock, items: out.clock.items.filter((it) => !(it && it.kind === 'signal' && it.data && it.data.data && closed.has(it.data.data.asset))) };
+  }
+  return out;
+}
 export function migrate(raw, table = MIGRATIONS, target = SCHEMA) {
   if (!raw || typeof raw !== 'object' || !Number.isInteger(raw.schema)) return { ok: false, reason: 'no-schema' };
   if (raw.schema > target) return { ok: false, reason: 'newer', schema: raw.schema };

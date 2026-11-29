@@ -17,7 +17,7 @@
 //
 // The plan (choice.plan = {extra, study, side, people}) is kept from month to month until it is changed. A plan that cannot
 // be carried out is REJECTED WITH A REASON: the month then runs on the previous plan (trimmed if that no longer fits).
-import { ECON } from './content/economy.js';
+import { ECON, rulesOf } from './content/economy.js';
 import { jobById } from './content/jobs.js';
 
 const T = ECON.time;
@@ -178,6 +178,8 @@ export function closeMonth(st, rec) {
   return events;
 }
 
+/** What low energy does, as one phrase — the whole rule of the life's rules number (rules ≥ 3 add the risk to the job). */
+const lowEffects = (st) => 'קשה יותר להתקבל לעבודה, וחודש לימודים לא ייספר' + (rulesOf(st).wear ? ', והסיכון לאבד את העבודה גדל' : '');
 const signed = (n) => (n > 0 ? '+' + n : n < 0 ? '−' + (-n) : '0');
 /**
  * The time and energy lines of the month summary, in Hebrew, from the record of the last month (state.time.last).
@@ -201,7 +203,7 @@ export function timeSummary(st) {
   if (L.dropped) out.push(`התחלת את החודש עם אנרגיה 0, ולכן ויתרת החודש על: ${NAMES[L.dropped]}` + (L.dropped === 'work' ? ' (חודש בלי שכר).' : '.'));
   if (L.eased) out.push(`התחלת את החודש עם אנרגיה 0, אבל כבר הקלת בעצמך את התוכנית (${L.eased === 'work' ? 'פחות עבודה' : 'בלי ' + NAMES[L.eased]}) — לא נדרש ויתור נוסף.`);
   if (b.study > 0 && !L.studyCounts) out.push('האנרגיה הייתה נמוכה מדי בתחילת החודש: חודש הלימודים לא נספר.');
-  if (e.after === 0) out.push('האנרגיה אפסה. בחודש הבא תוותר על פעילות אחת — אפשר לבחור איזו. כדי להתאושש: להשאיר בלוק פנוי (+2), זמן עם אנשים (+1), פחות משמרות או משרה חלקית.');
-  else if (e.after <= T.lowAt) out.push(`אתה שחוק (אנרגיה ${e.after}): קשה יותר להתקבל לעבודה, וחודש לימודים לא ייספר. כדי להתאושש: להשאיר בלוק פנוי (+2), זמן עם אנשים (+1), פחות משמרות או משרה חלקית.`);
+  if (e.after === 0) out.push('האנרגיה אפסה. בחודש הבא יהיה צריך לוותר על פעילות אחת — אפשר לבחור איזו. כדי להתאושש: להשאיר בלוק פנוי (+2), זמן עם אנשים (+1), פחות משמרות או משרה חלקית.');
+  else if (e.after <= T.lowAt) out.push(`שחיקה (אנרגיה ${e.after}): ${lowEffects(st)}. כדי להתאושש: להשאיר בלוק פנוי (+2), זמן עם אנשים (+1), פחות משמרות או משרה חלקית.`);
   return out;
 }

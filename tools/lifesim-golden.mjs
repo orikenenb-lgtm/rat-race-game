@@ -62,14 +62,15 @@ export const SAVES = [
 
 /**
  * Play the golden set with the module `L` (js/lifesim/index.js).
+ *   open         → extra options of generateOpening (newer code: {rules: 1} — the opening as schema 1 rolled it)
  *   prep(st)     → called on every opening before month 1 (newer code: switch the life to the schema-1 rules)
  *   project(st)  → the JSON text of the state as schema 1 would have stored it
  *   load(text)   → a state from a schema-1 save text (newer code: through the migration)
  */
-export function goldenRun(L, { seeds = 200, months = 60, prep = (st) => st, project = (st) => JSON.stringify(st), load = (text) => L.storage.parse(text).state, write = false } = {}) {
+export function goldenRun(L, { seeds = 200, months = 60, open = {}, prep = (st) => st, project = (st) => JSON.stringify(st), load = (text) => L.storage.parse(text).state, write = false } = {}) {
   const runs = {}; let ticks = 0;
   for (const p of Object.keys(PLAYERS)) for (const bg of BGS) for (let seed = 1; seed <= seeds; seed++) {
-    const st = prep(L.generateOpening(seed, { bg })); let acc = '';
+    const st = prep(L.generateOpening(seed, { bg, ...open })); let acc = '';
     for (let m = 1; m <= months; m++) {
       if (st.status === 'active') { L.tick(st, PLAYERS[p](L, st)); ticks++; }
       if (m === 12 || m === 36 || m === months) acc += project(st) + '\n';
@@ -78,7 +79,7 @@ export function goldenRun(L, { seeds = 200, months = 60, prep = (st) => st, proj
   }
   const saves = [];
   for (const [name, seed, bg, p, at] of SAVES) {
-    let st = prep(L.generateOpening(seed, { bg }));
+    let st = prep(L.generateOpening(seed, { bg, ...open }));
     for (let m = 1; m <= at && st.status === 'active'; m++) L.tick(st, PLAYERS[p](L, st));
     const text = write ? L.storage.serialize(st) : null;
     for (let m = 1; m <= 12 && st.status === 'active'; m++) L.tick(st, PLAYERS[p](L, st));

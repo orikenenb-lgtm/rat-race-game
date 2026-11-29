@@ -5,7 +5,7 @@
 //   step(state, input) → { events, effects }     the engine. It changes ONLY state.story and reads no random stream:
 //     input.u        {card, followUp, variant, delay}  four numbers in [0,1) supplied by the caller
 //     input.answer   {id, choice} | null    the player's answer to the card on the table (state.story.current)
-//     input.form     'm' | 'f'              Hebrew form for the player (default: state.person.gender, else 'm')
+//     input.form     'm' | 'f' | 'n'        Hebrew form for the player (default: state.person.gender; 'n' = neutral wording, lang.js)
 //     input.freeBlocks  integer | undefined when given, a choice that needs more time blocks than this is refused
 //     input.people   true | <person id> | null   the player gave a time block to people this month (ctx.plan.people)
 //     effects (for the simulation to apply — the engine never touches cash, the ledger, time or energy):
@@ -30,6 +30,7 @@
 // opportunity) · turns{} (character developments that already happened) · lastTag{} quietUntil (quiet periods).
 import { mix32, hashStr } from './rng.js';
 import { mulDiv, fmt } from './money.js';
+import { pick as two, formOf } from './lang.js';
 import { ECON } from './content/economy.js';
 import { ROLES, NAMES, MENTOR_TITLES, TURNS } from './content/people.js';
 import { EVENTS, OPPORTUNITIES } from './content/events/index.js';
@@ -144,9 +145,8 @@ function amountOf(S, ev, vr, key) {
 }
 const rateOf = (ev, vr, key) => (typeof key === 'number' ? key : vr && vr.rates && vr.rates[key] != null ? vr.rates[key] : ev.rates[key]);
 const variantOf = (ev, id) => (ev.variants && ev.variants.find((v) => v.id === id)) || null;
-const two = (body, g) => { const p = body.split('|'); return g === 'f' && p.length > 1 ? p[1] : p[0]; };
-/** Tokens: {name:friend} · {title:mentor} · {g:זכר|נקבה} (the player) · {g.friend:זכר|נקבה} (a character) · {amt:key}. */
-export function renderText(str, st, ev, vr, form = 'm') {
+/** Tokens: {name:friend} · {title:mentor} · {g:זכר|נקבה|ניטרלי} (the player; the third part is optional) · {g.friend:זכר|נקבה} (a character) · {amt:key}. */
+export function renderText(str, st, ev, vr, form = formOf(st)) {
   const S = st.story;
   return String(str).replace(/\{([a-z.]+):([^{}]*)\}/g, (whole, k, body) => {
     if (k === 'name') return S.people[body].name;
@@ -413,7 +413,7 @@ function defaultChoice(st, ev, vr) {
 /** The card on the table, rendered: text, who is in it, the choices with their immediate cost. null when there is none. */
 export function card(st, ctx = {}) {
   const S = st.story; if (!S || !S.current || S.v == null) return null;
-  const form = ctx.form || (st.person && st.person.gender) || 'm';
+  const form = ctx.form || formOf(st);
   const ev = BY_ID[S.current.id], vr = variantOf(ev, S.current.variant);
   const T = (s) => (s == null ? null : renderText(s, st, ev, vr, form));
   const choices = [];
@@ -430,12 +430,12 @@ export function card(st, ctx = {}) {
 /** The text of a character's development (events of type 'turn'). */
 export function turnText(st, id, ctx = {}) {
   const t = TURNS.find((x) => x.id === id); if (!t) return null;
-  return renderText(t.text, st, { id }, null, ctx.form || (st.person && st.person.gender) || 'm');
+  return renderText(t.text, st, { id }, null, ctx.form || formOf(st));
 }
 /** The people as the screens show them (no meters: GDD §4 — relationships are shown as people). */
 export function peopleView(st, ctx = {}) {
   const S = st.story; if (!S || !S.people) return [];
-  const form = ctx.form || (st.person && st.person.gender) || 'm', T = (x) => renderText(x, st, { id: 'people' }, null, form);
+  const form = ctx.form || formOf(st), T = (x) => renderText(x, st, { id: 'people' }, null, form);
   return ROLES.map((role) => { const p = S.people[role.id]; return { id: p.id, role: two(role.name, p.g), name: p.name, present: castOk(st, S, p.id), met: p.met, left: p.left, closeness: p.closeness, trust: p.trust, title: p.title ? T('{title:' + p.id + '}') : null, wants: T(role.wants), limit: T(role.limit), helps: T(role.helps), remembers: T(role.remembers), memory: p.memory.slice(-5) }; });
 }
 

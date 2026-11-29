@@ -104,5 +104,119 @@ const resigned = (st, edit) => { const s = clone(st); edit(s); return ST.parse(S
   eq(n, fixture3().saves.length, 'P every stored schema-3 save still loads');
 }
 
+/* ------------------------------------------------------------------ H — Hebrew form (finding 5) */
+{
+  const { lang } = L;
+  eq([lang.pick('מוכן|מוכנה', 'm'), lang.pick('מוכן|מוכנה', 'f'), lang.pick('מוכן|מוכנה', 'n'), lang.pick('אתה|את', 'n'), lang.pick('יוכל|תוכל', 'n'), lang.pick('אל תדאג|אל תדאגי|אין מה לדאוג', 'n'), lang.pick('רוצה|רוצה', 'n')],
+    ['מוכן', 'מוכנה', 'מוכן/ה', 'את/ה', 'יוכל/תוכל', 'אין מה לדאוג', 'רוצה'], 'H pick(): masculine, feminine, and a neutral wording (explicit, or both forms)');
+  eq(lang.render('{g:אתה|את} — {g.owner:מוכן|מוכנה} — {g.mentor:שלו|שלה}', { player: 'f', owner: 'm' }), 'את — מוכן — {g.mentor:שלו|שלה}', 'H render(): the player, a named character; an unknown character is left for another renderer');
+  // person.gender: a choice at the opening, neutral by default, never a roll
+  const a = L.generateOpening(77), b = L.generateOpening(77, { gender: 'f' }), c = L.generateOpening(77, { gender: 'm' }), d = L.generateOpening(77, { gender: 'x' });
+  eq([a.person.gender, b.person.gender, c.person.gender, d.person.gender], ['n', 'f', 'm', 'n'], 'H person.gender is set at the opening: the choice, or the neutral default');
+  const strip = (st) => { const s = clone(st); delete s.person.gender; return JSON.stringify(s); };
+  ok(strip(a) === strip(b) && strip(a) === strip(c), 'H the form changes nothing else in the life (same streams, same money, same person)');
+  ok(!resigned(a, (s) => { s.person.gender = 'q'; }).ok && !resigned(a, (s) => { delete s.person.gender; }).ok, 'H a state without a valid form is not healthy');
+
+  // ---- lint 1: no untokenised masculine-only second-person form in any text of the core
+  const { readFileSync, readdirSync } = await import('node:fs');
+  const root = new URL('../js/lifesim/', import.meta.url);
+  const walk = (d) => readdirSync(new URL(d, root), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (['ui', 'view3d', 'services'].includes(e.name) ? [] : walk(d + e.name + '/')) : e.name.endsWith('.js') ? [d + e.name] : []));
+  const files = walk('');
+  /** Every string literal of a source file that has Hebrew in it (comments removed, ${…} and form tokens cut out). */
+  const literals = (src) => {
+    const code = src.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1');
+    const out = []; let m; const re = /'((?:\\.|[^'\\\n])*)'|"((?:\\.|[^"\\\n])*)"|`((?:\\.|[^`\\])*)`/g;
+    while ((m = re.exec(code))) { const t = m[1] != null ? m[1] : m[2] != null ? m[2] : m[3]; if (/[א-ת]/.test(t)) out.push(t); }
+    return out;
+  };
+  const bare = (t) => t.replace(/\{g(?:\.[a-z]+)?:[^{}]*\}/g, ' ').replace(/\$\{[^{}]*\}/g, ' ');
+  // second person, masculine only: the pronoun, and the future / imperative of the verbs a game text is likely to use
+  const VERBS = ['תקבל', 'תוותר', 'תחפש', 'תדאג', 'תוכל', 'תרצה', 'תצטרך', 'תשלם', 'תבחר', 'תחליט', 'תדע', 'תלמד', 'תעבוד', 'תקנה', 'תמכור', 'תשאל', 'תבדוק', 'תנסה', 'תזכור', 'תשכח', 'תחשוב', 'תגיד', 'תבוא', 'תקבע',
+    'תמצא', 'תיקח', 'תיתן', 'תשים', 'תחכה', 'תתחיל', 'תפסיק', 'תסגור', 'תפתח', 'תחזיר', 'תישאר', 'תצא', 'תלך', 'תעשה', 'תאמר', 'תספר', 'תבקש', 'תענה', 'תשמור', 'תחסוך', 'תרוויח', 'תפסיד', 'תשקיע', 'תחתום', 'תראה', 'תשקול', 'תמשיך'];
+  const WORDS = ['אתה', 'מוזמן', 'רשאי', 'זכאי', 'שים לב', 'זכור ש', 'עצמך מוכן', ...VERBS];
+  const FORBID = new RegExp('(^|[^א-ת])(' + WORDS.join('|') + ')($|[^א-ת])');
+  // a word of the list that is a THIRD person feminine in its sentence ("ההצעה תיסגר") is listed here with its sentence
+  const THIRD_FEM = ['הכלה תזכור', 'היא תצא עקומה', 'שהיא תגיד לך', 'שתצא מזה עבודה'];
+  const hits = [];
+  for (const f of files) for (const t of literals(readFileSync(new URL(f, root), 'utf8'))) { const b = bare(t), m = FORBID.exec(b); if (m && !THIRD_FEM.some((x) => b.includes(x))) hits.push(f + ': "' + m[2] + '" in ' + b.slice(0, 70)); }
+  eq(hits, [], 'H lint: no untokenised masculine second-person form in ' + files.length + ' core files (' + WORDS.length + ' forms checked)');
+  // the lint is alive: the two lines the review quoted are caught when they come back
+  ok(FORBID.test(bare('אתה שחוק (אנרגיה 2)')) && FORBID.test(bare('אם לא — תקבל הצעה נגדית')) && FORBID.test(bare('עם הספקים אני מסתדר, אל תדאג.')) && !FORBID.test(bare('{g:אתה מסתדר|את מסתדרת}')), 'H lint: it catches the lines of the review, and accepts a tokenised line');
+
+  // ---- lint 2: tables a screen prints as they are carry no token and no second-person masculine form
+  const O = L.openings, raw = [];
+  for (const t of O.TEMPLATES) raw.push(t.name, t.line, t.pressure); for (const x of O.DREAMS) raw.push(x.name, x.line); for (const k in O.PERSONA) raw.push(...O.PERSONA[k]);
+  for (const x of [...O.BACKGROUNDS, ...O.EDUCATION, ...O.CONNECTIONS, ...L.JOBS, ...L.CHAPTER1_GOALS]) raw.push(x.name, x.text);
+  raw.push(...Object.values(O.SKILL_NAMES), ...L.time.RULES_TEXT, ...Object.values(L.time.REASONS), ...Object.values(L.time.NAMES));
+  for (const k in L.BOARD.types) { const t = L.BOARD.types[k]; raw.push(t.name, ...(t.texts || []), ...(t.memos || [])); }
+  const rawBad = raw.filter((x) => typeof x === 'string' && (lang.hasToken(x) || FORBID.test(x)));
+  eq(rawBad, [], 'H lint: ' + raw.filter((x) => typeof x === 'string').length + ' texts that reach a screen directly have no token and no masculine second person');
+  ok(!O.TEMPLATES.some((t) => /יודעים לעבוד|מקצוע ביד/.test(t.line)), 'H an opening line no longer says who the person is ("יודעים לעבוד", "מקצוע ביד")');
+
+  // ---- the shop: the owner's own form in every line about them, for every reason, mood and answer
+  const MASC = [/הבעלים אומר:/, /יוצא לפנסיה/, /עובר לגור/, /התעייף אחרי/, /צריך כסף מהר/, /הוא רוצה לצאת/, /אני מסתדר,/, /^סבלני$/, /מתחיל לאבד/, /לא מוכן ל/, /הבעלים הראה/, /^נעלב /];
+  const FEM = [/הבעלים אומרת:/, /יוצאת לפנסיה/, /עוברת לגור/, /התעייפה אחרי/, /צריכה כסף מהר/, /היא רוצה לצאת/, /אני מסתדרת,/, /^סבלנית$/, /מתחילה לאבד/, /לא מוכנה ל/, /הבעלים הראתה/, /^נעלבה /];
+  let wrong = [], seenF = 0, seenM = 0, reasons = new Set(), tokens = 0;
+  for (let seed = 1; seed <= 400; seed++) {
+    const st = inShop(seed, { cash: 20000000 }), inst = st.scenes.list['shop-1'], fem = inst.owner.g === 'f'; if (fem) seenF++; else seenM++; reasons.add(inst.reason + ':' + inst.owner.g);
+    G.dispatch(st, { type: 'talk' }); for (const q of ['reason', 'revenue', 'lease', 'equip', 'area', 'debt', 'finance']) G.dispatch(st, { type: 'ask', q }); G.dispatch(st, { type: 'closeDialogue' });
+    if (seed % 2) { inst.patience = 1; } if (seed % 5 === 0) inst.talks.final = true;
+    const v = G.sceneView(st), texts = [v.intro, ...v.cast.map((c) => c.mood), ...v.facts.map((f) => f.value), ...v.actions.map((x) => x.reason || ''), ...v.actions.map((x) => x.label)];
+    const adv = L.shopScene.advice(st, inst); texts.push(adv.snapshot, adv.risk, ...adv.assumptions);
+    for (const t of texts) { if (lang.hasToken(t)) tokens++; for (const re of fem ? MASC : FEM) if (re.test(t)) wrong.push(seed + ' (' + inst.owner.name + '): ' + t.slice(0, 60)); }
+  }
+  eq([wrong.slice(0, 3), tokens, seenF > 100 && seenM > 100, reasons.size], [[], 0, true, 10], 'H shop: 400 owners (' + seenF + ' women, ' + seenM + ' men, every reason for both) — no line in the wrong form, no unresolved token');
+  // the player's form in the shop, the month summary and the advisor
+  const forms = {};
+  for (const gender of ['m', 'f', 'n']) {
+    const st = L.generateOpening(9, { bg: 'middle', gender }); capital(st, 9000000);
+    st.flow = { state: 'landing', cur: { id: 't1', kind: 'turn', dice: [3, 4], steps: 7, from: 0, to: 7, lap: false, type: 'shop', level: 'B', detail: 0, timed: false, moved: false, applied: null, time: null, scene: null, dialogue: false, pending: null, last: null } };
+    G.dispatch(st, { type: 'land' }); G.dispatch(st, { type: 'sceneReady' }); const inst = st.scenes.list['shop-1']; inst.honesty = 'rosy'; inst.hidden.debt = 300000;
+    G.dispatch(st, { type: 'talk' }); const r = G.dispatch(st, { type: 'ask', q: 'debt' });
+    forms[gender] = r.line.text;
+  }
+  ok(/אל תדאג\.$/.test(forms.m) && /אל תדאגי\.$/.test(forms.f) && /אין מה לדאוג\.$/.test(forms.n), 'H the owner speaks to the player in the player\'s form: ' + JSON.stringify(forms));
+  const tired = L.generateOpening(5, { bg: 'middle' }); for (let i = 0; i < 8; i++) L.tick(tired, { apply: 'service', plan: { extra: 2, study: 0, side: 0, people: 0 } });
+  const sum = L.time.timeSummary(tired).join(' '), ans = ['loan', 'job', 'cushion'].map((t) => JSON.stringify(L.advisor.ruleAnswer(tired, t, L.view(tired)))).join(' ');
+  ok(tired.time.energy <= 3 && !FORBID.test(sum) && !FORBID.test(ans) && !/אתה/.test(sum + ans), 'H the month summary of a worn-out player and the advisor\'s answers address nobody in the masculine');
+}
+
+/* ------------------------------------------------------------------ O — the background is not the person (finding 6) */
+{
+  const N = 2000, JOBS = ['service', 'trade', 'office'], BG = ['rich', 'middle', 'poor'];
+  // (1) the same seed with each background forced: the same person, exactly
+  let samePerson = 0, sameChance = 0;
+  for (let seed = 1; seed <= N; seed++) {
+    const sts = BG.map((bg) => L.generateOpening(seed, { bg }));
+    const who = sts.map((s) => JSON.stringify([s.person.edu, s.person.skills, s.person.traits, s.person.dream, s.work.expMonths]));
+    if (who[0] === who[1] && who[1] === who[2]) samePerson++;
+    const ch = sts.map((s) => JSON.stringify(JOBS.map((j) => [L.canApply(s, L.jobById(j)), L.hireChanceBp(s, L.jobById(j))])));
+    if (ch[0] === ch[1] && ch[1] === ch[2]) sameChance++;
+  }
+  eq([samePerson, sameChance], [N, N], 'O 2,000 seeds × 3 forced backgrounds: education, skills, traits, dream and experience are identical, and so is the chance to be hired for every open-market job');
+  // (2) the background as the seed rolled it: no significant gap (two-sample z, |z| < 3.3 for every pair and every measure)
+  const groups = { rich: [], middle: [], poor: [] };
+  for (let seed = 1; seed <= N; seed++) { const s = L.generateOpening(seed); groups[s.person.bg].push(s); }
+  const measures = { experience: (s) => s.work.expMonths, practical: (s) => s.person.skills.practical, people: (s) => s.person.skills.people, digital: (s) => s.person.skills.digital,
+    hireService: (s) => L.hireChanceBp(s, L.jobById('service')), hireTrade: (s) => (L.canApply(s, L.jobById('trade')) ? L.hireChanceBp(s, L.jobById('trade')) : 0), hireOffice: (s) => (L.canApply(s, L.jobById('office')) ? L.hireChanceBp(s, L.jobById('office')) : 0) };
+  const stat = (a) => { const n = a.length, mean = a.reduce((x, y) => x + y, 0) / n, v = a.reduce((x, y) => x + (y - mean) * (y - mean), 0) / (n - 1); return { n, mean, v }; };
+  const zOf = (fn, x, y) => { const A = stat(groups[x].map(fn)), B = stat(groups[y].map(fn)); return (A.mean - B.mean) / Math.sqrt(A.v / A.n + B.v / B.n || 1e-9); };
+  let worst = { z: 0 }; const table = {};
+  for (const k in measures) { table[k] = BG.map((bg) => Math.round(stat(groups[bg].map(measures[k])).mean * 100) / 100); for (const [x, y] of [['rich', 'middle'], ['rich', 'poor'], ['middle', 'poor']]) { const z = Math.abs(zOf(measures[k], x, y)); if (z > worst.z) worst = { z, k, x, y }; } }
+  ok(worst.z < 3.3, 'O rolled backgrounds (' + BG.map((b) => groups[b].length).join(' / ') + '): no measure differs significantly — worst |z| ' + worst.z.toFixed(2) + ' (' + worst.k + ', ' + worst.x + ' vs ' + worst.y + ')');
+  console.log('   means rich / middle / poor: ' + Object.entries(table).map(([k, v]) => k + ' ' + v.join(' / ')).join(' · '));
+  // (3) the test is alive: on the old rules the gap the review measured is found by the same statistic
+  const old = { rich: [], middle: [], poor: [] }; for (let seed = 1; seed <= N; seed++) { const s = L.generateOpening(seed, { rules: 2 }); old[s.person.bg].push(s); }
+  const zOld = (fn) => { const A = stat(old.poor.map(fn)), B = stat(old.middle.map(fn)); return (A.mean - B.mean) / Math.sqrt(A.v / A.n + B.v / B.n); };
+  ok(zOld(measures.experience) > 10 && zOld(measures.hireService) > 10 && zOld(measures.practical) > 3.3, 'O (rules 2, for comparison: experience z ' + zOld(measures.experience).toFixed(1) + ', service hire chance z ' + zOld(measures.hireService).toFixed(1) + ', practical z ' + zOld(measures.practical).toFixed(1) + ' — the gap the review found)');
+  // (4) what a background DOES decide: capital, housing, support, obligations, a guarantor, the family's contacts
+  const med = (a) => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)];
+  const cash = BG.map((bg) => med(groups[bg].map((s) => s.household.cash)));
+  ok(cash[0] > cash[1] && cash[1] > cash[2], 'O capital follows the background: median opening cash ' + cash.map((c) => L.money.fmt(c)).join(' > '));
+  eq([groups.rich.some((s) => s.household.obligation), groups.poor.filter((s) => s.household.obligation).length > groups.poor.length / 2, groups.rich.every((s) => s.household.guarantor), groups.poor.some((s) => s.household.guarantor),
+    groups.rich.every((s) => s.household.housing.kind === 'family'), groups.poor.some((s) => s.household.housing.kind === 'rent'), groups.rich.every((s) => s.person.connections.some((c) => ['family_lawyer', 'family_firm', 'club'].includes(c)))],
+    [false, true, true, false, true, true, true], 'O obligations, a guarantor, housing and the family\'s contacts follow the background');
+}
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

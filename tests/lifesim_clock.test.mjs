@@ -161,24 +161,25 @@ const rnd = (seed) => { let x = seed >>> 0; return () => { x = (Math.imul(x ^ (x
   const f = readFixture(), g = goldenRun(L, optsFor(L));
   const keys = Object.keys(f.runs), diff = keys.filter((k) => g.runs[k] !== f.runs[k]);
   eq([keys.length, diff.length, g.ticks], [1500, 0, f.ticks], 'G golden: 1,500 schema-2 lives (5 players × 3 backgrounds × 100 seeds × 48 months) are byte-identical with the split month');
-  eq([L.SCHEMA, typeof L.MIGRATIONS[2], f.saves.length], [3, 'function', 6], 'G schema 3, a migration from 2, six schema-2 save texts in the fixture');
+  eq([L.SCHEMA >= 3, typeof L.MIGRATIONS[2], f.saves.length], [true, 'function', 6], 'G schema ≥ 3, a migration from 2, six schema-2 save texts in the fixture');
   for (const s of f.saves) {
     const raw = JSON.parse(s.text), r = ST.parse(s.text);
     ok(raw.schema === 2 && r.ok && r.migrated && r.from === 2, `G "${s.name}" (schema 2, month ${raw.state.month}) loads through the migration`);
     if (!r.ok) continue; const st = r.state;
     eq([st.schema, st.rules, L.problems(st), st.clock, st.cycle, st.plan, st.board, st.flow, st.scenes, st.assets, st.signals, st.rng.board],
-      [3, raw.state.rules, [], { day: raw.state.month * 30 + 9, seq: 0, items: [], done: {}, last: null }, null, {}, { pos: 0, turn: 0, laps: 0, visits: 0 }, { state: 'board-ready', cur: null }, { n: 0, open: null, lastClosed: null, list: {} }, [], [], L.rng.streamSeed(st.seed, 'board')],
+      [L.SCHEMA, raw.state.rules, [], { day: raw.state.month * 30 + 9, seq: 0, items: [], done: {}, last: null }, null, {}, { pos: 0, turn: 0, laps: 0, visits: 0 }, { state: 'board-ready', cur: null }, { n: 0, open: null, lastClosed: null, list: {} }, [], [], L.rng.streamSeed(st.seed, 'board')],
       `G "${s.name}": healthy, the clock stands on the bills day of the last month lived, the board stream comes from the seed`);
     ok(JSON.stringify(L.toSchema2(st)) === JSON.stringify(raw.state), `G "${s.name}": nothing of the old save was lost or changed`);
     // the first save writes schema 3 and keeps the schema-2 text as the backup; the migrated life can go straight to the board
     const store = mem(); store._m.set('rr2-life:a', s.text);
-    ok(ST.save(store, 'a', st).ok && JSON.parse(store.getItem('rr2-life:a')).schema === 3 && store.getItem('rr2-life:bak:a') === s.text, `G "${s.name}": saved as schema 3 with the schema-2 text kept as the backup`);
+    ok(ST.save(store, 'a', st).ok && JSON.parse(store.getItem('rr2-life:a')).schema === L.SCHEMA && store.getItem('rr2-life:bak:a') === s.text, `G "${s.name}": saved as the current schema with the schema-2 text kept as the backup`);
     const b = ST.load(store, 'a').state; play(b, makePilot('decliner', { turns: 12 }));
     ok(b.board.turn === 12 && b.clock.day === raw.state.month * 30 + 9 + 12 * CAL.turnDays && !L.problems(b).length, `G "${s.name}": plays 12 board turns after the migration, healthy`);
   }
   for (const r of continueSaves(L, f, optsFor(L))) ok(r.loaded && r.ok, `G "${r.name}": its next 12 months are the months schema 2 would have given`);
-  const one = ST.parse(f.saves[0].text).state; one.schema = 4; eq(ST.parse(ST.serialize(one)).reason, 'newer', 'G a save of a newer schema is refused, not guessed');
-  const mg = L.migrate(JSON.parse(f.saves[0].text).state); eq([mg.ok, mg.from, mg.steps, mg.state.schema], [true, 2, 1, 3], 'G migrate(): one step, 2 → 3');
+  const one = ST.parse(f.saves[0].text).state; one.schema = L.SCHEMA + 1; eq(ST.parse(ST.serialize(one)).reason, 'newer', 'G a save of a newer schema is refused, not guessed');
+  const mg = L.migrate(JSON.parse(f.saves[0].text).state); eq([mg.ok, mg.from, mg.steps, mg.state.schema], [true, 2, L.SCHEMA - 2, L.SCHEMA], 'G migrate(): 2 → the current schema, one step per schema');
+  const mg3 = L.migrate(JSON.parse(f.saves[0].text).state, L.MIGRATIONS, 3); eq([mg3.ok, mg3.steps, mg3.state.schema], [true, 1, 3], 'G migrate(): one step, 2 → 3');
 }
 
 /* ------------------------------------------------------------------ H. preview = what then happens */

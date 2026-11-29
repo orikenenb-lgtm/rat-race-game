@@ -49,7 +49,7 @@ export const MENTOR_TITLES = Object.freeze([
   { id: 'teacher', conn: 'teacher', text: 'המורה שלך מהתיכון|המורה שלך מהתיכון' },
   { id: 'lawyer', conn: 'family_lawyer', text: 'עורך הדין של המשפחה|עורכת הדין של המשפחה' },
   { id: 'community', conn: 'community', text: 'המכר מהקהילה|המכרה מהקהילה' },
-  { id: 'ex_boss', conn: 'ex_boss', text: 'המעסיק שלך לשעבר|המעסיקה שלך לשעבר' },
+  { id: 'ex_boss', conn: 'ex_boss', text: 'בעל העסק מהשכונה|בעלת העסק מהשכונה' },
   { id: 'neighbour', conn: null, text: 'השכן הוותיק מהבניין|השכנה הוותיקה מהבניין' },
 ]);
 

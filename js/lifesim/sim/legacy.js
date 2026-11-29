@@ -9,13 +9,14 @@ import { parse } from '../storage.js';
 import { startArrangement } from './credit.js';
 import { note } from './util.js';
 
-const S3_KEYS = ['clock', 'cycle', 'plan', 'board', 'flow', 'scenes', 'assets', 'signals'];
+const S3_KEYS = ['clock', 'cycle', 'plan', 'board', 'flow', 'scenes', 'assets', 'signals'], S4_KEYS = ['chapter'];
 /** The state as schema 2 would have stored it (a copy): for a life that never used the board, a scene or an asset. */
 export function toSchema2(st) {
   const s = JSON.parse(JSON.stringify(st));
   s.schema = 2;
-  for (const k of S3_KEYS) delete s[k];
+  for (const k of [...S3_KEYS, ...S4_KEYS]) delete s[k];
   if (s.rng) delete s.rng.board;
+  if (s.person) delete s.person.gender;
   return s;
 }
 /** The state as schema 1 would have stored it (a copy). Only meaningful for a life on rules 1. */
@@ -30,10 +31,14 @@ export function toSchema1(st) {
 }
 /** How the golden test plays a schema-1 life with the current code (tools/lifesim-golden.mjs). */
 export const legacy1 = Object.freeze({
+  open: Object.freeze({ rules: 1 }),          // generateOpening(seed, {...legacy1.open}): the opening as schema 1 rolled it
   prep: (st) => { st.rules = 1; return st; },
   project: (st) => JSON.stringify(toSchema1(st)),
   load: (text) => { const r = parse(text); return r.ok ? r.state : null; },
 });
+
+/** How the golden test plays a schema-2 life with the current code (tools/lifesim-golden2.mjs). */
+export const legacy2 = Object.freeze({ open: Object.freeze({ rules: 2 }), project: (st) => JSON.stringify(toSchema2(st)) });
 
 /** Move a life to the current rules. → {ok:true, from, revived} | {ok:false, reason}. Mutates the state. */
 export function upgradeRules(st) {

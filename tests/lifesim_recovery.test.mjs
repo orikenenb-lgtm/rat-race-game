@@ -147,7 +147,7 @@ function untilCollapse(st, pol, max = 60) {
 /* ------------------------------------------------------------------ C. migration: real schema-1 saves */
 {
   const f = readFixture();
-  eq([L.SCHEMA, f.saves.length, typeof L.MIGRATIONS[1], typeof L.MIGRATIONS[2]], [3, 8, 'function', 'function'], 'C schema 3, migrations from 1 and from 2, eight schema-1 save texts in the fixture');
+  eq([L.SCHEMA, f.saves.length, typeof L.MIGRATIONS[1], typeof L.MIGRATIONS[2]], [L.SCHEMA, 8, 'function', 'function'], 'C the current schema, migrations from 1 and from 2, eight schema-1 save texts in the fixture');
   for (const s of f.saves) {
     const raw = JSON.parse(s.text); const r = ST.parse(s.text);
     ok(raw.schema === 1 && raw.state.schema === 1 && r.ok && r.migrated && r.from === 1, `C "${s.name}" (schema 1, month ${raw.state.month}) loads through the migration`);
@@ -170,13 +170,13 @@ function untilCollapse(st, pol, max = 60) {
   const dead = ST.parse(f.saves.find((x) => x.name === 'chaos-poor-m18').text).state; const snap = JSON.stringify(dead);
   ok(dead.status === 'bankrupt' && JSON.stringify(L.tick(dead, {})) === snap, 'C a schema-1 life that had ended is not changed by loading it');
   const up = L.upgradeRules(dead);
-  eq([up, dead.status, dead.endedMonth, dead.rules, !!dead.arrangement, dead.loans.length, dead.arrears.balance, L.problems(dead)], [{ ok: true, from: 1, revived: true }, 'active', null, 2, true, 0, 0, []], 'C upgradeRules(): the collapse becomes a debt arrangement and the life is active again');
+  eq([up, dead.status, dead.endedMonth, dead.rules, !!dead.arrangement, dead.loans.length, dead.arrears.balance, L.problems(dead)], [{ ok: true, from: 1, revived: true }, 'active', null, L.ECON.rules, true, 0, 0, []], 'C upgradeRules(): the collapse becomes a debt arrangement and the life is active again');
   const m0 = dead.month; for (let i = 0; i < 24; i++) L.tick(dead, P.steady(dead));
   ok(dead.month === m0 + 24 && dead.status === 'active' && !L.problems(dead).length && dead.time.last && dead.time.last.m === dead.month, 'C …and goes on for 24 more months, healthy, with the time system running');
   eq(L.upgradeRules(dead).reason, 'current', 'C upgrading twice does nothing');
   // an active schema-1 life accepting the new rules
   const act = ST.parse(f.saves.find((x) => x.name === 'spender-middle-m13').text).state; const g0 = act.job.gross;
-  eq([L.upgradeRules(act).revived, act.job.hours, act.job.base, act.rules, L.problems(act)], [false, 'full', g0, 2, []], 'C an active life: the job becomes a full-time position at the same pay');
+  eq([L.upgradeRules(act).revived, act.job.hours, act.job.base, act.rules, L.problems(act)], [false, 'full', g0, L.ECON.rules, []], 'C an active life: the job becomes a full-time position at the same pay');
   for (let i = 0; i < 30; i++) L.tick(act, P.grinder(act));
   ok(!L.problems(act).length && act.time.last.m === act.month && act.status === 'active', 'C and plays on under the new rules');
   // newer than this code

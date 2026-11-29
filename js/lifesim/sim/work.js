@@ -23,11 +23,14 @@ function meets(st, n) {
 export const canApply = (st, job) => !!job && (!job.needAny || job.needAny.some((n) => meets(st, n)));
 export const openJobs = (st) => JOBS.filter((j) => canApply(st, j));
 const CONN_HELP = { service: ['ex_boss', 'community'], trade: ['ex_boss', 'cousin_trade'], office: ['teacher', 'family_lawyer', 'club'], family: [] };
+// rules ≥ 3: only a contact the person rolled for themselves helps an application (one per track); the contacts a family
+// brings open other doors (the family firm, a guarantor, who the mentor is) — never a better chance on the open job market
+const CONN_HELP_FAIR = { service: ['friend_biz'], trade: ['cousin_trade'], office: ['teacher'], family: [] };
 /** Chance (bp) that an application succeeds this month: the job's base, scaled by unemployment, plus a contact and experience. */
 export function hireChanceBp(st, job) {
   if (job.hireBp >= 10000) return 10000;
   let bp = mulDiv(job.hireBp, ECON.macro.start.unempBp, st.macro.unempBp);
-  if ((CONN_HELP[job.track] || []).some((c) => st.person.connections.includes(c))) bp += ECON.job.connHireBp;
+  if (((rulesOf(st).fairOpen ? CONN_HELP_FAIR : CONN_HELP)[job.track] || []).some((c) => st.person.connections.includes(c))) bp += ECON.job.connHireBp;
   bp += Math.floor(st.work.expMonths / 12) * ECON.job.expHireBpPerYear;
   if (rulesOf(st).time && st.time.energy <= ECON.time.lowAt) bp = pctBp(bp, ECON.time.lowHireBp);   // low energy, effect 1 (time.js)
   return clamp(bp, ECON.job.hireMinBp, ECON.job.hireMaxBp);

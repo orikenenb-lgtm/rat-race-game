@@ -39,7 +39,7 @@ export function grant(st, milestone, n = 1) {
 export function ruleAnswer(st, topic, view) {
   const cash = st.household.cash, months = view.outgo > 0 ? Math.floor(cash * 10 / view.outgo) / 10 : null;
   const snapshot = `בחשבון ${fmt(cash)}, ההוצאות החודשיות בערך ${fmt(view.outgo)}, חובות ${fmt(loansBalance(st) + st.overdraft.balance + st.arrears.balance)}, שווי נקי ${fmt(netWorth(st))}.`;
-  const base = { topic, snapshot, assumptions: ['החישוב לפי המחירים והריבית של החודש הזה; שניהם יכולים להשתנות.', 'אני לא יודע מה יקרה בחודשים הבאים.'] };
+  const base = { topic, snapshot, assumptions: ['החישוב לפי המחירים והריבית של החודש הזה; שניהם יכולים להשתנות.', 'אין לי דרך לדעת מה יקרה בחודשים הבאים.'] };
   if (topic === 'loan') {
     const safe = pctBp(view.netPay, 2000);
     return { ...base, upside: 'הלוואה נותנת כסף עכשיו ומאפשרת לפרוס הוצאה גדולה.',
@@ -49,8 +49,8 @@ export function ruleAnswer(st, topic, view) {
   }
   if (topic === 'job') {
     return { ...base, upside: st.job ? 'ותק מביא העלאה שנתית וגישה לאשראי זול יותר.' : 'כל חודש עבודה מוסיף ניסיון, והניסיון מעלה את הסיכוי להתקבל.',
-      risk: 'החלפת עבודה יכולה להשאיר חודש בלי משכורת.', missing: 'מה יהיה מצב שוק העבודה כשתחפש.',
-      options: ['להישאר ולצבור ותק.', 'להגיש מועמדות למשרה ששכרה גבוהה יותר בזמן שאתה עובד.', 'לצמצם הוצאות לחודשיים כדי להגדיל את הכרית לפני שינוי.'] };
+      risk: 'החלפת עבודה יכולה להשאיר חודש בלי משכורת.', missing: 'מה יהיה מצב שוק העבודה כשיגיע הזמן לחפש.',
+      options: ['להישאר ולצבור ותק.', 'להגיש מועמדות למשרה ששכרה גבוהה יותר, בלי לעזוב את העבודה הנוכחית.', 'לצמצם הוצאות לחודשיים כדי להגדיל את הכרית לפני שינוי.'] };
   }
   return { ...base, topic: 'cushion', upside: months == null ? 'כרית נותנת זמן להחליט בלי לחץ.' : `הכרית שלך מכסה בערך ${months} חודשים של הוצאות.`,
     risk: 'בלי כרית, הוצאה לא צפויה אחת הופכת למינוס עם ריבית.', missing: 'מתי תגיע ההוצאה הלא צפויה הבאה.',

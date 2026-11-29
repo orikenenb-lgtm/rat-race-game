@@ -2,7 +2,7 @@
 // setting (₪, monthly pay, prime-linked loans). They are NOT real statistics and are not legal / tax advice.
 // docs/life-sim/03-ECONOMY.md explains every block and how the balance targets are measured. Amounts in whole ₪, rates in bp.
 export const ECON = Object.freeze({
-  rules: 2,                                   // bump when a number here changes outcomes (a save keeps its own rules number; see RULES below)
+  rules: 3,                                   // bump when a number here changes outcomes (a save keeps its own rules number; see RULES below)
   startAgeMonths: 18 * 12,
   // --- pay slip (one deduction line in the ledger): social 7 % of gross + 10 % of the part above ₪7,500
   tax: { socialBp: 700, threshold: 7500, aboveBp: 1000 },
@@ -41,5 +41,15 @@ export const ECON = Object.freeze({
 });
 /** What each rules number switches on. A life keeps the number it started with (a schema-1 save stays on rules 1 until the
  *  player accepts the new rules — sim/legacy.js upgradeRules). */
-export const RULES = Object.freeze({ 1: Object.freeze({ time: false, arrangement: false }), 2: Object.freeze({ time: true, arrangement: true }) });
+export const RULES = Object.freeze({
+  1: Object.freeze({ time: false, arrangement: false }),
+  2: Object.freeze({ time: true, arrangement: true }),
+  // rules 3 (schema 4, the review of work/life-c): docs/life-sim/03-ECONOMY.md §16
+  //   tracks   chapter goals by track — earned income is a salary OR a business; a goal that is held can be lost and regained
+  //   fairOpen the opening gives every background the same person (experience and skills never depend on the family)
+  //   debtCap  a debt arrangement is re-spread a limited number of times and can never grow past a ceiling
+  //   wear     working at low energy has a price: a higher chance of losing the job
+  //   grants   the advisor's question quota grows at milestones
+  3: Object.freeze({ time: true, arrangement: true, tracks: true, fairOpen: true, debtCap: true, wear: true, grants: true }),
+});
 export const rulesOf = (st) => RULES[st.rules] || RULES[ECON.rules];

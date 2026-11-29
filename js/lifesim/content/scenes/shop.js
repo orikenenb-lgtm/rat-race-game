@@ -1,4 +1,6 @@
 // מסלול חיים — the reference scene "הזדמנות עסקית — חנות ראשונה": numbers and texts. DATA ONLY.
+// Texts may carry form tokens (lang.js): {g:זכר|נקבה|ניטרלי} = the player, {g.owner:זכר|נקבה} = the owner of this shop;
+// scenes/shop.js resolves them before anything reaches a view.
 // GAME ASSUMPTIONS: synthetic, internally consistent figures for a very small neighbourhood shop in an Israel-like setting.
 // They are not market data, not legal and not tax advice. Amounts in whole ₪ at the start price level; rates in bp.
 // Ranges are [lo, hi, step]. docs/life-sim/03-ECONOMY.md §15 explains the model and shows the measured 500-seed table.
@@ -20,11 +22,11 @@ export const SHOP = Object.freeze({
   ]),
   // --- why the shop is for sale, and with it the lowest price the owner would take (bp of the asking price) and his patience
   reasons: Object.freeze([
-    { id: 'retire', w: 28, floorBp: [8000, 9200, 50], patience: [2, 3], text: 'יוצא לפנסיה' },
-    { id: 'move', w: 20, floorBp: [7000, 8600, 50], patience: [2, 4], text: 'עובר לגור בעיר אחרת' },
-    { id: 'tired', w: 24, floorBp: [7600, 9000, 50], patience: [2, 3], text: 'התעייף אחרי הרבה שנים' },
-    { id: 'debt', w: 14, floorBp: [6400, 8000, 50], patience: [3, 4], text: 'צריך כסף מהר כדי לסגור חובות' },
-    { id: 'failing', w: 14, floorBp: [6000, 7800, 50], patience: [3, 4], text: 'העסק נחלש והוא רוצה לצאת' },
+    { id: 'retire', w: 28, floorBp: [8000, 9200, 50], patience: [2, 3], text: '{g.owner:יוצא|יוצאת} לפנסיה' },
+    { id: 'move', w: 20, floorBp: [7000, 8600, 50], patience: [2, 4], text: '{g.owner:עובר|עוברת} לגור בעיר אחרת' },
+    { id: 'tired', w: 24, floorBp: [7600, 9000, 50], patience: [2, 3], text: '{g.owner:התעייף|התעייפה} אחרי הרבה שנים' },
+    { id: 'debt', w: 14, floorBp: [6400, 8000, 50], patience: [3, 4], text: '{g.owner:צריך|צריכה} כסף מהר כדי לסגור חובות' },
+    { id: 'failing', w: 14, floorBp: [6000, 7800, 50], patience: [3, 4], text: 'העסק נחלש ו{g.owner:הוא|היא} רוצה לצאת' },
   ]),
   // --- the asking price: stock + equipment + goodwill (months of the STATED monthly profit); never below `minAsk`
   price: { stockBp: [4000, 8000, 500], goodwillMonths: [9, 18], minAsk: 14000, roundTo: 500, floorMinBp: 4000, insultBp: 6000 },
@@ -69,15 +71,15 @@ export const TEXT = Object.freeze({
   factLabels: Object.freeze({ price: 'המחיר', revenue: 'מחזור חודשי', profit: 'רווח חודשי', lease: 'חוזה השכירות', equip: 'הציוד', area: 'האזור', debt: 'חובות לספקים', reason: 'סיבת המכירה', finance: 'תשלומים', deadline: 'תוקף ההצעה', parts: 'ממה מורכב המחיר' }),
   vague: Object.freeze({
     lease: 'השכירות? בעל הבית בסדר גמור, אף פעם לא היו בעיות.', equip: 'הציוד עובד. מה שעובד — עובד.',
-    area: 'האזור תמיד היה טוב לעסקים.', debt: 'עם הספקים אני מסתדר, אל תדאג.', reason: 'הגיע הזמן לשינוי, זה הכול.',
+    area: 'האזור תמיד היה טוב לעסקים.', debt: 'עם הספקים אני {g.owner:מסתדר|מסתדרת}, {g:אל תדאג|אל תדאגי|אין מה לדאוג}.', reason: 'הגיע הזמן לשינוי, זה הכול.',
   }),
   lie: Object.freeze({
     lease: 'החוזה מסודר לשנים קדימה, בלי הפתעות.', equip: 'הציוד כמו חדש.', area: 'אין שום דבר חדש באזור.', debt: 'אין שום חובות.', reason: 'פשוט הגיע הזמן לנוח.',
   }),
-  mood: Object.freeze({ calm: 'סבלני', tense: 'מתחיל לאבד סבלנות', final: 'לא מוכן להתמקח יותר', agreed: 'מרוצה מהסיכום' }),
+  mood: Object.freeze({ calm: '{g.owner:סבלני|סבלנית}', tense: '{g.owner:מתחיל|מתחילה} לאבד סבלנות', final: 'לא {g.owner:מוכן|מוכנה} להתמקח יותר', ended: '{g.owner:נעלב|נעלבה} — אין יותר על מה לדבר במחיר', agreed: '{g.owner:מרוצה|מרוצה} מהסיכום' }),
   blocked: Object.freeze({
     closed: 'ההצעה כבר לא פתוחה.', done: 'כבר נעשה.', 'no-cash': (x) => `חסרים ${x} בחשבון.`, 'past-deadline': 'הבדיקה תסתיים אחרי שההצעה תפוג.',
-    final: 'הבעלים לא מוכן להמשיך להתמקח. המחיר האחרון עומד.', agreed: 'כבר סיכמתם על מחיר.', 'bad-amount': 'הסכום צריך להיות בין הרצפה המותרת למחיר הנוכחי.',
+    final: 'הבעלים לא {g.owner:מוכן|מוכנה} להמשיך להתמקח. המחיר האחרון עומד.', agreed: 'כבר סיכמתם על מחיר.', 'bad-amount': 'הסכום צריך להיות בין הרצפה המותרת למחיר הנוכחי.',
     'ask-first': 'קודם צריך לשאול את הבעלים אם אפשר לשלם בתשלומים.', 'no-finance': 'הבעלים רוצה את כל הסכום במזומן.',
     arrangement: 'בזמן הסדר חוב אי אפשר לקחת התחייבות חדשה.', 'has-business': 'כבר יש לך עסק פעיל.', 'no-quota': 'לא נשארו שאלות ליועץ.',
     'same-question': 'היועץ כבר ענה על השאלה הזאת — התשובה שמורה, ואין מידע חדש לשאול עליו.', ended: 'המשחק הזה הסתיים.',

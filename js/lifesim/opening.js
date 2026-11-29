@@ -1,12 +1,15 @@
 // מסלול חיים — the age-18 opening (brief §7). Pure. Every attribute is rolled from ITS OWN stream, and every stream is
 // consumed the same number of times whatever was rolled or chosen — so choosing a background by hand (opts.bg) changes the
 // family circumstances only: the dream, personality, education, base skills and rolled connection of that seed stay the same.
-//   generateOpening(seed, {bg?, tpl?, dream?}) → a full schema-1 state at month 0 (age 18), with the opening ledger entry.
+//   generateOpening(seed, {bg?, tpl?, dream?, gender?, rules?}) → a full state at month 0 (age 18), with the opening ledger entry.
+//   gender: 'm' | 'f' | 'n' — the Hebrew form the game speaks in (default 'n', neutral wording; lang.js). rules: an older
+//   rules number, for the golden tests of lives that started on it (default: the current rules).
 import { blankState } from './state.js';
 import { post } from './ledger.js';
 import { next, int, intStep, weighted } from './rng.js';
 import { S, annuity } from './money.js';
-import { ECON } from './content/economy.js';
+import { ECON, RULES } from './content/economy.js';
+import { FORMS, DEFAULT_FORM } from './lang.js';
 import { BACKGROUNDS, TEMPLATES, EDUCATION, SKILLS, EXPERIENCE_MONTHS, CONNECTIONS, DREAMS, PERSONA } from './content/openings.js';
 
 const range = (st, stream, r) => (r ? intStep(st, stream, r[0], r[1], r[2] || 1) : (next(st, stream), 0));
@@ -15,7 +18,8 @@ const SKILL_W = [{ v: 0, w: 2 }, { v: 1, w: 4 }, { v: 2, w: 3 }, { v: 3, w: 1 }]
 export const templatesOf = (bg) => TEMPLATES.filter((t) => t.bg === bg);
 
 export function generateOpening(seed, opts = {}) {
-  const st = blankState(seed);
+  const rules = RULES[opts.rules] ? opts.rules : ECON.rules, fair = !!RULES[rules].fairOpen;
+  const st = blankState(seed, rules);
   // 1. background and template (one draw each, always)
   const bgRoll = weighted(st, 'open.bg', BACKGROUNDS).id;
   const bg = BACKGROUNDS.some((b) => b.id === opts.bg) ? opts.bg : bgRoll;
@@ -38,13 +42,14 @@ export function generateOpening(seed, opts = {}) {
   const dreamRoll = weighted(st, 'open.dream', DREAMS).id;
   const dream = DREAMS.some((d) => d.id === opts.dream) ? opts.dream : dreamRoll;
   const traits = {}; for (const k of Object.keys(PERSONA)) traits[k] = int(st, 'open.persona', 0, PERSONA[k].length - 1);
-  // 4. what the template adds to the person's circumstances (a floor from real experience — never a cap)
-  if (tpl.skillFloor) for (const k in tpl.skillFloor) skills[k] = Math.max(skills[k], tpl.skillFloor[k]);
+  // 4. rules ≤ 2 only: two poor templates added experience and a skill floor. Since rules 3 (`fairOpen`) a background
+  //    never touches who the person is — the draw above is still made, so the streams of a seed stay where they were.
+  if (!fair && tpl.skillFloor) for (const k in tpl.skillFloor) skills[k] = Math.max(skills[k], tpl.skillFloor[k]);
   const connections = [...new Set([...(tpl.connections || []), ...(rolledConn !== 'none' ? [rolledConn] : [])])];
 
   st.person = { bg, tpl: tpl.id, bgRolled: bgRoll, chosen: { bg: bg !== bgRoll, tpl: tpl !== tplRoll, dream: dream !== dreamRoll },
-    edu, skills, traits, dream, connections };
-  st.work.expMonths = expBase + expExtra;
+    edu, skills, traits, dream, connections, gender: FORMS.includes(opts.gender) ? opts.gender : DEFAULT_FORM };   // the Hebrew form is a choice, never a roll
+  st.work.expMonths = fair ? expBase : expBase + expExtra;
   const h = st.household;
   h.cash = cash;
   h.housing = { kind: hOpt.kind, cost: hCost, cpiAt: st.macro.cpiPpm, since: 0 };

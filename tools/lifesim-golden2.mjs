@@ -52,10 +52,10 @@ export const SAVES = [
 ];
 
 /** project(st) → the JSON text of the state as schema 2 stored it. */
-export function goldenRun(L, { seeds = 100, months = 48, project = (st) => JSON.stringify(st), write = false } = {}) {
+export function goldenRun(L, { seeds = 100, months = 48, open = {}, project = (st) => JSON.stringify(st), write = false } = {}) {
   const runs = {}; let ticks = 0;
   for (const p of Object.keys(PLAYERS)) for (const bg of BGS) for (let seed = 1; seed <= seeds; seed++) {
-    const st = L.generateOpening(seed, { bg }); let acc = '';
+    const st = L.generateOpening(seed, { bg, ...open }); let acc = '';
     for (let m = 1; m <= months; m++) {
       if (st.status === 'active') { L.tick(st, PLAYERS[p](L, st)); ticks++; }
       if (m === 12 || m === 30 || m === months) acc += project(st) + '\n';
@@ -64,7 +64,7 @@ export function goldenRun(L, { seeds = 100, months = 48, project = (st) => JSON.
   }
   const saves = [];
   for (const [name, seed, bg, p, at] of SAVES) {
-    const st = L.generateOpening(seed, { bg });
+    const st = L.generateOpening(seed, { bg, ...open });
     for (let m = 1; m <= at && st.status === 'active'; m++) L.tick(st, PLAYERS[p](L, st));
     const text = write ? L.storage.serialize(st) : null;
     for (let m = 1; m <= 12 && st.status === 'active'; m++) L.tick(st, PLAYERS[p](L, st));
@@ -81,7 +81,8 @@ export function continueSaves(L, fixture, { project = (st) => JSON.stringify(st)
   });
 }
 export const readFixture = () => JSON.parse(readFileSync(FIXTURE, 'utf8'));
-export const optsFor = (L) => (L.SCHEMA === 2 ? {} : { project: (st) => JSON.stringify(L.toSchema2(st)) });
+/** How the current code plays a schema-2 life: the opening and the economy of rules 2, projected to the schema-2 shape. */
+export const optsFor = (L) => (L.SCHEMA === 2 ? {} : L.legacy2 || { project: (st) => JSON.stringify(L.toSchema2(st)) });
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const L = await import('../js/lifesim/index.js');

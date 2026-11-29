@@ -2,6 +2,10 @@
 // All numbers are GAME ASSUMPTIONS (synthetic, internally consistent; not real statistics) — docs/life-sim/03-ECONOMY.md §2.
 // Amounts are whole ₪ here; js/lifesim/opening.js converts to agorot.
 //
+// Every text here reaches a screen as it is (no token is resolved): it is written without a second-person masculine form.
+// A background (רקע) says what the family can give and what it asks for — never who the person is. `expBonus` and
+// `skillFloor` on two poor templates are read ONLY for a life on rules ≤ 2 (the golden record of those rules); since rules 3
+// the opening gives every background the same draw of experience and skills (opening.js, 03-ECONOMY §16).
 // A background (רקע) says what the family can give and what it asks for — never who the person is. Personality, dream,
 // education and skills are rolled from their own streams with tables that do NOT depend on the background (see PERSONA below
 // and the independence test in tests/lifesim_core.test.mjs).
@@ -20,7 +24,7 @@ export const BACKGROUNDS = Object.freeze([
 // connections: ids from CONNECTIONS the template always brings (others are rolled).
 export const TEMPLATES = Object.freeze([
   // ---- rich
-  { id: 'r1', bg: 'rich', name: 'קרן עם תנאים', line: 'יש כסף בצד וחדר בבית, אבל הדמי־כיס מגיעים רק כשאתה עובד או לומד.',
+  { id: 'r1', bg: 'rich', name: 'קרן עם תנאים', line: 'יש כסף בצד וחדר בבית, אבל דמי הכיס מגיעים רק בחודש שיש בו עבודה או לימודים.',
     cash: [60000, 120000, 5000], housing: [{ kind: 'family', cost: [0, 0, 100], w: 1 }],
     support: { amount: [2500, 3500, 100], months: null, condition: 'active' }, obligation: null, debt: null, guarantor: true,
     connections: ['family_lawyer'], pressure: 'ציפייה: תואר או תפקיד "מכובד".' },
@@ -43,14 +47,14 @@ export const TEMPLATES = Object.freeze([
     cash: [15000, 28000, 500], housing: [{ kind: 'family', cost: [700, 900, 100], w: 1 }],
     support: null, obligation: null, debt: { label: 'הלוואה לקטנוע', principal: [6000, 10000, 500], months: 24, spreadBp: 350 }, guarantor: true, connections: [], pressure: null },
   // ---- poor
-  { id: 'p1', bg: 'poor', name: 'מפרנס שני בבית', line: 'עובדים מגיל צעיר, יודעים לעבוד, וחלק מהמשכורת הולך כל חודש הביתה.',
+  { id: 'p1', bg: 'poor', name: 'מפרנס שני בבית', line: 'בבית סומכים על כל מי שמרוויח: חלק מכל משכורת שלך הולך כל חודש הביתה.',
     cash: [500, 3000, 100], housing: [{ kind: 'family', cost: [0, 300, 100], w: 1 }],
     support: null, obligation: { amount: [800, 1500, 100], label: 'עזרה בבית' }, debt: null, guarantor: false,
     expBonus: [12, 30], connections: ['ex_boss'], pressure: 'הבית סומך עליך: קשה לצמצם את העזרה.' },
   { id: 'p2', bg: 'poor', name: 'לבד בעיר', line: 'חדר זול שהשגת דרך מכר מהקהילה, בלי גב כלכלי — וגם בלי התחייבויות לאיש.',
     cash: [1500, 5000, 100], housing: [{ kind: 'rent', cost: [1800, 2400, 100], w: 1 }],
     support: null, obligation: null, debt: null, guarantor: false, expBonus: [6, 18], connections: ['community'], pressure: null },
-  { id: 'p3', bg: 'poor', name: 'חוב של המשפחה', line: 'יש לך מקצוע ביד, אבל חתמת עם ההורים על הלוואה ישנה, והיא משולמת גם מהכיס שלך.',
+  { id: 'p3', bg: 'poor', name: 'חוב של המשפחה', line: 'חתמת עם ההורים על הלוואה ישנה, והיא משולמת גם מהכיס שלך. גם הבית צריך עזרה כל חודש.',
     cash: [1000, 4000, 100], housing: [{ kind: 'family', cost: [0, 300, 100], w: 1 }],
     support: null, obligation: { amount: [500, 900, 100], label: 'עזרה בבית' },
     debt: { label: 'הלוואה משפחתית (חתימה משותפת)', principal: [8000, 15000, 500], months: 36, spreadBp: 500 }, guarantor: false,
@@ -70,7 +74,7 @@ export const CONNECTIONS = Object.freeze([
   { id: 'family_lawyer', name: 'עורך הדין של המשפחה', rolled: false },
   { id: 'family_firm', name: 'העסק המשפחתי', rolled: false },
   { id: 'club', name: 'חברים מהמועדון', rolled: false },
-  { id: 'ex_boss', name: 'מעסיק לשעבר שמעריך אותך', rolled: false },
+  { id: 'ex_boss', name: 'בעל עסק בשכונה שמכיר את המשפחה', rolled: false },
   { id: 'community', name: 'מכר מהקהילה', rolled: false },
   { id: 'teacher', name: 'מורה שמאמין בך', rolled: true, w: 3 },
   { id: 'friend_biz', name: 'חבר עם ראש עסקי', rolled: true, w: 3 },
@@ -83,11 +87,12 @@ export const DREAMS = Object.freeze([
   { id: 'home', name: 'בית ראשון', line: 'מפתח לדירה שהיא שלי.', w: 1 },
   { id: 'family_biz', name: 'עסק משפחתי', line: 'עסק שהמשפחה בונה יחד ועובר הלאה.', w: 1 },
   { id: 'global', name: 'חברה בינלאומית', line: 'לבנות משהו שעובד בכמה מדינות.', w: 1 },
-  { id: 'balance', name: 'איזון בין פרנסה לחיים', line: 'מספיק כסף, ומספיק זמן לאנשים שאני אוהב.', w: 1 },
+  { id: 'balance', name: 'איזון בין פרנסה לחיים', line: 'מספיק כסף, ומספיק זמן לאנשים שחשובים לי.', w: 1 },
 ]);
-/** Traits: three independent axes, uniform. They colour story choices; they never change prices, pay or luck. */
+/** Traits: three independent axes, uniform. They colour story choices; they never change prices, pay or luck.
+ *  Written as nouns ("זהירות", not "זהיר"): a screen prints them as they are, for every player. */
 export const PERSONA = Object.freeze({
-  risk: ['זהיר', 'שקול', 'נועז'],
-  social: ['שקט', 'חברותי', 'מוביל'],
-  pace: ['מתכנן', 'גמיש', 'ספונטני'],
+  risk: ['זהירות', 'שיקול דעת', 'תעוזה'],
+  social: ['שקט', 'חברותיות', 'הובלה'],
+  pace: ['תכנון', 'גמישות', 'ספונטניות'],
 });
