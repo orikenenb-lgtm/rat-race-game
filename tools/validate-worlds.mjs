@@ -27,6 +27,8 @@ import { DEALS_W13 } from '../js/content/deals-w13.js';
 import { TEMPLATES as MN_TEMPLATES } from '../js/worlds/mech/multinational.js';
 import { TEMPLATES as HD_TEMPLATES } from '../js/worlds/mech/holding.js';
 import { TEMPLATES as TR_TEMPLATES } from '../js/worlds/adapters/trials.js';
+import { BUYERS as CA_BUYERS } from '../js/worlds/adapters/carry.js';
+import { DIVS as AP_DIVS } from '../js/worlds/adapters/apex.js';
 import { existsSync } from 'node:fs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -202,6 +204,29 @@ export function checkTrials(deny = readDeny()) {
   if (new Set(TR_TEMPLATES.map((t) => t.n)).size !== TR_TEMPLATES.length) errors.push('T-fict: duplicate molecule names');
   return errors;
 }
+/** X-fict (w23 on): a list of in-game names (buyers, divisions, places) is fictional — no entry of tools/data/real-names.txt is a name or a
+ *  whole word of one; unique. checkFict('C-fict', names) → [errors]. */
+export function checkFict(tag, names, deny = readDeny()) {
+  const errors = []; const bad = (s) => deny.has(s) || s.split(/[\s־-]+/).some((x) => deny.has(x)) || [...deny].some((d) => d.includes(' ') && s.includes(d));
+  for (const n of names) if (bad(n)) errors.push(`${tag}: ${n} matches a real name`);
+  if (new Set(names).size !== names.length) errors.push(`${tag}: duplicate names`);
+  return errors;
+}
+export const checkCarry = (deny = readDeny()) => checkFict('C-fict', [...CA_BUYERS], deny);
+export const checkApex = (deny = readDeny()) => checkFict('A-fict', AP_DIVS.map((d) => d.n), deny);
+/** N-neutral (w24): no real country, institution, ideology, party or politician in a text (tools/data/neutral-words.txt). → [errors]. */
+export function checkNeutral(tag, text, file = join(ROOT, 'tools', 'data', 'neutral-words.txt')) {
+  const words = existsSync(file) ? readFileSync(file, 'utf8').split('\n').map((x) => x.trim().toLowerCase()).filter((x) => x && !x.startsWith('#')) : [];
+  const low = String(text).toLowerCase(); const toks = low.split(/[^a-zא-ת"']+/).filter(Boolean); const bare = (t) => [t, /^[והבלמש]/.test(t) ? t.slice(1) : t];
+  const errors = [];
+  for (const w of words) { const hit = /[\s"']/.test(w.replace(/\*$/, '')) ? low.includes(w) : w.endsWith('*') ? toks.some((t) => bare(t).some((b) => b.startsWith(w.slice(0, -1)))) : toks.some((t) => bare(t).includes(w));
+    if (hit) errors.push(`${tag}: "${w}" appears`); }
+  return errors;
+}
+/** The text of a world for N-neutral: the config (functions dropped) + every string literal of its module files (comments stripped). */
+export function worldText(w, files = []) { const lits = files.map((f) => readFileSync(join(ROOT, f), 'utf8').replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '').match(/'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`/g) || []).flat();
+  return JSON.stringify(w) + '\n' + lits.join('\n'); }
+export const checkPublic = () => { const w = E.loadedWorlds().find((x) => x.id === 'w24'); return w ? checkNeutral('N-neutral', worldText(w, ['js/worlds/w24.js', 'js/worlds/mech/public.js'])) : []; };
 /** V-adapter (CATALOG §2.1): a rule adapter (js/worlds/adapters/*.js) is ≤ 350 lines and declares `uses: [moduleIds]`. */
 export function checkAdapters(dir = join(ROOT, 'js', 'worlds', 'adapters')) {
   const errors = []; if (!existsSync(dir)) return errors;
@@ -253,7 +278,7 @@ export function fuzzModules(worlds = E.loadedWorlds(), turns = 70) {
 if (import.meta.url === `file://${process.argv[1]}`) {
   let style = null; try { style = (await import('../js/render/vocab.js')).WORLD_STYLE; } catch (e) { style = null; }
   const r = validate({ worldStyle: style }); const lint = lintModules(); const fz = fuzzModules();
-  const errors = [...r.errors, ...lint, ...fz.errors, ...checkCompanies(), ...checkAdapters(), ...checkLeague(), ...checkMultinational(), ...checkHolding(), ...checkTrials()];
+  const errors = [...r.errors, ...lint, ...fz.errors, ...checkCompanies(), ...checkAdapters(), ...checkLeague(), ...checkMultinational(), ...checkHolding(), ...checkTrials(), ...checkCarry(), ...checkPublic(), ...checkApex()];
   if (process.argv.includes('--json')) console.log(JSON.stringify({ errors, warnings: r.warnings, notes: fz.notes }, null, 1));
   else {
     for (const x of r.warnings) console.log('⚠ ' + x);

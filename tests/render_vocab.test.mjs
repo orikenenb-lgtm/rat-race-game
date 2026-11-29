@@ -451,7 +451,7 @@ ok(V.fixtureCount('?fx=levels') === 24 && V.fixtureCount('?a=1&fx=levels:12') ==
     const g = E.createGame({ worldId: wid, charId: cs[0], seed: 7, mode: 'free' }); const cm = E.cityModels(g).find((c) => c.model === X.model);
     ok(cm, `${wid} cityModels: the ${X.model} piece`, cm);
   }
-  ok(/\.\.\.W1420 \}\);/.test(s3d) && !/\.glb['"`]/.test(s1420) && !/import\(|fetch\(|Loader/.test(s1420) && !/requestAnimationFrame|updaters/.test(s1420), 'standins1420: the five keys are built in every world, request no file and nothing steps');
+  ok(/\.\.\.W1420(, \.\.\.W2125)? \}\);/.test(s3d) && !/\.glb['"`]/.test(s1420) && !/import\(|fetch\(|Loader/.test(s1420) && !/requestAnimationFrame|updaters/.test(s1420), 'standins1420: the five keys are built in every world, request no file and nothing steps');
   // the five level kinds
   const Bk = V.normLevel({ kind: 'bank', cap: 0.0791, conf: 25, queue: 9, segs: [{ seg: 'mort', book: 600e6 }, { seg: 'dev', book: 400e6 }] });
   ok(Bk.kind === 'bank' && Bk.n === 0 && Bk.run && Bk.trouble && Bk.segs.length === 5 && Bk.segs[0].share === 0.6 && JSON.stringify(V.normLevel(Bk)) === JSON.stringify(Bk), 'bank level: normalised, idempotent', Bk);
@@ -475,6 +475,62 @@ ok(V.fixtureCount('?fx=levels') === 24 && V.fixtureCount('?a=1&fx=levels:12') ==
   ok(["kind === 'bank') { paintBank", "kind === 'lab') { paintLab", "kind === 'ins') { paintIns(it.obj, it.level); syncStorm()", "kind === 'listco') { paintList", "kind === 'fund') { paintFund"].every((x) => scn.includes(x)), 'scene: each level kind → its painter (w18 also the storm clouds)');
   ok(["case 'flask':", "case 'umbrella':", "case 'bell':"].every((x) => scn.includes(x)) && ["w14: 'הבנק שלך'", "w17: 'המעבדה שלך'", "w18: 'חברת הביטוח שלך'", "w19: 'החברה שלך'", "w20: 'הקרן שלך'"].every((x) => scn.includes(x)), 'scene: tile icons flask / umbrella / bell, the captions');
   void levelOfEntry;
+}
+/* w21 / w22 / w23 / w24 / w25 (all registered, loaded through E.ensureWorld) — identity (board ΔE ≥ 10 from
+   every world, the sky = the world file's), character colours, model emoji + stand-ins (no .glb: boardroom_table / masterplan_hill /
+   tanker_port / tower_crown are built; w24 has no world asset), the four level kinds pe / city / port / apex (normalised, idempotent, their
+   text / pips / parts / hint, the cityModels entry → the level, cityAudit's fields), the still decors and the painters in scene.js */
+{
+  const lab = (hex) => { const n = parseInt(hex.slice(1), 16); const f = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4); const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((x) => f(x / 255));
+    const h = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116); const X = h((r * 0.4124 + g * 0.3576 + b * 0.1805) / 0.95047), Y = h(r * 0.2126 + g * 0.7152 + b * 0.0722), Z = h((r * 0.0193 + g * 0.1192 + b * 0.9505) / 1.08883);
+    return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)]; };
+  const dE = (a, b) => { const A = lab(a), B = lab(b); return Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]); };
+  const s2125 = readFileSync(resolve(ROOT, 'js/render/standins2125.js'), 'utf8'); const s3d = readFileSync(resolve(ROOT, 'js/render/standins3d.js'), 'utf8');
+  const VK = await import('../js/render/vocab2125.js');
+  const SPEC = { w21: { board: '#7c5a3a', accent: '#15803d', ink: ['#065f46', '#6ee7b7'], decor: 'boardroom', motif: 'gavel', chars: 'operatingPartner,dealMaker,firstTimeGP', model: 'boardroom_table', kind: 'pe' },
+    w22: { board: '#c3d9a5', accent: '#2563eb', ink: ['#1d4ed8', '#93c5fd'], decor: 'masterplan', motif: 'blocks', chars: 'cityPlanner,plotMagnate,transitEngineer', model: 'masterplan_hill', kind: 'city' },
+    w23: { board: '#5d6b78', accent: '#d97706', ink: ['#9a3412', '#fcd34d'], decor: 'tankers', motif: 'curve', chars: 'oilTrader,shipOwner,tradeFinancier', model: 'tanker_port', kind: 'port' },
+    w24: { board: '#bfe3ee', accent: '#0f766e', ink: ['#115e59', '#5eead4'], decor: 'capitol', motif: 'coral', chars: 'economist,formerBanker,reformer', model: null, kind: null },
+    w25: { board: '#1c2a24', accent: '#c9a227', ink: ['#854d0e', '#fde68a'], decor: 'summit', motif: 'spire', chars: 'founderChair,heirTwins,outsiderCeo', model: 'tower_crown', kind: 'apex' } };
+  for (const [wid, X] of Object.entries(SPEC)) {
+    const w = await E.ensureWorld(wid); const st = V.WORLD_STYLE[wid];
+    ok(st && st.board === X.board && st.accent === X.accent && st.accentInk.join() === X.ink.join() && st.decor === X.decor && st.motif === X.motif && st.caption && st.sky.join() === w.theme.sky.join(), `WORLD_STYLE.${wid} = the identity sheet (sky = the world file's)`);
+    ok(w.theme.decor === st.decor, `${wid}: the world file's theme.decor = the UI decor (${w.theme.decor} / ${st.decor})`);
+    for (const id of Object.keys(V.WORLD_STYLE)) if (id !== wid) ok(dE(st.board, V.WORLD_STYLE[id].board) >= 10, `${wid} board ΔE ≥ 10 from ${id} (${dE(st.board, V.WORLD_STYLE[id].board).toFixed(1)})`);
+    const cs = w.characters.map((c) => c.id);
+    ok(cs.join() === X.chars && cs.every((c) => V.CHAR_STYLE[c]) && new Set(cs.map((c) => V.CHAR_STYLE[c])).size === 3, `CHAR_STYLE: ${X.chars}, distinct`);
+    for (const m of new Set(Object.values(w.models).filter(Boolean))) {
+      ok(V.cityEmoji(m, wid) !== '🏠', `2D emoji ${wid}/${m} (${V.cityEmoji(m, wid)})`);
+      ok(new RegExp(`\\b${m}[:(,]`).test(s2125 + s3d + readFileSync(resolve(ROOT, 'js/render/standins910.js'), 'utf8')), `stand-in for ${wid}/${m} (no .glb is ever requested)`);
+    }
+    const g = E.createGame({ worldId: wid, charId: cs[0], seed: 7, mode: 'free' }); const cms = E.cityModels(g); const cm = cms.find((c) => c.model === X.model);
+    if (X.model) { ok(cm, `${wid} cityModels: the ${X.model} piece`, cm); const L = VK.levelFrom2125(cm); ok(L && L.kind === X.kind && V.normLevel(L).kind === X.kind, `${wid}: the ${X.model} entry → a '${X.kind}' level`);
+      const A = VK.audit2125(cms); ok(Object.keys(A[X.kind]).join() === cm.key && Object.entries(A).every(([k, v]) => k === X.kind || !Object.keys(v).length), `${wid}: cityAudit lists the piece under '${X.kind}' only`); }
+    else ok(cms.every((c) => !VK.levelFrom2125(c)), `${wid}: no world asset — no level of the four kinds (the island's numbers are on the HUD and the panel)`);
+  }
+  ok(/\.\.\.W2125 \}\);/.test(s3d) && !/\.glb['"`]/.test(s2125) && !/import\(|fetch\(|Loader/.test(s2125) && !/requestAnimationFrame|updaters/.test(s2125), 'standins2125: the four keys are built in every world, request no file and nothing steps');
+  // the four level kinds
+  const Pe = V.normLevel({ kind: 'pe', dpi: 0.4567, end: 72, month: 62, cos: [{ id: 1, kind: 2, fixed: 0.5, lev: 4.2, breach: false }, { id: 2, kind: 0, fixed: 1, lev: 6.1, breach: true }] });
+  ok(Pe.kind === 'pe' && Pe.n === 1 && Pe.left === 10 && Pe.cos.length === 2 && Pe.breach === 1 && Pe.trouble && JSON.stringify(V.normLevel(Pe)) === JSON.stringify(Pe), 'pe level: normalised, idempotent', Pe);
+  ok(V.levelText(Pe) === 'הקרן החזירה למשקיעים פי 0.46 · 2 חברות בקרן · 10 חודשים עד סוף הקרן · ⚠️ חברה בהפרת תנאי החוב' && V.pipsText(Pe) === '▮✖' && V.kitParts(Pe).cos.length === 2, `pe text "${V.levelText(Pe)}" / pips "${V.pipsText(Pe)}"`);
+  const Ct = V.normLevel({ kind: 'city', residents: 12400, zones: [{ z: 0, factor: 1.5, amenities: [{ k: 'rail', done: true }] }, { z: 2, amenities: [{ k: 'school', done: false }, { k: 'tram', done: true }] }], plots: Array.from({ length: 20 }, (x, i) => ({ i, z: Math.floor(i / 4), own: i % 3 !== 0, res: i % 3 ? 0 : 800 })) });
+  ok(Ct.kind === 'city' && Ct.n === 1 && Ct.zones.length === 5 && Ct.zones[2].am.length === 1 && Ct.built === 1 && Ct.building === 1 && Ct.held === 13 && JSON.stringify(V.normLevel(Ct)) === JSON.stringify(Ct), 'city level: normalised (an unknown amenity dropped), idempotent', Ct);
+  ok(V.levelText(Ct) === '12,400 תושבים · 13 מגרשים אצלך · מבנה ציבורי אחד פתוח · 1 בבנייה' && V.pipsText(Ct) === '▮▯▴▯▯' && V.kitParts(Ct).plots.length === 20, `city text "${V.levelText(Ct)}" / pips "${V.pipsText(Ct)}"`);
+  const Pt = V.normLevel({ kind: 'port', tanks: 10, ships: [{ id: 1, c: 0, n: 4, left: 3, offtake: false }, { id: 2, c: 2, n: 2, left: 6, offtake: true }], curves: [{ c: 0, regime: 'tight', spot: 120, f6: 114 }, { c: 1, regime: 'glut', spot: 90, f6: 99 }, { c: 2, regime: 'normal' }, { c: 3, regime: 'odd' }] });
+  ok(Pt.kind === 'port' && Pt.used === 6 && Pt.fill === 0.6 && Pt.n === 2 && Pt.offtakes === 1 && Pt.tightHeld === 1 && Pt.trouble && Pt.curves[3].regime === 'normal' && Pt.curves[0].slope === -0.05 && JSON.stringify(V.normLevel(Pt)) === JSON.stringify(Pt), 'port level: normalised, idempotent', Pt);
+  ok(V.levelText(Pt) === '6 מטענים ב־10 מחסנים · חוזה אחד מול קונה · מחסור בנפט גולמי · ⚠️ מטען מגודר בסחורה במחסור' && V.pipsText(Pt) === '▼▲▬▬', `port text "${V.levelText(Pt)}" / pips "${V.pipsText(Pt)}"`);
+  const Ax = V.normLevel({ kind: 'apex', floors: 45, divs: [{ k: 'hotels', home: 'w5', gone: false, gtd: true }, { k: 'bank', home: 'w14', gone: true, gtd: false }, { k: 'plant', gone: false, gtd: false }] });
+  ok(Ax.kind === 'apex' && Ax.n === 2 && Ax.live === 2 && Ax.gtd === 1 && Ax.gone === 1 && Ax.divs.length === 7 && Ax.divs[6] === null && JSON.stringify(V.normLevel(Ax)) === JSON.stringify(Ax), 'apex level: normalised, idempotent', Ax);
+  ok(V.levelText(Ax) === 'מגדל של 45 קומות מוארות · 2 חטיבות, 1 בערבות המטה · חטיבה אחת נמכרה או קרסה' && V.pipsText(Ax) === '●●○', `apex text "${V.levelText(Ax)}"`);
+  for (const L of [Pe, Ct, Pt, Ax]) { ok(V.levelHint(L).length > 40 && V.cardName('x', 'y', L).includes(V.levelText(L)), `${L.kind}: a hint and the card's accessible name`);
+    const K = VK.card2d2125(L); ok(K.corner && /^\d+$/.test(String(K.pct)) && K.pct >= 0 && K.pct <= 100 && K.light, `${L.kind}: the 2D card (${K.corner} ${K.light} ${K.pct}%)`); }
+  ok(VK.card2d2125(Pe).corner === '⚠️' && VK.card2d2125(Pe).pct === 23 && VK.card2d2125(Ct).pct === 21 && VK.card2d2125(Pt).run === '6/10' && VK.card2d2125(Ax).pct === 75, 'the 2D cards: corner / bar = the engine');
+  const scn = readFileSync(resolve(ROOT, 'js/scene.js'), 'utf8');
+  const dec = scn.slice(scn.indexOf('function decorBoardroom('), scn.indexOf('function decorSilos('));
+  ok(['boardroom: decorBoardroom', 'masterplan: decorMasterplan', 'tankers: decorTankers', 'capitol: decorCapitol', 'summit: decorSummit'].every((x) => scn.includes(x)) && dec.length > 1000 && !/updaters\.add|requestAnimationFrame/.test(dec), 'the five decors add no updater (still, also under reduced motion)');
+  ok(!/flag|emblem/i.test(scn.slice(scn.indexOf('function decorCapitol('), scn.indexOf('function decorSummit(')).replace(/\/\*\*[\s\S]*?\*\//g, '')), 'w24 decor: no flag, no emblem (a fictional island, nothing that resembles a real place)');
+  ok(["kind === 'pe') { paintPe", "kind === 'city') { paintCity", "kind === 'port') { paintPort", "kind === 'apex') { paintApex"].every((x) => scn.includes(x)), 'scene: each level kind → its painter');
+  ok(["case 'briefcase':", "case 'columns':"].every((x) => scn.includes(x)) && ["w21: 'קרן הרכישות שלך'", "w22: 'העיר החדשה שלך'", "w23: 'בית המסחר שלך'", "w24: 'האוצר של האי'", "w25: 'המגדל שלך'"].every((x) => scn.includes(x)), 'scene: tile icons briefcase / columns, the captions');
 }
 console.log(`${n - fails} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);

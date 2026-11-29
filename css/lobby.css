@@ -59,6 +59,7 @@ body.lb-lobby-open { overflow: hidden; }
 /* ---------------- toast (above the overlay) */
 #lb-toast { position: fixed; top: 14px; left: 50%; transform: translate(-50%, -10px); z-index: 1000; background: var(--ink); color: var(--paper); padding: 9px 18px; border-radius: 999px; font: 700 15px Rubik, system-ui, sans-serif; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; max-width: calc(100vw - 24px); text-align: center; direction: rtl; }
 #lb-toast.on { opacity: 1; transform: translate(-50%, 0); }
+#lb-toast.long { border-radius: 16px; width: min(560px, calc(100vw - 24px)); line-height: 1.45; }   /* A4: a storage-full warning is a sentence or two */
 
 /* ---------------- stars + titles + pawn sprite */
 .lb-stars { display: inline-flex; gap: 1px; white-space: nowrap; line-height: 1; }
@@ -448,8 +449,14 @@ body.lb-lobby-open { overflow: hidden; }
 .end-acts { position: sticky; bottom: -40px; z-index: 3; display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 0; padding: 14px 20px calc(16px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(180deg, color-mix(in srgb, var(--paper) 0%, transparent), var(--paper) 16px); }
 .end-acts > * { flex: 1 1 160px; }
 .end-acts .lb-big { flex-basis: 100%; box-shadow: 0 4px 0 var(--gold2), 0 8px 22px rgba(201, 138, 18, .35); }
-.end-more { display: flex; gap: 10px; margin: 2px 20px 0; }
-.end-more .chip { flex: 1; min-height: var(--tap); }
+/* T35: the end screen's "עוד אפשרויות" — a disclosure, so only 1 primary + ≤ 3 secondary actions are on screen */
+.end-more { margin: 4px 20px 0; }
+.end-more > summary { min-height: var(--tap); display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 999px; border: 1px solid var(--line); font-weight: 700; cursor: pointer; list-style: none; }
+.end-more > summary::-webkit-details-marker { display: none; }
+.end-more > summary::after { content: '▾'; font-size: 12px; }
+.end-more[open] > summary::after { content: '▴'; }
+.end-more-b { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.end-more-b > * { flex: 1 1 140px; min-height: var(--tap); }
 @media (min-width: 601px) {
   .end-new { grid-template-columns: 1fr 1fr; }
   .end-new > .end-unlock, .end-new > :only-child, .end-new > :last-child:nth-child(odd) { grid-column: 1 / -1; }
@@ -619,6 +626,29 @@ body.lb-lobby-open { overflow: hidden; }
 .map-hist-body span { font-size: 13px; opacity: .85; }
 .map-hist-body em, .map-lib em { font-style: normal; font-size: 13px; font-weight: 800; color: #fde68a; }
 .map-hist.is-locked .map-hist-art img { filter: grayscale(.8) brightness(.7); }
+/* ∞ הכלכלה הפתוחה — the continuation mode card (after the last map) and its season page */
+.map-open { display: flex !important; align-items: center; gap: 12px; text-align: start; padding: 8px 12px 8px 8px !important; min-height: 84px; border-radius: 20px !important; border: 2.5px solid transparent !important;
+  box-shadow: 0 6px 18px rgba(60, 30, 0, .14); transition: transform .18s, border-color .2s; color: #fff; background: linear-gradient(120deg, light-dark(#14532d, #0f2e1d), light-dark(#7c5a10, #4a3608)) !important; }
+.map-open:hover { transform: translateY(-3px); border-color: var(--gold) !important; }
+.map-open-art { flex: none; width: 112px; aspect-ratio: 5 / 3; border-radius: 14px; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #fbbf24, #14532d); }
+.map-open-ic { font-size: 40px; line-height: 1; }
+.map-open-body { display: flex; flex-direction: column; line-height: 1.3; min-width: 0; }
+.map-open-body b { font: 22px/1.1 "Secular One", Rubik, sans-serif; }
+.map-open-body span { font-size: 13px; opacity: .85; }
+.map-open-body em { font-style: normal; font-size: 13px; font-weight: 800; color: #fde68a; }
+.map-open.is-locked { filter: saturate(.35); opacity: .8; }
+.map-extra > .map-open { grid-column: 1 / -1; }   /* the whole row after the last world, before the time machine + library */
+.op-head .op-ic { flex: none; width: 96px; height: 96px; border-radius: 24px; display: grid; place-items: center; font: 64px/1 Rubik, sans-serif; background: radial-gradient(circle at 50% 40%, #fbbf24, #14532d); }
+.op-rec { margin: 6px 0 0; font-weight: 800; color: #fde68a; }
+.op-card { margin-top: 14px; }
+.op-traits { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 8px; }
+.op-traits li { display: flex; gap: 10px; align-items: flex-start; background: light-dark(#f6f1e6, #262019); border-radius: 14px; padding: 8px 10px; }
+.op-traits li > span:first-child { font-size: 24px; line-height: 1; }
+.op-traits small { display: block; opacity: .8; margin-top: 2px; }
+.op-lesson { font-weight: 600; }
+.op-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.op-best { font-weight: 800; color: var(--gold-text); text-align: center; }
+@media (max-width: 480px) { .op-head { flex-direction: column; text-align: center; } .op-head .op-ic { width: 72px; height: 72px; font-size: 48px; } }
 .map-lib b { font: 19px/1.1 "Secular One", Rubik, sans-serif; }
 .map-lib em { color: var(--gold-text); }
 .lib-ic { flex: none; width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; font-size: 28px; background: light-dark(#eef4ff, #1f2740); }
@@ -1127,3 +1157,55 @@ body.lb-lobby-open { overflow: hidden; }
 .acct-done { margin: 0; padding: 12px; border-radius: 12px; background: light-dark(#e3f6ec, #173527); color: var(--green); font-weight: 700; }
 .pf-legal { text-align: center; }
 .pf-legal a { color: inherit; }
+
+/* ===== A3 (audit 2026-11-28): lobby & end screen ===== */
+/* T33: secondary calls to action — gold outline, never a second gold fill next to the view's primary */
+.lb-cta2 { background: var(--paper); color: var(--ink); font-weight: 800; border: 2px solid var(--gold); box-shadow: 0 3px 0 var(--gold2); }
+.lb-cta2:hover:not(:disabled) { background: light-dark(#fff4d6, #3a3020); }
+.lb-cta2:focus-visible { box-shadow: 0 3px 0 var(--gold2), 0 0 0 4px var(--paper), 0 0 0 7px var(--gold2); }
+/* T33: the saved game is the first action on home */
+.lb-cont-home { display: flex; flex-direction: column; gap: 4px; }
+.lb-cont-home .primary { width: 100%; min-height: 58px; font-size: 18px; border-radius: 18px; }
+.lb-cont-home small { font-size: 14px; color: var(--mut); text-align: center; }
+/* T07: the invite asks before joining */
+.lb-invite .lb-acts { margin-top: 12px; }
+/* the secondary answer ("לא עכשיו" / "לא תודה"): solid white on the purple card — not a translucent chip (.lb-shell .chip would win and
+   paint cream with white text). Fixed colours: the invite card is the same gradient in light and dark, #4c1d95 on #fff ≈ 10:1. */
+.lb-shell .lb-invite .lb-acts button:not(.primary), .lb-shell .lb-invite .lb-inv-no { background: #fff; color: #4c1d95; border: 2px solid #fff; font-weight: 800; font-size: 15px; min-height: 44px; padding: 0 18px; border-radius: 999px; }
+.lb-shell .lb-invite .lb-acts button:not(.primary):hover, .lb-shell .lb-invite .lb-inv-no:hover { background: #f3e8ff; border-color: #f3e8ff; }
+.lb-shell .lb-invite .lb-inv-no { margin-top: 10px; }
+/* the guest's nickname form inside the invite: the field takes the whole line, the button goes under it (390 / 360: placeholder visible) */
+.lb-shell .lb-invite .inl { flex-wrap: wrap; }
+.lb-shell .lb-invite .inl input { flex: 1 1 100%; min-width: 0; min-height: 44px; }
+.lb-shell .lb-invite .inl button { flex: 1 1 100%; min-height: 44px; }
+.lb-invite h2 bdi { font-family: ui-monospace, monospace; letter-spacing: .08em; }
+/* T38: the trail names its next locked steps instead of a wall of 🔒 dots */
+.map-trail li.tease span:first-child { min-width: 30px; }
+.map-trail li.tease .tr-txt { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; height: auto; padding: 2px 4px 2px 0; border-radius: 0; background: none; box-shadow: none; font-size: 12px; font-weight: 700; color: var(--ink); text-align: start; }
+.map-trail li.tease .tr-txt b { font-size: 13px; line-height: 1.2; }
+.map-trail li.tease .tr-txt small { font-size: 12px; font-weight: 600; color: var(--mut); line-height: 1.2; }
+.map-trail li.more span { padding: 0 10px; font-size: 12px; }
+/* T08: totals + the practice badge */
+.pf-title { flex-wrap: wrap; }
+.pf-done { font-weight: 700; color: var(--mut); font-size: 14px; }
+.pf-practice { display: inline-block; margin-top: 2px; font-style: normal; font-size: 12px; font-weight: 800; color: light-dark(#0f5e3a, #7fe0b0); }
+.map-tag-learn { background: rgba(37, 99, 235, .92) !important; }
+/* T09: ∞ opened */
+.end-open { margin: 8px 20px 0; padding: 10px 14px; border-radius: 14px; background: light-dark(#efe7ff, #2c2446); font-size: 15px; line-height: 1.4; text-align: center; }
+/* T35 / R1-17: the lobby toast never sits on the end-screen title (mid-screen: the title is at the top, the sticky actions at the
+   bottom; it ignores the pointer). The in-game #achv card's matching rule lives with #achv in css/game-play.css (A4: one z / place scale). */
+body:has(.lb-end) #lb-toast { top: 42%; bottom: auto; }
+/* T35: on a phone the (≤ 3) secondary actions share one row under the primary, so the sticky bar stays two rows high */
+@media (max-width: 560px) { .end-acts > :not(.lb-big) { flex: 1 1 88px; min-width: 0; padding-inline: 6px; font-size: 14px; white-space: nowrap; } }
+/* A4 (T06): the yes / no sheet (restore a code, switch to / remove a saved account) and the list of accounts saved on this device */
+.lb-ask h2 { font-size: 22px; }
+.lb-ask p b { white-space: nowrap; }
+.lb-ask-acts { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 14px; }
+.lb-ask-acts > button { min-height: 48px; padding-inline: 18px; font-size: 16px; }
+.lb-ask .chip.danger { border-color: var(--red); color: var(--red); }
+.pf-idlist { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.pf-iditem { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 14px; background: var(--paper2); }
+.pf-idname { display: flex; flex-direction: column; min-width: 0; }
+.pf-idname small { color: var(--mut); font-size: 13px; }
+.pf-idacts { display: flex; flex-wrap: wrap; gap: 6px; }
+.pf-code-s { margin-top: 6px; }

@@ -150,8 +150,8 @@ async def game_screens(b, cfg, also_2d=True):
         await axe(pg, f'09_card_{name}'); R['meta'][f'09_card_{name}'] = kind
         for _ in range(6):   # answer the card (and any follow-up step) so the sheet below is reachable — a payday card's last button can be an impact tab
             if not await pg.evaluate("!document.querySelector('#evm').hidden"): break
-            b2 = pg.locator('#evCard button.choice:enabled, #evCard button.primary:enabled').last
-            if not await b2.count(): b2 = pg.locator('#evCard button:enabled').last
+            b2 = pg.locator('#evCard button.choice:enabled:visible, #evCard button.primary:enabled:visible').last
+            if not await b2.count(): b2 = pg.locator('#evCard button:enabled:visible').last
             if not await b2.count(): break
             await b2.click(); await pg.wait_for_timeout(1500)
         for _ in range(4):
@@ -244,8 +244,8 @@ async def keys(b):
         for _ in range(8):   # precondition: a card / dialog already open at the start (payday, tutorial) is answered first — K-4 needs a free
             # board and K-5 measures the focus of the card the ROLL opens (blurring an open card made K-5 read <body>)
             if await pg.evaluate("!document.querySelector('#evm').hidden"):
-                bb = pg.locator('#evCard button.choice:enabled, #evCard button.primary:enabled').last
-                if not await bb.count(): bb = pg.locator('#evCard button:enabled').last
+                bb = pg.locator('#evCard button.choice:enabled:visible, #evCard button.primary:enabled:visible').last
+                if not await bb.count(): bb = pg.locator('#evCard button:enabled:visible').last
                 if await bb.count(): await bb.click(); await pg.wait_for_timeout(1200); continue
             if await pg.locator('#gm:not([hidden]) .acts button').count(): await pg.click('#gm .acts button >> nth=0'); await pg.wait_for_timeout(600); continue
             if await pg.evaluate("!!document.querySelector('#coach') && !document.querySelector('#coach').hidden"): await pg.keyboard.press('Escape'); await pg.wait_for_timeout(600); continue
@@ -271,7 +271,7 @@ async def keys(b):
             rec('K-5 event card: initial focus inside, (n+2) Tab / Shift+Tab stay inside', 'PASS' if ok else 'FAIL', f"initial={f0['el']} fw={[s['el'] for s in fw][:6]} escape_keeps_decision_open={still}")
             for _ in range(6):   # answer the card(s) so later flows (K-9, K-7) start from a clean game
                 if not await pg.evaluate("!document.querySelector('#evm').hidden"): break
-                btn = pg.locator('#evCard button.choice:enabled, #evCard button.primary:enabled').last
+                btn = pg.locator('#evCard button.choice:enabled:visible, #evCard button.primary:enabled:visible').last
                 if not await btn.count(): break
                 await btn.click(); await pg.wait_for_timeout(1500)
         else: rec('K-5 event card focus trap', 'N/A (no card after the first roll)')

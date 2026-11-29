@@ -1,0 +1,82 @@
+# N-neutral (CATALOG-25 §1.4 w24): words that must not appear in a state-policy world's texts (w24 אוצר המדינה) — real countries and
+# unions, real institutions, ideologies, parties and politicians. Maintained by hand. One entry per line. Matching (tools/validate-worlds.mjs
+# checkNeutral): a word entry = a whole word (also after one Hebrew prefix letter ו ה ב ל מ ש); an entry ending in * = a word prefix;
+# an entry with a space or a quote = a substring of the text. Lines starting with # are comments.
+ישראל
+ארצות הברית
+ארה"ב
+אמריקה*
+רוסיה
+סין
+אירופ*
+בריטניה
+אנגליה
+צרפת
+גרמניה
+יוון
+איטליה
+ספרד
+יפן
+הודו
+ברזיל
+ארגנטינה
+טורקיה
+מצרים
+איראן
+קפריסין
+אוקראינה
+ונצואלה
+קרן המטבע
+הבנק העולמי
+הפדרל
+האיחוד האירופי
+סוציאליז*
+סוציאליסט*
+קפיטליז*
+קפיטליסט*
+ליברל*
+שמרני*
+שמרנות
+פופוליז*
+פופוליסט*
+קומוניז*
+קומוניסט*
+פשיז*
+פשיסט*
+לאומנ*
+פרוגרסיב*
+ימין
+ימני
+שמאל
+שמאלני*
+ליכוד
+יש עתיד
+ש"ס
+דמוקרט*
+רפובליקנ*
+נתניהו
+טראמפ
+ביידן
+אובמה
+usa
+america*
+russia
+china
+europe*
+greece
+argentina
+imf
+socialis*
+capitalis*
+liberal*
+neoliberal*
+conservativ*
+populis*
+communis*
+fascis*
+labour
+tory
+democrat*
+republican*
+trump
+biden

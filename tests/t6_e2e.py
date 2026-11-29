@@ -144,7 +144,7 @@ async def t_end(b, F):
     check(await pg.evaluate("() => !!document.querySelector('#endTop svg.t6-graph')"), 'AC-25: toggle back to the graph by keyboard')
     await pg.click('#endTop [data-t6="tab"][data-s="happy"]'); await pg.wait_for_timeout(200)
     check(await pg.evaluate("() => !!document.querySelector('#endTop svg.t6-graph .g-hap')"), 'tab 😊 אושר וכוח: happiness + energy lines')
-    # ghosts finish → comparison lines + "מול היריבים"
+    # ghosts finish → comparison lines + "מול שחקני המחשב"
     ok = False
     for i in range(240):
         ok = await pg.evaluate("() => document.querySelectorAll('#t6Dims .t6-cmp:not(.pend)').length >= 3")
@@ -156,9 +156,9 @@ async def t_end(b, F):
     log('  compare', cmp)
     check(all(c.startswith('מקום ') for c in cmp if c), 'comparison lines are places (raw facts, no score)')
     await pg.click('#t6More > summary'); await pg.wait_for_timeout(200)
-    await pg.evaluate("() => { const s = [...document.querySelectorAll('.t6-sec')].find((d) => d.querySelector('summary').textContent === 'מול היריבים'); if (s) s.open = true; }")
+    await pg.evaluate("() => { const s = [...document.querySelectorAll('.t6-sec')].find((d) => d.querySelector('summary').textContent === 'מול שחקני המחשב'); if (s) s.open = true; }")
     vs = await pg.evaluate("() => { const t = document.querySelector('.t6-vs'); return t ? t.querySelectorAll('tr').length : 0; }")
-    check(vs == 6, f'"מול היריבים": you + 4 personas ({vs - 1 if vs else 0} rows)')
+    check(vs == 6, f'"מול שחקני המחשב": you + 4 personas ({vs - 1 if vs else 0} rows)')
     await shot(pg, 'end_more_phone')
     life = await pg.evaluate("() => !![...document.querySelectorAll('.t6-sec summary')].find((s) => s.textContent === 'סיפור החיים')")
     check(life, '"סיפור החיים" section present')

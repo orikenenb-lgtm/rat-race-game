@@ -6,6 +6,7 @@ import { unlock, sfx } from './audio.js';
 import { flag } from './flags.js';
 import * as EN from './engine.js';
 import * as saves from './saves.js';
+import { achText } from './achv-text.js';   // T15: display texts of achievements (the engine copy is pinned)
 const { worldList, getWorld, fmtM, sgn, achievementById, starThresholds } = EN;
 
 // T7 CR-33: the lobby home must not wait for in-game modules. ui.js (+ summary.js) and game.js (+ its whole graph: ghosts,
@@ -108,7 +109,7 @@ function useFallback() {
   if (fbOn) return; fbOn = true;
   openLobby = fallbackLobby; lobbyResume = null;
   bus.on('game:end', (p) => fallbackEnd(p));
-  bus.on('achievement', ({ ids = [] } = {}) => ids.forEach((id) => { const a = achievementById(id); if (a) loadUI().then((u) => u && u.achievementToast({ name: a.name, desc: a.desc })); }));
+  bus.on('achievement', ({ ids = [] } = {}) => ids.forEach((id) => { const a = achText(achievementById(id)); if (a) loadUI().then((u) => u && u.achievementToast({ id: a.id, name: a.name, desc: a.desc })); }));
 }
 // the built-in picker / end screen only run after loadUI() resolved (useFallback callers await it); plain fallbacks keep them safe
 const esc = (t) => (UI ? UI.esc(t) : String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
@@ -145,7 +146,7 @@ function fallbackLobby() {
       <div class="row"><span>★★★</span><span class="num">עד חודש ${t.t3}</span></div></button>`; }).join('')}</div>
     <label class="fbt"><input type="checkbox" id="fbTut" ${pick.tutorial ? 'checked' : ''}> משחק ראשון? הדרכה קצרה + עסקה ראשונה קלה</label>
     ${(typeof EN.scenarioList === 'function' ? EN.scenarioList() : []).length ? `<h3 class="fbh">🕰️ מכונת הזמן — שוק אמיתי</h3><div class="fbw">${EN.scenarioList().map((x) => `<button class="fbworld histw" data-h="${esc(x.id)}" style="--s1:#efe2c4;--s2:#c9b089"><small>${esc(x.start || '')}</small><b>${esc(x.name)}</b><span>${esc(x.blurb || '')}</span></button>`).join('')}</div>` : ''}
-    <button class="primary wide" id="fbGo">${sv ? 'משחק חדש' : 'יאללה, משחקים'}</button>
+    <button class="${sv ? '' : 'primary '}wide" id="fbGo">${sv ? 'להתחיל משחק חדש' : 'להתחיל משחק'}</button>
     <p class="note">המספרים מפושטים כדי שהמשחק יזרום — העקרונות אמיתיים.</p></div>`;
   const r = root();
   r.onclick = (e) => {

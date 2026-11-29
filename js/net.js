@@ -6,8 +6,10 @@ const KEY = 'rr-player';
 const FN_VERIFY = `${SB}/functions/v1/verify-result`;
 const FN_ROOM = `${SB}/functions/v1/room`;     // live rooms (NOT deployed; only called when the `rooms` flag is on)
 import { metaOf } from './worlds/meta.js';
-/** worlds wave 0: a world whose meta says ranked:false (w5 … until the DB migration) is free play / private rooms only. */
-export const unrankedWorld = (id) => !!id && (metaOf(id) || {}).ranked === false;
+import { looksOpen } from './worlds/open-economy.js';
+/** worlds wave 0: a world whose meta says ranked:false (w5 … until the DB migration) is free play / private rooms only.
+ *  ∞ הכלכלה הפתוחה: every season id (x<season>-<seed>) is local only — never sent, whatever else the payload says. */
+export const unrankedWorld = (id) => !!id && (looksOpen(id) || (metaOf(id) || {}).ranked === false);   // looksOpen: canonical or not
 
 const ERR = {
   unauthorized: 'החשבון שלך לא מזוהה בשרת.',
@@ -105,6 +107,73 @@ try { me = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { me = n
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(me)); } catch (e) {} };
 const auth = () => { if (!me) throw new Error('צריך לבחור כינוי קודם'); return { p_id: me.id, p_secret: me.secret }; };
 
+/* ---------------- recovery codes (T01 v2) + identity backups (T06) */
+let progressSrc = null;
+const parseJson = (s) => { try { return JSON.parse(s); } catch (e) { return null; } };
+function progressBlob() { try { const b = progressSrc && progressSrc.blob ? progressSrc.blob() : null; return b && typeof b === 'object' && !Array.isArray(b) ? b : null; } catch (e) { return null; } }
+function progressRaw() { try { const r = progressSrc && progressSrc.raw ? progressSrc.raw() : null; return typeof r === 'string' ? r : null; } catch (e) { return null; } }
+const encodeCode = (arr) => btoa(unescape(encodeURIComponent(JSON.stringify(arr))));
+/** code → {id, secret, nickname, progress|null}; any other shape throws (the same message as the site before v2) */
+function decodeCode(code) {
+  let arr; try { arr = JSON.parse(decodeURIComponent(escape(atob(String(code).replace(/\s+/g, ''))))); } catch (e) { throw new Error('קוד שחזור לא תקין'); }
+  if (!Array.isArray(arr) || typeof arr[0] !== 'string' || typeof arr[1] !== 'string' || !arr[0] || !arr[1]) throw new Error('קוד שחזור לא תקין');
+  const pz = arr[3] && typeof arr[3] === 'object' && !Array.isArray(arr[3]) ? arr[3] : null;
+  return { id: arr[0], secret: arr[1], nickname: typeof arr[2] === 'string' ? arr[2] : '', progress: pz };
+}
+// Its own key, not 'rr2-bak:…': the saves.js of the site before this one evicts and caps rr2-bak: items, and its account.js deletes
+// rr2-bak:rr-player — a rollback must never lose another account's only copy. Old sites ignore this key entirely.
+// Policy (coordinator 2026-11-28): bounded and visible — ≤ 5 entries, an entry expires after 90 days (pruned when this module loads,
+// never during a restore), listed for the player (identityBackups / forgetBackup), cleared on request by the account-deletion dialog.
+const IDBAK = 'rr2-id-bak', IDBAK_MAX = 5, IDBAK_TTL = 90 * 864e5;
+const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+function readIdBak() { const r = parseJson(lsGet(IDBAK)); return r && Array.isArray(r.items) ? { v: 1, items: r.items.filter((x) => x && typeof x.raw === 'string') } : { v: 1, items: [] }; }
+/** write rr2-id-bak: through js/saves.js's quota path when progress.js registered it (progressSrc.write), else plain setItem. → bool */
+function writeIdBak(items) {
+  const val = JSON.stringify({ v: 1, items });
+  try { if (progressSrc && typeof progressSrc.write === 'function') { const r = progressSrc.write(IDBAK, val); if (r && r.ok) return true; if (r && r.ok === false) return false; } } catch (e) { /* fall back */ }
+  try { localStorage.setItem(IDBAK, val); return true; } catch (e) { return false; }
+}
+function setIdBak(items) { if (items.length) return writeIdBak(items); try { localStorage.removeItem(IDBAK); } catch (e) { /* ignore */ } return true; }
+/** copy the identity on this device (and its rr2-progress) into rr2-id-bak — newest first, one item per player id, ≤ 5.
+ *  Throws when it cannot be stored: an identity is never replaced without its copy. On a full storage only the NEW item's progress copy
+ *  is left out (older entries are never thinned). */
+function backupIdentity(cur) {
+  const rec = readIdBak();
+  const item = { at: Date.now(), reason: 'restore', raw: JSON.stringify(cur) }; const pr = progressRaw(); if (pr) item.progress = pr;
+  const rest = rec.items.filter((x) => (parseJson(x.raw) || {}).id !== cur.id);
+  if (writeIdBak([item, ...rest].slice(0, IDBAK_MAX))) return;
+  const { progress: _p, ...bare } = item; void _p;
+  if (!writeIdBak([bare, ...rest].slice(0, IDBAK_MAX))) throw new Error('אין מקום במכשיר לשמור את החשבון הנוכחי לפני השחזור. פנה מקום ונסה שוב.');
+}
+/** remove every identity-backup entry of one player id */
+function dropIdBak(id) {
+  if (!id) return;
+  const rec = readIdBak(); const items = rec.items.filter((x) => (parseJson(x.raw) || {}).id !== id);
+  if (items.length !== rec.items.length) setIdBak(items);
+}
+/** the newest stored rr2-progress copy of a player id (or null) */
+function idBakProgress(id) { const it = readIdBak().items.find((x) => (parseJson(x.raw) || {}).id === id && typeof x.progress === 'string'); return it ? it.progress : null; }
+(function pruneIdBak() {   // (c) 90-day expiry, at module load only
+  try { const rec = readIdBak(); const cut = Date.now() - IDBAK_TTL; const items = rec.items.filter((x) => +x.at > cut); if (items.length !== rec.items.length) setIdBak(items); } catch (e) { /* ignore */ }
+})();
+/** check the candidate with the server (the live identity is untouched until then), then make it the identity (backing up a different
+ *  one first). The candidate's own backup entries are NOT dropped here: progress.adoptRestore drops them once it used their progress
+ *  (net.dropIdentityBackup); until then the newest copy rides along as localProgress. A failed write of rr-player throws (no silent "restored"). */
+async function adopt(cand, transfer, localProgress) {
+  const prev = me;
+  let p;
+  try { p = await rpc('rr_profile', { p_id: cand.id, p_secret: cand.secret }); }
+  catch (e) { throw new Error('קוד שחזור לא תקין'); }
+  const differentId = !!(prev && prev.id && prev.id !== cand.id);
+  if (differentId) backupIdentity(prev);   // throws → nothing changed
+  const next = { ...cand }; if (p && typeof p.nickname === 'string' && p.nickname) next.nickname = p.nickname;
+  try { localStorage.setItem(KEY, JSON.stringify(next)); if ((parseJson(localStorage.getItem(KEY)) || {}).id !== next.id) throw new Error('verify'); }
+  catch (e) { throw new Error('לא הצלחנו לשמור את החשבון במכשיר (אין מקום?). החשבון הקודם נשאר. פנה מקום ונסה שוב.'); }
+  me = next;
+  const lp = localProgress || idBakProgress(cand.id);
+  return { ...(p || {}), transfer: transfer || null, differentId, previous: differentId ? { id: prev.id, nickname: prev.nickname || '' } : null, ...(lp ? { localProgress: lp } : {}) };
+}
+
 async function rpc(fn, args = {}) {
   let r;
   try {
@@ -151,6 +220,7 @@ export const net = {
    *  → {deleted:true, groups_transferred, groups_deleted}; throws code confirm_mismatch / admin_cannot_delete / unauthorized / offline. */
   async deleteAccount(confirm) {
     const r = await rpc('rr_delete_account', { ...auth(), p_confirm: String(confirm ?? '') });
+    dropIdBak(me && me.id);   // T06: the deleted account's own copies go too (other accounts' copies stay: js/account.js KEPT_KEYS)
     net.forget();
     return r;
   },
@@ -185,7 +255,7 @@ export const net = {
   /** Save a ranked game's state on the server. Call after every landing and every decision. turn must not decrease (server rejects rewinds). */
   checkpoint: (resultId, turn, state) => rpc('rr_checkpoint', { ...auth(), p_result: resultId, p_turn: Math.max(0, Math.floor(turn)), p_state: state }),
   /** stats may include {progress:0..1, stars, ...}; progress is used to rank unfinished/lost games */
-  finish: ({ resultId, status, months, passive, expenses, netWorth, stats, worldId }) => (unrankedWorld(worldId || (stats && stats.world))
+  finish: ({ resultId, status, months, passive, expenses, netWorth, stats, worldId }) => (unrankedWorld(worldId || (stats && stats.world)) || looksOpen(stats && stats.world)
     ? Promise.reject(Object.assign(new Error('המפה הזו עוד לא בטבלאות'), { code: 'unranked_world' }))   // worlds wave 0: meta ranked:false never reaches rr_finish
     : rpc('rr_finish', {
     ...auth(), p_result: resultId, p_status: status, p_months: Math.max(1, Math.min(200, Math.round(months))),
@@ -193,8 +263,10 @@ export const net = {
   })),
 
   /** Server-side replay of a finished ranked game (Edge Function verify-result). actions = engine st.actions. Call AFTER finish().
-   *  → {ok, verified, stored, already?, error?, result:{status, months, passive, expenses, netWorth, stars, progress}} */
-  async verify(resultId, actions) {
+   *  → {ok, verified, stored, already?, error?, result:{status, months, passive, expenses, netWorth, stars, progress}}
+   *  worldId (optional): an unranked world or an ∞ season id is refused here, never sent (like finish). */
+  async verify(resultId, actions, worldId = null) {
+    if (worldId && unrankedWorld(worldId)) { const e = new Error('המפה הזו עוד לא בטבלאות'); e.code = 'unranked_world'; throw e; }
     const { p_id, p_secret } = auth();
     let r;
     try {
@@ -205,15 +277,41 @@ export const net = {
     if (!r.ok) { const e = new Error(ERR[j?.error] || 'משהו השתבש בשרת. נסה שוב.'); e.code = j?.error || 'http_' + r.status; e.status = r.status; throw e; }
     return j;
   },
-  /** Recovery code to move the player to another device (contains the secret — show it only on the profile screen). */
-  recoveryCode: () => me ? btoa(unescape(encodeURIComponent(JSON.stringify([me.id, me.secret, me.nickname])))) : null,
+  /** Recovery code to move the player to another device (contains the secret — show it only on the profile screen).
+   *  T01 v2 = [id, secret, nickname, progress] — progress = js/progress.js transferBlob() (every map's ★ / best / practice clear / kept, ∞),
+   *  so maps past w4 and practice clears travel too (the server keeps w1–w4 only until T02). The site before v2 reads arr[0..2] only:
+   *  a v2 code still restores the account there. */
+  recoveryCode: ({ short = false } = {}) => { if (!me) return null; const pz = short ? null : progressBlob(); return encodeCode(pz ? [me.id, me.secret, me.nickname, pz] : [me.id, me.secret, me.nickname]); },
+  /** the short v1 code (no map progress) — the A4 label: */
+  SHORT_CODE_LABEL: 'קוד קצר לכתיבה ביד (בלי התקדמות מפות 5+)',
+  /** T06: read a code without using it → {v: 1|2, id, nickname, progress|null, differentId, same}; throws 'קוד שחזור לא תקין'. */
+  parseRecoveryCode(code) { const c = decodeCode(code); return { v: c.progress ? 2 : 1, id: c.id, nickname: c.nickname, progress: c.progress, differentId: !!(me && me.id !== c.id), same: !!(me && me.id === c.id) }; },
+  /** Restore an identity from a code. T06: when this device holds ANOTHER identity it is copied first (with its local progress) into
+   *  rr2-id-bak — never lost, see identityBackups / restoreBackup — and nothing is pushed here (the caller decides what to merge:
+   *  js/progress.js adoptRestore). → the server profile + {transfer (the code's progress or null), differentId, previous:{id, nickname}|null} */
   async restore(code) {
-    let arr; try { arr = JSON.parse(decodeURIComponent(escape(atob(String(code).trim())))); } catch (e) { throw new Error('קוד שחזור לא תקין'); }
-    const cand = { id: arr[0], secret: arr[1], nickname: arr[2] };
-    const prev = me; me = cand;
-    try { const p = await rpc('rr_profile', auth()); me.nickname = p.nickname; store(); return p; }
-    catch (e) { me = prev; throw new Error('קוד שחזור לא תקין'); }
+    const c = decodeCode(code);
+    return adopt({ id: c.id, secret: c.secret, nickname: c.nickname }, c.progress, null);
   },
+  /** T06: identities this device held before a restore, newest first → [{at, id, nickname, hasProgress}] (no secrets). */
+  identityBackups: () => readIdBak().items.map((x) => { const m = parseJson(x.raw) || {}; return { at: x.at, id: m.id || null, nickname: m.nickname || '', hasProgress: typeof x.progress === 'string', current: !!(me && m.id === me.id) }; }),
+  /** (b) remove one backed-up identity (index from identityBackups) → bool */
+  forgetBackup(index) { const rec = readIdBak(); if (!(index >= 0 && index < rec.items.length)) return false; rec.items.splice(index, 1); return setIdBak(rec.items); },
+  /** remove them all (the account-deletion dialog's "also the other players saved here") */
+  forgetAllBackups() { return setIdBak([]); },
+  /** progress.adoptRestore: the restored account's own entries go once their progress copy was used */
+  dropIdentityBackup(id) { dropIdBak(id); },
+  /** T06: switch back to a backed-up identity (index from identityBackups) → like restore(), plus localProgress (the stored rr2-progress
+   *  copy of that identity, for progress.adoptRestore). The identity on the device now is backed up first, the same way. */
+  async restoreBackup(index = 0) {
+    const it = readIdBak().items[index]; const m = it && parseJson(it.raw);
+    if (!m || !m.id || !m.secret) throw new Error('אין חשבון קודם במכשיר');
+    return adopt({ id: m.id, secret: m.secret, nickname: m.nickname }, null, typeof it.progress === 'string' ? it.progress : null);
+  },
+  /** T06 / T03: is this error worth trying again later (network, server busy)? Anything else is final (the caller drops the item). */
+  retryable: (e) => !!e && (['offline', 'engine_unavailable', 'rate_limited', 'server_error'].includes(e.code) || !e.code || +e.status >= 500 || /^http_5/.test(String(e.code || ''))),
+  /** js/progress.js registers {blob, raw}: the progress that goes into a code / an identity backup (net.js never imports progress.js). */
+  setProgressSource(src) { progressSrc = src && typeof src === 'object' ? src : null; },   // {blob, raw, write(key, value) → {ok}}
   /* ---------------- groups v2 (draft 20261124_groups_v2.sql; ONLINE.md §7). Members are addressed by the opaque per-membership
    * `handle` from rr_group — never by nickname or player id. Every permission is decided by the server. */
   groupUpdate: (groupId, name, description) => rpc('rr_group_update', { ...auth(), p_group: groupId, p_name: name, p_description: description ?? null }),

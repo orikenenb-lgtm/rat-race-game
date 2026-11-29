@@ -115,8 +115,55 @@ None of the four modules is imported. Their ideas are re-implemented inside the 
 | W21-curse | **NOT met** | bidMaxAlways ends with DPI < 1.5 in 25 % (needs ≥ 40 %). It loses 33 pp of in-time vs smart. |
 | W21-exit | met | holdToEnd 4 % (forced exits in 100 %) vs smart 69 % |
 
+### Balance round 2026-11-27 (G-dom ablation) — balance stamp 2
+New games carry `st.world.lbo.bv = 2`; a save from before has no stamp and keeps the rules it started with (tests/w21.test.mjs).
+- **The thin cushion is priced:** debt beyond 4 × EBITDA costs 3 % a year more per turn, on top of the 2 % per turn beyond 3 × — 5 × pays
+  14 % (was 11 %), 4 × unchanged at 9 %; a recap to 5 × carries the same premium. The leverage buttons show the rate. maxLeverage 68 → 57 %
+  in time vs smart 69 % (Δ 1 → 11 pp); recapAlways 45 → 25 %. A company keeps the premium it was bought with.
+- **W21-curse — tried, not shipped:** a high bid of 1.25 × the market (with the premium) moved bidMaxAlways' DPI < 1.5 only 25 → 33 % and
+  cut the guide to 60 % in time (it outbids less often and loses good targets); reverted. Still open.
+- **Review fixes (same stamp):** the recap label shows the rate after the recap; the leverage buttons name the normal-market rate and the
+  +2 % of a bear market, a crash or a credit freeze. A replay carries the stamp (`cfg.wbv`), so a game made before it replays with stamp 1
+  (live-engine saves in tests/stamp_replay.test.mjs). Re-run on core 353acc6320c3: every number below is unchanged (labels only).
+
+N = 36, rules 7, core engine 353acc6320c3:
+
+| policy | in time | won | median months | bankrupt |
+|---|---|---|---|---|
+| guideTapper | 69% | 69% | 57 | 0% |
+| blindTapper | 2% | 2% | 73 | 0% |
+| naive | 0% | 1% | 85 | 0% |
+| smart | 69% | 69% | 57 | 0% |
+| saver | 0% | 0% | — | 0% |
+| founder | 2% | 3% | 73 | 0% |
+| diversified | 64% | 66% | 57 | 0% |
+| gambler | 14% | 15% | 58 | 0% |
+| f:frugal | 69% | 69% | 57 | 0% |
+| f:none | 69% | 69% | 57 | 0% |
+| maxDebt | 69% | 69% | 57 | 0% |
+| bidMaxAlways | 36% | 36% | 55 | 0% |
+| holdToEnd | 4% | 6% | 73 | 0% |
+| maxLeverage | 57% | 58% | 60 | 0% |
+| recapAlways | 25% | 25% | 62 | 0% |
+
+| gate | status | numbers |
+|---|---|---|
+| G-guide guideTapper in time ≥ 60 % pooled, worst character ≥ 50 % | met | 69% · worst 58% · operatingPartner 72% dealMaker 75% firstTimeGP 58% |
+| G-blind blindTapper in time ≤ 8 % | met | 2% |
+| G-smart smart ≥ naive + 5 pp and smart median months < naive | met | smart 69% med 57 · naive 0% med 85 |
+| G-reach every character: smart in time ≥ 40 % | met | operatingPartner 72% · dealMaker 75% · firstTimeGP 58% |
+| G-loss naive or maxDebt bankrupt / out of time ≥ 15 % AND smart loses ≥ 5 % | met | naive 100% (bankrupt 0%) · maxDebt 31% (bankrupt 0%) · smart loses 31% |
+| G-dom no archetype best in > 60 % of cells (A4); every module ablation loses to smart by ≥ 5 pp | NOT met | cells 3: saver 0% founder 0% diversified 100% gambler 0% · ablations: maxLeverage 57% (Δ 11 pp) · recapAlways 25% (Δ 44 pp) |
+| G-frugal f:frugal is not the best (it does not beat smart by > 5 pp) | met | f:frugal 69% vs smart 69% · f:none 69% |
+| G-durable ≥ 85 % of winners (smart, guide) still meet the goal 24 months after the win | met | 143/149 = 96% |
+| G-time median won rolls (smart + guide) 60–100 | met | median 80 rolls (p10 56, p90 91) · median won months smart 57 guide 57 |
+| W21-curse bidMaxAlways ends with DPI < 1.5 in ≥ 40 % of games | NOT met | bidMaxAlways DPI < 1.5 in 25% |
+| W21-exit holdToEnd (forced exits at the fund's end) loses to smart by ≥ 10 pp in time | met | holdToEnd 4% (forced exits in 100%) vs smart 69% |
+
+G-dom stays **NOT met** only for its A4 part (`diversified` = the guide's own play); the ablation part is met.
+
 **Open gates:**
-- **G-dom.** `diversified` is smart's module play with the generic archetype's deal choices. The other three archetypes map to never bid (saver), bid high and hold (founder), and bid high + 5 × + recap (gambler), and all three lose. The maxLeverage ablation stays even with smart: 5 × debt costs 11 % against an exit multiple of 9–12.5, so even with the premium it pays.
+- **G-dom.** `diversified` is smart's module play with the generic archetype's deal choices. The other three archetypes map to never bid (saver), bid high and hold (founder), and bid high + 5 × + recap (gambler), and all three lose. (The maxLeverage ablation no longer stays even with smart since the balance round of 2026-11-27.)
 - **W21-curse.** Bidding high after the 100-day plan costs a third of the wins, but the DPI of the high bidder clusters at 1.5–2.0, not below 1.5.
 
 **Tuning history:**

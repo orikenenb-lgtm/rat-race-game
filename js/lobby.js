@@ -4,13 +4,17 @@
 //   game.js: startGame(cfg), savedGame(key), clearSave(key), hasActiveGame(), activeConfig()
 //   bus:     'game:end' (→ end screen), 'achievement' (→ store + toast)
 // Exports: openLobby(view?), closeLobby(), showEndScreen(payload)  (view: 'home'|'profile'|'world:w2'|{k:'world',id}|{k:'group',id})
-import { net } from './net.js';
+import { net, unrankedWorld } from './net.js';
 import { bus } from './bus.js';
 import { WORLDS, getWorld } from './worlds/index.js';
 import { characterCard, starThresholds, starsFor, fmt, fmtM, createGame, metrics } from './engine.js';
+import * as OE from './worlds/open-economy.js';   // ∞ הכלכלה הפתוחה — the continuation mode after the last map (local only)
 import * as ENG from './engine.js';                       // T4 feature detection only (DREAMS, MENTOR_LEVELS, TUTORIAL_FREE_ROLLS…)
 import { ACHIEVEMENTS, titleFor, TITLES } from './achievements.js';
+import { achText } from './achv-text.js';   // T15: display texts (ids / logic stay the engine's)
+import { dayOf } from './systems/rules.js';   // T16: a server date key → its day (read only; the module is the verifier's twin)
 import * as P from './progress.js';
+import * as saves from './saves.js';   // A4: the pending-results queue and the storage-full report (T03) go through its quota path
 import * as EN from './energy.js';
 import * as LIB from './library.js';
 import { reducedMotion, motionPref, setMotionPref, initMotion } from './motion.js';
@@ -56,6 +60,10 @@ const lazyLoads = new Map();   // id → 'loading' | 'error'
 /** Load a lazy world's rules (no-op for w1–w4) → true, or false after telling the player (toast). */
 async function ensureRules(id, { quiet = false } = {}) {
   if (!id || id === 'h' || rulesReady(id)) return true;
+  if (OE.isOpenId(id)) {   // ∞ a season world (x…) is built from its id (its base map's rules first) — e.g. the resume after a 2D → 3D reload
+    try { await OE.ensureOpenWorld(id); return true; }
+    catch (e) { console.warn('lobby: season world failed', id, e); if (!quiet) toast(LAZY_ERR); return false; }
+  }
   const m = metaOf(id); if (!m || !m.playable) return false;
   lazyLoads.set(id, 'loading');
   try { await P.ensureWorldRules(id); lazyLoads.delete(id); return true; }
@@ -64,11 +72,12 @@ async function ensureRules(id, { quiet = false } = {}) {
 const LAZY_ERR = 'לא הצלחנו לטעון את המפה. בדוק את החיבור ונסה שוב.';
 /** Card art: w1–w4 have painted cards; later worlds get a generated card (sky gradient + motif) — never a missing image. */
 const PAINTED = new Set(['w1', 'w2', 'w3', 'w4']);
-const MOTIF = { w1: '🏘️', w2: '🏙️', w3: '⚓', w4: '🚀', w5: '🌴', w6: '🏭', w7: '🛍️', w8: '🏗️', w9: '☀️', w10: '🏦', w11: '🌍', w12: '👑', w13: '🏟️', w14: '🏛️', w15: '☁️', w16: '🌾', w17: '🧪', w18: '🌊', w19: '🔔', w20: '📈' };
+const MOTIF = { w1: '🏘️', w2: '🏙️', w3: '⚓', w4: '🚀', w5: '🌴', w6: '🏭', w7: '🛍️', w8: '🏗️', w9: '☀️', w10: '🏦', w11: '🌍', w12: '👑', w13: '🏟️', w14: '🏛️', w15: '☁️', w16: '🌾', w17: '🧪', w18: '🌊', w19: '🔔', w20: '📈', w21: '💼', w22: '🏙️', w23: '🚢', w24: '🏝️', w25: '🗼' };
 // generated card art: w5–w8 from their WORLD_STYLE skies, later worlds a placeholder pair
 const GEN_SKY = { w5: ['#ffd6a5', '#48cae4'], w6: ['#cfd8dc', '#607d8b'], w7: ['#ef8354', '#2b2d42'], w8: ['#fde68a', '#93c5fd'], w9: ['#fef3c7', '#fbbf24'],
   w10: ['#3b82f6', '#0f172a'], w11: ['#1e1b4b', '#020617'], w12: ['#e7efe9', '#166534'], w13: ['#1e3a8a', '#0b1020'], w15: ['#4c1d95', '#1e1b4b'], w16: ['#fde68a', '#a16207'],
-  w14: ['#e7e5e4', '#44403c'], w17: ['#ecfeff', '#0e7490'], w18: ['#bae6fd', '#1e3a8a'], w19: ['#fef9c3', '#14532d'], w20: ['#22d3ee', '#0b1020'] };   // 2026-11-25: the newly built maps get a card too
+  w14: ['#e7e5e4', '#44403c'], w17: ['#ecfeff', '#0e7490'], w18: ['#bae6fd', '#1e3a8a'], w19: ['#fef9c3', '#14532d'], w20: ['#22d3ee', '#0b1020'],
+  w21: ['#fef3c7', '#78350f'], w22: ['#e0f2fe', '#2563eb'], w23: ['#fde68a', '#334155'], w24: ['#e0f2fe', '#0f766e'], w25: ['#fde68a', '#111827'] };   // 2026-11-27: w21–w24 (+ the w25 draft) — the world files' own skies   // 2026-11-25: the newly built maps get a card too
 function artHtml(id, alt = '', extra = '') {
   if (PAINTED.has(id)) return `<img src="${cardArt(id)}" alt="${esc(alt)}" ${extra}>`;
   const [a, b] = GEN_SKY[id] || ['#e8e0d0', '#8c7b62'];
@@ -107,7 +116,8 @@ const CHAR_ICON = { book: '📚', truck: '🚚', laptop: '💻', stethoscope: '�
   bolt: '⚡', briefcase: '💼', sun: '☀️',
   whistle: '📣', crown: '👑', sprout: '🌱',
   ship: '🚢', house: '🏡',
-  shield: '🛡️', columns: '🏛️', phone: '📱', flask: '🧪', star: '⭐' };   // w14 riskChief (shield) / familyBanker (columns) / fintechFounder (phone) · w17 scientist (flask) / pharmaVet (briefcase) / bioInvestor (chart) · w18 actuary (chart) / topBroker (briefcase) / mutualChair (shield) · w19 founderCeo (briefcase) / familyBoard (shield) / turnaroundCeo (chart) · w20 quantAnalyst (chart) / starPicker (star) / endowmentPm (shield)   // w12 chair (crown) / activist (chart) / thirdGen (sprout) · w16 agronomist (sprout) / moshavFarmer (house) / agriFund (briefcase)   // w11 ceo (briefcase) / oldExporter (ship) / pe (chart) · w15 soloFounder (rocket) / bigTechExec (briefcase) / bootstrapper (sprout)   // w13 coachOwner / localTycoon / academyDirector   // w9 gridEng / infraFund / kibbutz · w10 allocator (chart) / blockHeir (factory) / floorTrader (bolt)   // w7 shopFounder / cfo / franchisor · w8 developer / landowner / contractor
+  shield: '🛡️', columns: '🏛️', phone: '📱', flask: '🧪', star: '⭐',
+  map: '🗺️', train: '🚆', barrel: '🛢️', bank: '🏦', spark: '✨', people: '👥' };   // w21 operatingPartner (gear) / dealMaker (briefcase) / firstTimeGP (rocket) · w22 cityPlanner (map) / plotMagnate (crown) / transitEngineer (train) · w23 oilTrader (barrel) / shipOwner (anchor) / tradeFinancier (bank) · w24 economist (chart) / formerBanker (bank) / reformer (spark) · w25 founderChair (crown) / heirTwins (people) / outsiderCeo (briefcase)   // w14 riskChief (shield) / familyBanker (columns) / fintechFounder (phone) · w17 scientist (flask) / pharmaVet (briefcase) / bioInvestor (chart) · w18 actuary (chart) / topBroker (briefcase) / mutualChair (shield) · w19 founderCeo (briefcase) / familyBoard (shield) / turnaroundCeo (chart) · w20 quantAnalyst (chart) / starPicker (star) / endowmentPm (shield)   // w12 chair (crown) / activist (chart) / thirdGen (sprout) · w16 agronomist (sprout) / moshavFarmer (house) / agriFund (briefcase)   // w11 ceo (briefcase) / oldExporter (ship) / pe (chart) · w15 soloFounder (rocket) / bigTechExec (briefcase) / bootstrapper (sprout)   // w13 coachOwner / localTycoon / academyDirector   // w9 gridEng / infraFund / kibbutz · w10 allocator (chart) / blockHeir (factory) / floorTrader (bolt)   // w7 shopFounder / cfo / franchisor · w8 developer / landowner / contractor
 const ACH_ICON = {
   seed: '🌱', shield: '🛡️', gold: '🪙', pillow: '🛟', card: '💳', arrows: '🔁', chart: '📈', cap: '🎓', crown: '👑', feather: '🪶', piggy: '🐷',
   phoenix: '🔥', scissors: '✂️', house: '🏠', fox: '🦊', moon: '🌙', lock: '🔒', hammer: '🔨', tower: '🏙️', umbrella: '☂️', scale: '⚖️',
@@ -229,15 +239,16 @@ function toast(text) {
   if (!lobbyVisible()) { ui().then((u) => (u.toast ? u.toast(text) : miniToast(text))); return; }
   miniToast(text);
 }
-function miniToast(text) {
+function miniToast(text, ms = 2600) {
   let el = $('#lb-toast');
   if (!el) { el = document.createElement('div'); el.id = 'lb-toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
-  el.textContent = text; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2600);
+  el.textContent = text; el.classList.toggle('long', String(text).length > 64); el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), ms);
 }
 function achToast(a) {
+  a = achText(a);
   if (lobbyVisible()) { sfx('achievement'); miniToast(`🏅 הישג חדש: ${a.name}`); return; }
   // ui.achievementToast plays its own sound
-  ui().then((u) => { if (u.achievementToast) u.achievementToast({ name: a.name, desc: a.desc, icon: ACH_ICON[a.icon] || '🏅' }); else { sfx('achievement'); miniToast(`🏅 ${a.name}`); } });
+  ui().then((u) => { if (u.achievementToast) u.achievementToast({ id: a.id, name: a.name, desc: a.desc, icon: ACH_ICON[a.icon] || '🏅' }); else { sfx('achievement'); miniToast(`🏅 ${a.name}`); } });
 }
 async function copyText(text, okMsg = 'הועתק') {
   try { await navigator.clipboard.writeText(text); toast(okMsg); }
@@ -272,7 +283,19 @@ function imgFallbacks(r) { r.querySelectorAll('img[data-fallback]').forEach((img
 let view = { k: 'home' };
 let token = 0;
 let booted = false; let installed = false;
-let pendingJoin = safe(() => new URLSearchParams(location.search).get('join'));
+/** T07 (audit R3-S8): ?join=CODE never joins by itself — home asks first ("להצטרף לקבוצה…?"); no RPC is sent before the player accepts.
+ *  Only a plausible code is kept (it is shown on screen); anything else is dropped. */
+let pendingJoin = safe(() => { const c = new URLSearchParams(location.search).get('join'); if (c == null) return null; if (/^[A-Za-z0-9]{4,12}$/.test(c.trim())) return c.trim().toUpperCase(); dropJoinParam(); return null; });   // an invalid value leaves the URL too
+function dropJoinParam() { safe(() => { const q = new URLSearchParams(location.search); if (!q.has('join')) return; q.delete('join'); const qs = q.toString(); history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '')); }); }
+function declineJoin() { pendingJoin = null; dropJoinParam(); }
+/** The invite card on home: a guest picks a nickname to join (the form says so), a player confirms — both can say no. */
+function inviteHtml(me) {
+  if (!pendingJoin) return '';
+  const code = `<bdi dir="ltr" class="lb-num">${esc(pendingJoin)}</bdi>`;
+  if (!me) return `<section class="lb-invite" aria-labelledby="lbInvH"><div class="lb-invite-ic" aria-hidden="true">💌</div><div><h2 id="lbInvH">הוזמנת לקבוצה</h2><p>קוד ההזמנה: ${code}. כדי להצטרף צריך כינוי — הוא יופיע בטבלאות של הקבוצה.</p>${nickForm('איך יקראו לך בטבלאות?', 'lb-root-nick', { btn: 'לבחור כינוי ולהצטרף', join: true, primary: true })}<button class="chip lb-inv-no" data-act="join-decline">לא תודה</button></div></section>`;
+  return `<section class="lb-invite is-ask" aria-labelledby="lbInvH"><div class="lb-invite-ic" aria-hidden="true">💌</div><div><h2 id="lbInvH">להצטרף לקבוצה עם קוד ההזמנה ${code}?</h2><p>קיבלת קישור הזמנה. אחרי ההצטרפות חברי הקבוצה יראו את הכינוי והתוצאות שלך באתגרים שלה.</p>
+    <div class="lb-acts start"><button class="primary" data-act="join-accept">להצטרף לקבוצה</button><button data-act="join-decline">לא עכשיו</button></div></div></section>`;
+}
 /** ?ref=<player id> from any invite/duel/share link: kept until this device registers (referrer gets +5⚡ on the server). */
 const REFK = 'rr2-ref';
 safe(() => { const r = new URLSearchParams(location.search).get('ref'); if (r && /^[\w-]{8,64}$/.test(r) && !net.hasMe()) localStorage.setItem(REFK, r); });
@@ -351,19 +374,31 @@ function goRender(v) {
     case 'welcome': return renderWelcome();
     case 'library': return renderLibrary();
     case 'history': return renderHistory();
+    case 'open': return renderOpen();
+    case 'open-end': return renderOpenEnd();
     case 'groups': renderHome(); return setTimeout(() => $('#lbGroups')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
     case 'daily': renderHome(); return setTimeout(() => $('#lbDaily')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
     default: return renderHome();
   }
 }
 const rerender = () => { if (lobbyVisible() && view.k !== 'end') go(view); };
+/** A background redraw (modules landed / the server merged progress) keeps the player's place: a focused radio or checkbox (the dream /
+ *  mode rows) is focused again after the view's own initial focus (focusSoon, 30 ms) — the redraw never steals it. */
+function rerenderKeepFocus() {
+  const a = document.activeElement; const r = root();
+  const keep = a && r && r.contains(a) && a.tagName === 'INPUT' && /^(radio|checkbox)$/i.test(a.type) && a.name ? { name: a.name, value: a.value } : null;
+  rerender();
+  if (keep) setTimeout(() => { const el = [...(root() || document).querySelectorAll('input')].find((x) => x.name === keep.name && x.value === keep.value); if (el && lobbyVisible()) safe(() => el.focus({ preventScroll: true })); }, 60);
+}
 
 /** wave 3b: a boot-time re-render never wipes what the player is typing (a nickname typed before the game modules finished loading
  *  was replaced together with its form, and its Enter went nowhere — seen as a flaky "#lbDaily" wait in the lobby suites). */
 function typing() {
   const r = root(); if (!r) return false;
   const a = document.activeElement;
-  if (a && r.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return true;
+  // a focused radio / checkbox (the world view focuses its mode radio) is not typing: only text entry blocks the redraw — otherwise a world
+  // view drawn before game.js landed never got its "▶ להמשיך" button (t4_lobby AC-T1 reload, flaky before 2026-11-28)
+  if (a && r.contains(a) && (a.tagName === 'TEXTAREA' || a.tagName === 'SELECT' || (a.tagName === 'INPUT' && !/^(radio|checkbox|button|submit|range|color|file)$/i.test(a.type)))) return true;
   return [...r.querySelectorAll('input[type="text"], input:not([type]), textarea')].some((x) => !x.readOnly && x.value);
 }
 /** P0b 2026-11-24: a free / practice game that ENDED (won or lost) but whose end never reached the lobby — the page was closed
@@ -401,13 +436,11 @@ function boot() {
   runEndRepair();
   migrateReveal();   // T4 §4.6: once — existing players → rr2-reveal.all (no tutorial, gradual HUD or hints)
   // CR-33: the in-game graph starts loading right AFTER this first render (a task later), so it never delays the home itself
-  setTimeout(() => Promise.all([game(), t6Mods(), cmP(), playCss()]).then(([m]) => { if ((m || CM) && lobbyVisible() && (view.k === 'home' || view.k === 'world') && !typing()) rerender(); }), 0);
-  P.syncFromServer().then((ch) => { if (ch) revealAfterMerge(); if (ch && lobbyVisible() && (view.k === 'home' || view.k === 'profile') && !typing()) rerender(); });
+  setTimeout(() => Promise.all([game(), t6Mods(), cmP(), playCss()]).then(([m]) => { if ((m || CM) && lobbyVisible() && (view.k === 'home' || view.k === 'world') && !typing()) rerenderKeepFocus(); }), 0);
+  P.syncFromServer().then((ch) => { if (ch) revealAfterMerge(); if (ch && lobbyVisible() && (view.k === 'home' || view.k === 'profile') && !typing()) rerenderKeepFocus(); });
   flushPending();
   scenarios(); LIB.lessons().then(() => { const el = $('.map-lib'); if (el) el.outerHTML = libraryCard(); });
-  if (pendingJoin) {
-    if (net.hasMe()) { const c = pendingJoin; setTimeout(() => joinCode(c), 0); }
-  }
+  // T07: a ?join= link is NOT joined here any more — home shows the invite card and joins only after the player accepts
 }
 
 /* ============================================================ starting games */
@@ -479,6 +512,9 @@ async function playRanked(mode, challengeId = null, groupId = null, title = '') 
   if (rankedBusy) return; rankedBusy = true;
   try {
     await flushPending();
+    // T16: the day key that decides the rule set must come from the server — read it BEFORE rr_begin too, so a day that turns over
+    // between the two calls is noticed instead of guessed (daily / weekly; a challenge's day is its creation day and never moves)
+    const keyBefore = mode === 'daily' || mode === 'weekly' ? await periodKey(mode).catch(() => null) : null;
     let r;
     try { r = await net.begin(mode, challengeId); } catch (e) { toast(e.message); return; }
     if (r.status !== 'playing') { toast('כבר סיימת את המשחק הזה'); return rerender(); }
@@ -493,7 +529,10 @@ async function playRanked(mode, challengeId = null, groupId = null, title = '') 
     const cfg = { worldId: w.id, charId, seed: Number(r.seed), mode, resultId: r.result_id, challengeId: challengeId || null, groupId: r.group_id || groupId || null,
       title: r.title || title || MODE_NAME[mode], tutorial: false, resume: false };
     if (mode === 'daily' && r.max_months != null) cfg.maxMonths = +r.max_months;
-    const dk = rankedDateKey(mode, r, challengeId, r.group_id || groupId); if (dk) cfg.dateKey = dk;   // T2 review B1 (CR-29): the rule set follows the server's day key
+    // T2 review B1 (CR-29): the rule set follows the server's day key. T16: never the device's date — no server key, no NEW ranked game
+    // (a resume below carries its own key / state.rules, so it never needs one)
+    const dk = await rankedDateKey(mode, r, challengeId, r.group_id || groupId, keyBefore).catch(() => ({ key: null, why: 'none' }));
+    if (dk.key) cfg.dateKey = dk.key;
     const cpTurn = +r.checkpoint_turn || 0;
     if (cpTurn > 0) {
       const server = parseState(r.checkpoint);
@@ -507,30 +546,51 @@ async function playRanked(mode, challengeId = null, groupId = null, title = '') 
       return launch(launchCfg({ ...cfg, state: server, checkpointTurn: cpTurn }));
     }
     if (sv) return launch(launchCfg({ ...sv.cfg, resume: true }));
+    if (!dk.key) { toast(dk.why === 'flip' ? (mode === 'weekly' ? DATEKEY_FLIP_W : DATEKEY_FLIP) : DATEKEY_MSG[dk.why] || DATEKEY_NONE); return; }
     return launch(launchCfg(cfg));
   } finally { rankedBusy = false; }
 }
-/** The day key the verifier uses for this ranked result (verify_core rulesFor): daily → the Israel date of the daily key,
- *  weekly → the ISO week key, challenge → the Israel date the challenge was created. rr_begin may return it as date_key (preferred);
- *  otherwise it comes from what the lobby already fetched (rr_daily / rr_weekly key, the group's challenge starts_at — assumed equal
- *  to created_at) and, last, from today's Israel date at the moment rr_begin answered. */
-function rankedDateKey(mode, r, challengeId, groupId) {
-  if (r && r.date_key) return String(r.date_key);
-  const today = P.israelDate();
-  if (mode === 'daily') return cache.daily && cache.daily.key === today ? cache.daily.key : today;
-  if (mode === 'weekly') {
-    if (cache.weekly && cache.weekly.key && /^\d{4}-W\d{1,2}$/.test(cache.weekly.key)) return cache.weekly.key;
-    const [y, m, d] = today.split('-').map(Number); const t = new Date(Date.UTC(y, m - 1, d)); const dow = (t.getUTCDay() + 6) % 7;
-    t.setUTCDate(t.getUTCDate() - dow + 3); const wy = t.getUTCFullYear(); const w1 = new Date(Date.UTC(wy, 0, 4));
-    const wk = 1 + Math.round(((t - w1) / 864e5 - 3 + ((w1.getUTCDay() + 6) % 7)) / 7);
-    return `${wy}-W${String(wk).padStart(2, '0')}`;
+/** T16 (audit R2-19): a ranked game's rule set follows ONE server day key (verify_core rulesFor): daily → the Israel date of the daily key,
+ *  weekly → its ISO week, challenge → the Israel date the challenge was created. Sources, all from the server: rr_begin date_key (when the
+ *  backend sends it), else a FRESH rr_daily / rr_weekly key read right after rr_begin (compared with the one read just before it), else the
+ *  challenge's created_at / starts_at from rr_group. The device's own date is never used: a wrong clock near a RULES*_FROM boundary would
+ *  pick another rule set than the verifier. → {key} or {key: null, why: 'none' | 'flip'} (the caller refuses to start a new game). */
+const DATEKEY_NONE = 'אין חיבור לשרת — בלי התאריך של השרת אי אפשר להתחיל משחק מדורג. נסה שוב בעוד רגע.';
+const DATEKEY_FLIP = 'היום התחלף בדיוק עכשיו — לחץ שוב כדי להתחיל את האתגר של היום.';
+const DATEKEY_FLIP_W = 'השבוע התחלף בדיוק עכשיו — לחץ שוב כדי להתחיל את האתגר של השבוע.';
+const DATEKEY_OLD = 'האתגר הזה ישן מדי ולא מופיע ברשימת האתגרים של הקבוצה, אז אי אפשר לדעת באיזה חוקים לשחק בו. אפשר לפתוח אתגר חדש בקבוצה.';
+const DATEKEY_NODATE = 'השרת לא שלח את תאריך היצירה של האתגר, אז אי אפשר לדעת באיזה חוקים לשחק בו. נסה שוב מאוחר יותר.';
+const DATEKEY_MSG = { none: DATEKEY_NONE, old: DATEKEY_OLD, nodate: DATEKEY_NODATE };
+/** The daily / weekly key the server answers right now (also refreshes the cache), or null. */
+async function periodKey(mode) {
+  const d = mode === 'daily' ? await net.daily() : await net.weekly();
+  if (d && !d.error) { if (mode === 'daily') cache.daily = d; else cache.weekly = d; }
+  return d && d.key != null && dayOf(d.key) ? String(d.key) : null;
+}
+/** A server key in the form the engine stores: a week stays 'YYYY-Www', a day becomes 'YYYY-MM-DD' (rulesForDay reads both). */
+const keyForm = (k) => (/^\d{4}-?W\d{1,2}$/i.test(String(k).trim()) ? String(k).trim() : dayOf(k));
+async function rankedDateKey(mode, r, challengeId, groupId, keyBefore = null) {
+  if (r && r.date_key != null && dayOf(r.date_key)) return { key: keyForm(r.date_key) };
+  if (mode === 'daily' || mode === 'weekly') {
+    const after = await periodKey(mode).catch(() => null);
+    if (!after) return { key: null, why: 'none' };
+    if (keyBefore && dayOf(keyBefore) !== dayOf(after)) return { key: null, why: 'flip' };   // rr_begin may have opened either day
+    return { key: keyForm(after) };
   }
   if (mode === 'challenge') {
-    const g = groupId && cache.group[groupId]; const c = g && (g.challenges || []).find((x) => x.id === challengeId);
-    const at = c && (c.created_at || c.starts_at);
-    return at ? P.israelDate(new Date(at)) : today;
+    // the verifier dates a challenge by its created_at (index.ts challenge_day). rr_group lists only the 20 newest challenges, and the live
+    // one sends starts_at, not created_at (draft 20261128_datekey.sql adds it + rr_begin date_key). A starts_at counts only on a v1 row (no
+    // `status` / `rules` keys): there both columns are the same insert's default now() (production_baseline.sql game.challenges). A
+    // scheduled (v2) challenge's starts_at is NOT its creation day — without created_at it does not start.
+    const find = (g) => (g && (g.challenges || []).find((x) => x.id === challengeId)) || null;
+    const dayOfRow = (c) => { const at = c.created_at || (!('status' in c) && !('rules' in c) ? c.starts_at : null); return at && !isNaN(new Date(at)) ? P.israelDate(new Date(at)) : null; };
+    let g = groupId ? cache.group[groupId] : null; let c = find(g);
+    if (!c && groupId) { try { g = await net.group(groupId); cache.group[g.id] = g; c = find(g); } catch (e) { g = null; } }
+    if (!c) return { key: null, why: g ? 'old' : 'none' };
+    const day = dayOfRow(c);
+    return day ? { key: day } : { key: null, why: 'nodate' };
   }
-  return null;
+  return { key: null, why: 'none' };
 }
 function needNick() {
   toast('צריך כינוי קודם — שנייה אחת');
@@ -540,10 +600,32 @@ function needNick() {
 
 /* ============================================================ pending finishes (offline-safe ranked submit) */
 const PKEY = 'rr2-pending-finish';
-function pendingList() { try { const l = JSON.parse(localStorage.getItem(PKEY) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
-function setPending(l) { try { localStorage.setItem(PKEY, JSON.stringify(l)); } catch (e) { /* ignore */ } }
+// A4 (T03): the queue is written through saves.writePending (it makes room first and reports 'rr:save-failed' {what:'pending'}).
+// A result whose write still failed is kept HERE, in this page's memory, and flushPending keeps sending it — so the toast's "do not
+// close the page until it is sent" is true. The stored list stays the source of truth for everything that did reach the device.
+const pendingMem = new Map();   // resultId → item not (yet) on the device
+function pendingList() {
+  const st = saves.readPending(); const ids = new Set(st.map((x) => x && x.resultId));
+  return [...st.map((x) => (x && pendingMem.get(x.resultId)) || x), ...[...pendingMem.values()].filter((x) => !ids.has(x.resultId))];
+}
+function setPending(l) { let r; try { r = saves.writePending(l); } catch (e) { r = null; } if (r && r.ok) pendingMem.clear(); else for (const x of l) if (x && x.resultId) pendingMem.set(x.resultId, x); }
 function addPending(a) { setPending([...pendingList().filter((x) => x.resultId !== a.resultId), a]); }
-function dropPending(id) { setPending(pendingList().filter((x) => x.resultId !== id)); }
+function dropPending(id) { pendingMem.delete(id); setPending(pendingList().filter((x) => x.resultId !== id)); }
+/** A4 (T03): a progress / pending-result write that failed even after making room → one toast, worded by what happened (saves.js
+ *  saveFailedText: full storage or a browser that refuses storage). game.js shows it while a game is on screen and marks detail.shown;
+ *  this one covers the lobby, the end screen and the moments in between. Once per kind per page until a later write works again. */
+const saveFailShown = new Set();
+if (typeof addEventListener === 'function') addEventListener('rr:save-failed', (ev) => {
+  const d = (ev && ev.detail) || {}; if (d.what === 'game') return;
+  setTimeout(() => {
+    if (d.shown || saveFailShown.has(d.what)) return;
+    saveFailShown.add(d.what); d.shown = true;
+    const text = d.text || saves.saveFailedText(d.what, d.quota);
+    if (lobbyVisible()) { miniToast(text, 9000); return; }
+    ui().then((u) => (u.toast ? u.toast(text, { kind: 'bad', ms: 9000, urgent: true }) : miniToast(text, 9000)));
+  }, 0);
+});
+P.onProgress(() => { if (saveFailShown.has('progress') && P.progressSaved && P.progressSaved()) saveFailShown.delete('progress'); });
 /* -------- server verification (docs/VERIFY_INTEGRATION.md §3): finish → verify(resultId, actions).
    The action log rides in the pending item, NEVER inside the finish stats (rr_finish drops stats ≥ 16 KB).
    Retryable answers (offline, 503 engine_unavailable during a release, 5xx, 429, 409 not_finished) keep the item
@@ -556,18 +638,19 @@ const verifyRetryable = (e) => !!e && (VERIFY_RETRY.includes(e.code) || +e.statu
 const verifyOutcome = new Map();          // resultId → last sendResult answer (submitResult may find flushPending got there first)
 async function sendResult(a) { const r = await sendResult0(a); verifyOutcome.set(a.resultId, r); return r; }
 async function sendResult0(a) {
-  if ((metaOf((a.stats && a.stats.world) || a.worldId) || {}).ranked === false) return { drop: true, verified: null, error: 'unranked_world' };   // never sent (net.finish refuses too)
+  const wid = (a.stats && a.stats.world) || a.worldId;
+  if (unrankedWorld(wid) || OE.looksOpen(wid) || OE.looksOpen(a.worldId)) return { drop: true, verified: null, error: 'unranked_world' };   // never sent (meta ranked:false or ∞ season; net.finish / verify refuse too)
   if (!a.finished) {
     try { await net.finish(a); }
     catch (e) {
-      if (['result_not_found', 'unauthorized'].includes(e.code)) return { drop: true, verified: null, error: e.code };
+      if (['result_not_found', 'unauthorized', 'unranked_world'].includes(e.code)) return { drop: true, verified: null, error: e.code };
       if (e.code !== 'already_finished') throw e;
     }
     a.finished = true;
   }
   if (!Array.isArray(a.actions) || !a.actions.length || typeof net.verify !== 'function') return { drop: true, verified: null };
   try {
-    const v = await net.verify(a.resultId, a.actions);
+    const v = await net.verify(a.resultId, a.actions, wid);
     return { drop: true, verified: v && v.verified === true ? true : v && v.verified === false ? false : null, already: !!(v && v.already), error: v && v.error };
   } catch (e) {
     a.vtries = (+a.vtries || 0) + 1; a.firstAt = a.firstAt || Date.now();
@@ -631,9 +714,10 @@ async function toggleMute() {
 }
 function muteToggle() { return `<button class="lb-toggle ${muted ? '' : 'on'}" data-act="mute" role="switch" aria-checked="${!muted}"><span>צלילים</span><i></i></button>`; }
 
-function nickForm(label, id = '') {
-  return `<form class="lb-nick" data-form="nick"><label for="${id || 'lbNick'}">${label}</label>
-    <div class="inl"><input id="${id || 'lbNick'}" name="nick" maxlength="20" placeholder="כינוי (2–20 תווים)" autocomplete="nickname" required><button class="primary">יאללה</button></div>
+/** T33: the button says what it does ("לשמור כינוי"; in the invite "לבחור כינוי ולהצטרף"). It is gold only where it is the view's main action. */
+function nickForm(label, id = '', { btn = 'לשמור כינוי', join = false, primary = false } = {}) {
+  return `<form class="lb-nick" data-form="nick"${join ? ' data-join="1"' : ''}><label for="${id || 'lbNick'}">${label}</label>
+    <div class="inl"><input id="${id || 'lbNick'}" name="nick" maxlength="20" placeholder="כינוי (2–20 תווים)" autocomplete="nickname" required><button class="${primary ? 'primary' : 'lb-cta2'}">${btn}</button></div>
     <p class="err" aria-live="polite"></p></form>`;
 }
 function boardHtml(rows, ctx = {}) {
@@ -680,7 +764,7 @@ const sigOf = (o) => [o.worldId, o.charId, o.mode, o.resultId || ''].join('|');
 const T4 = {
   W1: 'החיים שלך. הכסף שלך. הזמן שלך.',
   W2: 'משכורת נכנסת, הוצאות יוצאות. המטרה: נכסים שמשלמים את החשבונות — ולהישאר מאושר בדרך.',
-  W3: 'יאללה, משחק ראשון ←', W4: 'אני רוצה לבחור דמות', W5: 'כבר שיחקתי במכשיר אחר',
+  W3: 'להתחיל משחק ראשון ←', W4: 'אני רוצה לבחור דמות', W5: 'כבר שיחקתי במכשיר אחר',
   M0: 'איך משחקים?', M1: '⭐ משחק רגיל', M2: 'כוכבים, הישגים ובונוסים. כל הטלה עולה ⚡ זריקה אחת.',
   M3: '🎓 תרגול חופשי', M4: 'בלי הגבלת זריקות. בלי כוכבים, הישגים ובונוסי ⚡. לנסות, לטעות וללמוד.',
   M5: (c, m) => `▶ להמשיך · ${c} · חודש ${m}`, M6: (c, m) => `▶ להמשיך בתרגול 🎓 · ${c} · חודש ${m}`, M8: '🎓 לתרגל בלי הגבלה',
@@ -904,6 +988,7 @@ function onQuizReward(p) {
   const cfg = G && G.activeConfig ? safe(() => G.activeConfig()) : null; if (!cfg) return;
   if (cfg.learn) return;                                   // T4 §7.1: no ⚡ bonuses in learning mode
   if (cfg.slot === 'branch') return;                       // T6: a practice branch is a learning game
+  if (OE.looksOpen(cfg.worldId)) return;                   // ∞ owner: no ⚡ for a season game's quiz answers (no prizes)
   const live = safe(() => localSaveState(G && G.saveKeyFor ? G.saveKeyFor(cfg) : slotKey(cfg.worldId)), null);
   if (live && live.afterWin) return;                       // T6 review m3: no ⚡ farming in the continuation after a win
   const sig = quizSig(cfg); setQuizCredited(sig, quizCredited(sig) + 1);
@@ -1025,6 +1110,65 @@ function closeLesson(restore = true) {
   return true;
 }
 
+/* ============================================================ A4: a yes / no sheet (restore, switch / remove a saved account) */
+let askDone = null;
+/** → Promise<boolean>. lines = HTML strings (escape every value). Escape / the backdrop / "ביטול" = false. Focus starts on "ביטול". */
+function askSheet({ title, lines = [], yes, no = 'ביטול', danger = false }) {
+  closeAsk(false);
+  const opener = document.activeElement;
+  return new Promise((resolve) => {
+    const el = document.createElement('div'); el.id = 'lbAsk'; el.className = 'lb-sheet';
+    el.innerHTML = `<div class="lb-sheet-card lb-ask" role="alertdialog" aria-modal="true" aria-labelledby="lbAskT" aria-describedby="lbAskD"><h2 id="lbAskT">${esc(title)}</h2><div id="lbAskD">${lines.map((l) => `<p>${l}</p>`).join('')}</div><div class="lb-ask-acts"><button type="button" class="${danger ? 'chip danger lb-ask-yes' : 'primary lb-ask-yes'}" data-ask="yes">${esc(yes)}</button><button type="button" class="chip" data-ask="no">${esc(no)}</button></div></div>`;
+    root().appendChild(el);
+    const release = trapFocus(el);
+    askDone = (v) => { askDone = null; release(); el.remove(); if (opener && opener.isConnected) safe(() => opener.focus({ preventScroll: true })); resolve(!!v); };
+    el.addEventListener('click', (ev) => { const b = ev.target.closest('[data-ask]'); if (b) { ev.stopPropagation(); askDone(b.dataset.ask === 'yes'); } else if (ev.target === el) askDone(false); });
+    focusSoon(el.querySelector('[data-ask="no"]'));
+  });
+}
+function closeAsk(v) { if (!askDone) return false; askDone(v); return true; }
+const qn = (n) => `<b>„${esc(n || 'בלי כינוי')}”</b>`;
+/** T06 / A4: what restoring this code does to THIS device — said before anything changes (net.parseRecoveryCode reads it offline) */
+function restoreAsk(pk) {
+  const me = net.me(); const name = pk.nickname || 'השחקן מהקוד'; const p = P.getProgress();
+  const lines = [];
+  if (pk.same) {
+    lines.push(`זה החשבון שכבר מחובר במכשיר הזה (${qn(me.nickname)}).`);
+    lines.push(pk.v === 2 ? 'ההתקדמות שבקוד תתווסף להתקדמות שבמכשיר. שום דבר לא יורד.' : 'הכוכבים שנשמרו בשרת יתווספו להתקדמות שבמכשיר. שום דבר לא יורד.');
+  } else if (me) {
+    lines.push(`במכשיר הזה מחובר עכשיו ${qn(me.nickname)}. אחרי השחזור המכשיר יעבור ל־${qn(name)}.`);
+    lines.push(`ההתקדמות של ${qn(me.nickname)} לא תתערבב עם ${qn(name)}: היא נשמרת במכשיר כגיבוי (עד 90 יום), ואפשר לחזור אליה מהפרופיל, ב„חשבונות קודמים במכשיר הזה”. החשבון ${qn(me.nickname)} עצמו נשאר בשרת, וקוד השחזור שלו ממשיך לעבוד.`);
+  } else {
+    lines.push(`החשבון ${qn(name)} ייכנס למכשיר הזה.`);
+    lines.push(P.totalStars(p) > 0 || p.gamesPlayed > 0 ? 'ההתקדמות שכבר יש במכשיר (כאורח) תצורף לחשבון הזה ותישמר בו.' : 'אין במכשיר הזה התקדמות קודמת.');
+  }
+  if (pk.v !== 2 && !pk.same) lines.push('זה קוד קצר: הוא מחזיר את החשבון ואת הכוכבים שנשמרו בשרת (מפות 1–4). התקדמות במפות 5 ומעלה לא נמצאת בו.');
+  return askSheet({ title: pk.same ? `לשחזר את „${name}”?` : me ? `לעבור ל„${name}”?` : `לשחזר את „${name}”?`, lines, yes: me && !pk.same ? `לעבור ל„${name}”` : 'לשחזר' });
+}
+/** after net.restore / net.restoreBackup: adopt (never mergeProfile — T06: another account's progress is not mixed in), push, refresh */
+async function afterRestore(prof) {
+  P.adoptRestore(prof);
+  await P.pushNow(); revealAfterMerge();
+  cache.daily = cache.weekly = cache.groups = null; cache.group = {};
+  checkAdmin(); sfx('unlock');
+  const nick = (net.me() && net.me().nickname) || prof.nickname || '';
+  toast(prof.differentId && prof.previous ? `השחקן שוחזר: עברת ל„${nick}”. „${prof.previous.nickname || 'החשבון הקודם'}” נשמר במכשיר — אפשר לחזור אליו מהפרופיל.` : `השחקן שוחזר. ברוך שובך, ${nick}!`);
+  return renderProfile();
+}
+/** T06: the identities this device keeps from earlier restores (net.identityBackups, no secrets) — listed so the player can go back to
+ *  one or remove it (privacy.html promises this). The current identity is never listed. */
+function idBackupsHtml() {
+  const list = (typeof net.identityBackups === 'function' ? safe(() => net.identityBackups()) : null) || [];
+  const rows = list.filter((x) => x && x.id && !x.current);
+  if (!rows.length) return '';
+  const day = (t) => { const d = new Date(+t || 0); return isNaN(d) ? '' : d.toLocaleDateString('he-IL'); };
+  return `<section class="lb-card pf-idbak"><h2>חשבונות קודמים במכשיר הזה</h2>
+      <p class="lb-note">כשמשחזרים כאן קוד של חשבון אחר, החשבון שהיה במכשיר נשמר כגיבוי עד 90 יום, כדי שלא יאבד.</p>
+      <ul class="pf-idlist">${rows.map((x) => `<li class="pf-iditem" data-id="${esc(x.id)}"><span class="pf-idname"><b>${esc(x.nickname || 'בלי כינוי')}</b><small>נשמר ב־${esc(day(x.at))} · ${x.hasProgress ? 'עם ההתקדמות שהייתה במכשיר' : 'בלי התקדמות מקומית (הכוכבים יחזרו מהשרת)'}</small></span><span class="pf-idacts"><button class="chip" data-act="idbak-use" data-id="${esc(x.id)}">לעבור לחשבון הזה</button><button class="chip danger" data-act="idbak-del" data-id="${esc(x.id)}">למחוק מהמכשיר</button></span></li>`).join('')}</ul>
+    </section>`;
+}
+const idBakIndex = (id) => ((typeof net.identityBackups === 'function' ? net.identityBackups() : []) || []).findIndex((x) => x && x.id === id && !x.current);
+
 /* ============================================================ ⏳ מכונת הזמן (history mode) */
 const HIST_ART = asset('assets/history/card.webp');
 let SCEN = null; let scenP = null;
@@ -1050,6 +1194,104 @@ function historyCard(p) {
     <span class="map-hist-art"><img src="${HIST_ART}" alt="" loading="lazy" data-fallback="hide"><span class="map-hist-ic" aria-hidden="true">⏳</span></span>
     <span class="map-hist-body"><b>מכונת הזמן</b><span>שוק אמיתי, חודש אחרי חודש: 2000, 2008, 2020, 2022. תנצח משקיע שרק קנה והחזיק?</span>
     <em>${open ? (played ? `שיחקת ${played} תקופות` : 'חדש! נסה תקופה ראשונה') : '🔒 נפתח אחרי ★ בשכונה — אפשר להציץ'}</em></span></button>`;
+}
+/* ============================================================ ∞ הכלכלה הפתוחה (js/worlds/open-economy.js; progress: P.open*) — after the last
+   map of the strict linear chain; seasons are free games on season worlds (ids x<season>-<seed>), never sent (net.finish refuses them),
+   never stars / best / unlocks. */
+function openCard() {
+  const on = safe(() => P.openUnlocked(), false); const o = safe(() => P.openState(), null) || {}; const last = safe(() => P.lastMapId(), null);
+  const line = !on ? `🔒 נפתח אחרי ${last ? P.mapName(last) : 'המפה האחרונה'}` : o.run ? `עונה ${o.run.season} · ${o.run.score} נקודות` : o.bestSeasons ? `השיא שלך: ${o.bestSeasons} עונות` : 'חדש! מסע בלי סוף';
+  return `<button class="map-open ${on ? '' : 'is-locked'}" data-act="open-econ">
+    <span class="map-open-art"><span class="map-open-ic" aria-hidden="true">∞</span></span>
+    <span class="map-open-body"><b>${esc(OE.OPEN_NAME)}</b><span>עונות בלי סוף ממפות שכבר עברת — כל עונה קצת קשה יותר. משחק חופשי, בלי טבלאות ובלי פרסים.</span>
+    <em>${esc(line)}</em></span></button>`;
+}
+const openRecordHtml = (o) => `<p class="op-rec">🏆 השיא שלך: <b>${num(String(Math.max(o.bestSeasons || 0, (o.run && o.run.cleared) || 0)))}</b> עונות · <b>${num(String(Math.max(o.bestScore || 0, (o.run && o.run.score) || 0)))}</b> נקודות</p>`;
+const openTraitsHtml = (traits) => (traits.length ? `<ul class="op-traits">${traits.map((t) => `<li><span aria-hidden="true">${esc(t.icon)}</span><span><b>${esc(t.name)}</b> — ${esc(t.text)}<small>💡 ${esc(t.lesson)}</small></span></li>`).join('')}</ul>`
+  : '<p class="lb-note">העונה הראשונה בלי תנאים מיוחדים — רק מפה, דמות ושעון.</p>');
+async function renderOpen() {
+  view = { k: 'open' }; const t = ++token; trace('open');
+  const on = P.openUnlocked(); const o = P.openState(); const last = P.lastMapId();
+  const bar = `<div class="lb-bar"><button class="chip" data-act="home">› למפה</button>${topMini()}</div>`;
+  const head = `<header class="hs-head op-head"><span class="op-ic" aria-hidden="true">∞</span><div><span class="hs-kicker">∞ מצב המשך</span><h1>${esc(OE.OPEN_NAME)}</h1>
+    <p>כל עונה היא משחק במפה שכבר עברת, עם דמות ותנאים שהגורל בוחר: פחות כסף, יוקר מחיה, כלכלה סוערת… יוצאים מהמירוץ בזמן — ועוברים לעונה הבאה, קשה קצת יותר. נגמר הזמן או הכסף — המסע נגמר, והשיא נשאר.</p>
+    ${openRecordHtml(o)}</div></header>`;
+  const foot = '<p class="lb-foot">מצב המשך הוא משחק חופשי: לא נשלח לטבלאות, בלי כוכבים ובלי פרסים — רק השיא שלך, במכשיר הזה.</p>';
+  if (!on) return html(`<div class="lb-shell lb-open">${bar}${head}<div class="wv-locked"><div class="wv-lock-ic" aria-hidden="true">🔒</div><h2>נפתח אחרי ${esc(last ? P.mapName(last) : 'המפה האחרונה')}</h2><p>קודם מסיימים את כל המפות, אחת אחרי השנייה.</p></div>${foot}</div>`);
+  if (!o.run) return html(`<div class="lb-shell lb-open">${bar}${head}<div class="op-acts"><button class="primary lb-big" data-act="open-new">▶ להתחיל מסע חדש</button></div>${foot}</div>`);
+  html(`<div class="lb-shell lb-open">${bar}${head}<p class="lb-note">מכין את העונה…</p></div>`);
+  const id = P.openSeasonId(OE.openId); let w = null;
+  try { w = await OE.ensureOpenWorld(id); } catch (e) { console.warn('open season', e); }
+  if (t !== token) return;
+  if (!w) return html(`<div class="lb-shell lb-open">${bar}${head}<p class="lb-note">${esc(LAZY_ERR)}</p><div class="op-acts"><button class="primary" data-act="open-econ">לנסות שוב</button></div>${foot}</div>`);
+  const sp = OE.specOf(id); const base = getWorld(sp.base); const card = OE.seasonCard(sp, base);
+  const g = await game(); if (t !== token) return; const sv = g && g.savedGame ? safe(() => g.savedGame(slotKey(id, false))) : null;
+  html(`<div class="lb-shell lb-open">${bar}${head}
+    <article class="hs-card op-card">
+      <div class="hs-top"><span class="hs-years">עונה ${num(String(card.season))} · ${num(String(card.limit))} חודשים</span><span class="op-score">${num(String(o.run.score))} נקודות</span></div>
+      <h3>${esc(card.baseName)}</h3><p>הדמות שלך: <b>${esc(card.charName)}</b>. היעד: ${esc(card.goalLabel)}.</p>
+      ${openTraitsHtml(card.traits)}
+      <p class="op-lesson">📚 ${esc(card.lesson)}</p>
+      <div class="hs-acts op-acts">${sv ? `<button class="primary" data-act="open-go">▶ להמשיך · חודש ${esc(sv.month)}</button>` : `<button class="primary" data-act="open-go">▶ להתחיל את עונה ${esc(card.season)}</button>`}
+        <button data-act="open-new">מסע חדש</button></div>
+    </article>${foot}</div>`);
+}
+/** Start (or resume) the current season of the run; a new run with fresh = true. A season is never restarted from turn 0 while it has a save. */
+async function startOpen({ fresh = false } = {}) {
+  if (!P.openUnlocked()) { toast('🔒 הכלכלה הפתוחה נפתחת אחרי המפה האחרונה'); return false; }
+  const g = await game();
+  if (fresh && P.openState().run) {
+    const ok = await confirmAsk('מסע חדש יסיים את המסע הנוכחי (השיא נשמר). להתחיל מעונה 1?', 'מסע חדש'); if (!ok) return false;
+    const old = P.openSeasonId(OE.openId); if (old && g && g.clearSave) safe(() => g.clearSave(slotKey(old, false)));
+  }
+  if (fresh || !P.openState().run) P.startOpenRun(randSeed(), OE.POOL);   // a new run keeps today's frozen map pool for good
+  const id = P.openSeasonId(OE.openId); let w = null;
+  try { w = await OE.ensureOpenWorld(id); } catch (e) { console.warn('open season', e); toast(LAZY_ERR); return false; }
+  const sv = g && g.savedGame ? safe(() => g.savedGame(slotKey(id, false))) : null;
+  sfx('click');
+  if (sv) return launch(launchCfg({ ...sv.cfg, resume: true, bailout: false }));
+  const sp = OE.specOf(id);
+  return launch(launchCfg({ worldId: id, charId: w.characters[0].id, seed: sp.seed, mode: 'free', tutorial: false, resume: false, bailout: false, title: w.name }));
+}
+let openEnd = null;
+/** The end of a season game: the local record only (P.recordOpenSeason) — never recordGame, never a pending finish. */
+function onOpenEnd(e, delay = 0) {
+  const branch = !!e.branch;   // a practice branch never counts and never clears the season's own slot (rewind refuses season ids — defence in depth)
+  const w = safe(() => getWorld(e.worldId), null); const limit = (w && w.open && w.open.limit) || 0;
+  const afterWin = !!(e.afterWin || (e.end && e.end.afterWin));
+  const r = safe(() => P.recordOpenSeason({ worldId: e.worldId, status: e.status, months: e.months, afterWin, branch }, { idOf: OE.openId, limit, points: OE.seasonPoints, max: OE.MAX_SEASON }), null);
+  const lessonIds = [e.lessons, e.end && e.end.lessons, e.summary && e.summary.lessons].filter(Array.isArray).flat();
+  safe(() => LIB.unlock(lessonIds, (e.end && Array.isArray(e.end.lessonList) && e.end.lessonList) || null));   // lessons are learning, not progress
+  if (!branch) game().then((g) => g && g.clearSave && safe(() => g.clearSave(slotKey(e.worldId, false))));
+  openEnd = { e, r, w, limit }; endCtx = null;
+  setTimeout(() => {
+    ensureCss(); install();
+    const o = overlay(); if (!o) return;
+    o.hidden = false; o.classList.add('lb-open'); document.body.classList.add('lb-lobby-open');
+    if (!booted) { booted = true; boot(); }
+    go({ k: 'open-end' });
+  }, delay);
+}
+function renderOpenEnd() {
+  if (!openEnd) return renderOpen();
+  view = { k: 'open-end' }; ++token; trace('open-end');
+  const { e, r, w, limit } = openEnd; const o = P.openState(); const R = r || {};
+  const cleared = !!R.cleared; const season = R.season || (w && w.open ? w.open.season : 0);
+  const title = cleared ? `עברת את עונה ${season}!` : R.counted ? 'המסע נגמר' : 'העונה נגמרה';
+  const why = cleared ? `יצאת מהמירוץ בחודש ${e.months} מתוך ${limit}: +${R.points} נקודות.` : e.status === 'won' ? `יצאת מהמירוץ — אבל אחרי ${limit} החודשים של העונה.` : (e.end && e.end.reason === 'bankrupt') ? 'נגמר הכסף.' : `נגמרו ${limit} החודשים של העונה.`;
+  const T = w && w.open ? w.open.traits.map((id) => OE.traitOf(id)).filter(Boolean) : [];
+  html(`<div class="lb-shell lb-end lb-open-end ${cleared ? 'is-won' : 'is-lost'}">
+    <article class="end-card">
+      <p class="end-kicker">∞ ${esc(OE.OPEN_NAME)} · ${esc(w ? w.name : '')}</p>
+      <h1 class="end-title">${esc(title)}</h1>
+      <p class="end-near">${esc(why)}</p>
+      <div class="end-stats"><span><small>עונה</small><b>${num(String(season))}</b></span><span><small>נקודות במסע</small><b>${num(String(cleared ? R.score : (R.counted ? R.score : (o.run ? o.run.score : 0))))}</b></span><span><small>השיא</small><b>${num(String(Math.max(o.bestSeasons, o.run ? o.run.cleared : 0)))} עונות</b></span></div>
+      ${R.newBest ? '<p class="op-best">🏆 שיא חדש!</p>' : ''}
+      ${T.length ? `<div class="end-lesson"><b>🧭 מה היה מיוחד בעונה</b>${T.map((t) => `<p>${esc(t.icon)} <b>${esc(t.name)}</b>: ${esc(t.lesson)}</p>`).join('')}</div>` : ''}
+      <div class="end-lesson"><b>📚 השיעור ${esc(P.inW(w && w.baseId ? P.mapName(w.baseId) : ''))}</b><p>${esc((e.end && e.end.lesson) || (w && w.lesson) || '')}</p></div>
+      <div class="end-acts">${cleared && o.run ? `<button class="primary lb-big" data-act="open-go">▶ לעונה ${num(String(o.run.season))}</button>` : `<button class="primary lb-big" data-act="open-new">▶ מסע חדש</button>`}
+        <button data-act="home">למפה</button></div>
+    </article></div>`);
 }
 function libraryCard() {
   const c = LIB.counts();
@@ -1102,17 +1344,21 @@ async function startHistory(sid, cont = false) {
 function renderHome() {
   view = { k: 'home' }; const t = ++token; trace('home');
   const p = P.getProgress(); const me = net.me(); const goal = P.nextGoal();
+  // T33 (audit R4-06): one gold action per view. A saved game is the first thing a returning player sees ("▶ להמשיך…"), above the mission;
+  // an invite card owns the gold button while it is up; otherwise the mission's "לשחק ב…" is the gold one.
+  const ab = activeBanner(); const cont = ab ? null : homeSave(); const hero = !!cont || !!pendingJoin;   // a game open in this tab: "חזרה למשחק" instead
   html(`<div class="lb-shell lb-home">
-    ${activeBanner()}
-    ${pendingJoin && !me ? `<section class="lb-invite"><div class="lb-invite-ic">💌</div><div><h2>הוזמנת לקבוצה!</h2><p>בחר כינוי ונכניס אותך ישר לקבוצה.</p>${nickForm('איך יקראו לך בטבלאות?', 'lb-root-nick')}</div></section>` : ''}
+    ${ab}
+    ${inviteHtml(me)}
     ${topBar()}
-    <div class="lb-mission" role="note"><span class="lb-mission-ic" aria-hidden="true">🎯</span><span><small>המשימה הבאה</small><b>${esc(goal.text)}</b><em>${esc(goal.sub)}</em></span>${goal.worldId && P.isUnlocked(goal.worldId) ? `<button class="primary lb-mission-go" data-act="world" data-id="${goal.worldId}">יאללה</button>` : ''}</div>
+    ${cont ? continueHomeHtml(cont) : ''}
+    <div class="lb-mission" role="note"><span class="lb-mission-ic" aria-hidden="true">🎯</span><span><small>המשימה הבאה</small><b>${esc(goal.text)}</b><em>${esc(goal.sub)}</em></span>${goal.worldId && P.isUnlocked(goal.worldId) ? `<button class="${hero ? 'lb-cta2' : 'primary'} lb-mission-go" data-act="world" data-id="${goal.worldId}">לשחק ${esc(P.inW(worldOf(goal.worldId).name))} ←</button>` : ''}</div>
     ${emptyEnergyHtml()}
     <div class="lb-grid ${me ? '' : 'is-guest'}">
       <section class="lb-map" aria-labelledby="lbMapH">
         <div class="map-head"><h2 id="lbMapH">המפה</h2>${trailHtml(p)}</div>
         <div class="map-grid map-worlds">${mapGridHtml(p)}</div>
-        <div class="map-extra">${historyCard(p)}${libraryCard()}</div>
+        <div class="map-extra">${openCard()}${historyCard(p)}${libraryCard()}</div>
       </section>
       <section class="lb-card lb-daily" id="lbDaily" aria-label="האתגר היומי">${dailyHtml(cache.daily)}</section>
       <section class="lb-card lb-weekly" id="lbWeekly" aria-label="האתגר השבועי">${weeklyHtml(cache.weekly)}</section>
@@ -1123,13 +1369,53 @@ function renderHome() {
   refreshMuted();
   if (me) { loadDaily(t); loadWeekly(t); loadGroups(t); }
 }
+/** T33: the saved free / practice game to continue from home — the most recently saved one (wrapper savedAt), then the last map the
+ *  player looked at, then the latest map in the order of the game. Needs game.js (savedGame); home is redrawn once it has loaded. */
+function homeSave() {
+  if (!G || !G.savedGame) return null;
+  const seen = P.getProgress().lastSeenWorld; const list = [];
+  playableMap().forEach((m, i) => {
+    if (!P.isUnlocked(m.id)) return;
+    for (const learn of [false, true]) {
+      const key = slotKey(m.id, learn); const sv = safe(() => G.savedGame(key), null);
+      if (!sv || sv.future) continue;
+      const at = safe(() => { const raw = localStorage.getItem(key) || ''; const x = /"savedAt":(\d+)/.exec(raw.slice(-60)); return x ? +x[1] : 0; }, 0) || 0;
+      list.push({ id: m.id, name: m.name, learn, sv, at, i, seen: m.id === seen ? 1 : 0 });
+    }
+  });
+  list.sort((a, b) => b.at - a.at || b.seen - a.seen || (a.learn - b.learn) || b.i - a.i);
+  return list[0] || null;
+}
+function continueHomeHtml(c) {
+  const label = c.learn ? `▶ להמשיך בתרגול 🎓 · ${c.name} · חודש ${c.sv.month}` : `▶ להמשיך · ${c.name} · חודש ${c.sv.month}`;
+  return `<section class="lb-cont-home" aria-label="המשחק השמור שלך"><button class="primary lb-big" data-act="continue-free" data-id="${esc(c.id)}" data-learn="${c.learn ? '1' : '0'}">${esc(label)}</button>
+    ${c.sv.charName ? `<small>${esc(c.sv.charName)} · ממשיכים בדיוק מאותו מקום</small>` : ''}</section>`;
+}
+/** T38 (audit R4-07): the trail shows the maps already open (★ / the current number), then at most TWO locked steps — the next map, named
+ *  with how it opens, and the first map of the next world when it is a different world — and one "+N מפות בהמשך" count for the rest.
+ *  Never a wall of unlabelled 🔒 dots. */
+const TRAIL_LOCKS = 2;
 function trailHtml(p) {
   const L = mapList(); const play = L.filter((m) => m.playable); const soon = L.length - play.length;
-  return `<ol class="map-trail" aria-label="ההתקדמות שלך">${play.map((w, i) => {
-    const un = P.isUnlocked(w.id); const s = p.stars[w.id] || 0;
-    const g = w.group ? `${w.group.name} · ` : '';
-    return `<li class="${un ? 'un' : ''} ${un && !s ? 'cur' : ''} ${un && s ? 'done' : ''} ${w.mapNo === 1 && i > 0 ? 'w-start' : ''}" title="${esc(g + w.name)}"><span>${!un ? '🔒' : s ? '★'.repeat(s) : i + 1}</span></li>`;
-  }).join('')}${soon > 0 ? `<li class="soon" title="${soon} מפות בקרוב"><span>🔜 ${soon}</span></li>` : ''}</ol>`;
+  const open = []; const locked = [];
+  play.forEach((w, i) => (P.isUnlocked(w.id) ? open : locked).push({ w, i }));
+  const teaser = [];
+  if (locked.length) {
+    teaser.push(locked[0]);
+    const g0 = locked[0].w.group && locked[0].w.group.id;
+    const nextWorld = locked.find((x) => x.w.group && x.w.group.id !== g0 && x.w.mapNo === 1);
+    if (nextWorld && teaser.length < TRAIL_LOCKS) teaser.push(nextWorld);
+  }
+  const rest = locked.length - teaser.length;
+  const lockLi = ({ w }, k) => {
+    const g = w.group && (k > 0 || w.mapNo === 1) ? `עולם ${w.group.n}: ${w.group.name} · ` : '';
+    const how = unlockLine(w);
+    return `<li class="is-locked tease ${w.mapNo === 1 ? 'w-start' : ''}" data-id="${esc(w.id)}"><span aria-hidden="true">🔒</span><span class="tr-txt"><b>${esc(g + w.name)}</b>${how ? `<small>לפתוח: ${esc(how)}</small>` : ''}</span></li>`;
+  };
+  return `<ol class="map-trail" aria-label="ההתקדמות שלך">${open.map(({ w, i }) => {
+    const s = p.stars[w.id] || 0; const g = w.group ? `${w.group.name} · ` : '';
+    return `<li class="un ${!s ? 'cur' : 'done'} ${w.mapNo === 1 && i > 0 ? 'w-start' : ''}" title="${esc(g + w.name)}"><span>${s ? '★'.repeat(s) : i + 1}</span></li>`;
+  }).join('')}${teaser.map(lockLi).join('')}${rest > 0 ? `<li class="more"><span>+${rest} מפות בהמשך</span></li>` : ''}${soon > 0 ? `<li class="soon" title="${soon} מפות בקרוב"><span>🔜 ${soon}</span></li>` : ''}</ol>`;
 }
 /** 2026-11-25 (owner: "תחלק את המפות לעולמות"): the map is 6 worlds (chapters, P.mapGroups()), each a heading + "X/Y מפות הושלמו" + its open /
  *  locked / coming state + what you learn there, and a list of its maps — playable ones as cards (locked or open), planned ones as "בקרוב" pins
@@ -1177,6 +1463,7 @@ function worldCard(w, i, p) {
     isNew ? '<span class="map-tag-new">חדש!</span>' : '',
     isDaily ? '<span class="map-tag-daily">🎲 היומי של היום</span>' : '',
     sv ? `<span class="map-tag-save">▶ שמור · חודש ${esc(sv.month)}</span>` : svL ? `<span class="map-tag-save">🎓 תרגול · חודש ${esc(svL.month)}</span>` : '',
+    un && practiceOnly(w.id, p) ? `<span class="map-tag-learn">${PRACTICE_BADGE}</span>` : '',   // T08: a practice escape opened the next map
   ].join('');
   const late = !inDaily;   // the new worlds show what they teach, how hard they are and how long they take (BRIEF-worlds §5)
   return `<button class="map-card ${un ? '' : 'is-locked'} ${next ? 'is-next' : ''} ${s >= 3 ? 'is-max' : ''} ${late ? 'is-late' : ''}" data-act="world" data-id="${w.id}" style="--i:${i}">
@@ -1207,7 +1494,7 @@ function dailyHtml(d) {
   const streak = P.getProgress().lastDaily ? si.streak : (+d.streak || 0);
   let cta;
   if (played) cta = `<p class="lb-done">✓ שיחקת היום${d.my_status === 'won' ? ' ויצאת מהמירוץ' : ''}. אתגר חדש מחר — אל תשכח לחזור!</p>`;
-  else cta = `<button class="primary lb-big" data-act="daily">${d.my_status === 'playing' ? '▶ להמשיך את האתגר' : 'לשחק עכשיו'}</button>`;
+  else cta = `<button class="lb-cta2 lb-big" data-act="daily">${d.my_status === 'playing' ? '▶ להמשיך את האתגר היומי' : 'לשחק באתגר היומי'}</button>`;
   const streakLine = played
     ? `<div class="lb-streak"><span class="fire">🔥</span><b>${streak || 1}</b><span>${(streak || 1) === 1 ? 'יום ברצף' : 'ימים ברצף'}</span></div>`
     : streak > 0
@@ -1249,7 +1536,7 @@ function weeklyHtml(wk) {
   const done = wk.my_status === 'won' || wk.my_status === 'lost';
   return `${head}<span class="lb-timer dark">⏳ ${timeLeft(wk.ends_at)}</span></div>
     <div class="lb-wk-row"><img class="lb-thumb" src="${cardArt(w.id)}" alt=""><div><b>${esc(w.name)}</b>${un ? '' : ' <span class="lb-mini-lock">🔒 טעימה</span>'}<br><small>${esc(c.name)} · ${esc(c.desc || '')}</small></div></div>
-    ${done ? '<p class="lb-done">✓ סיימת את האתגר השבוע. נתראה בשבוע הבא.</p>' : `<button class="primary lb-wide" data-act="weekly">${wk.my_status === 'playing' ? '▶ להמשיך' : 'להתחיל את האתגר'}</button>`}
+    ${done ? '<p class="lb-done">✓ סיימת את האתגר השבוע. נתראה בשבוע הבא.</p>' : `<button class="lb-cta2 lb-wide" data-act="weekly">${wk.my_status === 'playing' ? '▶ להמשיך את האתגר השבועי' : 'להתחיל את האתגר השבועי'}</button>`}
     ${boardHtml(wk.board, { worldId: w.id, charId: c.id, maxMonths: undefined, limit: view.wkAll ? 50 : 5, more: view.wkAll ? null : 'wk-all' })}`;
 }
 async function loadWeekly(t) {
@@ -1272,7 +1559,7 @@ function groupsList(gs) {
 }
 function groupsShell(list) {
   return `<div class="lb-ch-head"><h2>הקבוצות שלי</h2></div><div id="lbGList">${list}</div>
-    <form class="lb-form" data-form="newgroup"><label for="lbGname">קבוצה חדשה</label><div class="inl"><input id="lbGname" name="name" maxlength="40" placeholder="למשל: ט׳3 בורסה"><button class="primary">לפתוח</button></div></form>
+    <form class="lb-form" data-form="newgroup"><label for="lbGname">קבוצה חדשה</label><div class="inl"><input id="lbGname" name="name" maxlength="40" placeholder="למשל: ט׳3 בורסה"><button class="lb-cta2">לפתוח קבוצה</button></div></form>
     <form class="lb-form" data-form="join"><label for="lbJcode">קיבלת קוד מחבר?</label><div class="inl"><input id="lbJcode" name="code" maxlength="6" placeholder="קוד" class="lb-code-in"><button>להצטרף</button></div></form>
     <p class="err" id="lbGErr" aria-live="polite"></p>${roomsOn() ? '<button class="rm-entry" data-act="rooms"><span class="rm-entry-ic" aria-hidden="true">🎲</span><span><b>חדר חי</b><small>לשחק עכשיו עם חברים — 2–4 שחקנים</small></span><span class="lb-chev" aria-hidden="true">‹</span></button>' : ''}`;
 }
@@ -1285,7 +1572,7 @@ async function loadGroups(t) {
 }
 async function joinCode(code) {
   pendingJoin = null;
-  safe(() => history.replaceState(null, '', location.pathname));
+  dropJoinParam();
   try { const g = await net.joinGroup(String(code).trim().toUpperCase()); toast('הצטרפת ל' + g.name + ' 🎉'); sfx('unlock'); cache.groups = null; renderGroup(g.id); }
   catch (e) { renderHome(); setTimeout(() => { const el = $('#lbGErr'); if (el) el.textContent = e.message; toast(e.message); }, 0); }
 }
@@ -1619,15 +1906,29 @@ function chalHtml(g, c) {
 }
 
 /* ============================================================ PROFILE */
+/** T08 (audit R1-03 / R1-12): the profile's totals come from the real map list, never a hard-coded "/ 12" — max = 3 × every playable map,
+ *  stars = P.totalStars (the same sum as the titles), done = maps finished in any way (★, a recorded best, or a practice escape:
+ *  P.worldFinished). Pure display: nothing here writes progress, so no star is ever lowered. */
+function starSummary(p = P.getProgress()) {
+  const ids = playableMap().map((m) => m.id);
+  const stars = P.totalStars(p);
+  return { stars, max: Math.max(stars, ids.length * 3), maps: ids.length, done: ids.filter((id) => safe(() => P.worldFinished(id, p), false)).length };
+}
+const starsLabel = (sm) => `${sm.stars} כוכבים מתוך ${sm.max}`;
+const doneLabel = (sm) => `${sm.done} מתוך ${sm.maps} מפות הושלמו`;
+/** A map escaped only in practice (cleared, but no ★ and no best): it opened the next map — say so, so 0★ does not look unsaved. */
+const practiceOnly = (id, p) => !!(p.cleared && p.cleared[id]) && !(p.stars[id] > 0) && p.best[id] == null;
+const PRACTICE_BADGE = '🎓 הושלם בתרגול';
 function renderProfile() {
   view = { k: 'profile' }; ++token; trace('profile');
   loadQuality();
   const p = P.getProgress(); const me = net.me(); const total = P.totalStars(p); const nt = P.nextTitle(p); const si = P.streakInfo();
+  const sm = starSummary(p);   // T08: the real totals (★ of 3 × every playable map; completed maps) — display only, P.stars untouched
   const curMin = TITLES[titleIdx(total)].min;
   const pct = nt ? Math.round(((total - curMin) / (nt.min - curMin)) * 100) : 100;
   const have = new Set(p.achievements);
   const rank = (a) => (have.has(a.id) ? 0 : a.hidden ? 2 : 1);
-  const achs = [...ACHIEVEMENTS].sort((a, b) => rank(a) - rank(b));
+  const achs = ACHIEVEMENTS.map(achText).sort((a, b) => rank(a) - rank(b));
   html(`<div class="lb-shell lb-profile">
     <div class="lb-bar"><button class="chip" data-act="home">› למפה</button></div>
     <section class="lb-card pf-head">
@@ -1635,14 +1936,14 @@ function renderProfile() {
       <div class="pf-id">
         ${me ? `<div class="pf-name"><h1>${esc(me.nickname)}</h1><button class="chip" data-act="rename-open">✏️ שינוי כינוי</button></div>
           <form class="lb-form pf-rename" data-form="rename" hidden><div class="inl"><input name="nick" maxlength="20" value="${esc(me.nickname)}" aria-label="כינוי חדש"><button class="primary">לשמור</button></div><p class="err" aria-live="polite"></p></form>`
-          : `<h1>אורח</h1>${nickForm('בחר כינוי כדי להופיע בטבלאות:')}`}
-        <div class="pf-title">${titleBadge(total)}<span class="pf-total">★ ${num(total + ' / 12')}</span></div>
+          : `<h1>אורח</h1>${nickForm('בחר כינוי כדי להופיע בטבלאות:', '', { primary: true })}`}
+        <div class="pf-title">${titleBadge(total)}<span class="pf-total" role="img" aria-label="${esc(starsLabel(sm))}"><span aria-hidden="true">★ ${num(sm.stars + ' / ' + sm.max)}</span></span><span class="pf-done" role="img" aria-label="${esc(doneLabel(sm))}"><span aria-hidden="true">🗺️ ${num(sm.done + ' / ' + sm.maps)} מפות הושלמו</span></span></div>
         <div class="pf-next"><div class="lb-bar-track"><i style="width:${pct}%"></i></div><small>${nt ? `עוד ${nt.need === 1 ? '★ אחד' : nt.need + '★'} לדרגת <b>${esc(nt.name)}</b>` : 'הדרגה הכי גבוהה. אגדה.'}</small></div>
         <div class="pf-stats"><span><b>${p.gamesPlayed}</b><small>משחקים</small></span><span><b>${p.wins}</b><small>יציאות מהמירוץ</small></span><span><b>🔥 ${si.streak}</b><small>רצף (שיא ${si.best})</small></span><span><b>${num(p.achievements.filter((id) => achs.some((a) => a.id === id)).length + '/' + achs.length)}</b><small>הישגים</small></span></div>
       </div>
     </section>
     <section class="lb-card pf-worlds"><h2>כוכבים לפי מפה</h2>
-      <div class="pf-wlist">${playableMap().map((w) => { const un = P.isUnlocked(w.id); return `<button class="pf-w ${un ? '' : 'is-locked'}" data-act="world" data-id="${w.id}">${artHtml(w.id)}<span><b>${esc(w.name)}</b><small>${un ? (p.best[w.id] ? `שיא: ${p.best[w.id]} חודשים` : 'עוד לא יצאת') : '🔒 נעול'}</small></span>${starsHtml(p.stars[w.id] || 0)}</button>`; }).join('')}</div>
+      <div class="pf-wlist">${playableMap().map((w) => { const un = P.isUnlocked(w.id); const pr = practiceOnly(w.id, p); return `<button class="pf-w ${un ? '' : 'is-locked'} ${pr ? 'is-practice' : ''}" data-act="world" data-id="${w.id}">${artHtml(w.id)}<span><b>${esc(w.name)}</b><small>${un ? (p.best[w.id] ? `שיא: ${p.best[w.id]} חודשים` : pr ? 'יצאת מהמירוץ בתרגול' : 'עוד לא יצאת') : '🔒 נעול'}</small>${pr ? `<em class="pf-practice">${PRACTICE_BADGE}</em>` : ''}</span>${starsHtml(p.stars[w.id] || 0)}</button>`; }).join('')}</div>
     </section>
     ${learnProfileHtml()}
     <section class="lb-card pf-pawns"><h2>הכלי שלך</h2>
@@ -1657,10 +1958,12 @@ function renderProfile() {
     ${adminHtml()}
     ${settingsHtml()}
     <section class="lb-card pf-recover"><h2>להעביר את השחקן למכשיר אחר</h2>
-      ${me ? `<p class="lb-note">קוד השחזור מעביר את השחקן, הכוכבים והקבוצות למכשיר אחר. <b>אל תשלח אותו לאף אחד</b> — מי שמחזיק בו שולט בשחקן שלך.</p>
-        <div class="pf-code"><button class="chip" data-act="code-show">👁️ להציג את הקוד</button><button class="chip" data-act="code-copy">📋 להעתיק</button></div><div id="pfCode" class="pf-codebox" hidden></div>` : '<p class="lb-note">יש לך שחקן במכשיר אחר? הדבק כאן את קוד השחזור שלו.</p>'}
+      ${me ? `<p class="lb-note">קוד השחזור מעביר את השחקן, הכוכבים של כל המפות והקבוצות למכשיר אחר. <b>אל תשלח אותו לאף אחד</b> — מי שמחזיק בו שולט בשחקן שלך.</p>
+        <div class="pf-code"><button class="chip" data-act="code-show">👁️ להציג את הקוד</button><button class="chip" data-act="code-copy">📋 להעתיק</button></div><div id="pfCode" class="pf-codebox" hidden></div>
+        <div class="pf-code pf-code-s"><button class="chip" data-act="code-short" aria-expanded="false" aria-controls="pfCodeS">✍️ ${esc(net.SHORT_CODE_LABEL || 'קוד קצר')}</button><button class="chip" data-act="code-copy-short">📋 להעתיק את הקוד הקצר</button></div><div id="pfCodeS" class="pf-codebox" hidden></div>` : '<p class="lb-note">יש לך שחקן במכשיר אחר? הדבק כאן את קוד השחזור שלו.</p>'}
       <form class="lb-form" data-form="restore"><label for="pfRestore">שחזור מקוד</label><div class="inl"><input id="pfRestore" name="code" placeholder="הדבק קוד שחזור" dir="ltr" autocomplete="off"><button>לשחזר</button></div><p class="err" aria-live="polite"></p></form>
     </section>
+    ${idBackupsHtml()}
     ${!me ? '' : P.isAdmin() ? '<section class="lb-card pf-delete" id="pfDeleteAdmin"><h2>מחיקת החשבון</h2><p class="lb-note">את החשבון של מנהל המשחק אי אפשר למחוק מתוך המשחק (השרת מסרב). אם צריך, עושים את זה ידנית בשרת.</p></section>' : deleteSectionHtml(me.nickname, { idp: 'pfDelete' })}
     <p class="lb-note pf-legal"><a href="privacy.html" target="_blank" rel="noopener">מדיניות פרטיות</a> · <a href="delete-account.html" target="_blank" rel="noopener">מחיקת חשבון</a></p>
   </div>`);
@@ -1854,7 +2157,7 @@ function renderDuel() {
       <p class="duel-sub">${esc(w.name)} · ${esc(c.name)} — אותו לוח, אותן קוביות, אותם קלפים.</p>
       ${d.r ? `<div class="duel-score"><small>התוצאה ${d.by ? 'של ' + esc(d.by) : 'שלו'}</small><b>${esc(resText(d.r))}</b></div>` : ''}
       <p class="lb-note">⭐ ★★ עד ${T.t2} חודשים · ★★★ עד ${T.t3}</p>
-      <div class="duel-acts"><button class="primary lb-big" data-act="duel-go">יאללה, לשחק ←</button></div>
+      <div class="duel-acts"><button class="primary lb-big" data-act="duel-go">לקבל את האתגר ולשחק ←</button></div>
       <p class="lb-note">משחק ידידותי, בלי טבלה. בסוף תוכל להחזיר אתגר.</p>
     </article>
   </div>`);
@@ -1863,6 +2166,7 @@ function clearDuelParam() { safe(() => { const q = new URLSearchParams(location.
 
 function onGameEnd(e, delay) {
   if (!e || !e.worldId) return;
+  if (OE.isOpenId(e.worldId)) return onOpenEnd(e, delay);   // ∞: a season's end — the local record only (never recordGame / finish)
   if (!RW && !t6Failed) { t6Mods().then(() => onGameEnd(e, delay)); return; }   // CR-33: normally already in (game.js imports them)
   const cfg = (G && G.activeConfig && safe(() => G.activeConfig())) || null;
   const same = !!(cfg && cfg.worldId === e.worldId && (cfg.mode || 'free') === (e.mode || 'free') && (e.worldId === 'h' || cfg.charId === e.charId));
@@ -1881,7 +2185,11 @@ function onGameEnd(e, delay) {
   // §7.1 learning: no stars, best, unlocks, titles, pawns, achievements, worldsPlayed, gamesPlayed, wins, ⚡, boards
   // T6 §9.3: the end of a continuation after the win records nothing (stars, best and unlocks were recorded at the win)
   const afterWin = !!(e.afterWin || (e.end && e.end.afterWin));
+  // T09: was ∞ already open (the STORED flag — P.openUnlocked() would set it) before this game was recorded?
+  const openBefore = !!safe(() => P.openState().unlocked, true);
   const res = afterWin ? { newPawns: [], newAchievements: [], titleBefore: '', titleAfter: '', afterWin: true } : learnMode ? P.recordLearnGame(e) : P.recordGame(e);
+  // T09 (audit R1-04): finishing the last map opens ∞ הכלכלה הפתוחה — announced on this end screen only (the flag is stored, so once)
+  if (!afterWin && !hist && !openBefore && e.worldId === safe(() => P.lastMapId(), null) && safe(() => P.openUnlocked() && P.openState().unlocked, false)) res.openUnlocked = true;
   gamesThisSession++;
   res.newLessons = [...sessLessons]; sessLessons = [];
   const learning = (e.end && e.end.learning) || (e.summary && e.summary.learning) || null;
@@ -1971,6 +2279,7 @@ function renderEnd(animate = false) {
       <div class="end-art ${hist ? 'hist' : ''}">${hist || PAINTED.has(w.id) ? `<img src="${hist ? HIST_ART : cardArt(w.id)}" alt="" data-fallback="remove">` : artHtml(w.id)}</div>
       <p class="end-kicker">${kicker}</p>
       <h1 class="end-title">${title}</h1>
+      ${openNewsHtml(res)}
       ${learn ? learnStarsHtml(won ? res.wouldStars || stars : 0) : `<div class="end-stars" role="img" aria-label="${stars} כוכבים מתוך 3">${[0, 1, 2].map((i) => `<span class="end-star ${!animate && i < stars ? 'on' : ''}" data-i="${i}" aria-hidden="true">★</span>`).join('')}</div>`}
       ${ranked ? `<div class="end-rank" id="endRank">${rankHtml()}</div>` : ''}
       ${duelHtml}
@@ -2036,6 +2345,7 @@ function renderEndT6(o) {
   const A = end.afterWin || e.afterWin || null;
   const head = `<p class="end-kicker">${kicker}</p>
       <h1 class="end-title">${A ? esc(A.title || T6S.T6.afterwinTitle) : title}</h1>
+      ${A ? '' : openNewsHtml(res)}
       ${A ? `<ul class="t6-awl">${(Array.isArray(A.lines) && A.lines.length ? A.lines : T6END.awLines(A)).map((l) => `<li>${iso(l)}</li>`).join('')}</ul>`
         : learn ? learnStarsHtml(won ? res.wouldStars || stars : 0) : `<div class="end-stars" role="img" aria-label="${stars} כוכבים מתוך 3">${[0, 1, 2].map((i) => `<span class="end-star ${!animate && i < stars ? 'on' : ''}" data-i="${i}" aria-hidden="true">★</span>`).join('')}</div>`}
       ${ranked ? `<div class="end-rank" id="endRank">${rankHtml()}</div>` : ''}
@@ -2108,9 +2418,11 @@ function learnHtml(e, res) {
   const lw = Math.round(Math.abs(lr) * 50);
   const luckTxt = Math.abs(lr) < 0.08 ? 'ניטרלי' : luck > 0 ? `+${fmtM(luck)}` : `−${fmtM(-luck)}`;
   const luckWord = Math.abs(lr) < 0.08 ? 'המזל לא הכריע' : luck > 0 ? 'המזל עזר לך' : 'המזל היה נגדך';
-  const sentence = L.sentence || (q >= 70 && luck < 0 ? 'ההחלטות שלך היו טובות — המזל פחות. עם אותן החלטות, בפעם הבאה סביר שתצא מהר יותר.'
-    : q >= 70 ? 'החלטות טובות. ככה בונים הצלחה שחוזרת על עצמה.' : luck > 0 ? 'המזל עזר יותר מההחלטות. בפעם הבאה: תזרים, כרית וחוב לפני כל קנייה.'
-    : 'יש מקום לשפר: תסתכל על הכרית, על עלות החוב ועל מה שכל נכס מכניס באמת.');
+  // T14 (audit R2-03): the sentence follows the outcome (summary.js endSentence) — the engine's learning.sentence only for a won game.
+  // Without summary.js (a failed lazy load) a lost game simply gets no closing sentence.
+  const won = e.status === 'won'; const prog = +(e.progress ?? (e.end && e.end.progress) ?? 0) || 0;
+  const band = Math.abs(lr) < 0.08 ? 0 : lr > 0 ? 1 : -1;   // = summary.js luckBand: the sentence and the bar never disagree about luck
+  const sentence = T6S && T6S.endSentence ? T6S.endSentence({ won, progress: prog, q, luck: band, engine: L.sentence || null }) : won && !/מזל/.test(L.sentence || '') ? (L.sentence || '') : '';
   const lr2 = (res && res.learn) || {};
   const ps = P.gamePrinciples(L);
   const improved = lr2.improved; const strongest = lr2.strongest || (ps.length ? ps.reduce((a, b) => (b.mastery > a.mastery ? b : a)) : null);
@@ -2127,7 +2439,7 @@ function learnHtml(e, res) {
     <small class="lr-sub">${dqWord(q)}${L.decisions ? ` · ${int(L.decisions)} החלטות` : ''}</small>
     <div class="lr-row"><span class="lr-l">מזל</span><span class="lr-bar luck" role="img" aria-label="${esc(luckWord)}"><i class="${luck >= 0 ? 'pos' : 'neg'}" style="width:${lw}%"></i></span><b>${iso(luckTxt)}</b></div>
     <small class="lr-sub">${luckWord}</small>
-    <p class="lr-why">${iso(sentence)}</p>
+    ${sentence ? `<p class="lr-why">${iso(sentence)}</p>` : ''}
     ${lines.join('')}
   </section>`;
 }
@@ -2239,7 +2551,7 @@ function newsHtml(e, res, resisted = '') {
     const pw = P.PAWNS.find((x) => x.id === id);
     out.push(`<button class="end-news end-pawn" data-act="end-pawn" data-id="${id}">${pawnHtml(id, P.getProgress().pawnColor, 'lg')}<span><small>כלי חדש נפתח!</small><b>${esc(pw.name)}</b><em>לחץ כדי לשחק איתו</em></span></button>`);
   }
-  const ach = res.newAchievements;
+  const ach = (res.newAchievements || []).map(achText);
   if (ach.length === 1) out.push(`<div class="end-news end-ach"><span class="end-news-ic">${ACH_ICON[ach[0].icon] || '🏅'}</span><span><small>הישג חדש</small><b>${esc(ach[0].name)}</b><em>${esc(ach[0].desc)}</em></span></div>`);
   else if (ach.length > 1) {
     out.push(`<details class="end-news end-ach end-achs"><summary><span class="end-news-ic">🏅</span><span><small>הישגים</small><b>+${ach.length} הישגים חדשים</b><em>${ach.map((a) => ACH_ICON[a.icon] || '🏅').join(' ')} · לחץ לפרטים</em></span></summary>
@@ -2277,36 +2589,51 @@ function mentorEndHtml(e) {
   if (!mentorLevels() || endCtx.hist || (e.mode || 'free') !== 'free' || (p.gamesPlayed + p.learnGames) !== 1 || p.mentorPref) return '';
   return `<div class="end-mentor"><span>${esc(T4.G1)}</span><button class="lb-toggle" data-act="mentor-hint" role="switch" aria-checked="false"><span>${T4.G4}</span><i></i></button></div>`;
 }
+/** T35 (audit R1-13): ONE primary action, at most three secondary ones visible, the rest under "עוד אפשרויות" (a <details>).
+ *  The primary is the step forward: the next map after a win that opened it (T35), ∞ after the last map (T09), "עוד פעם — אותו לוח"
+ *  after a loss, the board after a ranked game. "ללובי" is always visible. */
+const END_MORE = 'עוד אפשרויות';
+function endActs(primary, secondary, more) {
+  const vis = secondary.filter(Boolean).slice(0, 3); const rest = [...secondary.filter(Boolean).slice(3), ...more.filter(Boolean)];
+  return `<div class="end-acts">${primary}${vis.join('')}</div>${rest.length ? `<details class="end-more"><summary>${END_MORE}</summary><div class="end-more-b">${rest.join('')}</div></details>` : ''}`;
+}
+const lobbyBtn = '<button data-act="end-lobby">ללובי</button>';
 function endButtons(e, res, nextW, nextOpen) {
+  const openBtn = res && res.openUnlocked ? `<button class="primary lb-big" data-act="open-econ">♾️ ${esc(P.toW(OE.OPEN_NAME))} ←</button>` : '';
   if (e.branch) {   // T6 review M1: from a branch end the way back is the original, never a silent new practice over it
     const o = t6Origin(e);
-    return `<div class="end-acts">${o && o.cfg ? '<button class="primary lb-big" data-act="t6-origin">↩ חזרה למשחק המקורי</button>' : ''}<button class="${o && o.cfg ? '' : 'primary lb-big'}" data-act="end-learn">${T4.L7}</button></div>
-      <div class="end-more"><button class="chip" data-act="end-normal">${T4.L6}</button><button class="chip" data-act="end-lobby">ללובי</button></div>`;
+    return endActs(o && o.cfg ? '<button class="primary lb-big" data-act="t6-origin">↩ חזרה למשחק המקורי</button>' : `<button class="primary lb-big" data-act="end-learn">${T4.L7}</button>`,
+      [o && o.cfg ? `<button data-act="end-learn">${T4.L7}</button>` : '', `<button data-act="end-normal">${T4.L6}</button>`, lobbyBtn], []);
   }
   if (endCtx.learn) {   // §7.4: no duel / share; normal game or more practice, same world and character
     // P0 2026-11-24: a practice escape opens the next world — offer it first
     const nextL = nextW && nextOpen && e.status === 'won' ? `<button class="primary lb-big" data-act="end-next" data-id="${nextW.id}">למפה הבאה: ${esc(nextW.name)} ←</button>` : '';
-    return `<div class="end-acts">${nextL}<button class="${nextL ? '' : 'primary lb-big'}" data-act="end-normal">${T4.L6}</button><button data-act="end-learn">${T4.L7}</button></div>
-      <div class="end-more"><button class="chip" data-act="world" data-id="${e.worldId}">דמות אחרת</button><button class="chip" data-act="end-lobby">ללובי</button></div>`;
+    const prim = nextL || openBtn || `<button class="primary lb-big" data-act="end-normal">${T4.L6}</button>`;
+    return endActs(prim, [nextL || openBtn ? `<button data-act="end-normal">${T4.L6}</button>` : '', `<button data-act="end-learn">${T4.L7}</button>`, lobbyBtn],
+      [`<button data-act="world" data-id="${e.worldId}">דמות אחרת</button>`]);
   }
-  const btns = [];
   const free = e.mode === 'free' || e.mode === 'history'; const won = e.status === 'won';
   const sameOk = free && !!endCtx.seed;
   const showNext = nextW && nextOpen && !endCtx.duel && (res.unlockedWorld === nextW.id || won);
   const againLabel = free ? (endCtx.duel ? '↻ לוח חדש' : '↻ עוד פעם') : e.mode === 'challenge' ? 'לטבלת הקבוצה' : 'לטבלה';
-  const same = `<button class="${!won ? 'primary lb-big' : ''}" data-act="end-same">${!won ? '↻ עוד פעם — אותו לוח' : '↻ אותו לוח שוב'}</button>`;
-  if (showNext && res.unlockedWorld) btns.push(`<button class="primary lb-big" data-act="end-next" data-id="${nextW.id}">למפה הבאה: ${esc(nextW.name)} ←</button>`, `<button data-act="end-again">${againLabel}</button>`);
-  else if (sameOk && !won) btns.push(same, `<button data-act="end-again">${againLabel === '↻ עוד פעם' ? '↻ לוח חדש' : againLabel}</button>`);
-  else btns.push(`<button class="primary lb-big" data-act="end-again">${againLabel}</button>`);
-  if (showNext && !res.unlockedWorld) btns.push(`<button data-act="end-next" data-id="${nextW.id}">למפה הבאה: ${esc(nextW.name)} ←</button>`);
+  const nextBtn = (cls) => `<button class="${cls}" data-act="end-next" data-id="${nextW.id}">למפה הבאה: ${esc(nextW.name)} ←</button>`;
   const shareL = free ? (endCtx.duel ? 'להחזיר אתגר' : 'לאתגר חבר') : 'לשתף';   // T7 AX-2 label-in-name: the name starts with the visible words
-  btns.push(`<a class="lb-wa" id="endShare" href="${waHref(shareText())}" target="_blank" rel="noopener" aria-label="${shareL} בוואטסאפ"><span aria-hidden="true">📲 </span>${shareL}<span class="lb-hide-sm"> בוואטסאפ</span></a>`);
-  const more = [];
-  if (sameOk && won) more.push(`<button class="chip" data-act="end-same">↻ אותו לוח שוב</button>`);
-  if (e.mode === 'history') more.push(`<button class="chip" data-act="history">תקופה אחרת</button>`);
-  else if (free) more.push(`<button class="chip" data-act="world" data-id="${e.worldId}">דמות אחרת</button>`);
-  more.push(`<button class="chip" data-act="end-lobby">ללובי</button>`);
-  return `<div class="end-acts">${btns.join('')}</div><div class="end-more">${more.join('')}</div>`;
+  const share = `<a class="lb-wa" id="endShare" href="${waHref(shareText())}" target="_blank" rel="noopener" aria-label="${shareL} בוואטסאפ"><span aria-hidden="true">📲 </span>${shareL}<span class="lb-hide-sm"> בוואטסאפ</span></a>`;
+  const other = e.mode === 'history' ? '<button data-act="history">תקופה אחרת</button>' : free ? `<button data-act="world" data-id="${e.worldId}">דמות אחרת</button>` : '';
+  let primary; const sec = []; const more = [];
+  if (showNext) { primary = nextBtn('primary lb-big'); sec.push(`<button data-act="end-again">${againLabel}</button>`); if (sameOk) more.push('<button data-act="end-same">↻ אותו לוח שוב</button>'); }
+  else if (openBtn) { primary = openBtn; sec.push(`<button data-act="end-again">${againLabel}</button>`); if (sameOk) more.push('<button data-act="end-same">↻ אותו לוח שוב</button>'); }
+  else if (sameOk && !won) { primary = '<button class="primary lb-big" data-act="end-same">↻ עוד פעם — אותו לוח</button>'; sec.push(`<button data-act="end-again">${againLabel === '↻ עוד פעם' ? '↻ לוח חדש' : againLabel}</button>`); }
+  else { primary = `<button class="primary lb-big" data-act="end-again">${againLabel}</button>`; if (sameOk) sec.push('<button data-act="end-same">↻ אותו לוח שוב</button>'); }
+  sec.push(share, lobbyBtn);
+  if (nextW && nextOpen && !showNext && !endCtx.duel) more.push(nextBtn(''));   // a lost game on an already-open next map: still one tap away
+  more.push(other);
+  return endActs(primary, sec, more);
+}
+/** T09: the ∞ announcement under the title (once — the game that finished the last map). */
+function openNewsHtml(res) {
+  if (!res || !res.openUnlocked) return '';
+  return `<p class="end-open" role="status"><span aria-hidden="true">♾️</span> <b>נפתחה ${esc(OE.OPEN_NAME)}</b> — עונות בלי סוף ממפות שכבר עברת, כל עונה קצת קשה יותר.</p>`;
 }
 function duelLink(e) {
   const me = net.me();
@@ -2448,11 +2775,12 @@ function install() {
     if (ev.key !== 'Escape' || !lobbyVisible()) return;
     if (!document.getElementById('gm')?.hidden && document.getElementById('gm')) return;   // a ui.modal on top owns Escape
     // A11Y-2: topmost first — the lesson / legend sheet, then an open "עוד פרטים", then the view itself
+    if (closeAsk(false)) { ev.preventDefault(); return; }   // A4: the yes / no sheet is topmost
     if ($('#lbLesson')) { ev.preventDefault(); closeLesson(); return; }
     const more = document.activeElement && document.activeElement.closest && document.activeElement.closest('.wv-char');
     const openMore = more && more.querySelector('.wv-more[aria-expanded="true"]');
     if (openMore) { ev.preventDefault(); openMore.click(); openMore.focus({ preventScroll: true }); return; }
-    if (view.k === 'world' || view.k === 'group' || view.k === 'profile' || view.k === 'library') { ev.preventDefault(); go({ k: 'home' }); }
+    if (view.k === 'world' || view.k === 'group' || view.k === 'profile' || view.k === 'library' || view.k === 'open' || view.k === 'open-end') { ev.preventDefault(); go({ k: 'home' }); }
   });
 }
 async function onClick(ev) {
@@ -2525,6 +2853,29 @@ async function onClick(ev) {
     case 'rename-open': { const f = $('[data-form="rename"]'); if (f) { f.hidden = !f.hidden; if (!f.hidden) f.querySelector('input').select(); } return; }
     case 'code-show': { const box = $('#pfCode'); if (box) { box.hidden = !box.hidden; box.textContent = net.recoveryCode() || ''; b.textContent = box.hidden ? '👁️ להציג את הקוד' : '🙈 להסתיר'; } return; }
     case 'code-copy': return copyText(net.recoveryCode() || '', 'קוד השחזור הועתק. שמור אותו במקום בטוח');
+    case 'code-short': { const box = $('#pfCodeS'); if (box) { box.hidden = !box.hidden; box.textContent = box.hidden ? '' : net.recoveryCode({ short: true }) || ''; b.setAttribute('aria-expanded', String(!box.hidden)); } return; }
+    case 'code-copy-short': return copyText(net.recoveryCode({ short: true }) || '', 'הקוד הקצר הועתק. הוא מחזיר את החשבון בלי התקדמות מפות 5 ומעלה');
+    case 'idbak-use': {
+      const i = idBakIndex(id); if (i < 0) return renderProfile();
+      const it = net.identityBackups()[i]; const me = net.me(); const name = it.nickname || 'בלי כינוי';
+      const lines = [me ? `${qn(me.nickname)} (החשבון שבמכשיר עכשיו) יישמר כאן כגיבוי, ואפשר יהיה לחזור אליו באותה דרך.` : 'ההתקדמות שבמכשיר עכשיו (כאורח) תצורף לחשבון הזה.',
+        it.hasProgress ? `ההתקדמות של ${qn(name)} שנשמרה במכשיר תחזור.` : `הכוכבים של ${qn(name)} יחזרו מהשרת (מפות 1–4).`];
+      if (!(await askSheet({ title: `לעבור ל„${name}”?`, lines, yes: 'לעבור לחשבון הזה' }))) return;
+      b.disabled = true;
+      try { const j = idBakIndex(id); if (j < 0) throw new Error('החשבון הזה כבר לא שמור במכשיר'); return await afterRestore(await net.restoreBackup(j)); }
+      catch (e) { toast(e.message || 'לא הצלחנו לעבור לחשבון. בדוק את החיבור ונסה שוב.'); if (b.isConnected) b.disabled = false; }
+      return;
+    }
+    case 'idbak-del': {
+      const i = idBakIndex(id); if (i < 0) return renderProfile();
+      const it = net.identityBackups()[i]; const name = it.nickname || 'בלי כינוי';
+      const lines = [`הגיבוי של ${qn(name)} יימחק מהמכשיר הזה. החשבון עצמו נשאר בשרת, אבל בלי קוד השחזור שלו לא תוכל לחזור אליו.`];
+      if (it.hasProgress) lines.push('גם ההתקדמות שנשמרה איתו במכשיר (כולל מפות 5 ומעלה, שהשרת עוד לא שומר) תימחק. אי אפשר לבטל את זה.');
+      if (!(await askSheet({ title: `למחוק את „${name}” מהמכשיר?`, lines, yes: 'למחוק מהמכשיר', danger: true }))) return;
+      const j = idBakIndex(id);
+      if (j >= 0 && net.forgetBackup(j)) toast(`„${name}” נמחק מהמכשיר`); else toast('לא הצלחנו למחוק. נסה שוב.');
+      return renderProfile();
+    }
     case 't6-rewind': sfx('click'); return bus.emit('t6:rewind', { k0: +b.dataset.k0, origin: 'last' });       // T6 §7.4 (rewind.js refuses ranked)
     case 't6-moments': sfx('click'); return bus.emit('t6:moments', { origin: 'last' });
     case 't6-afterwin': sfx('click'); return bus.emit('game:afterwin', {});                                       // T6 §9.3
@@ -2548,6 +2899,9 @@ async function onClick(ev) {
     case 'groups-view': return go({ k: 'groups' });
     case 'rooms': sfx('click'); return go({ k: 'rooms' });
     case 'history': sfx('click'); return go({ k: 'history' });
+    case 'open-econ': sfx('click'); return go({ k: 'open' });
+    case 'open-go': return startOpen();
+    case 'open-new': return startOpen({ fresh: true });
     case 'history-go': return startHistory(id, false);
     case 'history-continue': return startHistory(id, true);
     case 'send-energy': {
@@ -2558,6 +2912,8 @@ async function onClick(ev) {
       return;
     }
     case 'duel-go': { const d = pendingDuel; if (!d) return renderHome(); const ok = await startFree(d.worldId, d.charId, { seed: d.seed, title: 'דו־קרב', duel: { by: d.by, r: d.r } }); if (ok) { pendingDuel = null; clearDuelParam(); } return; }
+    case 'join-accept': { if (!pendingJoin) return renderHome(); if (!net.hasMe()) return needNick(); b.disabled = true; sfx('click'); return joinCode(pendingJoin); }
+    case 'join-decline': sfx('click'); declineJoin(); return renderHome();
     case 'duel-skip': pendingDuel = null; clearDuelParam(); return go({ k: 'home' });
     case 'end-next': sfx('click'); return go({ k: 'world', id });
     case 'end-lobby': sfx('click'); return go({ k: 'home' });
@@ -2579,7 +2935,7 @@ async function onSubmit(ev) {
       safe(() => localStorage.removeItem(REFK));
       await P.pushNow();
       sfx('unlock'); toast(`ברוך הבא, ${n}!`);
-      if (pendingJoin) return joinCode(pendingJoin);
+      if (pendingJoin && f.dataset.join === '1') return joinCode(pendingJoin);   // T07: only the invite's own form ("לבחור כינוי ולהצטרף") joins
       if (pendingRoom && roomsOn()) return go({ k: 'rooms', code: pendingRoom });   // wave 3b: ?room=CODE after choosing a nickname
       return rerender();
     }
@@ -2607,10 +2963,11 @@ async function onSubmit(ev) {
     if (kind === 'admin-search') { await loadAdminList(f.q.value.trim()); return; }
     if (kind === 'restore') {
       const code = f.code.value.trim(); if (!code) throw new Error('הדבק קוד שחזור');
-      const prof = await net.restore(code);
-      P.mergeProfile(prof); await P.pushNow(); revealAfterMerge();
-      cache.daily = cache.weekly = cache.groups = null; cache.group = {};
-      checkAdmin(); sfx('unlock'); toast(`השחקן שוחזר. ברוך שובך, ${prof.nickname}!`); return renderProfile();
+      const pk = net.parseRecoveryCode(code);   // throws 'קוד שחזור לא תקין' — nothing changed
+      if (btn) btn.disabled = false;
+      if (!(await restoreAsk(pk))) return;
+      if (btn && btn.isConnected) btn.disabled = true;
+      return await afterRestore(await net.restore(code));
     }
   } catch (e) {
     if (err) err.textContent = e.message; else toast(e.message);
@@ -2641,6 +2998,7 @@ bus.on('reward', onQuizReward);
 bus.on('achievement', (p) => {
   const cfg = G && G.activeConfig ? safe(() => G.activeConfig()) : null;
   if (cfg && cfg.learn) return;                            // T4 §7.1: learning games record no achievements and grant no ⚡
+  if (cfg && OE.looksOpen(cfg.worldId)) return;            // ∞ owner: a season game records no achievements and grants no ⚡ ("בלי טבלאות ובלי פרסים")
   const fresh = P.addAchievements((p && p.ids) || []); fresh.forEach((a, i) => { EN.grantOnce('ach:' + a.id, ACH_ENERGY, 'achievement'); setTimeout(() => achToast(a), i * 900); });
 });
 // T4 §4.6: the tutorial counts as done when the intro card closes (onboard.js), not when the game is launched

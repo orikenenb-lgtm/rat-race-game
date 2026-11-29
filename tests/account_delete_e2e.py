@@ -6,7 +6,7 @@
 #   /delete-account.html with and without an identity (recovery code), the mailto link, /privacy.html links resolve.
 # Run: SRC=. COPY_DIR=/tmp/del-copies PORT_BASE=13500 bash tests/serve_copies.sh
 #      RR_SHOTS=docs/full-upgrade/shots/account-delete python3 tests/account_delete_e2e.py [http://localhost:13501/]
-import asyncio, base64, json, os, sys, random
+import asyncio, base64, json, os, sys, random, time
 from urllib.parse import unquote
 from playwright.async_api import async_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import fakebackend as FB
@@ -53,7 +53,8 @@ async def lobby_case(b, vp, label, device):
     G = fb.seed_group(A, name=f'טסט קבוצה {label}', members=[B]); solo = fb.seed_group(A, name=f'טסט לבד {label}')
     ctx, pg = await page(b, vp, label)
     await pg.goto(BASE); await pg.wait_for_selector('.lb-home')
-    await with_identity(pg, A, DEVICE); await pg.wait_for_selector('.lb-home')
+    idb = json.dumps({'v': 1, 'items': [{'at': int(time.time() * 1000), 'reason': 'restore', 'raw': json.dumps({'id': 'other-' + label, 'secret': 's', 'nickname': 'טסט־קודם'})}]})
+    await with_identity(pg, A, {**DEVICE, 'rr2-id-bak': idb}); await pg.wait_for_selector('.lb-home')
     await pg.wait_for_timeout(600)
     await pg.click('[data-act="profile"]'); await pg.wait_for_selector('.lb-profile')
     sec = pg.locator('#pfDelete')
@@ -106,6 +107,9 @@ async def lobby_case(b, vp, label, device):
     tab2 = None
     if device:   # a second open tab of the game must not keep (and re-save) the deleted identity / wiped progress
         tab2 = await ctx.new_page(); await tab2.goto(BASE); await tab2.wait_for_selector('.lb-home'); await tab2.evaluate('window.__tab2 = 1')
+    # T06 policy: the other account kept on this device is listed (box on only) with its own checkbox, default on
+    ids_vis = await pg.is_visible('#pfDeleteIds'); ids_txt = await pg.inner_text('.acct-ids') if ids_vis else ''
+    check(ids_vis == device and (not device or ('שחקן נוסף' in ids_txt and await pg.is_checked('#pfDeleteIds'))), f'{label}: "other players on this device" checkbox shown only with the device box ({ids_vis}, {ids_txt!r})')
     await pg.fill('#pfDeleteNick', A['nickname']); await pg.press('#pfDeleteNick', 'Enter'); await pg.wait_for_selector('[data-step="2"]:not([hidden])')
     async with pg.expect_navigation(timeout=15000):
         await pg.click('[data-acct="confirm"]')
@@ -117,6 +121,7 @@ async def lobby_case(b, vp, label, device):
     check(await ls(pg, 'rr2-pending-finish') is None and await ls(pg, 'rr2-seen-chal') is None and await ls(pg, 'rr2-save-0b9c4a3e-1111-4222-8333-944455556666') is None,
           f'{label}: server-linked keys removed (pending results, seen challenges, ranked slot)')
     check(await ls(pg, 'rr2-settings') == '{"muted":true}', f'{label}: preferences kept (rr2-settings)')
+    check((await ls(pg, 'rr2-id-bak') is None) == device, f'{label}: the other account\'s backup (rr2-id-bak) {"removed" if device else "kept"}')
     if device:
         prog = json.loads(await ls(pg, 'rr2-progress') or '{}')
         check(await ls(pg, 'rr2-save-free-w1') is None and await ls(pg, 'rr2-ghosts') is None and not (prog.get('stars') or {}).get('w1'),

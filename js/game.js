@@ -27,7 +27,10 @@ import { tileSheet, tileText, whereText, stepsTo, landedText, prepareWorldText }
 import { packCheckpoint, unpackCheckpoint } from './ckcodec.js';
 import { nextMilestone, moneyHubModel } from './hudgoal.js';
 import { NEWS as WV3NEWS } from './render/worldview1420.js';   // w14 / w17 / w18 / w19 / w20: the news kinds (icon, bad, keep)
+import { NEWS as WV4NEWS } from './render/worldview2125.js';   // w21 / w22 / w23 / w24 / w25: the news kinds (icon, bad, keep)
+import { levelFrom2125, audit2125 } from './render/vocab2125.js';   // w21 / w22 / w23 / w25: their city levels and the cityAudit fields
 import * as CL from './candlelog.js';   // CATALOG-25 §3.9: light candle view — candles rebuilt from st.actions (never saved)
+import { isOpenId, ensureOpenWorld } from './worlds/open-economy.js';   // ∞ הכלכלה הפתוחה: a season's world is registered before its game
 import { debtSnap, newDebt } from './hudgoal.js';   // wave 2 (A2 G-07): new-debt chip = difference of two engine snapshots   // 3D upgrade wave 1: tile names / descriptions (render-side)
 /* wave 3b — live rooms: a RemoteDriver (js/remote.js) holds the game on the server. D = null → a local game, nothing changes.
  * With D: every engine mutation is an intent (await), S is replaced in place by the server's redacted view, no saves/⚡/ghosts. */
@@ -139,14 +142,61 @@ export function saveKeyFor(cfg) {
 }
 const keyOf = (k) => (typeof k === 'string' ? k : saveKeyFor(k));
 let quotaWarned = false;
+/** T03 (R3-P2): did the last local write of this game succeed? "נשמר" is said only then. null = nothing written yet. */
+let savedOk = null;
+/** T04: this page's game lost the slot to another tab / device (the newer save is kept) — nothing more is written from here */
+let conflicted = false;
 function persist() {
-  if (!S || !CFG || D) return;
-  const r = saves.write(saveKeyFor(CFG), CFG, S);
+  if (!S || !CFG || D || conflicted) return;
+  const key = saveKeyFor(CFG);
+  const r = saves.write(key, CFG, S);
+  if (r.conflict) { onSlotConflict(); return; }
+  savedOk = !!r.ok || !!r.future;   // a refused future-save overwrite keeps that save on purpose: not a storage failure
   // full (quota) or blocked storage (SecurityError, review m-2): tell the player once per game; a refused future-save
   // overwrite is not a storage failure (the future save is kept on purpose)
   if (!r.ok && !r.future && !quotaWarned) { quotaWarned = true; toastWhenIdle(r.quota ? SS.S7 : SS.S7b, { kind: 'bad', ms: 8000 }); }
+  saveState();
   branchNotice();
 }
+/** T03: the HUD home button says "נשמר" only after a successful write; a ranked game also shows whether the server has the latest
+ *  checkpoint. → {local: true|false|null, server: 'ok'|'pending'|'offline'|null} (also on bus 'save:state' and #homeBtn[data-save|data-sync]). */
+let syncSt = null;
+export function saveStatus() { return { local: savedOk, server: syncSt }; }
+function saveState() {
+  const b = typeof document !== 'undefined' ? document.getElementById('homeBtn') : null;
+  if (b) {
+    const loc = savedOk === false ? 'המשחק לא נשמר במכשיר' : savedOk ? 'המשחק נשמר' : '';
+    const srv = syncSt === 'ok' ? 'נשמר גם בשרת' : syncSt === 'pending' ? 'שולחים לשרת…' : syncSt === 'offline' ? 'השרת עוד לא קיבל את המהלך האחרון' : '';
+    const say = [loc, srv].filter(Boolean).join(' · ');
+    b.setAttribute('aria-label', say ? `לובי (${say})` : 'לובי'); b.title = say ? `חזרה ללובי — ${say}` : 'חזרה ללובי';
+    b.dataset.save = savedOk === false ? 'failed' : savedOk ? 'ok' : 'none';
+    if (syncSt) b.dataset.sync = syncSt; else delete b.dataset.sync;
+  }
+  try { bus.emit('save:state', saveStatus()); } catch (e) { /* ignore */ }
+}
+function setSync(s) { if (syncSt !== s) { syncSt = s; saveState(); } }
+/** T04: another tab (or device) moved this game's slot on — stop here, keep the newer save, never roll it back. */
+function onSlotConflict() {
+  if (conflicted) return;
+  conflicted = true; gen++; busy = false;
+  try { closeCard(); } catch (e) { /* no card */ }
+  try { ui.setRollEnabled(false); } catch (e) { /* no HUD */ }
+  toastWhenIdle(saves.STR_CONFLICT, { kind: 'bad', ms: 8000 });
+  bus.emit('lobby:open', {});
+}
+// T04: the slot of the running game written by another tab → stop at once (the write guard would refuse our next write anyway)
+if (typeof addEventListener === 'function') addEventListener('storage', (ev) => {
+  try { if (!S || S.over || D || conflicted || !CFG || !ev || ev.key !== saveKeyFor(CFG)) return; if (saves.stale(ev.key, S)) onSlotConflict(); } catch (e) { /* ignore */ }
+});
+// T03: a progress / pending-result write that failed even after making room is never silent (once per kind per page)
+const saveFailWarned = new Set();
+if (typeof addEventListener === 'function') addEventListener('rr:save-failed', (ev) => {
+  // only while a game is on screen (the lobby has its own toast: wiring lane A4 listens too and skips an event with detail.shown)
+  const d = (ev && ev.detail) || {}; if (d.what === 'game' || !S || S.over || summarized) return;   // game slots: persist() above
+  if (saveFailWarned.has(d.what)) { d.shown = true; return; }
+  saveFailWarned.add(d.what); d.shown = true;
+  try { toastWhenIdle(d.text || saves.STR_SAVE_FAILED.progress, { kind: 'bad', ms: 9000 }); } catch (e) { /* no UI yet */ }
+});
 /** T6 verify D4: a practice branch that saves.js removed to make room (this write, a backup, a new branch) is never silent */
 function branchNotice() {
   const gone = typeof saves.takeRemovedBranches === 'function' ? saves.takeRemovedBranches() : [];
@@ -163,26 +213,27 @@ function toastWhenIdle(text, opts) { ui.toast(text, { ...opts, urgent: true }); 
 let ckBusy = false, ckNext = null, ckTimer = 0;
 const ranked = () => !!(CFG && CFG.resultId && CFG.mode && CFG.mode !== 'free' && (!net.hasMe || net.hasMe()));
 function checkpoint() {
-  if (!S || D || !ranked()) return;
+  if (!S || D || !ranked() || conflicted) return;   // T04: a tab that lost its game to another one sends nothing more
   S.ui.seq = (S.ui.seq || 0) + 1;
   persist();
   ckNext = { rid: CFG.resultId, seq: S.ui.seq, state: packCheckpoint(S) };   // wave 3a (ONLINE §13): key-order safe (js/ckcodec.js)
+  if (syncSt !== 'offline') setSync('pending');
   pumpCheckpoint();
 }
 async function pumpCheckpoint() {
   if (ckBusy || !ckNext) return;
   const job = ckNext; ckNext = null; ckBusy = true;
   let retry = false;
-  try { await net.checkpoint(job.rid, job.seq, job.state); }
+  try { await net.checkpoint(job.rid, job.seq, job.state); if (CFG && CFG.resultId === job.rid && !ckNext) setSync('ok'); }
   catch (e) {
     const code = e && e.code;
-    if (code === 'stale_checkpoint') { /* a newer state is already on the server */ }
+    if (code === 'stale_checkpoint') { if (CFG && CFG.resultId === job.rid && !ckNext) setSync('ok'); /* a newer state is already on the server */ }
     else if (code === 'diverged_checkpoint') { ckNext = null; ckBusy = false; divergedFromServer(e); return; } // T6 §8.1 (server trigger awaiting the owner)
     else if (!code) retry = true; // network / no answer
-    else console.warn('checkpoint rejected', code);
+    else { console.warn('checkpoint rejected', code); if (CFG && CFG.resultId === job.rid) setSync('offline'); }
   }
   ckBusy = false;
-  if (retry && !ckNext) { ckNext = job; clearTimeout(ckTimer); ckTimer = setTimeout(pumpCheckpoint, 8000); return; }
+  if (retry && !ckNext) { ckNext = job; if (CFG && CFG.resultId === job.rid) setSync('offline'); clearTimeout(ckTimer); ckTimer = setTimeout(pumpCheckpoint, 8000); return; }
   if (ckNext) pumpCheckpoint();
 }
 addEventListener('online', () => pumpCheckpoint());
@@ -203,7 +254,7 @@ export function savedGame(k) {
   return out;
 }
 export function clearSave(k) { saves.clear(keyOf(k)); }
-export function hasActiveGame() { return !!(S && !S.over && !summarized); }   // wave 3a: a summarised run has ended (E.endNow)
+export function hasActiveGame() { return !!(S && !S.over && !summarized && !conflicted); }   // wave 3a: a summarised run has ended (E.endNow); T04: nor a game another tab took over
 export function activeConfig() { return CFG ? { ...CFG } : null; }
 
 /* ============================================================ init */
@@ -321,7 +372,7 @@ function onContext(ev) {
 }
 
 /* ============================================================ מצב קל (lite) switch + notices */
-let liteJustOn = false, noticeDone = false;
+let liteJustOn = false, noticeDone = false, liteAfterRoll = false, rolledHere = false;   // A4 (A2 hook): the N7 "מצב קל" offer waits for the first roll
 function syncLiteBtn() {
   const b = $('#liteBtn'); if (!b) return;
   const on = scene.kind !== '3d';
@@ -359,6 +410,9 @@ function rendererNotice() {
   if (rendererInfo.kind === '3d') { try { failed = scene.failedModels(); } catch (e) { failed = []; } }
   const n = OV.noticeFor({ ...rendererInfo, failed: failed.length, lowPower: !!scene.lowPower, liteOffered: !!settings.liteOffered, liteAllowed: flag('board2d') !== 'off' });
   if (!n) return;
+  // A4 / A2 review: "התלת־ממד כבד?" is a guess from the device class — offered only once the player has rolled in this page (they have
+  // seen the board move), never over the world banner of a new game. A cause the player must know about (N1–N8 failures) is not delayed.
+  if (n.id === 'N7' && !rolledHere) { liteAfterRoll = true; return; }
   noticeDone = true;
   if (!n.text) return;
   if (n.id === 'N7') { settings.liteOffered = true; writeSettings({ liteOffered: true }); }
@@ -519,7 +573,8 @@ export function cityAudit() {
   const ins = Object.fromEntries(cm.filter((m) => Array.isArray(m.lines) && m.solvency != null).map((m) => [m.key, { lines: m.lines.map((x) => ({ line: x.line, prem: x.prem, rel: x.rel, stop: !!x.stop })), solvency: m.solvency, xol: m.xol, qs: !!m.qs, bond: !!m.bond, stormSeason: !!m.stormSeason, cats: m.cats }]));
   const listco = Object.fromEntries(cm.filter((m) => Array.isArray(m.candle) && Array.isArray(m.divisions)).map((m) => [m.key, { listed: !!m.listed, price: m.price, peer: m.peer, candle: m.candle.slice(), divisions: m.divisions.map((d) => ({ ...d })), activist: !!m.activist }]));
   const fund = Object.fromEntries(cm.filter((m) => Array.isArray(m.book) && m.aum != null).map((m) => [m.key, { aum: m.aum, peak: m.peak, pending: m.pending, gate: !!m.gate, book: m.book.map((b) => ({ co: b.co, w: b.w })), idxProduct: !!m.idxProduct }]));
-  return { want, scene: have, pos: S.pos, turn: S.turn || 0, pawnTile, levels, occ, plant, chain, managers, proj, energy, hold, club, sponsors, subs, app, divs, farm, bank, lab, ins, listco, fund };
+  const { pe, city, port, apex } = audit2125(cm);   // w21 / w22 / w23 / w25: the fund's table, the master plan, the tanker port, the crowned tower
+  return { want, scene: have, pos: S.pos, turn: S.turn || 0, pawnTile, levels, occ, plant, chain, managers, proj, energy, hold, club, sponsors, subs, app, divs, farm, bank, lab, ins, listco, fund, pe, city, port, apex };
 }
 
 /* ============================================================ T5 CR-B1: business stages / upgrade levels in the city */
@@ -547,6 +602,7 @@ function levelOf(entry, m) {
   if (Array.isArray(entry.candle) && Array.isArray(entry.divisions)) return { kind: 'listco', listed: !!entry.listed, price: entry.price ?? 0, peer: entry.peer ?? 0, candle: entry.candle, divisions: entry.divisions, activist: !!entry.activist };
   // w20 (funds.js cityModels): the fund — money managed vs its peak, redemptions waiting, the gate, the book, the index product
   if (Array.isArray(entry.book) && entry.aum != null) return { kind: 'fund', aum: entry.aum, peak: entry.peak ?? entry.aum, pending: entry.pending ?? 0, gate: !!entry.gate, book: entry.book, idx: !!entry.idxProduct };
+  { const L2 = levelFrom2125(entry); if (L2) return L2; }   // w21 lbo / w22 capture / w23 carry / w25 apex cityModels (vocab2125.js)
   // w16 (harvest.js cityModels): the farm — its fields (crop, phase, hedged share, irrigated), the silo, the supply regime
   if (Array.isArray(entry.fields)) return { kind: 'farm', fields: entry.fields, silo: entry.silo ?? 0, regime: entry.regime || 'normal' };
   // w5 (season.js cityModels): occupancy decile / closed on the asset's own city piece; a closed wing from the panel rows
@@ -584,7 +640,7 @@ function syncLevels(animate) {
     if (scene.kind !== 'none' && typeof scene.hasKey === 'function' && !scene.hasKey(e.key)) continue;   // w7: a module piece (a manager's office) joins the city at the next reconcile — its level waits for it
     const L = levelOf(e, m); const prev = prevLevels.get(e.key); const changed = JSON.stringify(L) !== JSON.stringify(prev ?? null);
     if (!changed) continue;
-    try { scene.setLevel(e.key, L, { animate: animate && prev !== undefined && !(L && (L.kind === 'occ' || L.kind === 'plant' || L.kind === 'stock' || L.kind === 'build' || L.kind === 'energy' || L.kind === 'hold' || L.kind === 'club' || L.kind === 'sponsor' || L.kind === 'sub' || L.kind === 'app' || L.kind === 'div' || L.kind === 'farm' || L.kind === 'bank' || L.kind === 'lab' || L.kind === 'ins' || L.kind === 'listco' || L.kind === 'fund' || (L.kind === 'branch' && prev && prev.n >= L.n))) }); } catch (x) { console.warn(x); }   // w5 occupancy / w6 line state / w7 stock / w8 sites change every month: no bump (a branch bumps when it ramps up a stage)
+    try { scene.setLevel(e.key, L, { animate: animate && prev !== undefined && !(L && (L.kind === 'occ' || L.kind === 'plant' || L.kind === 'stock' || L.kind === 'build' || L.kind === 'energy' || L.kind === 'hold' || L.kind === 'club' || L.kind === 'sponsor' || L.kind === 'sub' || L.kind === 'app' || L.kind === 'div' || L.kind === 'farm' || L.kind === 'bank' || L.kind === 'lab' || L.kind === 'ins' || L.kind === 'listco' || L.kind === 'fund' || L.kind === 'pe' || L.kind === 'city' || L.kind === 'port' || L.kind === 'apex' || (L.kind === 'branch' && prev && prev.n >= L.n))) }); } catch (x) { console.warn(x); }   // w5 occupancy / w6 line state / w7 stock / w8 sites change every month: no bump (a branch bumps when it ramps up a stage)
     const name = ((m.assets || []).find((a) => a.id === e.key) || {}).name || '';
     if (animate && prev && L && L.kind === 'biz' && L.n > prev.n) { ui.feedback?.('levelUp', { key: e.key, level: L, name }); sfx('unlock'); }
     if (animate && prev && L && L.kind === 'biz' && L.n < prev.n) ui.feedback?.('levelDown', { key: e.key, level: L, name });
@@ -660,7 +716,7 @@ async function startInner(cfg, my) {
   initShell();
   if (endObs) { endObs.disconnect(); endObs = null; }
   prevLevels.clear();
-  busy = true; quotaWarned = false;
+  busy = true; quotaWarned = false; savedOk = null; syncSt = null; conflicted = false; saveState();
   closeCard(); ui.hideCoach(); ui.toggleSheet(false); ui.setRollEnabled(false);
   // WebGL died while the lobby was up: this start uses the 2D board
   if (ctxDead && scene.kind === '3d') { ctxDead = false; try { scene.dispose(); } catch (e) { /* ignore */ } scene = nullScene; initDone = false; initP = null; forced2d = 'context-lost'; noticeDone = false; }
@@ -673,7 +729,7 @@ async function startInner(cfg, my) {
   // worlds wave 0: a lazy world (w5 …) needs its rules before createGame / resume / deserialize. The lobby loads them first; this covers
   // every other way in (main.js resume after a 2D → 3D reload, a room start, the fallback lobby).
   if (cfg.worldId && cfg.worldId !== 'h' && typeof E.ensureWorld === 'function' && typeof E.isLoaded === 'function' && !E.isLoaded(cfg.worldId)) {
-    try { await E.ensureWorld(cfg.worldId); }
+    try { await (isOpenId(cfg.worldId) ? ensureOpenWorld(cfg.worldId) : E.ensureWorld(cfg.worldId)); }
     catch (e) { console.warn('world rules', e); if (my !== gen) return false; busy = false; OV.hideLoading(); ui.toast('לא הצלחנו לטעון את המפה. בדוק את החיבור ונסה שוב.', { kind: 'bad', ms: 6000 }); bus.emit('lobby:open', {}); return false; }
     if (my !== gen) return false;
   }
@@ -726,6 +782,7 @@ async function startInner(cfg, my) {
   const key = saveKeyFor(cfg);
   const isRanked = !!cfg.resultId;
   let st = null, srcCfg = null, srcUi = null, note = null;
+  const ckForm = cfg.state != null ? rewind.checkpointForm(cfg.state) : null;   // T05: an old-form checkpoint is rebuilt from its log
   if (cfg.state != null) { cfg.state = unpackCheckpoint(cfg.state); if (!cfg.state) return rankedFail(); }   // wave 3a: v2 wrapper or the old bare state
   if (D && cfg.room) st = D.adopt({ ui: {} });   // wave 3b: the server's view is the state (no local save)
   else if (cfg.state || cfg.resume) {
@@ -741,10 +798,11 @@ async function startInner(cfg, my) {
     if (local) { srcCfg = lr.cfg; srcUi = lr.ui; }
     if (cfg.state) {
       // server checkpoint: the source of truth for ranked games — unless this device already got further
+      // T05 (R3-C1): an equal local save is preferred; an old-form (jsonb re-ordered) server state is replayed from its action log
       let srv = null;
-      try { srv = E.deserialize(cfg.state); } catch (e) { console.warn('bad server checkpoint', e); }
+      try { srv = rewind.serverState(cfg.state, ckForm); } catch (e) { console.warn('bad server checkpoint', e); }
       if (!srv || !srv.worldId) return rankedFail();
-      st = rewind.pickRankedState(local, srv);
+      st = rewind.pickRankedState(local, srv, { strict: lr.status === 'migrated' });   // review: a migrated local copy yields to the server on a tie
       if (st === local && lr.status === 'migrated') note = 'migrated';
     } else {
       st = local;
@@ -1004,14 +1062,14 @@ function showNoEnergy(en, info = false) {
   // (its own slot rr2-save-learn-<w>; this game's slot is not touched).
   persist();
   const sv = safe0(() => saves.peek(saveKeyFor(CFG)));
-  const saved = !!(sv && (sv.status === 'current' || sv.status === 'old'));
+  const saved = savedOk !== false && !!(sv && (sv.status === 'current' || sv.status === 'old'));   // T03: an older copy in the slot is not "saved"
   const who = S ? `${ui.esc(S.charName || '')} · חודש ${S.month}` : '';
   const p = ui.modal({
     tag: '⚡ זריקות', color: '#f2b632', title: 'נגמרו הזריקות ⚡',
     html: `<div class="noen"><div class="noen-ring"><b id="noenT" class="num">${fmtMs(left())}</b><small>עד הזריקה הבאה</small></div>
       <p class="d noen-saved">${saved ? `💾 <b>המשחק שלך שמור</b>${who ? ` (${who})` : ''}. כשתחזור זריקה ממשיכים בדיוק מכאן — שום דבר לא הולך לאיבוד.` : ui.esc(SS.S7)}</p>
       <p class="note">כל הטלה במשחק רגיל עולה זריקה אחת ⚡. הן מתמלאות לבד${g.max ? ` עד ${g.max}` : ''}, אחת כל כמה דקות.</p>
-      <div class="noen-acts main"><button class="primary" data-go="later">⏸️ להמשיך אחר כך — המשחק נשמר</button><button data-go="learn">🎓 לתרגל בינתיים בחינם (מצב תרגול, בלי ⚡) — המשחק הזה נשאר שמור</button></div>
+      <div class="noen-acts main"><button class="primary" data-go="later">${saved ? '⏸️ להמשיך אחר כך — המשחק נשמר' : '⏸️ חזרה ללובי'}</button><button data-go="learn">${saved ? '🎓 לתרגל בינתיים בחינם (מצב תרגול, בלי ⚡) — המשחק הזה נשאר שמור' : '🎓 לתרגל בינתיים בחינם (מצב תרגול, בלי ⚡)'}</button></div>
       <p class="note">ועוד:</p>
       <div class="noen-acts"><button data-go="library">📚 ספריית השיעורים</button><button data-go="daily">📅 האתגר היומי (בלי ⚡)</button><button data-go="groups">🎁 לשלוח זריקות לחברים</button><button data-go="sheet">📊 להציץ בדוח</button></div></div>`,
     actions: [{ label: 'סגירה', cls: '', v: 'close' }],
@@ -1208,12 +1266,13 @@ function wireHold() {
 /* ============================================================ turn */
 async function turn() {
   if (stuck || busy || !S || S.over || summarized || ui.isEventOpen() || !$('#start').hidden) return;
-  if (D && !D.canRoll()) { ui.toast(D.waiting() ? 'סיימת את הסבב — מחכים ליריבים' : 'רגע…'); return; }
+  if (D && !D.canRoll()) { ui.toast(D.waiting() ? 'סיימת את הסבב — מחכים לשחקנים בחדר' : 'רגע…'); return; }
   const my = gen; busy = true; ui.setRollEnabled(false); ui.toggleSheet(false); ui.hidePractice?.(); ui.clearStickyNews?.();
   flows++; flowTick++;
   try { await turnBody(my); }
   catch (e) { if (my === gen && !stuck) enterStuck(e, 'turn'); }
   finally { flows--; flowTick++; rolling = false; setOutPending(false); }
+  if (liteAfterRoll && rolledHere && my === gen && !stuck && S && !S.over) { liteAfterRoll = false; rendererNotice(); }
 }
 async function turnBody(my) {
   const m0 = E.metrics(S);
@@ -1231,7 +1290,7 @@ async function turnBody(my) {
   ui.turnChip?.('זורקים…');   // §13 turn state
   ui.debtChip?.(null);          // wave 2 (G-07): the new-debt chip stays until the next roll (no timed dismissal)
   try { out = D ? await D.roll(S) : E.rollDice(S); } catch (e) { console.error(e); scene.cancelHold(); busy = false; ui.setRollEnabled(true); ui.turnChip?.(null); return; }
-  setOutPending(true);
+  setOutPending(true); rolledHere = true;
   persist(); // T1: save the rolled state before any scene/ui work (a reload or a broken flow resumes at the landing, same dice, no extra ⚡)
   flowTick++;
   const faces = Array.isArray(out.dice) && out.dice.length ? out.dice : [out.die];
@@ -1450,7 +1509,7 @@ async function applyOut(out, opts = {}) {
       else { lg.push(n.text); if (/נפצע|עזב בלי תמורה|אוכל|שרים נגדך/.test(n.text)) lgBad = true; }
       continue; }
     if (n.kind === 'mn' && n.text) { const bad = /הונאה|שיבוש/.test(n.text); ui.toast('🌍 ' + n.text, { kind: bad ? 'bad' : '', keep: /הונאה/.test(n.text) }); if (bad) ui.announce?.(n.text); continue; }   // w11: a fraud is never dropped
-    if (WV3NEWS[n.kind] && n.text) { const R = WV3NEWS[n.kind];
+    if ((WV3NEWS[n.kind] || WV4NEWS[n.kind]) && n.text) { const R = WV3NEWS[n.kind] || WV4NEWS[n.kind];
       if (R.keep.test(n.text)) { const bad = R.bad.test(n.text); ui.toast(R.ic + ' ' + n.text, { kind: bad ? 'bad' : R.gold && R.gold.test(n.text) ? 'gold' : '', keep: true }); if (bad) ui.announce?.(n.text); continue; }
       if (!wn.has(n.kind)) wn.set(n.kind, { R, t: [], bad: false, gold: false }); const W = wn.get(n.kind); W.t.push(n.text); if (R.bad.test(n.text)) W.bad = true; if (R.gold && R.gold.test(n.text)) W.gold = true; continue; }
     if (n.kind === 'hd' && n.text) { const bad = /לא עמדה|קרסה|הפרה|גירעון|דירקטוריון|→|מיתון|משבר|זינוק/.test(n.text); ui.toast('👑 ' + n.text, { kind: bad ? 'bad' : /פריחה/.test(n.text) ? 'gold' : '', keep: /לא עמדה|קרסה|הפרה/.test(n.text) }); if (bad) ui.announce?.(n.text); continue; }   // w12: a group default / a lost division / a breach stay
@@ -1586,6 +1645,7 @@ function panelData() {
   const m = E.metrics(S); const wi = m.worldIndicators || {};
   const part = (m.goalParts || [])[0] || {};
   return wi.panel ? { panel: wi.panel, season: wi.season || null, plant: wi.plant || null, chain: wi.chain || null, proj: wi.proj || null, energy: wi.energy || null, market: wi.market || null, portfolio: wi.portfolio || null, league: wi.league || null, auction: wi.auction || null, multinational: wi.multinational || null, platform: wi.platform || null, holding: wi.holding || null, harvest: wi.harvest || null, credit: wi.credit || null, trials: wi.trials || null, insure: wi.insure || null, bell: wi.bell || null, funds: wi.funds || null,
+    lbo: wi.lbo || null, capture: wi.capture || null, carry: wi.carry || null, public: wi.public || null, apex: wi.apex || null,
     month: m.month || 0, target: part.key === 'passive12' ? +part.target || 0 : 0 } : null;
 }
 async function openWorldPanel() {

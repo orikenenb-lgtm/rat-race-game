@@ -299,13 +299,23 @@ async def main():
         # ------------------------------------------------ groups v2: roles, description, invite rotation (revoked code), removal, history
         if not LOCAL:
             if not LOCAL: fb._offset = __import__('datetime').timedelta(0)   # the rooms part moved the fake clock hours ahead; competitions use the device clock for their end
+            # T16 (A3): a competition (v2 row: `status` / `rules`) starts only with its created_at — the verifier's challenge day. The
+            # competitions draft must send it in rr_group (wiring note in docs/full-upgrade/DATEKEY_RELEASE.md); the fake models that here.
+            _rg = FB.FakeBackend._rr_group
+            def _rg_created(self, body):
+                out = _rg(self, body)
+                for c in out.get('challenges', []):
+                    if 'status' in c and 'created_at' not in c:
+                        src = self.C.get(c['id'], {}); c['created_at'] = self.iso(src.get('created_at') or min(src.get('starts_at') or self.now(), self.now()))
+                return out
+            fb._over['rr_group'] = _rg_created
             await A.goto(BASE); await A.wait_for_selector('#lbGname')
             await A.fill('#lbGname', 'טסט קבוצה ' + TAG); await A.click('form[data-form="newgroup"] button'); await A.wait_for_selector('.lb-group')
             await A.wait_for_selector('#gpV2 .gp-v2')
             check('בעלים' in await A.inner_text('#gpV2') and 'פרטית' in await A.inner_text('#gpV2'), 'group v2: my role (בעלים) + private by default')
             GCODE = (await A.inner_text('.gp-code')).strip()
             for pg in (B, C):
-                await pg.goto(BASE + '?join=' + GCODE); await pg.wait_for_selector('.lb-group'); await pg.wait_for_selector('#gpV2 .gp-v2')
+                await pg.goto(BASE + '?join=' + GCODE); await pg.click('[data-act="join-accept"]'); await pg.wait_for_selector('.lb-group'); await pg.wait_for_selector('#gpV2 .gp-v2')
             check('חבר' in await B.inner_text('#gpV2 .gp-me-role') and await B.locator('#gpV2 [data-ract="g-remove"]').count() == 0 and await B.locator('#gpV2 [data-ract="g-rotate"]').count() == 0, 'a member sees no management buttons')
             await A.click('[data-act="group"]'); await A.wait_for_selector('#gpV2 .gp-mng')
             await A.click('#gpV2 .gp-edit summary'); await A.fill('form[data-rform="gupdate"] textarea', XSS + ' תיאור הקבוצה')
@@ -321,18 +331,18 @@ async def main():
             await B.click('#gpV2 [data-ract="g-remove"]'); await B.wait_for_timeout(800)
             await B.wait_for_selector('#gpV2 .gp-mng')
             check(await B.locator('#gpV2 .gp-mng li:has-text("svg")').count() == 0, 'admin removes a member (C)')
-            await C.goto(BASE + '?join=' + GCODE); await C.wait_for_timeout(1500)
+            await C.goto(BASE + '?join=' + GCODE); await C.click('[data-act="join-accept"]'); await C.wait_for_timeout(1500)
             check('לא מצאנו קבוצה' in await toast_text(C) or 'לא מצאנו קבוצה' in await C.inner_text('#lbGErr'), 'a removed member cannot rejoin with the same code')
             await B.click('#gpV2 [data-ract="g-rotate"]'); await B.wait_for_timeout(800); await B.wait_for_selector('.gp-code')
             NEW = (await B.inner_text('.gp-code')).strip()
             check(NEW != GCODE, f'admin rotates the invite code ({GCODE} → {NEW})')
-            await D.goto(BASE + '?join=' + GCODE); await D.wait_for_timeout(1500)
+            await D.goto(BASE + '?join=' + GCODE); await D.click('[data-act="join-accept"]'); await D.wait_for_timeout(1500)
             check('לא מצאנו קבוצה' in await toast_text(D) or 'לא מצאנו קבוצה' in await D.inner_text('#lbGErr'), 'revoked (rotated) invite link → "לא מצאנו קבוצה"')
-            await D.goto(BASE + '?join=' + NEW); await D.wait_for_selector('.lb-group')
+            await D.goto(BASE + '?join=' + NEW); await D.click('[data-act="join-accept"]'); await D.wait_for_selector('.lb-group')
             check(True, 'the new invite code works')
             await B.click('[data-act="group"]'); await B.wait_for_selector('#gpV2 [data-ract="g-pause"]'); await B.click('#gpV2 [data-ract="g-pause"]'); await B.wait_for_timeout(800)
             check('מושהות' in await B.inner_text('#gpV2 .gp-inv2'), 'admin pauses invites')
-            await C.goto(BASE + '?join=' + NEW); await C.wait_for_timeout(1500)
+            await C.goto(BASE + '?join=' + NEW); await C.click('[data-act="join-accept"]'); await C.wait_for_timeout(1500)
             check('לא מצאנו קבוצה' in await toast_text(C) or 'לא מצאנו קבוצה' in await C.inner_text('#lbGErr'), 'paused invites: the code answers like an unknown one')
             await A.click('[data-act="group"]'); await A.wait_for_selector('#gpV2 [data-ract="g-history"]'); await A.click('#gpV2 [data-ract="g-history"]'); await A.wait_for_selector('.gp-hist')
             h = await A.inner_text('.gp-hist')

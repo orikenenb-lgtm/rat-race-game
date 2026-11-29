@@ -450,6 +450,7 @@ below are globally unique (validator rule 2). All amounts are TUNE.
 - **Reward:** counts for w25. Library: "carry", "סיכון צד נגדי".
 - **Choices:** carry size vs funding headroom, credit terms vs LCs, hedge FX or not, which capacity to bid for.
 - **Recovery:** sell storage forward, cargo insurance, demand collateral, cut limits, hedge FX, sell a charter.
+- **As built (wave A6, engine lane):** rule adapter `js/worlds/adapters/carry.js` (`uses: market, portfolio, credit, multinational, auction`; 4 commodities with a regime-shaped curve, lots of cargos bought at spot, stored and sold forward on the exchange with variation margin, offtake buyers with a sealed PD and letters of credit, the line = NW × a multiple cut in a squeeze, the dollar hedge, tank tenders — all re-implemented inside, so those modules and their packs are untouched), 214 lines; tile W הצעה בנמל (offtake / tender); `noDefault` key `margin` counts forced closes and unpaid buyers; maxMonths 84; gates N = 36: the required gates and W23-carry / W23-cash met, G-dom open — see `w23-carry.md`.
 
 ### w24 · אוצר המדינה (tier 11, diff 5)
 - **סיפור:** "אתה שר האוצר של מדינת אי קטנה ובדיונית. מדינה לא פושטת רגל כמו עסק, אבל הריבית שהעולם דורש ממנה אומרת לך כמה מאמינים לך."
@@ -478,6 +479,7 @@ below are globally unique (validator rule 2). All amounts are TUNE.
 - **Choices:** timing of deficits, tax vs spending mix, announce a rule or keep flexibility, privatise or keep.
 - **Recovery:** a "קרן עולמית" programme (cheap money, strict rules, a months cost), privatisation, a spending review, a tax reform.
 - **Money:** big numbers (₪ billions), but the goal and the ranking tiebreak are ratios. The validator band uses `econ.band` in ₪ billions.
+- **As built (wave A6, engine lane):** the world module `js/worlds/mech/public.js` (`uses: market, rate, stages`; the fictional island אי־אלמוגה: three levers with both of their costs shown, programmes with lags, the world's 3-regime chain and a sealed fiscal multiplier (the economist sees it), bonds rolling at the world rate + a spread on debt / the 12-month deficit / credibility, the rating from the spread, an announced fiscal rule with an escape clause, stop-go, state companies, a sovereign fund switch, the global fund's programme; growth per resident in nominal terms), 217 lines; tile W הצעה למדינה (port concession / investor); validator **N-neutral** (`tools/data/neutral-words.txt`); maxMonths 84; gates N = 36: the required gates and W24-rg / W24-cred met, G-dom open (privatiseAll does not lose) — see `w24-public.md`.
 
 ### w25 · מגדל העולם (tier 12, capstone, diff 5)
 - **סיפור:** "קבוצה גלובלית רשומה בבורסה, עם בנק, חברת ביטוח, מפעלים ופרויקטים. המניה שלך היא גם הבטוחה שלך, וגם המראה של כל טעות."
@@ -502,6 +504,7 @@ below are globally unique (validator rule 2). All amounts are TUNE.
 - **Reward:** opens **∞ הכלכלה הפתוחה**. ★★★ skin "מגדל הזהב". Title progress.
 - **Choices:** the funding mix (equity / debt / pledge), ring-fence vs guarantee per division, which division to sell in a storm.
 - **Recovery:** sell a division, a rights issue (keeps control, costs personal cash), unpledge by selling personal assets, ring-fence the bank, cut the dividend.
+- **Built (wave A7, engine lane, registered 2026-11-27):** rule adapter `js/worlds/adapters/apex.js` (`uses: holding, market, portfolio, credit, multinational`; 7 light divisions from w5/w6/w7/w9/w14/w15/w18, the group price, the stake net of the pledge, control with a pact partner / two heirs, the pledge's margin call that sells your shares and its overhang on the price, guarantees vs fences, the bank run, capex / bonds / rights / placements / dividends), 215 lines. The goal counts the stake at a normal market's price (`stakeFair`). All required gates met (G-smart, G-durable 93 %); G-dom open — see `w25-apex.md`.
 
 ---
 
@@ -819,6 +822,26 @@ p_c,k = max(1, round(p_c,k−1 × (1 + r_c,k)))                      // ≥ 1 ag
 
 **Unlock:** ★ in w25 (the owner/admin override applies). **Never ranked:** `ranked:false`, no ★, no daily, no leaderboard. Its own local stats
 (runs finished, best goal %) and cosmetic badges. Allowed in private rooms with `access:'room'`, where everyone gets the same RunSpec and seed.
+
+**As built (2026-11-27, scoped — `js/worlds/open-economy.js`, `tests/open_economy.test.mjs`, `tests/open_economy_e2e.py`):** a run is an endless
+chain of **seasons**. `composeSeason(runSeed, season)` (own PRNG from `seedFrom('open:…')`, never a game stream) draws a released map
+(early seasons from the earlier maps, never the previous season's), a character, 0–3 traits (seasons 1 / 2–3 / 4–6 / 7+) from TRAITS
+(הון מועט, יוקר מחיה, משכורת קטנה, כלכלה סוערת, כסף יקר — each with its lesson) and a clock factor 1 → 0.76. `buildOpenWorld` overlays the base
+map (one scaled character, the time limit and ★ scaled, cycle amp / loan rate tweaked; the base object is never mutated) and registers it as
+world `x<season>-<seed base 36>`; the base goal, modules and decks are unchanged, so no engine branch exists and every map's replay is
+untouched. A clear within the season's limit → the next season (+100 × season + 5 per month to spare); anything else ends the run. The
+record (most seasons, best score) lives in `rr2-progress.open` — local only, never synced; `net.finish` refuses every season id; unlock =
+the last built map of the strict linear chain finished (admin / unlockAll memory-only). Lobby: the ∞ card after the 6 worlds → its page
+(record, the season card with traits and lessons) → start / resume; a season's end has its own card. Not built from the spec below: goal
+templates, base-world market tilts, rooms, the curated fallback list (the composer always returns; every base is a released map).
+**Review fixes (2026-11-27):** the base map is drawn from a FROZEN, versioned pool (`POOLS[1]` = w5 … w25, kept in the run as
+`run.pool`; a later pool v ≥ 2 adds `-p<v>` to the id), never from the live `LAZY_IDS`, so releasing a w26 moves no season (golden test);
+only the canonical id counts (`openId(parseOpenId(id)) === id`), the net / rewind guards refuse anything shaped `x<digit>…`; the unlock is
+latched (`rr2-progress.open.unlocked`), so a new last map never re-locks the mode; clearing season 999 completes the run; a branch end
+never counts. Owner decision: a season records no achievements and grants no ⚡ (achievement handler and quiz ⚡ skip season ids; the end
+goes to `onOpenEnd`, which never calls recordGame / creditQuizAtEnd / the daily grant); it never writes `rr2-last-game` (rewind refuses
+season ids). Lessons still reach the library; the ⚡ roll cost is unchanged. A season resumes after the 2D → 3D reload (lobby
+`ensureRules` builds a season world); a season world takes its base map's look (`w.baseId || w.id` in vocab / scene / board2d).
 
 ### 5.1 A run = a RunSpec (≤ 2 KB JSON, stored in the save, replayable)
 

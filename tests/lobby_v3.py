@@ -40,7 +40,7 @@ async def solo_flow(b, name, vp, scheme, first):
     A = check if first else (lambda c, m: None)
     await pg.goto(BASE); await pg.wait_for_selector('.wl-card', timeout=30000); await pg.wait_for_timeout(700)
     # T4 F1 (intentional change): the welcome no longer explains ⚡ / ★★★ / the plan — they return as just-in-time coaches in the game;
-    # "יאללה, משחק ראשון" starts the first game directly, "אני רוצה לבחור דמות" opens the world view (the old path, used here)
+    # "להתחיל משחק ראשון" starts the first game directly, "אני רוצה לבחור דמות" opens the world view (the old path, used here)
     wl = await pg.inner_text('.wl-card')
     A('⚡' not in wl and 'תוכנית חודשית' not in wl and await pg.locator('[data-act="welcome-pick"]').count() == 1, 'first run: a short welcome (T4 F1: no ⚡ / plan text; a "choose a character" link)')
     await pg.screenshot(path=f'{SHOT}v3_{name}_welcome.png')
