@@ -71,7 +71,7 @@ lease date. Family obligation (poor templates): ₪500–1,500, fixed in nominal
 | Early repayment | from cash only; all principal; the payment drops, the term stays |
 | Overdraft | limit = max(₪1,500, half the net pay); rate = prime + 6.5 %; any cash at month end pays it down first |
 | Unpaid bills (arrears) | what cash and the overdraft cannot cover; rate = prime + 9 % |
-| Collapse | unpaid bills ≥ 3 ordinary months of spending, or one loan missed 3 months in a row |
+| Collapse | unpaid bills ≥ 3 ordinary months of spending, or one loan missed 3 months in a row. Rules 1: the game ends. Rules 2: a debt arrangement (§13) |
 
 **[design]** collateral loans (a property secures its own mortgage: up to 70 % of the price, 15–25 years, prime + 1.5 %),
 business credit lines priced by the business's months of history, and a credit score (0–100: +1 per clean month, −15 per
@@ -186,3 +186,74 @@ because the only money sinks are housing, living and rare unplanned expenses. B2
 when the designed systems give money and time somewhere to go — tuition, the stand's capital, transport to a job in another
 city, sending more home — and when time blocks limit the best job. They are tuned in wave 3 against this same table, with
 `ECON.rules` bumped at each outcome-changing change. Until then no number in this file should be read as final.
+
+## 12. Time and energy **[built, rules 2]** — `js/lifesim/time.js`, constants in `ECON.time`
+
+| Activity | Blocks (of 8) | Energy a month | Money |
+|---|---|---|---|
+| Full-time job (42–45 h) | 5 | −2 | the job's gross |
+| Full-time job of 48 h (the family firm) | 5 | −3 | the job's gross |
+| Part-time, any job | 3 | −1 | 60 % of the gross; experience every second month |
+| Extra shifts (full-time only) | 1–2 | −2 each | a fifth of the monthly gross each, on the same pay slip |
+| Study (needs a track — T2-05) | 2 or 3 | −1 | — |
+| Side project (needs a business — T2-06) | 1–3 | −1 per block above the first | — |
+| People | 1 | +1 | — |
+| Story event | what the event asks | 0 (the event may add −2…+2 in total) | — |
+| Rest (automatic when ≥ 1 block is free) | — | +2, once | — |
+
+Energy 0–10, starts at 7; the month's fall is limited to 2. Low (≤ 3): hire chance × 0.75 and a study month does not count.
+Zero: one activity is given up for the month. §7 above said "progress needs energy > 2"; the built rule is one threshold for
+both effects: above 3.
+
+Sustained levels: a full-time job alone holds its level (−2 +2); with a block for people it gains 1 a month; the 48-hour job
+loses 1 a month alone and holds with people; part-time gains 1 (2 with people); two extra shifts lose 2 a month.
+
+## 13. The debt arrangement **[built, rules 2]** — `sim/credit.js`, constants in `ECON.arrangement`
+
+`debt = loans + overdraft + unpaid bills`; `fee = 5 % × debt` (an expense); `rate = prime of that month` (frozen, no spread);
+`payment = level payment over 24 months` (fixed). Each month: interest = balance × rate ÷ 12 → expense, the rest → principal,
+from cash only. No overdraft and no loan while it runs; no loan for 6 months after. A renter's rent drops to at most ₪1,500 ×
+index. Lifestyle → frugal; "comfortable" refused. Missed month: interest is added, nothing else. A second collapse (new unpaid
+bills ≥ 3 months, where a month now includes the arrangement payment) adds the new bills + 5 % of them and spreads everything
+over 24 months again at the same frozen rate.
+
+## 14. Measured with schema 2 (500 seeds, 36 months; raw data `docs/life-sim/data/sim-500-s2.json`; 60 months in `sim-500-s2-60m.json`)
+
+`node tools/lifesim-sim.mjs --seeds=500 --months=36 --policies=steady,spender,idle,grinder,parttime` → 270,000 months, 0 unhealthy states.
+
+| Policy | Background | Collapse % | Recovered % of collapsed (36 m / 60 m) | Chapter 1 opened % | Median month opened | Median net worth m12 | Median net worth m36 | Low-energy months % | Lives that gave up an activity % |
+|---|---|---|---|---|---|---|---|---|---|
+| steady | rich | 0 | — | 100 | 9 | ₪91,947 | ₪236,187 | 0 | 0 |
+| steady | middle | 0 | — | 99.4 | 9 | ₪45,041 | ₪157,130 | 0 | 0 |
+| steady | poor | 1 | 100 / 100 | 100 | 10 | ₪29,440 | ₪134,511 | 0 | 0 |
+| spender | rich | 0 | — | 100 | 9 | ₪53,780 | ₪97,733 | 31.3 | 37.6 |
+| spender | middle | 33.2 | 0 / 91.1 | 63 | 10 | ₪18,897 | ₪65,279 | 0 | 0 |
+| spender | poor | 16.6 | 13.3 / 52.9 | 73.6 | 10 | ₪4,325 | ₪41,732 | 0 | 0 |
+| idle | rich | 70 | 0 / 0 | 0 | — | ₪15,513 | −₪32,616 | 0 | 0 |
+| idle | middle | 100 | 0 / 0 | 0 | — | −₪25,640 | −₪103,856 | 0 | 0 |
+| idle | poor | 100 | 0 / 0 | 0 | — | −₪46,565 | −₪136,412 | 0 | 0 |
+| grinder | rich | 0 | — | 100 | 9 | ₪105,224 | ₪250,555 | 89.6 | 100 |
+| grinder | middle | 0 | — | 100 | 9 | ₪58,324 | ₪170,686 | 88.7 | 100 |
+| grinder | poor | 1 | 100 / 100 | 100 | 10 | ₪41,687 | ₪147,699 | 90.2 | 100 |
+| parttime | rich | 0 | — | 100 | 9 | ₪47,459 | ₪79,429 | 0 | 0 |
+| parttime | middle | 36.8 | 0 / 2.7 | 62.4 | 10 | ₪8,544 | ₪21,893 | 0 | 0 |
+| parttime | poor | 38.6 | 2.1 / 2.1 | 47.4 | 21 | −₪4,315 | ₪5,237 | 0 | 0 |
+
+"Collapse" now means "reached a debt arrangement at least once"; in the 60-month run the collapse shares are higher because
+more months were lived (spender middle 36 %, poor 31 %; idle rich 92.8 %).
+
+Reading, without softening:
+
+- **steady** is the schema-1 table almost to the shekel: the careful bot never overworks, so the new systems do not touch it.
+  B2, B5 and B6 are exactly as out of range as before.
+- **Collapse no longer ends anything.** A careless renter who collapses and keeps spending the same way needs the full 24
+  months: nobody has recovered by month 36, 91 % (middle) and 53 % (poor) by month 60.
+- **idle**: the life goes on, in debt that only grows (−₪245K at month 60 from a poor opening). Nothing limits it. This
+  replaces "not working ends the game" with "not working is a hole that keeps getting deeper" — a design decision is needed on
+  whether that is acceptable (a floor, family help with a price, or a harder consequence).
+- **grinder**: two extra shifts every month reach energy 0 in four months and then stay there (the shifts are given up every
+  month). It still ends ≈ ₪13K ahead of steady, because the only cost of low energy so far is the hire chance. Until study and
+  business give energy something to be needed for, overwork is under-priced. B8 stays open.
+- **parttime** on an entry wage does not carry a rented room: 37–39 % collapse in middle and poor openings. Part-time is a
+  real cost here, as intended, and is only comfortable at the family home.
+- **spender / rich**: the 31 % low-energy months are the 48-hour family-firm job taken without ever giving a block to people.

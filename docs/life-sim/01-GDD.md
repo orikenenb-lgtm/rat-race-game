@@ -48,7 +48,23 @@ priority (housing, living, family, interest, loans, unplanned) → early repayme
 
 Measured target for phase ד: a new player reaches the first pay slip within 6 minutes on a phone (to be measured, not claimed).
 
-## 4. Time, energy, attention **[design]**
+## 4. Time, energy, attention **[core since schema 2 — `js/lifesim/time.js`, `tests/lifesim_time.test.mjs`]**
+
+Built as designed below, with these decisions made while building (the numbers are in `ECON.time`):
+
+- **Rest is automatic**: if at least one block is left free, the month gives +2, once. There is no "rest" button.
+- **Extra shifts** (`plan.extra`, 0–2 blocks, full-time jobs only) were added: each pays a fifth of the monthly gross on the
+  same pay slip and costs −2 energy. They are what makes overwork possible before study and business exist.
+- **Part-time** exists for every job: 3 blocks, −1 energy, 60 % of the pay, experience at half speed (`choice.hours`).
+- **Energy falls by 2 a month at most**, so burnout takes months. From 7 with two extra shifts: 5, 3 (warning), 1, 0.
+- **The two effects, exactly**: at ≤ 3 an application has ¾ of its chance and a study month does not count; at 0 one activity is
+  given up for the month (the player's `choice.drop`; default order extra shifts → side project → study → work, and a month of
+  work given up is a month without pay). A player who eased the plan himself has made that choice and loses nothing more.
+- Study and side project are costed but stay unavailable until their own tasks (T2-05, T2-06) add a track / a business.
+- Every month's summary has an energy line with each cause (`time.timeSummary(state)`), and separate lines for a rejected plan,
+  a given-up activity, low energy and how to recover.
+
+Original design:
 
 A month has **8 blocks of time**. Sleep and errands are outside them.
 
@@ -249,7 +265,15 @@ memory). A list view with the same cards is always one tap away and is the defau
 
 - **Financial collapse [core]**: unpaid bills worth three ordinary months, or one loan missed three months in a row. The core
   marks the game `bankrupt` and stops.
-- **Design for wave 2**: collapse is a chapter of the story, not a game-over screen: a debt arrangement (a fixed payment for
+- **Built in schema 2 (rules 2)** — `sim/credit.js startArrangement`, `tests/lifesim_recovery.test.mjs` section A: the life stays
+  `active`. All debts become one debt with a 5 % fee, the rate frozen at that month's prime, a fixed payment over 24 months
+  (interest is the only expense line); the overdraft is closed and no loan is given until it is paid and for 6 months after; a
+  renter moves to a room of at most ₪1,500 (indexed); the lifestyle drops to frugal and "comfortable" is refused while it runs;
+  a month that cannot pay adds its interest and makes the plan a month longer; a second collapse spreads the whole debt again;
+  it can be paid early (`repay: {loanId: 'arrangement'}`); a chapter does not open while it runs. The warning before a collapse
+  is `view(state).collapse`. The characters' reactions are task T7-05. A life started on rules 1 still ends on a collapse
+  until the player accepts the new rules (`upgradeRules`).
+- **Design it came from**: collapse is a chapter of the story, not a game-over screen: a debt arrangement (a fixed payment for
   24 months, no new credit), a move back to the family home or to a cheaper room, and the characters react. The life goes on.
   The warning comes early: the status screen shows "חשבונות שלא שולמו: חודש 1 מתוך 3".
 - **Broken save**: the game opens a recovery screen with three choices — continue from the previous save (its month is shown),

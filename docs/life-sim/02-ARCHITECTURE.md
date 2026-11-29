@@ -55,7 +55,10 @@ them (each addition is a schema bump with a migration, §7).
 
 ```text
 state                                  [built]
-  schema: 1 · rules: 1 · seed: uint32 · month: int ≥ 0 · status: 'active' | 'bankrupt' · endedMonth
+  schema: 2 · rules: 2 (1 for a migrated schema-1 life) · seed: uint32 · month: int ≥ 0 · status: 'active' | 'bankrupt' (rules 1 only) · endedMonth
+  time        (schema 2)               [built] energy 0–10, plan{extra, study, side, people}, last{m, hours, blocks{…}, dropped, eased, rejected[], energy{before, after, raw, lines[]}, …}
+  arrangement (schema 2)               [built] null | {start, restart, count, total, balance, rateBp, months, monthsLeft, payment, missed, paid} ; record{arrangements, lastEnd}
+  story, people (schema 2)             [built: empty containers] story{seen, pending, cooldown, current, flags}, people{} — the inside is team 7's (CONTRACT-story.md)
   rng: { <stream name>: uint32 }       every stream of the game, see §5
   person      (דמות)                   [built] bg, tpl, bgRolled, chosen{bg,tpl,dream}, edu, skills{practical,people,digital 0–3},
                                                traits{risk,social,pace 0–2}, dream, connections[]
@@ -95,7 +98,7 @@ chapter goal may mention a country or an asset kind but owns neither. Opening a 
 
 ## 4. The month **[built]**
 
-`tick(state, choice)` in `js/lifesim/sim.js`. The header of that file lists the eight steps; the order is part of the rules
+`tick(state, choice, hooks)` in `js/lifesim/sim/month.js` (`sim.js` is the facade; the code is split into `sim/{month,work,credit,macro,goals,legacy,util}.js` and `time.js`). Since schema 2: `choice` also takes `hours`, `plan{extra, study, side, people}`, `drop`, `event`, and `repay.loanId` may be `'arrangement'`; `hooks.story(state, ctx)` is called once, at step 3b (after income, before borrowing and bills) — the full contract is `CONTRACT-story.md`. The header of `sim/month.js` lists the steps; the order is part of the rules
 (`ECON.rules`), because changing it changes outcomes. `choice` today: `{lifestyle, apply, quit, borrow{amount, months},
 repay{loanId, amount}}`; every field is optional and an invalid field is ignored (a refused loan is noted in `state.log` and
 creates no money — test E). Planned fields: `blocks{…}` (time plan), `event{id, choice}`, `study`, per-asset orders.
@@ -108,7 +111,7 @@ Derived, read-only numbers come from `view(state)`, `chapterStatus(state)`, `loa
 - Generator: mulberry32; a stream is one uint32 in `state.rng[name]`.
 - A stream's start value is `mix32(seed ^ mix32(fnv1a(name)))` — it depends on the **name**, so adding a stream never moves
   another. `STREAMS` is append-only; `migrate()` creates a missing stream from the seed (tested).
-- Streams in schema 1: twelve `open.*` (one per rolled attribute), `macro`, `job`, `shock`. Planned: `story`, `market`,
+- Streams in schema 1: twelve `open.*` (one per rolled attribute), `macro`, `job`, `shock`. Schema 2 adds `story`: the tick draws exactly 2 numbers from it every month, hook or no hook, and hands them to the story engine (tested). Planned: `market`,
   `business`, `tenant`, `look` (appearance; never affects the economy).
 - **Fixed consumption**: every month takes exactly 3 draws of `macro`, 2 of `job`, 2 of `shock`, whatever the player chose.
   Test C plays one seed with three different policies and requires identical macro values, shock months and stream positions.
@@ -150,6 +153,7 @@ Derived, read-only numbers come from `view(state)`, `chapterStatus(state)`, `loa
 | Load | parse → app tag → checksum → version → `migrate()` → `problems()`. A failure at any step falls back to the backup and says why; the broken text is kept under `bad:`. With no readable copy: `{ok:false}` → the recovery screen. **No silent reset.** |
 | Newer save | refused and left byte-for-byte untouched ("המשחק נשמר בגרסה חדשה יותר — רענן") |
 | Migration | `MIGRATIONS[n]` turns schema n into n+1 on a copy; the loader chains them, re-creates missing streams, then validates. Rollback is free: the original text is still in storage until the migrated state is saved, and then it is the backup. Each migration ships with: field map, defaults, a fixture save of the old schema, and a test. |
+| Migration 1 → 2 **[built]** | `MIGRATIONS[1]`: no field renamed or removed; adds `time`, `arrangement`, `record`, `story`, `people`, `work.partMonths`, the `story` stream; **keeps `rules: 1`**. Fixture: eight complete schema-1 save texts in `tests/fixtures/lifesim/golden-schema1.json`. Tests: each loads, is healthy, and its schema-1 view is the original byte for byte (`lifesim_recovery` C); 2,400 lives and the eight saves play on month-for-month as under schema 1 (`lifesim_golden`). The first save after loading keeps the schema-1 text as the backup. |
 | Rules number | `state.rules` records the economy version the life started with (`ECON.rules`). A balance change bumps it; old lives keep their number and their constants (a `RULES[n]` table), the same idea as the board game's rule sets. |
 | Old board-game saves | not migrated into the simulator: they are a different game and stay playable where they are. "Migration from old saves" in the brief applies here to simulator schema bumps only. |
 | Sync | none in schema 1. Planned first step: export / import a save file; server sync needs owner approval and a migration on production. |
@@ -184,7 +188,7 @@ board games. Nothing is sent anywhere in schema 1.
 
 ## 11. Test strategy (brief §21)
 
-Run today: `node tests/lifesim_core.test.mjs` → **170 passed, 0 failed** (about 1.5 s).
+Run today (branch `work/life-a`): `lifesim_core` **171 / 0** · `lifesim_golden` **30 / 0** (2,400 schema-1 lives byte-identical) · `lifesim_time` **75 / 0** · `lifesim_recovery` **90 / 0**.
 
 | Area (brief §21) | Test | Status |
 |---|---|---|
