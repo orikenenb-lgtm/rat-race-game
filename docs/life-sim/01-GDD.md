@@ -1,0 +1,261 @@
+# 01 — GDD: "מסלול חיים", the life-economy mode
+
+Phase ב of the brief. Status of every part is marked: **[core]** = implemented in `js/lifesim` and tested in this run ·
+**[design]** = designed here, not built. Numbers are in `03-ECONOMY.md`; data shapes in `02-ARCHITECTURE.md`.
+
+## 1. Pillars
+
+1. **Cause and effect you can read back.** Every change of the balance is a ledger entry with a Hebrew memo. After a bad year
+   the player can open the ledger and see what did it.
+2. **Uncertain, not arbitrary.** The economy of a seed (prices, interest, unemployment, months of unplanned expenses) is fixed
+   by the seed and is the same whatever the player does; what the player controls is exposure. A good decision can fail.
+3. **Circumstances are not character.** The background decides money, housing, support and obligations. Personality, dream,
+   education and base skills come from tables that do not look at the background (tested).
+4. **Few meters, real choices.** Money, time, energy, and the people around you. Nothing is shown that does not change a decision.
+5. **A reason to start again.** Three backgrounds × three templates × rolled attributes × six dreams × the seed.
+
+## 2. Core loop — one turn is one month
+
+| Step | Brief §6 | What the player sees | Engine |
+|---|---|---|---|
+| 1 | see the state | status screen: age and game date, cash, last month's flow, what is due soon, the near goal | `view(st)`, `chapterStatus(st)` **[core]** |
+| 2 | event / change / opportunity | 0–1 story card (many months have none), plus news when the economy changed regime | event engine **[design]**; macro **[core]** |
+| 3 | allocate time and money | the month plan: work, study, side project, people, rest (time blocks), lifestyle level, borrow / repay | choices object of `tick()`; lifestyle, apply, quit, borrow, repay **[core]**; time blocks **[design]** |
+| 4 | check and consult | "פירוט" on every number; the advisor (quota) | ledger **[core]**; advisor quota and 3 topics **[core]**, UI **[design]** |
+| 5 | decide | one button: "לסיים את החודש" | — |
+| 6 | time moves | a short month animation that can be skipped | `tick(st, choice)` **[core]** |
+| 7 | understandable result, new near goal | month summary: 3–5 lines taken from the ledger ("שכר ‎+₪6,696 · שכר דירה ‎−₪2,500 · הוצאה לא צפויה ‎−₪1,200"), then the next near goal | `ledger.entriesOf`, `monthSummary` **[core]** |
+
+No dice. The brief allows dice only as circumstance; here the seed plays that part, and the player never rolls for an outcome.
+
+**Near goals.** At any time the status screen shows one near goal that takes 2–6 months: the cheapest missing chapter goal for
+this player ("עוד ₪3,400 לכרית של חודשיים"), computed from `chapterStatus(st).missing`. The dream is the far goal.
+
+**Order inside a month** (fixed, so results never depend on click order): economy → work events → income → borrowing → bills by
+priority (housing, living, family, interest, loans, unplanned) → early repayment → clear unpaid bills and overdraft → month end
+(raise, rent re-pricing, limits, collapse check, goals). **[core]**, documented in `js/lifesim/sim.js`.
+
+## 3. The first ten minutes
+
+| Minute | Beat | Content |
+|---|---|---|
+| 0–1 | "מסלול חיים" card in the lobby → "להגריל חיים" or "לבחור רקע" | seed shown as a short code that can be shared |
+| 1–3 | **Meet the character**: the 18th birthday, in the room at the family home (or the rented room). Three short panels: where you live, what the family gives and asks, who you are (traits, skills) | opening template text + rolled attributes |
+| 3–4 | **The dream**: the rolled dream is offered; the player may keep it or choose another | 6 dreams |
+| 4–6 | **First meaningful choice**: month 1 plan. Which job to apply for (2–4 are open to this person), lifestyle level, and one story card from the template (r2: the family firm's offer; p1: how much to send home this month; m2: sign the room lease for a year or month-to-month) | `openJobs`, template hooks |
+| 6–8 | **First result**: months 1–3 played. First pay slip with gross → deductions → net explained once; first unplanned expense or first quiet month | ledger lines |
+| 8–10 | **The central opportunity appears** (§6) and the near goal changes to its first step | opportunity stage 1 |
+
+Measured target for phase ד: a new player reaches the first pay slip within 6 minutes on a phone (to be measured, not claimed).
+
+## 4. Time, energy, attention **[design]**
+
+A month has **8 blocks of time**. Sleep and errands are outside them.
+
+| Activity | Blocks | Energy per month | Notes |
+|---|---|---|---|
+| Full-time job (42–48 h / week) | 5 | −2 (−3 for 48 h) | the job's `hoursWeek` in `content/jobs.js` |
+| Part-time job | 3 | −1 | lower pay, slower experience |
+| Study track | 2–3 | −1 | evening course; needs the blocks free |
+| Side project / business set-up | 1–3 | −1 per block above 1 | |
+| People (family, friend, mentor) | 1 | +1 | also moves the relationship |
+| Rest | 1 | +2 | |
+
+- Energy is 0–10 and starts at 7. At 3 or less a warning line appears ("אתה שחוק: החודש קשה יותר להתקבל לעבודה ולהתרכז
+  בלימודים"); at 0 one activity of the player's choice is dropped for the month. It rebuilds with rest and people. No medical
+  language, no hidden penalties: the two effects above are the whole rule and are printed on the plan screen.
+- Blocks make the brief's exploits impossible by construction: two full-time jobs need 10 blocks; study on top of a 48-hour job
+  leaves nothing for rest.
+- Delegation (a hired manager gives blocks back, costs pay and adds risk) arrives with the business in chapter 2.
+- Only four numbers are ever on the status screen: cash, monthly flow, free blocks, energy. Relationships are shown as people,
+  not as meters.
+
+## 5. The age-18 opening **[core]**
+
+Implemented in `js/lifesim/opening.js` with data in `js/lifesim/content/openings.js`.
+
+- **Uniform start**: age 18, month 0, the same economy start. Age 18 is a design choice; the game does not claim it settles any
+  legal question (military or national service, legal age for credit) — those are simply not modelled in schema 1.
+- **Separately rolled, each from its own random stream** (`open.*`): background, template inside the background, cash, housing
+  option and cost, family support, obligation, opening debt, education, three skills, work experience, a contact, dream, three
+  traits. Because each stream is always consumed the same number of times, choosing a background by hand changes circumstances
+  only — the same seed keeps its education, traits, dream and rolled contact (test B, 300 seeds).
+- **Roll or choose**: normal play offers "להגריל" or a manual choice of background, template and dream; the state records what
+  was chosen (`person.chosen`). A future competition mode uses one seed and one forced template for everyone.
+
+| Background | Template | What it gives | What it asks |
+|---|---|---|---|
+| עשירה | `r1` קרן עם תנאים | ₪60–120K, home free, ₪2.5–3.5K a month | support is paid only in months you work (later: or study) |
+| | `r2` העסק המשפחתי מחכה | ₪25–50K, home free, a guaranteed junior job in the family firm, family guarantee for loans | the job pays below market; refusing has a story cost (§8) |
+| | `r3` עושר על הנייר | contacts, home, guarantee; only ₪8–20K | appearances: asking for help is hard |
+| ביניים | `m1` בית יציב, כיס קטן | ₪6–15K, home for ₪600–1,000 a month, guarantee | little capital |
+| | `m2` עצמאות מוקדמת | ₪10–22K, ₪500–1,000 a month for the first year | rent ₪2,200–2,900 from day one |
+| | `m3` מענק וקטנוע | ₪15–28K | a scooter loan of ₪6–10K |
+| ענייה | `p1` מפרנס שני בבית | 12–30 extra months of work experience, an employer who values you | ₪800–1,500 a month to the home; ₪0.5–3K cash |
+| | `p2` לבד בעיר | a cheap room through the community, no obligations | no support at all; ₪1.5–5K cash |
+| | `p3` חוב של המשפחה | a trade (practical skill ≥ 2) | a co-signed family loan of ₪8–15K, ₪500–900 a month to the home |
+
+Hebrew text is written in the masculine form for now, like the rest of the game; a gender choice with templated text is task
+`T7-06`.
+
+## 6. Dream and the central opportunity of chapter 1
+
+**Dreams [core: data]**: עצמאות כלכלית · לעזור להורים · בית ראשון · עסק משפחתי · חברה בינלאומית · איזון בין פרנסה לחיים.
+A dream is a personal target with three milestones; it is never part of the 80 % chapter count, and it is reported separately
+from objective achievements ("הישגים" vs "החלום שלי"). Wealth is never scored as worth: the end-of-chapter screen shows the
+dream's milestones and the people, then the money.
+
+**Central opportunity [design]** — one per game, chosen by the seed from those that fit the person, unfolding over 5–8 months:
+
+| Id | Fits | Stages |
+|---|---|---|
+| `opp_stand` דוכן עם חבר | anyone with the friend contact, or `people ≥ 2` | preparation (a friend proposes a weekend food stand; needs ₪6–9K and 2 blocks) → partial information (he shows last year's numbers from a cousin's stand; one of three checks can be bought with time: count customers, read the licence terms, ask the mentor) → choice (in as a partner, lend him money, help with time only, decline) → result after 3 months (sales depend on the season already in the seed and on the check you made) → continuation (he remembers what you did; the stand can become the chapter-2 business) |
+| `opp_course` קורס מקצועי | `practical ≥ 1` or `digital ≥ 1` | open day → the price and the evening schedule are known, the job market in a year is not → enrol now (loan or savings), wait for the subsidised round in 6 months, decline → certificate opens the `trade` or `office` ladder; no promised job |
+| `opp_city` עבודה בעיר אחרת | anyone employed 3 months | an offer with higher pay → rent there is known only as a range until you visit (1 block) → move, negotiate remote days, stay → new costs, the family reacts, a new contact |
+
+Each stage is an event of the format in §7, so the opportunity uses the same engine as everything else.
+
+## 7. Events **[design]**
+
+One format for every significant event (brief §13). Stored as data in `js/lifesim/content/events/*.js`:
+
+```js
+{
+  id: 'friend_asks_loan',            // unique; never reused
+  kind: 'story',                     // story | economy | opportunity-stage | follow-up
+  when: {                            // all must hold
+    minMonth: 4, maxMonth: 60,
+    need: ['rel:friend>=2', 'flag:!friend_left', 'cash>=months:1'],   // tiny expression language, evaluated on state only
+    notWithin: { self: 999, tag: ['money-ask', 6] },                  // never twice; no other "money-ask" within 6 months
+  },
+  weight: 3,                         // among the eligible events of the month
+  cast: ['friend'],                  // must be present and not departed, otherwise the event is not eligible
+  context: 'טקסט פתיחה…',
+  choices: [
+    { id: 'lend',    label: 'להלוות ₪2,000', now: { cash: -200000 }, later: 'אולי יחזיר, אולי לא', effects: [...], followUps: [{ id: 'friend_repays', after: [3, 6], chanceBp: 7000 }, { id: 'friend_avoids', after: [4, 7], else: true }] },
+    { id: 'time',    label: 'לעזור לו לחפש עבודה (בלוק אחד)', now: { blocks: -1 }, effects: [...] },
+    { id: 'check',   label: 'לשבת יחד על המספרים שלו', now: { blocks: -1 }, effects: [...] },
+    { id: 'decline', label: 'לומר שאי אפשר כרגע', effects: [{ rel: ['friend', -1] }, { memory: ['friend', 'declined_loan'] }] },
+  ],
+  wait: 2,                           // months the card can stay unanswered before its default choice applies
+  default: 'decline',
+}
+```
+
+Rules of the engine:
+
+- **Eligibility is checked against the state** — an event whose cast member left, or whose asset was sold, is never drawn; a
+  follow-up names the choice that created it and is dropped if its condition no longer holds (tests in `02` §11).
+- **Memory**: `state.story.seen[id] = month`, `state.story.pending = [{id, due, from, choice}]`,
+  `state.people[pid].memory = [{m, tag}]`. Saved with the game.
+- **Its own random stream** (`story`), drawn exactly once per month for "which card" and once for "does a follow-up happen",
+  so story never shifts the economy.
+- **Quiet periods**: at most one story card a month; after any card with a cost or a conflict, two months with no new
+  negative card (follow-ups and good news are allowed); a base chance that leaves about 40 % of months with no card at all.
+  The unplanned-expense system already works this way: three quiet months after each one **[core]**.
+- **Tone budget**: of the first 12 + 6 events, no more than a third may be a loss or a conflict; there is no illness or death
+  event in chapter 1.
+- **No moral scoring**: declining to help costs closeness with that person, not "karma"; helping gives no promised return.
+
+**First event list (12 + 6)** — ids and one line each, to be written in wave 2:
+`first_payslip`, `friend_asks_loan`, `boss_extra_shift`, `sibling_school_trip`, `mentor_coffee`, `landlord_raise` (renters) /
+`home_chores_deal` (at home), `phone_breaks` (uses the shock), `rival_brags`, `family_dinner_expectations`, `payday_temptation`,
+`cousin_wedding`, `quiet_weekend` (good: rest); follow-ups: `friend_repays`, `friend_avoids`, `boss_remembers`,
+`mentor_introduces`, `rival_stumbles`, `family_proud`.
+
+## 8. Recurring characters **[design]**
+
+Six, created at the opening from the template (names from a neutral list, none of a real person):
+
+| Role | Wants | Limit | Will help with | Remembers |
+|---|---|---|---|---|
+| הורה (family) | to see you stable; in `r2`, in the firm; in `p1`, your help at home | money (poor), patience (rich) | a place to live, a guarantee, a talk | whether you kept sending money, whether you took the firm job |
+| אח או אחות צעירים | attention, small things | none to give | — (they ask) | what you promised |
+| חבר | a partner for his ideas | impulsive, short of money | effort, contacts, the stand | loans asked and repaid, who showed up |
+| מעסיק | reliability | the business comes first | shifts, a reference, a raise | extra shifts taken or refused, how you left |
+| מנטור (teacher / community / family lawyer, by the rolled contact) | to see you think | only an hour a month | one introduction, honest questions | whether you came back after advice |
+| מתחרה (a peer on the same track) | to be ahead | — | nothing, sometimes information | who won the last comparison |
+
+Each has `closeness` 0–5, `trust` 0–5, a `present` flag (a character can move away or cut contact, and the engine then never
+casts them), and a memory list. A character develops: three scripted "turns" per chapter keyed to memory tags (the friend who
+was helped twice starts a business with someone else if you keep declining; the parent in `r1` loosens the condition after a
+year of steady work). They are never vending machines: every request has at least one non-money choice, and no character asks
+for money more than once in six months (the `money-ask` tag above).
+
+## 9. The advisor **[core: quota + 3 topics · design: UI, more topics]**
+
+- **Quota**: 3 questions per game; +1 at each chapter opening and at the dream's second milestone (`advisor.grant`, once per
+  milestone). Help about the interface and the rules is a separate "?" and costs nothing.
+- **Flow**: the player picks a topic → the sheet shows the exact wording of the question and "נשארו לך 2 שאלות מתוך 3" → an
+  explicit button "לשאול (שאלה אחת)". Only then `request(id)` is called.
+- **Semantics** (tested, section G):
+  - `request(id)` records the pending question and consumes nothing.
+  - `resolve(id, answer)` consumes exactly one, once. Calling it again, or pressing the button twice, returns the stored answer
+    and consumes nothing — the request id is created when the sheet opens, not when the button is pressed.
+  - `fail(id)` (error, timeout after 8 s, sheet closed before the answer) consumes nothing.
+  - A second question while one is pending is refused (`busy`). The quota can never go below zero (`problems()` checks it).
+  - The answer is saved in the game, so reopening an answered question after a reload is free.
+- **Answer structure**: snapshot · upside · risk · what is missing · 2–3 options · assumptions and uncertainty.
+- **What it may see**: the same `view(st)` the screens use, the ledger, the open offers. It has no access to `state.rng`, to
+  future draws or to event conditions; it never performs a transaction — options are text, the player acts.
+- **Rule-based** in schema 1. A language model is out of scope until the owner approves a service; if one is added later it
+  only rewrites the wording of an answer whose numbers were computed by the rules, with a server-side key, a rate limit and a
+  fixed prompt that treats game text as data.
+
+## 10. Chapters, countries and the 80 % rule
+
+Three different things (brief §10):
+
+| Thing | What it is | Where |
+|---|---|---|
+| **Chapter** (פרק) | a stage of life with counted goals; opens the next one | `state.goals`, `content/chapters/*.js` |
+| **Country** | a place on the globe with its own prices, currency rate and rules; you can hold assets in several | `state.countries[id]`, `content/countries/*.js` |
+| **Owned asset** | a business, a property, an investment account — belongs to the player, sits in a country, has its own story | `state.assets[]` |
+
+- **Rule [core]**: a chapter opens the next when `done ≥ ceil(80 % × counted)` and the player has no unpaid bills. Integer
+  arithmetic: `goalsNeeded(n) = floor((n·8000 + 9999) / 10000)` — 5 → 4, 6 → 5, 11 → 9, 25 → 20 (tested for n = 1…40).
+- A goal is a milestone: once reached it stays reached. The opening is recorded once (`goals.completedMonth`) and saved.
+- The screen lists every counted goal with ✓ or what is missing in numbers; uncounted goals (dream, optional tracks) are
+  listed separately and labelled "לא נספר".
+- **Tracks**: goals are tagged career / business / assets / stability. From chapter 2 a chapter offers 8–10 goals across the
+  four tracks and counts the best `k` of them, so a pure career player and a pure business player both pass.
+- Opening a chapter never removes anything: countries and assets stay.
+- **Chapter 1 today [core]**: 5 counted goals — 9 months of work · a cushion of two months · four months in a row in which net
+  pay covers all spending · nine clean months · net worth up by three months of spending since 18. Need 4.
+- **Plan for 20–25 chapters [design]**: difficulty grows by responsibility, not multiplication: 1 first year · 2 first
+  business or certificate · 3 first property (tenants, vacancy) · 4 employees · 5 a second country (currency) · 6 partners …
+  A chapter is marked "ready" only when it has content, a balance run and tests; until then it is not offered.
+
+**Globe data model [design]** (details in `02` §3): the globe shows countries; a marker is an owned asset; clusters when more
+than 3 markers fall within 40 px; a country card lists count and kinds of assets, income, expenses, debt, monthly flow,
+estimated value, chapter goals that touch it, open opportunities, and the player's history there. An asset card adds its
+story: bought when, financed how, partners, what happened (taken from ledger entries tagged with the asset id and from story
+memory). A list view with the same cards is always one tap away and is the default without WebGL.
+
+## 11. Screens and phone budget **[design]**
+
+- Status screen: one row of four numbers (cash, monthly flow, free blocks, energy), the game date and age, what is due in
+  the next two months, the near goal. Status bar height on a 390 × 844 phone ≤ 96 px (lesson of R4-10).
+- Decision sheet, always in this order: what the action is · what you pay now · what you commit to later · what is known ·
+  what is not certain · what the button does (the button's label names the action and the amount).
+- States: loading, error, empty, offline (the mode is fully local, so offline only affects the lobby around it), "welcome
+  back" after a reload in the middle of a month — the month was not committed, so the plan screen reopens as it was.
+- Keyboard: every sheet opens with focus on its title, Escape closes without choosing, the primary action is never focused by
+  default (lesson of R4-08). Numbers are wrapped in first-strong isolates (`fmt(..., {iso:true})`). Colour is never the only
+  signal: gains and losses carry "+" and "−" and a word.
+- 3D is a backdrop to these screens and loads after them; no decision waits for a model.
+
+## 12. Collapse and recovery
+
+- **Financial collapse [core]**: unpaid bills worth three ordinary months, or one loan missed three months in a row. The core
+  marks the game `bankrupt` and stops.
+- **Design for wave 2**: collapse is a chapter of the story, not a game-over screen: a debt arrangement (a fixed payment for
+  24 months, no new credit), a move back to the family home or to a cheaper room, and the characters react. The life goes on.
+  The warning comes early: the status screen shows "חשבונות שלא שולמו: חודש 1 מתוך 3".
+- **Broken save**: the game opens a recovery screen with three choices — continue from the previous save (its month is shown),
+  export the broken save as a file, start a new life. Nothing is deleted without the player choosing it **[core: storage]**.
+
+## 13. Out of scope for chapter 1
+
+Marriage and children, military or national service, pensions, real tax law, real market data, multiplayer, ranking,
+purchases. Each is either a later chapter or needs an owner decision.
