@@ -30,7 +30,7 @@ export function shopMove(v, style) {
   if (style !== 'naive' && n.offers < 3 && !n.agreed && !n.final) {
     // the lowest ready-made offer that still has at least an even chance; the haggler takes any chance above a fifth
     const want = style === 'haggler' ? 2000 : 5000;
-    const o = v.actions.filter((a) => a.type === 'offer' && a.state === 'available' && a.oddsBp >= want).sort((a, b) => a.args.amount - b.args.amount)[0];
+    const o = v.actions.filter((a) => a.type === 'offer' && a.state === 'available' && !a.insult && a.oddsBp >= want).sort((a, b) => a.args.amount - b.args.amount)[0];   // never an insulting offer: its risk is stated
     if (o && o.oddsBp < 10000) return { type: 'propose', kind: 'offer', args: o.args };
   }
   if (style === 'careful') {

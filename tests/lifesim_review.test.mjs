@@ -327,5 +327,88 @@ const resigned = (st, edit) => { const s = clone(st); edit(s); return ST.parse(S
   L.tick(paperOnly, {}); ok(paperOnly.goals.done.grow == null && /מחיר ששולם על חנות לא נספר/.test(L.chapterStatus(paperOnly).rows.find((x) => x.id === 'grow').counts), 'W … does not reach "grow", and the goal says why');
 }
 
+/* ------------------------------------------------------------------ B — bargaining (finding 4) */
+{
+  const SH = L.shopScene, P = L.SHOP.price, inst1 = (st) => st.scenes.list['shop-1'];
+  const u = (seed, k) => L.rng.mix32((seed * 2654435761 + k * 40503) >>> 0) / 4294967296;
+  /** One offer through the real flow. → the apply result (r.result.accepted / counter / ended / hardened), or null when it is not allowed. */
+  const offer = (st, amount) => { const r = G.dispatch(st, { type: 'propose', kind: 'offer', args: { amount } }, NOSTORY); if (!r.ok) return null; const shown = r.proposal.oddsBp; G.dispatch(st, { type: 'confirm', id: r.proposal.id }, NOSTORY); const a = G.dispatch(st, { type: 'apply' }, NOSTORY); return { ...a.result, shown, proposal: r.proposal }; };
+  const round = (x) => Math.floor(x / 10000) * 10000;
+  const B1 = {}, B2 = {}, put = (B, shown, acc) => { const k = Math.min(4, Math.floor(shown / 2000)); const b = (B[k] ||= { n: 0, shown: 0, acc: 0 }); b.n++; b.shown += shown; if (acc) b.acc++; };
+  let revealed = 0, counters = 0, closest = Infinity, mismatch = 0, saidFloor = 0, capped = 0, later = 0;
+  const N = 4000;
+  for (let seed = 1; seed <= N; seed++) {
+    const st = inShop(seed, { cash: 20000000 }); let i = inst1(st);
+    if (seed % 3 === 0) for (const what of ['tech', 'books', 'lease']) { const r = G.dispatch(st, { type: 'propose', kind: 'inspect', args: { what } }, NOSTORY); if (r.ok) { G.dispatch(st, { type: 'confirm', id: r.proposal.id }, NOSTORY); G.dispatch(st, { type: 'apply' }, NOSTORY); } }
+    if (seed % 4 === 0) {                                          // time passes between the visit and the bargaining: the offer may drift
+      G.dispatch(st, { type: 'leave' }, NOSTORY); G.dispatch(st, { type: 'returned' }, NOSTORY); G.advance(st, 19, NOSTORY);
+      if (!st.scenes.open || !G.dispatch(st, { type: 'revisit' }, NOSTORY).ok) continue; G.dispatch(st, { type: 'sceneReady' }, NOSTORY); if (st.flow.state !== 'scene-active') continue;
+    }
+    for (let k = 0; k < 4; k++) {
+      i = inst1(st); if (i.status !== 'open' || i.talks.agreed || i.talks.final) break;
+      const lo = SH.minOffer(i), hi = i.price - 10000; if (hi < lo) break;
+      // a mix of ways to bargain, each a function of what the player sees: the offer whose shown odds are nearest to a
+      // target between 8 % and 92 % (so every band is well filled) · anywhere in the range · a ladder up from the last offer
+      const mode = (seed + k) % 4, last = i.offers.length ? i.offers[i.offers.length - 1].amount : lo;
+      let amount;
+      if (mode <= 1) { const want = 800 + Math.floor(u(seed, k) * 8400); let best = lo, d = Infinity; for (let a = Math.ceil(lo / 10000) * 10000; a <= hi; a += 10000 * Math.max(1, Math.floor((hi - lo) / 10000 / 60))) { const x = Math.abs(SH.oddsBp(i, a) - want); if (x < d) { d = x; best = a; } } amount = best; }
+      else amount = Math.max(lo, Math.min(hi, round(mode === 2 ? lo + u(seed, k) * (hi - lo) : last + (0.02 + u(seed, k) * 0.08) * i.ask)));
+      const eff = SH.effectiveFloor(i), view = SH.oddsBp(i, amount), r = offer(st, amount); if (!r) break;
+      if (view !== r.shown) mismatch++;
+      put(k === 0 ? B1 : B2, r.shown, r.accepted); if (k > 0) later++;
+      if (r.accepted !== (amount >= eff)) mismatch++;
+      if (!r.accepted && !r.ended) {
+        const i2 = inst1(st), effNow = SH.effectiveFloor(i2), p0 = i2.offers[i2.offers.length - 1].p0; counters++;
+        if (r.counter < p0) { closest = Math.min(closest, r.counter - effNow); if (r.counter - effNow < L.money.pctBp(i2.ask, P.counterPadBp[0])) revealed++; } else capped++;
+        if (r.lines.some((l) => /נראה שזה המחיר הנמוך ביותר/.test(l) || l.includes(L.money.fmt(effNow)) && effNow !== r.counter && effNow !== amount)) saidFloor++;
+      }
+    }
+  }
+  const rows = (B) => Object.keys(B).sort().map((k) => { const b = B[k]; return [k * 20 + '–' + (k * 20 + 20) + '%', b.n, Math.round(b.shown / b.n / 10) / 10, Math.round(b.acc * 1000 / b.n) / 10]; });
+  const calibrated = (B) => rows(B).every(([, n, shown, got]) => n < 60 || Math.abs(shown - got) <= Math.max(3, 300 * Math.sqrt(Math.max(shown, 1) * (100 - Math.min(shown, 99)) / 10000 / n)));
+  console.log('   first offers  [shown odds, n, mean shown %, accepted %]: ' + JSON.stringify(rows(B1)));
+  console.log('   later offers  [shown odds, n, mean shown %, accepted %]: ' + JSON.stringify(rows(B2)));
+  ok(calibrated(B1) && rows(B1).filter((r) => r[1] >= 150).length === 5, 'B first offers: the odds shown are the share that was accepted, in every band');
+  ok(calibrated(B2) && later > 1500 && rows(B2).filter((r) => r[1] >= 150).length === 5, 'B later offers (' + later + ', after refusals, insults, inspections and drift): the odds shown are still the share that was accepted — no drift');
+  eq(mismatch, 0, 'B the odds on the confirmation sheet are the odds of the view, and an offer is accepted exactly when it meets the hidden lowest price');
+  eq([revealed, saidFloor, counters > 1500, closest >= L.money.pctBp(1400000, P.counterPadBp[0])], [0, 0, true, true], `B ${counters} counter-offers: none comes closer to the owner's lowest price than the margin (closest ${L.money.fmt(closest)}), none is said to be the lowest price (${capped} times the owner did not move at all)`);
+
+  // ---- the probe of the review: one offer at the minimum allowed
+  let floorShown = 0, ended = 0, hardened = 0, none = 0, accepted = 0, worse = 0, stated = 0, endOk = 0, hardOk = 0, sameAfterReload = 0, cheaper = 0, dearer = 0;
+  const M = 2000;
+  for (let seed = 1; seed <= M; seed++) {
+    const st = inShop(seed, { cash: 20000000 }), i0 = clone(inst1(st)), lo = SH.minOffer(i0), eff0 = SH.effectiveFloor(i0);
+    const copy = ST.parse(ST.serialize(st)).state;
+    const r = offer(st, lo), i = inst1(st);
+    if (r.proposal.lines.some((l) => /אחד מכל 4 בעלים מפסיק/.test(l) && /חצי מעלים/.test(l)) && r.proposal.insult && r.proposal.insult.endBp === 2500 && r.proposal.insult.hardenBp === 5000) stated++;
+    if (JSON.stringify(offer(copy, lo).lines) === JSON.stringify(r.lines) && JSON.stringify(inst1(copy)) === JSON.stringify(i)) sameAfterReload++;
+    if (r.accepted) { accepted++; continue; }
+    if (r.counter === Math.ceil(eff0 / 10000) * 10000) floorShown++;
+    if (r.ended) { ended++; if (r.counter == null && i.price === i0.price && i.talks.final && G.dispatch(st, { type: 'propose', kind: 'offer', args: { amount: i.price - 10000 } }, NOSTORY).reason === 'final' && G.sceneView(st).actions.find((a) => a.id === 'buy-cash').state === 'available') endOk++; }
+    else if (r.hardened) { hardened++; if (i.shift - i0.shift === L.money.pctBp(i.ask, P.insult.shiftBp) && SH.effectiveFloor(i) > eff0) hardOk++; } else none++;
+    // against a polite first offer (10 % under the price) on the same shop: is the lowball left with a higher price?
+    const pol = inShop(seed, { cash: 20000000 }); offer(pol, round(i0.price * 0.9)); if (i.price > inst1(pol).price) worse++;
+    // … and against the lowest offer that is NOT an insult: the lowball may never end up cheaper
+    const line = inShop(seed, { cash: 20000000 }); offer(line, Math.ceil(L.money.pctBp(i0.ask, P.insultBp) / 10000) * 10000); if (i.price < inst1(line).price) cheaper++; else if (i.price > inst1(line).price) dearer++;
+  }
+  const refused = M - accepted, pc = (x) => Math.round(x * 1000 / refused) / 10;
+  console.log(`   one offer at the minimum, ${M} shops: counter = the hidden lowest price ${floorShown} (review: 892 of 1000) · talks ended ${pc(ended)} % · lowest price raised ${pc(hardened)} % · patience only ${pc(none)} % · left with a higher price than a polite −10 % offer ${pc(worse)} % (review: 0)`);
+  eq([floorShown, stated, sameAfterReload], [0, M, M], 'B an offer at the minimum never shows the lowest price; its risk is stated on the sheet in numbers; a reload gives the same answer');
+  ok(Math.abs(pc(ended) - 25) <= 3 && Math.abs(pc(hardened) - 50) <= 3.5 && endOk === ended && hardOk === hardened, `B the stated risk is the real one: talks ended ${pc(ended)} % (stated 25), lowest price raised ${pc(hardened)} % (stated 50); an ended talk keeps the price and still lets the player buy`);
+  ok(pc(worse) >= 40, 'B the lowball is no longer free: in ' + pc(worse) + ' % of the shops it leaves a higher price than a polite −10 % offer would');
+  ok(cheaper === 0 && pc(dearer) >= 60, 'B against the lowest polite offer (at the insult line) the lowball is never cheaper (0 of ' + refused + ') and dearer in ' + pc(dearer) + ' % — insulting is a dominated move');
+
+  // ---- what each way of bargaining ends up paying (mean price paid / asking price, 600 shops, buying in the end)
+  const paid = {};
+  const buyNow = (st) => { const r = G.dispatch(st, { type: 'propose', kind: 'buy', args: { pay: 'cash' } }, NOSTORY); G.dispatch(st, { type: 'confirm', id: r.proposal.id }, NOSTORY); G.dispatch(st, { type: 'apply' }, NOSTORY); const i = inst1(st); return i.result.price / i.ask; };
+  const ways = { 'no bargaining': () => {}, 'one offer 5 % under': (st) => offer(st, round(inst1(st).price * 0.95)), 'one lowball at the minimum': (st) => offer(st, SH.minOffer(inst1(st))),
+    'lowballs until it ends': (st) => { for (let k = 0; k < 6; k++) { const i = inst1(st); if (i.talks.agreed || i.talks.final || !offer(st, SH.minOffer(i))) break; } },
+    'polite ladder (just above the insult line, +4 % a step)': (st) => { for (let k = 0; k < 6; k++) { const i = inst1(st); if (i.talks.agreed || i.talks.final) break; const a = round(i.ask * (0.61 + 0.04 * k)); if (a >= i.price || !offer(st, a)) break; } } };
+  for (const w in ways) { let sum = 0; for (let seed = 1; seed <= 600; seed++) { const st = inShop(seed, { cash: 20000000 }); ways[w](st); sum += buyNow(st); } paid[w] = Math.round(sum / 6 * 10) / 10; }
+  console.log('   mean price paid, % of asking: ' + JSON.stringify(paid));
+  ok(paid['polite ladder (just above the insult line, +4 % a step)'] < paid['one lowball at the minimum'] && paid['polite ladder (just above the insult line, +4 % a step)'] < paid['lowballs until it ends'] && paid['one offer 5 % under'] < paid['no bargaining'],
+    'B patient bargaining pays less than insulting the owner (once or repeatedly), and bargaining at all pays less than none');
+}
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -181,12 +181,12 @@ const SEEDS = 500;
   for (let s = 1; s <= 200; s++) {
     const st = inShop(s), i = inst1(st), p0 = i.patience; let rounds = 0;
     for (let k = 0; k < 8; k++) { const r = send(st, 'propose', { kind: 'offer', args: { amount: SH.minOffer(i) } }); if (!r.ok) { if (r.reason === 'final') finals++; break; } send(st, 'confirm', { id: r.proposal.id }); send(st, 'apply'); rounds++; if (inst1(st).talks.agreed) break; }
-    if (!inst1(st).talks.agreed && rounds !== Math.ceil(p0 / 2)) pat = false;              // every low-ball costs two
+    if (!inst1(st).talks.agreed && (inst1(st).talks.ended ? rounds > Math.ceil(p0 / 2) : rounds !== Math.ceil(p0 / 2))) pat = false;   // every low-ball costs two; an owner who was insulted may stop even sooner
     if (rounds < p0) insults++;
     const st2 = inShop(s), a = decide(st2, 'offer', { amount: Math.ceil(SH.effectiveFloor(inst1(st2)) / 10000) * 10000 });
     if (a.result && a.result.accepted) { agreed++; if (send(st2, 'propose', { kind: 'offer', args: { amount: SH.minOffer(inst1(st2)) } }).reason === 'agreed') agreedBlocked++; }
   }
-  ok(finals > 150 && pat && insults > 150, 'E repeated low-balls end the bargaining after half the owner\'s patience; the last counter-offer stays as the price');
+  ok(finals > 150 && pat && insults > 150, 'E repeated low-balls end the bargaining after half the owner\'s patience at the latest; the last counter-offer stays as the price');
   ok(agreed > 100 && agreed === agreedBlocked, 'E once a price is agreed there is no more bargaining ("כבר סיכמתם על מחיר")');
   const bad = inShop(4); eq([send(bad, 'propose', { kind: 'offer', args: { amount: 123 } }).reason, send(bad, 'propose', { kind: 'offer', args: { amount: inst1(bad).price } }).reason, send(bad, 'propose', { kind: 'offer', args: { amount: SH.minOffer(inst1(bad)) - 10000 } }).reason, send(bad, 'propose', { kind: 'offer', args: {} }).reason], ['bad-amount', 'bad-amount', 'bad-amount', 'bad-amount'], 'E nonsense amounts are refused');
   // preparation changes the result: checked findings lower the owner's lowest price, never raise it

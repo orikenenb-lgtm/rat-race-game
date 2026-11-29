@@ -9,14 +9,17 @@
 //     • a paid inspection REVEALS what was fixed at generation — it cannot re-roll the shop;
 //     • an offer is accepted exactly when it is at or above the owner's lowest price — refresh, reload and re-entry cannot
 //       change the answer; the odds shown before an offer are the true share of owners, among all the owners the player's
-//       knowledge allows, who would accept it (tests/lifesim_shop.test.mjs checks the calibration over 500 seeds);
+//       knowledge allows, who would accept it (tests/lifesim_shop.test.mjs and lifesim_review.test.mjs B check the calibration);
+//     • a refusal never shows the lowest price: the counter-offer stops a hidden margin above it. An insulting offer has a
+//       stated chance to end the talks or to raise the lowest price — which of the three this owner does to offer number n
+//       is a fixed function of the shop's own seed, so a reload cannot change it either;
 //     • coming back later finds the same shop; what changed meanwhile was scheduled at generation and is told with its reason.
 // What the player decides (ask, look, pay for a check, consult, bargain, buy, walk away) and what he prepared decide the
 // result; the dice only decided that this street was reached.
 //
 // Every money movement goes through the ledger (the inspection fee here; the purchase in sim/business.js). The scene emits
 // neutral descriptors for the story engine through clock.signal() and schedules the follow-up through the clock.
-import { streamSeed, next, int, intStep, weighted, hashStr } from '../rng.js';
+import { streamSeed, next, int, intStep, weighted, hashStr, mix32 } from '../rng.js';
 import { S, pctBp, indexed, annuity, fmt } from '../money.js';
 import { post } from '../ledger.js';
 import * as advisor from '../advisor.js';
@@ -107,20 +110,71 @@ export const minOffer = (inst) => up(pctBp(inst.ask, P.floorMinBp), S(100));
 /** The lowest price the owner takes today. HIDDEN from the player — the tests and apply() read it, view() never does. */
 export const effectiveFloor = (inst) => Math.max(minOffer(inst), inst.floor + inst.shift - concessions(inst));
 const GRID = SHOP.reasons.map((r) => (r.floorBp[1] - r.floorBp[0]) / r.floorBp[2] + 1), GRID_ALL = GRID.reduce((a, b) => a * b, 1);
+const PAD = P.counterPadBp, PADS = []; for (let b = PAD[0]; b <= PAD[1]; b += PAD[2]) PADS.push(b);
+/** How far above his lowest price this owner's counter-offers stop (agorot). HIDDEN; fixed by the shop's own seed, never drawn again. */
+export const counterPad = (inst) => pctBp(inst.ask, PADS[mix32((inst.sub ^ 0x51ed270b) >>> 0) % PADS.length]);
+/** What an insulting offer number `n` does to this owner: 'end' | 'harden' | 'none'. HIDDEN; fixed by the shop's seed and the offer's number. */
+export function insultFate(inst, n) {
+  const roll = mix32((inst.sub ^ Math.imul(n, 0x9e3779b1) ^ 0x1b56c4e9) >>> 0) % 10000, I = P.insult;
+  return roll < I.endBp ? 'end' : roll < I.endBp + I.hardenBp ? 'harden' : 'none';
+}
+export const isInsult = (inst, amount) => amount < pctBp(inst.ask, P.insultBp);
+/**
+ * The counter-offer an owner with lowest price `eff` and pad `pad` gives to an offer `X` when the price stood at `p0`:
+ * half-way between the two, but never nearer than `pad` to his lowest price. An insulting offer is answered as if it had
+ * been made AT the insult line — so an insult can never buy a lower counter-offer than the lowest polite offer would.
+ */
+const counterOf = (inst, p0, X, eff, pad) => Math.min(p0, up(Math.max(Math.floor((p0 + Math.max(X, pctBp(inst.ask, P.insultBp))) / 2), eff + pad), S(100)));
+/** Would an owner whose lowest price started at `f` and whose pad is `pad` have answered every offer so far the way this one did? */
+function fits(inst, f, pad) {
+  const lo = minOffer(inst);
+  for (const o of inst.offers) {
+    if (o.p0 == null) continue;                                   // an offer made under schema 3: what it showed is in inst.ev
+    if (o.accepted) { if (o.amount < Math.max(lo, f + o.s0 - o.c)) return false; continue; }
+    if (o.amount >= Math.max(lo, f + o.s0 - o.c)) return false;
+    if (!o.ended && counterOf(inst, o.p0, o.amount, Math.max(lo, f + o.s1 - o.c), pad) !== o.counter) return false;
+  }
+  return true;
+}
+const PAT_ALL = SHOP.reasons.reduce((a, r) => a * (r.patience[1] - r.patience[0] + 1), 1);
+/**
+ * How many of the patience levels an owner with reason `r` can have fit the mood the player has SEEN after every refusal
+ * (calm, losing patience, no more bargaining). Patience depends on why the shop is sold, and so does the lowest price — so
+ * an owner who is still bargaining after three refusals is more likely one who needs the sale. → a weight (0 = impossible)
+ */
+function patienceFit(inst, r) {
+  const rows = inst.offers.slice(inst.relistAt || 0).filter((o) => o.p0 != null && !o.accepted);
+  if (inst.relistAt != null || rows.length !== inst.offers.filter((o) => !o.accepted).length) return PAT_ALL;      // after a relisting (or with schema-3 offers) the mood no longer tells
+  let n = 0;
+  for (let p = r.patience[0]; p <= r.patience[1]; p++) {
+    let left = p, good = true;
+    for (const o of rows) { left -= isInsult(inst, o.amount) ? 2 : 1; if (o.ended) break; if (o.mood !== (left <= 0 ? 'final' : left <= 1 ? 'tense' : 'calm')) { good = false; break; } }
+    if (good) n++;
+  }
+  return n * (PAT_ALL / (r.patience[1] - r.patience[0] + 1));
+}
 /**
  * The chance (bp) that an offer of `amount` is accepted, as far as the player can know: among every owner the generator
- * could have made for this asking price who fits what bargaining has already shown, the share whose lowest price is met.
+ * could have made for this asking price — every reason for selling, every lowest price, every counter-offer habit — who
+ * would have given exactly the answers this owner gave so far, the share whose lowest price the offer meets. It is the true
+ * frequency by construction: an owner is one of those candidates (tests/lifesim_review.test.mjs section B measures it on
+ * first offers and on later ones).
  */
 export function oddsBp(inst, amount) {
   if (amount >= inst.price) return 10000;
   if (amount < minOffer(inst)) return 0;
-  const T = amount + concessions(inst) - inst.shift; let num = 0, den = 0;
+  const c = concessions(inst), lo = minOffer(inst); let num = 0, den = 0;
   SHOP.reasons.forEach((r, i) => {
-    const w = r.w * (GRID_ALL / GRID[i]);
-    for (let fb = r.floorBp[0]; fb <= r.floorBp[1]; fb += r.floorBp[2]) { const f = pctBp(inst.ask, fb); if (f <= inst.ev.lo || f > inst.ev.hi) continue; den += w; if (f <= T) num += w; }
+    const w = r.w * (GRID_ALL / GRID[i]) * patienceFit(inst, r); if (w === 0) return;
+    for (let fb = r.floorBp[0]; fb <= r.floorBp[1]; fb += r.floorBp[2]) {
+      const f = pctBp(inst.ask, fb); if (f <= inst.ev.lo || f > inst.ev.hi) continue;
+      const yes = amount >= Math.max(lo, f + inst.shift - c);
+      for (const pb of PADS) { if (!fits(inst, f, pctBp(inst.ask, pb))) continue; den += w; if (yes) num += w; }
+    }
   });
   return den > 0 ? Math.floor(num * 10000 / den) : 0;
 }
+const INSULT_RULE = `הצעה מתחת ל־${pc(P.insultBp)} מהמחיר המבוקש היא עלבון, ואי אפשר להרוויח ממנה יותר מאשר מהצעה מנומסת: בערך אחד מכל ${Math.round(10000 / P.insult.endBp)} בעלים מפסיק את המשא ומתן במקום (המחיר נשאר כמו שהוא), בערך חצי מעלים את המחיר הנמוך ביותר שלהם ב־${pc(P.insult.shiftBp)} מהמחיר המבוקש, ובכל מקרה הסבלנות יורדת כפליים.`;
 const oddsText = (bp) => (bp >= 9750 ? 'כמעט בטוח' : bp < 250 ? 'כמעט אין סיכוי' : 'כ־' + Math.round(bp / 500) * 5 + '%');
 
 /**
@@ -275,6 +329,7 @@ function view(st, id, { dialogue = false } = {}) {
     const row = { id: a.id, type: a.type, label: a.label, state: a.done ? 'done' : blk ? 'blocked' : 'available', reason: a.done || !blk ? null : blk.text,
       cost: { money: a.money || 0, days: a.days || 0 }, confirm: !!a.confirm, essential: !!a.essential, exit: !!a.exit, args: a.args || {} };
     if (a.oddsBp != null) { row.oddsBp = a.oddsBp; row.odds = oddsText(a.oddsBp); }
+    if (a.insult) { row.insult = true; row.risk = INSULT_RULE; }
     actions.push(row); if (pt) points.push({ id: 'pt-' + a.id, kind: pt.kind, label: a.label, anchor: pt.anchor, action: a.id });
   };
   if (open) {
@@ -287,7 +342,7 @@ function view(st, id, { dialogue = false } = {}) {
     const ob = blockOf(st, inst, 'offer');
     for (const bp of SHOP.offerSteps) {
       const amount = down(inst.price - pctBp(inst.price, bp), S(100)), b = ob || blockOf(st, inst, 'offer', { amount }), odds = b ? null : oddsBp(inst, amount);
-      act({ id: 'offer-' + bp, type: 'offer', label: `להציע ${fmt(amount)} (${pc(bp)} פחות)`, confirm: true, essential: bp === SHOP.offerSteps[0], args: { amount }, block: b, oddsBp: odds });
+      act({ id: 'offer-' + bp, type: 'offer', label: `להציע ${fmt(amount)} (${pc(bp)} פחות)`, confirm: true, essential: bp === SHOP.offerSteps[0], args: { amount }, block: b, oddsBp: odds, insult: !b && isInsult(inst, amount) });
     }
     points.push({ id: 'pt-offer', kind: 'offer', label: 'להציע מחיר', anchor: 'counter-deal', action: 'offer-' + SHOP.offerSteps[0] });
     act({ id: 'buy-cash', type: 'buy', label: `לקנות ב־${fmt(inst.price)} במזומן`, money: inst.price, confirm: true, essential: true, exit: true, args: { pay: 'cash' }, block: blockOf(st, inst, 'buy', { pay: 'cash' }) }, { kind: 'offer', anchor: 'contract' });
@@ -297,7 +352,7 @@ function view(st, id, { dialogue = false } = {}) {
     act({ id: 'decline', type: 'decline', label: 'לוותר על העסקה', confirm: true, essential: true, exit: true });
   }
   act({ id: 'leave', type: 'leave', label: open ? 'לצאת לרחוב (ההצעה נשארת פתוחה)' : 'לחזור ללוח', essential: true, exit: true }, { kind: 'exit', anchor: 'door' });
-  const t = inst.talks, mood = t.agreed ? 'agreed' : t.final ? 'final' : inst.patience <= 1 ? 'tense' : 'calm';
+  const t = inst.talks, mood = t.agreed ? 'agreed' : t.ended ? 'ended' : t.final ? 'final' : inst.patience <= 1 ? 'tense' : 'calm';
   const out = {
     scene: 'shop', instance: id, level: 'B', title: TEXT.title, status: open ? 'open' : 'closed',
     place: { env: 'street-shop', entry: 'street', exit: 'door', variant: inst.status === 'bought' ? 'after-purchase' : 'for-sale', shop: inst.type },
@@ -305,7 +360,7 @@ function view(st, id, { dialogue = false } = {}) {
     intro: TEXT.intro(inst.owner, inst.name), visits: inst.visits,
     facts: factRows(st, inst), missing: open ? unverified(inst) : [], numbers: numbersOf(st, inst),
     changes: inst.changes.slice(inst.seenChanges).map((c) => c.text),
-    offers: inst.offers.map((o) => ({ n: o.n, amount: o.amount, accepted: o.accepted, counter: o.counter })),
+    offers: inst.offers.map((o) => ({ n: o.n, amount: o.amount, accepted: o.accepted, counter: o.counter, ended: !!o.ended, hardened: !!o.hardened })),
     advice: (() => { const ids = Object.keys(st.advisor.answered).filter((x) => x.startsWith(id + ':adv:')); return ids.length ? st.advisor.answered[ids[ids.length - 1]].answer : null; })(),
     result: inst.result, actions, points,
     dialogue: null, save: { safe: true, note: 'כל מה שנשאל, נבדק או הוצע כבר שמור. אפשר לצאת ולחזור עד סוף תוקף ההצעה.' },
@@ -319,7 +374,8 @@ function view(st, id, { dialogue = false } = {}) {
 /** The same knowledge as `facts`, as numbers (agorot / days) for charts, for the advisor sheet and for scripted players. Player-known only. */
 function numbersOf(st, inst) {
   const k = inst.known, n = { ask: inst.ask, price: inst.price, statedRev: inst.stated.rev, statedProfit: inst.stated.profit, deadline: inst.deadline, daysLeft: Math.max(0, inst.deadline - st.clock.day),
-    asked: Object.keys(inst.asked), inspected: Object.keys(inst.inspections), offers: inst.offers.length, agreed: inst.talks.agreed, final: inst.talks.final, leverage: concessions(inst), minOffer: minOffer(inst), cash: st.household.cash };
+    asked: Object.keys(inst.asked), inspected: Object.keys(inst.inspections), offers: inst.offers.length, agreed: inst.talks.agreed, final: inst.talks.final, leverage: concessions(inst), minOffer: minOffer(inst), cash: st.household.cash,
+    ended: !!inst.talks.ended, insultBelow: pctBp(inst.ask, P.insultBp), insult: { ...P.insult } };
   if (k.checked.revenue != null) { n.checkedRev = inst.truth.rev; n.checkedProfit = inst.truth.profit; }
   if (k.checked.equip != null) n.repair = inst.hidden.equip.cost;
   if (k.checked.lease != null) n.rentRiseBp = inst.hidden.lease.riseBp;
@@ -360,11 +416,11 @@ function propose(st, id, action) {
   }
   if (kind === 'offer') {
     if (args.amount == null) return { ok: false, reason: 'bad-amount', text: B['bad-amount'] };
-    const odds = oddsBp(inst, args.amount), insult = args.amount < pctBp(inst.ask, P.insultBp);
+    const odds = oddsBp(inst, args.amount), insult = isInsult(inst, args.amount);
     const lines = [`ההצעה שלך: ${fmt(args.amount)} (המחיר עכשיו ${fmt(inst.price)}).`, `הסיכוי שהבעלים ${inst.owner.g === 'f' ? 'תסכים' : 'יסכים'}: ${oddsText(odds)}.`,
-      'אם לא — תגיע הצעה נגדית, והסבלנות של הבעלים תרד.'];
-    if (insult) lines.push('הצעה נמוכה כל כך עלולה להעליב ולקצר את המשא ומתן.');
-    return base('offer:' + (inst.offers.length + 1), `להציע ${fmt(args.amount)}`, lines, 0, 0, { oddsBp: odds });
+      'אם לא — בדרך כלל תגיע הצעה נגדית, גבוהה מהמחיר הנמוך ביותר של הבעלים, והסבלנות תרד.'];
+    if (insult) lines.push(INSULT_RULE);
+    return base('offer:' + (inst.offers.length + 1), `להציע ${fmt(args.amount)}`, lines, 0, 0, { oddsBp: odds, ...(insult ? { insult: { ...P.insult } } : {}) });
   }
   if (kind === 'buy') {
     const seller = args.pay === 'seller', dn = seller ? (args.down == null ? pctBp(inst.price, inst.finance.minDownBp) : args.down) : inst.price;
@@ -418,26 +474,32 @@ function apply(st, id, q, env) {
     return finish({ kind, what: args.what, fee, days: I.days, lines, time, exit: false });
   }
   if (kind === 'offer') {
-    const X = args.amount, eff = effectiveFloor(inst), n = inst.offers.length + 1, T = X + concessions(inst) - inst.shift, o = inst.owner;
+    const X = args.amount, eff = effectiveFloor(inst), n = inst.offers.length + 1, c = concessions(inst), p0 = inst.price, s0 = inst.shift, o = inst.owner, f = o.g === 'f';
     if (X >= eff) {
-      inst.price = X; inst.talks.agreed = true; inst.offers.push({ n, day: day0, amount: X, accepted: true, counter: null });
-      return finish({ kind, accepted: true, amount: X, lines: [`${o.name} ${o.g === 'f' ? 'חושבת' : 'חושב'} רגע — ו${o.g === 'f' ? 'מסכימה' : 'מסכים'}. המחיר: ${fmt(X)}.`], exit: false });
+      inst.price = X; inst.talks.agreed = true; inst.offers.push({ n, day: day0, amount: X, accepted: true, counter: null, c, s0, s1: s0, p0 });
+      return finish({ kind, accepted: true, amount: X, lines: [`${o.name} ${f ? 'חושבת' : 'חושב'} רגע — ו${f ? 'מסכימה' : 'מסכים'}. המחיר: ${fmt(X)}.`], exit: false });
     }
-    const insult = X < pctBp(inst.ask, P.insultBp);
-    inst.patience -= insult ? 2 : 1; inst.ev.lo = Math.max(inst.ev.lo, T);
-    const mid = Math.floor((inst.price + X) / 2), atFloor = eff > mid;
-    const counter = Math.min(inst.price, up(Math.max(eff, mid), S(100)));
-    // what the answer shows about the lowest price: it is not above the counter-offer — and when the owner did not come
-    // down to the middle, the counter-offer IS his lowest price (to the ₪100), which the odds of the next offer then know
-    inst.price = counter; inst.ev.hi = Math.min(inst.ev.hi, counter + concessions(inst) - inst.shift);
-    if (atFloor) inst.ev.lo = Math.max(inst.ev.lo, counter - S(100) + concessions(inst) - inst.shift);
+    // refused. An insulting offer has its stated risk (the rule is on the confirmation sheet); which owner this is was fixed with the shop.
+    const insult = isInsult(inst, X), fate = insult ? insultFate(inst, n) : 'none', lines = [`${o.name} ${f ? 'מסרבת' : 'מסרב'} ל־${fmt(X)}.`];
+    inst.patience -= insult ? 2 : 1; inst.ev.lo = Math.max(inst.ev.lo, X + c - s0);
+    if (fate === 'end') {
+      inst.talks.final = true; inst.talks.ended = true;
+      inst.offers.push({ n, day: day0, amount: X, accepted: false, counter: null, ended: true, c, s0, s1: s0, p0 });
+      lines.push(`ההצעה פגעה. ${o.name} ${f ? 'מפסיקה' : 'מפסיק'} את המשא ומתן: המחיר נשאר ${fmt(p0)}, ואין יותר מיקוח.`);
+      return finish({ kind, accepted: false, amount: X, counter: null, ended: true, final: true, lines, exit: false });
+    }
+    if (fate === 'harden') inst.shift += pctBp(inst.ask, P.insult.shiftBp);
+    // the counter-offer: the middle between the two prices, but never closer than the owner's own margin to the lowest
+    // price he would take — so it shows that his lowest price is somewhere below it, and never where
+    const counter = counterOf(inst, p0, X, effectiveFloor(inst), counterPad(inst));
+    inst.price = counter; if (counter < p0) inst.ev.hi = Math.min(inst.ev.hi, counter + c - inst.shift);
     if (inst.patience <= 0) inst.talks.final = true;
-    inst.offers.push({ n, day: day0, amount: X, accepted: false, counter });
-    const lines = [`${o.name} ${o.g === 'f' ? 'מסרבת' : 'מסרב'} ל־${fmt(X)}.`, `ההצעה הנגדית: ${fmt(counter)}.`];
-    if (atFloor) lines.push(`${o.name} לא ${o.g === 'f' ? 'יורדת' : 'יורד'} עד האמצע: נראה שזה המחיר הנמוך ביותר ${o.g === 'f' ? 'שלה' : 'שלו'}.`);
-    if (insult) lines.push('ההצעה הנמוכה פגעה, והסבלנות קצרה יותר.');
+    inst.offers.push({ n, day: day0, amount: X, accepted: false, counter, hardened: fate === 'harden', c, s0, s1: inst.shift, p0, mood: inst.patience <= 0 ? 'final' : inst.patience <= 1 ? 'tense' : 'calm' });
+    lines.push(counter < p0 ? `ההצעה הנגדית: ${fmt(counter)}.` : `${o.name} לא ${f ? 'יורדת' : 'יורד'} מהמחיר: ${fmt(counter)}.`);
+    if (fate === 'harden') lines.push(`ההצעה פגעה: ${o.name} ${f ? 'מקשיחה' : 'מקשיח'} את העמדה, והמחיר הנמוך ביותר ${f ? 'שלה' : 'שלו'} עלה ב־${fmt(pctBp(inst.ask, P.insult.shiftBp))}.`);
+    else if (insult) lines.push('ההצעה הנמוכה פגעה, והסבלנות קצרה יותר.');
     if (inst.talks.final) lines.push('זה המחיר האחרון. אין יותר מיקוח.');
-    return finish({ kind, accepted: false, amount: X, counter, final: inst.talks.final, lines, exit: false });
+    return finish({ kind, accepted: false, amount: X, counter, ended: false, hardened: fate === 'harden', final: inst.talks.final, lines, exit: false });
   }
   if (kind === 'buy') {
     const seller = args.pay === 'seller', price = inst.price, dn = seller ? (args.down == null ? pctBp(price, inst.finance.minDownBp) : args.down) : price;
@@ -475,9 +537,10 @@ function onDrift(st, it) {
   const inst = instanceOf(st, it.data.inst); if (!inst || inst.status !== 'open') return { text: null };
   const D = SHOP.drift.find((d) => d.id === inst.drift.kind); let text;
   if (inst.drift.kind === 'buyer') {
-    inst.shift += pctBp(inst.ask, D.shiftBp);
-    const eff = up(effectiveFloor(inst), S(100));
-    if (!inst.talks.agreed && inst.price < eff) { inst.price = Math.min(inst.ask, eff); text = `קונה נוסף התעניין ב${inst.name}. ${inst.owner.name} פחות ${inst.owner.g === 'f' ? 'גמישה' : 'גמיש'}, והמחיר חזר ל־${fmt(inst.price)}.`; }
+    // the owner's lowest price and — when the price was already bargained down — the standing price rise by the same
+    // amount. The new price is a function of what the player already saw, so it says nothing more about the lowest price.
+    const rise = pctBp(inst.ask, D.shiftBp); inst.shift += rise;
+    if (!inst.talks.agreed && inst.price < inst.ask) { inst.price = Math.min(inst.ask, inst.price + rise); text = `קונה נוסף התעניין ב${inst.name}. ${inst.owner.name} פחות ${inst.owner.g === 'f' ? 'גמישה' : 'גמיש'}, והמחיר עלה ל־${fmt(inst.price)}.`; }
     else text = `קונה נוסף התעניין ב${inst.name}. ${inst.owner.name} פחות ${inst.owner.g === 'f' ? 'גמישה' : 'גמיש'} במחיר${inst.talks.agreed ? ', אבל הסיכום איתך עומד' : ''}.`;
   } else {
     inst.shift += signedBp(inst.ask, D.shiftBp);
@@ -493,7 +556,7 @@ function onExpire(st, it) {
   if (inst.after === 'relist' && !inst.relisted) {
     inst.relisted = true; inst.deadline = st.clock.day + A.days; inst.shift += signedBp(inst.ask, A.shiftBp);
     if (!inst.talks.agreed) inst.price = Math.max(minOffer(inst), down(inst.price - pctBp(inst.price, A.priceBp), S(100)));
-    inst.talks.final = false; inst.patience = Math.max(inst.patience, 1);
+    inst.talks.final = false; inst.talks.ended = false; inst.patience = Math.max(inst.patience, 1); inst.relistAt = inst.offers.length;
     schedule(st, { id: inst.id + ':expire2', due: inst.deadline, kind: 'shop-expire', data: { inst: inst.id, label: 'סוף תוקף ההצעה על החנות' } });
     text = `התוקף של ההצעה על ${inst.name} עבר ואף אחד לא קנה. ההצעה חודשה עד ${dateText(inst.deadline)}, במחיר ${fmt(inst.price)}.`;
     inst.changes.push({ day: st.clock.day, text });

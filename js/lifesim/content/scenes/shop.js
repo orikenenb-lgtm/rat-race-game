@@ -29,7 +29,14 @@ export const SHOP = Object.freeze({
     { id: 'failing', w: 14, floorBp: [6000, 7800, 50], patience: [3, 4], text: 'העסק נחלש ו{g.owner:הוא|היא} רוצה לצאת' },
   ]),
   // --- the asking price: stock + equipment + goodwill (months of the STATED monthly profit); never below `minAsk`
-  price: { stockBp: [4000, 8000, 500], goodwillMonths: [9, 18], minAsk: 14000, roundTo: 500, floorMinBp: 4000, insultBp: 6000 },
+  price: { stockBp: [4000, 8000, 500], goodwillMonths: [9, 18], minAsk: 14000, roundTo: 500, floorMinBp: 4000, insultBp: 6000,
+    // an offer under `insultBp` of the asking price is an insult. What it risks is a RULE the player is told before offering:
+    // endBp of the owners stop bargaining on the spot (the standing price stays), hardenBp raise their lowest price by
+    // shiftBp of the asking price, the rest only lose patience (twice as fast). Which owner this is was fixed with the shop.
+    insult: { endBp: 2500, hardenBp: 5000, shiftBp: 500 },
+    // a counter-offer never goes all the way down: it stays this far (bp of the asking price, fixed per owner) above the
+    // owner's lowest price — so a refusal shows a range, never the exact number
+    counterPadBp: [200, 800, 50] },
   // --- facts behind the counter
   lease: { monthsLeft: [3, 30], rise: [{ w: 45, bp: [0, 500, 100] }, { w: 55, bp: [800, 2500, 100] }], concedeMonths: 3 },
   equip: [{ id: 'good', w: 45, cost: null, inDays: null }, { id: 'worn', w: 35, cost: [2500, 5000, 100], inDays: [300, 600] }, { id: 'failing', w: 20, cost: [4000, 9000, 100], inDays: [60, 240] }],
