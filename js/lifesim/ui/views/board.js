@@ -74,6 +74,10 @@ function sidePanels(ctx, bv) {
     pend.length ? h('p', { class: 'note', id: 'lsPending' }, 'מחכה ליום המשכורת: ', pend.join(' · '), '.') : null,
     ctx.ui.autoNote ? h('p', { class: 'ls-ok' }, rich(ctx.ui.autoNote)) : null));
   const sc = renderStoryCard(ctx); if (sc) out.push(sc);
+  const near = L.CHAPTER1_GOALS.find((g) => st.goals.done[g.id] == null), dream = L.openings.DREAMS.find((d) => d.id === st.person.dream);
+  out.push(h('section', { class: 'ls-panel ls-goal', 'aria-labelledby': 'lsGoalH' }, h('h2', { id: 'lsGoalH' }, 'לאן הולכים'),
+    h('p', { class: 'ls-near' }, h('small', null, 'המטרה הקרובה'), h('b', null, near ? rich(near.text) : 'כל מטרות הפרק הושגו')),
+    dream ? h('p', { class: 'ls-dream' }, h('small', null, 'החלום'), h('b', null, dream.name)) : null));
   if (bv.openScene) {
     const o = bv.openScene;
     out.push(h('section', { class: 'ls-panel ls-offer', 'aria-labelledby': 'lsOfferH' },

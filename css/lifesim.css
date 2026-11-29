@@ -2,7 +2,8 @@
    Uses the game's tokens and shared classes (css/game.css): --paper/--ink/--gold, .primary, .chip, .row, .grid, .note, .num.
    Every text sits on --paper / --paper2 / --paper3, the three surfaces the token contrast is checked against.
    Touch targets ≥ var(--tap); nothing here disables zoom; motion is off under reduced motion (OS or the in-app setting). */
-body.ls{overflow:auto;background-attachment:fixed}
+html:has(body.ls){height:auto;min-height:100%;background:linear-gradient(180deg,var(--sky1) 0%,var(--sky2) 100%)}
+body.ls{overflow:visible;height:auto;min-height:100dvh;background:transparent}
 .ls-app{max-width:1180px;margin:0 auto;padding:max(10px,env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) calc(24px + var(--safe-b)) max(10px,env(safe-area-inset-left,0px))}
 .ls-app[hidden]{display:none}
 .ls-skip{position:fixed;top:8px;inset-inline-start:8px;z-index:var(--z-skip);padding:10px 16px;border-radius:12px;background:var(--paper);color:var(--ink);font-weight:800;text-decoration:none;box-shadow:var(--shadow);transform:translateY(-200%)}
@@ -217,3 +218,4 @@ dialog.ls-dialog::backdrop{background:rgba(20,10,0,.55)}
 @media(prefers-reduced-motion:reduce){.ls-die.rolling{animation:none}.ls-app *{transition:none!important}}
 :root[data-motion=reduce] .ls-die.rolling{animation:none}
 :root[data-motion=reduce] .ls-app *{transition:none!important}
+.ls-tab[aria-current=page]:hover{background:var(--gold)}

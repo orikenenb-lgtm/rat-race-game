@@ -37,7 +37,7 @@ export function h(tag, attrs, ...kids) {
 
 /* Numbers, ₪ and % inside Hebrew text: each run is isolated left-to-right (class .num of css/game.css), so a minus sign,
    a ₪ or a % never jumps to the other side of its number. */
-const NUM_RE = /[−+]?₪[\d,]+(?:\.\d+)?|[−+]?\d[\d,]*(?:[.:/]\d+)*%?/g;
+const NUM_RE = /[−+]?₪\d+(?:,\d{3})*(?:\.\d+)?|[−+]?\d+(?:,\d{3})*(?:[.:/]\d+)*%?/g;
 /** Text of the engine → nodes with the number runs isolated. */
 export function rich(text) {
   const s = String(text == null ? '' : text), out = []; let last = 0;
