@@ -3,6 +3,7 @@
 # talks to a server. The shared Supabase guard is still installed (tests/guard_lint.py) and must stay untouched.
 #   serve the checkout:  python3 -m http.server 14800 --bind 127.0.0.1      (from the repository root)
 #   run:                 PYTHONDONTWRITEBYTECODE=1 python3 tests/lifesim_ui_e2e.py [base_url=http://127.0.0.1:14800/] [--only=a,b,…]
+# Sections (v2 adds): gender · chapter · insult · advisor · planx · ended · first10 · shots (4 sizes × light / dark).
 # Sections: flag · path (desktop + 390 px: opening → background → board → shop → inspect → negotiate → decide → result → save →
 # reload → continue → story card answered) · double (double clicks) · resume (a reload in every flow state) · keys (keyboard
 # only) · recover (broken saves, offline, failed save) · layout (360 / 390 / 844×390 / 1280) · axe · motion · plan.
@@ -397,7 +398,7 @@ MEASURE = """() => {
     if (r.left < -1 || r.right > vw + 1) out.push((e.dataset.k || e.id || e.tagName) + ' ' + Math.round(r.left) + '…' + Math.round(r.right));
   }
   for (const e of root.querySelectorAll('.ls-panel, .ls-sq, .ls-centre, table, h1, h2, p, li, dd')) { const r = e.getBoundingClientRect(); if (r.width && (r.left < -1 || r.right > vw + 1)) out.push((e.className || e.tagName) + ' ' + Math.round(r.left) + '…' + Math.round(r.right)); }
-  const clip = [...root.querySelectorAll('.ls-centre, .ls-roll, .ls-actbtn, .ls-choice, .ls-tab, .ls-stats dd')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1).map((e) => e.className + ' ' + e.scrollWidth + '>' + e.clientWidth + ' / ' + e.scrollHeight + '>' + e.clientHeight);
+  const clip = [...root.querySelectorAll('.ls-centre, .ls-roll, .ls-actbtn, .ls-choice, .ls-tab, .ls-sectab, .ls-decbar, .ls-stats dd')].filter((e) => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1).map((e) => e.className + ' ' + e.scrollWidth + '>' + e.clientWidth + ' / ' + e.scrollHeight + '>' + e.clientHeight);
   const tiny = [...root.querySelectorAll('*')].filter((e) => e.childNodes.length && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && e.getBoundingClientRect().width && parseFloat(getComputedStyle(e).fontSize) < 12 && !e.closest('.sr') && !e.closest('.ls-pawn')).map((e) => e.className || e.tagName);
   return { over, small, out, clip, tiny: [...new Set(tiny)] };
 }"""
@@ -410,8 +411,9 @@ async def sec_layout(b):
     scene_save = await pg0.evaluate(f"localStorage.getItem('{KEY}')"); await ctx0.close()
     meta = None
     for name, vp in (('360', P360), ('390', P390), ('844x390', LAND), ('1280', DESK)):
-        ctx, pg = await new_page(b, vp, name='layout-' + name); bad = []
+        ctx, pg = await new_page(b, vp, name='layout-' + name); bad = []; shots = [0]
         async def measure(screen):
+            shots[0] += 1
             await pg.evaluate("document.fonts.ready"); m = await pg.evaluate(MEASURE)
             for k in ('small', 'out', 'clip', 'tiny'):
                 if m[k]: bad.append(f'{screen}: {k} {m[k][:4]}')
@@ -423,14 +425,26 @@ async def sec_layout(b):
         await pg.click('[data-k="op-bg-rich"]'); await pg.wait_for_selector('[data-k="op-next"]'); await measure('opening2')
         await pg.click('[data-k="op-next"]'); await pg.wait_for_selector('[data-k="op-start"]'); await measure('opening3')
         await pg.evaluate("(s) => localStorage.setItem('rr2-life:main', s)", board_save); await pg.goto(LIFE); await pg.wait_for_selector('#lsRoll'); await measure('board')
-        for t in ('status', 'plan', 'ledger'):
+        for t in ('status', 'plan', 'ledger', 'advisor'):
             await pg.click(f'[data-tab="{t}"]'); await pg.wait_for_selector('#lsH'); await measure(t)
+        await pg.click('[data-help="money"]'); await pg.wait_for_selector('#lsHelpBody'); await measure('help')
+        await pg.click('[data-tab="status"]'); await pg.click('#lsToLife'); await pg.wait_for_selector('#lsSummary'); await measure('summary')
         await pg.evaluate("(s) => localStorage.setItem('rr2-life:main', s)", scene_save); await pg.goto(LIFE); await pg.wait_for_selector('.ls-scene[data-scene="shop"] #lsDecBar'); await measure('scene')
+        if await pg.locator('#lsSecBar').is_visible():
+            for sc in ('check', 'offer', 'decide'):
+                await pg.click(f'[data-sec="{sc}"]'); await measure('scene_' + sc)
+        bar = await pg.evaluate("() => { const r = document.getElementById('lsDecBar').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1; }")
+        if not bar: bad.append('scene: the decision bar is not on screen')
         await act(pg, 'talk'); await pg.wait_for_selector('#lsDialogue'); await measure('dialogue'); await pg.click('#lsDlgClose')
         await act(pg, 'inspect-books'); await pg.wait_for_selector('#lsDlg[open]'); await measure('confirm')
         fits = await pg.evaluate("() => { const r = document.getElementById('lsDlg').getBoundingClientRect(), y = document.getElementById('lsYes').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1 && r.left >= 0 && r.right <= innerWidth + 1 && (y.bottom <= innerHeight || document.getElementById('lsDlg').scrollHeight > document.getElementById('lsDlg').clientHeight); }")
         if not fits: bad.append('confirm: the sheet does not fit the screen')
-        check(not bad, f'layout {name}: no overflow, no clipped control, targets ≥ 44 px, text ≥ 12 px on 11 screens' + (' — ' + ' | '.join(bad[:6]) if bad else ''))
+        await pg.click('#lsNo'); await fixture(pg, kind='insult', seed=11); await pg.goto(LIFE); await pg.wait_for_selector('#lsDecBar'); await sec(pg, 'offer'); await measure('insult')
+        await fixture(pg, kind='ended', seed=5); await pg.goto(LIFE); await pg.wait_for_selector('#lsSummary[data-ended="1"]'); await measure('ended')
+        await pg.click('#lsEndUpgrade'); await pg.wait_for_selector('#lsDlg[open]'); await measure('upgrade_confirm'); await pg.click('#lsYes'); await pg.wait_for_selector('#lsRoll'); await measure('board_arrangement')
+        await pg.click('#lsToArr'); await pg.wait_for_selector('#lsRecovery'); await measure('recovery')
+        await fixture(pg, kind='job', energy0=True); await pg.goto(LIFE); await pg.wait_for_selector('#lsRoll'); await pg.click('[data-tab="plan"]'); await pg.wait_for_selector('#lsDrop'); await measure('plan_job')
+        check(not bad, f'layout {name}: no overflow, no clipped control, targets ≥ 44 px, text ≥ 12 px on {shots[0]} screens' + (' — ' + ' | '.join(bad[:6]) if bad else ''))
         await ctx.close()
     check(meta and 'user-scalable' not in meta and 'maximum-scale' not in meta, f'layout: zoom is not disabled (viewport: {meta})')
 
@@ -440,8 +454,9 @@ AXE_RUN = """async () => { const r = await axe.run(document, { runOnly: { type: 
 async def sec_axe(b):
     if not os.path.exists(AXE): log('N/A axe: tests/vendor/axe-core/axe.min.js not found'); return
     for name, vp, scheme in (('desk_light', DESK, 'light'), ('phone_dark', P390, 'dark')):
-        ctx, pg = await new_page(b, vp, scheme=scheme, name='axe-' + name); allv = []
+        ctx, pg = await new_page(b, vp, scheme=scheme, name='axe-' + name); allv = []; n_axe = [0]
         async def run(screen):
+            n_axe[0] += 1
             await pg.evaluate("document.fonts.ready"); await pg.add_script_tag(path=AXE) if not await pg.evaluate("typeof axe !== 'undefined'") else None
             v = await pg.evaluate(AXE_RUN); ser = [x for x in v if x['impact'] in ('critical', 'serious')]; mod = [x['id'] for x in v if x['impact'] not in ('critical', 'serious')]
             for x in ser: allv.append(f'{screen}: {x["id"]} {x["nodes"][:2]}')
@@ -451,14 +466,21 @@ async def sec_axe(b):
         await pg.click('[data-k="op-next"]'); await pg.wait_for_selector('[data-k="op-start"]'); await run('opening3')
         await pg.click('[data-k="op-start"]'); await pg.wait_for_selector('#lsRoll'); await roll_until(pg, lambda q: q['board']['turn'] >= 1 and q['flow']['state'] == 'board-ready'); await run('board')
         if scheme == 'dark': await shot(pg, 'dark_board')
-        for t in ('status', 'plan', 'ledger'):
+        for t in ('status', 'plan', 'ledger', 'advisor'):
             await pg.click(f'[data-tab="{t}"]'); await pg.wait_for_selector('#lsH'); await run(t)
+            if t in ('status', 'advisor'): await shot(pg, f'{name}_{t}')
+        await pg.click('[data-help="goals"]'); await pg.wait_for_selector('#lsHelpBody'); await run('help')
+        await pg.click('[data-tab="status"]'); await pg.click('#lsToLife'); await pg.wait_for_selector('#lsSummary'); await run('summary')
         await pg.click('[data-tab="board"]'); await roll_until(pg, in_scene); await pg.wait_for_selector('.ls-scene[data-scene="shop"]'); await run('scene')
+        await sec(pg, 'offer'); await run('scene_offer'); await sec(pg, 'decide'); await run('scene_decide')
         if scheme == 'dark': await shot(pg, 'dark_scene')
         await act(pg, 'talk'); await pg.click('[data-ask="revenue"]'); await pg.wait_for_selector('#lsAnswer'); await run('dialogue'); await pg.click('#lsDlgClose')
         await act(pg, 'inspect-lease'); await pg.wait_for_selector('#lsDlg[open]'); await run('confirm')
         if scheme == 'dark': await shot(pg, 'dark_confirm')
-        check(not allv, f'axe {name}: 0 critical / serious violations on 10 screens' + (' — ' + ' | '.join(allv[:5]) if allv else ''))
+        await pg.click('#lsNo'); await fixture(pg, kind='ended', seed=5); await pg.goto(LIFE); await pg.wait_for_selector('#lsSummary[data-ended="1"]'); await run('ended'); await shot(pg, f'{name}_ended')
+        await pg.click('#lsEndUpgrade'); await pg.click('#lsYes'); await pg.wait_for_selector('#lsRoll'); await pg.click('#lsToArr'); await pg.wait_for_selector('#lsRecovery'); await run('recovery'); await shot(pg, f'{name}_recovery')
+        await fixture(pg, kind='insult', seed=11); await pg.goto(LIFE); await pg.wait_for_selector('#lsDecBar'); await sec(pg, 'offer'); await run('insult')
+        check(not allv, f'axe {name}: 0 critical / serious violations on {n_axe[0]} screens' + (' — ' + ' | '.join(allv[:5]) if allv else ''))
         await ctx.close()
 
 # ---------------------------------------------------------------- motion: the dice and the pawn are pictures of a decided turn
@@ -754,13 +776,39 @@ async def sec_plan(b):
     check(await pg.locator('#lsPlanReject').count() == 0 or 'משמרות' not in await text(pg, '#lsPlanReject') or st['job']['since'] == st['month'], 'plan: with a paying full-time job an extra shift is allowed')
     await ctx.close()
 
+# ---------------------------------------------------------------- the key screens at every size, light and dark (for looking at)
+async def sec_shots(b):
+    done = 0
+    for vn, vp in (('desk', DESK), ('390', P390), ('360', P360), ('844x390', LAND)):
+        for scheme in ('light', 'dark'):
+            ctx, pg = await new_page(b, vp, scheme=scheme, name=f'shots-{vn}-{scheme}'); pre = f'key_{vn}_{scheme}_'
+            async def snap(n, fullpage=False):
+                nonlocal done; done += 1; await pg.evaluate("document.fonts.ready"); await pg.screenshot(path=SHOT + pre + n + '.png', full_page=fullpage)
+            await pg.goto(LIFE); await pg.wait_for_selector('[data-k="op-roll"]'); await snap('01_opening')
+            await pg.click('.ls-seed summary'); await pg.fill('#opSeed', '7'); await pg.press('#opSeed', 'Enter'); await pg.click('[data-k="op-bg-middle"]'); await pg.wait_for_selector('[data-k="op-next"]'); await snap('02_person')
+            await pg.click('[data-k="op-next"]'); await pg.wait_for_selector('[data-k="op-start"]'); await snap('03_first_choice')
+            await pg.click('[data-k="op-start"]'); await pg.wait_for_selector('#lsRoll'); await pg.click('#lsRoll'); await pg.wait_for_function("document.getElementById('lsApp').dataset.flow === 'board-ready'"); await snap('04_board')
+            await pg.click('[data-tab="status"]'); await pg.wait_for_selector('#lsChapter'); await snap('05_status', True)
+            await pg.click('[data-tab="plan"]'); await pg.wait_for_selector('#lsCredit'); await snap('06_plan', True)
+            await pg.click('[data-tab="advisor"]'); await pg.wait_for_selector('#lsTopics'); await pg.click('[data-help="money"]'); await snap('07_advisor', True)
+            await pg.click('[data-tab="board"]'); await roll_until(pg, in_scene); await pg.wait_for_selector('#lsDecBar'); await snap('08_scene_known')
+            await sec(pg, 'check'); await snap('09_scene_check'); await sec(pg, 'offer'); await snap('10_scene_offer'); await sec(pg, 'decide'); await snap('11_scene_decide')
+            await fixture(pg, kind='insult', seed=11); await pg.goto(LIFE); await pg.wait_for_selector('#lsDecBar'); await sec(pg, 'offer'); a = await pg.get_attribute('[data-insult="1"]', 'data-action')
+            await pg.click(f'[data-action="{a}"]'); await pg.wait_for_selector('#lsDlg[open]'); await snap('12_insult_confirm'); await pg.click('#lsYes'); await pg.wait_for_selector('#lsResult'); await sec(pg, 'offer'); await snap('13_talks_ended')
+            await fixture(pg, kind='ended', seed=5); await pg.goto(LIFE); await pg.wait_for_selector('#lsSummary[data-ended="1"]'); await snap('14_end_screen', True)
+            await pg.click('#lsEndUpgrade'); await pg.wait_for_selector('#lsDlg[open]'); await snap('15_upgrade_confirm'); await pg.click('#lsYes'); await pg.wait_for_selector('#lsRoll'); await snap('16_board_arrangement', True)
+            await pg.click('#lsToArr'); await pg.wait_for_selector('#lsRecovery'); await pg.locator('#lsRecovery').scroll_into_view_if_needed(); await snap('17_recovery')
+            await pg.click('[data-tab="status"]'); await pg.click('#lsToLife'); await pg.wait_for_selector('#lsSummary'); await snap('18_summary', True)
+            await ctx.close()
+    check(done == 8 * 18, f'shots: {done} key screenshots written (4 sizes × light / dark × 18 screens)')
+
 async def main():
     os.makedirs(SHOT, exist_ok=True)
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=FB.chrome_args(MODE, []))
         secs = [('flag', lambda: sec_flag(b)), ('path', lambda: sec_path(b, DESK, 'desk')), ('path390', lambda: sec_path(b, P390, 'p390')), ('resume', lambda: sec_resume(b)), ('keys', lambda: sec_keys(b)),
                 ('recover', lambda: sec_recover(b)), ('layout', lambda: sec_layout(b)), ('axe', lambda: sec_axe(b)), ('motion', lambda: sec_motion(b)), ('plan', lambda: sec_plan(b)),
-                ('gender', lambda: sec_gender(b)), ('chapter', lambda: sec_chapter(b)), ('insult', lambda: sec_insult(b)), ('advisor', lambda: sec_advisor(b)), ('planx', lambda: sec_planx(b)), ('ended', lambda: sec_ended(b)), ('first10', lambda: sec_first10(b))]
+                ('gender', lambda: sec_gender(b)), ('chapter', lambda: sec_chapter(b)), ('insult', lambda: sec_insult(b)), ('advisor', lambda: sec_advisor(b)), ('planx', lambda: sec_planx(b)), ('ended', lambda: sec_ended(b)), ('first10', lambda: sec_first10(b)), ('shots', lambda: sec_shots(b))]
         for name, fn in secs:
             if not want(name): continue
             log(f'--- {name}')

@@ -102,7 +102,7 @@ export function renderScene(ctx) {
         acts(of('decide')),
         leave ? [h('h3', null, 'לצאת בלי להחליט'), h('ul', { class: 'ls-acts' }, actionButton(ctx, leave)), h('p', { class: 'note' }, rich(v.save.note))] : null)),
     h('div', { class: 'ls-decbar', id: 'lsDecBar', role: 'group', 'aria-label': 'ההחלטה' },
-      h('p', { class: 'ls-decbar-p' }, h('small', null, n.agreed || n.final ? 'המחיר שסוכם' : 'המחיר עכשיו'), h('b', null, money(n.price))),
+      h('p', { class: 'ls-decbar-p' }, h('small', null, n.agreed ? 'המחיר שסוכם' : n.ended || n.final ? 'המחיר — סופי' : 'המחיר עכשיו'), h('b', null, money(n.price))),
       h('button', { class: canBuy ? 'primary' : '', k: 'bar-decide', id: 'lsBarDecide', disabledWhy: talking ? 'השיחה פתוחה. מסיימים אותה כדי להחליט.' : null, act: talking ? null : () => ctx.sceneTab('decide', true) }, canBuy ? 'להחליט ←' : 'להחליט'),
       leave ? h('button', { k: 'bar-leave', id: 'lsBarLeave', 'data-action': 'leave-top', act: () => ctx.leave() }, '› לצאת') : null),
   );
