@@ -121,7 +121,7 @@ function atom(c, st, S, x) {
   const parts = c.split(':'), k = parts[0], a = parts[1], b = parts[2], h = st.household;
   switch (k) {
     case 'job': return a ? !!st.job && st.job.id === a : !!st.job;
-    case 'housing': return h.housing.kind === a;
+    case 'housing': return h.housing.kind === a || (a === 'rent' && h.housing.kind === 'room');      // a room in a shared flat is rented too
     case 'has': return a === 'loan' ? st.loans.length > 0 : !!h[a];
     case 'tpl': return st.person.tpl === a;
     case 'conn': return st.person.connections.includes(a);

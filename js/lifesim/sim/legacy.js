@@ -4,6 +4,9 @@
 //     identity with the schema-1 code for 2,400 lives.
 //   • upgradeRules(state) moves such a life to the current rules when the player accepts ("להמשיך לפי הכללים החדשים"):
 //     time and energy start counting from now, and a collapsed life goes on with a debt arrangement instead of having ended.
+//   • a life on rules 2 (schema 2 / 3) keeps ITS economy too — the opening, shocks, layoffs, goals and advisor quota of
+//     rules 2 (tests/lifesim_clock.test.mjs section G: 1,500 lives byte-identical) — until upgradeRules() moves it to
+//     rules 3: goals by track from the next bills day (held goals are re-checked), the rules-3 shocks and wear, milestones.
 import { ECON, RULES } from '../content/economy.js';
 import { parse } from '../storage.js';
 import { startArrangement } from './credit.js';
@@ -46,6 +49,7 @@ export function upgradeRules(st) {
   if (st.rules >= ECON.rules) return { ok: false, reason: 'current' };
   const from = st.rules; st.rules = ECON.rules;
   if (st.job && st.job.base == null) { st.job.hours = 'full'; st.job.base = st.job.gross; }
+  if (st.chapter && st.work) st.chapter.earn = Math.max(st.chapter.earn, st.work.employedMonths);      // rules 3 count earned months: the salary months so far
   let revived = false;
   if (st.status === 'bankrupt') {                               // the collapse becomes a debt arrangement and the life continues
     st.status = 'active'; st.endedMonth = null;

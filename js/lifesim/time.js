@@ -45,6 +45,10 @@ export const RULES_TEXT = Object.freeze([
   'אנרגיה 0: בחודש הבא מוותרים על פעילות אחת — לבחירתך.',
 ]);
 
+/** The rules of the life in front of the player (rules ≥ 3 add what wear costs). RULES_TEXT above is the common part. */
+export const rulesText = (st) => (rulesOf(st).wear ? [...RULES_TEXT.slice(0, 3), 'אנרגיה 3 ומטה: קשה יותר להתקבל לעבודה, חודש לימודים לא נספר, והסיכוי לאבד את העבודה כפול.',
+  'אנרגיה 0: בחודש הבא מוותרים על פעילות אחת — לבחירתך — וימי מחלה מורידים עשירית מהשכר של אותו חודש.'] : RULES_TEXT.slice());
+
 const isInt = Number.isInteger;
 /** Blocks and energy of holding a job. hours: 'full' | 'part'. */
 export function jobLoad(job, hours = job ? job.hours || 'full' : 'full') {
@@ -171,7 +175,7 @@ export function closeMonth(st, rec) {
   const e = energyOfMonth(rec.energy.before, rec.load, rec.blocks, rec.storyEnergy), events = [];
   st.time.energy = e.after;
   st.time.last = { m: st.month, hours: rec.hours, blocks: { ...rec.blocks }, dropped: rec.dropped, eased: rec.eased, rejected: rec.rejected.map((r) => [r.code, r.from]),
-    energy: { before: e.before, after: e.after, raw: e.raw, lines: e.lines }, storyLabels: rec.storyLabels, studyCounts: rec.studyCounts, extraPay: rec.paidExtra || 0 };
+    energy: { before: e.before, after: e.after, raw: e.raw, lines: e.lines }, storyLabels: rec.storyLabels, studyCounts: rec.studyCounts, extraPay: rec.paidExtra || 0, ...(rec.sick ? { sick: true } : {}) };
   if (rec.dropped) events.push('burnout-drop');
   if (e.after <= T.lowAt && e.before > T.lowAt) events.push('low-energy');
   if (rec.rejected.length) events.push('plan-rejected');
@@ -200,6 +204,7 @@ export function timeSummary(st) {
   if (b.free === 0) line += ' · לא נשאר בלוק פנוי, ולכן לא הייתה מנוחה';
   out.push(line);
   for (const [code, from] of L.rejected) out.push(from === 'choice' ? `התוכנית שביקשת לא התקבלה: ${REASONS[code] || code}. החודש רץ לפי התוכנית הקודמת.` : `התוכנית צומצמה: ${REASONS[code] || code}.`);
+  if (L.sick) out.push('התחלת את החודש עם אנרגיה 0: ימי מחלה הורידו עשירית מהשכר של החודש.');
   if (L.dropped) out.push(`התחלת את החודש עם אנרגיה 0, ולכן ויתרת החודש על: ${NAMES[L.dropped]}` + (L.dropped === 'work' ? ' (חודש בלי שכר).' : '.'));
   if (L.eased) out.push(`התחלת את החודש עם אנרגיה 0, אבל כבר הקלת בעצמך את התוכנית (${L.eased === 'work' ? 'פחות עבודה' : 'בלי ' + NAMES[L.eased]}) — לא נדרש ויתור נוסף.`);
   if (b.study > 0 && !L.studyCounts) out.push('האנרגיה הייתה נמוכה מדי בתחילת החודש: חודש הלימודים לא נספר.');

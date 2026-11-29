@@ -93,7 +93,7 @@ export const BUILTIN = Object.freeze({
   signal: (st, it) => { signal(st, it.data.id || it.id, it.data.type, it.data.data == null ? null : it.data.data); return { text: it.data.label || null }; },
 });
 
-const ONCE_OPEN = ['lifestyle', 'apply', 'quit', 'hours', 'plan', 'drop', 'event'], ONCE_CLOSE = ['borrow', 'repay'];
+const ONCE_OPEN = ['lifestyle', 'apply', 'quit', 'hours', 'plan', 'drop', 'event', 'move'], ONCE_CLOSE = ['borrow', 'repay'];
 /**
  * Let `days` days pass. env = { handlers: {kind: (st, item, env) → {text?, ...}}, hooks: {story} }.
  * → {ok:true, from, to, days, ended, processed:[{id, kind, day, late, cash, unpaid, text}]} | {ok:false, reason:'ended'}

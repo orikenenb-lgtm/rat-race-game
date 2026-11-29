@@ -116,6 +116,7 @@ export function boardView(st) {
     advisor: { left: advisor.left(st), quota: st.advisor.quota, used: st.advisor.used, topics: Object.keys(advisor.TOPICS).map((id) => ({ id, label: advisor.TOPICS[id].label, question: advisor.TOPICS[id].question })),
       answers: Object.keys(st.advisor.answered).map((id) => ({ id, topic: st.advisor.answered[id].topic, month: st.advisor.answered[id].m, answer: st.advisor.answered[id].answer })).slice(-6),
       milestones: advisor.milestoneList(st), help: advisor.helpTopics() },
+    chapter: chapterStatus(st),            // the goals with what exactly is counted (rows[]), additive
     card: storyCard(st), storyEvents: st.story && st.story.last ? st.story.last.events : [],
   };
 }

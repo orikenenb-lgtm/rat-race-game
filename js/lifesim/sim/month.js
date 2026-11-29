@@ -27,7 +27,7 @@ import { planMonth, openMonth, closeMonth, takeBlocks, addStoryEnergy, BLOCKS } 
 import { note } from './util.js';
 import { stepMacro } from './macro.js';
 import { netPay, supportDue, stepWork, stepIncome, yearlyRaise } from './work.js';
-import { livingCost, loanPayments, monthlyOutgo, arrangementDue, collapseWarning, pay, stepBorrow, stepBills, stepRepay, stepSettle, monthEndCredit, stepCollapse } from './credit.js';
+import { livingCost, loanPayments, monthlyOutgo, arrangementDue, collapseWarning, pay, stepBorrow, stepBills, stepRepay, stepSettle, monthEndCredit, stepCollapse, stepMove } from './credit.js';
 import { updateGoals } from './goals.js';
 import { openStake, yieldStake, closeStake } from './business.js';
 import { milestones } from '../advisor.js';
@@ -90,6 +90,7 @@ function storyCtx(st, choice, rec, card, followUp) {
  *   lifestyle: 'frugal'|'normal'|'comfortable',  apply: <job id>,  quit: true,
  *   borrow: {amount (agorot), months, label?},  repay: {loanId | 'arrangement', amount (agorot)},
  *   hours: 'full'|'part',  plan: {extra, study, side, people},  drop: 'extra'|'side'|'study'|'work',     (rules ≥ 2; time.js)
+ *   move: 'room'|'rent' — a renter moves to a room in a shared flat, or back to a place of their own (sim/credit.js stepMove),
  *   event: <the answer to the story card; passed to the story hook untouched> }                 — every field optional.
  * hooks = { story(state, ctx) } — optional; docs/life-sim/CONTRACT-story.md.
  * → st (mutated). A game that ended (rules 1: bankrupt) does not move.
@@ -122,6 +123,7 @@ export function tickOpen(st, choice = {}, hooks = {}) {
     if (st.arrangement && choice.lifestyle === 'comfortable') note(st, 'lifestyle-refused', 'arrangement');   // not while a debt arrangement runs
     else h.lifestyle = choice.lifestyle;
   }
+  if (choice.move != null) stepMove(st, choice, K);              // a move happens before the month's bills
   const rec = R.time ? openMonth(st, choice) : null;             // 0
 
   stepMacro(st);                                                 // 1
@@ -148,7 +150,7 @@ export function tickClose(st, choice = {}) {
 
   // 8 — month end
   yearlyRaise(st);
-  if (h.housing.kind === 'rent' && (m - h.housing.since) % ECON.rentIndexEvery === 0) {
+  if (h.housing.kind !== 'family' && m > h.housing.since && (m - h.housing.since) % ECON.rentIndexEvery === 0) {   // a year after moving in, never in the month of the move
     h.housing.cost = mulDiv(h.housing.cost, st.macro.cpiPpm, h.housing.cpiAt); h.housing.cpiAt = st.macro.cpiPpm;
   }
   if (st.job && st.job.ending) st.job = null;

@@ -115,7 +115,7 @@ export function problems(st) {
   if (!st.rng || typeof st.rng !== 'object') bad('rng'); else for (const n of STREAMS) if (!isInt(st.rng[n]) || st.rng[n] < 0 || st.rng[n] > 0xffffffff) bad('rng.' + n);
   const h = st.household || {};
   if (!isInt(h.cash)) bad('cash not an integer'); else if (h.cash < 0) bad('cash below zero');
-  if (!h.housing || !['family', 'rent'].includes(h.housing.kind) || !isInt(h.housing.cost) || h.housing.cost < 0) bad('housing');
+  if (!h.housing || !['family', 'rent', 'room'].includes(h.housing.kind) || !isInt(h.housing.cost) || h.housing.cost < 0) bad('housing');
   if (!ECON.lifestyles.includes(h.lifestyle)) bad('lifestyle');
   if (!st.person || typeof st.person !== 'object') bad('person');
   else if (!['m', 'f', 'n'].includes(st.person.gender)) bad('person gender');

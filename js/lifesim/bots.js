@@ -44,6 +44,7 @@ export function parttime(st) {
   delete c.apply;
   if (!st.job || st.job.ending) { const j = bestJob(st); if (j) c.apply = j.id; }
   c.hours = 'part';
+  if (st.household.housing.kind === 'rent' && !c.move) c.move = 'room';      // part-time pay holds a room in a shared flat, not a flat
   return c;
 }
 export const POLICIES = Object.freeze({ steady, spender, idle, grinder, parttime });

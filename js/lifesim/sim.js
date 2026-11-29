@@ -8,5 +8,6 @@
 export { tick, step, view, tickOpen, tickClose } from './sim/month.js';
 export { taxOn, netPay, supportDue, canApply, openJobs, hireChanceBp, layoffChanceBp, grossFor } from './sim/work.js';
 export { livingCost, loanPayments, monthlyOutgo, loanOffer, arrangementDue, collapseWarning } from './sim/credit.js';
+export { debtCap as creditCap, capArrangement, stepMove } from './sim/credit.js';
 export { toSchema1, toSchema2, legacy1, legacy2, upgradeRules } from './sim/legacy.js';
 export { goalsNeeded, CHAPTER1_GOALS, chapterStatus } from './sim/goals.js';

@@ -7,7 +7,13 @@ export const ECON = Object.freeze({
   // --- pay slip (one deduction line in the ledger): social 7 % of gross + 10 % of the part above ₪7,500
   tax: { socialBp: 700, threshold: 7500, aboveBp: 1000 },
   // --- living costs per month at the start price level, by housing kind and lifestyle
-  living: { family: { frugal: 1700, normal: 2500, comfortable: 3700 }, rent: { frugal: 2900, normal: 3800, comfortable: 5200 } },
+  living: { family: { frugal: 1700, normal: 2500, comfortable: 3700 }, rent: { frugal: 2900, normal: 3800, comfortable: 5200 },
+    room: { frugal: 2100, normal: 2900, comfortable: 4200 } },   // a shared flat: bills and the kitchen are split
+  // --- moving (a choice of the monthly plan: {move: 'room' | 'rent'}; for someone who pays rent). A cheap room in a shared
+  //     flat is the housing a part-time pay can hold: ₪1,200 + frugal living ₪2,100 = ₪3,300 against ₪4,018 net of the
+  //     lowest part-time job — ₪718 a month to spare, about twice what unplanned expenses cost on average.
+  //     `cost` is the one-time price of the move (deposit differences, a van).
+  housing: { room: { rent: 1200, cost: 500 }, rent: { rent: 2500, cost: 1200 } },
   lifestyles: ['frugal', 'normal', 'comfortable'],
   rentIndexEvery: 12,                         // a lease is re-priced by the price index once a year
   // --- macro state (one regime, three numbers that follow it; brief §11 "כלכלה רחבה")
@@ -38,6 +44,19 @@ export const ECON = Object.freeze({
   //     every debt becomes one debt at a rate frozen at that month's prime, a fixed payment over `months`, a one-time fee;
   //     no overdraft and no new credit while it runs and for `coolMonths` after; a renter moves to a room of at most `cheapRoom`.
   arrangement: { months: 24, feeBp: 500, cheapRoom: 1500, coolMonths: 6 },
+  // --- rules 3 (docs/life-sim/03-ECONOMY.md §16 states the targets these numbers were tuned to, with the measured tables)
+  v3: {
+    // an unplanned expense can be as big as a month's pay (₪500–8,000, 8 % of the months, never within 3 months of the
+    // last one): on average ₪340 a month — a careful worker has to keep a real cushion
+    shock: { chanceBp: 800, cost: [500, 8000, 100], quietMonths: 3 },
+    layoffBp: 20000,                          // every job's monthly chance of ending, × 2 (shift work: about one job in four ends within a year)
+    lowLayoffBp: 20000,                       // wear: a month that starts with energy ≤ 3 doubles that chance
+    zeroPayBp: 9000,                          // wear: a month that starts with energy 0 pays 90 % (sick days)
+    // a debt arrangement is re-spread at most `maxCount − 1` times; after that new unpaid bills are folded in without a fee
+    // and the whole debt can never be more than `capMonths` ordinary months of the household's own costs — the rest is
+    // written off and stays on the credit record
+    arrangement: { maxCount: 2, capMonths: 12 },
+  },
 });
 /** What each rules number switches on. A life keeps the number it started with (a schema-1 save stays on rules 1 until the
  *  player accepts the new rules — sim/legacy.js upgradeRules). */

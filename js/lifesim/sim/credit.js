@@ -97,12 +97,29 @@ export function stepBorrow(st, choice, K) {
   } else note(st, 'loan-refused', o.reason);
 }
 
+/**
+ * The player moves (choice.move, at the start of a month). Only someone who pays rent can: to a room in a shared flat
+ * ('room') or back to a place of their own ('rent'). The rent is the table's, at this month's prices; the one-time cost of
+ * the move is paid like any bill. → true when the move happened. Refused (and noted) while a debt arrangement runs for the
+ * dearer direction, for a life in the family home, and for a move to where one already lives.
+ */
+export function stepMove(st, choice, K) {
+  const to = choice.move, h = st.household, H = ECON.housing;
+  if (to == null) return false;
+  if (!Object.prototype.hasOwnProperty.call(H, to) || h.housing.kind === 'family' || h.housing.kind === to || (to === 'rent' && st.arrangement)) { note(st, 'move-refused', String(to)); return false; }
+  const rent = indexed(S(H[to].rent), st.macro.cpiPpm), was = h.housing.cost;
+  h.housing = { kind: to, cost: rent, cpiAt: st.macro.cpiPpm, since: st.month };
+  pay(st, K('move'), 'housing', to === 'room' ? 'מעבר לחדר בדירת שותפים' : 'מעבר לדירה משלך', 'X:housing:move', indexed(S(H[to].cost), st.macro.cpiPpm));
+  note(st, 'moved-' + to, was - rent);
+  return true;
+}
+
 /** Step 5 — bills in a fixed priority: housing, living, family, interest, loans, an unplanned expense. → a loan was missed this month */
 export function stepBills(st, K) {
   const h = st.household;
   const odInterest = monthInterest(st.overdraft.balance, st.macro.primeBp + C.overdraftSpreadBp);
   const arInterest = monthInterest(st.arrears.balance, st.macro.primeBp + C.arrearsSpreadBp);
-  pay(st, K('housing'), 'housing', h.housing.kind === 'rent' ? 'שכר דירה' : 'השתתפות בהוצאות הבית', 'X:housing', h.housing.cost);
+  pay(st, K('housing'), 'housing', h.housing.kind === 'family' ? 'השתתפות בהוצאות הבית' : h.housing.kind === 'room' ? 'שכר דירה — חדר בדירת שותפים' : 'שכר דירה', 'X:housing', h.housing.cost);
   pay(st, K('living'), 'living', 'מחיה', 'X:living', livingCost(st));
   if (h.obligation) pay(st, K('family'), 'family', h.obligation.label, 'X:family', h.obligation.amount);
   pay(st, K('od-interest'), 'interest', 'ריבית על המינוס', 'X:interest', odInterest);
@@ -112,10 +129,13 @@ export function stepBills(st, K) {
   if (st.arrangement && payArrangement(st, K)) missedNow = true;
   const shockRoll = Math.floor(next(st, 'shock') * 10000);
   const shockSize = intStep(st, 'shock', ECON.shock.cost[0], ECON.shock.cost[1], ECON.shock.cost[2]);
+  // rules ≥ 3 use their own table; the two draws above are the same draws — the size is re-read from the second one
+  const SH = rulesOf(st).wear ? ECON.v3.shock : ECON.shock;
+  const size = SH === ECON.shock ? shockSize : SH.cost[0] + SH.cost[2] * Math.floor((shockSize - ECON.shock.cost[0]) / ECON.shock.cost[2] * (Math.floor((SH.cost[1] - SH.cost[0]) / SH.cost[2]) + 1) / (Math.floor((ECON.shock.cost[1] - ECON.shock.cost[0]) / ECON.shock.cost[2]) + 1));
   if (st.shock.quiet > 0) st.shock.quiet -= 1;
-  else if (shockRoll < ECON.shock.chanceBp) {
-    pay(st, K('shock'), 'shock', 'הוצאה לא צפויה', 'X:shock', indexed(S(shockSize), st.macro.cpiPpm));
-    st.shock.quiet = ECON.shock.quietMonths; st.shock.count += 1; note(st, 'shock', shockSize);
+  else if (shockRoll < SH.chanceBp) {
+    pay(st, K('shock'), 'shock', 'הוצאה לא צפויה', 'X:shock', indexed(S(size), st.macro.cpiPpm));
+    st.shock.quiet = SH.quietMonths; st.shock.count += 1; note(st, 'shock', size);
   }
   return missedNow;
 }
@@ -168,8 +188,35 @@ export const collapsed = (st) => st.arrears.balance >= monthlyOutgo(st) * C.coll
  *   a renter moves to a cheaper room · the lifestyle drops to frugal, and "comfortable" is not available while it runs.
  * A second collapse while one runs folds the new unpaid bills into it and spreads the whole debt again.
  */
+/** The ceiling of a debt arrangement on rules ≥ 3: `capMonths` months of what this household itself costs (no debt payments). */
+export const debtCap = (st) => (st.household.housing.cost + livingCost(st, 'frugal') + (st.household.obligation ? st.household.obligation.amount : 0)) * ECON.v3.arrangement.capMonths;
+/** rules ≥ 3: whatever of a capped arrangement is above the ceiling is written off (and recorded). → the amount written off */
+export function capArrangement(st, K = (s) => 'm' + st.month + ':' + s) {
+  const a = st.arrangement; if (!a || !a.capped) return 0;
+  const cap = debtCap(st), over = a.balance - cap; if (over <= 0) return 0;
+  post(st, K('arrangement-cap'), 'arrangement-cap', 'הסדר חוב — מחיקה מעל התקרה', [['L:arrangement', over], ['I:relief', -over]]);
+  a.balance = cap; a.written = (a.written || 0) + over; a.payment = annuity(a.balance, a.rateBp, Math.max(1, a.monthsLeft));
+  st.record.written = (st.record.written || 0) + over; note(st, 'debt-capped', over);
+  return over;
+}
 export function startArrangement(st, K = (s) => 'm' + st.month + ':' + s) {
   const A = ECON.arrangement, m = st.month, h = st.household, od = st.overdraft, ar = st.arrears, a0 = st.arrangement;
+  if (a0 && rulesOf(st).debtCap && a0.count >= ECON.v3.arrangement.maxCount) {
+    // the arrangement was already re-spread as often as it can be: the new unpaid bills join it WITHOUT a fee and without
+    // a new plan, and the total is held under the ceiling. The debt can no longer grow from here.
+    const lines = []; let moved = 0;
+    for (const l of st.loans) { lines.push(['L:loan:' + l.id, l.balance]); moved += l.balance; }
+    if (od.balance > 0) { lines.push(['L:overdraft', od.balance]); moved += od.balance; }
+    if (ar.balance > 0) { lines.push(['L:arrears', ar.balance]); moved += ar.balance; }
+    lines.push(['L:arrangement', -moved]);
+    post(st, K('arrangement'), 'arrangement', 'הסדר חוב — צירוף חשבונות שלא שולמו', lines);
+    st.loans = []; od.balance = 0; od.limit = 0; ar.balance = 0; ar.streak = 0;
+    a0.balance += moved; a0.total += moved; a0.capped = true; a0.folds = (a0.folds || 0) + 1;
+    a0.payment = annuity(a0.balance, a0.rateBp, Math.max(1, a0.monthsLeft));
+    h.lifestyle = 'frugal'; note(st, 'arrangement-fold', moved);
+    capArrangement(st, K);
+    return a0;
+  }
   const lines = []; let moved = 0;
   for (const l of st.loans) { lines.push(['L:loan:' + l.id, l.balance]); moved += l.balance; }
   if (od.balance > 0) { lines.push(['L:overdraft', od.balance]); moved += od.balance; }
@@ -205,7 +252,7 @@ function payArrangement(st, K) {
 }
 /** Step 8 (part) — what a collapse does: the end of the game on rules 1, a debt arrangement on rules ≥ 2. */
 export function stepCollapse(st, K) {
-  if (!collapsed(st)) return false;
+  if (!collapsed(st)) { if (st.arrangement && st.arrangement.capped) capArrangement(st, K); return false; }   // interest of missed payments never lifts a capped debt over the ceiling
   if (rulesOf(st).arrangement) startArrangement(st, K);
   else { st.status = 'bankrupt'; st.endedMonth = st.month; note(st, 'bankrupt'); }
   return true;

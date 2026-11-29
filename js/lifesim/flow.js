@@ -41,7 +41,7 @@ export const ACTIONS = Object.freeze({
   applying: ['apply'],
   returning: ['returned'],
 });
-const PLAN_KEYS = ['lifestyle', 'apply', 'quit', 'hours', 'plan', 'drop', 'event', 'borrow', 'repay'];
+const PLAN_KEYS = ['lifestyle', 'apply', 'quit', 'hours', 'plan', 'drop', 'event', 'move', 'borrow', 'repay'];
 const clone = (x) => JSON.parse(JSON.stringify(x));
 /** A lookup that never answers with something inherited ('__proto__', 'constructor', 'toString' are not kinds). */
 const own = (obj, key) => (typeof key === 'string' && Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : null);

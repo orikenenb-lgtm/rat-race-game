@@ -37,7 +37,15 @@ export function hireChanceBp(st, job) {
 }
 /** What a position pays: the full-time gross, or the part-time share of it. */
 export const grossFor = (base, hours) => (hours === 'part' ? pctBp(base, ECON.time.job.part.payBp) : base);
-export const layoffChanceBp = (st, job) => mulDiv(job.layoffBp, st.macro.unempBp, ECON.macro.start.unempBp);
+/**
+ * Chance (bp) of losing the job this month: the job's base, scaled by unemployment. Rules ≥ 3 (`wear`): every job is a
+ * little less safe (× v3.layoffBp), and a month that starts worn out — energy ≤ 3 — doubles the chance (× v3.lowLayoffBp).
+ */
+export function layoffChanceBp(st, job) {
+  let bp = mulDiv(job.layoffBp, st.macro.unempBp, ECON.macro.start.unempBp);
+  if (rulesOf(st).wear) { bp = pctBp(bp, ECON.v3.layoffBp); if (st.time.energy <= ECON.time.lowAt) bp = pctBp(bp, ECON.v3.lowLayoffBp); }
+  return bp;
+}
 
 /**
  * Step 2 — quit / layoff / application (always two draws). → the job that pays this month, or null.
@@ -73,7 +81,10 @@ export function stepIncome(st, payer, K, rec = null) {
   const h = st.household; let netSalary = 0;
   if (payer) {
     const extra = rec && rec.blocks.extra > 0 ? rec.blocks.extra * Math.floor((payer.base || payer.gross) / ECON.time.extra.payDivisor) : 0;
-    const gross = payer.gross + extra, tax = taxOn(gross); netSalary = gross - tax;
+    // wear (rules ≥ 3): a month that started with energy 0 has sick days — the slip is 90 % of the month's pay
+    const sick = rulesOf(st).wear && rec && rec.energy.before === 0;
+    if (sick) { rec.sick = true; note(st, 'sick-days', ECON.v3.zeroPayBp); }
+    const gross = sick ? pctBp(payer.gross + extra, ECON.v3.zeroPayBp) : payer.gross + extra, tax = taxOn(gross); netSalary = gross - tax;
     post(st, K('salary'), 'salary', jobById(payer.id).name + (extra ? ' (כולל משמרות נוספות)' : ''), [['A:cash', netSalary], ['X:tax', tax], ['I:salary', -gross]]);
     h.cash += netSalary; st.work.employedMonths += 1;
     if (payer.hours === 'part') { st.work.partMonths += 1; if (st.work.partMonths % ECON.time.job.part.expEvery === 0) st.work.expMonths += 1; }   // part-time: experience at half speed

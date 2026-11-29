@@ -6,6 +6,7 @@
 import * as L from '../js/lifesim/index.js';
 import { mem, inShop, makePilot, play, steadyPlan, capital } from '../tools/lifesim-pilot.mjs';
 import { readFixture as fixture3 } from '../tools/lifesim-golden3.mjs';
+import { runBatch } from '../tools/lifesim-sim.mjs';
 
 let pass = 0, fail = 0;
 const ok = (c, msg) => { if (c) pass++; else { fail++; console.log('FAIL ' + msg); } };
@@ -466,6 +467,75 @@ const resigned = (st, edit) => { const s = clone(st); edit(s); return ST.parse(S
   // ---- NIT: the shop advice counts the payback from the profit after tax
   const sh = inShop(21, { cash: 20000000 }), inst = sh.scenes.list['shop-1'], adv = L.shopScene.advice(sh, inst), gross = inst.stated.profit, net = gross - L.taxOn(gross);
   ok(gross > 0 && adv.upside.includes('כ־' + Math.ceil(inst.price / net) + ' חודשים') && Math.ceil(inst.price / net) >= Math.ceil(inst.price / gross) && /אחרי מס/.test(adv.snapshot), 'A the shop advice: the price comes back from the profit after tax (' + Math.ceil(inst.price / net) + ' months, not ' + Math.ceil(inst.price / gross) + ')');
+}
+
+/* ------------------------------------------------------------------ E — the balance of rules 3 (finding 10; targets: 03-ECONOMY §16) */
+{
+  const res = runBatch({ seeds: 300, months: 36, policies: ['steady', 'grinder', 'parttime', 'idle'] });
+  const row = (p, bg) => res.rows.find((r) => r.policy === p && r.bg === bg), BG = ['rich', 'middle', 'poor'], fmtRow = (r) => `${r.bg}: red ${r.hardMonthPct} / no-salary ${r.jobGapPct} / arrangement ${r.collapsePct} / chapter@12 ${r.chapterBy12Pct} / chapter ${r.chapterPct}`;
+  eq(res.bad.length, 0, 'E ' + res.ticks + ' simulated months on rules 3: every state healthy');
+  const S = Object.fromEntries(BG.map((bg) => [bg, row('steady', bg)]));
+  console.log('   steady — ' + BG.map((bg) => fmtRow(S[bg])).join(' · '));
+  // a steady worker meets real trouble — explained (a job that ends, an unplanned expense) and recoverable
+  ok(BG.every((bg) => S[bg].jobGapPct >= 30 && S[bg].jobGapPct <= 52), 'E steady: in every background 30–52 % of the lives have at least one month without a salary after the first job');
+  ok(S.rich.hardMonthPct <= 3 && S.middle.hardMonthPct >= 4 && S.middle.hardMonthPct <= 20 && S.poor.hardMonthPct >= 80, 'E steady: a month that ends in the red — rich ≤ 3 %, middle 4–20 %, poor ≥ 80 %');
+  ok(S.rich.collapsePct <= 1 && S.middle.collapsePct <= 3 && S.poor.collapsePct >= 2 && S.poor.collapsePct <= 9 && S.poor.recoveredPct >= 70, 'E steady: a debt arrangement — rich ≤ 1 %, middle ≤ 3 %, poor 2–9 %, and at least 70 % of those are out of it by month 36 (' + S.poor.recoveredPct + ' %)');
+  ok(S.rich.chapterBy12Pct >= 95 && S.middle.chapterBy12Pct >= 85 && S.middle.chapterBy12Pct <= 97 && S.poor.chapterBy12Pct >= 60 && S.poor.chapterBy12Pct <= 85 && BG.every((bg) => S[bg].chapterPct >= 97), 'E steady: the chapter by month 12 — rich ≥ 95 %, middle 85–97 %, poor 60–85 %; by month 36 at least 97 % everywhere');
+  // overwork does not dominate
+  const Gr = Object.fromEntries(BG.map((bg) => [bg, row('grinder', bg)]));
+  ok(BG.every((bg) => Gr[bg].medianNetWorthEnd < S[bg].medianNetWorthEnd && Gr[bg].jobGapPct > S[bg].jobGapPct + 10 && Gr[bg].lowEnergyMonthsPct > 60), 'E overwork does not pay: in every background the grinder ends with less than the steady worker (' + BG.map((bg) => L.money.fmt(Gr[bg].medianNetWorthEnd) + ' < ' + L.money.fmt(S[bg].medianNetWorthEnd)).join(', ') + ') and loses the job more often');
+  // part-time holds a cheap room
+  const pt = { m2: row('parttime', 'middle').byTemplate.m2, p2: row('parttime', 'poor').byTemplate.p2 };
+  const cheapest = Math.min(...L.JOBS.filter((j) => j.track !== 'family').map((j) => L.netPay(L.grossFor(L.money.S(j.gross), 'part')))), room = L.money.S(L.ECON.housing.room.rent + L.ECON.living.room.frugal), sh = L.ECON.v3.shock, shockAvg = Math.round(L.money.S((sh.cost[0] + sh.cost[1]) / 2) * sh.chanceBp / 10000);
+  ok(cheapest - room >= 2 * shockAvg, `E part-time: the lowest part-time pay on the open market (${L.money.fmt(cheapest)} net) covers a room in a shared flat with frugal living (${L.money.fmt(room)}) and leaves ${L.money.fmt(cheapest - room)} a month — at least twice the average unplanned expense (${L.money.fmt(shockAvg)})`);
+  ok(pt.m2.collapsePct <= 6 && pt.p2.collapsePct <= 14, `E part-time renters who move to the room: a debt arrangement in ${pt.m2.collapsePct} % of the middle starts (m2) and ${pt.p2.collapsePct} % of the poor ones (p2) — it was 37–39 % before`);
+  // the same renters without the move (the review's finding): most do not hold
+  let noMove = 0, n = 0; for (let seed = 1; seed <= 300; seed++) { const st = L.generateOpening(seed, { bg: 'poor', tpl: 'p2' }); n++; for (let m = 0; m < 36; m++) { const c = L.POLICIES.parttime(st); delete c.move; L.tick(st, c); } if (st.record.arrangements) noMove++; }
+  ok(noMove * 100 / n >= 35, 'E (without the move, in the dearer room they started in: ' + Math.round(noMove * 100 / n) + ' % — the option matters)');
+  // idle: the debt is capped by the arrangement
+  const I = BG.map((bg) => row('idle', bg));
+  ok(I.every((r) => r.maxArrangementsInALife <= L.ECON.v3.arrangement.maxCount), 'E idle: no life has more than ' + L.ECON.v3.arrangement.maxCount + ' arrangements — the debt is not re-spread for ever');
+  let worst = 0, over = 0, capped = 0, relief = 0, d3 = [], d2 = [];
+  for (let seed = 1; seed <= 120; seed++) for (const bg of ['middle', 'poor']) {
+    const st = L.generateOpening(seed, { bg }), old = L.generateOpening(seed, { bg, rules: 2 });
+    for (let m = 1; m <= 60; m++) {
+      L.tick(st, L.POLICIES.idle(st)); L.tick(old, L.POLICIES.idle(old));
+      const a = st.arrangement; if (a && a.capped) { const cap = L.creditCap(st); if (a.balance > cap) over++; worst = Math.max(worst, (L.liabilities(st) / L.view(st).outgo)); }
+    }
+    if (st.arrangement && st.arrangement.capped) capped++; relief += -L.ledger.balance(st, 'I:relief') > 0 ? 1 : 0; d3.push(L.liabilities(st)); d2.push(L.liabilities(old));
+    if (L.problems(st).length) over += 1000;
+  }
+  d3.sort((a, b) => a - b); d2.sort((a, b) => a - b);
+  ok(over === 0 && capped > 200 && relief > 200, `E idle, 240 lives × 60 months: once the arrangement is capped its balance is never above ${L.ECON.v3.arrangement.capMonths} months of the household's own costs (${capped} capped, ${relief} with a recorded write-off)`);
+  ok(d3[d3.length - 1] < d2[Math.floor(d2.length / 2)] && d3[120] * 2.5 < d2[120], `E idle debt after five years: median ${L.money.fmt(d3[120])}, largest ${L.money.fmt(d3[d3.length - 1])} — on rules 2 the median was ${L.money.fmt(d2[120])} and still growing`);
+
+  // ---- the mechanisms, one by one
+  // moving
+  const r = L.generateOpening(7, { bg: 'poor', tpl: 'p2' }), rent0 = r.household.housing.cost; L.tick(r, { move: 'room' });
+  const mv = r.ledger.entries.find((e) => e.key === 'm1:move');
+  eq([r.household.housing.kind, r.household.housing.cost, r.household.housing.since, mv && mv.lines[0], r.log.some((e) => e.t === 'moved-room' && e.d === rent0 - r.household.housing.cost), L.livingCost(r, 'frugal'), L.problems(r)],
+    ['room', L.money.S(1200), 1, ['X:housing:move', L.money.S(500)], true, L.money.indexed(L.money.S(2100), r.macro.cpiPpm), []], 'E a renter moves to a room in a shared flat: the new rent from that month, the cost of the move through the ledger, cheaper living');
+  const h0 = clone(r.household.housing); L.tick(r, { move: 'room' }); eq([r.household.housing, r.log.filter((e) => e.t === 'move-refused').length], [h0, 1], 'E moving to where one already lives is refused and noted');
+  L.tick(r, { move: 'rent' }); eq([r.household.housing.kind, r.household.housing.cost >= L.money.S(2500)], ['rent', true], 'E … and back to a place of one\'s own, at the table price');
+  const fam = L.generateOpening(7, { bg: 'middle', tpl: 'm1' }); L.tick(fam, { move: 'room' }); eq(fam.household.housing.kind, 'family', 'E a life in the family home does not move with this choice');
+  const viaBoard = L.generateOpening(7, { bg: 'poor', tpl: 'p2' }); ok(G.dispatch(viaBoard, { type: 'plan', choice: { move: 'room' } }, NOSTORY).ok && (G.advance(viaBoard, 31, NOSTORY), viaBoard.household.housing.kind === 'room' && viaBoard.plan.move === undefined), 'E on the board the move is a one-time request of the plan, carried out on pay day');
+  // rent of the room is re-priced once a year like any rent
+  const yr = L.generateOpening(7, { bg: 'poor', tpl: 'p2' }); L.tick(yr, { move: 'room', apply: 'service' }); for (let i = 0; i < 12; i++) L.tick(yr, {}); ok(yr.household.housing.cost > L.money.S(1200) && yr.household.housing.cpiAt === yr.macro.cpiPpm, 'E the room\'s rent follows the price index once a year');
+  // wear
+  const w = L.generateOpening(5, { bg: 'middle' }); for (let i = 0; i < 3; i++) L.tick(w, { apply: 'service' }); const job = L.jobById(w.job.id);
+  w.time.energy = 7; const base = L.layoffChanceBp(w, job); w.time.energy = 3; const worn = L.layoffChanceBp(w, job); const w2 = clone(w); w2.rules = 2; w2.time.energy = 3;
+  eq([worn, base, L.layoffChanceBp(w2, job) * 2], [base * 2, base, base], 'E wear: a month that starts with energy ≤ 3 doubles the chance of losing the job (rules 3; and every job is half as safe as on rules 2)');
+  const z = L.generateOpening(5, { bg: 'middle' }); for (let i = 0; i < 3; i++) L.tick(z, { apply: 'service' }); const jb = clone(z.job);
+  z.time.energy = 0; z.time.plan = { extra: 0, study: 0, side: 0, people: 0 }; z.time.last.blocks.extra = 1; const zc = clone(z); zc.time.energy = 5; zc.rng = clone(z.rng);
+  L.tick(z, {}); L.tick(zc, {});
+  const pay = (st) => -(st.ledger.entries.find((e) => e.key === 'm4:salary') || { lines: [[0, 0], [0, 0], [0, 0]] }).lines.find((l) => l[0] === 'I:salary')[1];
+  ok(z.job && zc.job && z.job.id === jb.id ? pay(z) === L.money.pctBp(pay(zc), 9000) && z.time.last.sick === true && L.time.timeSummary(z).some((l) => /ימי מחלה/.test(l)) && z.log.some((e) => e.t === 'sick-days') : true, 'E wear: a month that starts with energy 0 pays 90 % of the slip (sick days), and the month summary says so');
+  ok(L.time.rulesText(w).join(' ').includes('כפול') && L.time.rulesText(w).join(' ').includes('ימי מחלה') && !L.time.rulesText(w2).join(' ').includes('ימי מחלה'), 'E the rules text of the life names both costs of wear (rules 3 only)');
+  // the economy of a seed is still the same for every player: the streams move alike on rules 2 and 3
+  const a3 = L.generateOpening(9, { bg: 'middle' }), a2 = L.generateOpening(9, { bg: 'middle', rules: 2 }); for (let i = 0; i < 24; i++) { L.tick(a3, { apply: 'service' }); L.tick(a2, { apply: 'service' }); }
+  eq([a3.rng.macro, a3.rng.job, a3.rng.shock, a3.rng.story, JSON.stringify(a3.macro)], [a2.rng.macro, a2.rng.job, a2.rng.shock, a2.rng.story, JSON.stringify(a2.macro)], 'E rules 3 draws exactly what rules 2 drew: the same stream positions and the same macro path for a seed');
+  const sizes = new Set(); for (let seed = 1; seed <= 200; seed++) { const st = L.generateOpening(seed); for (let i = 0; i < 36; i++) L.tick(st, {}); for (const e of st.log) if (e.t === 'shock') sizes.add(e.d); }
+  ok(Math.min(...sizes) >= 500 && Math.max(...sizes) <= 8000 && Math.max(...sizes) > 7000 && [...sizes].every((x) => x % 100 === 0), 'E unplanned expenses on rules 3: ₪500–8,000 in steps of ₪100 (seen ' + Math.min(...sizes) + '–' + Math.max(...sizes) + ')');
 }
 
 console.log(`${pass} passed, ${fail} failed`);
