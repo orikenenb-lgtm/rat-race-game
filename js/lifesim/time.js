@@ -10,7 +10,9 @@
 // Low energy has exactly TWO effects, and both are printed on the plan screen and in the month summary:
 //   1. energy ≤ 3 at the start of a month: an application is harder (¾ of the usual chance) and a study month does not count
 //   2. energy 0 at the start of a month: one activity is given up for that month — the player's choice (choice.drop), by
-//      default the first of: extra shifts, side project, study, work (a month of work given up is a month without pay)
+//      default the first of: extra shifts, side project, study, work (a month of work given up is a month without pay).
+//      A player who already eased the plan — something that ran last month is not in this month's plan, or full-time became
+//      part-time — has made that choice, and nothing more is taken.
 // Nothing else reads energy. It comes back with rest (a free block), time with people, part-time work, or a lighter plan.
 //
 // The plan (choice.plan = {extra, study, side, people}) is kept from month to month until it is changed. A plan that cannot
@@ -98,7 +100,7 @@ function energyOfMonth(before, load, blocks, storyDelta = 0) {
  * What the month would look like with this choice — the plan screen calls it before the player commits; tick() calls the same
  * code. Reads the state as it is BEFORE the month. Changes nothing.
  * → { ok, hours, plan, blocks:{work, extra, study, side, people, story, free, total}, free, rejected:[{code, text, from}],
- *     dropped, energy:{before, lines, raw, delta, limited, after}, low, studyCounts, extraPay }
+ *     dropped, eased, energy:{before, lines, raw, delta, limited, after}, low, studyCounts, extraPay }
  *   ok is false when choice.plan was rejected (rejected[].from === 'choice'); the returned plan is then the one that will run.
  */
 export function planMonth(st, choice = {}) {
@@ -127,16 +129,20 @@ export function planMonth(st, choice = {}) {
     if (!rejected.some((r) => r.code === code && r.from === 'kept')) rejected.push({ code, text: reasonText(code), from: 'kept' });
   }
   // energy 0: one activity is given up this month
-  let dropped = null;
+  let dropped = null, eased = null;
   if (before === 0) {
-    const have = DROP_ORDER.filter((k) => (k === 'work' ? load.blocks > 0 : plan[k] > 0));
-    dropped = have.includes(choice.drop) ? choice.drop : have[0] || null;
+    const ran = st.time && st.time.last ? st.time.last.blocks : null;      // what actually ran last month
+    if (ran) eased = ['extra', 'side', 'study'].find((k) => ran[k] > 0 && plan[k] === 0) || (ran.work > load.blocks ? 'work' : null);
+    if (!eased) {
+      const have = DROP_ORDER.filter((k) => (k === 'work' ? load.blocks > 0 : plan[k] > 0));
+      dropped = have.includes(choice.drop) ? choice.drop : have[0] || null;
+    }
   }
   const blocks = { work: dropped === 'work' ? 0 : load.blocks, extra: dropped === 'extra' || dropped === 'work' ? 0 : plan.extra, study: dropped === 'study' ? 0 : plan.study,
     side: dropped === 'side' ? 0 : plan.side, people: plan.people, story: 0, free: 0, total: BLOCKS };
   blocks.free = BLOCKS - blocks.work - blocks.extra - blocks.study - blocks.side - blocks.people;
   const low = before <= T.lowAt;
-  return { ok: !rejected.some((r) => r.from === 'choice'), hours, load, plan, blocks, free: blocks.free, rejected, dropped,
+  return { ok: !rejected.some((r) => r.from === 'choice'), hours, load, plan, blocks, free: blocks.free, rejected, dropped, eased,
     energy: energyOfMonth(before, load, blocks), low, studyCounts: blocks.study > 0 && !low,
     extraPay: blocks.extra > 0 && job ? blocks.extra * Math.floor((job.base || job.gross) / T.extra.payDivisor) : 0 };
 }
@@ -164,7 +170,7 @@ export function addStoryEnergy(rec, delta, label) {
 export function closeMonth(st, rec) {
   const e = energyOfMonth(rec.energy.before, rec.load, rec.blocks, rec.storyEnergy), events = [];
   st.time.energy = e.after;
-  st.time.last = { m: st.month, hours: rec.hours, blocks: { ...rec.blocks }, dropped: rec.dropped, rejected: rec.rejected.map((r) => [r.code, r.from]),
+  st.time.last = { m: st.month, hours: rec.hours, blocks: { ...rec.blocks }, dropped: rec.dropped, eased: rec.eased, rejected: rec.rejected.map((r) => [r.code, r.from]),
     energy: { before: e.before, after: e.after, raw: e.raw, lines: e.lines }, storyLabels: rec.storyLabels, studyCounts: rec.studyCounts, extraPay: rec.paidExtra || 0 };
   if (rec.dropped) events.push('burnout-drop');
   if (e.after <= T.lowAt && e.before > T.lowAt) events.push('low-energy');
@@ -193,6 +199,7 @@ export function timeSummary(st) {
   out.push(line);
   for (const [code, from] of L.rejected) out.push(from === 'choice' ? `התוכנית שביקשת לא התקבלה: ${REASONS[code] || code}. החודש רץ לפי התוכנית הקודמת.` : `התוכנית צומצמה: ${REASONS[code] || code}.`);
   if (L.dropped) out.push(`התחלת את החודש עם אנרגיה 0, ולכן ויתרת החודש על: ${NAMES[L.dropped]}` + (L.dropped === 'work' ? ' (חודש בלי שכר).' : '.'));
+  if (L.eased) out.push(`התחלת את החודש עם אנרגיה 0, אבל כבר הקלת בעצמך את התוכנית (${L.eased === 'work' ? 'פחות עבודה' : 'בלי ' + NAMES[L.eased]}) — לא נדרש ויתור נוסף.`);
   if (b.study > 0 && !L.studyCounts) out.push('האנרגיה הייתה נמוכה מדי בתחילת החודש: חודש הלימודים לא נספר.');
   if (e.after === 0) out.push('האנרגיה אפסה. בחודש הבא תוותר על פעילות אחת — אפשר לבחור איזו. כדי להתאושש: להשאיר בלוק פנוי (+2), זמן עם אנשים (+1), פחות משמרות או משרה חלקית.');
   else if (e.after <= T.lowAt) out.push(`אתה שחוק (אנרגיה ${e.after}): קשה יותר להתקבל לעבודה, וחודש לימודים לא ייספר. כדי להתאושש: להשאיר בלוק פנוי (+2), זמן עם אנשים (+1), פחות משמרות או משרה חלקית.`);
