@@ -14,7 +14,9 @@ const SWEEP_KEYS = [['rr2-progress', 'obj'], ['rr-player', 'obj'], [PENDING, 'ar
   ['rr2-ghosts', 'arr'], ['rr2-branches', 'arr'], ['rr2-last-game', 'obj']];   // T6 §11.2 note 8 (rr2-ghosts is evictable; branch saves are rr2-save-branch-<w>)
 /** never evicted to make room */
 // (T06: the identity backup rr2-id-bak — js/net.js — is outside every eviction list too: not a rr2-bak: / rr2-quarantine: / soft key)
-const NEVER_EVICT = /^(rr2-save-|rr2-progress$|rr-player$|rr2-pending-finish$|rr2-energy$|rr2-id-bak$)/;
+// (מסלול חיים: rr2-life:<slot>, rr2-life:bak:<slot>, rr2-life:bad:<slot>, rr2-life:ui — js/lifesim/storage.js — are the life mode's own saves:
+//  never an eviction candidate (evictionList / softList only ever take rr2-bak:, rr2-quarantine:, rr2-ghosts and practice branches))
+const NEVER_EVICT = /^(rr2-save-|rr2-progress$|rr-player$|rr2-pending-finish$|rr2-energy$|rr2-id-bak$|rr2-life:)/;
 
 /** Save messages (UI strings, Hebrew). */
 export const STR = {

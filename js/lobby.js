@@ -1297,6 +1297,9 @@ function libraryCard() {
   const c = LIB.counts();
   return `<button class="map-lib" data-act="library"><span class="lib-ic" aria-hidden="true">📚</span><span><b>ספריית השיעורים</b><em>${c.total ? num(c.have + '/' + c.total) + ' שיעורים' : 'כל שיעור שתלמד נכנס לכאן'}${c.fresh ? ` · <span class="gp-newtag">${c.fresh} חדשים</span>` : ''}</em></span></button>`;
 }
+/** מסלול חיים (ניסיוני): the experimental life mode lives on its own page (life.html, js/lifesim/**). The card exists only with the flag
+ *  `lifesim` (default off) — with the flag off this returns '' and nothing of the mode is requested. */
+const lifeCard = () => (flag('lifesim') === true ? `<a class="map-lib" id="lbLife" href="life.html?ff=lifesim" style="grid-column:1/-1;text-decoration:none;color:inherit"><span class="lib-ic" aria-hidden="true">🧭</span><span><b>מסלול חיים (ניסיוני)</b><em>חיים מגיל 18: לוח, סצנות והחלטות על כסף, זמן ואנשים. נשמר במכשיר הזה, בלי טבלאות.</em></span></a>` : '');
 async function renderHistory() {
   view = { k: 'history' }; const t = ++token;
   const open = P.historyUnlocked(); const p = P.getProgress();
@@ -1358,7 +1361,7 @@ function renderHome() {
       <section class="lb-map" aria-labelledby="lbMapH">
         <div class="map-head"><h2 id="lbMapH">המפה</h2>${trailHtml(p)}</div>
         <div class="map-grid map-worlds">${mapGridHtml(p)}</div>
-        <div class="map-extra">${openCard()}${historyCard(p)}${libraryCard()}</div>
+        <div class="map-extra">${openCard()}${historyCard(p)}${libraryCard()}${lifeCard()}</div>
       </section>
       <section class="lb-card lb-daily" id="lbDaily" aria-label="האתגר היומי">${dailyHtml(cache.daily)}</section>
       <section class="lb-card lb-weekly" id="lbWeekly" aria-label="האתגר השבועי">${weeklyHtml(cache.weekly)}</section>
