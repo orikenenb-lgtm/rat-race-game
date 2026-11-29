@@ -47,8 +47,8 @@ export const SHOP = Object.freeze({
   inspections: Object.freeze({
     look: { fee: 0, days: 0, label: 'להסתובב בחנות ולהסתכל', anchor: 'shelves', kind: 'inspect', reveals: ['equip', 'revenue'] },
     watch: { fee: 0, days: 1, label: 'לשבת יום מול החנות ולספור לקוחות', anchor: 'street', kind: 'inspect', reveals: ['revenue', 'area'] },
-    books: { fee: 900, days: 3, label: 'רואה חשבון עובר על הספרים', anchor: 'ledger', kind: 'document', reveals: ['revenue', 'debt'] },
-    lease: { fee: 600, days: 2, label: 'עורך דין קורא את חוזה השכירות', anchor: 'lease', kind: 'document', reveals: ['lease'] },
+    books: { fee: 900, days: 3, label: 'רואה חשבון עובר על הספרים', anchor: 'ledger', kind: 'paper', reveals: ['revenue', 'debt'] },
+    lease: { fee: 600, days: 2, label: 'עורך דין קורא את חוזה השכירות', anchor: 'lease', kind: 'paper', reveals: ['lease'] },
     tech: { fee: 350, days: 1, label: 'טכנאי בודק את הציוד', anchor: 'equipment', kind: 'inspect', reveals: ['equip'] },
   }),
   lookBandBp: 2000, watchBandBp: 500,                          // how wide the turnover estimate is after looking / after a day of counting

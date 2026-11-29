@@ -297,7 +297,7 @@ function view(st, id, { dialogue = false } = {}) {
     place: { env: 'street-shop', entry: 'street', exit: 'door', variant: inst.status === 'bought' ? 'after-purchase' : 'for-sale', shop: inst.type },
     cast: [{ id: 'owner', name: inst.owner.name, role: 'הבעלים של ' + inst.name, mood: TEXT.mood[mood] }],
     intro: TEXT.intro(inst.owner, inst.name), visits: inst.visits,
-    facts: factRows(st, inst), missing: open ? unverified(inst) : [],
+    facts: factRows(st, inst), missing: open ? unverified(inst) : [], numbers: numbersOf(st, inst),
     changes: inst.changes.slice(inst.seenChanges).map((c) => c.text),
     offers: inst.offers.map((o) => ({ n: o.n, amount: o.amount, accepted: o.accepted, counter: o.counter })),
     advice: (() => { const ids = Object.keys(st.advisor.answered).filter((x) => x.startsWith(id + ':adv:')); return ids.length ? st.advisor.answered[ids[ids.length - 1]].answer : null; })(),
@@ -309,6 +309,18 @@ function view(st, id, { dialogue = false } = {}) {
       options: Object.keys(TEXT.questions).map((q) => ({ id: q, label: TEXT.questions[q], state: inst.asked[q] != null ? 'done' : 'available' })) };
   }
   return out;
+}
+/** The same knowledge as `facts`, as numbers (agorot / days) for charts, for the advisor sheet and for scripted players. Player-known only. */
+function numbersOf(st, inst) {
+  const k = inst.known, n = { ask: inst.ask, price: inst.price, statedRev: inst.stated.rev, statedProfit: inst.stated.profit, deadline: inst.deadline, daysLeft: Math.max(0, inst.deadline - st.clock.day),
+    asked: Object.keys(inst.asked), inspected: Object.keys(inst.inspections), offers: inst.offers.length, agreed: inst.talks.agreed, final: inst.talks.final, leverage: concessions(inst), minOffer: minOffer(inst), cash: st.household.cash };
+  if (k.checked.revenue != null) { n.checkedRev = inst.truth.rev; n.checkedProfit = inst.truth.profit; }
+  if (k.checked.equip != null) n.repair = inst.hidden.equip.cost;
+  if (k.checked.lease != null) n.rentRiseBp = inst.hidden.lease.riseBp;
+  if (k.checked.area != null) n.areaBp = inst.hidden.area.kind === 'chain' ? -inst.hidden.area.bp : inst.hidden.area.bp;
+  if (k.checked.debt != null) n.debt = inst.hidden.debt;
+  if (k.said.finance != null) n.finance = inst.finance.ok ? { minDown: pctBp(inst.price, inst.finance.minDownBp), months: inst.finance.months, spreadBp: inst.finance.spreadBp } : false;
+  return n;
 }
 function answerText(st, inst, q) {
   if (q === 'revenue') return `בערך ${fmt(inst.stated.rev)} בחודש. הכול כתוב בדף.`;

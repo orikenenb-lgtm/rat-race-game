@@ -19,6 +19,7 @@
 //   place     {env, entry, exit, variant}          which environment, where the character enters and leaves, which dressing
 //   cast      [{id, name, role, mood}]
 //   facts     [{id, label, value, source}]         every number the player may know, as text — never only inside the 3D scene
+//   numbers   {…}                                  optional: the same knowledge as numbers (agorot, days) — player-known only
 //   changes   [text]                               what changed since the last visit, each with its explanation
 //   actions   [{id, type, label, state, reason, cost:{money, days}, confirm, essential, exit, args}]
 //             THE COMPLETE LIST of what can be done. It is the accessible, non-3D equivalent: a screen that renders this
@@ -30,7 +31,7 @@ import { FLOW_STATES } from '../state.js';
 
 export const CONTRACT_VERSION = 1;
 export const LEVELS = Object.freeze(['B', 'C']);
-export const POINT_KINDS = Object.freeze(['talk', 'inspect', 'document', 'offer', 'consult', 'exit']);
+export const POINT_KINDS = Object.freeze(['talk', 'inspect', 'paper', 'offer', 'consult', 'exit']);
 export const ACTION_STATES = Object.freeze(['available', 'blocked', 'done']);
 export const FACT_SOURCES = Object.freeze(['owner', 'seen', 'checked']);
 export { FLOW_STATES };
