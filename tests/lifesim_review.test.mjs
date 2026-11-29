@@ -148,6 +148,7 @@ const resigned = (st, edit) => { const s = clone(st); edit(s); return ST.parse(S
   for (const t of O.TEMPLATES) raw.push(t.name, t.line, t.pressure); for (const x of O.DREAMS) raw.push(x.name, x.line); for (const k in O.PERSONA) raw.push(...O.PERSONA[k]);
   for (const x of [...O.BACKGROUNDS, ...O.EDUCATION, ...O.CONNECTIONS, ...L.JOBS, ...L.CHAPTER1_GOALS]) raw.push(x.name, x.text);
   raw.push(...Object.values(O.SKILL_NAMES), ...L.time.RULES_TEXT, ...Object.values(L.time.REASONS), ...Object.values(L.time.NAMES));
+  for (const t of L.advisor.helpTopics()) { const h = L.advisor.help(t.id); raw.push(h.title, ...h.lines); } for (const k in L.advisor.TOPICS) raw.push(L.advisor.TOPICS[k].label, L.advisor.TOPICS[k].question); for (const m of L.advisor.MILESTONES) raw.push(m.text);
   for (const k in L.BOARD.types) { const t = L.BOARD.types[k]; raw.push(t.name, ...(t.texts || []), ...(t.memos || [])); }
   const rawBad = raw.filter((x) => typeof x === 'string' && (lang.hasToken(x) || FORBID.test(x)));
   eq(rawBad, [], 'H lint: ' + raw.filter((x) => typeof x === 'string').length + ' texts that reach a screen directly have no token and no masculine second person');
@@ -408,6 +409,63 @@ const resigned = (st, edit) => { const s = clone(st); edit(s); return ST.parse(S
   console.log('   mean price paid, % of asking: ' + JSON.stringify(paid));
   ok(paid['polite ladder (just above the insult line, +4 % a step)'] < paid['one lowball at the minimum'] && paid['polite ladder (just above the insult line, +4 % a step)'] < paid['lowballs until it ends'] && paid['one offer 5 % under'] < paid['no bargaining'],
     'B patient bargaining pays less than insulting the owner (once or repeatedly), and bargaining at all pays less than none');
+}
+
+/* ------------------------------------------------------------------ A — the advisor (finding 7) */
+{
+  const A = L.advisor, ask = (st, topic) => G.dispatch(st, { type: 'propose', kind: 'consult', args: { topic } }, NOSTORY);
+  // ---- milestones are really granted
+  const st = L.generateOpening(70, { bg: 'middle', tpl: 'm1' }); const quota = [st.advisor.quota];
+  for (let i = 0; i < 26; i++) { L.tick(st, L.POLICIES.steady(st)); quota.push(st.advisor.quota); }
+  eq([quota[0], st.advisor.granted.slice().sort(), st.advisor.quota, st.log.filter((e) => e.t === 'advisor-grant').length >= 1, L.problems(st)], [3, ['chapter-1', 'first-income', 'year-1', 'year-2'], 7, true, []],
+    'A a steady life of 26 months: three questions at the start, one more for the first income, for each year, and for opening the chapter');
+  ok(quota.every((q, i) => i === 0 || q >= quota[i - 1]) && quota[st.goals.completedMonth] === quota[st.goals.completedMonth - 1] + 1, 'A a grant arrives in the month its milestone is reached (the chapter: month ' + st.goals.completedMonth + '), once');
+  const again = clone(st); L.tick(again, L.POLICIES.steady(again)); eq(again.advisor.quota, 7, 'A a milestone that was granted is not granted again');
+  const old = L.generateOpening(70, { bg: 'middle', tpl: 'm1', rules: 2 }); for (let i = 0; i < 26; i++) L.tick(old, L.POLICIES.steady(old));
+  eq([old.advisor.quota, old.advisor.granted], [3, []], 'A (a life on rules 2 keeps the old fixed quota)');
+  const owner = inShop(7, { cash: 20000000 }); play(owner, makePilot('naive', { turns: 0 }), NOSTORY); G.advance(owner, 45, NOSTORY);
+  ok(owner.advisor.granted.includes('first-business') && owner.advisor.granted.includes('first-income'), 'A buying a first business is a milestone too (' + owner.advisor.granted.join(', ') + ')');
+  const ml = A.milestoneList(st); ok(ml.length === 4 && ml.filter((m) => m.granted).length === 3 && ml.find((m) => m.id === 'year').granted === 2, 'A the list of milestones says which were reached');
+
+  // ---- a question from the board: propose → confirm → apply, exactly one question
+  const b = L.generateOpening(12, { bg: 'middle' }); play(b, makePilot('decliner', { turns: 14, policy: steadyPlan }), NOSTORY);
+  const left0 = A.left(b), view = G.boardView(b);
+  eq([view.advisor.left, view.advisor.topics.map((t) => t.id), view.advisor.help.length >= 6], [left0, ['board', 'loan', 'job', 'cushion'], true], 'A the board view lists the four questions, what is left, and the free help');
+  for (const topic of ['board', 'loan', 'job', 'cushion']) {
+    const before = A.left(b), snap = JSON.stringify(b), p = ask(b, topic);
+    ok(p.ok && p.state === 'confirm' && p.proposal.question === 1 && p.proposal.lines[0].includes(A.TOPICS[topic].question) && p.proposal.lines[1].includes(String(before)) && A.left(b) === before, `A "${topic}": the sheet shows the exact question and "one of ${before}"; nothing is consumed yet`);
+    G.dispatch(b, { type: 'cancel' }, NOSTORY); ok(JSON.stringify(b) === snap, `A "${topic}": cancelling the sheet changes nothing`);
+    const p2 = ask(b, topic); G.dispatch(b, { type: 'confirm', id: p2.proposal.id }, NOSTORY); const a = G.dispatch(b, { type: 'apply' }, NOSTORY);
+    eq([a.ok, a.applied, a.state, a.result.consumed, A.left(b), !!b.advisor.answered[p2.proposal.id], a.result.answer.topic], [true, true, 'board-ready', 1, before - 1, true, topic], `A "${topic}": confirming consumes exactly one question and stores the answer`);
+    ok(a.result.lines.length >= 6 && a.result.answer.options.length >= 2 && a.result.answer.assumptions.length === 2 && !/[{}]/.test(a.result.lines.join(' ')), `A "${topic}": the answer has its snapshot, upside, risk, what is missing, options and assumptions`);
+    // the same question in the same situation: the stored answer, free
+    const p3 = ask(b, topic); eq([p3.proposal.id, p3.proposal.question], [p2.proposal.id, 0], `A "${topic}": asked again while nothing changed, the sheet says it is free`);
+    G.dispatch(b, { type: 'confirm', id: p3.proposal.id }, NOSTORY); const a3 = G.dispatch(b, { type: 'apply' }, NOSTORY);
+    eq([a3.result.consumed, A.left(b), JSON.stringify(a3.result.answer) === JSON.stringify(a.result.answer)], [0, before - 1, true], `A "${topic}": reopening it costs nothing`);
+    if (A.left(b) === 0) A.grant(b, 'test-' + topic, 1);
+  }
+  ok(G.boardView(b).advisor.answers.length === 4 && L.problems(b).length === 0, 'A the answers are in the board view, the state is healthy');
+  const boardAns = Object.values(b.advisor.answered).find((x) => x.topic === 'board').answer;
+  ok(/היעד הקרוב ביותר|כל יעדי הפרק/.test(boardAns.upside) && /בתור הקרוב/.test(boardAns.risk) && /הקוביות קובעות לאן מגיעים/.test(boardAns.missing), 'A the board answer speaks about the next turn and the nearest goal: ' + boardAns.upside.slice(0, 60));
+  // unknown topics, an empty quota, and a reload in the middle
+  for (const t of ['__proto__', 'constructor', 'shop', undefined]) eq(ask(b, t).reason, 'bad-topic', 'A topic ' + String(t) + ' is not a question');
+  const z = L.generateOpening(13, { bg: 'middle' }); z.advisor.used = z.advisor.quota; const r0 = ask(z, 'loan');
+  eq([r0.ok, r0.reason, /אבני דרך/.test(r0.text), z.advisor.used <= z.advisor.quota], [false, 'no-quota', true, true], 'A with no question left the sheet does not open, and says how more are earned');
+  const m1 = L.generateOpening(14, { bg: 'middle' }); const pm = ask(m1, 'cushion'); let copy = ST.parse(ST.serialize(m1)).state; G.resume(copy, NOSTORY);
+  eq([copy.flow.state, A.left(copy)], ['board-ready', 3], 'A a reload on the confirmation sheet closes it: no question consumed');
+  G.dispatch(m1, { type: 'confirm', id: pm.proposal.id }, NOSTORY); copy = ST.parse(ST.serialize(m1)).state; const rs = G.resume(copy, NOSTORY); G.resume(copy, NOSTORY);
+  eq([rs.steps, copy.flow.state, A.left(copy), Object.keys(copy.advisor.answered).length], [['apply'], 'board-ready', 2, 1], 'A a reload after confirming applies it once — one question, one answer, however often resume() runs');
+
+  // ---- help about the interface is free
+  const h0 = JSON.stringify(b), topics = G.helpTopics();
+  const all = topics.map((t) => G.help(t.id));
+  ok(topics.length >= 6 && all.every((h) => h && h.title && h.lines.length >= 3) && JSON.stringify(b) === h0 && G.help.length === 1, 'A help(topic) answers ' + topics.length + ' topics about the screen and the rules; it takes no state, so it cannot cost a question (' + topics.map((t) => t.id).join(', ') + ')');
+  eq([G.help('nope'), G.help('__proto__'), G.help()], [null, null, null], 'A an unknown help topic is simply null');
+  ok(/לא עולה שאלה/.test(G.help('advisor').lines.join(' ')), 'A the advisor\'s own help says that help is free');
+
+  // ---- NIT: the shop advice counts the payback from the profit after tax
+  const sh = inShop(21, { cash: 20000000 }), inst = sh.scenes.list['shop-1'], adv = L.shopScene.advice(sh, inst), gross = inst.stated.profit, net = gross - L.taxOn(gross);
+  ok(gross > 0 && adv.upside.includes('כ־' + Math.ceil(inst.price / net) + ' חודשים') && Math.ceil(inst.price / net) >= Math.ceil(inst.price / gross) && /אחרי מס/.test(adv.snapshot), 'A the shop advice: the price comes back from the profit after tax (' + Math.ceil(inst.price / net) + ' months, not ' + Math.ceil(inst.price / gross) + ')');
 }
 
 console.log(`${pass} passed, ${fail} failed`);

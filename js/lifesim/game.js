@@ -16,6 +16,9 @@ import { shop } from './scenes/shop.js';
 import * as business from './sim/business.js';
 import { view as simView } from './sim/month.js';
 import * as story from './story.js';
+import * as advisor from './advisor.js';
+import { hashStr } from './rng.js';
+import { chapterStatus } from './sim/goals.js';
 
 export const SCENES = Object.freeze({ shop });
 export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers });
@@ -36,6 +39,42 @@ const BOARD_DECISIONS = {
     apply(st, p) { const r = business.closeBusiness(st, p.args.id); return r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: 'העסק כבר לא פעיל.' }; },
   },
 };
+
+/** What the advisor may look at for a board question — the same numbers the board screen shows. */
+function advisorView(st) {
+  const open = st.scenes.open ? st.scenes.list[st.scenes.open] : null;
+  return { ...simView(st), board: { turnDays: CAL.turnDays, nextTurn: clock.preview(st, CAL.turnDays), nextCycle: clock.cycleNext(st), chapter: chapterStatus(st), card: storyCard(st),
+    openScene: open ? { title: open.name, daysLeft: open.deadline - st.clock.day } : null } };
+}
+const answerLines = (a) => [a.snapshot, a.upside, a.risk, 'מה חסר כדי לדעת: ' + a.missing, ...a.options.map((o) => '• ' + o), ...a.assumptions];
+/**
+ * A QUESTION TO THE ADVISOR from the board (review 7): {type:'propose', kind:'consult', args:{topic: 'board'|'loan'|'job'|'cushion'}}
+ * → the confirmation sheet shows the exact question and what it costs → confirm → apply: exactly one question is consumed,
+ * once, and the answer is kept in state.advisor.answered. The id of the question is the topic and the situation it is asked
+ * in: asking again while nothing changed opens the stored answer and costs nothing; cancelling costs nothing.
+ */
+BOARD_DECISIONS.consult = {
+  propose(st, args) {
+    const topic = args.topic, T = typeof topic === 'string' && Object.prototype.hasOwnProperty.call(advisor.TOPICS, topic) ? advisor.TOPICS[topic] : null;
+    if (!T) return { ok: false, reason: 'bad-topic', text: 'אין שאלה כזאת ליועץ.' };
+    const answer = advisor.ruleAnswer(st, topic, advisorView(st)), id = 'adv:' + topic + ':' + hashStr(JSON.stringify(answer)).toString(36), stored = !!st.advisor.answered[id];
+    if (!stored && st.advisor.pending && st.advisor.pending.id !== id) return { ok: false, reason: 'busy', text: 'שאלה אחרת ליועץ עדיין פתוחה.' };
+    if (!stored && advisor.left(st) <= 0) return { ok: false, reason: 'no-quota', text: 'לא נשארו שאלות ליועץ. שאלות נוספות מתקבלות באבני דרך, והעזרה על המסך ועל הכללים תמיד חינם.' };
+    return { ok: true, proposal: { id, scene: 'board', instance: 'advisor', kind: 'consult', args: { topic }, label: 'לשאול את היועץ: "' + T.question + '"', cost: { money: 0, days: 0 }, confirm: true, exit: false, question: stored ? 0 : 1,
+      lines: ['השאלה: ' + T.question, stored ? 'התשובה לשאלה הזאת, במצב הזה, כבר שמורה: לפתוח אותה שוב לא עולה שאלה.' : `זה ישתמש בשאלה אחת מתוך ${advisor.left(st)} שנשארו.`, 'התשובה מסבירה את המצב לפי מה שידוע היום. היא לא יודעת מה יקרה, ולא מחליטה במקומך.'] } };
+  },
+  apply(st, p) {
+    const stored = st.advisor.answered[p.id];
+    if (stored) return { ok: true, result: { kind: 'consult', topic: p.args.topic, consumed: 0, answer: stored.answer, lines: answerLines(stored.answer) } };
+    const answer = advisor.ruleAnswer(st, p.args.topic, advisorView(st)), r1 = advisor.request(st, p.id, p.args.topic);
+    if (!r1.ok) return { ok: false, reason: r1.reason, text: 'לא נשארו שאלות ליועץ.' };
+    const r2 = advisor.resolve(st, p.id, answer); if (!r2.ok) return { ok: false, reason: r2.reason, text: 'לא נשארו שאלות ליועץ.' };
+    return { ok: true, result: { kind: 'consult', topic: p.args.topic, consumed: r2.consumed, answer: r2.answer, lines: answerLines(r2.answer) } };
+  },
+};
+/** Help about the screen and the rules — free, and it cannot touch the game: no state goes in. (advisor.help) */
+export const help = advisor.help;
+export const helpTopics = advisor.helpTopics;
 
 const flow = makeFlow({ scenes: SCENES, handlers: HANDLERS, boardDecisions: BOARD_DECISIONS });
 /**
@@ -73,6 +112,10 @@ export function boardView(st) {
     lastTime: clock.describe(st.clock.last),
     // the story (additive): the card that waits for an answer — answered with {type:'plan', choice:{event:{id, choice}}},
     // which the next pay day reads — and what the story did on the last pay day
+    // the advisor (additive): what is left, what can be asked from the board, the answers already given, the milestones
+    advisor: { left: advisor.left(st), quota: st.advisor.quota, used: st.advisor.used, topics: Object.keys(advisor.TOPICS).map((id) => ({ id, label: advisor.TOPICS[id].label, question: advisor.TOPICS[id].question })),
+      answers: Object.keys(st.advisor.answered).map((id) => ({ id, topic: st.advisor.answered[id].topic, month: st.advisor.answered[id].m, answer: st.advisor.answered[id].answer })).slice(-6),
+      milestones: advisor.milestoneList(st), help: advisor.helpTopics() },
     card: storyCard(st), storyEvents: st.story && st.story.last ? st.story.last.events : [],
   };
 }

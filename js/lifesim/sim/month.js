@@ -30,6 +30,7 @@ import { netPay, supportDue, stepWork, stepIncome, yearlyRaise } from './work.js
 import { livingCost, loanPayments, monthlyOutgo, arrangementDue, collapseWarning, pay, stepBorrow, stepBills, stepRepay, stepSettle, monthEndCredit, stepCollapse } from './credit.js';
 import { updateGoals } from './goals.js';
 import { openStake, yieldStake, closeStake } from './business.js';
+import { milestones } from '../advisor.js';
 
 /** The numbers a screen, a bot, the advisor or the story engine may read. Nothing here changes the state. */
 export function view(st) {
@@ -154,6 +155,7 @@ export function tickClose(st, choice = {}) {
   monthEndCredit(st);
   if (rec) for (const ev of closeMonth(st, rec)) note(st, ev, ev === 'burnout-drop' ? rec.dropped : ev === 'plan-rejected' ? rec.rejected[0].code : st.time.energy);
   updateGoals(st, netSalary, missedNow);
+  if (rulesOf(st).grants) for (const ms of milestones(st)) note(st, 'advisor-grant', ms.id);      // more questions at a milestone, once each
   stepCollapse(st, K);
   compact(st);
   return true;

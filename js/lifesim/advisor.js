@@ -1,9 +1,46 @@
-// מסלול חיים — the advisor's question quota and the rule-based answers (brief §15). Pure; reads the state, never the random
+// מסלול חיים — the advisor: the question quota, its milestones, the rule-based answers, and the free help (brief §15). Pure; reads the state, never the random
 // streams, never the future. A question is consumed in TWO steps so that a double click, a timeout or a failure can never
 // burn one:   request(id) reserves nothing and only records "pending"  →  resolve(id) consumes exactly one  |  fail(id) consumes none.
 // The same request id can be sent any number of times: after resolve it returns the stored answer and consumes nothing.
 import { fmt, pctBp } from './money.js';
 import { netWorth, loansBalance } from './state.js';
+import { HELP } from './content/help.js';
+
+/** The questions the advisor answers from the rules (the shop has its own, inside the scene: scenes/shop.js advice()). */
+export const TOPICS = Object.freeze({
+  board: { label: 'מה כדאי לעשות עכשיו?', question: 'מה המצב שלי עכשיו על הלוח, ומה כדאי לעשות בתור הקרוב?' },
+  loan: { label: 'לקחת הלוואה?', question: 'כדאי לי לקחת הלוואה עכשיו?' },
+  job: { label: 'מה עם העבודה?', question: 'מה כדאי לעשות עם העבודה שלי עכשיו?' },
+  cushion: { label: 'כמה כרית צריך?', question: 'כמה כסף כדאי שיהיה לי בצד?' },
+});
+/**
+ * MILESTONES — each gives more questions, once (grant()). Checked at the end of every month of a life on rules ≥ 3
+ * (sim/month.js). `year` repeats: 'year-1', 'year-2', … one question for every year lived.
+ */
+export const MILESTONES = Object.freeze([
+  { id: 'first-income', n: 1, text: 'חודש ראשון עם הכנסה מעבודה או מעסק', when: (st) => st.chapter && st.chapter.earn >= 1 },
+  { id: 'first-business', n: 1, text: 'עסק ראשון: חנות, או חלק בשותפות', when: (st) => Array.isArray(st.assets) && st.assets.length > 0 },
+  { id: 'chapter-1', n: 1, text: 'הפרק הראשון נפתח', when: (st) => st.goals.completedMonth != null },
+]);
+export const YEAR_MILESTONE = Object.freeze({ n: 1, text: (k) => `שנה ${k} מאז גיל 18` });
+/** Grant what was reached and not yet granted. → [{id, n, text}] (usually empty) */
+export function milestones(st) {
+  const got = [];
+  for (const ms of MILESTONES) if (ms.when(st) && grant(st, ms.id, ms.n)) got.push({ id: ms.id, n: ms.n, text: ms.text });
+  const years = Math.floor(st.month / 12);
+  for (let k = 1; k <= years; k++) if (grant(st, 'year-' + k, YEAR_MILESTONE.n)) got.push({ id: 'year-' + k, n: YEAR_MILESTONE.n, text: YEAR_MILESTONE.text(k) });
+  return got;
+}
+/** Every milestone with whether it was reached (for the advisor sheet). */
+export const milestoneList = (st) => [...MILESTONES.map((ms) => ({ id: ms.id, n: ms.n, text: ms.text, granted: st.advisor.granted.includes(ms.id) })),
+  { id: 'year', n: YEAR_MILESTONE.n, text: 'כל שנה שעוברת', granted: st.advisor.granted.filter((x) => x.startsWith('year-')).length }];
+
+/**
+ * HELP about the interface and the rules: free. It takes no state, so it cannot consume a question, start one or change
+ * anything. → {topic, title, lines} | null · helpTopics() → [{id, title}]
+ */
+export const help = (topic) => (typeof topic === 'string' && Object.prototype.hasOwnProperty.call(HELP, topic) ? { topic, title: HELP[topic].title, lines: HELP[topic].lines.slice() } : null);
+export const helpTopics = () => Object.keys(HELP).map((id) => ({ id, title: HELP[id].title }));
 
 export const left = (st) => st.advisor.quota - st.advisor.used;
 
@@ -35,11 +72,25 @@ export function grant(st, milestone, n = 1) {
   a.granted.push(milestone); a.quota += n; return true;
 }
 
-/** Rule-based answer for a topic, from the state the player may see. view = {outgo, netPay, payments} from sim.view(st). */
+/** Rule-based answer for a topic, from the state the player may see. view = {outgo, netPay, payments} from sim.view(st);
+ *  for the topic 'board' also view.board = {turnDays, nextTurn, nextCycle, openScene, card, chapter} (game.js builds it). */
 export function ruleAnswer(st, topic, view) {
   const cash = st.household.cash, months = view.outgo > 0 ? Math.floor(cash * 10 / view.outgo) / 10 : null;
   const snapshot = `בחשבון ${fmt(cash)}, ההוצאות החודשיות בערך ${fmt(view.outgo)}, חובות ${fmt(loansBalance(st) + st.overdraft.balance + st.arrears.balance)}, שווי נקי ${fmt(netWorth(st))}.`;
   const base = { topic, snapshot, assumptions: ['החישוב לפי המחירים והריבית של החודש הזה; שניהם יכולים להשתנות.', 'אין לי דרך לדעת מה יקרה בחודשים הבאים.'] };
+  if (topic === 'board') {
+    const b = view.board || {}, rows = b.chapter ? b.chapter.rows : [], miss = rows.filter((r) => !r.done), due = b.nextTurn ? b.nextTurn.due : [], options = [];
+    if (b.card) options.push(`לענות לכרטיס שמחכה ("${b.card.title}") לפני יום המשכורת — בלי תשובה הוא ייסגר לפי ברירת המחדל שלו.`);
+    if (st.arrears.balance > 0) options.push(`לסגור קודם את החשבונות הפתוחים (${fmt(st.arrears.balance)}): הם צוברים ריבית ומקרבים הסדר חוב.`);
+    if (!st.job && !(Array.isArray(st.assets) && st.assets.some((a) => a.status === 'active'))) options.push('להגיש מועמדות לעבודה בתוכנית החודשית: בלי הכנסה מעבודה או מעסק, שני יעדים של הפרק לא מתקדמים.');
+    if (b.openScene) options.push(`לחזור להצעה הפתוחה (${b.openScene.title}, עוד ${b.openScene.daysLeft} ימים): חזרה עולה יום אחד, ואפשר רק לבדוק בלי לקנות.`);
+    if (months != null && months < 1) options.push('לעבור לרמת חיים חסכונית עד שיש בחשבון לפחות חודש של הוצאות.');
+    if (options.length < 3) options.push('לעבור על התוכנית החודשית לפני התור: רמת חיים, שעות עבודה ובלוקים של זמן.');
+    options.push('לזרוק את הקוביות: התור הבא לוקח ' + (b.turnDays || 5) + ' ימים.');
+    return { ...base, upside: miss.length ? `היעד הקרוב ביותר: ${miss[0].text} — ${miss[0].progress}. מתקיימים עכשיו ${rows.length - miss.length} מתוך ${rows.length}.` : 'כל יעדי הפרק מתקיימים כרגע.',
+      risk: due.length ? `בתור הקרוב יגיעו: ${due.map((d) => d.text).join(', ')}.` + (cash < view.outgo ? ` בחשבון יש פחות מחודש של הוצאות (${fmt(view.outgo)}).` : '') : 'בתור הקרוב לא צפוי חיוב ולא צפויה הכנסה.',
+      missing: 'על איזו משבצת הפיון ינחת. הקוביות קובעות לאן מגיעים, לא אם החלטה מצליחה.', options: options.slice(0, 4) };
+  }
   if (topic === 'loan') {
     const safe = pctBp(view.netPay, 2000);
     return { ...base, upside: 'הלוואה נותנת כסף עכשיו ומאפשרת לפרוס הוצאה גדולה.',

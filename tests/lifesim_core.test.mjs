@@ -239,7 +239,7 @@ const worker = (st) => (!st.job ? { apply: 'service', lifestyle: 'frugal' } : { 
     const cont = play(back.state, 48 - cut, L.POLICIES[pol]);
     const a = clone(cont); a.advisor = straight.advisor;
     ok(JSON.stringify(a) === JSON.stringify(straight), `F save at month ${cut} → load → continue = the uninterrupted game at month 48, seed ${seed}`);
-    eq([cont.advisor.used, cont.advisor.quota], [1, 3], 'F the advisor quota survives the save');
+    eq([cont.advisor.used, cont.advisor.quota === 3 + cont.advisor.granted.length, cont.advisor.granted.length > 0], [1, true, true], 'F the advisor quota (three, plus one for every milestone reached) survives the save');
   }
   // saving every single month changes nothing either
   const s2 = mem(); let live = L.generateOpening(555); for (let i = 0; i < 24; i++) { L.tick(live, L.POLICIES.steady(live)); ST.save(s2, 'a', live); live = ST.load(s2, 'a').state; }
@@ -273,8 +273,9 @@ const worker = (st) => (!st.job ? { apply: 'service', lifestyle: 'frugal' } : { 
 
 /* ------------------------------------------------------------------ G. advisor quota */
 {
-  const st = play(L.generateOpening(60), 4, worker); const v = () => L.view(st);
-  eq([st.advisor.quota, A.left(st)], [3, 3], 'G three questions per game');
+  // the two-step mechanics of the quota, on a life without milestone grants (rules 2); the milestones of rules 3 are in tests/lifesim_review.test.mjs section A
+  const st = play(L.generateOpening(60, { rules: 2 }), 4, worker); const v = () => L.view(st);
+  eq([st.advisor.quota, A.left(st), L.generateOpening(60).advisor.quota], [3, 3, 3], 'G three questions at the start of a game');
   let r = A.request(st, 'r1', 'loan'); eq([r.ok, r.state, A.left(st)], [true, 'pending', 3], 'G asking reserves nothing yet');
   eq([A.request(st, 'r1', 'loan').state, A.left(st)], ['pending', 3], 'G a double click on the same request is the same request');
   eq(A.request(st, 'r2', 'job').reason, 'busy', 'G a second question while one is open is refused');
