@@ -1,0 +1,476 @@
+// מסלול חיים — the story engine (team 7: T7-01 engine, T7-02 people, T7-03 the central opportunity). Pure: no DOM, no clock,
+// no storage, no Math.random. Content is data in ./content/people.js and ./content/events/*.js; this file is the only logic.
+//
+// CONTRACT with the simulation: docs/life-sim/CONTRACT-story.md (branch work/life-a, v1). Two layers:
+//   step(state, input) → { events, effects }     the engine. It changes ONLY state.story and reads no random stream:
+//     input.u        {card, followUp, variant, delay}  four numbers in [0,1) supplied by the caller
+//     input.answer   {id, choice} | null    the player's answer to the card on the table (state.story.current)
+//     input.form     'm' | 'f'              Hebrew form for the player (default: state.person.gender, else 'm')
+//     input.freeBlocks  integer | undefined when given, a choice that needs more time blocks than this is refused
+//     input.people   true | <person id> | null   the player gave a time block to people this month (ctx.plan.people)
+//     effects (for the simulation to apply — the engine never touches cash, the ledger, time or energy):
+//       {type:'pay'|'receive', tag, memo, amount (agorot > 0), account 'X:story:<sub>' | 'I:story:<sub>', src}
+//       {type:'time', blocks (> 0 = blocks used), label, src} · {type:'energy', delta, label, src}
+//     events (for the UI and the log): {type:'card'|'waiting'|'answered'|'refused'|'withdrawn'|'turn'|'dropped'|'time-with', ...}; the last month's
+//     list is also kept in state.story.last, because the simulation ignores the hook's return value.
+//   hook(state, ctx)                              the thin adapter = hooks.story of tick(): maps ctx.rng to input.u, calls
+//     step(), then sends the effects through ctx.pay / ctx.receive / ctx.spendBlocks / ctx.addEnergy / ctx.note.
+//   Sub-accounts used: X:story:{social,leisure,home,study,lent,stake} · I:story:{extra,side,repaid,stake}.
+//   Money model of the contract: no receivables. A loan to a friend or a stake in the stand is an expense when it is paid and
+//   income when it returns; what is still owed is remembered in state.story.lent / .assets (memory, not an account).
+//
+// RANDOMNESS: the engine never reads or writes state.rng. The month's numbers come from the caller (the simulation draws
+// exactly two from the stream `story` every month and derives the rest from the stream position). The cast, the stake and
+// the opportunity are derived once from state.seed by a hash (seedU) — no stream is consumed, so creating the story at any
+// month gives the same people.
+//
+// MEMORY (all under state.story): people{} (present, met, closeness, trust, memory[], left) · seen{} count{} chose{} (events
+// that already happened and what was chosen) · pending[] (follow-ups, each naming the event and the choice that created it)
+// · current (the card on the table) · flags{} · assets{} (a stake that was sold stays 'sold') · lent{} · opp (the central
+// opportunity) · turns{} (character developments that already happened) · lastTag{} quietUntil (quiet periods).
+import { mix32, hashStr } from './rng.js';
+import { mulDiv, fmt } from './money.js';
+import { ECON } from './content/economy.js';
+import { ROLES, NAMES, MENTOR_TITLES, TURNS } from './content/people.js';
+import { EVENTS, OPPORTUNITIES } from './content/events/index.js';
+
+export const STORY_V = 1;
+export const CARD_BP = 4000;       // chance that a free month draws a base card at all (the rest are quiet months)
+export const HARD_GAP = 2;         // months after a hard card in which no new hard base card is drawn
+export const DROP_GRACE = 2;       // a follow-up whose conditions do not hold waits this long, then is dropped
+/** A number in [0,1) that depends only on the game seed and a tag (no stream is consumed). */
+export const seedU = (seed, tag) => mix32((seed >>> 0) ^ mix32(hashStr('story:' + tag))) / 4294967296;
+
+const BY_ID = Object.freeze(Object.fromEntries(EVENTS.map((e) => [e.id, e])));
+export const eventById = (id) => BY_ID[id] || null;
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const AG = 100;
+
+/* ---------------------------------------------------------------- creation */
+/** Create state.story (idempotent). opts.opp forces the central opportunity (tests, a future "choose" screen). */
+export function init(st, opts = {}) {
+  if (st.story && st.story.v === STORY_V) return st.story;
+  let k = 0; const r = () => seedU(st.seed, 'cast:' + (k++));
+  const pool = NAMES.slice(); const names = [];
+  for (let i = 0; i < 8; i++) names.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
+  const people = {};
+  ROLES.forEach((role, i) => {
+    const g = r() < 0.5 ? 'm' : 'f';
+    people[role.id] = { id: role.id, name: role.id === 'family' ? (g === 'm' ? 'אבא' : 'אמא') : names[i], g,
+      present: role.id !== 'employer', met: role.met, closeness: role.closeness, trust: role.trust, memory: [], left: null };
+  });
+  const conn = (st.person && st.person.connections) || [];
+  people.mentor.title = (MENTOR_TITLES.find((t) => conn.includes(t.conn)) || MENTOR_TITLES[MENTOR_TITLES.length - 1]).id;
+  const stake = (6000 + 500 * Math.floor(r() * 7)) * AG;                                            // ₪6,000–9,000
+  const fee = (4800 + 200 * Math.floor(r() * 9)) * AG;                                              // ₪4,800–6,400
+  const fit = OPPORTUNITIES.filter((o) => o.fit.some((c) => test(c, st, null, {})));
+  const list = fit.length ? fit : OPPORTUNITIES.filter((o) => o.fallback);
+  const rolled = list[Math.floor(r() * list.length)].id;
+  const oppId = OPPORTUNITIES.some((o) => o.id === opts.opp) ? opts.opp : rolled;
+  st.story = { v: STORY_V, people, spare: names.slice(6), employers: 0, jobKey: null,
+    seen: {}, count: {}, chose: {}, pending: [], current: null, flags: {}, turns: {}, lastTag: {}, quietUntil: 0, lastTime: {},
+    assets: {}, lent: {}, vars: { stake, fee },
+    opp: { id: oppId, rolled, started: null, ended: null, outcome: null, stage: 0 },
+    history: [], months: 0, quiet: 0 };
+  return st.story;
+}
+
+/* ---------------------------------------------------------------- the condition language (data → boolean, on state only) */
+const outgoOf = (st) => { const h = st.household; return h.housing.cost + ECON.living[h.housing.kind][h.lifestyle] * AG + (h.obligation ? h.obligation.amount : 0); };
+const memCount = (p, tag) => p.memory.reduce((n, x) => n + (x.tag === tag ? 1 : 0), 0);
+const assetActive = (st, S, id) => {
+  if (Array.isArray(st.assets)) { const a = st.assets.find((x) => x && x.id === id); if (a && (a.status === 'sold' || a.status === 'closed')) return false; }
+  return !!S.assets[id] && S.assets[id].status === 'active';
+};
+const working = (st) => !!st.job && !st.job.ending;                 // in the notice month the employer no longer asks for anything
+const castOk = (st, S, pid) => { const p = S.people[pid]; return !!p && p.present && p.met && (pid !== 'employer' || working(st)); };
+function value(key, st, S, x) {
+  const h = st.household, parts = key.split(':'), k = parts[0], a = parts[1], b = parts[2];
+  switch (k) {
+    case 'month': return st.month;
+    case 'cash': return Math.floor(h.cash / AG);
+    case 'cashMonths': return Math.floor(h.cash / Math.max(1, outgoOf(st)));
+    case 'jobMonths': return working(st) ? st.month - st.job.since : 0;
+    case 'worked': return st.work.employedMonths;
+    case 'skill': return (st.person.skills && st.person.skills[a]) || 0;
+    case 'rel': return S.people[a].closeness;
+    case 'trust': return S.people[a].trust;
+    case 'memCount': return memCount(S.people[a], b);
+    case 'since': return S.flags[a] == null ? -1 : st.month - S.flags[a];
+    case 'count': return S.count[a] || 0;
+    case 'lent': return Math.floor((S.lent[a] || 0) / AG);
+    case 'staked': return S.assets[a] && S.assets[a].status === 'active' ? Math.floor(S.assets[a].stake / AG) : 0;
+    case 'energy': return st.time && Number.isInteger(st.time.energy) ? st.time.energy : 7;
+    default: throw new Error('story: unknown number "' + key + '"');
+  }
+}
+function atom(c, st, S, x) {
+  const cmp = /^(.+?)(>=|<=)(-?\d+)$/.exec(c);
+  if (cmp) { const v = value(cmp[1], st, S, x), n = Number(cmp[3]); return cmp[2] === '>=' ? v >= n : v <= n; }
+  const parts = c.split(':'), k = parts[0], a = parts[1], b = parts[2], h = st.household;
+  switch (k) {
+    case 'job': return a ? !!st.job && st.job.id === a : !!st.job;
+    case 'housing': return h.housing.kind === a;
+    case 'has': return a === 'loan' ? st.loans.length > 0 : !!h[a];
+    case 'tpl': return st.person.tpl === a;
+    case 'conn': return st.person.connections.includes(a);
+    case 'present': return castOk(st, S, a);
+    case 'met': return S.people[a].met;
+    case 'flag': return S.flags[a] != null;
+    case 'seen': return S.seen[a] != null;
+    case 'chose': { const [id, list] = a.split('='); return S.chose[id] != null && list.split(',').includes(S.chose[id]); }
+    case 'mem': return memCount(S.people[a], b) > 0;
+    case 'asset': return assetActive(st, S, a);
+    case 'opp': return a === 'idle' ? S.opp.started == null || S.opp.ended != null : a === 'active' ? S.opp.started != null && S.opp.ended == null : S.opp.id === a;
+    case 'variant': return !!x.variant && a.split(',').includes(x.variant);
+    case 'regime': return st.macro.regime === a;
+    case 'shockRecent': return (!!st.shock && st.shock.quiet > 0) || (Array.isArray(st.log) && st.log.some((e) => e.t === 'shock' && st.month - e.m <= 2));
+    case 'arrears': return st.arrears.balance > 0;
+    case 'overdraft': return st.overdraft.balance > 0;
+    default: throw new Error('story: unknown condition "' + c + '"');
+  }
+}
+/** One condition: alternatives separated by "|" ; a leading "!" negates an alternative. Before the story exists only the
+ *  person-level conditions (skill, conn, tpl) may be used — init() uses them to fit the opportunity. */
+export function test(c, st, S, x = {}) { return c.split('|').some((alt) => (alt[0] === '!' ? !atom(alt.slice(1), st, S, x) : atom(alt, st, S, x))); }
+const all = (list, st, S, x) => !list || list.every((c) => test(c, st, S, x));
+
+/* ---------------------------------------------------------------- amounts, text */
+function amountOf(S, ev, vr, key) {
+  const src = vr && vr.amounts && vr.amounts[key] != null ? vr.amounts[key] : ev.amounts && ev.amounts[key];
+  if (src == null) throw new Error('story: amount "' + key + '" is not defined in ' + ev.id);
+  if (typeof src === 'number') return src * AG;
+  return src.bp ? mulDiv(S.vars[src.var], src.bp, 10000) : S.vars[src.var];
+}
+const rateOf = (ev, vr, key) => (typeof key === 'number' ? key : vr && vr.rates && vr.rates[key] != null ? vr.rates[key] : ev.rates[key]);
+const variantOf = (ev, id) => (ev.variants && ev.variants.find((v) => v.id === id)) || null;
+const two = (body, g) => { const p = body.split('|'); return g === 'f' && p.length > 1 ? p[1] : p[0]; };
+/** Tokens: {name:friend} · {title:mentor} · {g:זכר|נקבה} (the player) · {g.friend:זכר|נקבה} (a character) · {amt:key}. */
+export function renderText(str, st, ev, vr, form = 'm') {
+  const S = st.story;
+  return String(str).replace(/\{([a-z.]+):([^{}]*)\}/g, (whole, k, body) => {
+    if (k === 'name') return S.people[body].name;
+    if (k === 'title') return two(MENTOR_TITLES.find((t) => t.id === S.people[body].title).text, S.people[body].g);
+    if (k === 'g') return two(body, form);
+    if (k.startsWith('g.')) return two(body, S.people[k.slice(2)].g);
+    if (k === 'amt') return fmt(amountOf(S, ev, vr, body));
+    return whole;
+  });
+}
+
+/* ---------------------------------------------------------------- effects of a choice / a turn */
+// run(...) applies a list of effect ops to S and collects the outgoing effects. With S = a copy it is a dry run.
+function run(st, S, ev, vr, src, list, r5, out) {
+  const m = st.month; let n = 0;
+  const tag = () => ev.id + '-' + src.choice.replace(/[^a-z0-9_-]/g, '') + '-' + (n++);
+  const pay = (sub, amount, memo) => { if (amount > 0) out.push({ type: 'pay', tag: tag(), memo: renderText(memo || ev.title || ev.id, st, ev, vr), amount, account: 'X:story:' + sub, src }); };
+  const receive = (sub, amount, memo) => { if (amount > 0) out.push({ type: 'receive', tag: tag(), memo: renderText(memo || ev.title || ev.id, st, ev, vr), amount, account: 'I:story:' + sub, src }); };
+  const bump = (pid, field, d) => { const p = S.people[pid]; p[field] = clamp(p[field] + d, 0, 5); };
+  for (const e of list || []) {
+    if (e.if && !all(e.if, st, S, { variant: vr && vr.id })) continue;
+    if (e.rel) bump(e.rel[0], 'closeness', e.rel[1]);
+    else if (e.trust) bump(e.trust[0], 'trust', e.trust[1]);
+    else if (e.mem) { const p = S.people[e.mem[0]]; p.memory.push({ m, tag: e.mem[1] }); if (p.memory.length > 40) p.memory.shift(); }
+    else if (e.flag) S.flags[e.flag] = m;
+    else if (e.unflag) delete S.flags[e.unflag];
+    else if (e.time != null) out.push({ type: 'time', blocks: e.time, label: ev.title || ev.id, src });
+    else if (e.energy != null) out.push({ type: 'energy', delta: e.energy, label: ev.title || ev.id, src });
+    else if (e.out) pay(e.out[0], amountOf(S, ev, vr, e.out[1]), e.out[2]);
+    else if (e.in) receive(e.in[0], amountOf(S, ev, vr, e.in[1]), e.in[2]);
+    else if (e.lend) { const a = amountOf(S, ev, vr, e.lend[1]); S.lent[e.lend[0]] = (S.lent[e.lend[0]] || 0) + a; pay('lent', a, e.lend[2]); }
+    else if (e.repay) { const owed = S.lent[e.repay[0]] || 0, a = mulDiv(owed, rateOf(ev, vr, e.repay[1]), 10000); S.lent[e.repay[0]] = owed - a; receive('repaid', a, e.repay[2]); }
+    else if (e.writeoff) S.lent[e.writeoff] = 0;                    // nothing in the books: the loan was an expense when it was given
+    else if (e.invest) { const a = amountOf(S, ev, vr, e.invest[1]); S.assets[e.invest[0]] = { status: 'active', stake: a, since: m, ended: null }; pay('stake', a, e.invest[2]); }
+    else if (e.grant) S.assets[e.grant] = { status: 'active', stake: 0, since: m, ended: null };          // a share earned with work, not money
+    else if (e.payout || e.dividend) {                      // payout: leave with rate × stake · dividend: stay, take (or absorb) the difference
+      const [id, rk, memo] = e.payout || e.dividend, A = S.assets[id], stake = A.stake, back = mulDiv(stake, rateOf(ev, vr, rk), 10000);
+      if (e.payout) {
+        receive('stake', Math.min(back, stake), memo);
+        if (back > stake) receive('side', back - stake, memo);
+        A.stake = 0; A.status = 'sold'; A.ended = m;
+      } else if (back > stake) receive('side', back - stake, memo);
+      else A.stake = back;
+    }
+    else if (e.meet) S.people[e.meet].met = true;
+    else if (e.leave) { const p = S.people[e.leave]; p.present = false; p.left = m; S.flags[e.leave + '_left'] = m; }
+    else if (e.back) { const p = S.people[e.back]; p.present = true; p.left = null; delete S.flags[e.back + '_left']; S.flags[e.back + '_back'] = m; }
+    else if (e.oppEnd) { if (S.opp.ended == null) { S.opp.ended = m; S.opp.outcome = e.oppEnd; } }
+    else if (e.follow) {                                    // {follow: {id, after:[lo,hi], chanceBp?, else?: {id, after}}}
+      const f = e.follow, at = (a) => m + a[0] + Math.floor(r5 * (a[1] - a[0] + 1));
+      const p = { id: f.id, due: at(f.after), from: ev.id, choice: src.choice };
+      if (f.chanceBp != null) { p.chanceBp = f.chanceBp; if (f.else) p.alt = { id: f.else.id, due: at(f.else.after) }; }
+      if (S.jobKey && (BY_ID[f.id].cast || []).includes('employer')) p.jobKey = S.jobKey;
+      S.pending.push(p);
+    }
+    else throw new Error('story: unknown effect in ' + ev.id + ': ' + JSON.stringify(e));
+  }
+  return out;
+}
+/** What a choice would do, without doing it: {effects, cash (net agorot), out (agorot leaving), blocks, energy}. */
+function dry(st, ev, vr, ch) {
+  const S = JSON.parse(JSON.stringify(st.story));
+  const fx = run(st, S, ev, vr, { event: ev.id, choice: ch.id }, ch.effects, 0, []);
+  const o = { effects: fx, cash: 0, out: 0, blocks: 0, energy: 0 };
+  for (const e of fx) {
+    if (e.type === 'pay') { o.cash -= e.amount; o.out += e.amount; } else if (e.type === 'receive') o.cash += e.amount;
+    else if (e.type === 'time') o.blocks += e.blocks; else if (e.type === 'energy') o.energy += e.delta;
+  }
+  return o;
+}
+function choiceState(st, ev, vr, ch, ctx) {
+  const S = st.story;
+  if (!all(ch.need, st, S, { variant: vr && vr.id })) return { shown: false };
+  const d = dry(st, ev, vr, ch);
+  let why = null;
+  if (d.out > st.household.cash) why = 'cash';
+  else if (ctx && Number.isInteger(ctx.freeBlocks) && d.blocks > ctx.freeBlocks) why = 'time';
+  return { shown: true, enabled: !why, why, now: { cash: d.cash, blocks: d.blocks, energy: d.energy } };
+}
+
+/* ---------------------------------------------------------------- eligibility */
+function eligible(ev, st, S, base) {
+  const m = st.month, w = ev.when || {};
+  if (w.minMonth != null && m < w.minMonth) return false;
+  if (base && w.maxMonth != null && m > w.maxMonth) return false;
+  if (ev.opp && S.opp.id !== ev.opp) return false;
+  if ((S.count[ev.id] || 0) >= (ev.max || 1)) return false;
+  const nw = w.notWithin || {};
+  if (S.seen[ev.id] != null && m - S.seen[ev.id] < (nw.self || 999)) return false;
+  if (base) for (const [tag, n] of nw.tags || []) if (S.lastTag[tag] != null && m - S.lastTag[tag] < n) return false;
+  for (const pid of ev.cast || []) if (!castOk(st, S, pid)) return false;
+  for (const id of ev.assets || []) if (!assetActive(st, S, id)) return false;
+  if (!all(w.need, st, S, {})) return false;
+  if (base && ev.tone === 'hard' && m <= S.quietUntil) return false;
+  return true;
+}
+/** Pick the variant of an event for this showing: the first whose `need` holds among those drawn by weight (weights can be
+ *  moved by conditions: mod: [['regime:boom', +2]]). One number in [0,1) decides. */
+function pickVariant(ev, st, S, u) {
+  if (!ev.variants) return null;
+  const list = [];
+  for (const v of ev.variants) {
+    if (!all(v.need, st, S, {})) continue;
+    let w = v.w == null ? 1 : v.w;
+    for (const [c, d] of v.mod || []) if (test(c, st, S, {})) w += d;
+    if (w > 0) list.push([v, w]);
+  }
+  if (!list.length) return null;
+  let total = 0; for (const x of list) total += x[1];
+  let r = Math.floor(u * total);
+  for (const x of list) { r -= x[1]; if (r < 0) return x[0]; }
+  return list[list.length - 1][0];
+}
+
+/* ---------------------------------------------------------------- the month */
+function observe(st, S) {
+  const m = st.month, emp = S.people.employer;
+  const jobKey = st.job ? st.job.id + '@' + st.job.since : null;
+  if (jobKey !== S.jobKey) {
+    if (S.jobKey) { S.flags.job_ended = m; if (!jobKey) S.flags.rough = m; }
+    if (jobKey) {
+      if (S.employers > 0) {                                    // a new workplace is a new person: nothing carries over
+        emp.name = S.spare[(S.employers - 1) % S.spare.length]; emp.g = emp.g === 'm' ? 'f' : 'm';
+        emp.closeness = 2; emp.trust = 2; emp.memory = [];
+        for (const t of TURNS) if (t.person === 'employer') delete S.turns[t.id];
+      }
+      S.employers += 1;
+    }
+    S.jobKey = jobKey;
+  }
+  emp.present = working(st);
+  if (st.arrears.balance > 0) S.flags.rough = m;
+  for (const id in S.assets) if (S.assets[id].status === 'active' && !assetActive(st, S, id)) { S.assets[id].status = 'sold'; S.assets[id].ended = m; }   // sold through the sim
+}
+function show(st, S, ev, u, from, out) {
+  const m = st.month, vr = pickVariant(ev, st, S, u);
+  if (ev.variants && !vr) return false;
+  S.current = { id: ev.id, shown: m, variant: vr ? vr.id : null, from: from ? from.from : null, choice: from ? from.choice : null };
+  if ((ev.cast || []).includes('employer')) S.current.jobKey = S.jobKey;
+  S.seen[ev.id] = m; S.count[ev.id] = (S.count[ev.id] || 0) + 1;
+  for (const t of ev.tags || []) S.lastTag[t] = m;
+  if (ev.tone === 'hard') S.quietUntil = m + HARD_GAP;
+  if (ev.opp && S.opp.id === ev.opp) { if (S.opp.started == null) S.opp.started = m; S.opp.stage = Math.max(S.opp.stage, ev.stage || 0); }
+  run(st, S, ev, vr, { event: ev.id, choice: '@show' }, ev.onShow, 0, []);          // onShow may only touch people / flags (no money)
+  out.push({ type: 'card', id: ev.id, kind: ev.kind, variant: S.current.variant, from: S.current.from, choice: S.current.choice });
+  return true;
+}
+function answer(st, S, chId, auto, r5, events, effects) {
+  const cur = S.current, ev = BY_ID[cur.id], vr = variantOf(ev, cur.variant);
+  const ch = ev.choices.find((c) => c.id === chId);
+  run(st, S, ev, vr, { event: ev.id, choice: ch.id }, ch.effects, r5, effects);
+  S.chose[ev.id] = ch.id; S.current = null;
+  S.history.push({ m: st.month, id: ev.id, choice: ch.id, auto }); if (S.history.length > 80) S.history.shift();
+  events.push({ type: 'answered', id: ev.id, choice: ch.id, auto });
+}
+
+export function step(st, ctx = {}) {
+  const events = [], effects = [];
+  if (st.status !== 'active') return { events, effects };
+  const S = init(st, ctx), m = st.month;
+  const u = ctx.u || {};
+  for (const k of ['card', 'followUp', 'variant', 'delay']) if (!(u[k] >= 0 && u[k] < 1)) throw new Error('story.step: input.u.' + k + ' must be a number in [0,1)');
+  const gate = CARD_BP / 10000, uPick = u.card < gate ? u.card / gate : 0;      // one number: "is there a card" and "which"
+  const uChance = u.followUp, uVariant = u.variant, uDelay = u.delay;
+  observe(st, S);
+  S.months += 1;
+  // 0 — a time block given to people (the simulation already counted its energy): it goes to the named person, or to the one
+  //     of family / friend / mentor who has been seen least; closeness moves at most once in six months per person, and
+  //     time alone brings it to 4 at most (5 takes something done together)
+  if (ctx.people) {
+    const around = ['family', 'friend', 'mentor'].filter((pid) => castOk(st, S, pid));
+    const pid = typeof ctx.people === 'string' && castOk(st, S, ctx.people) ? ctx.people
+      : around.sort((a, b) => (S.lastTime[a] == null ? -1 : S.lastTime[a]) - (S.lastTime[b] == null ? -1 : S.lastTime[b]))[0];
+    if (pid) {
+      const p = S.people[pid], moved = S.lastTime[pid] == null || m - S.lastTime[pid] >= 6;
+      if (moved) { p.closeness = Math.max(p.closeness, Math.min(4, p.closeness + 1)); S.lastTime[pid] = m; }
+      events.push({ type: 'time-with', person: pid, closer: moved });
+    }
+  }
+
+  // 1 — the card on the table. First: is it still true? A card whose person left, whose job ended or whose asset was sold
+  //     is withdrawn without any effect (the player never answers a request from someone who is no longer there).
+  if (S.current) {
+    const ev = BY_ID[S.current.id];
+    if ((ev.cast || []).some((pid) => !castOk(st, S, pid)) || (S.current.jobKey && S.current.jobKey !== S.jobKey) || (ev.assets || []).some((id) => !assetActive(st, S, id))) {
+      S.history.push({ m, id: ev.id, choice: null, withdrawn: true }); if (S.history.length > 80) S.history.shift();
+      events.push({ type: 'withdrawn', id: ev.id });
+      if (ev.opp && S.opp.id === ev.opp && S.opp.ended == null) { S.opp.ended = m; S.opp.outcome = 'lapsed'; }
+      S.current = null;
+    }
+  }
+  //     Then: the player's answer, or the default when the waiting time is over
+  if (S.current) {
+    const ev = BY_ID[S.current.id], vr = variantOf(ev, S.current.variant), a = ctx.answer;
+    let answered = false;
+    if (a && a.id === ev.id) {
+      const ch = ev.choices.find((c) => c.id === a.choice), cs = ch ? choiceState(st, ev, vr, ch, ctx) : { shown: false };
+      if (cs.shown && cs.enabled) { answer(st, S, ch.id, false, uDelay, events, effects); answered = true; }
+      else events.push({ type: 'refused', id: ev.id, choice: a.choice, reason: !ch ? 'unknown' : !cs.shown ? 'not-offered' : cs.why });
+    }
+    if (!answered && m - S.current.shown > (ev.wait == null ? 2 : ev.wait)) {
+      const def = defaultChoice(st, ev, vr);
+      answer(st, S, def, true, uDelay, events, effects);
+    }
+  }
+  // 2 — a character's development (at most one a month; a note, not a decision)
+  for (const t of TURNS) {
+    if (S.turns[t.id] != null || !castOk(st, S, t.person) || !all(t.need, st, S, {})) continue;
+    if (S.current && t.effects.some((e) => e.leave) && (BY_ID[S.current.id].cast || []).includes(t.person)) continue;   // nobody leaves in the middle of their own card
+    S.turns[t.id] = m;
+    run(st, S, { id: t.id }, null, { event: t.id, choice: '@turn' }, t.effects, uDelay, []);
+    events.push({ type: 'turn', id: t.id, person: t.person });
+    break;
+  }
+  // 3 — still waiting for an answer: nothing new this month
+  if (S.current) { events.push({ type: 'waiting', id: S.current.id, left: (BY_ID[S.current.id].wait == null ? 2 : BY_ID[S.current.id].wait) - (m - S.current.shown) }); return done(S, events, effects); }
+  // 4 — a follow-up that is due (it names the event and the choice that created it)
+  S.pending.sort((a, b) => a.due - b.due);
+  for (let i = 0; i < S.pending.length; i++) {
+    const p = S.pending[i]; if (p.due > m) break;
+    const ev = BY_ID[p.id];
+    if (p.chanceBp != null && !p.rolled) {
+      if (Math.floor(uChance * 10000) < p.chanceBp) p.rolled = true;
+      else { S.pending.splice(i, 1); i--; if (p.alt) { S.pending.push({ id: p.alt.id, due: Math.max(p.alt.due, m + 1), from: p.from, choice: p.choice, jobKey: p.jobKey }); S.pending.sort((a, b) => a.due - b.due); } continue; }
+    }
+    const gone = (p.jobKey && p.jobKey !== S.jobKey) || (ev.cast || []).some((pid) => S.people[pid].left != null) || (ev.assets || []).some((id) => !assetActive(st, S, id));
+    const okNow = !gone && eligible(ev, st, S, false) && S.chose[p.from] === p.choice;
+    if (okNow && show(st, S, ev, uVariant, p, events)) { S.pending.splice(i, 1); return done(S, events, effects); }
+    if (gone || S.chose[p.from] !== p.choice || m - p.due >= DROP_GRACE) {
+      S.pending.splice(i, 1); i--; events.push({ type: 'dropped', id: p.id, from: p.from });
+      if (ev.opp && S.opp.id === ev.opp && S.opp.ended == null) { S.opp.ended = m; S.opp.outcome = 'lapsed'; }
+    }
+  }
+  // 5 — the central opportunity's opening and other "must" cards; then the ordinary draw (many months are quiet)
+  const must = EVENTS.find((e) => e.base && e.must && eligible(e, st, S, true));
+  if (must && show(st, S, must, uVariant, null, events)) return done(S, events, effects);
+  if (u.card < gate) {
+    const pool = EVENTS.filter((e) => e.base && !e.must && eligible(e, st, S, true));
+    let total = 0; for (const e of pool) total += e.weight || 1;
+    if (total > 0) {
+      let k = Math.floor(uPick * total), pick = pool[pool.length - 1];
+      for (const e of pool) { k -= e.weight || 1; if (k < 0) { pick = e; break; } }
+      show(st, S, pick, uVariant, null, events);
+    }
+  }
+  return done(S, events, effects);
+}
+function done(S, events, effects) {
+  S.last = { events };
+  if (!events.some((e) => e.type === 'card' || e.type === 'waiting' || e.type === 'turn')) S.quiet += 1;
+  return { events, effects };
+}
+/** The default of an unanswered card: its declared default when that choice is on offer and affordable, else the first
+ *  offered choice that costs nothing. */
+function defaultChoice(st, ev, vr) {
+  const ok = (c) => { const s = choiceState(st, ev, vr, c, null); return s.shown && s.enabled; };
+  const d = ev.choices.find((c) => c.id === ev.default);
+  if (d && ok(d)) return d.id;
+  const free = ev.choices.find((c) => ok(c) && dry(st, ev, vr, c).out === 0);
+  return (free || ev.choices.find(ok) || ev.choices[0]).id;
+}
+
+/* ---------------------------------------------------------------- what the UI reads */
+/** The card on the table, rendered: text, who is in it, the choices with their immediate cost. null when there is none. */
+export function card(st, ctx = {}) {
+  const S = st.story; if (!S || !S.current || S.v == null) return null;
+  const form = ctx.form || (st.person && st.person.gender) || 'm';
+  const ev = BY_ID[S.current.id], vr = variantOf(ev, S.current.variant);
+  const T = (s) => (s == null ? null : renderText(s, st, ev, vr, form));
+  const choices = [];
+  for (const ch of ev.choices) {
+    const cs = choiceState(st, ev, vr, ch, ctx); if (!cs.shown) continue;
+    choices.push({ id: ch.id, label: T(ch.label), later: T(ch.later), kind: ch.kind || null, enabled: cs.enabled, why: cs.why, now: cs.now });
+  }
+  const wait = ev.wait == null ? 2 : ev.wait;
+  return { id: ev.id, kind: ev.kind, tone: ev.tone, title: T(ev.title), variant: S.current.variant,
+    context: [T(ev.context), vr ? T(vr.context) : null].filter(Boolean).join(' '),
+    cast: (ev.cast || []).map((pid) => ({ id: pid, name: S.people[pid].name })), about: ev.about || [],
+    from: S.current.from, fromChoice: S.current.choice, shown: S.current.shown, waitLeft: wait - (st.month - S.current.shown), default: ev.default || null, choices };
+}
+/** The text of a character's development (events of type 'turn'). */
+export function turnText(st, id, ctx = {}) {
+  const t = TURNS.find((x) => x.id === id); if (!t) return null;
+  return renderText(t.text, st, { id }, null, ctx.form || (st.person && st.person.gender) || 'm');
+}
+/** The people as the screens show them (no meters: GDD §4 — relationships are shown as people). */
+export function peopleView(st, ctx = {}) {
+  const S = st.story; if (!S || !S.people) return [];
+  const form = ctx.form || (st.person && st.person.gender) || 'm', T = (x) => renderText(x, st, { id: 'people' }, null, form);
+  return ROLES.map((role) => { const p = S.people[role.id]; return { id: p.id, role: two(role.name, p.g), name: p.name, present: castOk(st, S, p.id), met: p.met, left: p.left, closeness: p.closeness, trust: p.trust, title: p.title ? T('{title:' + p.id + '}') : null, wants: T(role.wants), limit: T(role.limit), helps: T(role.helps), remembers: T(role.remembers), memory: p.memory.slice(-5) }; });
+}
+
+/** Every rule a healthy story state obeys. → list of problems ([] = healthy). */
+export function problems(st) {
+  const S = st.story, p = []; if (!S || S.v == null) return p;          // not created yet (the simulation's empty stub)
+  const bad = (x) => p.push('story: ' + x), isInt = Number.isSafeInteger;
+  if (S.v !== STORY_V) bad('version');
+  for (const role of ROLES) { const q = S.people[role.id]; if (!q) { bad('missing ' + role.id); continue; }
+    if (!isInt(q.closeness) || q.closeness < 0 || q.closeness > 5 || !isInt(q.trust) || q.trust < 0 || q.trust > 5) bad(role.id + ' meters');
+    if (q.left != null && q.present) bad(role.id + ' left but present'); }
+  if (S.current) { const ev = BY_ID[S.current.id]; if (!ev) bad('current unknown ' + S.current.id);
+    else { for (const pid of ev.cast || []) if (S.people[pid].left != null) bad('current card casts ' + pid + ' who left'); if (S.seen[ev.id] !== S.current.shown) bad('current not in seen'); } }
+  for (const q of S.pending) { if (!BY_ID[q.id]) bad('pending unknown ' + q.id); if (!BY_ID[q.from]) bad('pending from unknown ' + q.from); if (!isInt(q.due)) bad('pending due'); }
+  for (const id in S.count) if (S.count[id] > ((BY_ID[id] && BY_ID[id].max) || 1)) bad(id + ' shown too often');
+  for (const k in S.lent) if (!isInt(S.lent[k]) || S.lent[k] < 0) bad('lent ' + k);
+  for (const k in S.assets) { const a = S.assets[k]; if (!isInt(a.stake) || a.stake < 0) bad('stake ' + k); if (a.status !== 'active' && a.stake !== 0) bad('stake left in a sold asset ' + k); }
+  if (S.opp.ended != null && S.opp.started == null && S.opp.outcome !== 'lapsed') bad('opportunity ended before it started');
+  return p;
+}
+
+/* ---------------------------------------------------------------- the adapter (the only code that knows the sim's hook) */
+/** hooks.story of tick(state, choice, hooks) — CONTRACT-story.md v1. The return value is for tests; the simulation ignores it. */
+export function hook(st, ctx) {
+  const a = ctx.answer && typeof ctx.answer === 'object' ? ctx.answer : null;
+  const input = { answer: a, freeBlocks: typeof ctx.freeBlocks === 'function' ? ctx.freeBlocks() : undefined,
+    people: ctx.plan && ctx.plan.people > 0 ? (a && typeof a.with === 'string' ? a.with : true) : null,
+    u: { card: ctx.rng.card, followUp: ctx.rng.followUp, variant: ctx.rng.extra('variant'), delay: ctx.rng.extra('delay') } };
+  const res = step(st, input);
+  for (const e of res.effects) {
+    if (e.type === 'pay') ctx.pay(e.tag, e.memo, e.amount, e.account);
+    else if (e.type === 'receive') ctx.receive(e.tag, e.memo, e.amount, e.account);
+    else if (e.type === 'time') { if (e.blocks > 0 && ctx.spendBlocks) ctx.spendBlocks(e.blocks, e.label); }
+    else if (e.type === 'energy') { if (ctx.addEnergy) ctx.addEnergy(e.delta, e.label); }
+  }
+  if (ctx.note) for (const e of res.events) if (e.type === 'card' || e.type === 'turn') ctx.note('story-' + e.type, e.id);   // 'story-card' / 'story-turn' in state.log
+  return res;
+}
