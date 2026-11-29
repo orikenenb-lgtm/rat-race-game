@@ -419,11 +419,16 @@ function apply(st, id, q, env) {
     }
     const insult = X < pctBp(inst.ask, P.insultBp);
     inst.patience -= insult ? 2 : 1; inst.ev.lo = Math.max(inst.ev.lo, T);
-    const counter = Math.min(inst.price, up(Math.max(eff, Math.floor((inst.price + X) / 2)), S(100)));
+    const mid = Math.floor((inst.price + X) / 2), atFloor = eff > mid;
+    const counter = Math.min(inst.price, up(Math.max(eff, mid), S(100)));
+    // what the answer shows about the lowest price: it is not above the counter-offer — and when the owner did not come
+    // down to the middle, the counter-offer IS his lowest price (to the ₪100), which the odds of the next offer then know
     inst.price = counter; inst.ev.hi = Math.min(inst.ev.hi, counter + concessions(inst) - inst.shift);
+    if (atFloor) inst.ev.lo = Math.max(inst.ev.lo, counter - S(100) + concessions(inst) - inst.shift);
     if (inst.patience <= 0) inst.talks.final = true;
     inst.offers.push({ n, day: day0, amount: X, accepted: false, counter });
     const lines = [`${o.name} ${o.g === 'f' ? 'מסרבת' : 'מסרב'} ל־${fmt(X)}.`, `ההצעה הנגדית: ${fmt(counter)}.`];
+    if (atFloor) lines.push(`${o.name} לא ${o.g === 'f' ? 'יורדת' : 'יורד'} עד האמצע: נראה שזה המחיר הנמוך ביותר ${o.g === 'f' ? 'שלה' : 'שלו'}.`);
     if (insult) lines.push('ההצעה הנמוכה פגעה, והסבלנות קצרה יותר.');
     if (inst.talks.final) lines.push('זה המחיר האחרון. אין יותר מיקוח.');
     return finish({ kind, accepted: false, amount: X, counter, final: inst.talks.final, lines, exit: false });

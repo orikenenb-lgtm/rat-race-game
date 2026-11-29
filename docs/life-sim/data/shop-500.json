@@ -1,0 +1,139 @@
+{
+ "seeds": 500,
+ "firstSeed": 1,
+ "rules": 2,
+ "schema": 3,
+ "horizonMonths": 24,
+ "offers": {
+  "n": 500,
+  "verdictAtAskPct": {
+   "good": 41,
+   "fair": 32.2,
+   "poor": 14.4,
+   "loss": 12.4
+  },
+  "verdictAtOwnerFloorPct": {
+   "good": 54.8,
+   "fair": 23.4,
+   "poor": 9.4,
+   "loss": 12.4
+  },
+  "askMedian": 57500,
+  "askP10": 18500,
+  "askP90": 107500,
+  "trueMonthlyProfitMedian": 2790,
+  "statedMonthlyProfitMedian": 3596,
+  "losingShopsPct": 6.4,
+  "overstatedPct": 57.6,
+  "withHiddenCostPct": 91.6,
+  "withHiddenUpsidePct": 26.4,
+  "honesty": {
+   "straight": 187,
+   "hiding": 95,
+   "rosy": 164,
+   "modest": 54
+  },
+  "reason": {
+   "tired": 118,
+   "retire": 144,
+   "move": 105,
+   "debt": 64,
+   "failing": 69
+  },
+  "type": {
+   "toys": 156,
+   "kiosk": 149,
+   "phones": 100,
+   "flowers": 95
+  }
+ },
+ "styles": {
+  "naive": {
+   "boughtPct": 100,
+   "declinedPct": 0,
+   "leftOpenPct": 0,
+   "verdictOfBoughtPct": {
+    "good": 41,
+    "fair": 32.2,
+    "poor": 14.4,
+    "loss": 12.4
+   },
+   "gainMedian": -6626,
+   "gainMean": -5273,
+   "priceNotBackInTwoYearsPct": 59,
+   "paidOfAskPctMedian": 100,
+   "feesMedian": 0,
+   "daysMedian": 0,
+   "unhealthy": 0
+  },
+  "haggler": {
+   "boughtPct": 100,
+   "declinedPct": 0,
+   "leftOpenPct": 0,
+   "verdictOfBoughtPct": {
+    "good": 52.4,
+    "fair": 24.8,
+    "poor": 10.4,
+    "loss": 12.4
+   },
+   "gainMedian": 2089,
+   "gainMean": 4729,
+   "priceNotBackInTwoYearsPct": 47.6,
+   "paidOfAskPctMedian": 85.17,
+   "feesMedian": 0,
+   "daysMedian": 0,
+   "unhealthy": 0
+  },
+  "careful": {
+   "boughtPct": 72.4,
+   "declinedPct": 27.6,
+   "leftOpenPct": 0,
+   "verdictOfBoughtPct": {
+    "good": 81.2,
+    "fair": 14.4,
+    "poor": 3.3,
+    "loss": 1.1
+   },
+   "gainMedian": 19047,
+   "gainMean": 21265,
+   "priceNotBackInTwoYearsPct": 18.8,
+   "paidOfAskPctMedian": 80,
+   "feesMedian": 1850,
+   "daysMedian": 7,
+   "unhealthy": 0
+  },
+  "decliner": {
+   "boughtPct": 0,
+   "declinedPct": 0,
+   "leftOpenPct": 100,
+   "verdictOfBoughtPct": null,
+   "gainMedian": null,
+   "gainMean": null,
+   "priceNotBackInTwoYearsPct": 0,
+   "paidOfAskPctMedian": null,
+   "feesMedian": 0,
+   "daysMedian": 0,
+   "unhealthy": 0
+  }
+ },
+ "atAge18": {
+  "rich": {
+   "n": 300,
+   "canPayAskInCashPct": 37,
+   "ownerTakesInstalmentsPct": 69,
+   "canPayTheDownPaymentPct": 50.3
+  },
+  "middle": {
+   "n": 300,
+   "canPayAskInCashPct": 7,
+   "ownerTakesInstalmentsPct": 69,
+   "canPayTheDownPaymentPct": 31
+  },
+  "poor": {
+   "n": 300,
+   "canPayAskInCashPct": 0,
+   "ownerTakesInstalmentsPct": 69,
+   "canPayTheDownPaymentPct": 0.7
+  }
+ }
+}
