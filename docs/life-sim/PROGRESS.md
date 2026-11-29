@@ -122,8 +122,15 @@ Files touched outside the worker's new files, each because the task required it 
 
 Known gaps / honest notes:
 - No screen, no 3D, no globe, no flag: the loop is played by tests and by the text driver only.
-- The story hook is passed through (`dispatch(state, action, {hooks})`) and tested with a probe hook; worker B's real engine
-  was not run on this branch. After merging B: run `lifesim_story` here and add one test that plays the board with B's hook.
+- **`work/life-a` moved while this branch was built**: it is now `ba0fdef` (worker B's story engine merged). This branch is
+  still based on `450d491` and was NOT merged or rebased (not asked). A **trial merge** of `work/life-a` into a throw-away
+  detached worktree (aborted and removed afterwards; no branch changed) gave: one conflict, in `docs/life-sim/PROGRESS.md`
+  only (both sides appended a section — keep both); on the merged tree `lifesim_story` 109/0, `lifesim_core` 171/0,
+  `lifesim_golden` 30/0, `lifesim_time` 75/0, `lifesim_recovery` 90/0, `lifesim_clock` 82/0, `lifesim_flow` 68/0,
+  `lifesim_shop` 71/0. A probe on that tree played the board with the real `story.hook` (30 lives × 150 turns, 752 months):
+  0 unhealthy states, every economy stream identical with and without the story, every save parses. Still owed after the
+  real merge: a committed test that plays the board with `story.hook` and answers cards through `state.plan.event`, and
+  story events that consume `state.signals` (`CONTRACT-story` §7).
 - A debt arrangement while owning a shop: the books stay healthy, but there is no rule for the shop (not seized, not sold).
 - An application for a job is a one-time request in the standing plan: it is sent once and removed. A UI must offer
   "keep applying" itself (the pilots re-send it every month).
