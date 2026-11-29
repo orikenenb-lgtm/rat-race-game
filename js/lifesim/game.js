@@ -1,6 +1,7 @@
 // מסלול חיים — the board game assembled: the flow machine with the built scenes, every clock handler, and the board-level
 // decisions. This is what a UI, the 3D layer and the text driver (tools/lifesim-play.mjs) talk to:
-//   dispatch(state, action, {hooks})   one action through the state machine (flow.js) — the only way the game moves
+//   dispatch(state, action, {hooks})   one action through the state machine (flow.js) — the only way the game moves;
+//                                      the story hook is installed by default (HOOKS below)
 //   allowed(state)                     the action types the current state accepts
 //   resume(state)                      after a load
 //   boardView(state) / sceneView(state)   what to draw — pure functions of the saved state
@@ -14,6 +15,7 @@ import { CAL } from './content/calendar.js';
 import { shop } from './scenes/shop.js';
 import * as business from './sim/business.js';
 import { view as simView } from './sim/month.js';
+import * as story from './story.js';
 
 export const SCENES = Object.freeze({ shop });
 export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers });
@@ -36,8 +38,22 @@ const BOARD_DECISIONS = {
 };
 
 const flow = makeFlow({ scenes: SCENES, handlers: HANDLERS, boardDecisions: BOARD_DECISIONS });
-export const { dispatch, allowed, resume, sceneView } = flow;
-export const advance = (st, days, env = {}) => clock.advance(st, days, { handlers: HANDLERS, hooks: env.hooks });
+/**
+ * THE STORY IS PART OF THE GAME: every month that passes on the board runs the story hook (js/lifesim/story.js) on pay
+ * day — it reads state.signals (what the board and the scenes did), puts a card on the table, applies the answer the
+ * player left in state.plan.event = {id, choice}. A caller passes nothing to get it. env.hooks replaces it:
+ *   dispatch(st, action)                          the game, with the story
+ *   dispatch(st, action, {hooks: {}})             the economy alone (balance tools, tests that measure only the simulation)
+ *   dispatch(st, action, {hooks: {story: fn}})    another hook
+ */
+export const HOOKS = Object.freeze({ story: story.hook });
+const withHooks = (env) => (env && env.hooks !== undefined ? env : { ...(env || {}), hooks: HOOKS });
+export const { allowed, sceneView } = flow;
+export const dispatch = (st, action, env) => flow.dispatch(st, action, withHooks(env));
+export const resume = (st, env) => flow.resume(st, withHooks(env));
+export const advance = (st, days, env) => clock.advance(st, days, { handlers: HANDLERS, hooks: withHooks(env).hooks || {} });
+/** The story card on the table, rendered for this player (null when there is none) — the same object story.card() gives. */
+export const storyCard = (st) => story.card(st, { freeBlocks: simView(st).freeBlocks == null ? undefined : simView(st).freeBlocks });
 
 /** What the board screen shows. Pure. */
 export function boardView(st) {
@@ -55,5 +71,8 @@ export function boardView(st) {
     openScene: open ? { scene: open.scene, instance: open.id, title: open.name, price: open.price, deadline: open.deadline, daysLeft: open.deadline - st.clock.day, visitDays: CAL.visitDays } : null,
     business: biz ? { id: biz.id, name: biz.name, months: biz.months, last: biz.last, book: biz.book, realisable: realisable(biz) } : null,
     lastTime: clock.describe(st.clock.last),
+    // the story (additive): the card that waits for an answer — answered with {type:'plan', choice:{event:{id, choice}}},
+    // which the next pay day reads — and what the story did on the last pay day
+    card: storyCard(st), storyEvents: st.story && st.story.last ? st.story.last.events : [],
   };
 }

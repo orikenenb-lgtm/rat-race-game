@@ -11,13 +11,19 @@
 //     effects (for the simulation to apply — the engine never touches cash, the ledger, time or energy):
 //       {type:'pay'|'receive', tag, memo, amount (agorot > 0), account 'X:story:<sub>' | 'I:story:<sub>', src}
 //       {type:'time', blocks (> 0 = blocks used), label, src} · {type:'energy', delta, label, src}
+//       {type:'asset', op:'open'|'yield'|'close', id, name, amount | value | back, stake, tag, memo, src} — a share in a
+//         partnership (the stand): opened, its season settled, or sold. The simulation books it as a real asset (ctx.asset).
 //     events (for the UI and the log): {type:'card'|'waiting'|'answered'|'refused'|'withdrawn'|'turn'|'dropped'|'time-with', ...}; the last month's
 //     list is also kept in state.story.last, because the simulation ignores the hook's return value.
 //   hook(state, ctx)                              the thin adapter = hooks.story of tick(): maps ctx.rng to input.u, calls
 //     step(), then sends the effects through ctx.pay / ctx.receive / ctx.spendBlocks / ctx.addEnergy / ctx.note.
-//   Sub-accounts used: X:story:{social,leisure,home,study,lent,stake} · I:story:{extra,side,repaid,stake}.
-//   Money model of the contract: no receivables. A loan to a friend or a stake in the stand is an expense when it is paid and
-//   income when it returns; what is still owed is remembered in state.story.lent / .assets (memory, not an account).
+//   Sub-accounts used: X:story:{social,leisure,home,study,lent,shop} · I:story:{extra,side,repaid}.
+//   Money model: a loan to a friend is an expense when it is paid and income when it returns (no receivables); what is still
+//   owed is remembered in state.story.lent. A share in the stand is NOT an expense any more: it is an asset of the
+//   simulation (sim/business.js openStake / yieldStake / closeStake, reached through ctx.asset), and state.story.assets
+//   only remembers that it exists. (A ctx without `asset` — contract v1 — still gets the old pay / receive entries.)
+//   SIGNALS: step() reads state.signals (never writes it) — what the board and the scenes did — and turns each descriptor,
+//   once, into memory (state.story.shop, flags) and a due card of content/events/shop_life.js (SIGNAL_CARDS).
 //
 // RANDOMNESS: the engine never reads or writes state.rng. The month's numbers come from the caller (the simulation draws
 // exactly two from the stream `story` every month and derives the rest from the stream position). The cast, the stake and
@@ -33,7 +39,7 @@ import { mulDiv, fmt } from './money.js';
 import { pick as two, formOf } from './lang.js';
 import { ECON } from './content/economy.js';
 import { ROLES, NAMES, MENTOR_TITLES, TURNS } from './content/people.js';
-import { EVENTS, OPPORTUNITIES } from './content/events/index.js';
+import { EVENTS, OPPORTUNITIES, SIGNAL_EVENTS, SIGNAL_CARDS, ASSET_NAMES } from './content/events/index.js';
 
 export const STORY_V = 1;
 export const CARD_BP = 4000;       // chance that a free month draws a base card at all (the rest are quiet months)
@@ -42,7 +48,7 @@ export const DROP_GRACE = 2;       // a follow-up whose conditions do not hold w
 /** A number in [0,1) that depends only on the game seed and a tag (no stream is consumed). */
 export const seedU = (seed, tag) => mix32((seed >>> 0) ^ mix32(hashStr('story:' + tag))) / 4294967296;
 
-const BY_ID = Object.freeze(Object.fromEntries(EVENTS.map((e) => [e.id, e])));
+const BY_ID = Object.freeze(Object.fromEntries([...EVENTS, ...SIGNAL_EVENTS].map((e) => [e.id, e])));
 export const eventById = (id) => BY_ID[id] || null;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const AG = 100;
@@ -72,6 +78,7 @@ export function init(st, opts = {}) {
     seen: {}, count: {}, chose: {}, pending: [], current: null, flags: {}, turns: {}, lastTag: {}, quietUntil: 0, lastTime: {},
     assets: {}, lent: {}, vars: { stake, fee },
     opp: { id: oppId, rolled, started: null, ended: null, outcome: null, stage: 0 },
+    sig: {}, shop: null,                        // what was already taken from state.signals · the shop the story is about
     history: [], months: 0, quiet: 0 };
   return st.story;
 }
@@ -79,7 +86,10 @@ export function init(st, opts = {}) {
 /* ---------------------------------------------------------------- the condition language (data → boolean, on state only) */
 const outgoOf = (st) => { const h = st.household; return h.housing.cost + ECON.living[h.housing.kind][h.lifestyle] * AG + (h.obligation ? h.obligation.amount : 0); };
 const memCount = (p, tag) => p.memory.reduce((n, x) => n + (x.tag === tag ? 1 : 0), 0);
+/** '@shop' = a shop the player runs right now (sim/business.js); any other id = a share the story itself opened. */
+const shopActive = (st) => Array.isArray(st.assets) && st.assets.some((a) => a && a.kind === 'business' && a.status === 'active');
 const assetActive = (st, S, id) => {
+  if (id === '@shop') return shopActive(st);
   if (Array.isArray(st.assets)) { const a = st.assets.find((x) => x && x.id === id); if (a && (a.status === 'sold' || a.status === 'closed')) return false; }
   return !!S.assets[id] && S.assets[id].status === 'active';
 };
@@ -122,6 +132,8 @@ function atom(c, st, S, x) {
     case 'chose': { const [id, list] = a.split('='); return S.chose[id] != null && list.split(',').includes(S.chose[id]); }
     case 'mem': return memCount(S.people[a], b) > 0;
     case 'asset': return assetActive(st, S, a);
+    case 'biz': return shopActive(st);
+    case 'shop': return !!S.shop && a.split(',').includes(S.shop.state);
     case 'opp': return a === 'idle' ? S.opp.started == null || S.opp.ended != null : a === 'active' ? S.opp.started != null && S.opp.ended == null : S.opp.id === a;
     case 'variant': return !!x.variant && a.split(',').includes(x.variant);
     case 'regime': return st.macro.regime === a;
@@ -148,7 +160,12 @@ const variantOf = (ev, id) => (ev.variants && ev.variants.find((v) => v.id === i
 /** Tokens: {name:friend} · {title:mentor} · {g:זכר|נקבה|ניטרלי} (the player; the third part is optional) · {g.friend:זכר|נקבה} (a character) · {amt:key}. */
 export function renderText(str, st, ev, vr, form = formOf(st)) {
   const S = st.story;
+  // the shop a card is about: the one named by the card on the table, else the last one the story heard of. Only what the
+  // player knows is read from it (its name, its former owner's name and form) — CONTRACT-story §7.
+  const ref = (S.current && S.current.ref) || (S.shop && S.shop.instance), shop = ref && st.scenes && st.scenes.list ? st.scenes.list[ref] : null;
   return String(str).replace(/\{([a-z.]+):([^{}]*)\}/g, (whole, k, body) => {
+    if (k === 'shop') return shop ? (body === 'owner' ? shop.owner.name : shop.name) : body === 'owner' ? 'הבעלים הקודמים' : 'החנות';
+    if (k === 'g.owner') return two(body, shop ? shop.owner.g : 'm');
     if (k === 'name') return S.people[body].name;
     if (k === 'title') return two(MENTOR_TITLES.find((t) => t.id === S.people[body].title).text, S.people[body].g);
     if (k === 'g') return two(body, form);
@@ -165,6 +182,7 @@ function run(st, S, ev, vr, src, list, r5, out) {
   const tag = () => ev.id + '-' + src.choice.replace(/[^a-z0-9_-]/g, '') + '-' + (n++);
   const pay = (sub, amount, memo) => { if (amount > 0) out.push({ type: 'pay', tag: tag(), memo: renderText(memo || ev.title || ev.id, st, ev, vr), amount, account: 'X:story:' + sub, src }); };
   const receive = (sub, amount, memo) => { if (amount > 0) out.push({ type: 'receive', tag: tag(), memo: renderText(memo || ev.title || ev.id, st, ev, vr), amount, account: 'I:story:' + sub, src }); };
+  const asset = (op, id, nums, memo) => out.push({ type: 'asset', op, id, name: ASSET_NAMES[id] || id, ...nums, tag: tag(), memo: renderText(memo || ev.title || ev.id, st, ev, vr), src });
   const bump = (pid, field, d) => { const p = S.people[pid]; p[field] = clamp(p[field] + d, 0, 5); };
   for (const e of list || []) {
     if (e.if && !all(e.if, st, S, { variant: vr && vr.id })) continue;
@@ -180,16 +198,14 @@ function run(st, S, ev, vr, src, list, r5, out) {
     else if (e.lend) { const a = amountOf(S, ev, vr, e.lend[1]); S.lent[e.lend[0]] = (S.lent[e.lend[0]] || 0) + a; pay('lent', a, e.lend[2]); }
     else if (e.repay) { const owed = S.lent[e.repay[0]] || 0, a = mulDiv(owed, rateOf(ev, vr, e.repay[1]), 10000); S.lent[e.repay[0]] = owed - a; receive('repaid', a, e.repay[2]); }
     else if (e.writeoff) S.lent[e.writeoff] = 0;                    // nothing in the books: the loan was an expense when it was given
-    else if (e.invest) { const a = amountOf(S, ev, vr, e.invest[1]); S.assets[e.invest[0]] = { status: 'active', stake: a, since: m, ended: null }; pay('stake', a, e.invest[2]); }
-    else if (e.grant) S.assets[e.grant] = { status: 'active', stake: 0, since: m, ended: null };          // a share earned with work, not money
+    // A share in a partnership is a REAL asset (sim/business.js, through ctx.asset): what is paid for it stays in the books
+    // as an asset, a season's gain is business income, a loss is a write-down. state.story.assets keeps only the memory.
+    else if (e.invest) { const a = amountOf(S, ev, vr, e.invest[1]); S.assets[e.invest[0]] = { status: 'active', stake: a, since: m, ended: null }; asset('open', e.invest[0], { amount: a, stake: a }, e.invest[2]); }
+    else if (e.grant) { S.assets[e.grant] = { status: 'active', stake: 0, since: m, ended: null }; asset('open', e.grant, { amount: 0, stake: 0 }, null); }   // a share earned with work, not money
     else if (e.payout || e.dividend) {                      // payout: leave with rate × stake · dividend: stay, take (or absorb) the difference
       const [id, rk, memo] = e.payout || e.dividend, A = S.assets[id], stake = A.stake, back = mulDiv(stake, rateOf(ev, vr, rk), 10000);
-      if (e.payout) {
-        receive('stake', Math.min(back, stake), memo);
-        if (back > stake) receive('side', back - stake, memo);
-        A.stake = 0; A.status = 'sold'; A.ended = m;
-      } else if (back > stake) receive('side', back - stake, memo);
-      else A.stake = back;
+      if (e.payout) { asset('close', id, { back, stake }, memo); A.stake = 0; A.status = 'sold'; A.ended = m; }
+      else { asset('yield', id, { value: back, stake }, memo); if (back < stake) A.stake = back; }
     }
     else if (e.meet) S.people[e.meet].met = true;
     else if (e.leave) { const p = S.people[e.leave]; p.present = false; p.left = m; S.flags[e.leave + '_left'] = m; }
@@ -198,6 +214,7 @@ function run(st, S, ev, vr, src, list, r5, out) {
     else if (e.follow) {                                    // {follow: {id, after:[lo,hi], chanceBp?, else?: {id, after}}}
       const f = e.follow, at = (a) => m + a[0] + Math.floor(r5 * (a[1] - a[0] + 1));
       const p = { id: f.id, due: at(f.after), from: ev.id, choice: src.choice };
+      if (S.current && S.current.ref) p.ref = S.current.ref;
       if (f.chanceBp != null) { p.chanceBp = f.chanceBp; if (f.else) p.alt = { id: f.else.id, due: at(f.else.after) }; }
       if (S.jobKey && (BY_ID[f.id].cast || []).includes('employer')) p.jobKey = S.jobKey;
       S.pending.push(p);
@@ -214,6 +231,9 @@ function dry(st, ev, vr, ch) {
   for (const e of fx) {
     if (e.type === 'pay') { o.cash -= e.amount; o.out += e.amount; } else if (e.type === 'receive') o.cash += e.amount;
     else if (e.type === 'time') o.blocks += e.blocks; else if (e.type === 'energy') o.energy += e.delta;
+    else if (e.type === 'asset') {                              // what the account feels now (a gain is shown before its tax)
+      if (e.op === 'open') { o.cash -= e.amount; o.out += e.amount; } else if (e.op === 'close') o.cash += e.back; else if (e.value > e.stake) o.cash += e.value - e.stake;
+    }
   }
   return o;
 }
@@ -279,12 +299,46 @@ function observe(st, S) {
   }
   emp.present = working(st);
   if (st.arrears.balance > 0) S.flags.rough = m;
+  if (S.shop && S.shop.state === 'bought' && !shopActive(st)) S.shop.state = 'closed';
   for (const id in S.assets) if (S.assets[id].status === 'active' && !assetActive(st, S, id)) { S.assets[id].status = 'sold'; S.assets[id].ended = m; }   // sold through the sim
+}
+/**
+ * Take what is new in state.signals (CONTRACT-story §7): each descriptor once. A descriptor never carries text or money —
+ * here it becomes memory (state.story.shop, flags) and, through SIGNAL_CARDS, a card that is due. The engine only reads
+ * state.signals; what it used is remembered in state.story.sig.
+ */
+function absorb(st, S, events) {
+  const m = st.month, list = Array.isArray(st.signals) ? st.signals : [];
+  if (!S.sig) S.sig = {}; if (S.shop === undefined) S.shop = null;
+  const live = new Set(list.map((x) => x.id));
+  for (const id of Object.keys(S.sig)) if (!live.has(id)) delete S.sig[id];          // the simulation keeps the last 80; no need to remember more
+  const due = (card, ref, sig, after = 0) => {
+    if (!BY_ID[card] || S.pending.some((p) => p.id === card) || (S.current && S.current.id === card)) return;
+    S.pending.push({ id: card, due: m + after, from: null, choice: null, sig, ref: ref || null });
+  };
+  for (const sg of list) {
+    if (S.sig[sg.id] != null) continue; S.sig[sg.id] = m;
+    const d = sg.data || {};
+    let key = sg.type;
+    if (sg.type === 'shop.bought') { S.shop = { instance: d.instance, asset: d.asset, state: 'bought', since: m }; S.flags.shop_owner = m; }
+    else if (sg.type === 'shop.declined') { S.shop = { instance: d.instance, asset: null, state: 'declined', since: m }; S.flags.shop_declined = m; }
+    else if (sg.type === 'shop.expired') { S.shop = { instance: d.instance, asset: null, state: 'expired', since: m }; }
+    else if (sg.type === 'shop.followup') key += ':' + d.outcome + (d.outcome === 'declined' ? ':' + d.after : '');
+    else if (sg.type === 'business.closed') {
+      if (S.shop && S.shop.asset === d.asset) S.shop.state = 'closed';
+      S.flags.shop_closed = m;
+      for (let i = S.pending.length - 1; i >= 0; i--) if ((BY_ID[S.pending[i].id].assets || []).includes('@shop')) { events.push({ type: 'dropped', id: S.pending[i].id, from: S.pending[i].from }); S.pending.splice(i, 1); }
+    }
+    const rule = SIGNAL_CARDS[key]; if (!rule) continue;
+    if (rule.needs === 'shop-active' && !shopActive(st)) continue;                    // the follow-up of a shop that was closed meanwhile is not told
+    due(rule.card, d.instance || (S.shop && S.shop.instance) || null, sg.id, rule.after || 0);
+  }
 }
 function show(st, S, ev, u, from, out) {
   const m = st.month, vr = pickVariant(ev, st, S, u);
   if (ev.variants && !vr) return false;
   S.current = { id: ev.id, shown: m, variant: vr ? vr.id : null, from: from ? from.from : null, choice: from ? from.choice : null };
+  if (from && (from.ref || from.sig)) { S.current.ref = from.ref || null; S.current.sig = from.sig || null; }
   if ((ev.cast || []).includes('employer')) S.current.jobKey = S.jobKey;
   S.seen[ev.id] = m; S.count[ev.id] = (S.count[ev.id] || 0) + 1;
   for (const t of ev.tags || []) S.lastTag[t] = m;
@@ -312,6 +366,7 @@ export function step(st, ctx = {}) {
   const gate = CARD_BP / 10000, uPick = u.card < gate ? u.card / gate : 0;      // one number: "is there a card" and "which"
   const uChance = u.followUp, uVariant = u.variant, uDelay = u.delay;
   observe(st, S);
+  absorb(st, S, events);
   S.months += 1;
   // 0 — a time block given to people (the simulation already counted its energy): it goes to the named person, or to the one
   //     of family / friend / mentor who has been seen least; closeness moves at most once in six months per person, and
@@ -370,12 +425,13 @@ export function step(st, ctx = {}) {
     const ev = BY_ID[p.id];
     if (p.chanceBp != null && !p.rolled) {
       if (Math.floor(uChance * 10000) < p.chanceBp) p.rolled = true;
-      else { S.pending.splice(i, 1); i--; if (p.alt) { S.pending.push({ id: p.alt.id, due: Math.max(p.alt.due, m + 1), from: p.from, choice: p.choice, jobKey: p.jobKey }); S.pending.sort((a, b) => a.due - b.due); } continue; }
+      else { S.pending.splice(i, 1); i--; if (p.alt) { S.pending.push({ id: p.alt.id, due: Math.max(p.alt.due, m + 1), from: p.from, choice: p.choice, jobKey: p.jobKey, ref: p.ref }); S.pending.sort((a, b) => a.due - b.due); } continue; }
     }
     const gone = (p.jobKey && p.jobKey !== S.jobKey) || (ev.cast || []).some((pid) => S.people[pid].left != null) || (ev.assets || []).some((id) => !assetActive(st, S, id));
-    const okNow = !gone && eligible(ev, st, S, false) && S.chose[p.from] === p.choice;
+    const same = p.from == null || S.chose[p.from] === p.choice;      // a card started by a signal has no choice behind it
+    const okNow = !gone && eligible(ev, st, S, false) && same;
     if (okNow && show(st, S, ev, uVariant, p, events)) { S.pending.splice(i, 1); return done(S, events, effects); }
-    if (gone || S.chose[p.from] !== p.choice || m - p.due >= DROP_GRACE) {
+    if (gone || !same || m - p.due >= DROP_GRACE) {
       S.pending.splice(i, 1); i--; events.push({ type: 'dropped', id: p.id, from: p.from });
       if (ev.opp && S.opp.id === ev.opp && S.opp.ended == null) { S.opp.ended = m; S.opp.outcome = 'lapsed'; }
     }
@@ -425,7 +481,7 @@ export function card(st, ctx = {}) {
   return { id: ev.id, kind: ev.kind, tone: ev.tone, title: T(ev.title), variant: S.current.variant,
     context: [T(ev.context), vr ? T(vr.context) : null].filter(Boolean).join(' '),
     cast: (ev.cast || []).map((pid) => ({ id: pid, name: S.people[pid].name })), about: ev.about || [],
-    from: S.current.from, fromChoice: S.current.choice, shown: S.current.shown, waitLeft: wait - (st.month - S.current.shown), default: ev.default || null, choices };
+    from: S.current.from, fromChoice: S.current.choice, sig: S.current.sig || null, shown: S.current.shown, waitLeft: wait - (st.month - S.current.shown), default: ev.default || null, choices };
 }
 /** The text of a character's development (events of type 'turn'). */
 export function turnText(st, id, ctx = {}) {
@@ -449,7 +505,7 @@ export function problems(st) {
     if (q.left != null && q.present) bad(role.id + ' left but present'); }
   if (S.current) { const ev = BY_ID[S.current.id]; if (!ev) bad('current unknown ' + S.current.id);
     else { for (const pid of ev.cast || []) if (S.people[pid].left != null) bad('current card casts ' + pid + ' who left'); if (S.seen[ev.id] !== S.current.shown) bad('current not in seen'); } }
-  for (const q of S.pending) { if (!BY_ID[q.id]) bad('pending unknown ' + q.id); if (!BY_ID[q.from]) bad('pending from unknown ' + q.from); if (!isInt(q.due)) bad('pending due'); }
+  for (const q of S.pending) { if (!BY_ID[q.id]) bad('pending unknown ' + q.id); if (q.from != null && !BY_ID[q.from]) bad('pending from unknown ' + q.from); if (q.from == null && q.sig == null) bad('pending ' + q.id + ' with no origin'); if (!isInt(q.due)) bad('pending due'); }
   for (const id in S.count) if (S.count[id] > ((BY_ID[id] && BY_ID[id].max) || 1)) bad(id + ' shown too often');
   for (const k in S.lent) if (!isInt(S.lent[k]) || S.lent[k] < 0) bad('lent ' + k);
   for (const k in S.assets) { const a = S.assets[k]; if (!isInt(a.stake) || a.stake < 0) bad('stake ' + k); if (a.status !== 'active' && a.stake !== 0) bad('stake left in a sold asset ' + k); }
@@ -470,6 +526,13 @@ export function hook(st, ctx) {
     else if (e.type === 'receive') ctx.receive(e.tag, e.memo, e.amount, e.account);
     else if (e.type === 'time') { if (e.blocks > 0 && ctx.spendBlocks) ctx.spendBlocks(e.blocks, e.label); }
     else if (e.type === 'energy') { if (ctx.addEnergy) ctx.addEnergy(e.delta, e.label); }
+    else if (e.type === 'asset') {
+      if (ctx.asset) {                                          // CONTRACT-story v1.2: a real asset in the simulation's books
+        if (e.op === 'open') ctx.asset.open(e.id, e.name, e.amount, e.memo); else if (e.op === 'yield') ctx.asset.yield(e.id, e.value, e.memo); else ctx.asset.close(e.id, e.back, e.memo);
+      } else if (e.op === 'open') { if (e.amount > 0) ctx.pay(e.tag, e.memo, e.amount, 'X:story:stake'); }           // a v1 ctx without assets: the money model of v1
+      else if (e.op === 'close') { if (Math.min(e.back, e.stake) > 0) ctx.receive(e.tag, e.memo, Math.min(e.back, e.stake), 'I:story:stake'); if (e.back > e.stake) ctx.receive(e.tag + 'g', e.memo, e.back - e.stake, 'I:story:side'); }
+      else if (e.value > e.stake) ctx.receive(e.tag, e.memo, e.value - e.stake, 'I:story:side');
+    }
   }
   if (ctx.note) for (const e of res.events) if (e.type === 'card' || e.type === 'turn') ctx.note('story-' + e.type, e.id);   // 'story-card' / 'story-turn' in state.log
   return res;

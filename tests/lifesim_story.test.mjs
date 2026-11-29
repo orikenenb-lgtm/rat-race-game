@@ -66,14 +66,19 @@ function month(st, choice = {}, opts = {}) {
     const log = opts.log, memoOk = (memo) => { if (typeof memo !== 'string' || !memo || /[{}|]/.test(memo)) throw new Error('story memo is not rendered: ' + memo); };
     if (opts.inert) {
       const snap = clone(s); delete snap.story;
-      res = Story.hook(s, { ...ctx, pay: () => ({ paid: 0, unpaid: 0 }), receive: () => 0, spendBlocks: () => true, addEnergy: () => 0, note: () => {} });
+      res = Story.hook(s, { ...ctx, pay: () => ({ paid: 0, unpaid: 0 }), receive: () => 0, spendBlocks: () => true, addEnergy: () => 0, note: () => {},
+        asset: { open: () => null, yield: () => ({ net: 0 }), close: () => ({ back: 0 }) } });          // contract v1.2: a share in a partnership goes through ctx.asset
       const after = clone(s); delete after.story; opts.inert(JSON.stringify(snap) === JSON.stringify(after)); return;
     }
     res = Story.hook(s, { ...ctx,
       pay: (tag, memo, amount, account) => { memoOk(memo); const r = ctx.pay(tag, memo, amount, account); if (log) { log.paid += amount; log.unpaid += r.unpaid; } return r; },
       receive: (tag, memo, amount, account) => { memoOk(memo); const r = ctx.receive(tag, memo, amount, account); if (log) log.received += amount; return r; },
       spendBlocks: (n, label) => { const r = ctx.spendBlocks(n, label); if (log) { if (r) log.blocks += n; else log.blocksRefused = (log.blocksRefused || 0) + 1; } return r; },
-      addEnergy: (d, label) => { if (log) log.energy += d; return ctx.addEnergy(d, label); } });
+      addEnergy: (d, label) => { if (log) log.energy += d; return ctx.addEnergy(d, label); },
+      // contract v1.2 — a share in the stand is a real asset of the simulation: what is paid for it and what it returns is logged like any other story money
+      ...(ctx.asset ? { asset: { open: (id, name, amount, memo) => { memoOk(memo); const r = ctx.asset.open(id, name, amount, memo); if (log) log.paid += amount; return r; },
+        yield: (id, value, memo) => { memoOk(memo); const r = ctx.asset.yield(id, value, memo); if (log) log.received += r.net; return r; },
+        close: (id, back, memo) => { memoOk(memo); const r = ctx.asset.close(id, back, memo); if (log) log.received += r.back; return r; } } } : {}) });
     if (opts.atHook) opts.atHook(s, res);                                   // the state as the story saw it (step 3b of the month)
   };
   if (REAL) { const m0 = st.month; L.tick(st, choice, opts.story === false ? {} : { story: hook }); return st.month === m0 ? null : res; }
@@ -340,7 +345,7 @@ const STATS = { bytes: 0, withdrawn: 0, blocksRefused: 0, lives: 0, months: 0, q
     const seen = []; let soldAt = null, received = 0;
     for (let i = 0; i < 40; i++) {
       const log = { paid: 0, received: 0, unpaid: 0, blocks: 0, energy: 0 };
-      if (sellHow === 'sim' && soldAt == null && st.story && st.story.flags.stand_continues != null) { st.assets = [{ id: 'stand', kind: 'business', status: 'sold' }]; soldAt = st.month; }   // the simulation sold it
+      if (sellHow === 'sim' && soldAt == null && st.story && st.story.flags.stand_continues != null) { const a = st.assets.find((x) => x.id === 'stand'); L.business.closeStake(st, 'stand', a.book, 'מכירת החלק'); soldAt = st.month; }   // the simulation sold it
       const res = month(st, p(st), { log }); if (!res) break;
       for (const e of res.events) if (e.type === 'card') seen.push(e.id);
       if (res.events.some((e) => e.type === 'answered' && e.id === 'stand_next_season')) received = log.received;

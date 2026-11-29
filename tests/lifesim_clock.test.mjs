@@ -13,7 +13,7 @@ const throws = (f, msg) => { let t = false; try { f(); } catch (e) { t = true; }
 const { clock: C, game: G, storage: ST, ledger: LG, CAL } = L;
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const noLast = (st) => { const s = clone(st); s.clock.last = null; return JSON.stringify(s); };
-const adv = (st, days, env) => G.advance(st, days, env);
+const adv = (st, days, env) => G.advance(st, days, env || { hooks: {} });   // this file measures the clock and the economy alone; the story on the board: tests/lifesim_board_story.test.mjs
 /** A counter-based generator for the tests' own choices (never Math.random). */
 const rnd = (seed) => { let x = seed >>> 0; return () => { x = (Math.imul(x ^ (x >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0; return ((x ^ (x >>> 13)) >>> 0) / 4294967296; }; };
 

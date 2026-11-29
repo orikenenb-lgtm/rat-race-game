@@ -29,6 +29,7 @@ import { stepMacro } from './macro.js';
 import { netPay, supportDue, stepWork, stepIncome, yearlyRaise } from './work.js';
 import { livingCost, loanPayments, monthlyOutgo, arrangementDue, collapseWarning, pay, stepBorrow, stepBills, stepRepay, stepSettle, monthEndCredit, stepCollapse } from './credit.js';
 import { updateGoals } from './goals.js';
+import { openStake, yieldStake, closeStake } from './business.js';
 
 /** The numbers a screen, a bot, the advisor or the story engine may read. Nothing here changes the state. */
 export function view(st) {
@@ -72,6 +73,13 @@ function storyCtx(st, choice, rec, card, followUp) {
       post(st, K(tag), 'story', String(memo), [['A:cash', amount], [account, -amount]]); st.household.cash += amount; return amount;
     },
     addEnergy: (delta, label) => (rec ? addStoryEnergy(rec, delta, label) : 0),
+    // v1.2 — a share in a small partnership as a real asset (sim/business.js). amount / value / back: integer agorot ≥ 0.
+    asset: Object.freeze({
+      open: (id, name, amount, memo) => { if (typeof id !== 'string' || !TAG.test(id)) throw new Error('story ctx: bad asset id ' + id); return openStake(st, { id, name: String(name), amount, memo: memo == null ? null : String(memo) }); },
+      yield: (id, value, memo) => yieldStake(st, id, value, memo == null ? null : String(memo)),
+      close: (id, back, memo) => closeStake(st, id, back, memo == null ? null : String(memo)),
+    }),
+    day: st.clock ? st.clock.day : null,
     note: (t, d = null) => note(st, String(t), d),
   };
 }
