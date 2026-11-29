@@ -1,18 +1,18 @@
-// מסלול חיים — UI: the story card on the table (js/lifesim/story.js card()). The answer is sent as the standing plan's
+// מסלול חיים — UI: the story card on the table (game.storyCard(state) — CONTRACT-scene §8.1). The answer is sent as the standing plan's
 // `event` (CONTRACT-story §5, §7): it reaches the story engine on the next pay day, once. Until then it can be changed.
 import { h, rich, money, num } from '../dom.js';
-import { L, story } from '../store.js';
+import { L } from '../store.js';
 
 const TONE = { good: 'הזדמנות', neutral: 'משהו קרה', hard: 'רגע לא פשוט' };
-const WHY = { cash: 'אין מספיק כסף בחשבון לבחירה הזאת.', time: 'אין בלוק זמן פנוי החודש. אפשר לפנות זמן בלשונית "תוכנית החודש".' };
+const WHY = { cash: 'אין מספיק כסף בחשבון לבחירה הזאת.', time: 'אין בלוק זמן פנוי החודש. אפשר לפנות זמן במסך "תוכנית".' };
 const nowCost = (n) => { const out = []; if (n && n.cash) out.push(n.cash < 0 ? ['עולה ', money(-n.cash)] : ['מכניס ', money(n.cash)]); if (n && n.blocks) out.push(['בלוק זמן: ', num(n.blocks)]); if (n && n.energy) out.push(['אנרגיה ', h('span', { class: 'num' }, (n.energy > 0 ? '+' : '−') + Math.abs(n.energy))]); return out; };
 
 export function renderStoryCard(ctx) {
-  const st = ctx.st, c = story.card(st, { freeBlocks: L.view(st).freeBlocks }); if (!c) return null;
+  const st = ctx.st, c = L.game.storyCard(st); if (!c) return null;
   const chosen = st.plan.event && st.plan.event.id === c.id ? st.plan.event.choice : null, canPlan = st.flow.state === 'board-ready' && st.status === 'active';
   const next = L.clock.cycleNext(st), payDay = !st.cycle && next ? L.clock.dateText(next.due) : L.clock.dateText((st.month + 1) * L.CAL.monthDays);
   const dflt = c.choices.find((x) => x.id === c.default);
-  const answer = (id) => () => { const r = ctx.send({ type: 'plan', choice: { event: id == null ? null : { id: c.id, choice: id } } }); if (r.ok) ctx.announce(id == null ? 'התשובה בוטלה.' : 'התשובה נרשמה. היא תיכנס לתוקף ביום המשכורת.'); };
+  const answer = (id) => () => { const r = ctx.send({ type: 'plan', choice: { event: id == null ? null : { id: c.id, choice: id } } }); if (r.ok) ctx.toast(id == null ? 'התשובה בוטלה.' : 'התשובה נרשמה. היא תיכנס לתוקף ביום המשכורת, ואז ייכתב כאן מה קרה.'); };
   return h('section', { class: 'ls-panel ls-story tone-' + c.tone, 'aria-labelledby': 'lsStoryH', id: 'lsStory' },
     h('p', { class: 'ls-kicker' }, TONE[c.tone] || 'משהו קרה', c.cast.length ? [' · עם ', c.cast.map((p) => p.name).join(', ')] : null),
     h('h2', { id: 'lsStoryH' }, rich(c.title)),
@@ -26,7 +26,7 @@ export function renderStoryCard(ctx) {
           ch.later ? h('span', { class: 'ls-later' }, 'בהמשך: ', rich(ch.later)) : null),
         why ? h('p', { class: 'ls-why' }, rich(String(why))) : null);
     })),
-    chosen ? h('p', { class: 'ls-ok', id: 'lsStoryAnswered' }, '✔ התשובה שלך נרשמה ותיכנס לתוקף ביום המשכורת (', rich(payDay), '). עד אז אפשר לשנות אותה. ',
+    chosen ? h('p', { class: 'ls-ok', id: 'lsStoryAnswered' }, '✔ התשובה שלך נרשמה ותיכנס לתוקף ביום המשכורת (', rich(payDay), '). אחריו ייכתב ב"מה קרה" מה היא שינתה. עד אז אפשר לשנות אותה. ',
       canPlan ? h('button', { class: 'ls-link', k: 'story-undo', act: answer(null) }, 'לבטל את התשובה') : null)
       : h('p', { class: 'note' }, 'התשובה נכנסת לתוקף ביום המשכורת (', rich(payDay), '). ', c.waitLeft > 0 ? ['אפשר לחכות עוד ', num(c.waitLeft), c.waitLeft === 1 ? ' חודש' : ' חודשים', '. '] : 'זה החודש האחרון לענות. ', dflt ? ['בלי תשובה: ', rich(dflt.label), '.'] : null),
   );

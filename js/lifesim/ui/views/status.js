@@ -1,22 +1,81 @@
 // מסלול חיים — UI: "המצב שלי" (brief v2 §23: what is my state, what is my goal, what can I do, what does it cost) and the
 // ledger view "למה היתרה השתנתה". Read-only: every number is read from the state or from the engine's own view functions.
-import { h, rich, money, num, days, lines } from '../dom.js';
+import { h, rich, money, num, days, lines, pct } from '../dom.js';
 import { L, story } from '../store.js';
-import { HOUSING, LIFESTYLE } from '../text.js';
+import { HOUSING, LIFESTYLE, gg } from '../text.js';
+import { storyNote } from './board.js';
 
 const row = (a, b, cls = '') => h('div', { class: 'row ' + cls }, h('span', null, a), h('b', null, b));
 
+/** The chapter: what is counted and what is missing — chapterStatus().rows / tracks / rule / holding (CONTRACT-scene §8.4). */
+function chapterPanel(ctx, ch) {
+  const st = ctx.st, dream = L.openings.DREAMS.find((d) => d.id === st.person.dream) || { name: st.person.dream, line: '' };
+  const state = ch.holding ? ['✔ הפרק פתוח: ', num(ch.done.length), ' מתוך ', num(ch.total), ' יעדים מתקיימים עכשיו.']
+    : ch.open ? ['הפרק נפתח בעבר ונשאר פתוח. כרגע מתקיימים ', num(ch.done.length), ' מתוך ', num(ch.total), '.']
+      : ['מתקיימים ', num(ch.done.length), ' מתוך ', num(ch.total), '. הפרק נפתח כשמתקיימים ', num(ch.need), ' — חסרים עוד ', num(Math.max(0, ch.need - ch.done.length)), '.'];
+  return h('section', { class: 'ls-panel ls-chapter', 'aria-labelledby': 'stGoalH', id: 'lsChapter' },
+    h('h2', { id: 'stGoalH', tabindex: '-1' }, 'פרק ', num(1), ': מה נספר ומה חסר'),
+    h('p', { class: ch.open ? 'ls-ok' : 'ls-chstate', id: 'lsChState' }, state),
+    h('p', { class: 'note', id: 'lsChRule' }, rich(ch.rule)),
+    h('ul', { class: 'ls-tracks', id: 'lsTracks', 'aria-label': 'המסלולים' }, Object.keys(ch.tracks).map((t) => h('li', { 'data-track': t, class: ch.tracks[t].done === ch.tracks[t].total ? 'done' : '' }, h('b', null, ch.tracks[t].name), ' ', num(ch.tracks[t].done), '/', num(ch.tracks[t].total)))),
+    h('ul', { class: 'ls-goals', id: 'lsGoalRows' }, ch.rows.map((r) => h('li', { class: r.done ? 'done' : r.lost != null ? 'lost' : '', 'data-goal': r.id },
+      h('p', { class: 'ls-goal-t' }, h('span', { 'aria-hidden': 'true' }, r.done ? '✔ ' : '○ '), h('b', null, rich(r.text)), h('span', { class: 'sr' }, r.done ? ' — מתקיים' : ' — עוד לא')),
+      h('p', { class: 'ls-goal-p' }, rich(r.progress), ' · ', r.trackNames.join(' / '), ' · ', r.keep === 'held' ? 'נספר כל עוד זה מתקיים' : 'מה שהושג נשאר',
+        r.lost != null ? h('span', { class: 'ls-warn' }, ' · הפסיק להיספר בחודש ', num(r.lost + 1)) : null),
+      h('details', null, h('summary', null, 'מה בדיוק נספר'), h('p', null, rich(r.counts)))))),
+    h('p', { class: 'ls-dream' }, h('small', null, 'החלום'), h('b', null, dream.name), ' — ', dream.line));
+}
+
+/** The debt arrangement: what it is, what it limits, and the way back (GDD §12). Also the warning before one. */
+function recoveryPanel(ctx, v) {
+  const st = ctx.st, a = st.arrangement, w = v.collapse, A = L.ECON.arrangement, g = gg(st);
+  if (!a) {
+    const near = w.arrearsBp > 0 || w.missed > 0, past = st.record && st.record.arrangements > 0;
+    if (!near && !past) return null;
+    return h('section', { class: 'ls-panel ls-arr' + (near ? ' warn' : ''), 'aria-labelledby': 'stArrH', id: 'lsRecovery' },
+      h('h2', { id: 'stArrH', tabindex: '-1' }, near ? 'חובות שלא שולמו' : 'אחרי הסדר החוב'),
+      near ? [h('p', { class: 'ls-warn' }, 'חשבונות שלא שולמו: ', money(st.arrears.balance), ' — ', rich(pct(w.arrearsBp)), ' מהסף שמוביל להסדר חוב.', w.missed ? [' תשלומי הלוואה שהוחמצו ברצף: ', num(w.missed), ' מתוך ', num(w.of), '.'] : null),
+        h('p', null, 'מה עוצר את זה: לשלם את החשבונות הפתוחים, לרדת לרמת חיים חסכונית, ולהביא הכנסה. הסדר חוב לא מסיים את המשחק, אבל הוא מגביל אותו לשנתיים.')] : null,
+      past ? h('p', null, 'הסדר חוב אחד כבר נסגר (', num(st.record.arrangements), ' בסך הכול)', st.record.lastEnd != null && st.month - st.record.lastEnd < A.coolMonths ? ['. אשראי חדש יחזור בעוד ', num(A.coolMonths - (st.month - st.record.lastEnd)), ' חודשים.'] : '. האשראי חזר.') : null);
+  }
+  const paidBp = a.total > 0 ? Math.min(10000, Math.floor(a.paid * 10000 / a.total)) : 0;
+  return h('section', { class: 'ls-panel ls-arr on', 'aria-labelledby': 'stArrH', id: 'lsRecovery' },
+    h('h2', { id: 'stArrH', tabindex: '-1' }, 'הסדר חוב — ואיך יוצאים ממנו'),
+    h('p', { class: 'ls-lead' }, 'החובות יצאו משליטה, ולכן כולם אוחדו לחוב אחד בתשלום קבוע. ', h('b', null, 'המשחק לא נגמר'), ': זו תקופה מוגבלת, ויש ממנה דרך חזרה.'),
+    h('div', { class: 'grid' },
+      row('נשאר לשלם', money(a.balance), 'big-row'),
+      row('תשלום חודשי קבוע', money(v.arrangement.payment)),
+      row('חודשים שנשארו', num(a.monthsLeft)),
+      row('שולם עד עכשיו', [money(a.paid), ' (', rich(pct(paidBp)), ')']),
+      a.missed ? row('תשלומים שהוחמצו ברצף', num(a.missed)) : null,
+      a.written ? row('נמחק מעל התקרה', money(a.written)) : null),
+    h('div', { class: 'ls-bar', role: 'img', 'aria-label': 'שולמו ' + pct(paidBp) + ' מההסדר' }, h('i', { style: 'width:' + (paidBp / 100) + '%' })),
+    h('h3', null, 'מה מוגבל בזמן ההסדר'),
+    h('ul', { class: 'ls-lines' },
+      h('li', null, 'אין מינוס ואין הלוואה חדשה — עד שההסדר נגמר, ועוד ', num(A.coolMonths), ' חודשים אחריו.'),
+      h('li', null, 'רמת החיים ירדה לחסכונית, ו"נוחה" לא זמינה.'),
+      st.household.housing.kind !== 'family' ? h('li', null, 'מי שגר בשכירות עבר לחדר זול יותר, ואי אפשר לעבור לדירה יקרה יותר.') : null,
+      h('li', null, 'פרק לא נפתח כל עוד הסדר חוב פעיל; היעד "חודשים נקיים" חוזר להיספר אחרי שלושה חודשים בלי חשבון פתוח.'),
+      a.capped ? h('li', null, 'החוב הזה כבר לא יכול לגדול: מה שמעל התקרה נמחק ונרשם.') : h('li', null, 'חודש שלא משלמים בו מוסיף את הריבית שלו לחוב ומאריך את ההסדר בחודש.')),
+    h('h3', null, 'הדרך חזרה'),
+    h('ol', { class: 'ls-way', id: 'lsWayBack' },
+      h('li', null, h('b', null, 'הכנסה קבועה.'), ' ', st.job ? 'יש לך עבודה — כל חודש ששולם מקרב את הסוף.' : ['אין כרגע עבודה. ', h('button', { class: 'ls-link', k: 'arr-plan', act: () => ctx.go('plan', 'plJobH') }, 'להגיש מועמדות ←')]),
+      h('li', null, h('b', null, 'לשלם כל חודש.'), ' התשלום יורד ביום החיובים, מהמזומן בלבד. ', v.netPay + v.support - v.outgo >= 0 ? 'בחודש רגיל ההכנסה שלך מכסה אותו.' : ['בחודש רגיל חסרים לך ', money(v.outgo - v.netPay - v.support), '.']),
+      h('li', null, h('b', null, 'להקדים כשאפשר.'), ' כל סכום שמשלמים מראש מקצר את ההסדר. ', h('button', { class: 'ls-link', k: 'arr-repay', act: () => ctx.go('plan', 'plDebtH') }, 'פירעון מוקדם ←')),
+      h('li', null, h('b', null, 'ואז:'), ' בתשלום האחרון ההסדר נסגר, המינוס חוזר, ואחרי ', num(A.coolMonths), ' חודשים הבנק שוב מלווה. ', g('אתה חוזר|את חוזרת|חוזרים'), ' למסלול הרגיל, עם מה שנבנה בינתיים.')));
+}
+
 export function renderStatus(ctx) {
-  const st = ctx.st, v = L.view(st), hh = st.household, bv = L.game.boardView(st), ch = L.chapterStatus(st);
+  const st = ctx.st, v = L.view(st), hh = st.household, bv = L.game.boardView(st), ch = bv.chapter;
   const job = st.job ? L.jobById(st.job.id) : null, income = v.netPay + v.support, biz = bv.business;
-  const dream = L.openings.DREAMS.find((d) => d.id === st.person.dream) || { name: st.person.dream, line: '' };
-  const goals = L.CHAPTER1_GOALS, near = goals.find((g) => st.goals.done[g.id] == null);
   const pv = L.clock.preview(st, 60), e = L.time.energyOf(st), plan = L.time.planMonth(st, st.plan.plan ? { plan: st.plan.plan } : {});
   const approx = (d) => (d.kind === 'payday' ? (income > 0 ? ['בערך ', money(income, { sign: true })] : 'אין הכנסה קבועה כרגע') : d.kind === 'bills' ? ['בערך ', money(-v.outgo, { sign: true })] : null);
   const debts = st.loans.filter((l) => l.balance > 0);
   const people = story.peopleView(st).filter((p) => p.present && p.met);
+  const notes = ctx.journal().items.slice().reverse(), hasAssets = bv.assets.length > 0;
   return h('div', { class: 'ls-status' },
     h('h1', { id: 'lsH', tabindex: '-1' }, 'המצב שלי'),
+    h('p', { class: 'ls-sub' }, h('button', { class: 'ls-btn', k: 'to-life', id: 'lsToLife', act: () => ctx.go('summary', 'lsH') }, '📖 סיכום החיים עד עכשיו')),
     h('div', { class: 'ls-cols' },
       h('section', { class: 'ls-panel', 'aria-labelledby': 'stNowH' },
         h('h2', { id: 'stNowH' }, 'היום'),
@@ -25,9 +84,12 @@ export function renderStatus(ctx) {
           row('בחשבון', money(hh.cash), 'big-row'),
           st.overdraft.balance > 0 ? row('מינוס בבנק', money(-st.overdraft.balance)) : null,
           st.arrears.balance > 0 ? row('חשבונות שלא שולמו', money(-st.arrears.balance)) : null,
-          row('שווי נקי (מה שיש פחות מה שחייבים)', money(v.netWorth)),
+          row('שווי נקי', h('span', { id: 'lsNetWorth' }, money(bv.netWorth)), 'big-row'),
           row('עבודה', job ? job.name + (st.job.hours === 'part' ? ' (חלקית)' : '') : 'בלי עבודה כרגע'),
-          row('מגורים', HOUSING[hh.housing.kind]), row('רמת חיים', LIFESTYLE[hh.lifestyle]))),
+          row('מגורים', HOUSING[hh.housing.kind] || hh.housing.kind), row('רמת חיים', LIFESTYLE[hh.lifestyle])),
+        h('p', { class: 'note', id: 'lsWorthNote' }, 'שווי נקי = מה שיש פחות מה שחייבים. ',
+          hasAssets ? ['עסק נספר כאן לפי מה שאפשר לקבל עליו היום אם סוגרים אותו — זה המספר הזהיר. לפי המחיר ששולם ("בספרים") השווי היה ', h('b', { id: 'lsNetWorthBook' }, money(bv.netWorthBook)), '.'] : 'כרגע זה המזומן פחות החובות.'),
+        hasAssets ? h('ul', { class: 'ls-lines', id: 'lsAssets' }, bv.assets.map((a) => h('li', null, rich(a.name), ': היום ', money(a.realisable), ' · בספרים ', money(a.book)))) : null),
       h('section', { class: 'ls-panel', 'aria-labelledby': 'stFlowH' },
         h('h2', { id: 'stFlowH' }, 'תזרים חודשי'),
         h('div', { class: 'grid' },
@@ -41,35 +103,32 @@ export function renderStatus(ctx) {
           row('נשאר בחודש רגיל', money(income - v.outgo, { sign: true }), 'big-row')),
         biz ? h('p', { class: 'note' }, 'החנות (', rich(biz.name), ') מוסיפה או מורידה לפי התוצאה שלה בכל חודש', biz.last ? [' — בחודש האחרון ', money(biz.last.net, { sign: true }), '.'] : '.') : null,
         income < v.outgo ? h('p', { class: 'ls-warn' }, 'ההוצאות גבוהות מההכנסות. עם מה שיש בחשבון זה מחזיק בערך ', num(v.outgo - income > 0 ? Math.max(0, Math.floor(hh.cash / (v.outgo - income))) : 0), ' חודשים.') : null),
+      recoveryPanel(ctx, v),
       h('section', { class: 'ls-panel', 'aria-labelledby': 'stDueH' },
         h('h2', { id: 'stDueH' }, 'מה מגיע בקרוב'),
         pv.due.length ? h('ul', { class: 'ls-due', id: 'lsDue' }, pv.due.map((d) => h('li', null, h('span', { class: 'ls-due-when' }, 'בעוד ', rich(days(d.day - pv.from)), ' · ', rich(L.clock.dateText(d.day))), h('b', null, rich(d.text)), approx(d) ? h('span', { class: 'ls-due-amt' }, approx(d)) : null))) : h('p', { class: 'empty' }, 'שום דבר לא מתוכנן לחודשיים הקרובים.'),
         debts.length ? [h('h3', null, 'הלוואות'), h('ul', { class: 'ls-lines' }, debts.map((l) => h('li', null, rich(l.label || 'הלוואה'), ': נשארו ', money(l.balance), ' · ', money(l.payment), ' לחודש · עוד ', num(l.monthsLeft), ' חודשים')))] : null,
         h('p', { class: 'note' }, 'יום משכורת: ', num(1), ' בכל חודש. יום חיובים: ', num(10), ' בכל חודש. תור בלוח: ', rich(days(bv.turnDays)), '.')),
-      h('section', { class: 'ls-panel', 'aria-labelledby': 'stGoalH' },
-        h('h2', { id: 'stGoalH' }, 'המטרה והחלום'),
-        near ? h('p', { class: 'ls-near', id: 'lsNear' }, h('small', null, 'המטרה הקרובה'), h('b', null, rich(near.text))) : h('p', { class: 'ls-ok' }, '✔ כל מטרות הפרק הושגו.'),
-        h('p', null, 'פרק ', num(1), ': הושגו ', num(ch.done.length), ' מתוך ', num(ch.total), '. הפרק הבא נפתח ב־', num(ch.need), '.'),
-        h('ul', { class: 'ls-goals' }, goals.map((g) => h('li', { class: st.goals.done[g.id] != null ? 'done' : '' }, h('span', { 'aria-hidden': 'true' }, st.goals.done[g.id] != null ? '✔ ' : '○ '), rich(g.text), h('span', { class: 'sr' }, st.goals.done[g.id] != null ? ' — הושג' : ' — עוד לא')))),
-        h('p', { class: 'ls-dream' }, h('small', null, 'החלום'), h('b', null, dream.name), ' — ', dream.line)),
+      chapterPanel(ctx, ch),
       h('section', { class: 'ls-panel', 'aria-labelledby': 'stEnH' },
         h('h2', { id: 'stEnH' }, 'אנרגיה'),
         h('p', { class: 'ls-energy', id: 'lsEnergy' }, h('span', { class: 'ls-meter', role: 'img', 'aria-label': 'אנרגיה ' + e + ' מתוך 10' }, Array.from({ length: 10 }, (_, i) => h('i', { class: i < e ? 'on' : '' }))), ' ', h('b', null, num(e), ' מתוך ', num(10)), v.lowEnergy ? h('span', { class: 'b warn' }, 'נמוכה') : null),
         h('p', null, 'בחודש הבא, לפי התוכנית הנוכחית: ', num(plan.energy.before), ' ← ', num(plan.energy.after), plan.energy.lines.length ? [' (', plan.energy.lines.map(([k, d]) => L.time.NAMES[k] + ' ' + (d > 0 ? '+' : '−') + Math.abs(d)).map((t, i) => [i ? ', ' : '', rich(t)]), ')'] : null, '.'),
         L.time.timeSummary(st).length ? [h('h3', null, 'החודש שעבר'), lines(L.time.timeSummary(st))] : null,
-        h('details', null, h('summary', null, 'איך האנרגיה עובדת'), lines(L.time.RULES_TEXT))),
+        h('details', null, h('summary', null, 'איך האנרגיה עובדת'), lines(L.time.rulesText(st)))),
       people.length ? h('section', { class: 'ls-panel', 'aria-labelledby': 'stPplH' },
         h('h2', { id: 'stPplH' }, 'האנשים שלך'),
         h('ul', { class: 'ls-people' }, people.map((p) => h('li', null, h('b', null, p.name), ' · ', p.role, p.title ? [' · ', rich(p.title)] : null, h('br'), h('span', { class: 'note' }, rich(p.helps)))))) : null,
-      h('section', { class: 'ls-panel', 'aria-labelledby': 'stAdvH' },
-        h('h2', { id: 'stAdvH' }, 'היועץ'),
-        h('p', { id: 'lsQuota' }, 'נשארו ', h('b', null, num(L.advisor.left(st))), ' שאלות מתוך ', num(st.advisor.quota), '.'),
-        h('p', { class: 'note' }, 'שאלה נספרת רק אחרי שאישרת אותה וקיבלת תשובה. לחיצה כפולה או תקלה לא צורכות שאלה. היועץ מסביר את המצב שלך; הוא לא יודע את העתיד ולא מבצע עסקה.'))),
+      h('section', { class: 'ls-panel ls-journal', 'aria-labelledby': 'stStoryH', id: 'lsJournal' },
+        h('h2', { id: 'stStoryH', tabindex: '-1' }, 'מה קרה בסיפור'),
+        notes.length ? [h('div', { class: 'ls-notes' }, notes.slice(0, 6).map((n) => h('div', { class: 'ls-note-wrap' }, h('p', { class: 'ls-note-d' }, rich(n.date)), storyNote(n)))),
+          notes.length > 6 ? h('details', null, h('summary', null, 'עוד ', num(notes.length - 6), ' מוקדמים יותר'), h('div', { class: 'ls-notes' }, notes.slice(6).map((n) => h('div', { class: 'ls-note-wrap' }, h('p', { class: 'ls-note-d' }, rich(n.date)), storyNote(n))))) : null]
+          : h('p', { class: 'empty' }, 'עוד לא נענה כרטיס ועוד לא קרה משהו עם האנשים שלך. כשזה יקרה, ייכתב כאן מה נבחר ומה זה שינה.'))),
     h('p', { class: 'note c' }, 'מספר הזרע של החיים האלה: ', num(st.seed), ' · המשחק נשמר במכשיר הזה אחרי כל פעולה.'),
   );
 }
 
-const KIND = { opening: 'פתיחה', salary: 'שכר', support: 'משפחה', bills: 'חשבונות', loan: 'הלוואה', board: 'הלוח', business: 'החנות', story: 'אירוע', scene: 'סצנה', shop: 'חנות', interest: 'ריבית' };
+const KIND = { opening: 'פתיחה', salary: 'שכר', support: 'משפחה', bills: 'חשבונות', loan: 'הלוואה', board: 'הלוח', business: 'החנות', story: 'אירוע', scene: 'סצנה', shop: 'חנות', interest: 'ריבית', housing: 'מגורים', arrangement: 'הסדר חוב', 'arrangement-payment': 'הסדר חוב', 'arrangement-missed': 'הסדר חוב', 'arrangement-cap': 'הסדר חוב' };
 export function renderLedger(ctx) {
   const st = ctx.st, months = [];
   for (let m = st.month; m >= 0 && months.length < 6; m--) months.push(m);

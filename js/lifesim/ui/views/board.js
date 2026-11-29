@@ -2,7 +2,7 @@
 // boardView().allowed (flow.js). The dice and the pawn are pictures of a turn the engine already drew.
 import { h, rich, money, num, days, lines } from '../dom.js';
 import { L } from '../store.js';
-import { SQUARE_ICON } from '../text.js';
+import { SQUARE_ICON, gg } from '../text.js';
 import { renderStoryCard } from './story.js';
 
 const SIDE = 7;
@@ -31,53 +31,88 @@ function ring(ctx, bv) {
 
 function centre(ctx, bv) {
   const st = ctx.st, f = bv.flow, cur = st.flow.cur, lt = ctx.ui.last;
-  const dice = cur && cur.dice ? cur.dice : lt && lt.dice ? lt.dice : null, rolling = f === 'rolling';
+  const dice = cur && cur.dice ? cur.dice : lt && lt.dice ? lt.dice : null, rolling = f === 'rolling', anim = rolling || f === 'moving';
   const ready = f === 'board-ready' && bv.status === 'active', due = dueText(bv.nextTurn.due);
   const why = bv.status !== 'active' ? 'החיים האלה הסתיימו.' : !ready ? 'התור הנוכחי עוד לא נגמר.' : null;
   return h('div', { class: 'ls-centre' },
-    h('div', { class: 'ls-dice', role: 'img', 'aria-label': dice ? `הקוביות: ${dice[0]} ועוד ${dice[1]}, יחד ${dice[0] + dice[1]}` : 'עוד לא זרקת קוביות' }, die(dice && !rolling ? dice[0] : rolling ? 5 : 0, rolling), die(dice && !rolling ? dice[1] : rolling ? 3 : 0, rolling),
+    h('div', { class: 'ls-dice', role: 'img', 'aria-label': dice ? `הקוביות: ${dice[0]} ועוד ${dice[1]}, יחד ${dice[0] + dice[1]}` : 'עוד לא נזרקו קוביות' }, die(dice && !rolling ? dice[0] : rolling ? 5 : 0, rolling), die(dice && !rolling ? dice[1] : rolling ? 3 : 0, rolling),
       dice && !rolling ? h('span', { class: 'ls-dice-sum num', 'aria-hidden': 'true' }, '= ' + (dice[0] + dice[1])) : null),
-    h('button', { class: 'primary ls-roll', id: 'lsRoll', k: 'roll', disabledWhy: why, act: why ? null : () => ctx.roll() }, '🎲 לזרוק קוביות'),
+    // while the picture of the turn plays, the same button skips it: the turn itself is already decided and saved
+    anim ? h('button', { class: 'ls-roll', id: 'lsRoll', k: 'roll', 'data-skip': '1', act: () => ctx.skip() }, 'לדלג לתוצאה ←')
+      : h('button', { class: 'primary ls-roll', id: 'lsRoll', k: 'roll', disabledWhy: why, act: why ? null : () => ctx.roll() }, '🎲 לזרוק קוביות'),
     h('p', { class: 'ls-turncost', id: 'lsTurnCost' }, 'תור לוקח ', rich(days(bv.turnDays)), ', לא משנה מה יצא בקוביות. ', due ? ['בדרך: ', rich(due), '.'] : 'בדרך אין חיוב או תשלום.'),
   );
 }
+
+/** One journal entry (a story answer, a character's turn, a milestone): what was chosen and what it changed. */
+export const storyNote = (n) => h('div', { class: 'ls-note k-' + n.kind, 'data-note': n.kind },
+  h('p', { class: 'ls-note-h' }, h('span', { class: 'ls-note-tag' }, n.kind === 'answer' ? 'הסיפור' : n.kind === 'turn' ? 'האנשים שלך' : n.kind === 'mile' ? 'אבן דרך' : 'הסיפור'), ' ', h('b', null, rich(n.title))),
+  lines(n.lines, 'ls-lines ls-note-l'));
 
 function lastPanel(ctx, bv) {
   const lt = ctx.ui.last;
   if (!lt) {
     const saved = bv.lastTime || [];
     return h('section', { class: 'ls-panel', 'aria-labelledby': 'lsLastH', id: 'lsLast' }, h('h2', { id: 'lsLastH' }, 'מה קרה'),
-      bv.turn === 0 && !saved.length ? h('p', null, 'עוד לא קרה כלום. זרוק קוביות: הכלי יזוז, יעברו ', rich(days(bv.turnDays)), ', ותראה כאן מה קרה ולמה היתרה השתנתה.')
-        : [h('p', { class: 'note' }, 'המשכת משמירה. מה שעבר לאחרונה:'), saved.length ? lines(saved) : h('p', { class: 'empty' }, 'אין מה להציג.')]);
+      bv.turn === 0 && !saved.length ? h('p', null, 'עוד לא קרה כלום. זורקים קוביות, הכלי זז, עוברים ', rich(days(bv.turnDays)), ' — וכאן ייכתב מה קרה ולמה היתרה השתנתה.')
+        : [h('p', { class: 'note' }, 'ממשיכים משמירה. מה שעבר לאחרונה:'), saved.length ? lines(saved) : h('p', { class: 'empty' }, 'אין מה להציג.')]);
   }
   return h('section', { class: 'ls-panel ls-last', 'aria-labelledby': 'lsLastH', id: 'lsLast' },
+    h('p', { class: 'ls-kicker' }, 'מה קרה', lt.restored ? ' · נשמר מלפני הטעינה' : ''),
     h('h2', { id: 'lsLastH' }, rich(lt.title)),
     lt.text ? h('p', { class: 'ls-last-text' }, rich(lt.text)) : null,
     lt.amount ? h('p', { class: 'ls-last-amt' }, 'בחשבון: ', money(lt.amount, { sign: true })) : null,
     lt.lines && lt.lines.length ? lines(lt.lines) : null,
     lt.events && lt.events.length ? lines(lt.events, 'ls-lines ls-events') : null,
-    lt.time && lt.time.length ? h('details', { class: 'ls-time', open: lt.time.length > 1 ? true : null }, h('summary', null, 'הזמן שעבר'), lines(lt.time)) : null,
+    lt.story && lt.story.length ? h('div', { class: 'ls-notes', id: 'lsStoryNotes' }, lt.story.map(storyNote)) : null,
+    lt.time && lt.time.length ? h('details', { class: 'ls-time', open: lt.time.length > 1 && !(lt.story && lt.story.length) ? true : null }, h('summary', null, 'הזמן שעבר'), lines(lt.time)) : null,
+    ctx.journal().items.length ? h('p', { class: 'ls-more' }, h('button', { class: 'ls-link', k: 'to-summary', id: 'lsToJournal', act: () => ctx.go('status', 'stStoryH') }, 'כל מה שקרה עד עכשיו ←')) : null,
   );
 }
 
+/** The chapter in one glance: how many goals hold, the nearest one with its numbers, and the way to the full list. */
+function goalPanel(ctx, bv) {
+  const st = ctx.st, ch = bv.chapter, near = ch.rows.find((r) => !r.done), dream = L.openings.DREAMS.find((d) => d.id === st.person.dream);
+  return h('section', { class: 'ls-panel ls-goal', 'aria-labelledby': 'lsGoalH', id: 'lsGoal' }, h('h2', { id: 'lsGoalH' }, 'לאן הולכים'),
+    h('p', { class: 'ls-chline', id: 'lsChLine' }, h('span', { class: 'pips', role: 'img', 'aria-label': ch.done.length + ' מתוך ' + ch.total }, ch.rows.map((r) => h('i', { class: r.done ? 'on' : '' }))),
+      ' פרק ', num(1), ': מתקיימים ', h('b', null, num(ch.done.length), ' מתוך ', num(ch.total)), ch.open ? (ch.holding ? ' — הפרק פתוח ✔' : ' — הפרק פתוח (נפתח בעבר)') : [' — הפרק נפתח ב־', num(ch.need)]),
+    near ? h('p', { class: 'ls-near' }, h('small', null, 'היעד הקרוב'), h('b', null, rich(near.text)), h('span', { class: 'ls-near-p' }, rich(near.progress))) : h('p', { class: 'ls-ok' }, '✔ כל יעדי הפרק מתקיימים.'),
+    h('button', { class: 'ls-link', k: 'to-goals', id: 'lsToGoals', act: () => ctx.go('status', 'stGoalH') }, 'מה נספר ומה חסר ←'),
+    dream ? h('p', { class: 'ls-dream' }, h('small', null, 'החלום'), h('b', null, dream.name)) : null);
+}
+
 function sidePanels(ctx, bv) {
-  const st = ctx.st, out = [], ready = bv.flow === 'board-ready' && bv.status === 'active';
+  const st = ctx.st, out = [], ready = bv.flow === 'board-ready' && bv.status === 'active', g = gg(st);
   const pend = [];
   if (st.plan.apply) pend.push('מועמדות לעבודה: ' + ((L.jobById(st.plan.apply) || {}).name || st.plan.apply));
   if (st.plan.quit) pend.push('הודעת עזיבה');
   if (st.plan.lifestyle && st.plan.lifestyle !== st.household.lifestyle) pend.push('שינוי רמת חיים');
   if (st.plan.plan) pend.push('תוכנית זמן חדשה');
   if (st.plan.hours) pend.push('שינוי היקף משרה');
+  if (st.plan.move) pend.push(st.plan.move === 'room' ? 'מעבר לחדר בדירת שותפים' : 'מעבר לדירה משלך');
+  if (st.plan.event) pend.push('תשובה לכרטיס');
+  const bills = [];
+  if (st.plan.borrow) bills.push('בקשת הלוואה של ' + L.money.fmt(st.plan.borrow.amount));
+  if (st.plan.repay) bills.push('פירעון מוקדם של ' + L.money.fmt(st.plan.repay.amount));
+  const sc = renderStoryCard(ctx); if (sc) out.push(sc);
+  if (st.rules < L.ECON.rules) out.push(h('section', { class: 'ls-panel ls-upgrade', 'aria-labelledby': 'lsUpH', id: 'lsUpgrade' },
+    h('h2', { id: 'lsUpH' }, 'החיים האלה התחילו בכללים קודמים'),
+    h('p', null, 'המשחק עודכן מאז. אפשר להמשיך כמו עד עכשיו, או לעבור לכללים החדשים — מה שנצבר נשאר.'),
+    h('button', { k: 'upgrade', id: 'lsUpgradeBtn', disabledWhy: ready ? null : 'אפשר לעבור כשהלוח מוכן.', act: ready ? () => ctx.askUpgrade() : null }, 'להמשיך לפי הכללים החדשים…')));
+  if (st.arrangement) {
+    const a = L.view(st).arrangement;
+    out.push(h('section', { class: 'ls-panel ls-arr', 'aria-labelledby': 'lsArrH', id: 'lsArr' },
+      h('h2', { id: 'lsArrH' }, 'הסדר חוב פעיל'),
+      h('p', null, 'נשארו ', money(a.balance), ' · ', money(a.payment), ' בחודש · עוד ', num(a.monthsLeft), ' חודשים. המשחק ממשיך.'),
+      h('button', { class: 'ls-link', k: 'to-arr', id: 'lsToArr', act: () => ctx.go('status', 'stArrH') }, 'מה זה אומר, ואיך יוצאים מזה ←')));
+  }
   if (bv.nextCycle) out.push(h('section', { class: 'ls-panel ls-next', 'aria-labelledby': 'lsNextH' },
     h('h2', { id: 'lsNextH' }, 'הבא בלוח השנה'),
     h('p', null, bv.nextCycle.kind === 'payday' ? 'יום משכורת' : 'יום חיובים', ' בעוד ', rich(days(bv.nextCycle.inDays)), ' (', rich(bv.nextCycle.text), ').'),
     pend.length ? h('p', { class: 'note', id: 'lsPending' }, 'מחכה ליום המשכורת: ', pend.join(' · '), '.') : null,
+    bills.length ? h('p', { class: 'note', id: 'lsPendingBills' }, 'מחכה ליום החיובים: ', rich(bills.join(' · ')), '.') : null,
     ctx.ui.autoNote ? h('p', { class: 'ls-ok' }, rich(ctx.ui.autoNote)) : null));
-  const sc = renderStoryCard(ctx); if (sc) out.push(sc);
-  const near = L.CHAPTER1_GOALS.find((g) => st.goals.done[g.id] == null), dream = L.openings.DREAMS.find((d) => d.id === st.person.dream);
-  out.push(h('section', { class: 'ls-panel ls-goal', 'aria-labelledby': 'lsGoalH' }, h('h2', { id: 'lsGoalH' }, 'לאן הולכים'),
-    h('p', { class: 'ls-near' }, h('small', null, 'המטרה הקרובה'), h('b', null, near ? rich(near.text) : 'כל מטרות הפרק הושגו')),
-    dream ? h('p', { class: 'ls-dream' }, h('small', null, 'החלום'), h('b', null, dream.name)) : null));
+  out.push(goalPanel(ctx, bv));
   if (bv.openScene) {
     const o = bv.openScene;
     out.push(h('section', { class: 'ls-panel ls-offer', 'aria-labelledby': 'lsOfferH' },
@@ -90,9 +125,18 @@ function sidePanels(ctx, bv) {
     out.push(h('section', { class: 'ls-panel ls-biz', 'aria-labelledby': 'lsBizH' },
       h('h2', { id: 'lsBizH' }, 'החנות שלך: ', rich(b.name)),
       b.last ? h('p', null, 'חודש ', num(b.months), ': ', b.last.net >= 0 ? 'רווח ' : 'הפסד ', money(Math.abs(b.last.net)), '.') : h('p', null, 'עוד אין תוצאות. הן מגיעות חודש אחרי הקנייה.'),
-      h('p', { class: 'note' }, 'חנות דורשת זמן: בלוק אחד בחודש לפחות (לשונית "תוכנית החודש"), אחרת המחזור יורד.'),
+      h('p', { id: 'lsBizWorth' }, 'אם סוגרים היום היא שווה ', h('b', null, money(b.realisable)), ' (בספרים: ', money(b.book), ', המחיר ששולם).'),
+      h('p', { class: 'note' }, 'חנות דורשת זמן: בלוק אחד בחודש לפחות (מסך "תוכנית"), אחרת המחזור יורד.'),
       h('button', { k: 'close-biz', id: 'lsCloseBiz', disabledWhy: ready ? null : 'אפשר לסגור את החנות כשהלוח מוכן.', act: ready ? () => ctx.propose('close-business', { id: b.id }) : null }, 'לסגור את החנות…')));
   }
+  for (const a of bv.assets.filter((x) => x.kind !== 'business')) out.push(h('section', { class: 'ls-panel ls-biz', 'data-asset': a.id },
+    h('h2', null, g('אתה שותף|את שותפה|יש לך חלק'), ': ', rich(a.name)),
+    h('p', null, 'החלק שלך שווה היום ', h('b', null, money(a.realisable)), ' (בספרים: ', money(a.book), ').')));
+  out.push(h('section', { class: 'ls-panel ls-advq', 'aria-labelledby': 'lsAdvQH' },
+    h('h2', { id: 'lsAdvQH' }, 'לא ברור מה לעשות?'),
+    h('div', { class: 'acts' },
+      h('button', { k: 'to-advisor', id: 'lsToAdvisor', act: () => ctx.go('advisor', 'lsH') }, '🧭 היועץ (נשארו ', num(bv.advisor.left), ')'),
+      h('button', { k: 'to-help', id: 'lsToHelp', act: () => ctx.go('advisor', 'advHelpH') }, '❔ עזרה — חינם'))));
   return out;
 }
 

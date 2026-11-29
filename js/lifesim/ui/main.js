@@ -7,28 +7,39 @@
 import { flag } from '../../flags.js';
 import { reducedMotion, initMotion } from '../../motion.js';
 import { createStore, L } from './store.js';
-import { h, rich, money, num, days, lines, resetActs, handlerOf } from './dom.js';
+import { h, rich, money, num, days, lines, pct, resetActs, handlerOf } from './dom.js';
 import { SAVE_REASON, logLine, FLOW_NAME } from './text.js';
+import { snap, notes } from './journal.js';
 import { renderOpening, newSeed } from './views/opening.js';
 import { renderBoard } from './views/board.js';
 import { renderScene } from './views/scene.js';
 import { renderStatus, renderLedger } from './views/status.js';
 import { renderPlan } from './views/plan.js';
+import { renderAdvisor } from './views/advisor.js';
+import { renderSummary } from './views/summary.js';
 
 const root = document.getElementById('lsApp'), viewEl = document.getElementById('lsView'), dlg = document.getElementById('lsDlg'), live = document.getElementById('lsLive');
 const LOBBY = './index.html?ff=lifesim';
 const ROLL_MS = 650, STEP_MS = 120;
-const TABS = [['board', 'הלוח'], ['status', 'המצב שלי'], ['plan', 'תוכנית החודש'], ['ledger', 'ספר החשבון']];
+const TABS = [['board', 'הלוח', '🎲'], ['status', 'המצב שלי', '📊'], ['plan', 'תוכנית', '🗓'], ['ledger', 'חשבון', '🧾'], ['advisor', 'יועץ ועזרה', '🧭']];
+const toastEl = document.getElementById('lsToast');
 
 let store = null, timer = null, wantFocus = null;
 const ui = { screen: 'loading', tab: 'board', opening: null, last: null, pawnAt: null, sceneLast: null, lastLine: null, ask: null, error: null, autoNote: null,
-  broken: null, online: typeof navigator === 'undefined' ? true : navigator.onLine !== false, planDraft: null, applyHours: 'full', sceneStuck: false, fatal: null };
+  broken: null, online: typeof navigator === 'undefined' ? true : navigator.onLine !== false, planDraft: null, applyHours: 'full', sceneStuck: false, fatal: null, sceneTab: 'known', advLast: null, helpOpen: null, turnNotes: [], loan: null, repay: null };
 const trig = () => { const a = document.activeElement; return a && a.dataset ? a.dataset.k || null : null; };
-const freshOpening = () => ({ step: 1, seed: newSeed(), bg: null, dream: null, job: undefined, keep: true, seedErr: null });
+const freshOpening = () => ({ step: 1, seed: newSeed(), bg: null, dream: null, job: undefined, keep: true, seedErr: null, gender: ['m', 'f', 'n'].includes(store && store.prefs().form) ? store.prefs().form : 'n' });
 
 /* ------------------------------------------------------------ talking to the engine */
 function announce(text) { live.textContent = ''; setTimeout(() => { live.textContent = text; }, 30); }
-const REFUSED = { 'not-allowed': 'הפעולה הזאת לא אפשרית ברגע זה.', stale: 'התור הזה כבר שוחק.', 'stale-proposal': 'ההצעה שעל המסך התחלפה. נסה שוב.', ended: 'החיים האלה הסתיימו.', failed: 'משהו השתבש, ושום דבר לא השתנה. אפשר לנסות שוב.', foreign: 'המשחק נפתח בלשונית אחרת. טען מחדש כדי להמשיך כאן.' };
+/** A short visible line at the bottom of the screen (and the same text for a screen reader): a tap is never silent. */
+let toastT = null;
+function toast(text, kind = '') {
+  announce(text); if (!toastEl) return;
+  toastEl.textContent = text; toastEl.dataset.kind = kind; toastEl.hidden = false;
+  clearTimeout(toastT); toastT = setTimeout(() => { toastEl.hidden = true; }, Math.min(7000, 2600 + text.length * 45));
+}
+const REFUSED = { 'not-allowed': 'הפעולה הזאת לא אפשרית ברגע זה.', stale: 'התור הזה כבר שוחק.', 'stale-proposal': 'ההצעה שעל המסך התחלפה. אפשר לנסות שוב.', ended: 'החיים האלה הסתיימו.', failed: 'משהו השתבש, ושום דבר לא השתנה. אפשר לנסות שוב.', foreign: 'המשחק נפתח בלשונית אחרת. צריך לטעון מחדש כדי להמשיך כאן.' };
 
 function newLog(st, mark) {
   const log = st.log; let i = log.length - 1;
@@ -42,22 +53,27 @@ function absorb(a, r, events) {
   if (!r.ok) { ui.error = r.text || REFUSED[r.reason] || 'הפעולה לא התקבלה (' + r.reason + ').'; announce(ui.error); return; }
   ui.error = null;
   const t = a.type;
-  if (t === 'roll') { ui.pawnAt = r.turn.from; ui.autoNote = null; ui.dice = r.turn.dice; announce(`יצא ${r.turn.dice[0]} ועוד ${r.turn.dice[1]}. הכלי זז ${r.turn.steps} משבצות.`); }
+  if (t === 'roll') { ui.pawnAt = r.turn.from; ui.autoNote = null; ui.dice = r.turn.dice; ui.turnNotes = []; announce(`יצא ${r.turn.dice[0]} ועוד ${r.turn.dice[1]}. הכלי זז ${r.turn.steps} משבצות.`); }
   else if (t === 'rollDone') { /* the pawn starts to walk */ }
   else if (t === 'moveDone' || t === 'skip') ui.pawnAt = null;
   else if (t === 'land' || t === 'revisit') {
+    if (t === 'revisit') ui.turnNotes = [];
     const turn = st.flow.cur, name = t === 'land' && turn && turn.to != null ? L.board.squareAt(turn.to).name : null;
     ui.last = { title: t === 'revisit' ? 'חזרת להצעה הפתוחה' : 'נחתת על: ' + name, text: r.landed ? r.landed.text : r.scene ? 'נכנסים לסצנה.' : null, amount: r.landed ? r.landed.amount : 0,
-      time: r.time ? r.time.lines : [], events, dice: t === 'land' ? ui.dice : null, lines: r.landed && r.landed.unpaid > 0 ? ['לא היה מספיק בחשבון: ' + L.money.fmt(r.landed.unpaid) + ' נשארו כחוב שלא שולם.'] : [] };
-    if (r.scene) { ui.sceneLast = null; ui.lastLine = null; ui.tab = 'board'; wantFocus = '#lsH'; }
+      time: r.time ? r.time.lines : [], events, story: ui.turnNotes, dice: t === 'land' ? ui.dice : null, lines: r.landed && r.landed.unpaid > 0 ? ['לא היה מספיק בחשבון: ' + L.money.fmt(r.landed.unpaid) + ' נשארו כחוב שלא שולם.'] : [] };
+    if (r.scene) { ui.sceneLast = null; ui.lastLine = null; ui.tab = 'board'; ui.sceneTab = 'known'; wantFocus = '#lsH'; }
+    else if (t === 'land') toast(ui.last.title + (ui.last.amount ? ' · ' + (ui.last.amount > 0 ? '+' : '') + L.money.fmt(ui.last.amount) : ''));
     ui.sceneTurn = !!r.scene;
-    announce(ui.last.title + (ui.last.text ? '. ' + ui.last.text : ''));
+    if (r.scene || t !== 'land') announce(ui.last.title + (ui.last.text ? '. ' + ui.last.text : ''));
   } else if (t === 'ask') { ui.lastLine = r.line; announce(r.line.who + ': ' + r.line.text); }
-  else if (t === 'talk') { ui.lastLine = null; wantFocus = '#lsDlgH'; }
+  else if (t === 'talk') { ui.lastLine = null; ui.sceneTab = 'talk'; wantFocus = '#lsDlgH'; }
   else if (t === 'apply') {
     const p = ui.applying || {}, res = r.result || {};
-    if (p.scope === 'board') {
-      ui.last = r.applied ? { title: p.label + ' — בוצע', lines: res.proceeds != null ? ['נכנסו לחשבון ' + L.money.fmt(res.proceeds) + ' ממכירת המלאי והציוד.', res.lease ? 'שולמו ' + L.money.fmt(res.lease) + ' על סיום חוזה השכירות.' : null, res.writeOff > 0 ? 'נרשם הפסד של ' + L.money.fmt(res.writeOff) + ' על ההשקעה.' : null, res.loanLeft > 0 ? 'החוב לבעלים הקודם (' + L.money.fmt(res.loanLeft) + ') נשאר.' : null].filter(Boolean) : [], time: [], events }
+    if (p.scope === 'board' && p.kind === 'consult') {
+      if (r.applied) { ui.advLast = { topic: res.topic, consumed: res.consumed, answer: res.answer }; ui.tab = 'advisor'; wantFocus = '#advAnsH'; announce('התשובה של היועץ הגיעה.'); }
+      else { ui.error = r.text || 'השאלה לא נשלחה. שום שאלה לא נוצלה.'; announce(ui.error); }
+    } else if (p.scope === 'board') {
+      ui.last = r.applied ? { title: p.label + ' — בוצע', lines: res.proceeds != null ? ['נכנסו לחשבון ' + L.money.fmt(res.proceeds) + ' ממכירת המלאי והציוד.', res.lease ? 'שולמו ' + L.money.fmt(res.lease) + ' על סיום חוזה השכירות.' : null, res.writeOff > 0 ? 'נרשם הפסד של ' + L.money.fmt(res.writeOff) + ' על ההשקעה.' : null, res.loanLeft > 0 ? 'החוב לבעלים הקודם (' + L.money.fmt(res.loanLeft) + ') נשאר.' : null].filter(Boolean) : [], time: [], events, story: ui.turnNotes }
         : { title: 'לא בוצע', lines: [r.text || 'ההחלטה כבר לא אפשרית. שום דבר לא השתנה.'], time: [], events: [] };
       announce(ui.last.title);
     } else {
@@ -68,9 +84,9 @@ function absorb(a, r, events) {
     }
     ui.applying = null;
   } else if (t === 'returned') {
-    const keep = ui.last || { time: [], events: [], dice: null };
-    if (ui.sceneTurn && r.last && r.last.exit) ui.last = { title: 'חזרת ללוח עם החלטה', lines: r.last.lines, time: keep.time, events: keep.events, dice: keep.dice };
-    else if (ui.sceneTurn) ui.last = { title: 'חזרת ללוח בלי להחליט', lines: ['שום דבר לא אבד: מה ששאלת ובדקת שמור, וההצעה נשארת פתוחה עד סוף התוקף שלה.'], time: keep.time, events: keep.events, dice: keep.dice };
+    const keep = ui.last || { time: [], events: [], dice: null }, story = ui.turnNotes;
+    if (ui.sceneTurn && r.last && r.last.exit) ui.last = { title: 'חזרת ללוח עם החלטה', lines: r.last.lines, time: keep.time, events: keep.events, dice: keep.dice, story };
+    else if (ui.sceneTurn) ui.last = { title: 'חזרת ללוח בלי להחליט', lines: ['שום דבר לא אבד: מה ששאלת ובדקת שמור, וההצעה נשארת פתוחה עד סוף התוקף שלה.'], time: keep.time, events: keep.events, dice: keep.dice, story };
     ui.sceneTurn = false; ui.sceneLast = null; ui.lastLine = null; ui.sceneStuck = false; wantFocus = wantFocus || '[data-k="roll"]';
   } else if (t === 'confirm') ui.applying = { ...st.flow.cur.pending };
   else if (t === 'plan' && a.choice && a.choice.apply) store.setPrefs({ lastApply: a.choice.apply, ...(store.prefs().keep ? { keep: a.choice.apply, keepHours: a.choice.hours || 'full' } : {}) });
@@ -88,7 +104,8 @@ function autoStep(st) {
 function one(action) {
   const st = store.state, mark = { last: st && st.log.length ? JSON.stringify(st.log[st.log.length - 1]) : null };
   if (action.type === 'apply' && st && st.flow.cur && st.flow.cur.pending && !ui.applying) ui.applying = { ...st.flow.cur.pending };
-  const r = store.send(action);
+  const before = snap(st), r = store.send(action);
+  if (r.ok && store.state) { const ns = notes(before, store.state); if (ns.length) { ui.turnNotes.push(...ns); store.addJournal(ns); } }
   absorb(action, r, r.ok && store.state ? newLog(store.state, mark) : []);
   return r;
 }
@@ -96,7 +113,7 @@ function one(action) {
 function send(action, focusKey) {
   clearTimeout(timer); timer = null;
   const r = one(action);
-  if (r.ok) settle();
+  if (r.ok) { settle(); if (ui.last && !ui.last.restored) store.setLast(ui.last); }
   if (focusKey && !wantFocus) wantFocus = '[data-k="' + focusKey + '"]';
   render();
   return r;
@@ -131,7 +148,33 @@ function keepApplying() {
 
 /* ------------------------------------------------------------ what the views may call */
 const ctx = {
-  get st() { return store.state; }, get view() { return L.game.sceneView(store.state); }, get store() { return store; }, ui, send, announce,
+  get st() { return store.state; }, get view() { return L.game.sceneView(store.state); }, get store() { return store; }, ui, send, announce, toast, lobby: LOBBY,
+  journal() { return store.journal(); },
+  /** Another screen of the game, with the keyboard focus on a heading of it. */
+  go(tab, focusId) { ui.tab = tab; if (tab !== 'plan') ui.planDraft = null; wantFocus = '#' + (focusId || 'lsH'); render(); },
+  skip() { return send({ type: 'skip' }, 'roll'); },
+  sceneTab(id, focus) { ui.sceneTab = id; if (focus) wantFocus = '#lsSec-' + id; render(); },
+  /** "להמשיך לפי הכללים החדשים" — a life that started on older rules (a migrated save). Explained first; cannot be undone. */
+  askUpgrade() {
+    const st = store.state, ended = st.status !== 'active'; ui.trigger = trig();
+    ui.ask = { id: 'upgrade', title: 'להמשיך לפי הכללים החדשים?', yes: 'כן, לעבור לכללים החדשים', cost: { money: 0, days: 0 }, time: null,
+      lines: ['מה נשאר כמו שהוא: הכסף, החובות, העבודה, העסק, האנשים והסיפור.',
+        'מה משתנה: יעדי הפרק נספרים גם מעסק ולא רק ממשכורת; כרית, חודשים נקיים וגידול בשווי נספרים רק כל עוד הם מתקיימים; השווי הנקי סופר עסק לפי מה שאפשר לקבל עליו היום.',
+        'מה נוסף: שאלות ליועץ באבני דרך, מעבר לחדר זול יותר, ותקרה לחוב של הסדר חוב.',
+        'מה נעשה קשה יותר: הוצאות לא צפויות גדולות יותר, עבודה פחות בטוחה, ואנרגיה נמוכה מסכנת את העבודה.',
+        ended ? 'החיים האלה נעצרו בקריסה. בכללים החדשים הקריסה הופכת להסדר חוב, והחיים ממשיכים מאותה נקודה.' : null,
+        'אי אפשר לחזור לכללים הקודמים אחר כך.'].filter(Boolean),
+      run: () => { const r = store.upgrade(); if (!r.ok) { ui.error = 'המעבר לא התבצע (' + r.reason + '). שום דבר לא השתנה.'; return render(); }
+        ui.tab = 'board'; ui.last = { title: 'עברת לכללים החדשים', lines: [r.revived ? 'הקריסה הפכה להסדר חוב, והחיים ממשיכים. הפירוט במסך "המצב שלי".' : 'מהחודש הבא הכול נספר לפי הכללים החדשים. מה שנצבר נשאר.'], time: [], events: [], story: [] };
+        store.setLast(ui.last); wantFocus = '#lsLastH'; toast('עברת לכללים החדשים.'); settle(); render(); } };
+    render();
+  },
+  askNewLife() {
+    const st = store.state; ui.trigger = trig();
+    ui.ask = { id: 'new-life', title: 'להתחיל חיים חדשים?', lines: ['החיים הנוכחיים (זרע ' + st.seed + ', ' + L.clock.dateText(st.clock.day) + ') יוחלפו בחיים חדשים.', 'אי אפשר לבטל את זה אחר כך.'], cost: { money: 0, days: 0 }, time: null, yes: 'כן, חיים חדשים',
+      run: () => { Object.assign(ui, { screen: 'opening', opening: freshOpening(), last: null, advLast: null, turnNotes: [] }); store.state = null; wantFocus = '#lsH'; render(); } };
+    render();
+  },
   redraw(focus) { if (focus) wantFocus = '#' + focus; render(); },
   roll() { ui.tab = 'board'; return send({ type: 'roll', turn: 't' + (store.state.board.turn + 1) }, 'roll'); },
   propose(kind, args) { ui.trigger = trig(); return send({ type: 'propose', kind, args: args || {} }); },
@@ -147,12 +190,12 @@ const ctx = {
   askQuit() { ui.trigger = trig(); ui.ask = { id: 'quit', title: 'להתפטר מהעבודה', lines: ['ההודעה נכנסת לתוקף ביום המשכורת הקרוב. החודש הזה עוד משולם, ואחריו אין שכר.', 'אפשר לבטל את ההודעה עד אז.'], cost: { money: 0, days: 0 }, time: null, yes: 'להודיע על עזיבה', run: () => send({ type: 'plan', choice: { quit: true } }, 'pl-quit') }; render(); },
   startLife(o) {
     if (ui.busy) return; ui.busy = true;
-    const r = store.start(o.seed, { bg: o.bg || undefined, dream: o.dream || undefined });
+    const r = store.start(o.seed, { bg: o.bg || undefined, dream: o.dream || undefined, gender: o.gender || 'n' });
     ui.busy = false;
     if (!r.ok) { ui.error = 'אי אפשר לשמור במכשיר הזה (' + r.reason + '). בלי שמירה אי אפשר להתחיל.'; store.state = null; return render(); }
     store.setPrefs({ keep: o.job && o.keep !== false ? o.job : null, keepHours: 'full', lastApply: o.job || null });
     if (o.job) store.send({ type: 'plan', choice: { apply: o.job } });
-    Object.assign(ui, { screen: 'game', tab: 'board', last: null, sceneLast: null, opening: null, error: null, autoNote: null, planDraft: null });
+    Object.assign(ui, { screen: 'game', tab: 'board', last: null, sceneLast: null, opening: null, error: null, autoNote: null, planDraft: null, advLast: null, turnNotes: [], loan: null, repay: null });
     wantFocus = '#lsH'; announce('החיים התחילו. הלוח מוכן.'); render();
   },
 };
@@ -161,7 +204,7 @@ const ctx = {
 function dialogModel() {
   const st = store && store.state;
   if (ui.ask) return { ...ui.ask, engine: false };
-  if (ui.screen === 'game' && st && st.flow.state === 'confirm') { const p = st.flow.cur.pending; return { id: p.id, title: p.label, lines: p.lines, cost: p.cost, time: p.time || null, oddsBp: p.oddsBp, yes: 'לאשר', engine: true, exit: p.exit }; }
+  if (ui.screen === 'game' && st && st.flow.state === 'confirm') { const p = st.flow.cur.pending; return { id: p.id, title: p.label, lines: p.lines, cost: p.cost, time: p.time || null, oddsBp: p.oddsBp, yes: p.insult ? 'להציע בכל זאת' : p.kind === 'consult' ? (p.question === 0 ? 'לפתוח את התשובה השמורה' : 'לשאול (שאלה אחת)') : 'לאשר', engine: true, exit: p.exit, insult: p.insult || null, question: p.kind === 'consult' && p.scope === 'board' ? p.question : null }; }
   return null;
 }
 function confirmYes() {
@@ -181,7 +224,9 @@ function renderDialog() {
   const c = m.cost || { money: 0, days: 0 }, due = m.time ? m.time.due : null;
   dlg.replaceChildren(h('div', { class: 'ls-dlg' },
     h('h2', { id: 'lsDlgT', tabindex: '-1' }, rich(m.title)),
+    m.insult ? h('div', { class: 'ls-dlg-risk', id: 'lsDlgRisk', role: 'note' }, h('b', null, '⚠ זו הצעה מעליבה.'), ' הסיכון: ', rich(pct(m.insult.endBp)), ' שהמשא ומתן נגמר במקום · ', rich(pct(m.insult.hardenBp)), ' שהמחיר הנמוך ביותר של הבעלים עולה.') : null,
     lines(m.lines),
+    m.question != null ? h('p', { class: 'ls-dlg-due', id: 'lsDlgQ' }, m.question ? 'עולה: שאלה אחת ליועץ.' : 'לא עולה שאלה.') : null,
     h('div', { class: 'grid ls-dlg-cost', id: 'lsDlgCost' },
       h('div', { class: 'row' }, h('span', null, 'עלות'), h('b', null, c.money ? money(c.money) : 'בלי תשלום')),
       h('div', { class: 'row' }, h('span', null, 'זמן'), h('b', null, c.days ? rich(days(c.days)) : 'לא לוקח זמן'))),
@@ -243,7 +288,8 @@ function resumeText(res) {
 
 function shell(content) {
   const st = store.state, bv = L.game.boardView(st), inScene = !!(st.flow.cur && st.flow.cur.scene);
-  const tab = (id, name) => h('button', { class: 'ls-tab', k: 'tab-' + id, 'data-tab': id, 'aria-current': ui.tab === id ? 'page' : null, act: () => { ui.tab = id; if (id !== 'plan') ui.planDraft = null; wantFocus = '#lsH'; render(); } }, id === 'board' && inScene ? 'הסצנה' : name);
+  const ended = st.status !== 'active', cur = ui.tab === 'summary' ? 'status' : ui.tab;
+  const tab = (id, name, icon) => h('button', { class: 'ls-tab', k: 'tab-' + id, 'data-tab': id, 'aria-current': cur === id ? 'page' : null, act: () => ctx.go(id) }, h('span', { class: 'ls-tab-ic', 'aria-hidden': 'true' }, id === 'board' && inScene ? '🏪' : icon), h('span', { class: 'ls-tab-nm' }, id === 'board' && inScene ? 'הסצנה' : name));
   return [
     h('header', { class: 'ls-top' },
       h('div', { class: 'ls-top-row' },
@@ -255,10 +301,10 @@ function shell(content) {
         h('div', null, h('dt', null, 'גיל'), h('dd', null, num(bv.age))),
         h('div', null, h('dt', null, 'בחשבון'), h('dd', { id: 'lsCash' }, money(bv.cash))),
         h('div', null, h('dt', null, 'חודש רגיל'), h('dd', { id: 'lsNet' }, money(L.view(st).netPay + L.view(st).support - bv.outgo, { sign: true })))),
-      h('nav', { class: 'ls-tabs', 'aria-label': 'מסכי המשחק' }, TABS.map(([id, name]) => tab(id, name)))),
+      ended ? null : h('nav', { class: 'ls-tabs', 'aria-label': 'מסכי המשחק' }, TABS.map(([id, name, icon]) => tab(id, name, icon)))),
     banners(),
     h('main', { id: 'lsMain', 'data-flow': st.flow.state, 'data-tab': ui.tab }, content,
-      ui.tab === 'board' && !inScene ? h('p', { class: 'ls-foot' }, h('button', { class: 'ls-link', k: 'new-life', id: 'lsNewLife', disabledWhy: st.flow.state === 'board-ready' ? null : 'אפשר רק כשהלוח מוכן.', act: st.flow.state === 'board-ready' ? () => { ui.trigger = trig(); ui.ask = { id: 'new-life', title: 'להתחיל חיים חדשים?', lines: ['החיים הנוכחיים (זרע ' + st.seed + ', ' + bv.dateText + ') יוחלפו בחיים חדשים.', 'אי אפשר לבטל את זה אחר כך.'], cost: { money: 0, days: 0 }, time: null, yes: 'כן, חיים חדשים', run: () => { Object.assign(ui, { screen: 'opening', opening: freshOpening(), last: null }); store.state = null; wantFocus = '#lsH'; render(); } }; render(); } : null }, 'להתחיל חיים חדשים…'), ' · מצב: ', FLOW_NAME[st.flow.state]) : null),
+      ui.tab === 'board' && !inScene && !ended ? h('p', { class: 'ls-foot' }, h('button', { class: 'ls-link', k: 'new-life', id: 'lsNewLife', disabledWhy: st.flow.state === 'board-ready' ? null : 'אפשר רק כשהלוח מוכן.', act: st.flow.state === 'board-ready' ? () => ctx.askNewLife() : null }, 'להתחיל חיים חדשים…'), ' · מצב: ', FLOW_NAME[st.flow.state]) : null),
   ];
 }
 
@@ -274,12 +320,12 @@ function render() {
     else if (ui.screen === 'opening') body = [banners(), h('main', { id: 'lsMain' }, renderOpening(ctx))];
     else if (ui.screen === 'game' && st) {
       const inScene = !!(st.flow.cur && st.flow.cur.scene);
-      body = shell(ui.tab === 'status' ? renderStatus(ctx) : ui.tab === 'plan' ? renderPlan(ctx) : ui.tab === 'ledger' ? renderLedger(ctx) : inScene ? renderScene(ctx) : [h('h1', { id: 'lsH', tabindex: '-1', class: 'sr' }, 'הלוח'), renderBoard(ctx)]);
+      body = shell(st.status !== 'active' || ui.tab === 'summary' ? renderSummary(ctx) : ui.tab === 'status' ? renderStatus(ctx) : ui.tab === 'plan' ? renderPlan(ctx) : ui.tab === 'ledger' ? renderLedger(ctx) : ui.tab === 'advisor' ? renderAdvisor(ctx) : inScene ? renderScene(ctx) : [h('h1', { id: 'lsH', tabindex: '-1', class: 'sr' }, 'הלוח'), renderBoard(ctx)]);
     } else body = h('main', { id: 'lsMain' }, h('div', { class: 'ls-load', role: 'status' }, 'טוען…'));
   } catch (e) { return fatal(e); }
   const act = document.activeElement, key = act && viewEl.contains(act) ? act.dataset.k : null, y = window.scrollY;
   viewEl.replaceChildren(...[body].flat(3).filter(Boolean));
-  root.dataset.screen = ui.screen; root.dataset.flow = store && store.state ? store.state.flow.state : '';
+  root.dataset.screen = ui.screen; root.dataset.flow = store && store.state ? store.state.flow.state : ''; root.dataset.tab = ui.screen === 'game' ? ui.tab : ''; root.dataset.status = store && store.state ? store.state.status : '';
   try { renderDialog(); } catch (e) { return fatal(e); }
   if (!dlg.open) {
     const target = (wantFocus && viewEl.querySelector(wantFocus)) || (key && viewEl.querySelector('[data-k="' + key + '"]')) || (key ? viewEl.querySelector('#lsH') : null);
@@ -289,7 +335,7 @@ function render() {
 }
 function fatal(e) {
   clearTimeout(timer); ui.fatal = String(e && e.stack || e).slice(0, 600); console.error(e);
-  if (ui.screen === 'fatal') { viewEl.textContent = 'משהו השתבש. טען את הדף מחדש — המשחק שמור.'; return; }
+  if (ui.screen === 'fatal') { viewEl.textContent = 'משהו השתבש. צריך לטעון את הדף מחדש — המשחק שמור.'; return; }
   ui.screen = 'fatal'; render();
 }
 
@@ -300,7 +346,7 @@ function boot() {
   if (!ls) { ui.screen = 'broken'; ui.broken = { reason: 'storage' }; store = null; return render(); }
   store = createStore(ls);
   const r = store.boot();
-  if (r.kind === 'game') { ui.screen = 'game'; ui.tab = 'board'; settle(); wantFocus = '#lsH'; }
+  if (r.kind === 'game') { ui.screen = 'game'; ui.tab = 'board'; const j = store.journal(); ui.last = j.last ? { ...j.last, restored: true, dice: null } : null; ui.turnNotes = ui.last && Array.isArray(ui.last.story) ? ui.last.story : []; if (store.state.status === 'active') settle(); wantFocus = '#lsH'; }
   else if (r.kind === 'empty') { ui.screen = 'opening'; ui.opening = freshOpening(); }
   else { ui.screen = 'broken'; ui.broken = r; }
   render();
@@ -308,7 +354,7 @@ function boot() {
 
 root.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act],[aria-disabled="true"]'); if (!el || !root.contains(el)) return;
-  if (el.getAttribute('aria-disabled') === 'true') { e.preventDefault(); announce(el.dataset.why || 'לא אפשרי כרגע.'); return; }
+  if (el.getAttribute('aria-disabled') === 'true') { e.preventDefault(); toast(el.dataset.why || 'לא אפשרי כרגע.', 'why'); return; }
   const fn = handlerOf(el.dataset.act); if (!fn) return;
   try { fn(e, el); } catch (err) { fatal(err); }
 });
@@ -317,7 +363,7 @@ dlg.addEventListener('cancel', (e) => { e.preventDefault(); confirmNo(); });
 window.addEventListener('online', () => { ui.online = true; render(); });
 window.addEventListener('offline', () => { ui.online = false; render(); });
 window.addEventListener('storage', (e) => { if (store && store.state && e.key === store.saveKey && e.newValue !== null) { store.foreign = true; clearTimeout(timer); render(); } });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ui.screen === 'game' && store && store.state && !timer) { settle(); render(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ui.screen === 'game' && store && store.state && store.state.status === 'active' && !timer) { settle(); render(); } });
 window.addEventListener('error', (e) => { if (ui.screen !== 'fatal' && e.error) fatal(e.error); });
 
 initMotion();
