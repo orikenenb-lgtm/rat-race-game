@@ -39,6 +39,15 @@ const SEEDS = 500;
   const r = SH.shop.enter(st, { turnId: 't1' });
   eq([r.created, J(st.rng) === rng0, st.household.cash, st.ledger.seq, C.isQueued(st, 'shop-1:expire')], [true, true, cash0, seq0, true], 'A entering generates the offer without moving any random stream of the world and without touching money; its deadline is on the clock');
   eq([SH.shop.enter(st, { turnId: 't1' }), SH.shop.enter(st, { turnId: 't2' }), st.scenes.n, inst1(st).visits], [{ ok: true, instance: 'shop-1', created: false }, { ok: true, instance: 'shop-1', created: false }, 1, 2], 'A entering again (same turn, another turn) is the same offer; a visit is counted once per turn');
+  // through the real board, whenever the street is reached: the offer is generate(seed, serial, price level, day) and nothing else
+  let viaBoard = 0, reached = 0; const days = new Set();
+  for (let s = 1; s <= 60; s++) {
+    const g = L.generateOpening(s, { bg: 'middle' }); play(g, makePilot('decliner', { turns: 60, stopAfterScene: false }), { max: 4000 });
+    const i = g.scenes.list['shop-1']; if (!i) continue; reached++; days.add(i.created);
+    const want = SH.generate(s, 1, i.cpiAt, i.created);
+    if (model(i) === model(want) && (i.relisted || i.deadline === want.deadline)) viaBoard++;
+  }
+  ok(reached >= 50 && viaBoard === reached && days.size > 5, `A ${reached} lives reached the street by their own rolls on ${days.size} different days: each met exactly the shop of its seed`);
   // every amount is a whole number of agorot; the asking price is what the paper says it is made of, rounded up to ₪500
   let ints = true, sums = true, floors = true;
   for (let s = 1; s <= SEEDS; s++) { const i = SH.generate(s, 1, 1037000, 5);
