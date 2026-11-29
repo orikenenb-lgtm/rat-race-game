@@ -176,7 +176,7 @@ templates collapse most — `m2` 88.3 %, `p2` 39.9 % — because a comfortable l
 | B3 | Choices matter | spender collapse > steady collapse | 33 % vs 0 %, 17 % vs 1 % | met (asserted) |
 | B4 | The opening matters without deciding | same play: rich ends above poor, and poor still opens the chapter | ₪236K vs ₪134K; 99 % | met (asserted); the gap is mostly the starting cash |
 | B5 | Chapter 1 takes about a year for a careful player, longer from a harder start | median 11–15 months; poor − rich ≥ 2 months | 9, 9, 10 | **too fast, too flat** |
-| B6 | An entry-level life saves a little | steady saving rate 8–20 % of net pay when renting | about 30–45 % (net worth grows ≈ ₪3,500 a month) | **too generous** |
+| B6 | An entry-level life saves a little | steady saving rate 8–20 % of net pay | roughly half of net pay for a player living at the family home (median net worth grows ≈ ₪3,500 a month) | **too generous** |
 | B7 | Not working is not survivable for long, by explicit design | idle collapse within 36 months: poor / middle 100 % | 100 % / 100 %; rich 70 % | met |
 | B8 | No dominant first-year plan | no single plan > 60 % of opened chapters in every background | not measurable yet (one job, no study, no business) | open |
 | B9 | Every state is healthy | `problems()` empty after every month | 0 of 124,084 months | met (asserted) |
