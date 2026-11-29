@@ -2,53 +2,110 @@
 // mutated out. No DOM, no clock, no renderer, no storage, no Math.random — the only randomness is state.rng.
 //
 // Order of a month (docs/life-sim/02-ARCHITECTURE.md §4) — the order is part of the rules:
+//   0 the time plan of the month is fixed (time.js; rules ≥ 2)
 //   1 the economy moves (3 draws of `macro`)                      sim/macro.js
 //   2 work: layoff / application (2 draws of `job`, always)       sim/work.js
 //   3 income: salary (gross → tax → net), family support          sim/work.js
+//   3b THE STORY HOOK: 2 draws of `story` (always), then hooks.story(state, ctx) if one is installed
+//      — the single place the story engine is called; docs/life-sim/CONTRACT-story.md
 //   4 the player's borrowing choice                               sim/credit.js
 //   5 bills in a fixed priority: housing, living, family, interest on the overdraft and on unpaid bills, loans,
-//     an unplanned expense (2 draws of `shock`, always)           sim/credit.js
+//     the debt-arrangement payment, an unplanned expense (2 draws of `shock`, always)      sim/credit.js
 //   6 early repayment choice                                      sim/credit.js
 //   7 cash clears unpaid bills, then the overdraft                sim/credit.js
-//   8 month end: raise, rent indexation, job ending, overdraft limit, chapter goals, collapse check, ledger compaction
+//   8 month end: raise, rent indexation, job ending, overdraft limit, energy, chapter goals, collapse check
+//     (rules 1: the game ends · rules ≥ 2: a debt arrangement and the life goes on), ledger compaction
 // The streams are consumed the same number of times every month whatever the player chose, so the ECONOMY of a seed is the
 // same for every player (macro path, shock months); only "did my application succeed" depends on what was applied for.
 import { mulDiv } from '../money.js';
-import { compact } from '../ledger.js';
+import { compact, post } from '../ledger.js';
 import { netWorth } from '../state.js';
-import { ECON } from '../content/economy.js';
+import { next, mix32, hashStr, ensureStream } from '../rng.js';
+import { ECON, rulesOf } from '../content/economy.js';
+import { planMonth, openMonth, closeMonth, takeBlocks, addStoryEnergy, BLOCKS } from '../time.js';
 import { note } from './util.js';
 import { stepMacro } from './macro.js';
 import { netPay, supportDue, stepWork, stepIncome, yearlyRaise } from './work.js';
-import { livingCost, loanPayments, monthlyOutgo, stepBorrow, stepBills, stepRepay, stepSettle, monthEndCredit, collapsed } from './credit.js';
+import { livingCost, loanPayments, monthlyOutgo, arrangementDue, collapseWarning, pay, stepBorrow, stepBills, stepRepay, stepSettle, monthEndCredit, stepCollapse } from './credit.js';
 import { updateGoals } from './goals.js';
 
-/** The numbers a screen, a bot or the advisor may read. */
+/** The numbers a screen, a bot, the advisor or the story engine may read. Nothing here changes the state. */
 export function view(st) {
-  const np = st.job ? netPay(st.job.gross) : 0;
+  const np = st.job ? netPay(st.job.gross) : 0, R = rulesOf(st), a = st.arrangement;
+  const p = R.time ? planMonth(st) : null;
   return { netPay: np, support: supportDue(st), outgo: monthlyOutgo(st), payments: loanPayments(st), living: livingCost(st),
-    netWorth: netWorth(st), odRoom: Math.max(0, st.overdraft.limit - st.overdraft.balance) };
+    netWorth: netWorth(st), odRoom: Math.max(0, st.overdraft.limit - st.overdraft.balance),
+    // time (null on rules 1): the plan that would run next month if nothing is changed
+    energy: p ? p.energy.before : null, lowEnergy: p ? p.low : false, hours: st.job ? st.job.hours || 'full' : null,
+    blocks: p ? p.blocks : null, freeBlocks: p ? p.free : null,
+    // credit trouble: how close a collapse is, and the arrangement that follows one
+    collapse: collapseWarning(st),
+    arrangement: a ? { balance: a.balance, payment: arrangementDue(st), monthsLeft: a.monthsLeft, count: a.count, start: a.start } : null };
+}
+
+const STORY_X = /^X:story(:[a-z0-9_-]+)*$/, STORY_I = /^I:story(:[a-z0-9_-]+)*$/, TAG = /^[a-z0-9_-]+$/;
+/** The `ctx` of the story hook — docs/life-sim/CONTRACT-story.md §2. `rec` is the month's time record (null on rules 1). */
+function storyCtx(st, choice, rec, card, followUp) {
+  const K = (tag) => { if (typeof tag !== 'string' || !TAG.test(tag)) throw new Error('story ctx: bad tag ' + tag); return 'm' + st.month + ':story:' + tag; };
+  const amountOk = (a) => { if (!Number.isSafeInteger(a) || a <= 0) throw new Error('story ctx: amount must be a positive integer of agorot — ' + a); };
+  const loose = rec ? null : { free: BLOCKS, story: 0 };              // rules 1 has no time plan: every block is free
+  const pos = st.rng.story;
+  return {
+    month: st.month,
+    answer: choice.event == null ? null : choice.event,
+    rng: { card, followUp, extra: (tag) => mix32(mix32(pos ^ hashStr(String(tag))) + 0x6D2B79F5) / 4294967296 },
+    energy: rec ? rec.energy.before : ECON.time.energyStart,
+    low: rec ? rec.low : false,
+    plan: Object.freeze(rec ? { ...rec.blocks } : { work: 0, extra: 0, study: 0, side: 0, people: 0, story: 0, free: BLOCKS, total: BLOCKS }),
+    freeBlocks: () => (rec ? rec.blocks.free : loose.free),
+    spendBlocks: (n, label) => {
+      if (rec) { const ok = takeBlocks(rec, n); if (ok && n > 0 && label) note(st, 'story-blocks', String(label)); return ok; }
+      if (!Number.isInteger(n) || n < 0 || n > loose.free) return false; loose.free -= n; loose.story += n; return true;
+    },
+    pay: (tag, memo, amount, account = 'X:story') => {
+      amountOk(amount); if (!STORY_X.test(account)) throw new Error('story ctx: pay() account ' + account);
+      return pay(st, K(tag), 'story', String(memo), account, amount);
+    },
+    receive: (tag, memo, amount, account = 'I:story') => {
+      amountOk(amount); if (!STORY_I.test(account)) throw new Error('story ctx: receive() account ' + account);
+      post(st, K(tag), 'story', String(memo), [['A:cash', amount], [account, -amount]]); st.household.cash += amount; return amount;
+    },
+    addEnergy: (delta, label) => (rec ? addStoryEnergy(rec, delta, label) : 0),
+    note: (t, d = null) => note(st, String(t), d),
+  };
 }
 
 /**
  * One month. choice = {
  *   lifestyle: 'frugal'|'normal'|'comfortable',  apply: <job id>,  quit: true,
- *   borrow: {amount (agorot), months, label?},  repay: {loanId, amount (agorot)} }   — every field optional.
- * → st (mutated). A game that ended (bankrupt) does not move.
+ *   borrow: {amount (agorot), months, label?},  repay: {loanId | 'arrangement', amount (agorot)},
+ *   hours: 'full'|'part',  plan: {extra, study, side, people},  drop: 'extra'|'side'|'study'|'work',     (rules ≥ 2; time.js)
+ *   event: <the answer to the story card; passed to the story hook untouched> }                 — every field optional.
+ * hooks = { story(state, ctx) } — optional; docs/life-sim/CONTRACT-story.md.
+ * → st (mutated). A game that ended (rules 1: bankrupt) does not move.
  */
-export function tick(st, choice = {}) {
+export function tick(st, choice = {}, hooks = {}) {
   if (st.status !== 'active') return st;
+  if (!choice || typeof choice !== 'object') choice = {};
+  const R = rulesOf(st);
   st.month += 1;
   const m = st.month, h = st.household, K = (s) => 'm' + m + ':' + s;
-  if (choice.lifestyle && ECON.lifestyles.includes(choice.lifestyle)) h.lifestyle = choice.lifestyle;
+  if (choice.lifestyle && ECON.lifestyles.includes(choice.lifestyle)) {
+    if (st.arrangement && choice.lifestyle === 'comfortable') note(st, 'lifestyle-refused', 'arrangement');   // not while a debt arrangement runs
+    else h.lifestyle = choice.lifestyle;
+  }
+  const rec = R.time ? openMonth(st, choice) : null;             // 0
 
-  stepMacro(st);                                   // 1
-  const payer = stepWork(st, choice);              // 2
-  const netSalary = stepIncome(st, payer, K);      // 3
-  stepBorrow(st, choice, K);                       // 4
-  const missedNow = stepBills(st, K);              // 5
-  stepRepay(st, choice, K);                        // 6
-  stepSettle(st, K);                               // 7
+  stepMacro(st);                                                 // 1
+  const payer = stepWork(st, choice, rec);                       // 2
+  const netSalary = stepIncome(st, payer, K, rec);               // 3
+  ensureStream(st, 'story');                                     // 3b — two draws every month, hook or no hook
+  const card = next(st, 'story'), followUp = next(st, 'story');
+  if (hooks && typeof hooks.story === 'function') hooks.story(st, storyCtx(st, choice, rec, card, followUp));
+  stepBorrow(st, choice, K);                                     // 4
+  const missedNow = stepBills(st, K);                            // 5
+  stepRepay(st, choice, K);                                      // 6
+  stepSettle(st, K);                                             // 7
 
   // 8 — month end
   yearlyRaise(st);
@@ -57,12 +114,13 @@ export function tick(st, choice = {}) {
   }
   if (st.job && st.job.ending) st.job = null;
   monthEndCredit(st);
+  if (rec) for (const ev of closeMonth(st, rec)) note(st, ev, ev === 'burnout-drop' ? rec.dropped : ev === 'plan-rejected' ? rec.rejected[0].code : st.time.energy);
   updateGoals(st, netSalary, missedNow);
-  if (collapsed(st)) { st.status = 'bankrupt'; st.endedMonth = m; note(st, 'bankrupt'); }
+  stepCollapse(st, K);
   compact(st);
   return st;
 }
 
 /** tick() on a copy: the state passed in is never touched (the UI commits the result only after the month is fully computed,
  *  so a refresh or an error in the middle of a month leaves the last saved month intact). */
-export function step(st, choice = {}) { return tick(JSON.parse(JSON.stringify(st)), choice); }
+export function step(st, choice = {}, hooks = {}) { return tick(JSON.parse(JSON.stringify(st)), choice, hooks); }

@@ -26,7 +26,7 @@ export function updateGoals(st, netSalary, missedNow) {
   hit('self', g.selfStreak >= c.selfMonths);
   hit('clean', g.cleanStreak >= c.cleanMonths);
   hit('grow', netWorth(st) >= g.openNetWorth + outgo * c.growMonths);
-  if (g.completedMonth == null && chapterStatus(st).open && st.arrears.balance === 0) g.completedMonth = m;   // once
+  if (g.completedMonth == null && chapterStatus(st).open && st.arrears.balance === 0 && !st.arrangement) g.completedMonth = m;   // once; not while a debt arrangement runs
 }
 /** What is counted, what is done, what is missing (brief §10: "הצג בדיוק מה נספר ומה חסר"). */
 export function chapterStatus(st) {

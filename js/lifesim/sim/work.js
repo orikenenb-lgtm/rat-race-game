@@ -3,7 +3,7 @@
 import { next } from '../rng.js';
 import { S, pctBp, mulDiv, indexed } from '../money.js';
 import { post } from '../ledger.js';
-import { ECON } from '../content/economy.js';
+import { ECON, rulesOf } from '../content/economy.js';
 import { JOBS, jobById } from '../content/jobs.js';
 import { clamp, note } from './util.js';
 
@@ -29,15 +29,25 @@ export function hireChanceBp(st, job) {
   let bp = mulDiv(job.hireBp, ECON.macro.start.unempBp, st.macro.unempBp);
   if ((CONN_HELP[job.track] || []).some((c) => st.person.connections.includes(c))) bp += ECON.job.connHireBp;
   bp += Math.floor(st.work.expMonths / 12) * ECON.job.expHireBpPerYear;
+  if (rulesOf(st).time && st.time.energy <= ECON.time.lowAt) bp = pctBp(bp, ECON.time.lowHireBp);   // low energy, effect 1 (time.js)
   return clamp(bp, ECON.job.hireMinBp, ECON.job.hireMaxBp);
 }
+/** What a position pays: the full-time gross, or the part-time share of it. */
+export const grossFor = (base, hours) => (hours === 'part' ? pctBp(base, ECON.time.job.part.payBp) : base);
 export const layoffChanceBp = (st, job) => mulDiv(job.layoffBp, st.macro.unempBp, ECON.macro.start.unempBp);
 
-/** Step 2 — quit / layoff / application (always two draws). → the job that pays this month, or null. */
-export function stepWork(st, choice) {
+/**
+ * Step 2 — quit / layoff / application (always two draws). → the job that pays this month, or null.
+ * `rec` is the month's time record (time.js openMonth) on rules ≥ 2, null on rules 1: it carries the hours asked for and
+ * whether work was given up this month (energy 0).
+ */
+export function stepWork(st, choice, rec = null) {
   const m = st.month;
   const layoffRoll = Math.floor(next(st, 'job') * 10000), hireRoll = Math.floor(next(st, 'job') * 10000);
-  const payer = st.job && st.job.since < m ? st.job : null;        // a job pays from the month after hiring
+  if (rec && st.job && st.job.base != null && rec.hours && (st.job.hours || 'full') !== rec.hours) {            // a change of hours in the same job, from this month
+    st.job.hours = rec.hours; st.job.gross = grossFor(st.job.base, rec.hours); note(st, 'hours', rec.hours);
+  }
+  let payer = st.job && st.job.since < m ? st.job : null;        // a job pays from the month after hiring
   if (st.job && choice.quit) { st.job.ending = true; note(st, 'quit', st.job.id); }
   else if (st.job && st.job.since < m && !st.job.ending && layoffRoll < layoffChanceBp(st, jobById(st.job.id))) {
     st.job.ending = true; st.work.lastLayoff = m; note(st, 'laid-off', st.job.id);   // this month is the notice month: it is still paid
@@ -45,21 +55,27 @@ export function stepWork(st, choice) {
   const want = jobById(choice.apply);
   if (want && canApply(st, want) && (!st.job || st.job.id !== want.id)) {
     st.work.applied += 1;
-    if (hireRoll < hireChanceBp(st, want) && (!st.job || st.job.ending || indexed(S(want.gross), st.macro.cpiPpm) > st.job.gross)) {
-      st.job = { id: want.id, gross: indexed(S(want.gross), st.macro.cpiPpm), since: m, raises: 0, ending: false };
+    const base = indexed(S(want.gross), st.macro.cpiPpm), hours = rec && choice.hours === 'part' ? 'part' : 'full', offer = grossFor(base, hours);
+    if (hireRoll < hireChanceBp(st, want) && (!st.job || st.job.ending || offer > st.job.gross)) {
+      st.job = rec ? { id: want.id, gross: offer, since: m, raises: 0, ending: false, hours, base } : { id: want.id, gross: offer, since: m, raises: 0, ending: false };
       note(st, 'hired', want.id);
     }
   }
+  if (payer && rec && rec.dropped === 'work') { payer = null; note(st, 'unpaid-leave'); }   // energy 0: the month of work was given up
   return payer;
 }
 
-/** Step 3 — salary (gross → tax → net) and family support. → net salary of the month. */
-export function stepIncome(st, payer, K) {
+/** Step 3 — salary (gross → tax → net; extra shifts are part of the same pay slip) and family support. → net salary of the month. */
+export function stepIncome(st, payer, K, rec = null) {
   const h = st.household; let netSalary = 0;
   if (payer) {
-    const tax = taxOn(payer.gross); netSalary = payer.gross - tax;
-    post(st, K('salary'), 'salary', jobById(payer.id).name, [['A:cash', netSalary], ['X:tax', tax], ['I:salary', -payer.gross]]);
-    h.cash += netSalary; st.work.employedMonths += 1; st.work.expMonths += 1;
+    const extra = rec && rec.blocks.extra > 0 ? rec.blocks.extra * Math.floor((payer.base || payer.gross) / ECON.time.extra.payDivisor) : 0;
+    const gross = payer.gross + extra, tax = taxOn(gross); netSalary = gross - tax;
+    post(st, K('salary'), 'salary', jobById(payer.id).name + (extra ? ' (כולל משמרות נוספות)' : ''), [['A:cash', netSalary], ['X:tax', tax], ['I:salary', -gross]]);
+    h.cash += netSalary; st.work.employedMonths += 1;
+    if (payer.hours === 'part') { st.work.partMonths += 1; if (st.work.partMonths % ECON.time.job.part.expEvery === 0) st.work.expMonths += 1; }   // part-time: experience at half speed
+    else st.work.expMonths += 1;
+    if (rec) rec.paidExtra = extra;
   }
   const sup = supportDue(st, !!payer);
   if (sup > 0) { post(st, K('support'), 'support', 'תמיכה מהמשפחה', [['A:cash', sup], ['I:support', -sup]]); h.cash += sup; }
@@ -72,6 +88,8 @@ export function yearlyRaise(st) {
   const m = st.month;
   if (st.job && st.job.since < m && !st.job.ending && (m - st.job.since) % ECON.job.raiseEvery === 0) {
     const j = jobById(st.job.id); const merit = st.macro.regime === 'slow' ? Math.floor(j.raiseBp / 2) : j.raiseBp;
-    st.job.gross += pctBp(st.job.gross, merit + st.macro.inflBp); st.job.raises += 1; note(st, 'raise', st.job.gross);
+    if (st.job.base != null) { st.job.base += pctBp(st.job.base, merit + st.macro.inflBp); st.job.gross = grossFor(st.job.base, st.job.hours); }
+    else st.job.gross += pctBp(st.job.gross, merit + st.macro.inflBp);
+    st.job.raises += 1; note(st, 'raise', st.job.gross);
   }
 }

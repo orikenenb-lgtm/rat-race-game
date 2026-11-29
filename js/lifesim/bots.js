@@ -17,6 +17,8 @@ export function steady(st) {
     const amt = S(6000); if (loanOffer(st, amt, 24).ok) c.borrow = { amount: amt, months: 24, label: 'הלוואת גישור' };
   }
   if (st.loans.length && cushion > 4) c.repay = { loanId: st.loans[0].id, amount: Math.floor(st.household.cash - v.outgo * 3) };
+  if (st.arrangement) { c.lifestyle = 'frugal'; if (cushion > 3) c.repay = { loanId: 'arrangement', amount: Math.floor(st.household.cash - v.outgo * 2) }; }
+  c.plan = { extra: 0, study: 0, side: 0, people: 1 };          // one block a month with people: keeps the energy up
   return c;
 }
 /** Easy-going: takes the first job that is easy to get, lives comfortably, borrows as soon as the bank agrees. */
@@ -30,4 +32,18 @@ export function spender(st) {
 }
 /** Never works (a floor: shows what an opening gives with no effort). */
 export const idle = () => ({ lifestyle: 'frugal' });
-export const POLICIES = Object.freeze({ steady, spender, idle });
+/** Works as much as the month allows: two blocks of extra shifts every month, no time for people, never eases off by itself. */
+export function grinder(st) {
+  const c = steady(st);
+  c.plan = { extra: st.job ? 2 : 0, study: 0, side: 0, people: 0 };
+  return c;
+}
+/** Part-time by choice: asks for a part-time position, keeps a block for people, spends carefully. */
+export function parttime(st) {
+  const c = steady(st);
+  delete c.apply;
+  if (!st.job || st.job.ending) { const j = bestJob(st); if (j) c.apply = j.id; }
+  c.hours = 'part';
+  return c;
+}
+export const POLICIES = Object.freeze({ steady, spender, idle, grinder, parttime });

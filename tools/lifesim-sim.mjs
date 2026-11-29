@@ -1,5 +1,9 @@
 // מסלול חיים — batch simulation over many seeds (brief §21: "הרץ סימולציות על פני seeds רבים").
-//   node tools/lifesim-sim.mjs [--seeds=500] [--months=36] [--policies=steady,spender] [--out=docs/life-sim/data/sim-500.json]
+//   node tools/lifesim-sim.mjs [--seeds=500] [--months=36] [--policies=steady,spender,idle,grinder,parttime] [--out=docs/life-sim/data/sim-500-s2.json]
+// "collapse" = the life reached a debt arrangement at least once (rules ≥ 2; on rules 1 it was the end of the game).
+// "recovered" = of those, the share with no running arrangement and no unpaid bills at the end.
+// Time columns: share of lived months that ended with low energy (≤ 3), share of lives that had to give up an activity at
+// least once (energy 0), median energy at the end.
 // Every seed is played once per background (the background is forced, everything else is that seed's own roll) and per policy.
 // The health check (problems(): integers only, books balance, nothing impossible) runs after EVERY simulated month.
 import { generateOpening, tick, problems, netWorth, chapterStatus, POLICIES } from '../js/lifesim/index.js';
@@ -12,34 +16,43 @@ const pct = (n, d) => (d ? Math.round(n * 1000 / d) / 10 : 0);
 export function runBatch({ seeds = 500, months = 36, policies = ['steady', 'spender'], backgrounds = ['rich', 'middle', 'poor'], firstSeed = 1 } = {}) {
   const rows = []; const bad = []; let ticks = 0;
   for (const pol of policies) for (const bg of backgrounds) {
-    const r = { policy: pol, bg, n: 0, bankrupt: 0, chapter: 0, employed12: 0, doneMonths: [], nw12: [], nwEnd: [], bankruptMonths: [], byTpl: {} };
+    const r = { policy: pol, bg, n: 0, bankrupt: 0, recovered: 0, arrangements: 0, chapter: 0, employed12: 0, doneMonths: [], nw12: [], nwEnd: [], bankruptMonths: [], byTpl: {},
+      lived: 0, low: 0, dropLives: 0, drops: 0, energyEnd: [], rejected: 0 };
     for (let i = 0; i < seeds; i++) {
       const seed = firstSeed + i; const st = generateOpening(seed, { bg });
       const t = (r.byTpl[st.person.tpl] ||= { n: 0, bankrupt: 0, chapter: 0 });
+      let firstCollapse = null, drops = 0;
       for (let m = 1; m <= months && st.status === 'active'; m++) {
-        tick(st, POLICIES[pol](st)); ticks++;
+        tick(st, POLICIES[pol](st)); ticks++; r.lived++;
         const p = problems(st); if (p.length) { bad.push({ seed, bg, pol, month: st.month, p }); break; }
         if (m === 12) { r.nw12.push(netWorth(st)); if (st.job) r.employed12++; }
+        if (firstCollapse == null && (st.arrangement || st.status === 'bankrupt')) firstCollapse = st.month;
+        const L = st.time.last; if (L && L.m === st.month) { if (L.energy.after <= 3) r.low++; if (L.dropped) drops++; if (L.rejected.length) r.rejected++; }
       }
       r.n++; t.n++;
-      if (st.status === 'bankrupt') { r.bankrupt++; t.bankrupt++; r.bankruptMonths.push(st.endedMonth); }
+      if (firstCollapse != null) { r.bankrupt++; t.bankrupt++; r.bankruptMonths.push(firstCollapse); r.arrangements += st.record.arrangements;
+        if (st.status === 'active' && !st.arrangement && st.arrears.balance === 0) r.recovered++; }
+      if (drops) { r.dropLives++; r.drops += drops; }
+      r.energyEnd.push(st.time.energy);
       const c = chapterStatus(st); if (c.completedMonth != null) { r.chapter++; t.chapter++; r.doneMonths.push(c.completedMonth); }
       r.nwEnd.push(netWorth(st));
     }
-    rows.push({ policy: pol, bg, n: r.n, bankruptPct: pct(r.bankrupt, r.n), chapterPct: pct(r.chapter, r.n), medianChapterMonth: median(r.doneMonths),
-      employedAt12Pct: pct(r.employed12, r.n), medianNetWorth12: median(r.nw12), medianNetWorthEnd: median(r.nwEnd), medianBankruptMonth: median(r.bankruptMonths),
-      byTemplate: Object.fromEntries(Object.entries(r.byTpl).map(([k, v]) => [k, { n: v.n, bankruptPct: pct(v.bankrupt, v.n), chapterPct: pct(v.chapter, v.n) }])) });
+    rows.push({ policy: pol, bg, n: r.n, collapsePct: pct(r.bankrupt, r.n), recoveredPct: pct(r.recovered, r.bankrupt), arrangementsPerCollapsed: r.bankrupt ? Math.round(r.arrangements * 10 / r.bankrupt) / 10 : 0,
+      chapterPct: pct(r.chapter, r.n), medianChapterMonth: median(r.doneMonths),
+      employedAt12Pct: pct(r.employed12, r.n), medianNetWorth12: median(r.nw12), medianNetWorthEnd: median(r.nwEnd), medianCollapseMonth: median(r.bankruptMonths),
+      monthsLived: r.lived, lowEnergyMonthsPct: pct(r.low, r.lived), burnoutLivesPct: pct(r.dropLives, r.n), burnoutMonths: r.drops, medianEnergyEnd: median(r.energyEnd), rejectedPlanMonths: r.rejected,
+      byTemplate: Object.fromEntries(Object.entries(r.byTpl).map(([k, v]) => [k, { n: v.n, collapsePct: pct(v.bankrupt, v.n), chapterPct: pct(v.chapter, v.n) }])) });
   }
   return { seeds, months, firstSeed, ticks, rows, bad };
 }
 const sh = (ag) => (ag == null ? '—' : '₪' + Math.round(ag / 100).toLocaleString('en-US'));
 export function table(res) {
-  const head = '| policy | background | n | bankrupt % | chapter 1 opened % | median month opened | employed at month 12 % | median net worth m12 | median net worth end |\n|---|---|---|---|---|---|---|---|---|';
-  return head + '\n' + res.rows.map((r) => `| ${r.policy} | ${r.bg} | ${r.n} | ${r.bankruptPct} | ${r.chapterPct} | ${r.medianChapterMonth ?? '—'} | ${r.employedAt12Pct} | ${sh(r.medianNetWorth12)} | ${sh(r.medianNetWorthEnd)} |`).join('\n');
+  const head = '| policy | background | n | collapse % | recovered % of collapsed | chapter 1 opened % | median month opened | employed at month 12 % | median net worth m12 | median net worth end | low-energy months % | lives with a given-up activity % | median energy at end |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|';
+  return head + '\n' + res.rows.map((r) => `| ${r.policy} | ${r.bg} | ${r.n} | ${r.collapsePct} | ${r.collapsePct ? r.recoveredPct : '—'} | ${r.chapterPct} | ${r.medianChapterMonth ?? '—'} | ${r.employedAt12Pct} | ${sh(r.medianNetWorth12)} | ${sh(r.medianNetWorthEnd)} | ${r.lowEnergyMonthsPct} | ${r.burnoutLivesPct} | ${r.medianEnergyEnd} |`).join('\n');
 }
 export function templateTable(res) {
-  const out = ['| policy | template | n | bankrupt % | chapter 1 opened % |', '|---|---|---|---|---|'];
-  for (const r of res.rows) for (const [k, v] of Object.entries(r.byTemplate).sort()) out.push(`| ${r.policy} | ${k} | ${v.n} | ${v.bankruptPct} | ${v.chapterPct} |`);
+  const out = ['| policy | template | n | collapse % | chapter 1 opened % |', '|---|---|---|---|---|'];
+  for (const r of res.rows) for (const [k, v] of Object.entries(r.byTemplate).sort()) out.push(`| ${r.policy} | ${k} | ${v.n} | ${v.collapsePct} | ${v.chapterPct} |`);
   return out.join('\n');
 }
 

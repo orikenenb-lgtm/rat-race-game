@@ -2,7 +2,7 @@
 // setting (₪, monthly pay, prime-linked loans). They are NOT real statistics and are not legal / tax advice.
 // docs/life-sim/03-ECONOMY.md explains every block and how the balance targets are measured. Amounts in whole ₪, rates in bp.
 export const ECON = Object.freeze({
-  rules: 1,                                   // bump when a number here changes outcomes (a save keeps its own rules number)
+  rules: 2,                                   // bump when a number here changes outcomes (a save keeps its own rules number; see RULES below)
   startAgeMonths: 18 * 12,
   // --- pay slip (one deduction line in the ledger): social 7 % of gross + 10 % of the part above ₪7,500
   tax: { socialBp: 700, threshold: 7500, aboveBp: 1000 },
@@ -28,4 +28,18 @@ export const ECON = Object.freeze({
   shock: { chanceBp: 500, cost: [400, 3500, 100], quietMonths: 3 },
   // --- chapter 1 (the first year or two): mandatory, counted goals. Open = ceil(80 % of them).
   chapter1: { needBp: 8000, workMonths: 9, cushionMonths: 2, selfMonths: 4, cleanMonths: 9, growMonths: 3 },
+  // --- time blocks and energy (rules ≥ 2; docs/life-sim/01-GDD.md §4, 03-ECONOMY.md §12). A month has 8 blocks.
+  //     energy: 0–10. A free block that is left over is rest (+2, once). The month's fall is limited so burnout builds gradually.
+  time: { blocks: 8, energyStart: 7, energyMax: 10, lowAt: 3, lowHireBp: 7500, maxFall: 2, storyEnergyCap: 2,
+    job: { full: { blocks: 5, energy: -2 }, long: { blocks: 5, energy: -3, fromHoursWeek: 48 }, part: { blocks: 3, energy: -1, payBp: 6000, expEvery: 2 } },
+    extra: { max: 2, energy: -2, payDivisor: 5 },          // an extra shift block in a full-time job pays 1/5 of the monthly gross
+    study: { blocks: [2, 3], energy: -1 }, side: { max: 3, energyAboveOne: -1 }, people: { blocks: 1, energy: 1 }, rest: { energy: 2 } },
+  // --- collapse → a debt arrangement instead of the end of the game (rules ≥ 2; GDD §12)
+  //     every debt becomes one debt at a rate frozen at that month's prime, a fixed payment over `months`, a one-time fee;
+  //     no overdraft and no new credit while it runs and for `coolMonths` after; a renter moves to a room of at most `cheapRoom`.
+  arrangement: { months: 24, feeBp: 500, cheapRoom: 1500, coolMonths: 6 },
 });
+/** What each rules number switches on. A life keeps the number it started with (a schema-1 save stays on rules 1 until the
+ *  player accepts the new rules — sim/legacy.js upgradeRules). */
+export const RULES = Object.freeze({ 1: Object.freeze({ time: false, arrangement: false }), 2: Object.freeze({ time: true, arrangement: true }) });
+export const rulesOf = (st) => RULES[st.rules] || RULES[ECON.rules];

@@ -4,7 +4,7 @@
 import { next, intStep } from '../rng.js';
 import { S, pctBp, monthInterest, indexed, annuity } from '../money.js';
 import { post } from '../ledger.js';
-import { ECON } from '../content/economy.js';
+import { ECON, rulesOf } from '../content/economy.js';
 import { note } from './util.js';
 import { netPay } from './work.js';
 
@@ -12,13 +12,23 @@ const C = ECON.credit;
 
 export const livingCost = (st, lifestyle = st.household.lifestyle) => indexed(S(ECON.living[st.household.housing.kind][lifestyle]), st.macro.cpiPpm);
 export const loanPayments = (st) => st.loans.reduce((s, l) => s + Math.min(l.payment, l.balance + monthInterest(l.balance, l.rateBp)), 0);
-/** What a normal month costs now: housing + living + family + loan payments. */
-export const monthlyOutgo = (st) => st.household.housing.cost + livingCost(st) + (st.household.obligation ? st.household.obligation.amount : 0) + loanPayments(st);
+/** This month's payment of a running debt arrangement (0 when there is none). */
+export const arrangementDue = (st) => { const a = st.arrangement; if (!a) return 0; const i = monthInterest(a.balance, a.rateBp); return Math.min(Math.max(a.payment, i + 1), a.balance + i); };
+/** What a normal month costs now: housing + living + family + loan payments (+ the payment of a debt arrangement). */
+export const monthlyOutgo = (st) => st.household.housing.cost + livingCost(st) + (st.household.obligation ? st.household.obligation.amount : 0) + loanPayments(st) + arrangementDue(st);
+/** How close a collapse is: unpaid bills as a share (bp) of the collapse threshold, the worst run of missed loan payments, out of how many. */
+export function collapseWarning(st) {
+  const limit = monthlyOutgo(st) * C.collapseArrearsMonths;
+  return { arrearsBp: limit > 0 ? Math.min(10000, Math.floor(st.arrears.balance * 10000 / limit)) : 0, arrearsMonths: Math.min(C.collapseArrearsMonths, st.arrears.streak),
+    missed: st.loans.reduce((mx, l) => Math.max(mx, l.missed), 0), of: C.collapseMissed };
+}
 
 /** Would the bank lend `amount` for `months`? → {ok, rateBp, payment, fee, maxPayment} | {ok:false, reason} */
 export function loanOffer(st, amount, months) {
   if (!Number.isSafeInteger(amount) || amount < S(1000)) return { ok: false, reason: 'amount' };
   if (!Number.isInteger(months) || months < C.minMonths || months > C.maxMonths) return { ok: false, reason: 'months' };
+  if (st.arrangement) return { ok: false, reason: 'arrangement' };                                   // no new credit while a debt arrangement runs
+  if (st.record && st.record.lastEnd != null && st.month - st.record.lastEnd < ECON.arrangement.coolMonths) return { ok: false, reason: 'record' };
   if (st.loans.length >= C.maxLoans) return { ok: false, reason: 'too-many-loans' };
   if (st.arrears.balance > 0 || st.loans.some((l) => l.missed > 0)) return { ok: false, reason: 'arrears' };
   if (!st.job) return { ok: false, reason: 'no-income' };
@@ -99,6 +109,7 @@ export function stepBills(st, K) {
   if (arInterest > 0) { post(st, K('arrears-interest'), 'interest', 'ריבית פיגורים', [['X:interest', arInterest], ['L:arrears', -arInterest]]); st.arrears.balance += arInterest; }
   let missedNow = false;
   for (const l of st.loans) { if (payLoan(st, l, K).missed) missedNow = true; }
+  if (st.arrangement && payArrangement(st, K)) missedNow = true;
   const shockRoll = Math.floor(next(st, 'shock') * 10000);
   const shockSize = intStep(st, 'shock', ECON.shock.cost[0], ECON.shock.cost[1], ECON.shock.cost[2]);
   if (st.shock.quiet > 0) st.shock.quiet -= 1;
@@ -112,7 +123,14 @@ export function stepBills(st, K) {
 /** Step 6 — early repayment (from cash only), then closed loans leave the list. */
 export function stepRepay(st, choice, K) {
   const h = st.household;
-  if (choice.repay) {
+  if (choice.repay && choice.repay.loanId === 'arrangement' && st.arrangement) {
+    const a = st.arrangement, amt = Number.isSafeInteger(choice.repay.amount) ? Math.min(choice.repay.amount, h.cash, a.balance) : 0;
+    if (amt > 0) {
+      post(st, K('arrangement-extra'), 'arrangement-extra', 'תשלום מוקדם להסדר החוב', [['L:arrangement', amt], ['A:cash', -amt]]);
+      h.cash -= amt; a.balance -= amt; a.paid += amt;
+      if (a.balance === 0) endArrangement(st);
+    }
+  } else if (choice.repay) {
     const l = st.loans.find((x) => x.id === choice.repay.loanId);
     const amt = l && Number.isSafeInteger(choice.repay.amount) ? Math.min(choice.repay.amount, h.cash, l.balance) : 0;
     if (amt > 0) {
@@ -136,8 +154,59 @@ export function stepSettle(st, K) {
 /** Step 8 (part) — the overdraft limit follows the pay; the unpaid-bills streak. */
 export function monthEndCredit(st) {
   const m = st.month;
-  st.overdraft.limit = Math.max(S(C.overdraftBase), st.job && st.job.since < m ? pctBp(netPay(st.job.gross), C.overdraftSalaryBp) : 0);
+  st.overdraft.limit = st.arrangement ? 0 : Math.max(S(C.overdraftBase), st.job && st.job.since < m ? pctBp(netPay(st.job.gross), C.overdraftSalaryBp) : 0);
   st.arrears.streak = st.arrears.balance > 0 ? st.arrears.streak + 1 : 0;
 }
 /** Collapse: unpaid bills worth three ordinary months, or one loan missed three months in a row. */
 export const collapsed = (st) => st.arrears.balance >= monthlyOutgo(st) * C.collapseArrearsMonths || st.loans.some((l) => l.missed >= C.collapseMissed);
+
+/* ---------------------------------------------------------------- the debt arrangement (rules ≥ 2; GDD §12) */
+/**
+ * A collapse does not end the life. Every debt — loans, the overdraft, unpaid bills — becomes ONE debt:
+ *   a one-time fee (ECON.arrangement.feeBp) is added · the rate is frozen at this month's prime · the payment is fixed for
+ *   ECON.arrangement.months · the overdraft is closed and no new credit is given until it is paid (and coolMonths after) ·
+ *   a renter moves to a cheaper room · the lifestyle drops to frugal, and "comfortable" is not available while it runs.
+ * A second collapse while one runs folds the new unpaid bills into it and spreads the whole debt again.
+ */
+export function startArrangement(st, K = (s) => 'm' + st.month + ':' + s) {
+  const A = ECON.arrangement, m = st.month, h = st.household, od = st.overdraft, ar = st.arrears, a0 = st.arrangement;
+  const lines = []; let moved = 0;
+  for (const l of st.loans) { lines.push(['L:loan:' + l.id, l.balance]); moved += l.balance; }
+  if (od.balance > 0) { lines.push(['L:overdraft', od.balance]); moved += od.balance; }
+  if (ar.balance > 0) { lines.push(['L:arrears', ar.balance]); moved += ar.balance; }
+  const fee = pctBp(moved, A.feeBp);
+  lines.push(['X:fees', fee], ['L:arrangement', -(moved + fee)]);
+  post(st, K('arrangement'), 'arrangement', a0 ? 'הסדר חוב — פריסה מחדש' : 'הסדר חוב', lines);
+  st.loans = []; od.balance = 0; od.limit = 0; ar.balance = 0; ar.streak = 0;
+  const balance = (a0 ? a0.balance : 0) + moved + fee, rateBp = a0 ? a0.rateBp : st.macro.primeBp;
+  st.arrangement = { start: a0 ? a0.start : m, restart: m, count: (a0 ? a0.count : 0) + 1, total: balance, balance, rateBp, months: A.months, monthsLeft: A.months,
+    payment: annuity(balance, rateBp, A.months), missed: 0, paid: a0 ? a0.paid : 0 };
+  st.record.arrangements += 1;
+  const cheap = indexed(S(A.cheapRoom), st.macro.cpiPpm);
+  if (h.housing.kind === 'rent' && h.housing.cost > cheap) { note(st, 'moved', h.housing.cost - cheap); h.housing.cost = cheap; h.housing.cpiAt = st.macro.cpiPpm; h.housing.since = m; }
+  h.lifestyle = 'frugal';
+  note(st, a0 ? 'arrangement-more' : 'arrangement-start', balance);
+  return st.arrangement;
+}
+function endArrangement(st) { st.arrangement = null; st.record.lastEnd = st.month; note(st, 'arrangement-end'); }
+/** The fixed monthly payment, from cash only. A month that cannot pay adds its interest to the debt and makes the plan one month longer. → missed */
+function payArrangement(st, K) {
+  const a = st.arrangement, h = st.household, interest = monthInterest(a.balance, a.rateBp), due = arrangementDue(st);
+  if (h.cash >= due) {
+    const principal = due - interest;
+    post(st, K('arrangement-pay'), 'arrangement-payment', 'תשלום הסדר חוב', [['X:interest', interest], ['L:arrangement', principal], ['A:cash', -due]]);
+    h.cash -= due; a.balance -= principal; a.paid += principal; a.missed = 0; a.monthsLeft = Math.max(a.balance > 0 ? 1 : 0, a.monthsLeft - 1);
+    if (a.balance === 0) endArrangement(st);
+    return false;
+  }
+  if (interest > 0) post(st, K('arrangement-miss'), 'arrangement-missed', 'הסדר חוב — תשלום שלא שולם', [['X:interest', interest], ['L:arrangement', -interest]]);
+  a.balance += interest; a.missed += 1; note(st, 'arrangement-missed', a.missed);
+  return true;
+}
+/** Step 8 (part) — what a collapse does: the end of the game on rules 1, a debt arrangement on rules ≥ 2. */
+export function stepCollapse(st, K) {
+  if (!collapsed(st)) return false;
+  if (rulesOf(st).arrangement) startArrangement(st, K);
+  else { st.status = 'bankrupt'; st.endedMonth = st.month; note(st, 'bankrupt'); }
+  return true;
+}

@@ -22,11 +22,13 @@ export function hashStr(s) {
 /** The seed of one named stream of a game. */
 export const streamSeed = (seed, name) => mix32((seed >>> 0) ^ mix32(hashStr(name)));
 
-/** The streams of schema 1. APPEND ONLY (a name is part of the save format). */
+/** The streams of the game. APPEND ONLY (a name is part of the save format). Schema 1: up to `shock`. Schema 2 adds `story`
+ *  (two draws every month, made by the month tick itself — docs/life-sim/CONTRACT-story.md). */
 export const STREAMS = Object.freeze([
   'open.bg', 'open.tpl', 'open.cash', 'open.housing', 'open.support', 'open.edu', 'open.skills', 'open.exp', 'open.conn',
   'open.dream', 'open.persona', 'open.debt',
   'macro', 'job', 'shock',
+  'story',
 ]);
 export function makeStreams(seed, names = STREAMS) {
   const out = {};

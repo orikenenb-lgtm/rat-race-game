@@ -1,4 +1,4 @@
-// מסלול חיים — simulation core tests (schema 1). Run: node tests/lifesim_core.test.mjs
+// מסלול חיים — simulation core tests (schema 2). Run: node tests/lifesim_core.test.mjs
 // Pure Node, no browser, no network. Sections: A money / rng · B opening · C determinism · D ledger · E loans · F saves ·
 // G advisor quota · H chapters (80 % rule) · I many seeds (500 seeds × 3 backgrounds × 2 policies × 36 months).
 import * as L from '../js/lifesim/index.js';
@@ -106,14 +106,18 @@ const worker = (st) => (!st.job ? { apply: 'service', lifestyle: 'frugal' } : { 
   // step() works on a copy
   const st0 = L.generateOpening(9); const before = JSON.stringify(st0); const st1 = L.step(st0, worker(st0));
   ok(JSON.stringify(st0) === before && st1.month === 1, 'C step() leaves the given state untouched');
-  const dead = play(L.generateOpening(4, { bg: 'poor', tpl: 'p2' }), 40, L.POLICIES.idle); const snap = JSON.stringify(dead);
-  ok(dead.status === 'bankrupt' && JSON.stringify(L.tick(dead, {})) === snap, 'C an ended game does not move');
+  const dead = play(L.legacy1.prep(L.generateOpening(4, { bg: 'poor', tpl: 'p2' })), 40, L.POLICIES.idle); const snap = JSON.stringify(dead);
+  ok(dead.status === 'bankrupt' && JSON.stringify(L.tick(dead, {})) === snap, 'C an ended game (a life on rules 1) does not move');
+  const alive = play(L.generateOpening(4, { bg: 'poor', tpl: 'p2' }), 40, L.POLICIES.idle);
+  ok(alive.status === 'active' && alive.month === 40 && alive.record.arrangements >= 1 && !L.problems(alive).length, 'C on the current rules a collapse does not end the life: 40 months lived, a debt arrangement instead');
   // the simulation imports nothing outside js/lifesim (no DOM, no renderer, no pinned engine file)
-  const files = ['', 'content/'].flatMap((d) => readdirSync(new URL('../js/lifesim/' + d, import.meta.url)).filter((f) => f.endsWith('.js')).map((f) => d + f));
+  const walk = (d) => readdirSync(new URL('../js/lifesim/' + d, import.meta.url), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (['ui', 'view3d', 'services'].includes(d + e.name) ? [] : walk(d + e.name + '/')) : e.name.endsWith('.js') ? [d + e.name] : []));
+  const files = walk('');   // every folder of the core (sim/, content/ and below); ui/, view3d/ and services/ are other layers
   let outside = [], dom = [];
   for (const f of files) {
     const src = readFileSync(new URL('../js/lifesim/' + f, import.meta.url), 'utf8');
-    for (const m of src.matchAll(/from\s+'([^']+)'/g)) if (!m[1].startsWith('./') || m[1].includes('..')) outside.push(f + ' → ' + m[1]);
+    const root = new URL('../js/lifesim/', import.meta.url).href;
+    for (const m of src.matchAll(/from\s+'([^']+)'/g)) if (!/^\.\.?\//.test(m[1]) || !new URL(m[1], new URL('../js/lifesim/' + f, import.meta.url)).href.startsWith(root)) outside.push(f + ' → ' + m[1]);   // relative, and still inside js/lifesim once resolved
     if (/\b(document|window|localStorage|requestAnimationFrame|performance|THREE)\b/.test(src.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, ''))) dom.push(f);
   }
   eq([outside, dom], [[], []], 'C js/lifesim imports only its own files and touches no browser global (' + files.length + ' files)');
@@ -209,11 +213,12 @@ const worker = (st) => (!st.job ? { apply: 'service', lifestyle: 'frugal' } : { 
   // a missed payment: nothing leaves the account, interest + late fee join the debt; three in a row end the game
   const poor = L.generateOpening(11, { bg: 'poor', tpl: 'p3' }); const b0 = poor.loans[0].balance; let missed = 0, grewRight = true;
   for (let i = 0; i < 12 && poor.status === 'active'; i++) {
+    if (!poor.loans.length) break;
     const before = poor.loans[0].balance, rate = null; L.tick(poor, L.POLICIES.idle(poor)); void rate;
     const e = LG.entriesOf(poor, poor.month).find((x) => x.kind === 'loan-missed');
-    if (e) { missed++; const i2 = e.lines.find((x) => x[0] === 'X:interest')[1]; if (poor.loans[0].balance !== before + i2 + S(60) || e.lines.some((x) => x[0] === 'A:cash')) grewRight = false; }
+    if (e) { missed++; const i2 = e.lines.find((x) => x[0] === 'X:interest')[1]; const lineDebt = -e.lines.find((x) => x[0].startsWith('L:loan:'))[1]; if (lineDebt !== i2 + S(60) || (poor.loans[0] && poor.loans[0].balance !== before + i2 + S(60)) || e.lines.some((x) => x[0] === 'A:cash')) grewRight = false; }
   }
-  ok(missed >= 3 && grewRight && poor.status === 'bankrupt' && poor.loans[0].balance > b0 && !L.problems(poor).length, 'E missed payments: the debt grows by interest + fee, and the third in a row is a collapse (state still healthy)');
+  ok(missed === 3 && grewRight && poor.status === 'active' && poor.arrangement && poor.arrangement.total > b0 && !poor.loans.length && !L.problems(poor).length, 'E missed payments: the debt grows by interest + fee, and the third in a row is a collapse — a debt arrangement takes the loan over (state still healthy)');
   // early repayment
   const er = play(L.generateOpening(43, { bg: 'rich', tpl: 'r1' }), 3, worker); L.tick(er, { borrow: { amount: S(20000), months: 36 } });
   const lb = er.loans[0].balance, pb = er.loans[0].payment, cb = er.household.cash; L.tick(er, { repay: { loanId: er.loans[0].id, amount: S(5000) } });
@@ -253,13 +258,13 @@ const worker = (st) => (!st.job ? { apply: 'service', lifestyle: 'frugal' } : { 
   ok(!r.ok && r.reason === 'not-ours', 'F no readable save and no backup → {ok:false} for the recovery screen (no silent new game)');
   eq(ST.load(mem(), 'a').reason, 'empty', 'F an empty slot says empty');
   // a newer schema is left exactly as it is
-  const s4 = mem(); const nw = clone(g1); nw.schema = 2; const nt = ST.serialize(nw); s4._m.set('rr2-life:a', nt); r = ST.load(s4, 'a');
+  const s4 = mem(); const nw = clone(g1); nw.schema = L.SCHEMA + 1; const nt = ST.serialize(nw); s4._m.set('rr2-life:a', nt); r = ST.load(s4, 'a');
   ok(!r.ok && r.reason === 'newer' && s4._m.get('rr2-life:a') === nt && !s4._m.has('rr2-life:bad:a'), 'F a save from a newer version is refused and not touched');
   // migration machinery (schema 1 is the first; a test table proves the path)
   const old = clone(g1); old.schema = 0; delete old.shock; delete old.rng.shock;
-  const mg = L.migrate(old, { 0: (x) => ({ ...x, schema: 1, shock: { quiet: 0, count: 0 } }) }, 1);
-  ok(mg.ok && mg.from === 0 && mg.steps === 1 && mg.state.rng.shock === R.streamSeed(g1.seed, 'shock') && !L.problems(mg.state).length && old.schema === 0, 'F migration 0 → 1 fills defaults, re-creates a missing stream from the seed, and leaves the original untouched');
-  eq([L.migrate(old, {}, 1).ok, L.migrate({ schema: 3 }, {}, 1).reason, L.migrate(null).reason], [false, 'newer', 'no-schema'], 'F migration failures are reported, never guessed');
+  const mg = L.migrate(old, { ...L.MIGRATIONS, 0: (x) => ({ ...x, schema: 1, shock: { quiet: 0, count: 0 } }) }, L.SCHEMA);
+  ok(mg.ok && mg.from === 0 && mg.steps === L.SCHEMA && mg.state.rng.shock === R.streamSeed(g1.seed, 'shock') && !L.problems(mg.state).length && old.schema === 0, 'F a migration chain 0 → 1 → current fills defaults, re-creates a missing stream from the seed, and leaves the original untouched');
+  eq([L.migrate(old, {}, 1).ok, L.migrate({ schema: L.SCHEMA + 1 }, {}, 1).reason, L.migrate(null).reason], [false, 'newer', 'no-schema'], 'F migration failures are reported, never guessed');
   // storage full
   const full = { getItem: () => null, setItem: () => { throw new Error('QuotaExceededError'); } };
   eq(ST.save(full, 'a', g1).reason, 'storage', 'F a full / blocked storage is reported (the caller shows "לא נשמר")');
@@ -313,14 +318,14 @@ const worker = (st) => (!st.job ? { apply: 'service', lifestyle: 'frugal' } : { 
   for (const bg of ['rich', 'middle', 'poor']) {
     const r = row('steady', bg);
     ok(r.n === 500 && r.chapterPct >= 60, `I a careful player has a way forward from a ${bg} opening (chapter 1 opened in ${r.chapterPct} %)`);
-    for (const [tpl, v] of Object.entries(r.byTemplate)) ok(v.n >= 100 && v.chapterPct >= 50 && v.bankruptPct <= 25, `I template ${tpl} is not a blocked opening (opened ${v.chapterPct} %, collapse ${v.bankruptPct} %)`);
+    for (const [tpl, v] of Object.entries(r.byTemplate)) ok(v.n >= 100 && v.chapterPct >= 50 && v.collapsePct <= 25, `I template ${tpl} is not a blocked opening (opened ${v.chapterPct} %, collapse ${v.collapsePct} %)`);
   }
-  ok(row('spender', 'middle').bankruptPct > row('steady', 'middle').bankruptPct && row('spender', 'poor').bankruptPct > row('steady', 'poor').bankruptPct, 'I choices matter: careless spending collapses more often than careful play');
+  ok(row('spender', 'middle').collapsePct > row('steady', 'middle').collapsePct && row('spender', 'poor').collapsePct > row('steady', 'poor').collapsePct, 'I choices matter: careless spending collapses more often than careful play');
   ok(row('steady', 'rich').medianNetWorthEnd > row('steady', 'poor').medianNetWorthEnd, 'I the opening matters (not forced equal): a rich start ends richer for the same play');
   // a third policy on other seeds: still healthy
   const idle = runBatch({ seeds: 120, months: 36, policies: ['idle'], firstSeed: 9001 });
-  eq(idle.bad.length, 0, 'I idle players on other seeds: every state healthy until the collapse');
-  ok(idle.rows.find((r) => r.bg === 'poor').bankruptPct === 100, 'I not working at all collapses a poor opening (by design: no income, real bills)');
+  eq(idle.bad.length, 0, 'I idle players on other seeds: every state healthy through the collapse and after it');
+  ok(idle.rows.find((r) => r.bg === 'poor').collapsePct === 100 && idle.ticks === 120 * 3 * 36, 'I not working at all collapses a poor opening (by design: no income, real bills) — and the life still goes on to month 36');
 }
 
 console.log(`${pass} passed, ${fail} failed`);
