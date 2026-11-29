@@ -257,3 +257,101 @@ Reading, without softening:
 - **parttime** on an entry wage does not carry a rented room: 37–39 % collapse in middle and poor openings. Part-time is a
   real cost here, as intended, and is only comfortable at the family home.
 - **spender / rich**: the 31 % low-energy months are the 48-hour family-firm job taken without ever giving a block to people.
+
+## 15. The first shop — the reference scene's business model **[built]** — `scenes/shop.js`, `sim/business.js`, constants in `content/scenes/shop.js`
+
+Every number below is a game assumption, like the rest of this document. The model exists so that the scene's sheet, the
+owner's answers, the inspections, the bargaining and the months after the purchase all come from **one** set of numbers
+(brief v2 §13: "הנתונים נובעים ממודל העסק").
+
+**What is generated, once, when the player first lands** (from the game seed and the offer's serial number; a private
+generator with a fixed number of draws; amounts at the price level of that day):
+
+| Part | Range |
+|---|---|
+| Kind | kiosk · flower shop · phone accessories and repairs · toys and stationery — each with its own ranges |
+| True month | turnover ₪12–34K · cost of goods 35–70 % of turnover · rent ₪1.6–3.4K · one part-time worker ₪2.4–4.6K · other ₪0.5–1K → **true profit** (can be negative) |
+| The owner's sheet | his turnover = the true one × (1 + bias): *straight* −3…+3 % (35 % of owners) · *modest* −12…−5 % (12 %) · *rosy* +6…+16 % (35 %) · *hiding* +15…+30 % (18 %). Costs on the sheet are the true cost rates applied to that turnover. |
+| Asking price | stock (40–80 % of a month's goods) + equipment (₪2.5–8K) + goodwill (9–18 months of the **stated** profit), rounded up to ₪500, at least ₪14K |
+| Why he sells → lowest price he would take, patience | retiring 80–92 % of the asking price, 2–3 rounds · moving 70–86 %, 2–4 · tired 76–90 %, 2–3 · needs money fast 64–80 %, 3–4 · the business is weakening 60–78 %, 3–4 |
+| Lease | 3–30 months left; at renewal the rent rises 0–5 % (45 %) or 8–25 % (55 %) |
+| Equipment | good (45 %) · worn: ₪2.5–5K in 10–20 months (35 %) · failing: ₪4–9K in 2–8 months (20 %) |
+| The street | nothing (60 %) · a chain store opens in 4–14 months, turnover −10…−22 % (25 %) · an office building opens, +8…+15 % (15 %) |
+| Supplier's bill | none (75 %) · ₪2–7K that passes to the buyer 20 days after the purchase **unless the accountant found it** (25 %) |
+| Instalments | 70 % of owners agree: 25–40 % down, the rest over 12–30 months at prime + 2–4 % |
+| Time | the offer stands 25–45 days; after 10–18 days: nothing (50 %) · another buyer shows interest, the owner's lowest price +4 % of the asking price (25 %) · no buyer, the price −6 % and the lowest price −4 % (25 %); at the end: sold to someone else (60 %) or renewed once for 30 days at −8 % (40 %) |
+
+**What the player can do** — each fixed in cost and time, shown before confirming:
+
+| Action | Money | Days | Reveals |
+|---|---|---|---|
+| Seven questions to the owner | — | — | his answer: the truth, a dodge (*rosy* owners, when the truth hurts the sale) or a reassurance (*hiding* owners) — always labelled "הבעלים אומר" |
+| Look around the shop | — | 0 | how the equipment looks; a wide range for the turnover (±20 %) |
+| Sit a day and count customers | — | 1 | a narrow range (±5 %); what is planned in the street |
+| Accountant reads the books | ₪900 | 3 | the true turnover and profit; a supplier's bill |
+| Lawyer reads the lease | ₪600 | 2 | months left and the rise at renewal |
+| Technician checks the equipment | ₪350 | 1 | when it must be replaced and what it costs |
+| The advisor | one question of the quota | — | the player's own situation against what is known and not known |
+
+**Bargaining.** An offer is accepted exactly when it is at or above the owner's lowest price today =
+`max(40 % of the asking price, his generated lowest price + what time did − what the checked findings are worth)`.
+Checked findings are worth: half of a checked repair bill · three months of a checked rent rise of 8 % or more · 2 % of the
+asking price for a checked chain store · half of the goodwill that checked books do not justify. A refused offer costs one
+round of patience (two if it is under 60 % of the asking price) and brings a counter-offer half-way, never under his lowest
+price; when patience ends the last counter-offer is the price. **The odds shown before an offer** are computed from the same
+tables: among all owners that could stand behind this asking price and fit what the bargaining has already shown, the share
+whose lowest price is met. Measured over 500 seeds (first offers; mean odds shown → share accepted): −5 % 100 → 100 ·
+−10 % 95 → 93 · −15 % 73 → 71 · −20 % 49 → 47 · −30 % 13 → 12; second offers after a refusal are within 6 points
+(`tests/lifesim_shop.test.mjs` E).
+
+**Owning it** (`sim/business.js`): the price is an asset at cost (`A:business:<id>`; no depreciation — an assumption). Once a
+month, on the day of the month it was bought: turnover (± 6 % season, a fixed function of the shop and the month) in,
+goods / rent / worker / other out, and the pay-slip tax rule on a positive profit. The owner's time: with no `side` block in
+the month the turnover is 88 %, one block 100 %, two 104 %, three 107 % (the first month is a handover: 100 %). Wages, other
+costs and turnover follow the price index; rent changes at the lease renewal. Instalments to the seller are an ordinary
+prime-linked loan paid on bills day. Closing: stock and equipment fetch 30–50 % of their value, the lease is ended for one
+month's rent, the rest of the book value is a loss; a debt to the seller stays.
+
+### Measured — 500 seeds (`docs/life-sim/data/shop-500.json`, written by `node tools/lifesim-shop.mjs`)
+
+"Verdict" judges a deal by the model's truth over the first 24 months (every hidden fact arriving on its day, standard
+effort, no seasons): **good** — the price comes back · **fair** — at least half of it · **poor** — less · **loss** — the shop
+loses money. The shop still exists after 24 months; its later value is not counted.
+
+| The 500 offers | good | fair | poor | loss |
+|---|---|---|---|---|
+| bought at the asking price | 41.0 % | 32.2 % | 14.4 % | 12.4 % |
+| bought at the owner's lowest price (no findings) | 54.8 % | 23.4 % | 9.4 % | 12.4 % |
+
+Asking price: median ₪57,500 (10th–90th percentile ₪18,500–₪107,500). True monthly profit: median ₪2,790 (on the owner's
+sheet: ₪3,596); 6.4 % of the shops lose money every month; the sheet overstates the profit by more than ₪200 in 57.6 %;
+26.4 % hide an upside (a modest owner, or the office building).
+
+Four scripted players, each through the real state machine, with a life that can afford any shop (test capital):
+
+| Player | Buys | Of what it bought: good / fair / poor / loss | Median two-year result minus price | Paid (of asking) | Fees · days |
+|---|---|---|---|---|---|
+| naive — asks about instalments, buys at the asking price | 100 % | 41.0 / 32.2 / 14.4 / 12.4 % | **−₪6,626** | 100 % | ₪0 · 0 |
+| haggler — a look, bargains at any chance above a fifth, buys | 100 % | 52.4 / 24.8 / 10.4 / 12.4 % | **+₪2,089** | 85 % | ₪0 · 0 |
+| careful — every question, every check, offers at even odds, buys only what the checked profit pays back in two years | 72.4 % (walks away from 27.6 %) | 81.2 / 14.4 / 3.3 / 1.1 % | **+₪19,047** | 80 % | ₪1,850 · 7 |
+| decliner — looks and leaves | 0 % | — | — | — | ₪0 · 0 |
+
+Reading it honestly:
+
+- **Not all good, not all bad**, and preparation — not the dice — moves the result: ₪25,700 between the naive and the careful
+  median. Care is not a guarantee: 18.8 % of what the careful player buys still does not return its price in two years
+  (a chain store or a lease rise that the two-year test of "checked profit" does not weigh).
+- The haggler shows that bargaining alone is worth about ₪8,700 at the median and does nothing against a bad shop
+  (12.4 % losers, the same as the naive player).
+- **Affordability with the seed's own money, on day 5 of a life**: cash for the asking price — rich 37 %, middle 7 %, poor 0 %;
+  the down payment where the owner takes instalments (69 % do) — rich 50 %, middle 31 %, poor 0.7 %. For most 18-year-olds the
+  first visit is for learning, checking and walking away, and the shop is a goal to save toward. Whether that is the intended
+  role of the reference scene is an owner decision (`06-BRIEF-V2-DELTA` §6, O-1).
+- Not tuned to a target. There is no balance target for the shop yet; B2, B5, B6, B8 (§11) are untouched by this work.
+
+### Board squares **[built]** — `content/board.js`
+
+A turn costs 5 days whatever the dice show. Short squares: an errand ₪40–240 (`X:errand`, paid like any bill: cash → overdraft
+→ unpaid) · money that comes back ₪30–180 (`I:other`) · the economy news (no change) · a meeting in the street (a signal for
+the story engine, no money) · an ordinary day. With 8 errand and 5 refund squares of 24 the board costs a player on the order
+of ₪100–150 a month net — an assumption, not yet balanced against the living costs of §4.

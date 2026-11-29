@@ -1,6 +1,6 @@
 # 01 — GDD: "מסלול חיים", the life-economy mode
 
-Phase ב of the brief. Status of every part is marked: **[core]** = implemented in `js/lifesim` and tested in this run ·
+Phase ב of the brief; §2 and §11 follow **brief v2** (`06-BRIEF-V2-DELTA.md`). Status of every part is marked: **[core]** = implemented in `js/lifesim` and tested in this run ·
 **[design]** = designed here, not built. Numbers are in `03-ECONOMY.md`; data shapes in `02-ARCHITECTURE.md`.
 
 ## 1. Pillars
@@ -14,26 +14,50 @@ Phase ב of the brief. Status of every part is marked: **[core]** = implemented 
 4. **Few meters, real choices.** Money, time, energy, and the people around you. Nothing is shown that does not change a decision.
 5. **A reason to start again.** Three backgrounds × three templates × rolled attributes × six dreams × the seed.
 
-## 2. Core loop — one turn is one month
+## 2. Core loop — board → life scene → board (brief v2 §1; replaces "one turn is one month")
 
-| Step | Brief §6 | What the player sees | Engine |
+Three layers: the **board** (the local path, opportunities, events), **life scenes** (a 3D place entered from selected
+squares, where the player talks, inspects and decides) and the **globe** (countries, assets, long-term progress —
+**[design]**). The month economy of this document is unchanged underneath; what changed is how the player moves through time.
+
+| Step | Brief v2 §1 | What the player sees | Engine (`js/lifesim/game.js` → `flow.js`) |
 |---|---|---|---|
-| 1 | see the state | status screen: age and game date, cash, last month's flow, what is due soon, the near goal | `view(st)`, `chapterStatus(st)` **[core]** |
-| 2 | event / change / opportunity | 0–1 story card (many months have none), plus news when the economy changed regime | event engine **[design]**; macro **[core]** |
-| 3 | allocate time and money | the month plan: work, study, side project, people, rest (time blocks), lifestyle level, borrow / repay | choices object of `tick()`; lifestyle, apply, quit, borrow, repay **[core]**; time blocks **[design]** |
-| 4 | check and consult | "פירוט" on every number; the advisor (quota) | ledger **[core]**; advisor quota and 3 topics **[core]**, UI **[design]** |
-| 5 | decide | one button: "לסיים את החודש" | — |
-| 6 | time moves | a short month animation that can be skipped | `tick(st, choice)` **[core]** |
-| 7 | understandable result, new near goal | month summary: 3–5 lines taken from the ledger ("שכר ‎+₪6,696 · שכר דירה ‎−₪2,500 · הוצאה לא צפויה ‎−₪1,200"), then the next near goal | `ledger.entriesOf`, `monthSummary` **[core]** |
+| 1 | the board, ready | date and age, cash, what the next turn costs in days, the next pay day / bills day, an open offer, the monthly plan | `boardView(st)` · state `board-ready` **[core]** |
+| 2 | roll | two dice; the result is fixed the moment the roll is accepted | `dispatch({type:'roll'})` · `rolling` **[core]** |
+| 3 | the character moves | pawn animation (can be skipped) | `moving` **[core]** |
+| 4 | landing | **5 days pass** — whatever the dice showed — and anything that fell due is processed and listed | `land` → `clock.advance(CAL.turnDays)` **[core]** |
+| 5a | a short square (level A) | one line and a short animation: an errand, money that comes back, the economy news, a meeting, an ordinary day | `board.applyShort` through the ledger **[core]** |
+| 5b | a scene square (level B / C) | entry into the scene; the player asks, looks, checks, consults, bargains | `scene-loading` → `scene-active` / `dialogue` **[core logic]**, 3D **[design]** |
+| 6 | the decision | a confirmation sheet: what it is, what it costs now, how many days it takes and what falls due meanwhile, what was not checked | `propose` → `confirm` **[core]** |
+| 7 | results applied | through the engine only: ledger, clock, ownership | `applying` **[core]** |
+| 8 | back to the board | the result line; a follow-up is on the calendar | `returning` → `board-ready` **[core]** |
 
-No dice. The brief allows dice only as circumstance; here the seed plays that part, and the player never rolls for an outcome.
+**Dice decide circumstances, never success** (v2 §1): which square, and the small detail of a short square. What the player
+knows, checks, prepares and chooses decides the result of a scene (`03-ECONOMY` §15 shows it in numbers).
 
-**Near goals.** At any time the status screen shows one near goal that takes 2–6 months: the cheapest missing chapter goal for
+**Steps are not days.** A turn is 5 days. The month arrives on its dates: **pay day on the 1st** (job market, pay slip,
+support, the story of the month) and **bills day on the 10th** (housing, living, family, interest, loans, the unplanned
+expense, month end). There is no "end month" button; the monthly choices (work, lifestyle, time blocks, a loan) are a
+**standing plan** the player edits on the board and the calendar reads on those two days. Details: `06-BRIEF-V2-DELTA` §2.
+
+**Square levels** (v2 §11): **A** short action, seconds, no scene · **B** decision scene, about ½–2 minutes · **C** significant
+chapter, a few minutes, with save points. On the board today: five A types and one B scene (the shop). Not every square is a
+task, and no scene makes the player walk only to press the same button: every action is also in the plain list
+(`CONTRACT-scene.md` §3).
+
+**The reference scene** — "הזדמנות עסקית — חנות ראשונה" (v2 §13) **[core logic]**: the owner; a look around; the sheet of income
+and costs; seven questions; five checks (two free, three paid, 0–3 days each); the advisor; bargaining with the odds shown;
+buy in cash or in instalments / check more / counter-offer / walk away; the purchase through the ledger; back to the board;
+a follow-up three or four weeks later. The offer stands 25–45 days and can be left and revisited; whatever changes meanwhile
+comes with its reason.
+
+**Near goals.** At any time the board shows one near goal that takes 2–6 months: the cheapest missing chapter goal for
 this player ("עוד ₪3,400 לכרית של חודשיים"), computed from `chapterStatus(st).missing`. The dream is the far goal.
 
-**Order inside a month** (fixed, so results never depend on click order): economy → work events → income → borrowing → bills by
-priority (housing, living, family, interest, loans, unplanned) → early repayment → clear unpaid bills and overdraft → month end
-(raise, rent re-pricing, limits, collapse check, goals). **[core]**, documented in `js/lifesim/sim.js`.
+**Order inside a month** (fixed, so results never depend on click order): pay day — economy → work events → income → the story
+hook; bills day — borrowing → bills by priority (housing, living, family, interest, loans, unplanned) → early repayment →
+clear unpaid bills and overdraft → month end (raise, rent re-pricing, limits, collapse check, goals). **[core]**,
+`js/lifesim/sim/month.js`. Month mode (`tick()`: both halves at once) remains for the bots and the balance tables.
 
 ## 3. The first ten minutes
 
@@ -259,7 +283,11 @@ memory). A list view with the same cards is always one tap away and is the defau
 - Keyboard: every sheet opens with focus on its title, Escape closes without choosing, the primary action is never focused by
   default (lesson of R4-08). Numbers are wrapped in first-strong isolates (`fmt(..., {iso:true})`). Colour is never the only
   signal: gains and losses carry "+" and "−" and a word.
-- 3D is a backdrop to these screens and loads after them; no decision waits for a model.
+- Since brief v2 a scene is a place the player acts in, not a backdrop. What stays: the 3D layer holds no game state and
+  decides nothing; every action of a scene is also a plain, labelled control (`sceneView().actions`); when a scene cannot
+  load the same scene is played as a plain screen (`useLite`). No number is shown only inside the 3D picture.
+- A reload in the middle of anything is safe: the roll that was drawn stays, an unconfirmed sheet is closed, a confirmed
+  decision is completed once (`CONTRACT-scene.md` §5).
 
 ## 12. Collapse and recovery
 

@@ -5,6 +5,7 @@ Owner: teams 2 + 3 (simulation, `js/lifesim/sim/*`, `js/lifesim/time.js`). Reade
 
 Status line (kept current by the owner):
 **v1 — signature frozen and implemented (commit `7db0065` and later on `work/life-a`); covered by `tests/lifesim_recovery.test.mjs` section D and `tests/lifesim_time.test.mjs` section E.**
+**v1.1 (branch `work/life-c`, schema 3) — additive only: §7 below (`state.signals`, the hook's day). Nothing of v1 changed.**
 
 ## 1. The one hook point
 
@@ -116,6 +117,41 @@ Every field stays optional; an invalid field is ignored and, for the plan, repor
 - "story draws never move `macro` / `job` / `shock`": compare `state.rng` of a life played with and without the hook — every
   stream, including `story`, must be identical.
 - A hook that only uses `ctx` can never break `problems(state)`; run it after every month.
+
+## 7. Addendum v1.1 — the board, the clock and `state.signals` (schema 3; nothing above changed)
+
+Since schema 3 the month is driven by a calendar (`js/lifesim/clock.js`): the hook is called on **pay day, the 1st of the
+month** (`tickOpen`), and the bills of §1 come nine days later, on the 10th (`tickClose`). In month mode (`tick()`) both still
+happen in one call. The signature, `ctx`, the two draws per month and every rule of §1–§6 are exactly as before.
+`choice.event` reaches the hook from the standing plan (`state.plan.event`), once, and is then removed.
+
+**New, read-only for the story engine: `state.signals`** — neutral descriptors of things that happened on the board or in a
+scene, so that a follow-up event can be chosen without the scene knowing anything about the story:
+
+```js
+state.signals = [ { id, day, type, data }, … ]     // newest last; at most 80 are kept
+```
+
+| `type` | When | `data` |
+|---|---|---|
+| `board.people` | the player landed on "פגישה ברחוב" | `{turn}` |
+| `shop.bought` | the first shop was bought | `{instance, asset, price, pay: 'cash' | 'seller', checked: [fact ids], offers: n}` |
+| `shop.declined` | the player walked away from the deal | `{instance, checked: [fact ids], offers: n}` |
+| `shop.expired` | the offer ended without a decision | `{instance, visits}` |
+| `shop.followup` | scheduled by the scene: 30 days after a purchase, 21 days after walking away | `{instance, outcome: 'bought', asset}` · `{instance, outcome: 'declined', after: 'sold' | 'relist'}` |
+| `business.closed` | the player closed the shop | `{asset, months}` |
+
+Rules:
+
+- A descriptor carries ids and numbers only — no text, no judgement, no money to pay. Wording and consequences are team 7's.
+- `id` is unique; a descriptor is added once, on the day it happens (`day` = `state.clock.day`, 30 days to a month).
+  A scheduled one (`shop.followup`) appears on its day however time was advanced.
+- The story engine **reads** `state.signals` and records what it used in its own `state.story` (for example
+  `state.story.seen['sig:' + id]`). It never writes or removes signals.
+- More about the thing itself is readable state: `state.scenes.list[instance]` (`status`, `result`, `name`, `owner.name`) and
+  `state.assets` (`name`, `months`, `last`, `total`). Do not read the instance's `truth`, `hidden`, `floor`, `patience`:
+  they are what the player does not know.
+- Tested on the simulation side: `tests/lifesim_shop.test.mjs` J (a hook reads the follow-up in the month after it appeared).
 
 ## Implementation status
 

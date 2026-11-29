@@ -1,6 +1,8 @@
 # 02 — ARCHITECTURE: "מסלול חיים"
 
-Status marks: **[built]** = in the repo on this branch and covered by `tests/lifesim_core.test.mjs` · **[planned]**.
+Status marks: **[built]** = in the repo on this branch and covered by a `tests/lifesim_*.test.mjs` suite · **[planned]**.
+Since brief v2 (schema 3) the core has a second half next to the month economy: the clock, the board, the flow state machine
+and scenes — **§12**. `06-BRIEF-V2-DELTA.md` records the decisions.
 
 ## 1. Boundaries
 
@@ -17,14 +19,15 @@ index.html ── js/main.js ── js/lobby.js ──(flag lifesim, dynamic imp
                                   ▼
                      js/lifesim/index.js  (public surface)                                        [built]
    sim.js  opening.js  state.js  ledger.js  money.js  rng.js  advisor.js  bots.js  content/*.js   [built]
+   game.js ─ flow.js ─ clock.js ─ board.js ─ scenes/{contract,shop}.js ─ sim/business.js           [built, schema 3]
 ```
 
 | Layer | May import | Must not |
 |---|---|---|
 | **Simulation core** `js/lifesim/{sim,opening,state,ledger,money,rng,advisor,bots,storage,index}.js` | its own files and `content/*` | anything outside `js/lifesim`; `document`, `window`, `localStorage`, `Date`, `Math.random`, `performance`, three.js |
 | **Content** `js/lifesim/content/**` | `money.js` helpers at most | logic, state mutation, randomness |
-| **UI** `js/lifesim/ui/**` | core via `index.js`; `js/flags.js`, `js/motion.js`, `js/audio.js`, `js/bus.js` (none pinned) | writing to state directly (only `tick` / `step` / advisor / storage calls); computing money itself |
-| **3D** `js/lifesim/view3d/**` | three.js, `js/render/quality.js`; reads a **view model** built by the UI | importing the core's mutators; holding game state |
+| **UI** `js/lifesim/ui/**` | core via `index.js`; `js/flags.js`, `js/motion.js`, `js/audio.js`, `js/bus.js` (none pinned) | writing to state directly (only `game.dispatch` / `game.resume` / storage calls); computing money, odds or availability itself |
+| **3D** `js/lifesim/view3d/**` | three.js, `js/render/quality.js`; reads `game.boardView` / `game.sceneView` and the character view model | holding game state; deciding an outcome; applying anything from an animation or a collider (`CONTRACT-scene.md` §1) |
 | **Storage** `js/lifesim/storage.js` | core (state validation) | the board game's `rr2-save-*`, `rr2-progress`, `rr-player` keys |
 | **Services** `js/lifesim/services/**` | `fetch` to approved endpoints only | being required for play (the mode is fully playable offline) |
 
@@ -98,7 +101,7 @@ chapter goal may mention a country or an asset kind but owns neither. Opening a 
 
 ## 4. The month **[built]**
 
-`tick(state, choice, hooks)` in `js/lifesim/sim/month.js` (`sim.js` is the facade; the code is split into `sim/{month,work,credit,macro,goals,legacy,util}.js` and `time.js`). Since schema 2: `choice` also takes `hours`, `plan{extra, study, side, people}`, `drop`, `event`, and `repay.loanId` may be `'arrangement'`; `hooks.story(state, ctx)` is called once, at step 3b (after income, before borrowing and bills) — the full contract is `CONTRACT-story.md`. The header of `sim/month.js` lists the steps; the order is part of the rules
+Since schema 3 the month is two halves — `tickOpen` (steps 0–3b, pay day) and `tickClose` (steps 4–8, bills day) — that the clock runs on their dates; `tick` is both, back to back, and gives month for month the state it gave before (§12). `tick(state, choice, hooks)` in `js/lifesim/sim/month.js` (`sim.js` is the facade; the code is split into `sim/{month,work,credit,macro,goals,legacy,util}.js` and `time.js`). Since schema 2: `choice` also takes `hours`, `plan{extra, study, side, people}`, `drop`, `event`, and `repay.loanId` may be `'arrangement'`; `hooks.story(state, ctx)` is called once, at step 3b (after income, before borrowing and bills) — the full contract is `CONTRACT-story.md`. The header of `sim/month.js` lists the steps; the order is part of the rules
 (`ECON.rules`), because changing it changes outcomes. `choice` today: `{lifestyle, apply, quit, borrow{amount, months},
 repay{loanId, amount}}`; every field is optional and an invalid field is ignored (a refused loan is noted in `state.log` and
 creates no money — test E). Planned fields: `blocks{…}` (time plan), `event{id, choice}`, `study`, per-asset orders.
@@ -172,13 +175,17 @@ Derived, read-only numbers come from `view(state)`, `chapterStatus(state)`, `loa
 
 Energy (⚡ rolls), stars, achievements, daily / weekly and groups are not connected to the simulator.
 
-## 9. UI and 3D contracts **[planned]**
+## 9. UI and 3D contracts **[contract built · screens planned]**
 
-- `ui/app.js` owns one `state` and one `slot`. Every action is `state = step(state, choice); storage.save(...)`.
-- The 3D layer receives a **view model**, never the state:
-  `{scene: 'room-family'|'room-rent'|'work-service'|…, ageBand: 18|25|35|…, look, outfit, posture: 'neutral'|'tired'|'proud', props: ['boxes','old-pc'], timeOfDay}`.
-  It may drop frames, lose its WebGL context or be absent; the game continues (2D portrait and a still image of the scene).
-- One scene at a time; switching disposes the previous one (budgets in `04` §6).
+- `ui/app.js` owns one `state` and one `slot`. Every action is `r = game.dispatch(state, action); if (r.ok) storage.save(…)`;
+  after a load, `game.resume(state)`. A reference into the state does not survive a dispatch (it commits a copy).
+- A scene is drawn from `game.sceneView(state)` and the board from `game.boardView(state)`; the full contract — flow states,
+  the `SceneView`, proposals, save points, the accessible list, the anchors of the shop — is **`CONTRACT-scene.md`**.
+- The character still receives a **view model**, never the state:
+  `{ageBand: 18|25|35|…, look, outfit, posture: 'neutral'|'tired'|'proud', props: ['boxes','old-pc'], timeOfDay}`.
+- The 3D layer may drop frames, lose its WebGL context or be absent; the game continues: `sceneFailed` → `useLite`.
+- One scene at a time; switching disposes the previous one (budgets in `04` §6). The landing square is known from `rolling`
+  on, so the scene can be preloaded during the dice animation.
 
 ## 10. Online and competition **[planned, needs owner decision]**
 
@@ -186,9 +193,41 @@ Unranked by default. The design keeps the door open: a life is fully described b
 monthly choices}`; a server could replay it with the same core (pure, deterministic, integer) the way `verify-result` replays
 board games. Nothing is sent anywhere in schema 1.
 
+## 12. Clock, board, flow, scenes **[built, schema 3]**
+
+| Module | What it is | State it owns |
+|---|---|---|
+| `content/calendar.js` | 30-day month, pay day 1st, bills day 10th, a turn = 5 days, a visit = 1 day | — |
+| `clock.js` | the one clock: `advance(st, days, {handlers, hooks})`, `schedule` / `cancel`, `preview`, `describe`, `signal` | `state.clock {day, seq, items[{id, due, kind, data, n}], done{id: day}, last}` · `state.signals[]` |
+| `sim/month.js` | `tickOpen` (steps 0–3b) · `tickClose` (4–8) · `tick` = both | `state.cycle {m, rec, netSalary}` between the two |
+| `board.js` + `content/board.js` | the ring of 24, levels A / B / C, `rollTurn` (3 draws of `board`), `applyShort` | `state.board {pos, turn, laps, visits}` |
+| `flow.js` | the ten states, `makeFlow({scenes, handlers, boardDecisions})` → `dispatch` / `allowed` / `resume` / `sceneView` | `state.flow {state, cur}` · `state.plan` |
+| `scenes/contract.js` | `defineScene`, `checkView`, `checkProposal` | — |
+| `scenes/shop.js` + `content/scenes/shop.js` | the reference scene's logic: `generate`, `oddsBp`, `truth` (tests only), the module `shop` | `state.scenes {n, open, lastClosed, list{id: instance}}` |
+| `sim/business.js` | an owned shop: `openBusiness`, the monthly result and hidden-fact handlers, `closeBusiness` | `state.assets[]` · ledger `A:business:<id>`, `I:business`, `X:business:*` |
+| `game.js` | the assembly a view imports: `dispatch`, `allowed`, `resume`, `boardView`, `sceneView`, `advance` | — |
+
+Rules (each has a test; `06-BRIEF-V2-DELTA` §1 has the reasons):
+
+1. **One clock.** Nothing else knows what day it is. `problems()` checks `state.month === floor(day / 30)` and that a month is
+   open exactly from the 1st to the 10th.
+2. **In date order, once.** `advance()` processes the cycle halves and the queued items up to the target day, earliest first
+   (same day: cycle, then items in scheduling order). An id is unique while queued and for 400 days after it ran. A missing
+   handler throws. Any split of a period gives the same state as one jump.
+3. **One mover.** The board game changes state only through `flow.dispatch()`. It clones, runs the transition, commits on
+   success; an exception commits nothing. Month mode (`tick()`) is for bots and tools and also carries the clock.
+4. **Streams.** A roll takes exactly three draws of `board`. A scene instance is generated by a private generator seeded from
+   `(game seed, 'shop:' + serial)`; no world stream moves, so the economy of a seed is the same whatever the player meets.
+5. **Hidden facts are state.** They are stored in the instance (local, unranked play). `view()` never returns them; the tests
+   scan every view for hidden keys and numbers.
+6. **Net worth** = cash + active assets at book value − liabilities (a shop is carried at cost: `03-ECONOMY` §15).
+
+Ledger keys of the new entries: `m<month>:board:<turn>` · `m<month>:shop:<instance>:<check>` · `m<month>:biz:<asset>:buy` ·
+`m<month>:biz:<asset>:<k>:{rev,goods,rent,wages,other,tax}` · `m<month>:biz:<asset>:{lease,equip,area,debt,close}`.
+
 ## 11. Test strategy (brief §21)
 
-Run today (branch `work/life-a`): `lifesim_core` **171 / 0** · `lifesim_golden` **30 / 0** (2,400 schema-1 lives byte-identical) · `lifesim_time` **75 / 0** · `lifesim_recovery` **90 / 0**.
+Run today (branch `work/life-c`, schema 3): `lifesim_core` **171 / 0** · `lifesim_golden` **30 / 0** (2,400 schema-1 lives byte-identical) · `lifesim_time` **75 / 0** · `lifesim_recovery` **90 / 0** · `lifesim_clock` **82 / 0** (incl. 1,500 schema-2 lives byte-identical) · `lifesim_flow` **68 / 0** · `lifesim_shop` **71 / 0**.
 
 | Area (brief §21) | Test | Status |
 |---|---|---|
@@ -200,6 +239,9 @@ Run today (branch `work/life-a`): `lifesim_core` **171 / 0** · `lifesim_golden`
 | Saves: old and new; refresh mid-action; close and return; migration and restore | section F (save at any month → continue = uninterrupted; save every month; truncated, edited and forged saves; newer schema; migration 0 → 1; full storage) | **built**; fixtures per schema from the first bump |
 | Security: other players' data; double action on retry; buying without money by editing the request; user content runs no code; outside input checked | local mode: forged-save test (F) and "refused loan creates no money" (E) are built. Server items apply only if a server is added (§10) | partly built |
 | Experience: full path on desktop and phone; Hebrew RTL; keyboard; 3D and fallback; error and weak connection | `lifesim_e2e.py` (Playwright, 1280 × 800 and 390 × 844): opening → 12 months → chapter opened → reload → continue; `a11y_e2e.py` cases; `?ff=board2d:on`-style forced 2D | planned with the UI |
+| Time (brief v2 §27): no double charge and no vanished event when several days pass | `lifesim_clock`: day by day vs. one jump vs. random splits (120 lives × 400 days, and with an owned shop); 300 scheduled items across random jumps, each once on its day; one-time plan requests used once; `preview` = what `advance` then does | **built** |
+| Flow (brief v2 §15, §27): double roll / purchase / charge / reward; outcome after a reload; no exit that loses a decision; failures | `lifesim_flow`: 167 wrong-state actions leave the state byte-identical; a save + load after every action of six games gives the same final state; an engine that throws half way commits nothing | **built** |
+| Scene (brief v2 §13, §27): refresh does not re-roll a deal; re-entry gives no reward; a blocked interaction always explains itself | `lifesim_shop`: 500 seeds; inspections reveal and never change the model; odds calibrated against acceptance; every change over time explained | **built** (logic); camera / collision tests wait for the 3D scene |
 | **Many seeds** | section I and `tools/lifesim-sim.mjs`: 500 seeds × 3 backgrounds × 2 policies × 36 months; health check after every month; per-background and per-template table; assertions: every template has a way forward, careless play collapses more than careful play, backgrounds are not forced equal | **built** |
 | Dominant paths | `tools/lifesim-sim.mjs --dominance` (planned): share of winning lives per first-year plan; fail if one plan exceeds 60 % in every background | planned with time blocks and study |
 
