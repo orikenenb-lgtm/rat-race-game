@@ -71,8 +71,8 @@ export const NAV = Object.freeze({
  * `follow` = how much of the character's X the target follows (0 = a fixed frame).
  */
 export const CAMERAS = Object.freeze({
-  street: { target: [0.2, 1.35, 0.7], dir: [0.1, 0.42, 1], w: 4.3, h: 2.5, fov: 30, follow: 0.55, followMax: 2.4 },
-  interior: { target: [0, 0.75, -2.5], dir: [0, 1.02, 1], w: 3.35, h: 2.95, fov: 32, follow: 0, followMax: 0 },
+  street: { target: [0.2, 1.3, 0.7], dir: [0.1, 0.34, 1], w: 4.3, h: 2.5, fov: 30, follow: 0.55, followMax: 2.4 },
+  interior: { target: [0, 0.6, -2.25], dir: [0, 0.86, 1], w: 3.45, h: 3.5, fov: 32, follow: 0, followMax: 0 },
   talk: { target: [0.75, 1.15, -3.25], dir: [-0.42, 0.5, 1], w: 1.75, h: 1.45, fov: 30, follow: 0, followMax: 0 },
   // far and high: where the short move into the street starts
   arrive: { target: [0, 1.0, 0.2], dir: [0.25, 1.15, 1], w: 7.5, h: 5.2, fov: 30, follow: 0, followMax: 0 },
@@ -236,7 +236,7 @@ export function buildShopEnv(mats, tier, shopType = 'kiosk') {
       ? signBoard(d.name, 3.3, 0.62, { bg: T.accent, fg: PAL.trim, border: PAL.trim, sub: 'בעלים חדשים · פתוח' })
       : signBoard(d.name, 3.3, 0.62, { bg: 0xd9cdb6, fg: 0x6b5d4a });
     fascia.position.set(-1, 3.02, 0.215); signs.add(fascia);
-    if (d.sale) { const sale = signBoard('למכירה', 1.25, 0.6, { bg: PAL.white, fg: PAL.red, border: PAL.red }); sale.position.set(-1.6, 1.62, 0.16); sale.rotation.z = -0.04; signs.add(sale); }
+    if (d.sale) { const sale = signBoard('למכירה', 1.5, 0.66, { bg: PAL.white, fg: PAL.red, border: PAL.red }); sale.position.set(-1.45, 1.3, 0.16); sale.rotation.z = -0.04; signs.add(sale); }
     if (d.closed) { const c = signBoard('סגור', 0.8, 0.42, { bg: PAL.red, fg: PAL.white, border: PAL.white }); c.position.set(1.6, 1.45, 0.25); signs.add(c); }
   }
   const api = {

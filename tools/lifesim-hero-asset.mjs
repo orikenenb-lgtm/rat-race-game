@@ -57,8 +57,11 @@ const src = join(srcDir, 'rigged.glb');
 // The library "Idle" is measured but NOT shipped: it is a wary, half-crouched stance with the hips turned 40° from the head —
 // not someone standing in a shop. The game's idle is the calm upright start of `listen`, played slowly (anim.js).
 const UNUSED = new Set(['idle']);
-const CLIP_FILES = [['idle', 'idle', true], ['walk', 'walk', true], ['sit_idle', 'sit_idle', true], ['stand_to_sit', 'sit_down', false], ['sit_to_stand', 'stand_up', false],
-  ['chat', 'talk', true], ['listen', 'listen', true], ['phone', 'phone', true], ['agree', 'agree', false], ['confused', 'confused', false]];
+const CLIP_FILES = [['idle', 'idle', true], ['walk', 'walk', true], ['stand_to_sit', 'sit_down', false], ['sit_idle', 'sit_idle', true], ['sit_to_stand', 'stand_up', false],
+  ['chat', 'talk', true], ['listen', 'listen', true], ['phone', 'phone', true],
+  // the two reactions are long library performances (13 s and 11.5 s); the game uses one restrained beat of each. Only that
+  // window is shipped, at the full 30 keys per second (they are the fastest motion in the set)
+  ['agree', 'agree', false, { from: 0.2, to: 4.3, step: 1 }], ['confused', 'confused', false, { from: 0.3, to: 4.0, step: 1 }]];
 const KEY_STEP = 2;                                      // keep every 2nd key: 30 → 15 per second
 const TUCK_OVER = 0.05, TUCK = 0.11;                      // metres; the hem of the polo is found from the polo itself
 let tucked = 0;
@@ -145,8 +148,8 @@ async function buildClips(rigDoc) {
   const armature = joints[0].getParentNode(), unit = armature ? armature.getScale()[1] : 1;      // Meshy writes the skeleton in centimetres under a 0.01 node
   const out = new (await load('@gltf-transform/core')).Document(); const buf = out.createBuffer(); const scene = out.createScene('clips');
   const node = Object.fromEntries(names.map((n) => { const nd = out.createNode(n).setTranslation(restOf[n].t).setRotation(restOf[n].r).setScale(restOf[n].s); scene.addChild(nd); return [n, nd]; }));
-  const report = {}, unused = {};
-  for (const [file, name, loop] of CLIP_FILES) {
+  const report = {}, unused = {}; let seatXZ = [0, 0];
+  for (const [file, name, loop, cut] of CLIP_FILES) {
     const path = join(srcDir, file + '.glb'), doc = await io.read(path), root = doc.getRoot();
     const got = root.listSkins()[0].listJoints().map((j) => j.getName());
     if (got.join() !== names.join()) throw new Error(`${file}.glb: its bones are not the bones of rigged.glb`);
@@ -172,6 +175,15 @@ async function buildClips(rigDoc) {
     for (let i = 0; i < N; i++) { const f = qrot(qmul(wq((b) => (tracks[b] && tracks[b].rotation ? tracks[b].rotation[i] : restOf[b].r)), restInv), [0, 0, 1]); fx += f[0]; fz += f[2]; }
     const heading = Math.atan2(fx, fz), qy = [0, Math.sin(-heading / 2), 0, Math.cos(-heading / 2)];
     for (let i = 0; i < N; i++) { tracks.Hips.rotation[i] = qmul(qy, tracks.Hips.rotation[i]); hips[i] = qrot(qy, hips[i]); }
+    // f. one place for every clip: the library clips also stand off-centre (after the turn, `talk` is 0.3 m to the side), so a
+    //    cross-fade would slide the whole body. Standing clips are centred on the rest position of the hips (by their mean);
+    //    sitting down starts there; the seat is where sitting down ends; getting up starts on the seat and is brought back
+    //    to the centre along its length (LOSSY: a few centimetres of foot travel while getting up).
+    const R0 = [restOf.Hips.t[0], restOf.Hips.t[2]], mean = (k) => hips.reduce((a, r) => a + r[k], 0) / N, shift = (dx, dz) => { for (const r of hips) { r[0] += dx; r[2] += dz; } };
+    if (name === 'sit_down') { shift(R0[0] - hips[0][0], R0[1] - hips[0][2]); seatXZ = [hips[N - 1][0], hips[N - 1][2]]; }
+    else if (name === 'sit_idle') shift(seatXZ[0] - mean(0), seatXZ[1] - mean(2));
+    else if (name === 'stand_up') { shift(seatXZ[0] - hips[0][0], seatXZ[1] - hips[0][2]); const ex = R0[0] - hips[N - 1][0], ez = R0[1] - hips[N - 1][2]; for (let i = 0; i < N; i++) { const f = i / (N - 1), e2 = f * f * (3 - 2 * f); hips[i][0] += ex * e2; hips[i][2] += ez * e2; } }
+    else shift(R0[0] - mean(0), R0[1] - mean(2));
     const range = (k) => (Math.max(...hips.map((r) => r[k])) - Math.min(...hips.map((r) => r[k]))) * unit;
     const travel = [hips[N - 1][0] - hips[0][0], hips[N - 1][2] - hips[0][2]].map((d) => d * unit), info = { file: file + '.glb', source: an.getName(), loop, seconds: +dur.toFixed(3), sourceKeys: N, hipsRangeM: [0, 1, 2].map((k) => +range(k).toFixed(3)), hipsTravelM: travel.map((d) => +d.toFixed(3)), headingTurnedDeg: +(heading * 180 / Math.PI).toFixed(1), droppedScaleMax: +maxScale.toExponential(1), droppedTranslationMaxM: +maxTrans.toExponential(1), restOffsetMaxM: +maxOff.toFixed(4), restOffsetBone: offBone };
     if (name === 'walk') {
@@ -195,11 +207,13 @@ async function buildClips(rigDoc) {
       const slerp = (a, b, t) => { let d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]; const bb = d < 0 ? b.map((c) => -c) : b; d = Math.abs(d); if (d > 0.9995) return a.map((c, k) => c + (bb[k] - c) * t); const th = Math.acos(d), sn = Math.sin(th), wa = Math.sin((1 - t) * th) / sn, wb = Math.sin(t * th) / sn; return a.map((c, k) => c * wa + bb[k] * wb); };
       for (let k = 1; k <= 8; k++) { const i = lastK - 8 + k, w = k / 8, e = w * w * (3 - 2 * w); for (const n of names) { const r = tracks[n] && tracks[n].rotation; if (r) r[i] = slerp(r[i], r[first], e); } hips[i] = hips[i].map((c, q) => c + (hips[first][q] - c) * e); }
     }
+    if (cut) { while (first < N - 2 && times[first] - times[0] < cut.from) first++; while (lastK > first + 1 && times[lastK] - times[0] > cut.to) lastK--; info.window = [+(times[first] - times[0]).toFixed(2), +(times[lastK] - times[0]).toFixed(2)]; }
+    const stepK = cut && cut.step ? cut.step : KEY_STEP; info.keysPerSecond = 30 / stepK;
     if (loop) { info.loopGapDeg = +gap(first, lastK).toFixed(2); }
     if (false) { let worst = 0; for (const n of names) { const r = tracks[n] && tracks[n].rotation; if (!r) continue; const a = r[0], b = r[N - 1], d = Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]); worst = Math.max(worst, 2 * Math.acos(Math.min(1, d)) * 180 / Math.PI); } info.loopGapDeg = +worst.toFixed(2); }
     if (UNUSED.has(name)) { info.shipped = false; info.why = 'not a calm standing pose (hips turned away from the head, knees bent); the idle is built from listen'; unused[name] = info; continue; }
     // d. thin the keys and write
-    const keep = []; for (let i = first; i <= lastK; i += KEY_STEP) keep.push(i); if (keep[keep.length - 1] !== lastK) keep.push(lastK);
+    const keep = []; for (let i = first; i <= lastK; i += stepK) keep.push(i); if (keep[keep.length - 1] !== lastK) keep.push(lastK);
     info.seconds = +(times[lastK] - times[first]).toFixed(3);
     const input = out.createAccessor().setType('SCALAR').setArray(new Float32Array(keep.map((i) => times[i] - times[first]))).setBuffer(buf);
     const anim = out.createAnimation(name);

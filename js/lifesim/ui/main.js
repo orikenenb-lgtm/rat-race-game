@@ -12,7 +12,7 @@ import { SAVE_REASON, logLine, FLOW_NAME } from './text.js';
 import { snap, notes } from './journal.js';
 import { renderOpening, newSeed } from './views/opening.js';
 import { renderBoard } from './views/board.js';
-import { renderScene } from './views/scene.js';
+import { renderScene, scene3d } from './views/scene.js';
 import { renderStatus, renderLedger } from './views/status.js';
 import { renderPlan } from './views/plan.js';
 import { renderAdvisor } from './views/advisor.js';
@@ -95,9 +95,9 @@ function autoStep(st) {
   const s = st.flow.state, rm = reducedMotion();
   if (s === 'rolling' || s === 'moving') return rm ? { type: 'skip' } : null;      // reduced motion: no dice and no walk (CONTRACT-scene §2 `skip`)
   if (s === 'landing') return { type: 'land' };
-  if (s === 'scene-loading') return { type: 'useLite' };                           // this layer IS the plain view of the scene; a 3D view would send sceneReady
+  if (s === 'scene-loading') return scene3d.loading(ctx);                          // the plain view when the player chose it; else the 3D stage answers sceneReady / sceneFailed (views/scene.js)
   if (s === 'applying') return { type: 'apply' };
-  if (s === 'returning') return { type: 'returned' };
+  if (s === 'returning') return scene3d.leaving(ctx) ? null : { type: 'returned' };   // the stage plays the way out and sends `returned` itself
   return null;
 }
 function one(action) {
@@ -323,7 +323,7 @@ function render() {
     } else body = h('main', { id: 'lsMain' }, h('div', { class: 'ls-load', role: 'status' }, 'טוען…'));
   } catch (e) { return fatal(e); }
   const act = document.activeElement, key = act && viewEl.contains(act) ? act.dataset.k : null, y = window.scrollY;
-  viewEl.replaceChildren(...[body].flat(3).filter(Boolean));
+  scene3d.before(); viewEl.replaceChildren(...[body].flat(3).filter(Boolean));
   root.dataset.screen = ui.screen; root.dataset.flow = store && store.state ? store.state.flow.state : ''; root.dataset.tab = ui.screen === 'game' ? ui.tab : ''; root.dataset.status = store && store.state ? store.state.status : '';
   try { renderDialog(); } catch (e) { return fatal(e); }
   if (!dlg.open) {
@@ -331,6 +331,7 @@ function render() {
     if (target) { target.focus({ preventScroll: !wantFocus }); if (wantFocus && wantFocus === '#lsH') window.scrollTo(0, 0); else if (!wantFocus) window.scrollTo(0, y); }
     wantFocus = null;
   }
+  try { scene3d.after(ctx); } catch (e) { console.warn('scene3d', e); }
 }
 function fatal(e) {
   clearTimeout(timer); ui.fatal = String(e && e.stack || e).slice(0, 600); console.error(e);

@@ -26,7 +26,7 @@ export const FILE_CLIPS = Object.freeze(['walk', 'sit_idle', 'sit_down', 'stand_
 const GESTURES = ['talk', 'listen', 'phone', 'document', 'success', 'disappointment'];
 const GESTURE_CLIP = { talk: 'talk', listen: 'listen', phone: 'phone', success: 'agree', disappointment: 'confused' };
 /** [first second, last second] of the library clip that is used, and whether the gesture loops while it is held. */
-const GESTURE_USE = { talk: [0, 5.1], listen: [0, 9.3], phone: [0, 10], success: [0.2, 4.2], disappointment: [0.3, 3.9], document: [0, 5.5] };
+const GESTURE_USE = { talk: [0, 5.1], listen: [0, 9.3], phone: [0, 10], success: [0, 4.0], disappointment: [0, 3.6], document: [0, 5.5] };
 const FADE_IN = 0.35, FADE_OUT = 0.45;
 const DEG = Math.PI / 180, TAU = Math.PI * 2;
 export const WALK_CLIP_SPEED = 0.667;   // m/s the feet of the walk clip imply at timeScale 1 (hero.json → animations.clips.walk.speedMps)
@@ -70,7 +70,7 @@ export function createAnimator(rig, opts = {}) {
 
   // ---- state
   const loco = { pos: new THREE.Vector3(), yaw: 0, v: 0, yawRate: 0, script: [], amp: 0 };
-  const st = { t: 0, clip: 'idle', gesture: null, gHold: false, gT: 0, w: Object.fromEntries(GESTURES.map((g) => [g, 0])), sit: 0, sitPhase: 'none', sitHold: false, sitT: 0, ambient: 1, measure: false, walked: 0, blocked: 0,
+  const st = { t: 0, clip: 'idle', gesture: null, gHold: false, gT: 0, w: Object.fromEntries(GESTURES.map((g) => [g, 0])), sit: 0, sitPhase: 'none', aw: {}, snap: true, sw: { down: 0, idle: 0, up: 0 }, sitHold: false, sitT: 0, ambient: 1, measure: false, walked: 0, blocked: 0,
     look: 0, lookTarget: 0, maxStepDeg: 0, maxStepBone: null, maxJumpDeg: 0, maxJumpBone: null, maxPelvisStepMm: 0, maxPelvisJumpMm: 0 };
   let bounds = null, clipSpeed = opts.walkClipSpeed || WALK_CLIP_SPEED; const listeners = new Set();
   const emit = () => { for (const f of listeners) f(st.clip); };
@@ -100,8 +100,8 @@ export function createAnimator(rig, opts = {}) {
     if (name === 'stand') { if (st.sitPhase === 'none') { st.sitWant = true; st.sitHold = false; st.sitT = 0; st.standAfter = true; } else standUp(); setClip('stand'); return true; }
     return false;
   }
-  function sitDown() { st.sitPhase = 'down'; st.sitWant = false; if (act.sit_down) { act.sit_down.reset(); act.sit_down.timeScale = SIT_DOWN_RATE; act.sit_down.play(); } }
-  function standUp() { if (st.sitPhase === 'up' || st.sitPhase === 'none') return; st.sitPhase = 'up'; st.sitWant = false; st.standAfter = false; if (act.stand_up) { act.stand_up.reset(); act.stand_up.timeScale = STAND_UP_RATE; act.stand_up.play(); } }
+  function sitDown() { st.sitPhase = 'down'; st.sw.down = 1; st.sw.idle = st.sw.up = 0; st.sitWant = false; if (act.sit_down) { act.sit_down.reset(); act.sit_down.timeScale = SIT_DOWN_RATE; act.sit_down.play(); } }
+  function standUp() { if (st.sitPhase === 'up' || st.sitPhase === 'none') return; const was = st.sitPhase; st.sitPhase = 'up'; st.sitWant = false; st.standAfter = false; if (act.stand_up) { const d = act.sit_down, part = was === 'down' && d ? clamp(1 - d.time / d.getClip().duration, 0, 0.95) : 0; act.stand_up.reset(); act.stand_up.time = part * act.stand_up.getClip().duration; act.stand_up.timeScale = STAND_UP_RATE; act.stand_up.play(); } }
 
   // ---- locomotion: steering script → speed and yaw rate (the same rules as before; the feet now come from the clip)
   const turnRate = (err) => Math.sign(err) * Math.min(2.4, Math.sqrt(2 * 7 * Math.abs(err)));
@@ -143,7 +143,9 @@ export function createAnimator(rig, opts = {}) {
     }
     st.walked += Math.hypot(nx - loco.pos.x, nz - loco.pos.z); loco.pos.x = nx; loco.pos.z = nz;
     // how much of the walk is in the pose: by speed, and a little while turning on the spot (so the feet step, not pivot)
-    loco.amp = approach(loco.amp, Math.max(clamp(loco.v / 0.5, 0, 1), clamp(Math.abs(loco.yawRate) / 1.2, 0, 1) * 0.55), 4 * dt);
+    // two cascaded followers: the blend starts and ends without a kink (a linear ramp makes the hips hitch at both ends)
+    const k = 1 - Math.exp(-dt * 9); loco.ampA = (loco.ampA || 0) + (Math.max(clamp(loco.v / 0.5, 0, 1), clamp(Math.abs(loco.yawRate) / 1.2, 0, 1) * 0.55) - (loco.ampA || 0)) * k;
+    loco.amp += (loco.ampA - loco.amp) * k; if (loco.amp < 0.002 && loco.ampA < 0.002) loco.amp = loco.ampA = 0;
   }
 
   /** Rotate a bone by `d` (a rotation in the character's own space: X = its left, Y = up, Z = the way it faces), weight w. */
@@ -174,22 +176,26 @@ export function createAnimator(rig, opts = {}) {
     group.position.set(loco.pos.x, 0, loco.pos.z); group.rotation.set(0, loco.yaw, 0);
 
     // -- weights: seated (down / idle / up) + gesture + base (idle / walk) = 1
-    const seated = st.sitPhase !== 'none', sitW = seated ? st.sit : 0, W = {};
+    const seated = st.sitPhase !== 'none', sitW = seated ? smooth(st.sit) : 0, W = {};   // every weight is eased in and out: a linear fade starts and stops with a kink
     for (const k of Object.keys(act)) W[k] = 0;
     let gSum = 0; for (const g of Object.keys(GESTURE_CLIP)) gSum += st.w[g];
     const gK = gSum > 1 ? 1 / gSum : 1;
     if (seated) {
       // the lower body sits; a gesture replaces the upper body of the sitting clip (its upper-only copy has no leg tracks, so
       // the sitting clip keeps weight 1 and the gesture is added with its own weight — the mixer normalises per bone)
-      st.sitMix = approach(st.sitMix || 0, st.sitPhase === 'idle' ? 1 : 0, dt / 0.4);                 // sit_down → sit_idle → stand_up, cross-faded
-      W[st.sitPhase === 'up' ? 'stand_up' : 'sit_down'] = sitW * (1 - st.sitMix); W.sit_idle = sitW * st.sitMix;
-      for (const g of Object.keys(GESTURE_CLIP)) if (act[g + ':upper']) W[g + ':upper'] = st.w[g] * gK * sitW * 3;     // ×3: dominate the sitting clip's upper body
+      // sit_down → sit_idle → stand_up: three weights that follow the phase, so ANY switch (also getting up half-way down) is a cross-fade
+      const sw = st.sw; let tot = 0; for (const k of ['down', 'idle', 'up']) { sw[k] = approach(sw[k], st.sitPhase === k ? 1 : 0, dt / 0.4); tot += smooth(sw[k]); }
+      W.sit_down = sitW * smooth(sw.down) / tot; W.sit_idle = sitW * smooth(sw.idle) / tot; W.stand_up = sitW * smooth(sw.up) / tot;
+      for (const g of Object.keys(GESTURE_CLIP)) if (act[g + ':upper']) W[g + ':upper'] = smooth(st.w[g]) * gK * sitW * 3;     // ×3: dominate the sitting clip's upper body
       W.idle = (1 - sitW);
     } else {
-      for (const g of Object.keys(GESTURE_CLIP)) W[GESTURE_CLIP[g]] = st.w[g] * gK;
-      const base = 1 - Math.min(1, gSum); W.walk = base * loco.amp; W.idle = base * (1 - loco.amp);
+      let used = 0; for (const g of Object.keys(GESTURE_CLIP)) { W[GESTURE_CLIP[g]] = smooth(st.w[g]) * gK; used += W[GESTURE_CLIP[g]]; }
+      const base = 1 - Math.min(1, used); W.walk = base * loco.amp; W.idle = base * (1 - loco.amp);
     }
-    for (const k of Object.keys(act)) act[k].setEffectiveWeight(W[k] || 0);
+    // a last short follower on every weight: whatever switches above (a gesture's full-body clip ↔ its upper-body copy when
+    // sitting starts, an interrupted clip) reaches the pose over a few frames instead of in one
+    const kf = st.snap ? 1 : 1 - Math.exp(-dt * 16); st.snap = false;
+    for (const k of Object.keys(act)) { const a = st.aw[k] = (st.aw[k] || 0) + ((W[k] || 0) - (st.aw[k] || 0)) * kf; act[k].setEffectiveWeight(a < 0.0005 ? 0 : a); }
     if (act.walk) act.walk.timeScale = clamp(Math.max(loco.v, Math.abs(loco.yawRate) * 0.35) / clipSpeed, 0.5, 1.8);
     if (act.idle) act.idle.timeScale = st.ambient * IDLE_RATE;
     for (const k of ['sit_idle', 'talk', 'listen', 'phone', 'talk:upper', 'listen:upper', 'phone:upper', 'success:upper', 'disappointment:upper']) if (act[k]) act[k].timeScale = k === 'sit_idle' ? st.ambient : 1;
@@ -228,12 +234,12 @@ export function createAnimator(rig, opts = {}) {
     if (st.measure && dt > 0) {
       for (const n of Object.keys(prevQ)) { const p = prevQ[n], q = bone[n].quaternion; if (p.has) { const step = 2 * Math.acos(Math.min(1, Math.abs(p.q.dot(q)))) / DEG, jump = Math.abs(step - p.step); if (step > st.maxStepDeg) { st.maxStepDeg = step; st.maxStepBone = n; } if (jump > st.maxJumpDeg) { st.maxJumpDeg = jump; st.maxJumpBone = n; } p.step = step; } p.q.copy(q); p.has = true; }
       const hp = bone.Hips.getWorldPosition(_a); hp.x -= loco.pos.x; hp.z -= loco.pos.z; if (prevHip.has) { const step = hp.distanceTo(prevHip.p) * 1000, jump = Math.abs(step - prevHip.step); st.maxPelvisStepMm = Math.max(st.maxPelvisStepMm, step); st.maxPelvisJumpMm = Math.max(st.maxPelvisJumpMm, jump); prevHip.step = step; } prevHip.p.copy(hp); prevHip.has = true;
-    } else { for (const p of Object.values(prevQ)) p.has = false; prevHip.has = false; }
+    } else if (!st.measure) { for (const p of Object.values(prevQ)) p.has = false; prevHip.has = false; }
   }
 
   // ---- scene use (stage.js): the scene decides where the character is and where it may walk
   /** Put the character somewhere at once, facing `yaw` (0 = +Z). Drops whatever it was walking to. */
-  function place(x, z, yaw = 0) { loco.pos.set(x, 0, z); loco.yaw = yaw; loco.v = 0; loco.yawRate = 0; loco.script = []; loco.amp = 0; st.blocked = 0; st.sitPhase = 'none'; st.sit = 0; st.sitMix = 0; st.sitWant = false; feet.l.prev = feet.r.prev = null; update(0); }
+  function place(x, z, yaw = 0) { loco.pos.set(x, 0, z); loco.yaw = yaw; loco.v = 0; loco.yawRate = 0; loco.script = []; loco.amp = loco.ampA = 0; st.blocked = 0; st.sitPhase = 'none'; st.sit = 0; st.sw.down = st.sw.idle = st.sw.up = 0; st.snap = true; st.sitWant = false; feet.l.prev = feet.r.prev = null; update(0); }
   /** Walk through `points` ([[x, z], …]) and stop on the last one, then turn to `finalYaw` (when given). */
   function walkPath(points, finalYaw = null) {
     if (!points || !points.length) return false; if (st.sitPhase !== 'none') standUp(); st.blocked = 0;

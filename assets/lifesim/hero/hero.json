@@ -361,13 +361,13 @@
     "bytes": 6506848,
     "sha256": "535781722394b2b86a6165262a0312e48e01fb2b2b8831d788df760a1cff1471"
    },
-   "sit_idle.glb": {
-    "bytes": 6679184,
-    "sha256": "9c53036ca0ea681a79f20556c932aecd01d303e98de6f5fa28d9c31b8560fece"
-   },
    "stand_to_sit.glb": {
     "bytes": 6521844,
     "sha256": "818cece3d061c32eb5809e71bbdeaa5559be6cc85ca000eff9e6a7902b842993"
+   },
+   "sit_idle.glb": {
+    "bytes": 6679184,
+    "sha256": "9c53036ca0ea681a79f20556c932aecd01d303e98de6f5fa28d9c31b8560fece"
    },
    "sit_to_stand.glb": {
     "bytes": 6559876,
@@ -879,8 +879,8 @@
  },
  "animations": {
   "file": "hero-anims.glb",
-  "bytes": 265968,
-  "sha256": "4bd85e504ba4cea8f0c1e5fa16c700e5b7f455d8d5d4508386d9b33b9bd6b9fb",
+  "bytes": 240076,
+  "sha256": "10f919decc6e8cbc9b5435dfe10f60016a97c8c5750c2b80fcdad2d8278cb9ba",
   "keysPerSecond": 15,
   "unitM": 0.01,
   "clips": {
@@ -918,32 +918,9 @@
      "gapAtCutDeg": 6.17,
      "blendedKeys": 8
     },
+    "keysPerSecond": 15,
     "loopGapDeg": 0.04,
     "keys": 64,
-    "tracks": 23
-   },
-   "sit_idle": {
-    "file": "sit_idle.glb",
-    "source": "Armature|Chair_Sit_Idle_M|baselayer",
-    "loop": true,
-    "seconds": 10.667,
-    "sourceKeys": 321,
-    "hipsRangeM": [
-     0.011,
-     0.013,
-     0.013
-    ],
-    "hipsTravelM": [
-     0,
-     0
-    ],
-    "headingTurnedDeg": -0.4,
-    "droppedScaleMax": 0,
-    "droppedTranslationMaxM": 5.7e-8,
-    "restOffsetMaxM": 0.0165,
-    "restOffsetBone": "RightUpLeg",
-    "loopGapDeg": 0.19,
-    "keys": 161,
     "tracks": 23
    },
    "sit_down": {
@@ -966,7 +943,33 @@
     "droppedTranslationMaxM": 5.7e-8,
     "restOffsetMaxM": 0.0165,
     "restOffsetBone": "RightUpLeg",
+    "keysPerSecond": 15,
     "keys": 72,
+    "tracks": 23
+   },
+   "sit_idle": {
+    "file": "sit_idle.glb",
+    "source": "Armature|Chair_Sit_Idle_M|baselayer",
+    "loop": true,
+    "seconds": 10.667,
+    "sourceKeys": 321,
+    "hipsRangeM": [
+     0.011,
+     0.013,
+     0.013
+    ],
+    "hipsTravelM": [
+     0,
+     0
+    ],
+    "headingTurnedDeg": -0.4,
+    "droppedScaleMax": 0,
+    "droppedTranslationMaxM": 5.7e-8,
+    "restOffsetMaxM": 0.0165,
+    "restOffsetBone": "RightUpLeg",
+    "keysPerSecond": 15,
+    "loopGapDeg": 0.19,
+    "keys": 161,
     "tracks": 23
    },
    "stand_up": {
@@ -976,19 +979,20 @@
     "seconds": 6.167,
     "sourceKeys": 186,
     "hipsRangeM": [
-     0.187,
+     0.158,
      0.352,
-     0.467
+     0.432
     ],
     "hipsTravelM": [
-     0.11,
-     0.429
+     -0.01,
+     0.379
     ],
     "headingTurnedDeg": -0.5,
     "droppedScaleMax": 0,
     "droppedTranslationMaxM": 5.7e-8,
     "restOffsetMaxM": 0.0165,
     "restOffsetBone": "RightUpLeg",
+    "keysPerSecond": 15,
     "keys": 94,
     "tracks": 23
    },
@@ -1012,6 +1016,7 @@
     "droppedTranslationMaxM": 5.7e-8,
     "restOffsetMaxM": 0.0165,
     "restOffsetBone": "RightUpLeg",
+    "keysPerSecond": 15,
     "loopGapDeg": 0.04,
     "keys": 79,
     "tracks": 23
@@ -1036,6 +1041,7 @@
     "droppedTranslationMaxM": 3.8e-8,
     "restOffsetMaxM": 0.0165,
     "restOffsetBone": "RightUpLeg",
+    "keysPerSecond": 15,
     "loopGapDeg": 0.3,
     "keys": 141,
     "tracks": 23
@@ -1060,6 +1066,7 @@
     "droppedTranslationMaxM": 5.7e-8,
     "restOffsetMaxM": 0.0165,
     "restOffsetBone": "RightUpLeg",
+    "keysPerSecond": 15,
     "loopGapDeg": 0.41,
     "keys": 152,
     "tracks": 23
@@ -1068,7 +1075,7 @@
     "file": "agree.glb",
     "source": "Armature|Agree_Gesture|baselayer",
     "loop": false,
-    "seconds": 13,
+    "seconds": 4.067,
     "sourceKeys": 391,
     "hipsRangeM": [
      0.209,
@@ -1084,14 +1091,19 @@
     "droppedTranslationMaxM": 5.7e-8,
     "restOffsetMaxM": 0.0165,
     "restOffsetBone": "RightUpLeg",
-    "keys": 196,
+    "window": [
+     0.2,
+     4.27
+    ],
+    "keysPerSecond": 30,
+    "keys": 123,
     "tracks": 23
    },
    "confused": {
     "file": "confused.glb",
     "source": "Armature|Confused_Scratch|baselayer",
     "loop": false,
-    "seconds": 11.5,
+    "seconds": 3.7,
     "sourceKeys": 346,
     "hipsRangeM": [
      0.31,
@@ -1107,7 +1119,12 @@
     "droppedTranslationMaxM": 5.7e-8,
     "restOffsetMaxM": 0.0165,
     "restOffsetBone": "RightUpLeg",
-    "keys": 174,
+    "window": [
+     0.3,
+     4
+    ],
+    "keysPerSecond": 30,
+    "keys": 112,
     "tracks": 23
    }
   },
@@ -1132,6 +1149,7 @@
     "droppedTranslationMaxM": 3.8e-8,
     "restOffsetMaxM": 0.0165,
     "restOffsetBone": "RightUpLeg",
+    "keysPerSecond": 15,
     "loopGapDeg": 0.03,
     "shipped": false,
     "why": "not a calm standing pose (hips turned away from the head, knees bent); the idle is built from listen"

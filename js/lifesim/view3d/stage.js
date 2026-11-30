@@ -73,7 +73,7 @@ export function createStage(host, opts = {}) {
   let capT = null;
   /** One line under the picture (and for a screen reader): the name of the nearest point, a blocked reason, a hint. */
   function caption(text, kind = '', ms = 0) { clearTimeout(capT); capEl.textContent = text || ''; capEl.dataset.kind = kind; capEl.hidden = !text; if (text && ms) capT = setTimeout(() => { if (capEl.textContent === text) hint(); }, ms); }
-  function hint() { if (S.phase !== 'play' || S.flow !== 'scene-active') return caption(''); caption(S.zone === 'out' ? 'הקישו על המדרכה כדי ללכת, או על הדלת כדי להיכנס.' : 'הקישו על נקודה כדי לגשת אליה, או על הרצפה כדי ללכת.', 'hint'); }
+  function hint() { if (S.phase !== 'play' || S.flow !== 'scene-active') return caption(''); caption(S.zone === 'out' ? 'הקשה על המדרכה — ללכת. על הדלת — להיכנס.' : 'הקשה על נקודה — לגשת אליה.', 'hint'); }
   function setStatus(status, reason = null) { S.status = status; S.reason = reason; host.dataset.status = status; host.dataset.reason = reason || ''; loadEl.hidden = status !== 'loading'; }
   function setPhase(p) { S.phase = p; host.dataset.phase = p; refreshLock(); }
   const locked = () => S.phase !== 'play' || S.flow !== 'scene-active';
@@ -216,7 +216,7 @@ export function createStage(host, opts = {}) {
     pointsEl.replaceChildren(); points.clear();
     for (const p of list) {
       const st = p.a ? p.a.state : 'available', b = el('button', 's3-pt', { type: 'button', 'data-point': p.id, 'data-kind': p.kind, 'data-state': st });
-      if (p.action) b.dataset.action = p.action;
+      if (p.action) b.dataset.does = p.action;   // not data-action: that name belongs to the buttons of the sheet
       const why = st === 'blocked' ? ' — חסום: ' + (p.a.reason || '') : st === 'done' ? ' — כבר נעשה, אפשר לראות שוב' : '';
       b.setAttribute('aria-label', p.label + why); if (st === 'blocked') b.setAttribute('aria-disabled', 'true');
       const ic = el('span', 's3-ic', { 'aria-hidden': 'true' }); ic.textContent = st === 'blocked' ? '🔒' : ICON[p.kind] || '•';
@@ -224,7 +224,7 @@ export function createStage(host, opts = {}) {
       if (st === 'done') { const ok = el('span', 's3-ok', { 'aria-hidden': 'true' }); ok.textContent = '✓'; b.append(ok); }
       b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); usePoint(p.id, 'tap'); });
       b.addEventListener('focus', () => { if (!locked()) caption(p.label + why, st === 'blocked' ? 'blocked' : 'near'); });
-      pointsEl.append(b); points.set(p.id, { ...p, el: b, x: 0, y: 0, shown: false, inRange: false });
+      b.hidden = true; pointsEl.append(b); points.set(p.id, { ...p, el: b, x: 0, y: 0, shown: false, inRange: false });
     }
     if (focusId && points.has(focusId)) points.get(focusId).el.focus({ preventScroll: true });
   }
@@ -360,17 +360,18 @@ export function createStage(host, opts = {}) {
       if (!show) continue;
       _v.set(pt.spot.pos[0], pt.spot.pos[1], pt.spot.pos[2]).project(camera);
       let x = (_v.x + 1) / 2 * w, y = (1 - _v.y) / 2 * h; const behind = _v.z > 1;
-      const off = behind || x < 26 || x > w - 26 || y < 26 || y > h - 30; if (behind) { x = w / 2; y = h - 30; }
-      x = clamp(x, 26, w - 26); y = clamp(y, 26, h - 30);
-      for (let k = 0; k < 6; k++) { let hitP = null; for (const q of placed) if (Math.abs(q.x - x) < 46 && Math.abs(q.y - y) < 46) { hitP = q; break; } if (!hitP) break; if (Math.abs(hitP.x - x) >= Math.abs(hitP.y - y) || y <= 30) x = clamp(x + (x >= hitP.x ? 1 : -1) * (48 - Math.abs(hitP.x - x)), 26, w - 26); else y = clamp(y + (y >= hitP.y ? 1 : -1) * (48 - Math.abs(hitP.y - y)), 26, h - 30); }
+      const off = behind || x < 26 || x > w - 26 || y < 26 || y > h - 64; if (behind) { x = w / 2; y = h - 64; }
+      x = clamp(x, 26, w - 26); y = clamp(y, 26, h - 64);
+      for (let k = 0; k < 6; k++) { let hitP = null; for (const q of placed) if (Math.abs(q.x - x) < 46 && Math.abs(q.y - y) < 46) { hitP = q; break; } if (!hitP) break; if (Math.abs(hitP.x - x) >= Math.abs(hitP.y - y) || y <= 30) x = clamp(x + (x >= hitP.x ? 1 : -1) * (48 - Math.abs(hitP.x - x)), 26, w - 26); else y = clamp(y + (y >= hitP.y ? 1 : -1) * (48 - Math.abs(hitP.y - y)), 26, h - 64); }
       placed.push({ x, y }); pt.x = x; pt.y = y; pt.off = off; pt.inRange = !!pt.action && inRange(pt);
       pt.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`; pt.el.dataset.off = off ? '1' : '0'; pt.el.dataset.near = near && near.id === pt.id ? '1' : '0'; pt.el.dataset.side = x > w / 2 ? 'r' : 'l';
     }
     // the owner's name over the owner's head, while it is in the picture
-    _v.set(owner.anim.position.x, 1.95 * (owner.rig.height / 1.75), owner.anim.position.z).project(camera);
-    const showName = !lock && S.zone === 'in' && _v.z < 1 && Math.abs(_v.x) < 0.95 && Math.abs(_v.y) < 0.95 || S.flow === 'dialogue' && S.zone === 'in';
-    nameEl.hidden = !showName; if (showName) nameEl.style.transform = `translate(${Math.round((_v.x + 1) / 2 * w)}px, ${Math.round(clamp((1 - _v.y) / 2 * h - 44, 4, h - 40))}px)`;
-    if (!lock && near && capEl.dataset.kind !== 'blocked' && !S.goal) { const t = (near.action ? 'Enter או הקשה: ' : '') + near.label; if (capEl.textContent !== t) caption(t, 'near'); }
+    _v.set(owner.anim.position.x, owner.rig.height + 0.12, owner.anim.position.z).project(camera);
+    const hp = heroXZ(), nearOwner = Math.hypot(hp[0] - ANCHORS.counter.stand[0], hp[1] - ANCHORS.counter.stand[1]) < 1.6;
+    const showName = S.zone === 'in' && _v.z < 1 && Math.abs(_v.x) < 0.9 && Math.abs(_v.y) < 0.9 && (S.flow === 'dialogue' || (!lock && nearOwner));
+    nameEl.hidden = !showName; if (showName) nameEl.style.transform = `translate(${Math.round(clamp((_v.x + 1) / 2 * w, 80, w - 80))}px, ${Math.round(clamp((1 - _v.y) / 2 * h - 30, 4, h - 40))}px)`;
+    if (!lock && near && capEl.dataset.kind !== 'blocked' && !S.goal) { const t = near.label; if (capEl.textContent !== t) caption(t, 'near'); }
   }
 
   /* ---------------------------------------------------------------- context loss, teardown */

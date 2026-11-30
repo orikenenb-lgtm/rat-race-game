@@ -158,6 +158,7 @@ export function createRig(model, opts = {}) {
   let minY = Infinity, maxY = -Infinity; const box = new THREE.Box3();
   model.traverse((o) => { if (o.isMesh) { o.geometry.computeBoundingBox(); box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); minY = Math.min(minY, box.min.y); maxY = Math.max(maxY, box.max.y); } });
   model.position.set(0, -minY, 0); group.updateMatrixWorld(true);
+  if (!(maxY - minY > 0.5)) { minY = 0; maxY = 1.72 * scale; }
   const bone = {}, rest = {};
   model.traverse((o) => { if (o.isBone) bone[o.name] = o; });
   for (const [name, b] of Object.entries(bone)) rest[name] = { q: b.quaternion.clone(), p: b.position.clone(), wq: b.getWorldQuaternion(new THREE.Quaternion()), wp: b.getWorldPosition(new THREE.Vector3()) };

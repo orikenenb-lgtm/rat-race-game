@@ -5,6 +5,100 @@
 // shows one at a time (the section bar), and the decision bar at the bottom is always within reach.
 import { h, rich, money, num, days, lines, pct } from '../dom.js';
 import { SOURCE_ICON } from '../text.js';
+import { reducedMotion } from '../../../motion.js';
+
+/* ------------------------------------------------------------------ the 3D stage (js/lifesim/view3d/stage.js) on this page
+   The stage is a second way to LOOK at the same scene. It is created here, lives in one persistent element that is moved
+   into the slot of every render, and can only do two things to the game: ask for an entry of `actions` (run through the very
+   same function as the button of that entry) and report that it is ready / failed / gone. Preferences (rr2-life:ui):
+     lite3d     "מצב קל (בלי תלת־ממד)" — the scene is the decision sheet alone
+     q3d        'auto' | 'high' | 'medium' | 'low'
+     skipIntro  no camera move on the way in
+   three.js and the models are fetched only when a scene is really shown in 3D (dynamic import). */
+const STAGE_MOD = '../../view3d/stage.js', EXIT_GUARD_MS = 8000, LOAD_GUARD_MS = 40000;
+const S3 = { stage: null, host: null, status: 'none', reason: null, instance: null, exiting: false, token: 0, mod: null, start: null, tier: null, focus: null, force: false, guard: null, tierNote: null };
+const QUALITY = [['auto', 'אוטומטי'], ['high', 'גבוהה'], ['medium', 'בינונית'], ['low', 'נמוכה']];
+const FAIL_TEXT = { 'no-webgl': 'הדפדפן הזה לא מציג תלת־ממד.', 'load-failed': 'קובצי הסצנה לא הגיעו (אולי אין חיבור).', 'load-timeout': 'טעינת הסצנה נמשכה יותר מדי.', 'context-lost': 'התצוגה התלת־ממדית נעצרה (הדפדפן שחרר את הזיכרון הגרפי).', timeout: 'טעינת הסצנה נמשכה יותר מדי.' };
+/** What the button of an action does — the one place both the sheet and the 3D points go through. */
+export function runAction(ctx, a) { return a.type === 'talk' ? ctx.send({ type: 'talk' }) : a.type === 'leave' ? ctx.leave() : ctx.propose(a.type, a.args); }
+const prefsOf = (ctx) => (ctx.store ? ctx.store.prefs() : {});
+const wants3d = (ctx, v) => !!v && !prefsOf(ctx).lite3d && (!v.lite || S3.force) && S3.status !== 'lost' && S3.status !== 'failed';
+function drop() {
+  clearTimeout(S3.guard); S3.token++;
+  if (S3.stage) { try { S3.stage.dispose(); } catch (e) { console.warn('scene3d: dispose', e); } S3.stage = null; }
+  if (S3.host) { S3.host.remove(); delete S3.host.__stage; }
+  S3.exiting = false; S3.instance = null;
+}
+function start(ctx, v, flow) {
+  const token = ++S3.token, p = prefsOf(ctx), progressed = v.numbers && ((v.numbers.asked || []).length || (v.numbers.inspected || []).length || v.numbers.offers);
+  S3.status = 'loading'; S3.reason = null; S3.instance = v.instance; S3.exiting = false;
+  const fail = (reason) => { if (token !== S3.token) return; drop(); S3.status = reason === 'context-lost' ? 'lost' : 'failed'; S3.reason = reason; if (ctx.st && ctx.st.flow.state === 'scene-loading') ctx.send({ type: 'sceneFailed', error: reason }); else { ctx.toast((FAIL_TEXT[reason] || 'התצוגה התלת־ממדית לא נפתחה.') + ' ממשיכים בדף ההחלטה — שום דבר לא אבד.'); ctx.redraw(); } };
+  S3.guard = setTimeout(() => fail('load-timeout'), LOAD_GUARD_MS);
+  (S3.mod = S3.mod || import(STAGE_MOD)).then((m) => {
+    if (token !== S3.token || !S3.host || !S3.host.isConnected) { if (token === S3.token) { S3.status = 'none'; clearTimeout(S3.guard); } return; }
+    const entering = flow === 'scene-loading';
+    const stage = S3.stage = m.createStage(S3.host, {
+      quality: S3.tier || (QUALITY.some((q) => q[0] === p.q3d) ? p.q3d : 'auto'), reducedMotion: reducedMotion(), shop: v.place && v.place.shop,
+      intro: entering && !p.skipIntro && v.visits <= 1, start: S3.start || (!entering && progressed ? { pos: [1.6, -1.15], yaw: Math.PI } : null),
+      onAction: (id, pt) => { const view = ctx.view, a = view && view.actions.find((x) => x.id === id); if (!a || a.state === 'blocked' || ctx.st.flow.state !== 'scene-active') return;
+        if (pt.kind === 'offer' && a.type === 'offer') { ctx.sceneTab('offer', true); ctx.toast('בוחרים ברשימה כמה להציע.'); return; }      // a point never picks an amount: it opens the list of offers
+        ctx.ui.sceneTab = sectionOf(a.type); runAction(ctx, a); },
+      onSay: (text) => ctx.announce(text),
+      onLost: (reason) => fail(reason),
+      onTier: (tier) => { if (token !== S3.token || (p.q3d && p.q3d !== 'auto')) return; S3.start = stage.where(); S3.tier = tier; S3.tierNote = 'התצוגה ירדה לאיכות ' + (QUALITY.find((q) => q[0] === tier) || [0, tier])[1] + ' כדי לרוץ חלק.'; drop(); S3.status = 'none'; ctx.redraw(); },
+    });
+    S3.start = null; S3.host.__stage = stage; stage.sync(v, flow);
+    return stage.ready.then(() => { if (token !== S3.token) return null; clearTimeout(S3.guard); S3.status = 'ready'; ctx.redraw(); return stage.enter(); })
+      .then(() => { if (token === S3.token && ctx.st && ctx.st.flow.state === 'scene-loading') ctx.send({ type: 'sceneReady' }); });
+  }).catch((e) => { if (e && e.reason === 'aborted') return; console.warn('scene3d: not shown', e); fail(e && e.reason ? e.reason : 'load-failed'); });
+}
+export const scene3d = {
+  /** main.js → what `scene-loading` answers by itself: the plain view when the player chose it, else nothing (the stage answers). */
+  loading(ctx) { return prefsOf(ctx).lite3d ? { type: 'useLite' } : null; },
+  /** main.js → is the way out being played by the stage (then `returned` is sent when it ends)? */
+  leaving(ctx) { return !!(S3.stage && S3.status === 'ready' && ctx.ui.tab === 'board' && !reducedMotion() && !ctx.ui.fatal); },
+  /** main.js, before the page is rebuilt: remember a focus that lives inside the stage. */
+  before() { const a = document.activeElement; S3.focus = S3.host && a && S3.host.contains(a) ? a : null; },
+  /** main.js, after the page was rebuilt: put the stage into its slot, tell it what the view is now, or let it go. */
+  after(ctx) {
+    const st = ctx.ui.screen === 'game' ? ctx.st : null, cur = st && st.flow.cur, flow = st ? st.flow.state : null;
+    if (st && (flow === 'rolling' || flow === 'moving' || flow === 'landing') && cur && cur.level && cur.level !== 'A' && !prefsOf(ctx).lite3d && !S3.mod) S3.mod = import(STAGE_MOD).catch(() => { S3.mod = null; });   // the square is known from the roll: fetch the 3D code while the pawn walks
+    const v = cur && cur.scene ? ctx.view : null;
+    if (!v) { if (S3.stage || S3.status !== 'none') { drop(); S3.status = 'none'; S3.reason = null; S3.force = false; S3.tier = null; S3.tierNote = null; } return; }
+    if (S3.instance && S3.instance !== v.instance) { drop(); S3.status = 'none'; }
+    if (!wants3d(ctx, v)) { if (S3.stage || S3.status === 'loading') { drop(); if (S3.status === 'loading' || S3.status === 'ready') S3.status = 'none'; } return; }
+    const slot = document.getElementById('ls3dSlot');
+    if (!slot) { if (S3.stage) S3.stage.pause(true); return; }                     // another tab of the game is open: keep the scene, stop drawing
+    if (!S3.host) { S3.host = document.createElement('div'); S3.host.className = 'ls-stage-host'; S3.host.id = 'lsStage'; }
+    slot.append(S3.host);
+    if (S3.focus && S3.focus.isConnected && (!document.activeElement || document.activeElement === document.body)) S3.focus.focus({ preventScroll: true }); S3.focus = null;   // only when nothing else took the focus
+    if (!S3.stage && S3.status === 'none') return start(ctx, v, flow);
+    if (!S3.stage) return;
+    S3.stage.setReducedMotion(reducedMotion()); S3.stage.pause(false); S3.stage.sync(v, flow);
+    if (flow === 'returning' && !S3.exiting && S3.status === 'ready') {
+      S3.exiting = true; const token = S3.token, done = () => { if (token === S3.token && ctx.st && ctx.st.flow.state === 'returning') ctx.send({ type: 'returned' }); };
+      S3.guard = setTimeout(done, EXIT_GUARD_MS); S3.stage.exit().then(() => { clearTimeout(S3.guard); done(); });
+    }
+  },
+  /** For the page's own notices. */
+  get status() { return S3.status; }, get reason() { return S3.reason; },
+  retry(ctx) { drop(); S3.status = 'none'; S3.reason = null; ctx.redraw(); },
+  walkTo(id) { if (S3.stage && S3.status === 'ready') S3.stage.goTo(id); },
+};
+function stageSlot(ctx, v) {
+  return h('div', { class: 'ls-stage3d', id: 'ls3dSlot', 'data-status': S3.status });
+}
+/** The display settings of the scene: shown in both modes, so the plain view can always be left again. */
+function displaySettings(ctx, v) {
+  const p = prefsOf(ctx), set = (patch) => { ctx.store.setPrefs(patch); if ('lite3d' in patch) { S3.force = !patch.lite3d; if (S3.status === 'failed' || S3.status === 'lost') S3.status = 'none'; } if ('q3d' in patch) { S3.start = S3.stage ? S3.stage.where() : null; S3.tier = null; drop(); S3.status = 'none'; } ctx.redraw(); };
+  return h('details', { class: 'ls-panel ls-3dset', id: 'ls3dSet' }, h('summary', { 'data-k': 'set3d' }, 'תצוגת הסצנה: ', p.lite3d || (v.lite && !S3.force) ? 'מצב קל' : S3.status === 'ready' ? 'תלת־ממד' : S3.status === 'loading' ? 'תלת־ממד (נטען)' : 'דף ההחלטה'),
+    h('label', { class: 'ls-check' }, h('input', { type: 'checkbox', id: 'ls3dLite', k: 'set-lite', checked: !!p.lite3d || (v.lite && !S3.force), chg: (e) => set({ lite3d: e.target.checked }) }), h('span', null, 'מצב קל (בלי תלת־ממד)')),
+    h('label', { class: 'ls-check' }, h('input', { type: 'checkbox', id: 'ls3dSkip', k: 'set-skip', checked: !!p.skipIntro, chg: (e) => set({ skipIntro: e.target.checked }) }), h('span', null, 'לדלג על מעבר הכניסה לסצנה')),
+    h('label', { class: 'ls-field', for: 'ls3dQ' }, 'איכות התלת־ממד'),
+    h('select', { id: 'ls3dQ', k: 'set-q', class: 'ls-select', chg: (e) => set({ q3d: e.target.value }) }, QUALITY.map(([id, name]) => h('option', { value: id, selected: (p.q3d || 'auto') === id }, name))),
+    S3.tierNote ? h('p', { class: 'note', id: 'ls3dTierNote' }, S3.tierNote) : null,
+    h('p', { class: 'note' }, 'בשני המצבים זו אותה סצנה: אותם נתונים, אותן פעולות, אותה תוצאה. מה שנעשה שמור בכל רגע.'));
+}
 
 const costOf = (c) => { const out = []; if (c && c.money) out.push(money(c.money)); if (c && c.days) out.push(rich(days(c.days))); return out.length ? out.map((x, i) => [i ? ' · ' : '', x]) : null; };
 export const SECTIONS = [['known', 'ידוע'], ['check', 'לבדוק'], ['talk', 'לדבר'], ['offer', 'להתמקח'], ['decide', 'להחליט']];
@@ -13,7 +107,7 @@ export const sectionOf = (type) => (type === 'talk' ? 'talk' : type === 'inspect
 
 function actionButton(ctx, a, extraClass = '') {
   const blocked = a.state === 'blocked', done = a.state === 'done', cost = costOf(a.cost);
-  const go = () => (a.type === 'talk' ? ctx.send({ type: 'talk' }) : a.type === 'leave' ? ctx.leave() : ctx.propose(a.type, a.args));
+  const go = () => { scene3d.walkTo(a.id); return runAction(ctx, a); };
   return h('li', { class: 'ls-act' + (blocked ? ' blocked' : '') + (done ? ' done' : '') + (a.insult ? ' insult' : '') },
     h('button', { class: (a.type === 'buy' ? 'primary ' : '') + 'ls-actbtn ' + extraClass, k: 'act-' + a.id, 'data-action': a.id, 'data-insult': a.insult ? '1' : null, disabledWhy: blocked ? a.reason : null, act: blocked ? null : go },
       h('span', { class: 'ls-act-label' }, done ? '✓ ' : '', rich(a.label), a.insult && !blocked ? h('span', { class: 'b warn ls-insult-tag' }, 'הצעה מעליבה') : null),
@@ -54,8 +148,15 @@ function offerLine(o, who) {
 
 export function renderScene(ctx) {
   const v = ctx.view, st = ctx.st, flow = st.flow.state, ui = ctx.ui;
-  if (flow === 'scene-loading') return h('div', { class: 'ls-scene' }, h('div', { class: 'ls-panel ls-load', role: 'status' }, h('h1', { id: 'lsH', tabindex: '-1' }, rich(v.title)), h('p', null, 'נכנסים למקום…'),
-    ui.sceneStuck ? h('div', { class: 'acts' }, h('button', { class: 'primary', k: 'lite', act: () => ctx.send({ type: 'useLite' }) }, 'לפתוח בתצוגה פשוטה'), h('button', { k: 'bar-leave', act: () => ctx.leave() }, 'לחזור ללוח (בלי עלות)')) : null));
+  const on3d = wants3d(ctx, v), failed = S3.status === 'failed' || S3.status === 'lost' || ui.sceneStuck;
+  if (flow === 'scene-loading') return h('div', { class: 'ls-scene' + (on3d ? ' has-3d' : ''), 'data-loading': '1' },
+    on3d ? stageSlot(ctx, v) : null,
+    h('div', { class: 'ls-panel ls-load', role: 'status', id: 'lsSceneLoad' }, h('h1', { id: 'lsH', tabindex: '-1' }, rich(v.title)),
+      failed ? [h('p', { id: 'lsSceneFail', class: 'ls-warn' }, FAIL_TEXT[S3.reason] || FAIL_TEXT[st.flow.cur.scene && st.flow.cur.scene.error] || 'הסצנה לא נפתחה.', ' שום דבר לא אבד.'),
+        h('div', { class: 'acts' }, h('button', { class: 'primary', k: 'retry3d', id: 'ls3dRetry', act: () => { ui.sceneStuck = false; scene3d.retry(ctx); } }, 'לנסות שוב'), h('button', { k: 'lite', act: () => ctx.send({ type: 'useLite' }) }, 'לפתוח בתצוגה פשוטה'), h('button', { k: 'bar-leave', act: () => ctx.leave() }, 'לחזור ללוח (בלי עלות)'))]
+        : [h('p', null, 'נכנסים למקום…'), h('div', { class: 'acts' }, h('button', { k: 'lite', act: () => ctx.send({ type: 'useLite' }) }, 'לפתוח בתצוגה פשוטה'), h('button', { k: 'bar-leave', act: () => ctx.leave() }, 'לחזור ללוח (בלי עלות)'))]));
+  if (flow === 'returning') return h('div', { class: 'ls-scene has-3d', 'data-scene': v.scene, 'data-leaving': '1' }, stageSlot(ctx, v),
+    h('div', { class: 'ls-panel ls-load', role: 'status' }, h('h1', { id: 'lsH', tabindex: '-1' }, 'חוזרים ללוח…'), h('div', { class: 'acts' }, h('button', { class: 'primary', k: 'skip-exit', id: 'lsSkipExit', act: () => ctx.send({ type: 'returned' }) }, 'לדלג'))));
   const who = v.cast[0], n = v.numbers, f = who.g === 'f', talking = flow === 'dialogue';
   const of = (type) => v.actions.filter((a) => sectionOf(a.type) === type && a.type !== 'leave');
   const leave = v.actions.find((a) => a.type === 'leave'), last = ui.sceneLast;
@@ -68,7 +169,10 @@ export function renderScene(ctx) {
     h('h2', { id: 'lsSec-' + id, tabindex: '-1' }, title), kids);
   const acts = (list) => (list.length ? h('ul', { class: 'ls-acts' }, list.map((a) => actionButton(ctx, a))) : null);
   const insultPrice = n.insultBelow, rule = n.insult;
-  return h('div', { class: 'ls-scene', 'data-scene': v.scene, 'data-instance': v.instance, 'data-sec': sec },
+  return h('div', { class: 'ls-scene' + (on3d ? ' has-3d' : ''), 'data-scene': v.scene, 'data-instance': v.instance, 'data-sec': sec, 'data-view': on3d ? '3d' : 'sheet' },
+    on3d ? stageSlot(ctx, v) : null,
+    S3.status === 'lost' || S3.status === 'failed' ? h('p', { class: 'ls-banner warn', id: 'ls3dGone', role: 'status' }, FAIL_TEXT[S3.reason] || 'התצוגה התלת־ממדית לא נפתחה.', ' ממשיכים בדף ההחלטה — אותן פעולות, שום דבר לא אבד. ', h('button', { class: 'ls-link', k: 'retry3d', id: 'ls3dRetry', act: () => scene3d.retry(ctx) }, 'לנסות שוב בתלת־ממד')) : null,
+    displaySettings(ctx, v),
     h('header', { class: 'ls-panel ls-scene-head' },
       h('p', { class: 'ls-kicker' }, 'סצנת החלטה · ביקור ', num(v.visits)),
       h('h1', { id: 'lsH', tabindex: '-1' }, rich(v.title)),
