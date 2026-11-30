@@ -195,9 +195,10 @@ async def sec_context(b):
     check(s['status'] == 'ready' and frac > 0.015 and cols >= 12, f'context: after the browser restores the context the 3D view is back and draws the model ({frac:.1%}, {cols} colours)')
     check(await ev(pg, f"{V}.state().clip") == 'talk', 'context: the clip that was playing is still the current one')
     await ev(pg, f"{V}.play('idle')")
-    for _ in range(2):
+    for _ in range(6):   # no pause between the calls: the loss can land in the middle of a frame
         await ev(pg, f"{V}.debug.loseContext()"); await pg.wait_for_selector('#qaStage[data-status="fallback"]'); await ev(pg, f"{V}.debug.restoreContext()"); await ready(pg)
-    frac, cols = await visible(pg); check(frac > 0.015, f'context: two more loss / restore rounds still end with a drawn model ({frac:.1%})')
+        await ev(pg, f"{V}.play('success')")
+    frac, cols = await visible(pg); check(frac > 0.015, f'context: six more loss / restore rounds, each straight after starting a clip, still end with a drawn model ({frac:.1%})')
     await ctx.close()
 
 # ---------------------------------------------------------------- load failure

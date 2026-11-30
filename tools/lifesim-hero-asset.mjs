@@ -21,7 +21,8 @@
 //   6. textures re-encoded as WebP (EXT_texture_webp — decoded by the browser, no decoder script): skin 1024² q90, eye 512²
 //      (LOSSY: from 1024²), lashes / brows 512² lossless alpha.
 //   8. trousers: the waist band is a coarse ring (the whole garment is 392 triangles) whose corners poke through the polo's hem.
-//      Triangles that lie entirely above the hem + 1.3 cm are always under the shirt → removed (LOSSY if a shirt is ever shorter).
+//      Its vertices above the hem are pulled 11 % towards the body axis (eased in over 5 cm), so the band sits under the shirt.
+//      (Cutting the hidden triangles away instead opened a strip of bare skin when the character sits.)
 //   7. KHR_mesh_quantization: normals 10 bit, UV 12, weights 8 (read natively by three's GLTFLoader). Positions stay float32:
 //      quantising them makes gltf-transform write one skin per mesh (8 skeletons instead of 1) for a saving of about 80 KB.
 import { readFileSync, writeFileSync, statSync } from 'node:fs';
@@ -44,8 +45,8 @@ const args = process.argv.slice(2); const src = args.find((a) => !a.startsWith('
 if (!src) { console.error('usage: node tools/lifesim-hero-asset.mjs <source.glb> [--keep-mouth] [--inspect]'); process.exit(2); }
 const KEEP_MOUTH = args.includes('--keep-mouth');
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
-const WAIST_CUT = 0.03;   // metres in the export's space: 1.3 cm above the polo's hem (y = 0.017)
-let trimmed = 0;
+const TUCK_FROM = 0.0, TUCK_OVER = 0.05, TUCK = 0.11;   // metres in the export's space (the polo's hem is at y = 0.017)
+let tucked = 0;
 const sha = (buf) => createHash('sha256').update(buf).digest('hex');
 
 function summary(doc) {
@@ -75,14 +76,15 @@ async function build(variant) {
     }
     p.setIndices(doc.createAccessor().setType('SCALAR').setArray(new Uint16Array(keep)).setBuffer(r.listBuffers()[0]));
   }
-  // 8. trousers under the shirt
+  // 8. trousers under the shirt: tuck the waistband in
   for (const m of r.listMeshes()) if (m.getName() === 'cargo_pants') for (const p of m.listPrimitives()) {
-    const pos = p.getAttribute('POSITION'), idx = p.getIndices(), keep = []; let cut = 0;
-    for (let i = 0; i < idx.getCount(); i += 3) {
-      const t = [idx.getScalar(i), idx.getScalar(i + 1), idx.getScalar(i + 2)];
-      if (Math.min(...t.map((v) => pos.getElement(v, [])[1])) > WAIST_CUT) cut++; else keep.push(...t);
+    const pos = p.getAttribute('POSITION'), v = [0, 0, 0]; let zc = 0, n = 0;
+    for (let i = 0; i < pos.getCount(); i++) { pos.getElement(i, v); if (v[1] > TUCK_FROM + TUCK_OVER) { zc += v[2]; n++; } }
+    zc = n ? zc / n : 0;
+    for (let i = 0; i < pos.getCount(); i++) {
+      pos.getElement(i, v); const t = Math.min(1, Math.max(0, (v[1] - TUCK_FROM) / TUCK_OVER)), k = 1 - TUCK * t * t * (3 - 2 * t);
+      if (t > 0) { pos.setElement(i, [v[0] * k, v[1], zc + (v[2] - zc) * k]); tucked++; }
     }
-    p.setIndices(doc.createAccessor().setType('SCALAR').setArray(new Uint16Array(keep)).setBuffer(r.listBuffers()[0])); trimmed = cut;
   }
   // 1, 2, 5. materials
   for (const m of r.listMaterials()) {
@@ -119,7 +121,7 @@ const hi = await build('hi'), lo = await build('lo');
 const manifest = {
   note: 'Written by tools/lifesim-hero-asset.mjs — do not edit by hand. Licences and sources: docs/life-sim/ASSETS.md',
   tools: { '@gltf-transform/core': pkgv('@gltf-transform/core'), sharp: pkgv('sharp'), node: process.version },
-  options: { keepMouth: KEEP_MOUTH, waistCut: WAIST_CUT, trouserTrianglesRemoved: trimmed },
+  options: { keepMouth: KEEP_MOUTH, waistTuck: TUCK, trouserVerticesTucked: tucked / 2 },
   source: { file: 'hero.glb (Blender export, not in the repository)', bytes: srcBuf.length, sha256: sha(srcBuf), ...before },
   variants: { high: hi, low: lo },
 };

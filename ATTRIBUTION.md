@@ -24,8 +24,14 @@ Notes:
 
 ## The game's own assets
 
-- 3D models (`assets/**/*.glb`), card art (`assets/**/*.png|webp`): made for this game in Blender from the scripts in
-  `blender/` (`build_*.py`, `rr_lib.py`). Owned by the project; no third-party models or textures.
+- 3D models of the board and the pawns (`assets/**/*.glb` outside `assets/lifesim/`), card art (`assets/**/*.png|webp`):
+  made for this game in Blender from the scripts in `blender/` (`build_*.py`, `rr_lib.py`). Owned by the project; no
+  third-party models or textures.
+- The life-mode character (`assets/lifesim/hero/*.glb`, experimental, behind the flag `lifesim`): assembled in Blender with the
+  MPFB 2 add-on (GPL, a tool only) from **MakeHuman assets under CC0** — the core / system assets and the packs `hair01`
+  (`culturalibre_hair_05`), `shirts01` (`namuhekam_male_polo_shirt`) and `pants01` (`cortu_cargo_pants`);
+  <https://static.makehumancommunity.org/assets/assetpacks/index.html>. Sources, checks, tools and every change:
+  `docs/life-sim/ASSETS.md`.
 - Sound effects: synthesised at run time with the Web Audio API (`js/audio.js`); no audio files.
 - Icons: inline SVG and emoji drawn by the browser's own emoji font.
 

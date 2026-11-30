@@ -409,3 +409,71 @@ Known gaps (do not present as finished):
 
 How to resume: `cd /home/claude/wt-life-fix && git status && git log --oneline -6`, serve with
 `python3 -m http.server 14800 --bind 127.0.0.1`, run `PYTHONDONTWRITEBYTECODE=1 python3 tests/lifesim_ui_e2e.py [--only=…]`.
+
+---
+
+## Worker 3D — first feasibility proof of the character (branch `work/life-3d`, from `work/life-ui2` e0ad99e)
+
+Brief v2 §7, §10 (camera presets only), §26, §28 stage 3. **One character in the browser — no environment, not wired into
+`life.html`.** Full write-up, measurements and the honest verdict: `04-VISUAL-3D.md` §11. Sources and licences: `ASSETS.md`.
+
+What was built:
+- `tools/lifesim-hero-asset.mjs` — the Blender export (5,869,464 B, 45,082 triangles) → `assets/lifesim/hero/hero.glb`
+  (1,002,856 B, 36,534 triangles) + `hero-lo.glb` (896,916 B) + `hero.json` (manifest) + `hero-card.webp`.
+  The export itself is not in the repository (SHA-256 in `hero.json`).
+- `js/lifesim/view3d/` — `viewer.js` (renderer, lights, shadow, tiers, camera, 2D card, context loss, pause, dispose,
+  readouts), `character.js` (load, material fix-ups, rig), `anim.js` (procedural animation), `quality.js`, `fallback.js`,
+  `labels.js`, and the QA page's `qa-boot.js` (flag gate) + `qa.js`. Imports three.js and its own files only.
+- `life-qa.html?ff=lifesim` + `css/lifesim-3d.css` — the QA scene. Not linked from the game.
+- three.js: nothing new vendored (`GLTFLoader` and `OrbitControls` r170 were already there; WebP and mesh quantisation need no
+  decoder; `SkeletonUtils` is not needed for one character).
+
+Last run on this branch (real counts, all run here, server on port 14900):
+`tests/lifesim_3d_e2e.py` with every section and `perf`: **133 passed, 0 failed** (flag 4 · load 10 · clips 40 · quality 16 ·
+context 6 · fail 3 · memory 4 · motion 11 · controls 23 · layout 8 · axe 4 · shots 2 · perf 1 · no page / console error 1);
+the default run (without `perf`) is the same minus one. `tests/lifesim_view3d.test.mjs` **97 / 0**.
+`tests/lifesim_ui_e2e.py` **208 passed, 0 failed** (full run on this branch before the last viewer-only fixes; its `flag`
+section re-run after them: 8 / 0 — the flag-off lobby still makes 0 lifesim requests) · `flags` 19 / 0 · `preload` 221 / 0 ·
+`saves` 156 / 0 · `account_local` 9 / 0 · `fallback_reasons` 150 / 150 · `guard_lint` 0 violations ·
+`node tools/build-edge.mjs --check` exit 0. Flag `lifesim` is still `false` by default. No pinned engine file was touched.
+Not re-run in this lane: the other `lifesim_*.test.mjs` suites, `lobby_e2e.py`, `contrast` (nothing they read was changed).
+
+Measured (details and the table: `04-VISUAL-3D.md` §11.5–11.6, raw: `data/perf-3d.json`):
+- **Software rendering only** — `ANGLE (Mesa, Vulkan 1.4.335 (llvmpipe (LLVM 20.1.2 256 bits) (0x00000000)), llvmpipe)`. Not a phone, not a GPU.
+  Low tier: 18 ms / frame at a 346×523 canvas; high tier: 138 ms at 692×1046.
+  These say which tier costs more pixels, nothing else. At 1280×800 the QA stage is only 588×576, so high and medium differ there by the shadow map alone.
+- Machine-independent: 11 draw calls / 36,586 triangles per frame without the shadow map, 17 / 72,560 with it;
+  11 geometries, 7 textures; model 0.96 MB; scripts 0.92 MB uncompressed (three.js 0.66 MB of it).
+- Foot sliding over 35 steps / 4.226 m: mean 5.74 mm, worst 21.3 mm per stance. Largest step-to-step change of a
+  bone's rotation: 6.28° inside clips, 4.42° across 15 interrupted clips.
+- 10 open / close cycles: `renderer.info` identical after every re-open; JS heap after GC 4.64 → 5.79 MB
+  (a 30-cycle run flattened at about 5.9 MB).
+
+Found and fixed on the way:
+- A context that is lost in the middle of a frame made three.js compile a shader against the dead context and throw
+  (`Cannot read properties of null (reading 'trim')`), after which the restored view stayed empty. The viewer now never draws
+  on a lost context and rebuilds itself if the first frame after a restore fails; the suite does 6 extra loss / restore
+  rounds straight after starting a clip.
+- A fully straight leg is an IK singularity (a millimetre at the ankle turns the knee by degrees → a visible snap at every
+  step); legs are kept at ≤ 99.2 % of their length.
+
+Known gaps (do not present as finished):
+- **The face cannot move**: no blink, no mouth, no expressions, no gaze — the export has no morph targets, jaw bone or eye
+  bones. Brief §7 asks for all four. This needs the asset, not code.
+- Every tier draws the same 36,534-triangle mesh: over the triangle budget of `04-VISUAL-3D.md` §6 on every tier; no LODs.
+- Animation is procedural and reads as such (list in §11.7). Good enough to judge the pipeline, not a final performance.
+- Visual defects of the asset: shoulder seam ridge with the arms down, polo collar / hem unlike the render, 392-triangle
+  trousers, bare skin between hem and trousers when seated (list in §11.7).
+- No environment, no camera transition from the board, no interaction; the three camera families of §10 are not compared.
+- The automatic step-down rule (median frame > 45 ms) is untested: on this machine `auto` starts at the lowest tier.
+- **No real-device measurement exists.** The ten things to measure on the owner's phone are listed in §11.8.
+- The per-file origin of the MakeHuman pieces is taken from the build record, not re-verified (`ASSETS.md`).
+- Hebrew of the QA page was read by its author only.
+
+How to resume: `cd /home/claude/wt-life-fix && git status && git log --oneline -6`; serve with
+`python3 -m http.server 14900 --bind 127.0.0.1`; open `http://127.0.0.1:14900/life-qa.html?ff=lifesim` (presets:
+`&shot=face|full|walk|sit|talk`, `&q=high|medium|low|2d`, `&light=interior`, `&motion=reduce`);
+run `PYTHONDONTWRITEBYTECODE=1 python3 tests/lifesim_3d_e2e.py [--only=…] [--only=…,perf]` and `node tests/lifesim_view3d.test.mjs`.
+Rebuilding the model needs the Blender export and `@gltf-transform` + `sharp` installed outside the repository (`ASSETS.md`).
+Screenshots: `/home/claude/audit/shots/life-3d/` (59 files): `390_*` and `1280_*` (face, full, back, 8 walk frames, 4 sit,
+6 gestures, turn, both lights, the page), `page_<size>` ×4, the three fallback cards, `quality_medium_dpr2`, `flag_off_qa`.

@@ -1,0 +1,309 @@
+{
+ "note": "Measured by tests/lifesim_3d_e2e.py --only=perf. SOFTWARE RENDERING on a server with no GPU (see renderer): these frame times are NOT phone or desktop-GPU numbers. Bytes, draw calls, triangles and renderer.info counts do not depend on the machine.",
+ "date": "2026-11-30",
+ "machine": {
+  "cpus": 2,
+  "gpu": null
+ },
+ "browser": "153.0.8010.12",
+ "runs": [
+  {
+   "viewport": "390x844",
+   "deviceScaleFactor": 3,
+   "tier": "high",
+   "canvas": [
+    692,
+    1046
+   ],
+   "pixelRatio": 2,
+   "readyMs": 784,
+   "modelBytes": 1002856,
+   "modelFetchParseMs": 90,
+   "firstFrameMs": 345,
+   "transfer": {
+    "modelBytes": 1003156,
+    "scriptBytes": 969434,
+    "allBytes": 2124156,
+    "threeBytes": 691948
+   },
+   "drawCalls": 17,
+   "triangles": 72560,
+   "geometries": 11,
+   "textures": 7,
+   "programs": 8,
+   "textureBytesEstimate": 9812649,
+   "shadowMapBytesEstimate": 16777216,
+   "idle": {
+    "fps": 7.2,
+    "frameMs": 138.36,
+    "frameMedianMs": 133.3,
+    "frameP95Ms": 183.4,
+    "renderMs": 3.97,
+    "frames": 53
+   },
+   "walk": {
+    "fps": 7.6,
+    "frameMs": 132.27,
+    "frameMedianMs": 133.3,
+    "frameP95Ms": 166.6,
+    "renderMs": 2.25,
+    "frames": 110
+   }
+  },
+  {
+   "viewport": "390x844",
+   "deviceScaleFactor": 3,
+   "tier": "medium",
+   "canvas": [
+    519,
+    784
+   ],
+   "pixelRatio": 1.5,
+   "readyMs": 510,
+   "modelBytes": 1002856,
+   "modelFetchParseMs": 69,
+   "firstFrameMs": 245,
+   "transfer": {
+    "modelBytes": 1003156,
+    "scriptBytes": 969434,
+    "allBytes": 2124156,
+    "threeBytes": 691948
+   },
+   "drawCalls": 17,
+   "triangles": 72560,
+   "geometries": 11,
+   "textures": 7,
+   "programs": 8,
+   "textureBytesEstimate": 9812649,
+   "shadowMapBytesEstimate": 4194304,
+   "idle": {
+    "fps": 13,
+    "frameMs": 76.66,
+    "frameMedianMs": 66.7,
+    "frameP95Ms": 100,
+    "renderMs": 1.84,
+    "frames": 95
+   },
+   "walk": {
+    "fps": 13.4,
+    "frameMs": 74.9,
+    "frameMedianMs": 66.7,
+    "frameP95Ms": 99.9,
+    "renderMs": 0.6,
+    "frames": 180
+   }
+  },
+  {
+   "viewport": "390x844",
+   "deviceScaleFactor": 3,
+   "tier": "low",
+   "canvas": [
+    346,
+    523
+   ],
+   "pixelRatio": 1,
+   "readyMs": 418,
+   "modelBytes": 896916,
+   "modelFetchParseMs": 70,
+   "firstFrameMs": 214,
+   "transfer": {
+    "modelBytes": 897216,
+    "scriptBytes": 969434,
+    "allBytes": 2018216,
+    "threeBytes": 691948
+   },
+   "drawCalls": 11,
+   "triangles": 36586,
+   "geometries": 11,
+   "textures": 6,
+   "programs": 7,
+   "textureBytesEstimate": 2472617,
+   "shadowMapBytesEstimate": 0,
+   "idle": {
+    "fps": 56.8,
+    "frameMs": 17.59,
+    "frameMedianMs": 16.7,
+    "frameP95Ms": 33.3,
+    "renderMs": 0.43,
+    "frames": 180
+   },
+   "walk": {
+    "fps": 60,
+    "frameMs": 16.67,
+    "frameMedianMs": 16.7,
+    "frameP95Ms": 16.7,
+    "renderMs": 0.35,
+    "frames": 180
+   }
+  },
+  {
+   "viewport": "1280x800",
+   "deviceScaleFactor": 1,
+   "tier": "high",
+   "canvas": [
+    588,
+    576
+   ],
+   "pixelRatio": 1,
+   "readyMs": 703,
+   "modelBytes": 1002856,
+   "modelFetchParseMs": 118,
+   "firstFrameMs": 374,
+   "transfer": {
+    "modelBytes": 1003156,
+    "scriptBytes": 969434,
+    "allBytes": 2124156,
+    "threeBytes": 691948
+   },
+   "drawCalls": 17,
+   "triangles": 72560,
+   "geometries": 11,
+   "textures": 7,
+   "programs": 8,
+   "textureBytesEstimate": 9812649,
+   "shadowMapBytesEstimate": 16777216,
+   "idle": {
+    "fps": 10.7,
+    "frameMs": 93.16,
+    "frameMedianMs": 83.4,
+    "frameP95Ms": 116.7,
+    "renderMs": 2.95,
+    "frames": 78
+   },
+   "walk": {
+    "fps": 11.3,
+    "frameMs": 88.14,
+    "frameMedianMs": 83.3,
+    "frameP95Ms": 116.7,
+    "renderMs": 1.73,
+    "frames": 163
+   }
+  },
+  {
+   "viewport": "1280x800",
+   "deviceScaleFactor": 1,
+   "tier": "medium",
+   "canvas": [
+    588,
+    576
+   ],
+   "pixelRatio": 1,
+   "readyMs": 648,
+   "modelBytes": 1002856,
+   "modelFetchParseMs": 96,
+   "firstFrameMs": 332,
+   "transfer": {
+    "modelBytes": 1003156,
+    "scriptBytes": 969434,
+    "allBytes": 2124156,
+    "threeBytes": 691948
+   },
+   "drawCalls": 17,
+   "triangles": 72560,
+   "geometries": 11,
+   "textures": 7,
+   "programs": 8,
+   "textureBytesEstimate": 9812649,
+   "shadowMapBytesEstimate": 4194304,
+   "idle": {
+    "fps": 12.7,
+    "frameMs": 78.98,
+    "frameMedianMs": 66.7,
+    "frameP95Ms": 100.1,
+    "renderMs": 2.52,
+    "frames": 92
+   },
+   "walk": {
+    "fps": 13.7,
+    "frameMs": 72.96,
+    "frameMedianMs": 66.7,
+    "frameP95Ms": 100,
+    "renderMs": 0.81,
+    "frames": 180
+   }
+  },
+  {
+   "viewport": "1280x800",
+   "deviceScaleFactor": 1,
+   "tier": "low",
+   "canvas": [
+    588,
+    576
+   ],
+   "pixelRatio": 1,
+   "readyMs": 540,
+   "modelBytes": 896916,
+   "modelFetchParseMs": 84,
+   "firstFrameMs": 261,
+   "transfer": {
+    "modelBytes": 897216,
+    "scriptBytes": 969434,
+    "allBytes": 2018216,
+    "threeBytes": 691948
+   },
+   "drawCalls": 11,
+   "triangles": 36586,
+   "geometries": 11,
+   "textures": 6,
+   "programs": 7,
+   "textureBytesEstimate": 2472617,
+   "shadowMapBytesEstimate": 0,
+   "idle": {
+    "fps": 47.2,
+    "frameMs": 21.2,
+    "frameMedianMs": 16.7,
+    "frameP95Ms": 33.4,
+    "renderMs": 0.47,
+    "frames": 180
+   },
+   "walk": {
+    "fps": 51.9,
+    "frameMs": 19.26,
+    "frameMedianMs": 16.7,
+    "frameP95Ms": 33.4,
+    "renderMs": 0.4,
+    "frames": 180
+   }
+  }
+ ],
+ "renderer": "ANGLE (Mesa, Vulkan 1.4.335 (llvmpipe (LLVM 20.1.2 256 bits) (0x00000000)), llvmpipe)",
+ "three": "170",
+ "footSlide": {
+  "steps": 35,
+  "walkedM": 4.226,
+  "meanMm": 5.74,
+  "maxMm": 21.3,
+  "totalMm": 200.9,
+  "maxDropMm": 9
+ },
+ "continuity": [
+  {
+   "maxStepDeg": 7.91,
+   "bone": "lowerarm_r",
+   "maxJumpDeg": 6.28,
+   "jumpBone": "calf_l",
+   "maxPelvisStepMm": 10.83,
+   "maxPelvisJumpMm": 3.64
+  },
+  {
+   "maxStepDeg": 7.97,
+   "bone": "lowerarm_r",
+   "maxJumpDeg": 4.42,
+   "jumpBone": "foot_r",
+   "maxPelvisStepMm": 3.98,
+   "maxPelvisJumpMm": 2.63
+  }
+ ],
+ "heapAfterGcMB": [
+  4.64,
+  5.12,
+  5.29,
+  5.32,
+  5.41,
+  5.43,
+  5.46,
+  5.46,
+  5.77,
+  5.79
+ ]
+}

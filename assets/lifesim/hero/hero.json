@@ -7,8 +7,8 @@
  },
  "options": {
   "keepMouth": false,
-  "waistCut": 0.03,
-  "trouserTrianglesRemoved": 68
+  "waistTuck": 0.11,
+  "trouserVerticesTucked": 58
  },
  "source": {
   "file": "hero.glb (Blender export, not in the repository)",
@@ -330,8 +330,8 @@
  "variants": {
   "high": {
    "file": "hero.glb",
-   "bytes": 1001496,
-   "sha256": "3871aaebf95adab80149af8c1bbaa7197f4051befcdd1cd743cee88ce702f293",
+   "bytes": 1002856,
+   "sha256": "77348c1bbc94156dbcafe64e3720eeb090d41a02626bdd6477b8b5fe057677e0",
    "meshes": [
     {
      "name": "base",
@@ -342,8 +342,8 @@
     },
     {
      "name": "cargo_pants",
-     "triangles": 324,
-     "vertices": 177,
+     "triangles": 392,
+     "vertices": 211,
      "material": "hero.cortu_cargo_pants",
      "morphTargets": 0
     },
@@ -390,8 +390,8 @@
      "morphTargets": 0
     }
    ],
-   "triangles": 36466,
-   "vertices": 19529,
+   "triangles": 36534,
+   "vertices": 19563,
    "materials": [
     {
      "name": "hero.body",
@@ -544,8 +544,8 @@
   },
   "low": {
    "file": "hero-lo.glb",
-   "bytes": 895556,
-   "sha256": "009307326bb88ab3377a10544df973957bacd37cdfe63842184cf31b50b64a1f",
+   "bytes": 896916,
+   "sha256": "5be098f6e53ccd6736697788fa1823b2fd8323b6b4ad1eed741aed02de43d0a7",
    "meshes": [
     {
      "name": "base",
@@ -556,8 +556,8 @@
     },
     {
      "name": "cargo_pants",
-     "triangles": 324,
-     "vertices": 177,
+     "triangles": 392,
+     "vertices": 211,
      "material": "hero.cortu_cargo_pants",
      "morphTargets": 0
     },
@@ -604,8 +604,8 @@
      "morphTargets": 0
     }
    ],
-   "triangles": 36466,
-   "vertices": 19529,
+   "triangles": 36534,
+   "vertices": 19563,
    "materials": [
     {
      "name": "hero.body",

@@ -161,6 +161,9 @@ export function createViewer(container, opts = {}) {
     for (let i = 0; i < 2; i++) { const b = blobs[i]; const yw = anim.info().yaw; b.position.x = fp[i].x + Math.sin(yw) * 0.045; b.position.z = fp[i].z + Math.cos(yw) * 0.045; const k = 1 - Math.min(1, fy[i] / 0.09); b.scale.set(0.2 + 0.1 * (1 - k), 0.34 + 0.1 * (1 - k), 1); b.rotation.z = yw; b.material.opacity = (TIERS[S.tier].shadow ? 0.34 : 0.5) * (0.45 + 0.55 * k); }
     // render on demand under reduced motion: an idle, unmoving character is not redrawn 60 times a second
     if (!(force || S.dirty || wasMoving || anim.moving || camAnim)) return;
+    // a context can be gone before its 'webglcontextlost' event arrives: drawing then makes three.js compile against a dead
+    // context and throw. Never draw on a lost context; show the card now, the event (and the restore) follow.
+    if (renderer.getContext().isContextLost()) { if (!S.contextLost) { S.contextLost = true; stop(); setStatus('fallback', 'context-lost'); } return; }
     const r0 = performance.now(); renderer.info.reset(); renderer.render(scene, camera); const r1 = performance.now(); S.dirty = false; S.renders = (S.renders || 0) + 1;
     lastInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
     if (now != null) { if (frames.t != null) { frames.push(now - frames.t); if (frames.length > 180) frames.shift(); } frames.t = now; renders.push(r1 - r0); if (renders.length > 180) renders.shift(); }
@@ -179,8 +182,13 @@ export function createViewer(container, opts = {}) {
   const onMql = () => applyReduced(); if (mql && mql.addEventListener) mql.addEventListener('change', onMql);
 
   // ---- context loss
-  function onLost(e) { e.preventDefault(); S.contextLost = true; stop(); setStatus('fallback', 'context-lost'); }
-  function onRestored() { if (S.disposed) return; S.contextLost = false; if (S.quality === '2d') return; if (model) { setStatus('ready'); S.dirty = true; resize(); start(); } else boot(); }
+  function onLost(e) { e.preventDefault(); S.contextLost = true; stop(); if (S.status !== 'fallback' || S.reason !== 'context-lost') setStatus('fallback', 'context-lost'); }
+  function onRestored() {
+    if (S.disposed) return; S.contextLost = false; if (S.quality === '2d') return;
+    if (!model) return void boot();
+    // three.js re-creates its GL state by itself; if the first frame on the restored context still fails, start over
+    try { setStatus('ready'); S.dirty = true; resize(); tick(0, null, true); start(); } catch (e) { console.warn('view3d: restore failed, rebuilding', e); teardownGL(); boot(); }
+  }
 
   // ---- loading
   async function loadModel() {
@@ -289,7 +297,7 @@ export function createViewer(container, opts = {}) {
       /** Draw now and read a grid of pixels back. `model` counts samples that are neither the backdrop (top-left corner) nor the
        *  floor (bottom-left corner); orange / blue / skin count the polo, the trousers and the skin by colour. */
       sample(n = 24) {
-        if (!renderer || S.status !== 'ready') return null; tick(0, null, true);
+        if (!renderer || S.status !== 'ready' || renderer.getContext().isContextLost()) return null; tick(0, null, true);
         const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(4), seen = new Set();
         const out = { total: 0, model: 0, orange: 0, blue: 0, skin: 0, colours: 0, size: [w, h] };
         renderer.info.reset(); renderer.render(scene, camera);

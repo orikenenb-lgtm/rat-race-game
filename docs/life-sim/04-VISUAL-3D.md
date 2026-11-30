@@ -1,7 +1,8 @@
 # 04 — VISUAL / 3D: the human character and the environments in a browser
 
-An honest technical plan. Nothing in this document has been built or measured yet; where a number appears it is a **budget to
-validate**, not a result. Section 9 lists what cannot be promised.
+An honest technical plan. In sections 1–10 nothing has been built or measured; where a number appears there it is a
+**budget to validate**, not a result. Section 9 lists what cannot be promised. **Section 11 is the first feasibility proof**
+(one character, built and measured — on a software renderer, not on a phone).
 
 ## 1. Where we start
 
@@ -162,3 +163,191 @@ bounding box, or a readout above budget; the visual judgement stays with a human
 4. `room-family` and `work-service`; then idle, sit, walk, type.
 5. Face presets, skin tones, hair, three outfits; age band 18 → 25.
 6. Real-device measurement, budgets frozen, remaining scenes.
+
+## 11. Feasibility proof — what exists and what was measured (branch `work/life-3d`, 2026-11-30)
+
+Sections 1–10 above are the plan. This section is the first thing actually built: one character in the browser, lit, with a
+camera, moving. No environment yet. Everything here was run; where a number is not a real-device number it says so.
+
+### 11.1 What exists
+
+| Piece | Where |
+|---|---|
+| Asset pipeline (inspect, optimise, manifest) | `tools/lifesim-hero-asset.mjs` → `assets/lifesim/hero/hero.glb`, `hero-lo.glb`, `hero.json`; sources and licences in `ASSETS.md` |
+| Viewer (load + progress + failure, materials, lights, shadow, tiers, 2D card, context loss, pause, dispose, readouts) | `js/lifesim/view3d/viewer.js`, `character.js`, `quality.js`, `fallback.js` |
+| Procedural animation (stance, idle, walk, turn, sit / stand, six gestures, blending) | `js/lifesim/view3d/anim.js` |
+| QA scene | `life-qa.html?ff=lifesim` (`qa-boot.js` gate → `qa.js`), `css/lifesim-3d.css` |
+| Tests | `tests/lifesim_3d_e2e.py` (browser), `tests/lifesim_view3d.test.mjs` (Node) |
+
+The viewer imports three.js (vendored r170: core, `GLTFLoader`, `OrbitControls`) and its own files only. It is **not wired
+into `life.html`**: the 2D mode fetches no 3D file (asserted by the suite), and a normal lobby load fetches nothing of it.
+The module name in §8 (`lab.js`, `?lab=character`) was replaced by a page of its own, `life-qa.html`.
+
+### 11.2 The asset
+
+5,869,464 bytes / 45,082 triangles in → **1,002,856 bytes / 36,534 triangles**
+(`hero.glb`) and 896,916 bytes (`hero-lo.glb`). Against the budgets of §6: the character is **over the triangle
+budget** of every tier (36,534 vs 30 K high / 18 K mid / 8 K low — there are no LODs yet, every tier draws the
+same mesh) and **inside the download budget** (1.0 MB vs ≤ 2.5 / 1.5 / 1 MB; the low file is 0.86 MB).
+Texture memory (estimate, RGBA8 + mips): 9.36 MB high / medium, 2.36 MB low — far inside §6.
+One skinned mesh set of 8 draw calls, one skeleton of 53 bones, no morph targets, no baked clips.
+
+### 11.3 Materials, colour, light
+
+Linear workflow, ACES filmic tone mapping, sRGB output (`renderer.outputColorSpace`), exposure per light preset. Standard
+(metal-rough) materials only — no clearcoat, no environment map, no post-processing. The two Blender node tweaks glTF does
+not carry are redone in the fragment shader (skin tint, iris) — `ASSETS.md` lists them and the one deliberate deviation
+(hair albedo × 1.6). Lights: a warm key (the only shadow caster), a cool fill, a rim from behind, a hemisphere; two presets
+(`day`, `interior`). Contact: two blob shadows under the feet in every tier (they follow the planted feet and fade as a foot
+lifts) + one PCF-soft shadow map from the key on high (2048², the character also receives it) and medium (1024², floor only).
+The backdrop is a plain studio (floor disc + fog only at its far edge). Nothing is hidden behind an effect.
+
+Compared with the reference renders (`_lifesim_assets_src/renders/hero_s2_*.png`), looked at side by side: same character —
+face, hair clumps, polo / trousers / shoes colours, proportions. Differences that remain: the render's light is softer and
+brighter (path-traced bounce light); iris reads dark brown here, grey there; **the polo's collar and hem differ because the
+export differs from the render** (see `ASSETS.md`); skin has no subsurface scattering and no normal map, so it is flatter.
+
+### 11.4 Quality tiers
+
+| | high | medium | low | light alternative |
+|---|---|---|---|---|
+| Pixel-ratio cap | 2 | 1.5 | 1 | — |
+| MSAA | yes | yes | no | — |
+| Shadow map | 2048², character receives | 1024², floor only | none (blobs) | — |
+| File | `hero.glb` (1024² skin) | `hero.glb` | `hero-lo.glb` (512² skin) | `hero-card.webp` (2D card) |
+| Anisotropy cap | 8 | 4 | 1 | — |
+
+Automatic pick (`quality.js` `autoTier`, checked in Node): no WebGL 2 → the 2D card; software renderer or data saver → low;
+≤ 2 GB or ≤ 2 cores → low; phones → medium (low under 4 GB); desktop → high with ≥ 8 GB and ≥ 6 threads, else medium. In
+`auto` the viewer also measures: a median frame above 45 ms over 2.5 s steps one tier down (never up, never to the card by
+itself). **The measuring rule has not been exercised by a test**: on this machine `auto` starts at low, which has no tier
+below it. The thresholds are guesses until a real phone is measured.
+
+Fallbacks, each tested: no WebGL / the player's choice → the 2D card; context lost → the card at once, the 3D view returns
+when the browser restores the context (three loss / restore rounds); model not delivered → the card with "try again";
+three.js not delivered → the page says so. Hidden tab → the loop stops. Reduced motion → no ambient motion, camera presets
+cut instead of moving, an unmoving view is not redrawn (0 frames in 1.5 s); a clip the player asks for still plays.
+Closing the viewer disposes geometries, materials, textures, the skeleton's bone texture, decoded bitmaps and the shadow
+map, and releases the WebGL context.
+
+### 11.5 Measurements — SOFTWARE RENDERING, not a phone
+
+Machine: a cloud container, 2 CPU cores, **no GPU**. Browser: Chrome for Testing 153.0.8010.12, headless.
+WebGL renderer string: `ANGLE (Mesa, Vulkan 1.4.335 (llvmpipe (LLVM 20.1.2 256 bits) (0x00000000)), llvmpipe)` — Mesa llvmpipe behind ANGLE, i.e. every pixel is shaded on the CPU. (The suite asks
+for SwiftShader like the other suites; this is what the browser reports it actually used.) The "390×844" rows are a desktop
+browser with that viewport and a device pixel ratio of 3 — **an emulation, not a phone**. Frame time here is dominated by
+pixel count, so it says something about relative fill cost between tiers and nothing about any real device.
+
+| Viewport | Tier | Canvas px | Draw calls¹ | Triangles¹ | Geometries / textures² | Texture + shadow memory³ | Idle: frame avg / p95 | Walk: frame avg / p95 | Model fetch + parse⁴ | First frame⁵ |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 390x844 (DPR 3) | high | 692×1046 | 17 | 72,560 | 11 / 7 | 9.36 MB + 16.00 MB | 138 / 183 ms (7 fps) | 132 / 167 ms (8 fps) | 90 ms | 345 ms |
+| 390x844 (DPR 3) | medium | 519×784 | 17 | 72,560 | 11 / 7 | 9.36 MB + 4.00 MB | 77 / 100 ms (13 fps) | 75 / 100 ms (13 fps) | 69 ms | 245 ms |
+| 390x844 (DPR 3) | low | 346×523 | 11 | 36,586 | 11 / 6 | 2.36 MB + 0.00 MB | 18 / 33 ms (57 fps) | 17 / 17 ms (60 fps) | 70 ms | 214 ms |
+| 1280x800 (DPR 1) | high | 588×576 | 17 | 72,560 | 11 / 7 | 9.36 MB + 16.00 MB | 93 / 117 ms (11 fps) | 88 / 117 ms (11 fps) | 118 ms | 374 ms |
+| 1280x800 (DPR 1) | medium | 588×576 | 17 | 72,560 | 11 / 7 | 9.36 MB + 4.00 MB | 79 / 100 ms (13 fps) | 73 / 100 ms (14 fps) | 96 ms | 332 ms |
+| 1280x800 (DPR 1) | low | 588×576 | 11 | 36,586 | 11 / 6 | 2.36 MB + 0.00 MB | 21 / 33 ms (47 fps) | 19 / 33 ms (52 fps) | 84 ms | 261 ms |
+
+¹ per frame, shadow pass included (`renderer.info.render`, reset by hand each frame). ² `renderer.info.memory`.
+³ an estimate (RGBA8 + mip chain; the shadow map as 4 bytes per texel) — WebGL does not report real use.
+⁴ from localhost; no network in it. ⁵ from creating the viewer to the first drawn frame, modules already loaded.
+
+Bytes on the wire for the QA page with nothing cached, uncompressed (the test server does not compress; GitHub Pages serves
+JS with gzip / brotli, GLB as is): model 1,003,156 (low: 897,216), scripts 969,434 of which three.js core 691,948,
+everything 2,124,156. The lobby already ships the same three.js file, so a player who opened a board has it cached.
+
+Machine-independent numbers: draw calls 11 (no shadow map) / 17 (with), triangles 36,586 / 72,560 per frame,
+11 geometries, 7 textures (6 low), 8 shader programs.
+
+Memory over open / close cycles (Chrome, forced GC, `performance.memory`): JS heap after each of 10 closes
+[4.64, 5.12, 5.29, 5.32, 5.41, 5.43, 5.46, 5.46, 5.77, 5.79] MB. `renderer.info` after every re-open equals the first open. A 30-cycle run during development flattened
+at about 5.9 MB (+0.03 MB over the last ten cycles). The first cycles grow by about 1 MB (JIT and module state), then it holds.
+
+### 11.6 Animation — one method, measured
+
+Locomotion is code-driven only (no root motion anywhere): the code moves the character's position and yaw; a foot on the
+ground keeps its **world** position until its next step; the legs are solved by two-bone IK from the hips to those feet, the
+arms by the same solver to hand targets given relative to the shoulders. Start and stop are speed ramps
+(1.5 m/s² up, 1.7 m/s² down, top speed 1.15 m/s); turning in place uses the same stepping rule (a foot steps when it is more
+than 5.5 cm or 14° from where it should be). All layers are blended as one pose before it is applied, with eased weights
+(0.38 s in, 0.5 s out), so switching clips cross-fades.
+
+| Measured (fixed 1/60 s steps, `tests/lifesim_3d_e2e.py` section `clips`) | Value |
+|---|---|
+| Foot sliding: horizontal travel of the contact point (ball of the foot; ankle while the toes are still up) per stance, over 35 steps / 4.226 m | mean **5.74 mm**, worst **21.3 mm** |
+| of which by design | the heel-to-toe roll moves the ankle about the heel for ~0.1 s after touchdown (up to ~14 mm at the ankle); a planted ball does not move |
+| Largest pelvis drop needed for a foot to reach the floor | 9 mm |
+| Largest change of a main bone's per-step rotation from one step to the next, all 11 clips played through | 6.28° (calf_l) — at toe-off; pelvis 3.64 mm |
+| Same, 15 clips interrupted mid-way one after another | 4.42° (foot_r); pelvis 2.63 mm |
+| Fastest single-step rotation | 7.91° (lowerarm_r) = 475°/s |
+
+The suite's limits (mean < 15 mm, worst < 40 mm, step-to-step change < 9°) are regression fences around these values, not
+quality targets. A step-to-step change of about 6° is a change of angular speed, not a jump in position; it is still a small
+visible "kick" of the trailing knee at toe-off.
+
+### 11.7 Honest verdict
+
+**Holds up:** the relaxed stance from the A-pose; idle (breathing, weight shift, small head motion) — the character does not
+look frozen from the neck down; the walk reads as a walk at game distance, the feet stay where they land, starting, stopping
+and the turn in place do not skate; sitting down and getting up are continuous and the seated pose is believable from the
+front and three-quarter views; every gesture is legible; no transition pops.
+
+**Reads as robotic or wrong** (looked at in the screenshots under `/home/claude/audit/shots/life-3d/`):
+- **The face is frozen.** No blinking, no mouth movement, no expressions, no change of eye direction — the export has no
+  morph targets, no jaw bone and no eye bones, so none of these can be done in code. "Talking" is a closed mouth with a
+  moving hand. Head micro-motion softens it; it does not replace it. This is the largest gap to brief §7 ("מצמוץ", "הבעות
+  פנים מדודות", "מבט קפוא").
+- **Walk:** arm swing, pelvis sway and bob are sine waves locked to the step — even and weightless; no follow-through in the
+  shoulders, wrists or head; the foot lands almost flat (11° toe-up) instead of rolling from the heel; the trailing heel
+  lifts up to ~39° just before toe-off; the knees never fully straighten (kept ≥ 14° to stay away from the IK singularity),
+  which looks slightly crouched; cadence is perfectly regular. The steps of the turn in place look like marking time.
+- **Sit / stand:** an eased path with a forward lean — no hand support, no settling of weight, no overshoot; the hands glide
+  onto the thighs and their fingers sink into the trousers.
+- **Gestures:** hand targets with sine "beats" — animatronic. Wrists are not oriented to the task: the phone and the sheet
+  are props placed at the hand, not gripped; thumbs pass through the sheet. All fingers share one curl value.
+- No secondary motion anywhere: hair is a rigid cap, clothes are skinned only.
+
+**Visual defects seen** (asset, skinning or shading — not animation):
+- Shoulders: with the arms down, the sleeve's seam stands up as a ridge (the mesh was bound in an A-pose with the arms ~45°
+  out; the sleeve cap follows the upper arm).
+- Polo: low standing collar and uneven hem (export ≠ render); when seated the back hem crumples and pokes.
+- Trousers (392 triangles): faceted at the hips, crotch and knees in every bent pose; **when seated a strip of bare skin
+  shows between the hem and the trousers at the front**; a few small skin specks at the sides of the waist in some walk
+  frames (the price of tucking the waistband under the hem); without the tuck the waistband pokes through the hem.
+- Eyes: dark iris with no cornea highlight (the cornea shell is removed — no refraction in this viewer), fixed stare.
+  Eyebrows / lashes are alpha cards without depth write: fine in every shot taken, unverified against hair at grazing angles.
+- Skin: one albedo texture, no normal map, no subsurface scattering — flat under the key light; a visible shading step
+  along the jaw / neck in the face close-up.
+- Mouth interior is removed (it cannot open). Hands were only looked at in the relaxed and gesture poses, not at extremes.
+- Shadows: blob shadows are ellipses, not shoe-shaped; on medium the character does not shadow itself.
+- Not inspected: armpits and elbows at extreme angles, the sole of the shoes, the model under grazing rim light.
+
+### 11.8 What must be measured on the owner's real phone (nothing below has been)
+
+Open `life-qa.html?ff=lifesim` on the phone (Chrome on Android or Safari on iOS; note model, OS, browser version), then:
+1. Which tier `auto` picks, and the renderer string in "מדדים".
+2. For each of high / medium / low, idle and during "הליכה", after 30 s: frames per second, frame time average and
+   95th percentile, canvas size and pixel ratio. Target of brief §26: a steady 30 fps on the tier the phone ends up on.
+3. Time from tapping the link to the first drawn frame, on Wi-Fi and on mobile data, first visit and second visit.
+4. Whether `auto` steps down by itself when started on a tier that does not hold (set high, then choose auto).
+5. Ten minutes on "הליכה" at the chosen tier: does the frame rate fall (thermal throttling), does the phone get hot.
+6. Battery drop over those ten minutes; and the same with "הפחתת תנועה" on (the view should stop redrawing).
+7. Switch to another app for a minute and come back; lock and unlock; rotate the phone: does the view return, does it
+   show the card and recover after a context loss.
+8. Open and close the view 10 times ("לסגור את התצוגה" / "לפתוח את התצוגה"): does the tab reload or slow down.
+9. Pinch zoom and one-finger orbit: do they feel right, does the page scroll instead of the camera anywhere.
+10. Does the 2D card ("תצוגה קלה") look like the same character.
+A desktop with a real GPU should be measured the same way for the 60 fps goal.
+
+### 11.9 Next asset fixes (in Blender, in this order)
+
+1. **Morph targets** for blink (both eyes), a few mouth shapes (open, wide, narrow, closed-smile) and brows up / down — or a
+   jaw bone + eyelid bones. Without them the face stays frozen. Bring teeth and tongue back then, at a few hundred triangles.
+2. **Eye bones** (or separate eye objects) for gaze direction.
+3. **Apply the modifiers on export** so the polo's collar and hem match the render; re-check the trousers' rise so the
+   shirt covers them when seated; replace the 392-triangle trousers with a version that has loops at knees and hips.
+4. **Re-bind or correct the shoulders** for an arms-down pose (corrective shape or a sleeve weight pass).
+5. **LODs** to meet §6: about 18 K and 8 K triangles (the body is 22 K of the 36.5 K; hair 4.9 K; polo 4.1 K; shoes 3.3 K).
+6. **Texture atlas**: one 1024² (or 2048²) atlas for skin + eyes + brows / lashes → one material less per part, fewer draw
+   calls; add a skin normal map and a roughness map.
+7. A few seconds of **captured or hand-keyed motion** for walk and sit as baked clips; the procedural layer then becomes what
+   it is good at — foot planting, look-at, gestures on top — instead of the whole performance.
