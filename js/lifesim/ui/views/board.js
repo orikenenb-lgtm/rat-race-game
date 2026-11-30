@@ -2,7 +2,7 @@
 // boardView().allowed (flow.js). The dice and the pawn are pictures of a turn the engine already drew.
 import { h, rich, money, num, days, lines } from '../dom.js';
 import { L } from '../store.js';
-import { SQUARE_ICON, gg } from '../text.js';
+import { SQUARE_ICON, gg, jobNameOf } from '../text.js';
 import { renderStoryCard } from './story.js';
 
 const SIDE = 7;
@@ -87,7 +87,7 @@ function goalPanel(ctx, bv) {
 function sidePanels(ctx, bv) {
   const st = ctx.st, out = [], ready = bv.flow === 'board-ready' && bv.status === 'active', g = gg(st);
   const pend = [];
-  if (st.plan.apply) pend.push('מועמדות לעבודה: ' + ((L.jobById(st.plan.apply) || {}).name || st.plan.apply));
+  if (st.plan.apply) pend.push('מועמדות לעבודה: ' + (jobNameOf(st, L.jobById(st.plan.apply)) || st.plan.apply));
   if (st.plan.quit) pend.push('הודעת עזיבה');
   if (st.plan.lifestyle && st.plan.lifestyle !== st.household.lifestyle) pend.push('שינוי רמת חיים');
   if (st.plan.plan) pend.push('תוכנית זמן חדשה');

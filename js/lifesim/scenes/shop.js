@@ -40,7 +40,7 @@ const pc = (bp) => (bp / 100).toFixed(1).replace(/\.0$/, '') + '%';
 const months = (days) => Math.max(1, Math.round(days / CAL.monthDays));
 const says = (o) => (o.g === 'f' ? 'אומרת' : 'אומר');
 /** How the seller is called in a sentence — by the form of THIS owner (two cast models, two wordings). */
-const own = (o) => (o.g === 'f' ? 'בעלת החנות' : 'בעל החנות');
+const ownerT = (o) => (o.g === 'f' ? 'בעלת החנות' : 'בעל החנות');
 /** A content text with its form tokens resolved: the player's form and this owner's. */
 const tx = (st, inst, str) => render(str, { player: formOf(st), owner: inst.owner.g });
 /** A lookup that never answers with something inherited ('__proto__', 'constructor'). */
@@ -207,7 +207,7 @@ function factRows(st, inst, out = null) {
   const add = (id, source, label, value) => rows.push({ id: id + ':' + source, label, value, source });
   add('price', 'owner', L.price, fmt(inst.price) + (inst.price < inst.ask ? ` (המחיר המבוקש היה ${fmt(inst.ask)})` : ''));
   add('parts', 'owner', L.parts, `מלאי ${fmt(inst.parts.stock)} · ציוד ${fmt(inst.parts.equipment)} · מוניטין ${fmt(inst.parts.goodwill)}`);
-  add('revenue', 'owner', L.revenue, `${fmt(inst.stated.rev)} — לפי הדף ש${own(o)} ${o.g === 'f' ? 'הראתה' : 'הראה'}`);
+  add('revenue', 'owner', L.revenue, `${fmt(inst.stated.rev)} — לפי הדף ש${ownerT(o)} ${o.g === 'f' ? 'הראתה' : 'הראה'}`);
   add('profit', 'owner', L.profit, `${fmt(inst.stated.profit)} — לפי אותו דף (מחזור פחות סחורה, שכירות, עובד והוצאות)`);
   if (inst.status === 'open') add('deadline', 'owner', L.deadline, `עד ${dateText(inst.deadline)} (עוד ${Math.max(0, inst.deadline - st.clock.day)} ימים)`);
   if (k.checked.revenue != null) {
@@ -218,7 +218,7 @@ function factRows(st, inst, out = null) {
     add('revenue', 'seen', L.revenue, `בין ${fmt(down(r - pctBp(r, band), S(500)))} ל־${fmt(up(r + pctBp(r, band), S(500)))} — ${k.seen.revenue === 'watch' ? 'לפי יום של ספירת לקוחות' : 'התרשמות ממבט בחנות'}`);
   }
   // what the owner SAID is kept apart from the words around it (rows[].said), so that the conversation reads it as data
-  const said = (fact, truthText) => { const m = k.said[fact]; if (m == null) return; const words = tx(st, inst, m === 'true' ? truthText : m === 'vague' ? TEXT.vague[fact] : TEXT.lie[fact]); add(fact, 'owner', L[fact], `${own(o)} ${says(o)}: ${words}`); spoken[fact] = words; };
+  const said = (fact, truthText) => { const m = k.said[fact]; if (m == null) return; const words = tx(st, inst, m === 'true' ? truthText : m === 'vague' ? TEXT.vague[fact] : TEXT.lie[fact]); add(fact, 'owner', L[fact], `${ownerT(o)} ${says(o)}: ${words}`); spoken[fact] = words; };
   const leaseT = `נשארו ${h.lease.monthsLeft} חודשים; בחידוש השכירות ${h.lease.riseBp > 0 ? 'תעלה ב־' + pc(h.lease.riseBp) : 'לא תשתנה'}`;
   const equipT = h.equip.grade === 'good' ? 'תקין' : `יצטרך החלפה בעוד כ־${months(h.equip.inDays)} חודשים, בעלות של ${fmt(h.equip.cost)}`;
   const areaT = h.area.kind === 'none' ? 'אין שינוי ידוע באזור' : h.area.kind === 'chain' ? `רשת גדולה פותחת סניף קרוב בעוד כ־${months(h.area.inDays)} חודשים; צפויה ירידה של כ־${pc(h.area.bp)} במחזור`
@@ -231,9 +231,9 @@ function factRows(st, inst, out = null) {
   if (k.checked.equip != null) add('equip', 'checked', L.equip, equipT + ' — לפי הטכנאי');
   else if (k.seen.equip != null) add('equip', 'seen', L.equip, h.equip.grade === 'good' ? 'נראה שמור' : 'נראה בלוי — כדאי שמישהו מקצועי יבדוק');
   if (k.checked.area != null) add('area', 'checked', L.area, areaT + ' — לפי השכנים ברחוב');
-  if (k.checked.debt != null) add('debt', 'checked', L.debt, debtT + (h.debt > 0 ? ` — לפי הספרים; ייסגר בידי ${own(o)} לפני ההעברה` : ' — לפי הספרים'));
+  if (k.checked.debt != null) add('debt', 'checked', L.debt, debtT + (h.debt > 0 ? ` — לפי הספרים; ייסגר בידי ${ownerT(o)} לפני ההעברה` : ' — לפי הספרים'));
   const c = concessions(inst);
-  if (c > 0) add('leverage', 'checked', 'כוח המיקוח שלך', `מה שבדקת מוריד כ־${fmt(c)} מהמחיר הנמוך ביותר ש${own(o)} ${o.g === 'f' ? 'תסכים' : 'יסכים'} לו`);
+  if (c > 0) add('leverage', 'checked', 'כוח המיקוח שלך', `מה שבדקת מוריד כ־${fmt(c)} מהמחיר הנמוך ביותר ש${ownerT(o)} ${o.g === 'f' ? 'תסכים' : 'יסכים'} לו`);
   if (out) Object.assign(out, spoken);
   return rows;
 }
@@ -292,7 +292,7 @@ function blockOf(st, inst, kind, args = {}) {
 /** The advisor's answer about this shop: built only from what the player may know (never from the hidden model, never the future). */
 export function advice(st, inst) {
   const v = simView(st), cash = st.household.cash, k = inst.known, miss = unverified(inst);
-  const o = inst.owner, gross = k.checked.revenue != null ? inst.truth.profit : inst.stated.profit, src = k.checked.revenue != null ? 'לפי הספרים' : `לפי מה ש${own(o)} ${says(o)}, ועוד לא נבדק`;
+  const o = inst.owner, gross = k.checked.revenue != null ? inst.truth.profit : inst.stated.profit, src = k.checked.revenue != null ? 'לפי הספרים' : `לפי מה ש${ownerT(o)} ${says(o)}, ועוד לא נבדק`;
   const profit = gross > 0 ? gross - taxOn(gross) : gross;      // what is left after the tax on the shop's profit — the money that actually pays the price back
   const back = profit > 0 ? Math.ceil(inst.price / profit) : null;
   const left = cash - inst.price, cushion = v.outgo > 0 ? Math.floor(Math.max(0, left) * 10 / v.outgo) / 10 : null;
@@ -303,10 +303,10 @@ export function advice(st, inst) {
   return { topic: 'shop',
     snapshot: `בחשבון ${fmt(cash)}. המחיר ${fmt(inst.price)}. רווח חודשי ${gross >= 0 ? fmt(gross) : 'שלילי: ' + fmt(gross)}${gross > 0 ? `, אחרי מס ${fmt(profit)}` : ''} (${src}).`,
     upside: back != null ? `אם המספרים נכונים, המחיר חוזר מהרווח שאחרי מס בתוך כ־${back} חודשים, ומאז הרווח שלך.` : 'לפי המספרים שבידך העסק לא מרוויח כרגע.',
-    risk: left < 0 ? `אין לך את כל הסכום: חסרים ${fmt(-left)}. תשלומים ל${own(o)} הם התחייבות חודשית גם בחודש חלש.`
+    risk: left < 0 ? `אין לך את כל הסכום: חסרים ${fmt(-left)}. תשלומים ל${ownerT(o)} הם התחייבות חודשית גם בחודש חלש.`
       : `אחרי הקנייה יישארו ${fmt(left)} — ${cushion != null ? 'כרית ביטחון של בערך ' + cushion + ' חודשי הוצאות' : 'בלי הוצאות קבועות כרגע'}. חנות דורשת גם זמן: בלי בלוק זמן בחודש המחזור יורד.`,
     missing: miss.length ? 'עוד לא נבדק: ' + miss.map((m) => m.label).join(', ') + '.' : 'בדקת את כל מה שאפשר לבדוק. מה שיקרה בשוק בשנים הבאות אף אחד לא יודע.',
-    options, assumptions: ['החישוב לפי מה שידוע לך היום בלבד.', `אין לי דרך לדעת מה ${own(o)} לא ${o.g === 'f' ? 'סיפרה' : 'סיפר'}, ולא מה יקרה בחודשים הבאים.`] };
+    options, assumptions: ['החישוב לפי מה שידוע לך היום בלבד.', `אין לי דרך לדעת מה ${ownerT(o)} לא ${o.g === 'f' ? 'סיפרה' : 'סיפר'}, ולא מה יקרה בחודשים הבאים.`] };
 }
 
 const SEEN_KEY = { look: 'look', watch: 'watch' };
@@ -351,7 +351,7 @@ function view(st, id, { dialogue = false } = {}) {
     points.push({ id: 'pt-offer', kind: 'offer', label: 'להציע מחיר', anchor: 'counter-deal', action: 'offer-' + SHOP.offerSteps[0] });
     act({ id: 'buy-cash', type: 'buy', label: `לקנות ב־${fmt(inst.price)} במזומן`, money: inst.price, confirm: true, essential: true, exit: true, args: { pay: 'cash' }, block: blockOf(st, inst, 'buy', { pay: 'cash' }) }, { kind: 'offer', anchor: 'contract' });
     const dn = pctBp(inst.price, inst.finance.minDownBp);
-    act({ id: 'buy-seller', type: 'buy', label: inst.known.said.finance != null && inst.finance.ok ? `לקנות בתשלומים: ${fmt(dn)} עכשיו, השאר ב־${inst.finance.months} חודשים` : 'לקנות בתשלומים ל' + own(inst.owner),
+    act({ id: 'buy-seller', type: 'buy', label: inst.known.said.finance != null && inst.finance.ok ? `לקנות בתשלומים: ${fmt(dn)} עכשיו, השאר ב־${inst.finance.months} חודשים` : 'לקנות בתשלומים ל' + ownerT(inst.owner),
       money: inst.known.said.finance != null && inst.finance.ok ? dn : 0, confirm: true, essential: true, exit: true, args: { pay: 'seller' }, block: blockOf(st, inst, 'buy', { pay: 'seller' }) });
     act({ id: 'decline', type: 'decline', label: 'לוותר על העסקה', confirm: true, essential: true, exit: true });
   }
@@ -422,8 +422,8 @@ function propose(st, id, action) {
   if (kind === 'offer') {
     if (args.amount == null) return { ok: false, reason: 'bad-amount', text: B['bad-amount'] };
     const odds = oddsBp(inst, args.amount), insult = isInsult(inst, args.amount);
-    const lines = [`ההצעה שלך: ${fmt(args.amount)} (המחיר עכשיו ${fmt(inst.price)}).`, `הסיכוי ש${own(inst.owner)} ${inst.owner.g === 'f' ? 'תסכים' : 'יסכים'}: ${oddsText(odds)}.`,
-      'אם לא — בדרך כלל תגיע הצעה נגדית, גבוהה מהמחיר הנמוך ביותר של ' + own(inst.owner) + ', והסבלנות תרד.'];
+    const lines = [`ההצעה שלך: ${fmt(args.amount)} (המחיר עכשיו ${fmt(inst.price)}).`, `הסיכוי ש${ownerT(inst.owner)} ${inst.owner.g === 'f' ? 'תסכים' : 'יסכים'}: ${oddsText(odds)}.`,
+      'אם לא — בדרך כלל תגיע הצעה נגדית, גבוהה מהמחיר הנמוך ביותר של ' + ownerT(inst.owner) + ', והסבלנות תרד.'];
     if (insult) lines.push(INSULT_RULE);
     return base('offer:' + (inst.offers.length + 1), `להציע ${fmt(args.amount)}`, lines, 0, 0, { oddsBp: odds, ...(insult ? { insult: { ...P.insult } } : {}) });
   }
@@ -443,7 +443,7 @@ function propose(st, id, action) {
   if (kind === 'decline') return base('decline', 'לוותר על העסקה', ['ההצעה תיסגר ולא תחזור.', 'לא משלמים דבר.'], 0, 0, { exit: true });
   if (kind === 'consult') {
     return { ok: true, proposal: { id: adviceId(inst), scene: 'shop', instance: id, kind, args, label: 'לשאול את היועץ: "כדאי לי לקנות את החנות הזאת?"',
-      lines: ['השאלה: כדאי לי לקנות את החנות הזאת, לפי מה שידוע לי עכשיו?', `זה ישתמש בשאלה אחת מתוך ${advisor.left(st)} שנשארו.`, `התשובה מסבירה את המצב שלך. היא לא יודעת מה ${own(inst.owner)} ${inst.owner.g === 'f' ? 'מסתירה' : 'מסתיר'} ולא מה יקרה.`],
+      lines: ['השאלה: כדאי לי לקנות את החנות הזאת, לפי מה שידוע לי עכשיו?', `זה ישתמש בשאלה אחת מתוך ${advisor.left(st)} שנשארו.`, `התשובה מסבירה את המצב שלך. היא לא יודעת מה ${ownerT(inst.owner)} ${inst.owner.g === 'f' ? 'מסתירה' : 'מסתיר'} ולא מה יקרה.`],
       cost: { money: 0, days: 0 }, confirm: true, exit: false, question: 1 } };
   }
   return { ok: false, reason: 'bad-kind', text: 'פעולה לא מוכרת.' };

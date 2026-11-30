@@ -252,7 +252,21 @@ sheet: { keyline: [Hebrew, …]   the header line, in order (joined with " · ")
          cash: agorot }
 ```
 
-Today `ui/main.js deskSheet()` puts these in place after `ui/views/scene.js` has drawn the sheet (that file belongs to the
-scene-3D work and was not edited). **For the owner of `scene.js` / the 3D scene view:** read `view.sheet` directly when it
-exists — `.ls-keyline`, `#lsDecBar .ls-decbar-p small`, `#lsSec-offer`, the `offer` tab and the first `p.note` of the
-`offer` section — and `deskSheet()` can then be deleted. Browser test: `tests/lifesim_ui_e2e.py` section `world3`.
+`ui/views/scene.js` reads `view.sheet` directly (merge `work/life-merge`): the header line (`#lsKeyline`), the caption in
+`#lsDecBar .ls-decbar-p small`, the heading `#lsSec-offer`, the `offer` tab and the note of the `offer` section; the root
+carries `data-sheet="desk"`. The DOM patch `ui/main.js deskSheet()` that did this after the draw is deleted. A desk scene's
+`place.env` is `desk-<id>`; no such environment exists in 3D, so the flow answers `useLite` and the scene is the plain
+decision sheet. Browser test: `tests/lifesim_ui_e2e.py` section `world3`.
+
+### 8.7 The shop's view as data, not as Hebrew (additive, merge `work/life-merge`)
+
+The 3D dressing (`view3d/env-shop.js dressOf`) used to read two things out of display text with regular expressions. It now
+reads fields; the Hebrew can change without touching it.
+
+```
+place.name          Hebrew   the shop's name (the sign) — was cut out of cast[0].role
+numbers.equipWorn   boolean  present once the equipment was seen or checked: true = worn — was /בלוי/ on the fact's text
+```
+
+`cast[0].role` of the shop is now "בעל <shop>" / "בעלת <shop>" by `cast[0].g`. What the owner SAID (the dialogue's lines) is
+kept apart from the sentence around it inside `scenes/shop.js` — nothing strips a "… אומר: " prefix any more.

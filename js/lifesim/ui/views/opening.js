@@ -2,7 +2,7 @@
 // the dream, the first decision. Everything shown comes from generateOpening(seed, opts) — the same call that starts the game.
 import { h, rich, money, num } from '../dom.js';
 import { L } from '../store.js';
-import { BG_NAME, BG_LINE, HOUSING, GENDERS, chanceText, netOf } from '../text.js';
+import { BG_NAME, BG_LINE, HOUSING, GENDERS, chanceText, netOf, jobName } from '../text.js';
 
 const O = L.openings;
 const pips = (n, max = 3) => h('span', { class: 'pips', role: 'img', 'aria-label': n + ' מתוך ' + max }, Array.from({ length: max }, (_, i) => h('i', { class: i < n ? 'on' : '' })));
@@ -92,7 +92,7 @@ function stepFirst(ctx, o) {
   const v = L.view(st);
   const choose = (id) => () => { o.job = id; ctx.redraw(); };
   const card = (j) => h('button', { class: 'ls-choice', 'aria-pressed': String(o.job === j.id), k: 'op-job-' + j.id, act: choose(j.id) },
-    h('b', null, j.name), h('span', null, 'שכר נטו בערך ', money(netOf(st, j)), ' לחודש · ', num(j.hoursWeek), ' שעות בשבוע'), h('span', null, 'סיכוי להתקבל בחודש הקרוב: ', rich(chanceText(L.hireChanceBp(st, j)))));
+    h('b', null, jobName(j, o.gender || 'n')), h('span', null, 'שכר נטו בערך ', money(netOf(st, j)), ' לחודש · ', num(j.hoursWeek), ' שעות בשבוע'), h('span', null, 'סיכוי להתקבל בחודש הקרוב: ', rich(chanceText(L.hireChanceBp(st, j)))));
   return [
     h('h1', { id: 'lsH', tabindex: '-1' }, 'ההחלטה הראשונה'),
     h('p', { class: 'ls-lead' }, 'בלי הכנסה, ההוצאות שלך הן בערך ', money(v.outgo), ' בחודש, ובחשבון יש ', money(st.household.cash), '. מה עושים בחודש הראשון?'),
@@ -103,7 +103,7 @@ function stepFirst(ctx, o) {
         jobs.map(card),
         h('button', { class: 'ls-choice', 'aria-pressed': String(o.job === null), k: 'op-job-none', act: choose(null) }, h('b', null, 'עוד לא'), h('span', null, 'קודם להסתכל סביב. אפשר להגיש בכל חודש במסך "תוכנית".')),
       ),
-      closed.length ? h('p', { class: 'note' }, 'סגור לך כרגע: ', closed.map((j) => j.name).join(' · '), ' — חסרים כישור, תעודה או קשר מתאים.') : null,
+      closed.length ? h('p', { class: 'note' }, 'סגור לך כרגע: ', closed.map((j) => jobName(j, o.gender || 'n')).join(' · '), ' — חסרים כישור, תעודה או קשר מתאים.') : null,
       o.job ? h('label', { class: 'ls-check' }, h('input', { type: 'checkbox', k: 'op-keep', checked: o.keep !== false, chg: (e, el) => { o.keep = el.checked; } }), h('span', null, 'להמשיך להגיש כל חודש עד שמתקבלים')) : null,
     ),
     h('div', { class: 'acts ls-stick' },

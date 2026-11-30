@@ -3,7 +3,7 @@
 // from time.planMonth() — the same code the month itself runs.
 import { h, rich, money, num, lines, pct } from '../dom.js';
 import { L } from '../store.js';
-import { LIFESTYLE, HOUSING, LOAN_NO, chanceText, netOf, gg } from '../text.js';
+import { LIFESTYLE, HOUSING, LOAN_NO, chanceText, netOf, gg, jobNameOf } from '../text.js';
 
 const LIMIT = { extra: [0, 1, 2], study: [0, 2, 3], side: [0, 1, 2, 3], people: [0, 1] };
 const HELP = { extra: 'משמרת נוספת במשרה מלאה: עוד שכר, פחות אנרגיה.', study: 'מסלול לימודים, כשיש אחד פעיל.', side: 'זמן לעסק או לעבודה מהצד. חנות צריכה בלוק אחד לפחות.', people: 'זמן עם אנשים: +1 אנרגיה, והקשרים נשמרים.' };
@@ -29,18 +29,18 @@ export function renderPlan(ctx) {
     h('div', { class: 'ls-cols' },
       h('section', { class: 'ls-panel', 'aria-labelledby': 'plJobH' },
         h('h2', { id: 'plJobH', tabindex: '-1' }, 'עבודה'),
-        job ? [h('p', null, g('אתה עובד|את עובדת|העבודה שלך'), ': ', h('b', null, job.name), st.job.hours === 'part' ? ' (משרה חלקית)' : ' (משרה מלאה)', ' · שכר נטו ', money(L.netPay(st.job.gross)), ' לחודש.', st.job.ending ? ' הודעת על עזיבה / פוטרת — זה החודש האחרון.' : ''),
+        job ? [h('p', null, g('אתה עובד|את עובדת|העבודה שלך'), ': ', h('b', null, jobNameOf(st, job)), st.job.hours === 'part' ? ' (משרה חלקית)' : ' (משרה מלאה)', ' · שכר נטו ', money(L.netPay(st.job.gross)), ' לחודש.', st.job.ending ? ' הודעת על עזיבה / פוטרת — זה החודש האחרון.' : ''),
           h('div', { class: 'acts' },
             st.job.base != null ? h('button', { k: 'pl-hours', disabledWhy: lock, act: lock ? null : plan({ hours: (st.plan.hours || st.job.hours || 'full') === 'part' ? 'full' : 'part' }, 'שינוי היקף המשרה נרשם.') }, (st.plan.hours || st.job.hours || 'full') === 'part' ? 'לעבור למשרה מלאה' : 'לעבור למשרה חלקית (פחות שכר, יותר זמן)') : null,
             st.plan.quit ? h('button', { k: 'pl-quit', disabledWhy: lock, act: lock ? null : plan({ quit: null }, 'ביטלת את הודעת העזיבה.') }, 'לבטל את הודעת העזיבה') : h('button', { k: 'pl-quit', disabledWhy: lock, act: lock ? null : () => ctx.askQuit() }, 'להתפטר…'))]
           : h('p', null, 'אין לך עבודה כרגע. בלי שכר, החשבון יורד בכל יום חיובים.'),
-        st.plan.apply ? h('p', { class: 'ls-ok', id: 'lsApplied' }, '✔ הוגשה מועמדות: ', h('b', null, (L.jobById(st.plan.apply) || {}).name), st.plan.hours === 'part' && !job ? ' (משרה חלקית)' : '', '. התשובה ביום המשכורת (', rich(payText), '). ', h('button', { class: 'ls-link', k: 'pl-unapply', disabledWhy: lock, act: lock ? null : plan({ apply: null }, 'המועמדות בוטלה.') }, 'לבטל')) : null,
+        st.plan.apply ? h('p', { class: 'ls-ok', id: 'lsApplied' }, '✔ הוגשה מועמדות: ', h('b', null, jobNameOf(st, L.jobById(st.plan.apply))), st.plan.hours === 'part' && !job ? ' (משרה חלקית)' : '', '. התשובה ביום המשכורת (', rich(payText), '). ', h('button', { class: 'ls-link', k: 'pl-unapply', disabledWhy: lock, act: lock ? null : plan({ apply: null }, 'המועמדות בוטלה.') }, 'לבטל')) : null,
         h('h3', null, job ? 'להגיש מועמדות למשרה אחרת' : 'להגיש מועמדות'),
         h('div', { class: 'ls-radio', role: 'group', 'aria-label': 'היקף המשרה המבוקש' }, [['full', 'משרה מלאה'], ['part', 'משרה חלקית']].map(([id, t]) => h('button', { class: 'chip', 'aria-pressed': String(hours === id), k: 'pl-h-' + id, act: () => { ui.applyHours = id; ctx.redraw(); } }, t))),
         h('ul', { class: 'ls-acts' }, jobs.filter((j) => !job || j.id !== job.id).map((j) => h('li', { class: 'ls-act' },
           h('button', { class: 'ls-actbtn', k: 'pl-apply-' + j.id, 'data-job': j.id, disabledWhy: lock, act: lock ? null : plan({ apply: j.id, hours }, 'המועמדות נרשמה. התשובה ביום המשכורת.') },
-            h('span', { class: 'ls-act-label' }, j.name), h('span', { class: 'ls-act-meta' }, 'נטו בערך ', money(netOf(st, j, hours)), ' · סיכוי בחודש הקרוב ', rich(chanceText(L.hireChanceBp(st, j)))))))),
-        L.JOBS.some((j) => !jobs.includes(j)) ? h('p', { class: 'note' }, 'סגור לך כרגע: ', L.JOBS.filter((j) => !jobs.includes(j)).map((j) => j.name).join(' · '), '.') : null,
+            h('span', { class: 'ls-act-label' }, jobNameOf(st, j)), h('span', { class: 'ls-act-meta' }, 'נטו בערך ', money(netOf(st, j, hours)), ' · סיכוי בחודש הקרוב ', rich(chanceText(L.hireChanceBp(st, j)))))))),
+        L.JOBS.some((j) => !jobs.includes(j)) ? h('p', { class: 'note' }, 'סגור לך כרגע: ', L.JOBS.filter((j) => !jobs.includes(j)).map((j) => jobNameOf(st, j)).join(' · '), '.') : null,
         h('label', { class: 'ls-check' }, h('input', { type: 'checkbox', id: 'lsKeep', k: 'pl-keep', checked: !!prefs.keep, chg: (e, el) => { ctx.store.setPrefs({ keep: el.checked ? (st.plan.apply || prefs.lastApply || (jobs[0] && jobs[0].id) || null) : null, keepHours: hours }); ctx.redraw(); } }), h('span', null, 'להמשיך להגיש כל חודש עד שמתקבלים', prefs.keep ? [' (', (L.jobById(prefs.keep) || {}).name || '', ')'] : null)),
         h('p', { class: 'note' }, 'מועמדות היא בקשה חד־פעמית: בלי הסימון הזה צריך להגיש מחדש אחרי כל תשובה שלילית.')),
       h('section', { class: 'ls-panel', 'aria-labelledby': 'plTimeH' },

@@ -2,7 +2,7 @@
 // ledger view "למה היתרה השתנתה". Read-only: every number is read from the state or from the engine's own view functions.
 import { h, rich, money, num, days, lines, pct } from '../dom.js';
 import { L, story } from '../store.js';
-import { HOUSING, LIFESTYLE, gg } from '../text.js';
+import { HOUSING, LIFESTYLE, gg, jobNameOf } from '../text.js';
 import { storyNote } from './board.js';
 
 const row = (a, b, cls = '') => h('div', { class: 'row ' + cls }, h('span', null, a), h('b', null, b));
@@ -96,7 +96,7 @@ export function renderStatus(ctx) {
           st.overdraft.balance > 0 ? row('מינוס בבנק', money(-st.overdraft.balance)) : null,
           st.arrears.balance > 0 ? row('חשבונות שלא שולמו', money(-st.arrears.balance)) : null,
           row('שווי נקי', h('span', { id: 'lsNetWorth' }, money(bv.netWorth)), 'big-row'),
-          row('עבודה', job ? job.name + (st.job.hours === 'part' ? ' (חלקית)' : '') : 'בלי עבודה כרגע'),
+          row('עבודה', job ? jobNameOf(st, job) + (st.job.hours === 'part' ? ' (חלקית)' : '') : 'בלי עבודה כרגע'),
           row('מגורים', HOUSING[hh.housing.kind] || hh.housing.kind), row('רמת חיים', LIFESTYLE[hh.lifestyle])),
         h('p', { class: 'note', id: 'lsWorthNote' }, 'שווי נקי = מה שיש פחות מה שחייבים. ',
           hasAssets ? ['עסק נספר כאן לפי מה שאפשר לקבל עליו היום אם סוגרים אותו — זה המספר הזהיר. לפי המחיר ששולם ("בספרים") השווי היה ', h('b', { id: 'lsNetWorthBook' }, money(bv.netWorthBook)), '.'] : 'כרגע זה המזומן פחות החובות.'),

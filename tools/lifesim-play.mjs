@@ -21,7 +21,7 @@ const file = arg('save', join(tmpdir(), `lifesim-play-${seed}-${bg}.json`)), int
 const disk = (() => { const read = () => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}); return { getItem: (k) => { const o = read(); return k in o ? o[k] : null; }, setItem: (k, v) => { const o = read(); o[k] = String(v); writeFileSync(file, JSON.stringify(o)); } }; })();
 const say = (s = '') => console.log(s), line = () => say('—'.repeat(64));
 const costText = (c) => [c.money ? M.fmt(c.money) : null, c.days === 1 ? 'יום אחד' : c.days ? c.days + ' ימים' : null].filter(Boolean).join(', ');
-const BG = { rich: 'משפחה עשירה', middle: 'מעמד ביניים', poor: 'משפחה ענייה' };
+const BG = { rich: 'בית מבוסס', middle: 'בית ממעמד הביניים', poor: 'בית שמתקשה כלכלית' };
 const STATE = { 'board-ready': 'הלוח מוכן', rolling: 'זריקת קוביות', moving: 'תנועה', landing: 'נחיתה', 'scene-loading': 'טעינת סצנה', 'scene-active': 'סצנה פעילה', dialogue: 'שיחה', confirm: 'אישור החלטה', applying: 'יישום', returning: 'חזרה ללוח' };
 
 function header(st) {

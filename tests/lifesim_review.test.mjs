@@ -156,14 +156,14 @@ const resigned = (st, edit) => { const s = clone(st); edit(s); return ST.parse(S
   ok(!O.TEMPLATES.some((t) => /יודעים לעבוד|מקצוע ביד/.test(t.line)), 'H an opening line no longer says who the person is ("יודעים לעבוד", "מקצוע ביד")');
 
   // ---- the shop: the owner's own form in every line about them, for every reason, mood and answer
-  const MASC = [/הבעלים אומר:/, /יוצא לפנסיה/, /עובר לגור/, /התעייף אחרי/, /צריך כסף מהר/, /הוא רוצה לצאת/, /אני מסתדר,/, /^סבלני$/, /מתחיל לאבד/, /לא מוכן ל/, /הבעלים הראה/, /^נעלב /];
-  const FEM = [/הבעלים אומרת:/, /יוצאת לפנסיה/, /עוברת לגור/, /התעייפה אחרי/, /צריכה כסף מהר/, /היא רוצה לצאת/, /אני מסתדרת,/, /^סבלנית$/, /מתחילה לאבד/, /לא מוכנה ל/, /הבעלים הראתה/, /^נעלבה /];
+  const MASC = [/הבעלים/, /בעל החנות אומר:/, /^בעל /, /בעל החנות (לא מוכן|רוצה|יסכים|לא סיפר)/, /ל?בעל החנות/, /יוצא לפנסיה/, /עובר לגור/, /התעייף אחרי/, /צריך כסף מהר/, /הוא רוצה לצאת/, /אני מסתדר,/, /^סבלני$/, /מתחיל לאבד/, /לא מוכן ל/, /בעל החנות הראה/, /^נעלב /];
+  const FEM = [/בעלת החנות אומרת:/, /^בעלת /, /בעלת החנות (לא מוכנה|רוצה|תסכים|לא סיפרה)/, /בעלת החנות/, /הבעלים/, /יוצאת לפנסיה/, /עוברת לגור/, /התעייפה אחרי/, /צריכה כסף מהר/, /היא רוצה לצאת/, /אני מסתדרת,/, /^סבלנית$/, /מתחילה לאבד/, /לא מוכנה ל/, /בעלת החנות הראתה/, /^נעלבה /];
   let wrong = [], seenF = 0, seenM = 0, reasons = new Set(), tokens = 0;
   for (let seed = 1; seed <= 400; seed++) {
     const st = inShop(seed, { cash: 20000000 }), inst = st.scenes.list['shop-1'], fem = inst.owner.g === 'f'; if (fem) seenF++; else seenM++; reasons.add(inst.reason + ':' + inst.owner.g);
     G.dispatch(st, { type: 'talk' }); for (const q of ['reason', 'revenue', 'lease', 'equip', 'area', 'debt', 'finance']) G.dispatch(st, { type: 'ask', q }); G.dispatch(st, { type: 'closeDialogue' });
     if (seed % 2) { inst.patience = 1; } if (seed % 5 === 0) inst.talks.final = true;
-    const v = G.sceneView(st), texts = [v.intro, ...v.cast.map((c) => c.mood), ...v.facts.map((f) => f.value), ...v.actions.map((x) => x.reason || ''), ...v.actions.map((x) => x.label)];
+    const v = G.sceneView(st), texts = [v.intro, ...v.cast.map((c) => c.mood), ...v.cast.map((c) => c.role), ...v.facts.map((f) => f.value), ...v.actions.map((x) => x.reason || ''), ...v.actions.map((x) => x.label)];
     const adv = L.shopScene.advice(st, inst); texts.push(adv.snapshot, adv.risk, ...adv.assumptions);
     for (const t of texts) { if (lang.hasToken(t)) tokens++; for (const re of fem ? MASC : FEM) if (re.test(t)) wrong.push(seed + ' (' + inst.owner.name + '): ' + t.slice(0, 60)); }
   }

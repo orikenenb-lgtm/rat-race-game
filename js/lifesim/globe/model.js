@@ -88,7 +88,7 @@ function businessCard(st, a, flows) {
   const loan = loanOf(st, a.loanId), fl = flows.asset[a.id] || { income: 0, expense: 0 }, stake = a.kind === 'stake';
   const owed0 = loan ? loan.principal : 0;
   return { id: a.id, kind: a.kind, kindName: KIND_NAME[a.kind], name: a.name, country: 'il', status: a.status, since: a.since, sinceText: dateText(a.since),
-    financed: stake ? (a.price > 0 ? `שילמת ${fmt(a.price)} מכספך על החלק שלך` : 'החלק שלך ניתן תמורת עבודה, בלי כסף') : loan || a.loanId != null ? `מחיר ${fmt(a.price)}: ${fmt(a.price - owed0)} מכספך` + (loan ? `, והשאר בתשלומים לבעלים הקודם (נשארו ${fmt(loan.balance)})` : ', והתשלומים לבעלים הקודם הסתיימו') : `מחיר ${fmt(a.price)}, שולם כולו מכספך`,
+    financed: stake ? (a.price > 0 ? `שילמת ${fmt(a.price)} מכספך על החלק שלך` : 'החלק שלך ניתן תמורת עבודה, בלי כסף') : loan || a.loanId != null ? `מחיר ${fmt(a.price)}: ${fmt(a.price - owed0)} מכספך` + (loan ? `, והשאר בתשלומים למי שמכר את העסק (נשארו ${fmt(loan.balance)})` : ', והתשלומים על הקנייה הסתיימו') : `מחיר ${fmt(a.price)}, שולם כולו מכספך`,
     partners: stake ? 'שותפות: החלק שלך רשום בספרים לפי מה שהשקעת; הדוכן מנוהל יחד' : 'בלי שותפים. עובד אחד בשכר',
     value: realisable(a), book: a.book, debt: loan ? loan.balance : 0, income: fl.income, expense: fl.expense, cashflow: fl.income - fl.expense,
     state: a.status !== 'active' ? 'נסגר' : stake ? (a.season && st.month <= a.season.until ? 'העונה פעילה' : 'בין עונות') : `${a.months} חודשים פעיל`,

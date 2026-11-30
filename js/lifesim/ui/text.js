@@ -9,6 +9,9 @@ export const BG_LINE = {
 };
 /** The player's Hebrew form for this layer's own strings: gg(st)('זכר|נקבה|ניטרלי') (lang.js; the engine's texts are already rendered). */
 export const gg = (st) => (body) => L.lang.g(st, body);
+/** The name of a job as the screen says it: in the player's form when the job has one (`title: 'זכר|נקבה'`); `name` is what the ledger keeps. */
+export const jobName = (j, form) => (!j ? '' : j.title ? L.lang.pick(j.title, form || 'n') : j.name);
+export const jobNameOf = (st, j) => jobName(j, L.lang.formOf(st));
 export const GENDERS = [['n', 'בלי מגדר', 'בשתי הלשונות'], ['f', 'בלשון נקבה', 'את, מוכנה'], ['m', 'בלשון זכר', 'אתה, מוכן']];
 export const SQUARE_ICON = { calm: '🏠', errand: '🧾', news: '📰', refund: '💸', people: '👋', shop: '🏪', college: '🎓', realty: '🏢', bank: '🏦', career: '💼' };
 export const LIFESTYLE = { frugal: 'חסכונית', normal: 'רגילה', comfortable: 'נוחה' };
@@ -33,8 +36,8 @@ export const LOAN_NO = {
   'no-income': 'אין הכנסה מעבודה.', tenure: 'הוותק בעבודה קצר מדי, ואין ערב מהמשפחה.', 'too-large': 'הסכום גדול מדי ביחס לשכר.', dti: 'ההחזר החודשי גבוה מדי ביחס לשכר.',
 };
 /** A line of state.log → Hebrew for "מה קרה" (null = not shown here; money lines are already in the time summary). */
-export function logLine(e) {
-  const job = (id) => (L.jobById(id) || {}).name || id;
+export function logLine(e, logForm = 'n') {
+  const job = (id) => jobName(L.jobById(id), logForm) || id;
   switch (e.t) {
     case 'hired': return '🎉 התקבלת לעבודה: ' + job(e.d) + '. השכר הראשון יגיע ביום המשכורת הבא.';
     case 'laid-off': return 'פוטרת מהעבודה (' + job(e.d) + '). החודש הזה עוד משולם.';

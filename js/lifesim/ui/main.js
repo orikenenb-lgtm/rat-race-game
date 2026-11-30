@@ -8,7 +8,7 @@ import { flag } from '../../flags.js';
 import { reducedMotion, initMotion } from '../../motion.js';
 import { createStore, L } from './store.js';
 import { h, rich, money, num, days, lines, pct, resetActs, handlerOf } from './dom.js';
-import { SAVE_REASON, logLine, FLOW_NAME } from './text.js';
+import { SAVE_REASON, logLine, FLOW_NAME, jobNameOf } from './text.js';
 import { snap, notes } from './journal.js';
 import { renderOpening, newSeed } from './views/opening.js';
 import { renderBoard } from './views/board.js';
@@ -47,7 +47,7 @@ function newLog(st, mark) {
   const log = st.log; let i = log.length - 1;
   if (mark.last != null) { while (i >= 0 && JSON.stringify(log[i]) !== mark.last) i--; } else i = -1;
   const fresh = mark.last != null && i < 0 ? log.filter((e) => e.m === st.month) : log.slice(i + 1);
-  return fresh.map(logLine).filter(Boolean);
+  const form = L.lang.formOf(st); return fresh.map((e) => logLine(e, form)).filter(Boolean);
 }
 /** What an accepted (or refused) action means for the screen. Only UI memory changes here. */
 function absorb(a, r, events) {
@@ -146,7 +146,7 @@ function keepApplying() {
   const job = L.jobById(p.keep); if (!job || !L.canApply(st, job)) { store.setPrefs({ keep: null }); return; }
   if (st.plan.apply) return;                                                        // already waiting for an answer
   const r = store.send({ type: 'plan', choice: { apply: job.id, hours: p.keepHours === 'part' ? 'part' : 'full' } });
-  if (r.ok && st.month > 0) ui.autoNote = 'הגשנו שוב מועמדות: ' + job.name + ' (ביקשת להמשיך להגיש כל חודש).';
+  if (r.ok && st.month > 0) ui.autoNote = 'הגשנו שוב מועמדות: ' + jobNameOf(st, job) + ' (ביקשת להמשיך להגיש כל חודש).';
 }
 
 /* ------------------------------------------------------------ what the views may call */

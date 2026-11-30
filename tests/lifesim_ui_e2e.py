@@ -240,7 +240,7 @@ async def sec_path(b, vp, tag):
         await pg.click('#lsToJournal'); await pg.wait_for_selector('#lsJournal [data-note="answer"]')
         check(await pg.evaluate("document.activeElement && document.activeElement.id === 'stStoryH'") and title in await text(pg, '#lsJournal'), f'{tag}: "everything that happened" opens the story journal in the status screen')
         await pg.click('#lsToLife'); await pg.wait_for_selector('#lsSummary'); sm = await text(pg, '#lsSummary')
-        check(all(x in sm for x in ('מאיפה התחלת', 'מה בנית', 'האנשים', 'משברים בדרך', 'רגעים מהדרך', 'מעמד ביניים')) and title in sm, f'{tag}: the life summary shows where it started, what was built, the people, the crises and moments of the story')
+        check(all(x in sm for x in ('מאיפה התחלת', 'מה בנית', 'האנשים', 'משברים בדרך', 'רגעים מהדרך', 'בית ממעמד הביניים')) and title in sm, f'{tag}: the life summary shows where it started, what was built, the people, the crises and moments of the story')
         await shot(pg, tag + '_18c_life_summary'); await pg.click('#lsSumBack'); await pg.wait_for_selector('#lsRoll')
     bad = await pg.evaluate("async () => { const L = await import('./js/lifesim/index.js'); const t = localStorage.getItem('rr2-life:main'); const r = L.storage.parse(t); return r.ok ? L.problems(r.state) : ['unreadable: ' + r.reason]; }")
     check(bad == [], f'{tag}: the saved state is healthy at the end ({bad[:2]})')

@@ -3,7 +3,7 @@
 // the end; on later rules it becomes a debt arrangement). Read-only: every line is a field of the saved state.
 import { h, rich, money, num, lines } from '../dom.js';
 import { L, story } from '../store.js';
-import { BG_NAME, HOUSING } from '../text.js';
+import { BG_NAME, HOUSING, jobNameOf } from '../text.js';
 import { storyNote } from './board.js';
 
 const row = (a, b, cls = '') => h('div', { class: 'row ' + cls }, h('span', null, a), h('b', null, b));
@@ -51,7 +51,7 @@ export function renderSummary(ctx) {
           row('שווי נקי היום', money(nw), 'big-row'),
           row('השינוי מאז גיל 18', money(nw - open, { sign: true })),
           row('בחשבון', money(st.household.cash)),
-          row('עבודה', job ? job.name + ' · מאז חודש ' + (st.job.since + 1) : 'בלי עבודה כרגע'),
+          row('עבודה', job ? jobNameOf(st, job) + ' · מאז חודש ' + (st.job.since + 1) : 'בלי עבודה כרגע'),
           row('חודשים עם משכורת', num(st.work.employedMonths)),
           row('מגורים', HOUSING[st.household.housing.kind] || st.household.housing.kind),
           played.map((c) => row(['פרק ', num(c.chapter), ' — ', rich(c.name)], h('span', { 'data-sum-chapter': c.chapter, 'data-done': c.done.length, 'data-total': c.total }, num(c.done.length), ' מתוך ', num(c.total), ' יעדים',

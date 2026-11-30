@@ -80,7 +80,7 @@ const SEEDS = 500;
   eq([bad, leak, blockedNoReason], [[], [], 0], `B ${n} views of 500 fresh offers follow the scene contract; no hidden field and no hidden number appears; every blocked action says why`);
   const st = inShop(3, { bg: 'poor' }), v = G.sceneView(st);
   const buy = v.actions.find((a) => a.id === 'buy-cash'), inst = v.actions.find((a) => a.id === 'buy-seller');
-  ok(buy.state === 'blocked' && /חסרים ₪[\d,]+ בחשבון/.test(buy.reason) && inst.state === 'blocked' && inst.reason === 'קודם צריך לשאול את הבעלים אם אפשר לשלם בתשלומים.', 'B a poor 18-year-old sees WHY buying is blocked: how much is missing; what to ask first');
+  ok(buy.state === 'blocked' && /חסרים ₪[\d,]+ בחשבון/.test(buy.reason) && inst.state === 'blocked' && inst.reason === 'קודם צריך לשאול את ' + (v.cast[0].g === 'f' ? 'בעלת' : 'בעל') + ' החנות אם אפשר לשלם בתשלומים.', 'B a poor 18-year-old sees WHY buying is blocked: how much is missing; what to ask first');
   ok(v.points.every((p) => v.actions.some((a) => a.id === p.action)) && v.actions.filter((a) => a.essential).length >= 10 && v.actions.find((a) => a.id === 'leave').state === 'available', 'B every interaction point of the 3D scene is also a plain action in the list; the way out is always there');
   ok(v.actions.filter((a) => a.cost.money > 0 || a.cost.days > 0).every((a) => a.confirm) && v.actions.find((a) => a.id === 'inspect-books').cost.days === 3, 'B whatever costs money or days asks for a confirmation, and states the cost in advance');
   // after closing: closed view still follows the contract and only offers the way back
