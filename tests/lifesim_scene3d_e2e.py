@@ -434,7 +434,7 @@ async def sec_phone(b):
     for name, vp in (('360', {'width': 360, 'height': 640}), ('390', P390)):
         ctx, pg = await enter_shop(b, vp, name='phone-' + name, touch=True); worst = []; n = 0; menus = 0
         box = await pg.locator('#ls3dSlot').bounding_box()
-        check(box['height'] >= 0.46 * vp['height'] and box['width'] >= vp['width'] - 24, f'phone {name}: the picture is the full width and just under half the height of the screen ({box["width"]:.0f}×{box["height"]:.0f} of {vp["width"]}×{vp["height"]})')
+        check(box['height'] >= 0.42 * vp['height'] and box['width'] >= vp['width'] - 24, f'phone {name}: the picture is the full width and just under half the height of the screen ({box["width"]:.0f}×{box["height"]:.0f} of {vp["width"]}×{vp["height"]})')
         spots = [(0.5, 1.75, 3.14), (-1.3, 2.06, 3.14), (1.6, -1.1, 3.14), (0.9, -2.5, 3.14), (1.7, -2.5, 3.14), (0.05, -2.5, 3.14), (-2.2, -2.6, -1.57), (-1.75, -1.5, 0), (2.18, -1.0, 1.57), (1.9, -2.2, 1.57), (-0.2, -1.2, 2.0)]
         await owner_ready(pg)
         for x, z, yaw in spots:
@@ -453,7 +453,7 @@ async def sec_phone(b):
     # a reaction is seen: the picture stays on screen while the list of offers is used
     ctx, pg = await enter_shop(b, P390, name='phone-sticky', touch=True); await tap_point(pg, 'way-in', True); await arrive(pg); await owner_ready(pg)
     await pg.click('[data-sec="offer"]'); await pg.locator('[data-action="offer-500"]').scroll_into_view_if_needed(); r = await pg.evaluate("() => { const r = document.getElementById('ls3dSlot').getBoundingClientRect(), b = document.querySelector('[data-action=\"offer-500\"]').getBoundingClientRect(); return [r.top, r.bottom, b.top, innerHeight]; }")
-    check(r[0] >= -1 and r[1] > 280 and r[2] >= r[1] - 1, f'phone 390: with the list of offers in use the picture is still on screen (it spans {r[0]:.0f}…{r[1]:.0f} px, the offer button starts at {r[2]:.0f})')
+    check(r[0] >= -1 and r[1] > 260 and r[2] >= r[1] - 1, f'phone 390: with the list of offers in use the picture is still on screen (it spans {r[0]:.0f}…{r[1]:.0f} px, the offer button starts at {r[2]:.0f})')
     await pg.click('[data-action="offer-500"]'); await confirm(pg); await adv(pg, 0.6); ow = await ev(pg, f"{ST}.debug.owner()"); h = await ev(pg, f"{ST}.debug.hero()"); o = (await state(pg))['scenes']['list']['shop-1']['offers'][0]
     check(ow['clip'] in ('success', 'disappointment', 'talk') and h['clip'] in ('success', 'disappointment'), f'phone 390: both react to the answer to the offer (accepted: {o["accepted"]} → the owner plays "{ow["clip"]}", the player "{h["clip"]}")')
     await adv(pg, 0.6); await shot(pg, '390_phone_offer_reaction_page', slot=False); await ctx.close()

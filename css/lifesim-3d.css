@@ -88,10 +88,10 @@
 /* a phone held upright: the picture takes just under half the height and stays in view while the sheet scrolls under it
    (under half, so that whatever the page scrolls to the middle of the screen is never behind the picture); the status row of the page gives its place to it (the price and the account are in the scene's own line) */
 @media (max-width:860px) and (min-height:561px){
-  .ls-scene.has-3d{--s3h:min(48dvh,520px)}
+  .ls-scene.has-3d{--s3h:min(44dvh,480px)}
   .ls-scene.has-3d .ls-stage3d{position:sticky;top:0;z-index:calc(var(--z-panel) + 1);height:var(--s3h);min-height:0;margin-inline:calc(-1 * clamp(12px,2.5vw,22px));border-radius:0 0 var(--r-lg) var(--r-lg)}
   .ls-scene.has-3d .ls-secbar{top:var(--s3h)}
-  html:has(.ls-scene.has-3d){scroll-padding-top:calc(min(48dvh,520px) + 64px)}
+  html:has(.ls-scene.has-3d){scroll-padding-top:calc(min(44dvh,480px) + 64px)}
   .ls-app:has(.ls-scene.has-3d) .ls-stats{display:none}
   .ls-app:has(.ls-scene.has-3d) #lsMain{margin-top:var(--sp-1);padding-top:0}
 }
