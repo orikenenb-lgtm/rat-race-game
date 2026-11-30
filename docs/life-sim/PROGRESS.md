@@ -477,3 +477,76 @@ run `PYTHONDONTWRITEBYTECODE=1 python3 tests/lifesim_3d_e2e.py [--only=…] [--o
 Rebuilding the model needs the Blender export and `@gltf-transform` + `sharp` installed outside the repository (`ASSETS.md`).
 Screenshots: `/home/claude/audit/shots/life-3d/` (59 files): `390_*` and `1280_*` (face, full, back, 8 walk frames, 4 sit,
 6 gestures, turn, both lights, the page), `page_<size>` ×4, the three fallback cards, `quality_medium_dpr2`, `flag_off_qa`.
+
+---
+
+## Worker globe — the first year completed, chapters 1–3, the globe: branch `work/life-globe`, worktree `/home/claude/wt-life-globe`
+
+Cut from `work/life-3d` `4228039`. Not pushed, no PR, no deploy. Did not touch `js/lifesim/view3d/**`, `ui/views/scene.js`,
+`scenes/shop.js`. Local server for the browser suites: `python3 -m http.server 14930 --bind 127.0.0.1` (repository root).
+
+| # | Step | Status | Evidence |
+|---|---|---|---|
+| G1 | Schema 5: `state.study`, `state.world`; migration 4 → 5; fixture of 12 schema-4 saves written by untouched `4228039` | done | `tools/lifesim-golden4.mjs`, `tests/fixtures/lifesim/golden-schema4.json` |
+| G2 | Engines: `sim/study.js`, `career.js`, `property.js`, `invest.js` (fund, market, currency), `chapters.js`, `history.js` | done | suites below |
+| G3 | Board: three desk scenes on the scene contract (`scenes/desk.js`: college, estate agent, bank), the talk-at-work square, 12 board decisions (`globe/decisions.js`) | done | `lifesim_study` I, `lifesim_property` K, `lifesim_invest` I |
+| G4 | Chapters as data: 22 (1–3 built, 4–22 planned), ch 2 and 3 authored; one-time move | done | `lifesim_chapters` |
+| G5 | Balance: `tools/lifesim-chapters.mjs`, `data/chapters-500.json` (15,000 lives × 144 months, 0 unhealthy) | done | `03-ECONOMY` §17 |
+| G6 | Globe: `globe/model.js` (pure), `globe/globe3d.js` (three.js), `ui/views/globe.js`, `css/lifesim-globe.css`, tab in `life.html` | done | `tests/lifesim_globe_e2e.py` |
+| G7 | Docs: `ASSETS` §3, `01-GDD` §14, `02-ARCHITECTURE` §14, `03-ECONOMY` §17 | done | this commit |
+
+Last full run on this branch (one after another):
+`lifesim_core` 172/0 · `lifesim_golden` 30/0 · `lifesim_time` 75/0 · `lifesim_recovery` 90/0 · `lifesim_clock` 83/0 ·
+`lifesim_flow` 68/0 · `lifesim_shop` 72/0 · `lifesim_story` 109/0 · `lifesim_board_story` 52/0 · `lifesim_review` 167/0 ·
+`lifesim_view3d` 97/0 · **`lifesim_study` 57/0 · `lifesim_property` 84/0 · `lifesim_invest` 49/0 · `lifesim_chapters` 65/0** ·
+`flags` 19/0 · `preload` 221/0 · `saves` 156/0 · `account_local` 9/0 · `guard_lint` 0 violations ·
+`node tools/build-edge.mjs --check` exit 0 · browser: **`lifesim_globe_e2e` 93/0** · `lifesim_ui_e2e` 208/0 · `lifesim_3d_e2e` 132/0.
+
+Mutation spot-checks (a line changed, the suite run, the file restored): sold property keeps its lease → `lifesim_property`
+4 failures · no minimum own share → 1 · both "once a month" guards of the property month removed → crash (duplicate ledger
+key) · sell fee 0 → `lifesim_invest` 1 · `toLocal` rounds up → 2 · market steps twice a month → 1 · a worn-out study month
+counts → `lifesim_study` 1 · skill above 3 → 1 · every promotion granted → 1 · a chapter opens with an unpaid bill →
+`lifesim_chapters` 1 (after the test was fixed: its first version did not isolate the bill) · a planned chapter can be
+opened → 3 · chapter step twice a month → 1. Not caught on its own: removing ONE of the two property-month guards (the
+other still holds).
+
+Files outside this worker's own list that were changed (review these first):
+- `js/lifesim/state.js`: `SCHEMA = 5`, `schema5Fields`, `MIGRATIONS[4]`, `worldRealisable` / `worldBook` in `netWorth` /
+  `netWorthBook`, `problems()` checks for study / world / the ledger of properties and the fund; 4 imports.
+- `js/lifesim/sim/month.js`: step 5b (market, study, properties, fund fee) after the bills; `markBusiness` + `updateChapters`
+  after `updateGoals`; 4 imports. No existing step moved.
+- `js/lifesim/sim/legacy.js`: `toSchema2` also drops `study` and `world` (the golden projections).
+- `js/lifesim/game.js`: `SCENES` + 3 desks, `HANDLERS` + `fund-settle`, `BOARD_DECISIONS` + 12 world decisions, `worldView` export.
+- `js/lifesim/index.js`: new exports (`study`, `career`, `property`, `invest`, `chapters`, `world`, `worldDecisions`,
+  `deskScenes`, `COUNTRIES`, `countryById`, `LAND`, `PROPERTY`, `FUND`, `MARKET`).
+- `js/lifesim/board.js`: the `career` short square (text only). `js/lifesim/content/board.js`: 4 new square types; four of
+  the six "יום רגיל" squares of the ring replaced (positions 5, 8, 12, 15).
+- `js/lifesim/ui/main.js`: the `globe` tab, `ui.globe`, `renderGlobe`; a board decision's own `lines` are shown, and a
+  decision made on the globe screen shows its result there (5 edits).
+- `js/lifesim/ui/text.js`: 4 icons in `SQUARE_ICON`. `life.html`: one stylesheet link. New `css/lifesim-globe.css`
+  (also sets the tab row to six columns).
+- Tests of other workers, each a minimal edit: `lifesim_board_story` (the schema-3 comparison also drops `study`, `world`);
+  `lifesim_core` (the purity scan skips the one three.js file `globe/globe3d.js`); `lifesim_ui_e2e` (3 spots: the shop
+  sections leave a desk scene that is landed on first).
+- New files outside the listed folders: `sim/career.js`, `sim/chapters.js`, `sim/history.js`, `scenes/desk.js`,
+  `content/invest/fund.js`, `tools/lifesim-chapters.mjs`, `tools/lifesim-golden4.mjs`, `tests/lib/lifesim_world.mjs`.
+
+Known gaps / honest notes:
+- The globe's map is hand-drawn and coarse (ASSETS §3); it is not an accurate map. Software rendering only was measured —
+  no frame time on a real phone.
+- The board's own "לאן הולכים" panel and the status screen (not this worker's files) still show chapter 1's goals after
+  chapter 2 opened; the current chapter and its goals are on the globe screen only.
+- The desk scenes are drawn by the shop's decision sheet (`ui/views/scene.js`, not touched): its header line says
+  "המחיר עכשיו / תוקף ההצעה" and its "להתמקח" section prints a note about counter-offers that does not apply to a desk.
+- Promotion changes pay and the recorded level only; weekly hours and the chance of losing the job stay those of the
+  track's entry job (`sim/work.js`, `time.js` were not touched).
+- "Employees and delegation" is built for property (a managing agent); a shop's employee is counted for chapter 3 through
+  the shop's monthly profit, but hiring, a second branch and a partner's agreement are planned chapters 4–6, not built.
+- A debt arrangement folds a mortgage into the arrangement like any loan; the property stays owned (no seizure rule).
+- No story cards react to study, property or promotion yet (signals `study.done` exist; nothing consumes them).
+- The base economy is generous for a careful player (03-ECONOMY §17, last paragraph): the chapter rates are high.
+- The log lines of the board for the new notes (`property-bought`, `fund-buy`, …) have no Hebrew text in `ui/text.js`
+  `logLine` (they are skipped); the history on the globe cards carries them.
+
+How to resume: `cd /home/claude/wt-life-globe && git status && git log --oneline -12`; the four new node suites;
+`node tools/lifesim-chapters.mjs --seeds=60`; start the server and run `tests/lifesim_globe_e2e.py`.

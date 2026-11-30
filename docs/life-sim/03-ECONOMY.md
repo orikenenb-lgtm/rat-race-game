@@ -472,3 +472,75 @@ Reading it honestly:
 - **The poor background** still cannot pay for a shop on day one, by design (the review's recommendation: keep the price, do
   not subsidise). Its low-capital entry is the stand of the story: a share is a real asset (`sim/business.js openStake`),
   ₪6–9K for a full partner, or nothing for a share earned with work — offered to the same seeds whatever the background.
+
+## 17. The first year completed — study, promotion, property, the fund, foreign currency **[built, schema 5]**
+
+GAME ASSUMPTIONS throughout: synthetic numbers; the purchase tax, the tax on rent, the tax on a gain and the mortgage rules
+are single flat rates of this game, not the law (the screens say "הנחת סימולציה"). §7, §9 and §10 above were the design;
+this section is what is built. Randomness: none of these systems has a stream — every draw is `invest.draw(state, tag)`,
+a hash of the life's seed and a tag (asset id + month), so a reload cannot re-roll and the path of a seed does not depend
+on what the player did.
+
+| System | File | What it does | Ledger |
+|---|---|---|---|
+| Study | `sim/study.js`, `content/study/courses.js` | one course: ₪9,600 (₪1,200 fee, never returned, + 10 payments), 24 study blocks (2–3 a month; a month that starts with energy ≤ 3 is paid and not counted), 24 months to finish, 6 months of pause, a 25 % scholarship by RULE (cash under ₪6,000 on the day). Finishing: certificate + 1 skill (max 3). It changes who MAY apply and halves the wait for the first promotion; it never changes a hiring chance. | `X:study` |
+| Promotion | `sim/career.js`, `content/jobs/ladders.js` | 3 levels on each employment track. Asking is a decision. Eligibility is a rule (months at the level; the skill, or the certificate, or 36 months of experience). The outcome is "is there an open position": 80 / 60 / 30 % by the state of the economy, fixed for the life, the job and the month; a refusal waits 6 months. | pay slip |
+| Property | `sim/property.js`, `content/property/market.js` | storage unit ₪46–78K, studio ₪248–362K (mortgage: 25 % own share, prime + 1.5 %, payment ≤ 35 % of net pay + 70 % of rent), flat abroad €52–84K (cash, agent only). Purchase tax 3 % + lawyer 1 %. Monthly: rent or an empty month, insurance, 10 % tax on rent, repairs (prompt, or deferred up to 3 months at + 30 % — the tenant's relationship score falls and he leaves), lease end (renewal depends on the relationship), agent 8 % + a month's rent per new tenant + 15 % on repairs + more missed payments. Sale: 1–6 months by the economy (or one month at 92 %), agent 2 %, lawyer 0.5 %, 25 % of a gain, mortgage paid from the proceeds. | `A:property:<id>`, `L:loan:<n>`, `I:property:rent/gain`, `X:property:*` |
+| Fund | `sim/invest.js`, `content/invest/fund.js` | index fund: average month + 1.1 / + 0.6 / − 0.7 % (boom / normal / slowdown) ± 4.5 %; 0.5 % to buy, 0.5 % to sell, 0.8 % a year taken monthly, 25 % of a gain, money arrives 3 days after a sale. | `A:invest:fund`, `A:invest:pending`, `X:invest:fee/loss`, `I:invest:gain` |
+| Currency | `sim/invest.js` | euro around ₪4.00 (band 3.20–4.80); receiving rounds down, paying rounds up, 1 % spread each way. | `X:fx` |
+
+Net worth (`state.js`): the conservative number adds what a sale today would leave — a property at 95 % of its market value
+less the costs and tax of selling, the fund after its fee and tax; the book number adds what was paid. Buying anything
+lowers the conservative net worth on the day (tests `lifesim_property` B, `lifesim_invest` F).
+
+Measured (tests): 22.8 % of 12-month fund periods end lower (300 seeds × 8 years); average month − 0.7 % in a slowdown;
+empty months ≈ 9 % of property months; deferring repairs lost tenants in 150 lives where prompt care lost none.
+
+### Chapters 1–3: 500 seeds × 3 backgrounds × 5 tracks × 2 styles × 144 months (`tools/lifesim-chapters.mjs`, raw: `data/chapters-500.json`)
+
+`steady` / `spender` are the monthly policies of `bots.js`; the track decisions are in the tool's header. `ch2 %`, `ch3 %`:
+lives that opened the chapter; `ch3 done %`: lives that completed chapter 3; `m→`: median month.
+
+```
+500 seeds × 3 backgrounds × 5 tracks × 2 styles × 144 months = 15000 lives; unhealthy checks: 0
+style    track     bg      ch2 %   ch3 %   ch3 done %  m→2   m→3   m done3  NW ₪      cert%  L2%   L3%   prop%  arr%
+steady   career    rich    100     100     0           9     21    —        1334239   100    100   90.4  0      0
+steady   career    middle  100     99.8    0           10    22    —        951002    99.8   99.8  90    0      0.4
+steady   career    poor    100     100     0           11    24    —        900875    100    100   90.8  0      4.2
+steady   career+   rich    100     100     100         9     21    33       1387396   100    100   90.4  100    0
+steady   career+   middle  100     99.8    99.4        10    22    34       999266    99.8   99.8  90    99.6   0.6
+steady   career+   poor    100     100     100         11    24    37       941206    100    100   90.8  100    4.2
+steady   assets    rich    100     100     100         9     21    33       1301093   0      0     0     100    0
+steady   assets    middle  99.8    97.8    96.2        9     27    39       829482    0      0     0     97.8   0.2
+steady   assets    poor    100     98.6    97.8        10    33    45       767632    0      0     0     99     4.2
+steady   business  rich    100     98.2    98          9     21    33       1415971   0      32    22.8  98.2   0
+steady   business  middle  99.8    97.4    97.2        10    27    39       974002    0      32    22    97.4   0.2
+steady   business  poor    100     98.6    98          10    30    43       916218    0      32    21.8  98     4.2
+steady   mixed     rich    100     100     100         9     21    33       1630803   100    100   90.4  100    0.2
+steady   mixed     middle  100     99.8    99.4        10    22    35       1131031   99.8   99.8  90    99.4   0.6
+steady   mixed     poor    100     100     100         11    24    37       1056655   100    100   90.8  100    4.2
+spender  career    rich    100     69.4    0           10    22    —        495744    62.4   69.4  51    0      0.2
+spender  career    middle  99.2    75      0           12    31    —        348691    99.6   99.2  67    0      36.8
+spender  career    poor    96      72.4    0           14    38    —        285286    98.2   97    60.4  0      38.8
+spender  career+   rich    100     69.4    67.2        10    22    36       540301    62.4   69.4  51    69.4   0.2
+spender  career+   middle  99.2    75      65.8        12    31    53       384360    99.6   99.2  67    72.8   37
+spender  career+   poor    96      72.4    64.8        14    38    65       312437    98.2   97    60.4  69.6   39
+spender  assets    rich    100     100     100         9     23    38       596852    0      0     0     100    0
+spender  assets    middle  98.4    62.4    62.4        11    42    67       313883    0      0     0     62.4   37.6
+spender  assets    poor    96      62.4    61          13    56    83       234702    0      0     0     62.4   41.6
+spender  business  rich    100     98.4    98.4        10    21    34       948355    0      55    46    98.4   0
+spender  business  middle  99.2    70      64.2        12    33    53       370674    0      39.6  25.4  65.6   36.8
+spender  business  poor    97      68.4    62          13    43    67       310246    0      39.2  25.4  64     39.4
+spender  mixed     rich    100     100     100         10    23    40       618615    62.4   69.4  50.8  100    0.2
+spender  mixed     middle  99.2    75.8    66.4        12    31    54       398247    99.6   99.2  67    74     37
+spender  mixed     poor    96      72.4    64.8        14    38    65       325545    98.2   97    60.4  69.6   39
+```
+
+Reading it: careful play opens chapter 2 for ≥ 99.8 % and completes chapter 3 for 96–100 % of every background on every
+track that has a second source of income, in 33–45 months; the tracks are within 4 points of each other. `career` alone
+reaches chapter 3 and never completes it — the stated design of chapter 3 (01-GDD §10). Easy-going play is where the
+background shows: a rich life completes on the owning tracks (98–100 %), middle and poor lives 61–66 % on every track
+(within 5 points of each other), because 37–42 % of them go through a debt arrangement. Known limits: the scripted
+players are competent, and the base economy is still generous (median net worth ₪0.8–1.6M after 12 careful years — the
+open balance targets B2 / B5 / B6 of §11 are unchanged by this work), so these rates say "nobody is shut out and no track
+dominates", not "the chapters are hard enough".

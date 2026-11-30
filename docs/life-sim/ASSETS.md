@@ -130,3 +130,21 @@ needed or shipped. `SkeletonUtils` is not vendored: there is one character and i
 ## 2. Props of the QA scene
 
 Phone, sheet of paper and stool are built in code (`js/lifesim/view3d/anim.js`) from boxes, a plane and cylinders. No files.
+
+## 3. The globe (`js/lifesim/globe/`, the "גלובוס" tab of `life.html`)
+
+**No external geometry, map data or image is used.** No licence-clean country outline set was available offline on this
+machine, so the globe is drawn from data written for this game:
+
+| What | Where | Source | Licence |
+|---|---|---|---|
+| Sphere, halo, marker pins | `globe/globe3d.js` | three.js primitives (`SphereGeometry`, `CylinderGeometry`) built at run time | three.js r170, MIT (`vendor/three/LICENSE`) — already vendored |
+| Land masses (12 stylised polygons) | `content/chapters/countries.js` `LAND` | hand-authored for this project: a few dozen `[lon, lat]` points per continent, typed by hand, deliberately coarse | project's own work |
+| Country outlines (15 countries the chapters use) | `content/chapters/countries.js` `COUNTRIES[].shape` | hand-authored for this project: 4–13 points each | project's own work |
+| Globe texture | painted on a `<canvas>` at run time (`globe3d.js` `paint()`), 2048 × 1024 | generated from the two lists above | — |
+| Labels, count badges | DOM elements over the canvas | the game's own fonts | as the rest of the site |
+
+Consequences, stated on the screen ("המפה מצוירת ביד, בפירוט נמוך — היא לא מפה מדויקת"): coastlines and borders are rough,
+small countries are shown with a ring around their point so that they can be found, and nothing here should be read as a
+statement about real borders. Replacing `LAND` / `shape` with a licence-clean data set later needs no code change — record
+its source and licence in this table when that happens.

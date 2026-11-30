@@ -259,3 +259,15 @@ Test hygiene: pure Node suites join tier 0 of `tests/run_all.sh`; browser suites
 | Import cycle, on purpose and safe: `clock.js → sim/month.js → sim/business.js → clock.js` (only functions are used across it, never at module evaluation) | — |
 | Hebrew form: `lang.js` (`pick`, `render`, `g`, `formOf`); texts that reach a screen directly carry no token | `lang.js`, lint in `tests/lifesim_review.test.mjs` H |
 
+## 14. Schema 5 — the first year completed and the globe **[built]**
+
+- `state.study` (null | the course) and `state.world` {chapter, opened, goals, countries, props, fund, market, career,
+  certs, history, …}. Migration 4 → 5 adds both with defaults and changes nothing else (`state.js`); fixture
+  `tests/fixtures/lifesim/golden-schema4.json` (12 saves written by the untouched `4228039` code).
+- A life that uses none of it is unchanged: the new step of bills day (`sim/month.js` 5b) and the chapters after the first
+  write to `state.world` only — never to the log, the ledger or a stream. The schema-1 and schema-2 golden lives stay
+  byte-identical (`toSchema2` drops `study` and `world`).
+- New pure modules: `sim/{study,career,property,invest,chapters,history}.js`, `scenes/desk.js`, `globe/{model,decisions}.js`.
+  Browser-only: `globe/globe3d.js` (three.js by relative path, dynamic import from the globe tab only), `ui/views/globe.js`.
+- Decisions about what is owned are board decisions of the flow machine (`globe/decisions.js` → `game.js`
+  `BOARD_DECISIONS`): propose → confirmation sheet → apply once, on a copy.

@@ -141,7 +141,7 @@ const until = (seed, n, { bg = 'middle', max = 80, cash = 0 } = {}) => { const s
 {
   // no opening while a bill is unpaid, whatever the goals say
   const st = afterBills(until(3, 2)); const g = st.world.goals[2]; for (const id of ['step', 'second', 'reserve', 'grow']) g.done[id] = st.month; g.c.second = 6; st.world.career.top = 2;
-  const blocked = clone(st); blocked.arrears.balance = 700; LG.post(blocked, 'm' + blocked.month + ':test:a', 'test', 'test', [['X:shock', 700], ['L:arrears', -700]]); blocked.world.lastM = blocked.month - 1; CH.updateChapters(blocked, 100, false);
+  const blocked = clone(st); give(blocked, 30000000); blocked.arrears.balance = 700; /* the same money as the free copy below: the unpaid bill is the only difference */ LG.post(blocked, 'm' + blocked.month + ':test:a', 'test', 'test', [['X:shock', 700], ['L:arrears', -700]]); blocked.world.lastM = blocked.month - 1; CH.updateChapters(blocked, 100, false);
   eq([blocked.world.chapter, blocked.world.goals[2].completed], [2, null], 'G four goals hold but a bill is unpaid: the chapter does not open');
   const free = clone(st); give(free, 30000000); free.world.lastM = free.month - 1; CH.updateChapters(free, 100, false);
   eq([free.world.chapter, free.world.goals[2].completed, free.world.opened[3], free.world.countries.includes('pt')], [3, free.month, free.month, true], 'G the same life without the unpaid bill: chapter 3 opens that day, and Portugal with it');
