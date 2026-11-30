@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TIERS, autoTier, probeWebGL, stepDown, envOf } from './quality.js';
-import { HERO_FILES, loadCharacter, fixMaterials, disposeObject, createRig } from './character.js';
+import { HERO_FILES, ANIM_FILE, loadCharacter, loadAnimations, fixMaterials, disposeObject, createRig } from './character.js';
 import { createAnimator, CLIPS } from './anim.js';
 import { renderFallback, REASON_TEXT } from './fallback.js';
 
@@ -42,7 +42,7 @@ export function createViewer(container, opts = {}) {
   const S = { status: 'loading', reason: null, quality: O.quality, tier: null, light: O.light, camera: O.camera, disposed: false, paused: false, contextLost: false, autoStepped: 0,
     load: { url: null, bytes: 0, ms: 0, firstFrameMs: 0 }, gl: null, reduced: false, dirty: true };
   let renderer = null, canvas = null, scene = null, camera = null, controls = null, lights = null, floor = null, blobs = [], blobTex = null;
-  let rig = null, anim = null, model = null, raf = 0, last = 0, t0 = performance.now(), loadToken = { aborted: false };
+  let clipsP = null, rig = null, anim = null, model = null, raf = 0, last = 0, t0 = performance.now(), loadToken = { aborted: false };
   const frames = [], renders = []; let adaptT = 0, lastInfo = { calls: 0, triangles: 0 }, camAnim = null, prevPos = new THREE.Vector3();
   const subs = new Set(); const mql = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
 
@@ -195,10 +195,10 @@ export function createViewer(container, opts = {}) {
     const tier = TIERS[S.tier], url = O.base + HERO_FILES[tier.asset]; const token = loadToken = { aborted: false };
     if (model && S.load.url === url) return;
     setStatus('loading'); setLoad(O.labels.loading || 'טוען את הדמות…', 0);
-    const res = await loadCharacter(url, { signal: token, onProgress: (p) => { if (!token.aborted) setLoad(p.total ? `טוען את הדמות… ${Math.round(p.loaded / p.total * 100)}%` : `טוען את הדמות… ${(p.loaded / 1048576).toFixed(1)} מ״ב`, p.total ? p.loaded / p.total : null); } });
+    const [res, tracks] = await Promise.all([loadCharacter(url, { signal: token, onProgress: (p) => { if (!token.aborted) setLoad(p.total ? `טוען את הדמות… ${Math.round(p.loaded / p.total * 100)}%` : `טוען את הדמות… ${(p.loaded / 1048576).toFixed(1)} מ״ב`, p.total ? p.loaded / p.total : null); } }), clipsP || (clipsP = loadAnimations(O.base + ANIM_FILE))]).catch((e) => { clipsP = null; throw e; });
     if (token.aborted || S.disposed) { disposeObject(res.gltf.scene); return; }
     dropModel();
-    model = res.gltf.scene; fixMaterials(model, tier); rig = createRig(model); anim = createAnimator(rig); anim.setAmbient(S.reduced ? 0 : 1);
+    model = res.gltf.scene; fixMaterials(model, tier); rig = createRig(model); anim = createAnimator(rig, { clips: tracks.clips }); S.load.animBytes = tracks.bytes; anim.setAmbient(S.reduced ? 0 : 1);
     anim.on(() => notify());
     scene.add(rig.group, anim.props); S.load.url = url; S.load.bytes = res.bytes; S.load.ms = Math.round(res.ms); prevPos.set(0, 0, 0);
     if (rig.missing.length) console.warn('view3d: bones missing from the rig', rig.missing);
@@ -290,6 +290,7 @@ export function createViewer(container, opts = {}) {
       /** Stop / restart the live loop, so a test drives time with advance() alone. */
       freeze(on) { S.frozen = !!on; if (on) stop(); else start(); },
       footSlide(reset) { return anim ? anim.footSlide(reset) : null; },
+      walkClipSpeed(v) { if (anim) anim.setWalkClipSpeed(v); },
       continuity(reset) { return anim ? anim.continuity(reset) : null; },
       signature() { return anim ? anim.signature() : null; },
       camera() { if (!camera) return null; const o = camera.position.clone().sub(controls.target); return { distance: +o.length().toFixed(4), azimuth: +Math.atan2(o.x, o.z).toFixed(4), polar: +Math.acos(o.y / o.length()).toFixed(4), fov: camera.fov, target: controls.target.toArray().map((v) => +v.toFixed(3)) }; },

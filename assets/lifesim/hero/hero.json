@@ -8,59 +8,59 @@
  "options": {
   "keepMouth": false,
   "waistTuck": 0.11,
-  "trouserVerticesTucked": 58
+  "trouserVerticesTucked": 60
  },
  "source": {
-  "file": "hero.glb (Blender export, not in the repository)",
-  "bytes": 5869464,
-  "sha256": "93132901ec1b2053f52011b0dcc2d6ebcf8047fd3890f6d5167f58a371f3d04b",
+  "file": "rigged.glb (the hero skinned to Meshy's biped skeleton; not in the repository)",
+  "bytes": 6443296,
+  "sha256": "397038e78dca152e17ad75168635ade959d05dcc463b3e3cf897b310e0855b92",
   "meshes": [
    {
-    "name": "base",
-    "triangles": 22148,
-    "vertices": 11911,
+    "name": "body",
+    "triangles": 21552,
+    "vertices": 12011,
     "material": "hero.body",
     "morphTargets": 0
    },
    {
-    "name": "cargo_pants",
+    "name": "cortu_cargo_pants",
     "triangles": 392,
-    "vertices": 232,
+    "vertices": 242,
     "material": "hero.cortu_cargo_pants",
     "morphTargets": 0
    },
    {
-    "name": "hair_05",
+    "name": "culturalibre_hair_05",
     "triangles": 4948,
-    "vertices": 2604,
+    "vertices": 3636,
     "material": "hero.culturalibre_hair_05",
     "morphTargets": 0
    },
    {
     "name": "eyebrow003",
-    "triangles": 192,
-    "vertices": 124,
+    "triangles": 182,
+    "vertices": 127,
     "material": "hero.eyebrow003",
     "morphTargets": 0
    },
    {
     "name": "eyelashes02",
-    "triangles": 368,
-    "vertices": 250,
+    "triangles": 339,
+    "vertices": 273,
     "material": "hero.eyelashes02",
     "morphTargets": 0
    },
    {
     "name": "high-poly",
-    "triangles": 2040,
-    "vertices": 1076,
+    "triangles": 1286,
+    "vertices": 1129,
     "material": "hero.high-poly",
     "morphTargets": 0
    },
    {
-    "name": "Polo_t-shirt",
-    "triangles": 4106,
-    "vertices": 2349,
+    "name": "namuhekam_male_polo_shirt",
+    "triangles": 4011,
+    "vertices": 2346,
     "material": "hero.namuhekam_male_polo_shirt",
     "morphTargets": 0
    },
@@ -73,8 +73,8 @@
    },
    {
     "name": "teeth_base",
-    "triangles": 7120,
-    "vertices": 4494,
+    "triangles": 6143,
+    "vertices": 5080,
     "material": "hero.teeth_base",
     "morphTargets": 0
    },
@@ -86,12 +86,12 @@
     "morphTargets": 0
    }
   ],
-  "triangles": 45082,
-  "vertices": 25139,
+  "triangles": 42621,
+  "vertices": 26943,
   "materials": [
    {
     "name": "hero.body",
-    "alphaMode": "BLEND",
+    "alphaMode": "OPAQUE",
     "doubleSided": true,
     "baseColorFactor": [
      1,
@@ -100,11 +100,11 @@
      1
     ],
     "roughness": 0.6,
-    "baseColorTexture": "young_lightskinned_male_diffuse"
+    "baseColorTexture": "1024×1024"
    },
    {
     "name": "hero.cortu_cargo_pants",
-    "alphaMode": "BLEND",
+    "alphaMode": "OPAQUE",
     "doubleSided": true,
     "baseColorFactor": [
      0.05,
@@ -113,11 +113,11 @@
      1
     ],
     "roughness": 0.85,
-    "baseColorTexture": "cargo_pants_diff"
+    "baseColorTexture": "1024×1024"
    },
    {
     "name": "hero.culturalibre_hair_05",
-    "alphaMode": "BLEND",
+    "alphaMode": "OPAQUE",
     "doubleSided": true,
     "baseColorFactor": [
      0.045,
@@ -126,11 +126,11 @@
      1
     ],
     "roughness": 0.5,
-    "baseColorTexture": "hair_05"
+    "baseColorTexture": "1024×1024"
    },
    {
     "name": "hero.eyebrow003",
-    "alphaMode": "BLEND",
+    "alphaMode": "OPAQUE",
     "doubleSided": true,
     "baseColorFactor": [
      0.07,
@@ -139,11 +139,11 @@
      1
     ],
     "roughness": 0.7,
-    "baseColorTexture": "eyebrow003"
+    "baseColorTexture": "512×512"
    },
    {
     "name": "hero.eyelashes02",
-    "alphaMode": "BLEND",
+    "alphaMode": "OPAQUE",
     "doubleSided": true,
     "baseColorFactor": [
      0.07,
@@ -152,11 +152,11 @@
      1
     ],
     "roughness": 0.7,
-    "baseColorTexture": "eyelashes02"
+    "baseColorTexture": "512×512"
    },
    {
     "name": "hero.high-poly",
-    "alphaMode": "BLEND",
+    "alphaMode": "OPAQUE",
     "doubleSided": true,
     "baseColorFactor": [
      1,
@@ -165,11 +165,11 @@
      1
     ],
     "roughness": 0.05,
-    "baseColorTexture": "brown_eye"
+    "baseColorTexture": "1024×1024"
    },
    {
     "name": "hero.namuhekam_male_polo_shirt",
-    "alphaMode": "BLEND",
+    "alphaMode": "OPAQUE",
     "doubleSided": true,
     "baseColorFactor": [
      0.8,
@@ -178,11 +178,11 @@
      1
     ],
     "roughness": 0.8,
-    "baseColorTexture": "Polo_Base_Color"
+    "baseColorTexture": "1024×1024"
    },
    {
     "name": "hero.shoes04",
-    "alphaMode": "BLEND",
+    "alphaMode": "OPAQUE",
     "doubleSided": true,
     "baseColorFactor": [
      1,
@@ -191,11 +191,11 @@
      1
     ],
     "roughness": 0.6,
-    "baseColorTexture": "shoes04_diffuse"
+    "baseColorTexture": "1024×1024"
    },
    {
     "name": "hero.teeth_base",
-    "alphaMode": "BLEND",
+    "alphaMode": "OPAQUE",
     "doubleSided": true,
     "baseColorFactor": [
      1,
@@ -204,11 +204,11 @@
      1
     ],
     "roughness": 0.7,
-    "baseColorTexture": "teeth"
+    "baseColorTexture": "1024×1024"
    },
    {
     "name": "hero.tongue01",
-    "alphaMode": "BLEND",
+    "alphaMode": "OPAQUE",
     "doubleSided": true,
     "baseColorFactor": [
      1,
@@ -217,7 +217,7 @@
      1
     ],
     "roughness": 0.7,
-    "baseColorTexture": "tongue01_diffuse"
+    "baseColorTexture": "1024×1024"
    }
   ],
   "textures": [
@@ -249,7 +249,7 @@
     "bytes": 20719
    },
    {
-    "name": "eyebrow003",
+    "name": "eyebrow003_1",
     "mime": "image/png",
     "size": [
      512,
@@ -323,32 +323,100 @@
   ],
   "textureBytes": 4259278,
   "bones": [
-   53
+   24
   ],
-  "animations": 0
+  "boneNames": [
+   "Hips",
+   "Spine02",
+   "Spine01",
+   "Spine",
+   "neck",
+   "Head",
+   "head_end",
+   "headfront",
+   "LeftShoulder",
+   "LeftArm",
+   "LeftForeArm",
+   "LeftHand",
+   "RightShoulder",
+   "RightArm",
+   "RightForeArm",
+   "RightHand",
+   "LeftUpLeg",
+   "LeftLeg",
+   "LeftFoot",
+   "LeftToeBase",
+   "RightUpLeg",
+   "RightLeg",
+   "RightFoot",
+   "RightToeBase"
+  ],
+  "animations": 1,
+  "clipFiles": {
+   "idle.glb": {
+    "bytes": 6502396,
+    "sha256": "e5a510435f1673bffefe9a4f83951054ce6a261e097a50202e9acd40426fc5df"
+   },
+   "walk.glb": {
+    "bytes": 6506848,
+    "sha256": "535781722394b2b86a6165262a0312e48e01fb2b2b8831d788df760a1cff1471"
+   },
+   "sit_idle.glb": {
+    "bytes": 6679184,
+    "sha256": "9c53036ca0ea681a79f20556c932aecd01d303e98de6f5fa28d9c31b8560fece"
+   },
+   "stand_to_sit.glb": {
+    "bytes": 6521844,
+    "sha256": "818cece3d061c32eb5809e71bbdeaa5559be6cc85ca000eff9e6a7902b842993"
+   },
+   "sit_to_stand.glb": {
+    "bytes": 6559876,
+    "sha256": "627466933b659b4bc70f91c103c055775acd8a91a8d33b511d901913d2d9488b"
+   },
+   "chat.glb": {
+    "bytes": 6533356,
+    "sha256": "bc96e82c8c7fa26e23713a49f1ea45d3ee87f30fed382bffcd379fa2f6636ac9"
+   },
+   "listen.glb": {
+    "bytes": 6643848,
+    "sha256": "56d6d792f546446ae6d8e647b8e95f3e8de7ecffb453fe92b90c866eb14baba9"
+   },
+   "phone.glb": {
+    "bytes": 6662408,
+    "sha256": "98efedc83bd3177900bbc789e8be6a096927aa1a213cba593b28f0d358229792"
+   },
+   "agree.glb": {
+    "bytes": 6741084,
+    "sha256": "af3922c32f4b1e05db6a8b9f1be48937db99777b692aa1462ad17274a6a9a7cd"
+   },
+   "confused.glb": {
+    "bytes": 6701308,
+    "sha256": "44f66bc0aee92440c0b08d6a5d9f639a37392ffad66e81395db4b6b4e95c6c7e"
+   }
+  }
  },
  "variants": {
   "high": {
    "file": "hero.glb",
-   "bytes": 1002856,
-   "sha256": "77348c1bbc94156dbcafe64e3720eeb090d41a02626bdd6477b8b5fe057677e0",
+   "bytes": 989376,
+   "sha256": "23a0e56e51c3807f8c48338890ca49a58deb0c3c26abefdab4bbcad4003f086e",
    "meshes": [
     {
-     "name": "base",
-     "triangles": 22148,
-     "vertices": 11911,
+     "name": "body",
+     "triangles": 21552,
+     "vertices": 11936,
      "material": "hero.body",
      "morphTargets": 0
     },
     {
-     "name": "cargo_pants",
+     "name": "cortu_cargo_pants",
      "triangles": 392,
      "vertices": 211,
      "material": "hero.cortu_cargo_pants",
      "morphTargets": 0
     },
     {
-     "name": "hair_05",
+     "name": "culturalibre_hair_05",
      "triangles": 4948,
      "vertices": 2604,
      "material": "hero.culturalibre_hair_05",
@@ -356,29 +424,29 @@
     },
     {
      "name": "eyebrow003",
-     "triangles": 192,
+     "triangles": 182,
      "vertices": 124,
      "material": "hero.eyebrow003",
      "morphTargets": 0
     },
     {
      "name": "eyelashes02",
-     "triangles": 368,
-     "vertices": 250,
+     "triangles": 339,
+     "vertices": 268,
      "material": "hero.eyelashes02",
      "morphTargets": 0
     },
     {
      "name": "high-poly",
-     "triangles": 1060,
-     "vertices": 552,
+     "triangles": 455,
+     "vertices": 423,
      "material": "hero.high-poly",
      "morphTargets": 0
     },
     {
-     "name": "Polo_t-shirt",
-     "triangles": 4106,
-     "vertices": 2189,
+     "name": "namuhekam_male_polo_shirt",
+     "triangles": 4011,
+     "vertices": 2146,
      "material": "hero.namuhekam_male_polo_shirt",
      "morphTargets": 0
     },
@@ -390,8 +458,8 @@
      "morphTargets": 0
     }
    ],
-   "triangles": 36534,
-   "vertices": 19563,
+   "triangles": 35199,
+   "vertices": 19434,
    "materials": [
     {
      "name": "hero.body",
@@ -404,7 +472,7 @@
       1
      ],
      "roughness": 0.6,
-     "baseColorTexture": "young_lightskinned_male_diffuse"
+     "baseColorTexture": "1024×1024"
     },
     {
      "name": "hero.cortu_cargo_pants",
@@ -443,7 +511,7 @@
       1
      ],
      "roughness": 0.7,
-     "baseColorTexture": "eyebrow003"
+     "baseColorTexture": "512×512"
     },
     {
      "name": "hero.eyelashes02",
@@ -456,7 +524,7 @@
       1
      ],
      "roughness": 0.7,
-     "baseColorTexture": "eyelashes02"
+     "baseColorTexture": "512×512"
     },
     {
      "name": "hero.high-poly",
@@ -469,7 +537,7 @@
       1
      ],
      "roughness": 0.05,
-     "baseColorTexture": "brown_eye"
+     "baseColorTexture": "512×512"
     },
     {
      "name": "hero.namuhekam_male_polo_shirt",
@@ -500,7 +568,7 @@
    ],
    "textures": [
     {
-     "name": "young_lightskinned_male_diffuse",
+     "name": "body",
      "mime": "image/webp",
      "size": [
       1024,
@@ -527,7 +595,7 @@
      "bytes": 35044
     },
     {
-     "name": "brown_eye",
+     "name": "high-poly",
      "mime": "image/webp",
      "size": [
       512,
@@ -538,31 +606,57 @@
    ],
    "textureBytes": 160188,
    "bones": [
-    53
+    24
+   ],
+   "boneNames": [
+    "Hips",
+    "Spine02",
+    "Spine01",
+    "Spine",
+    "neck",
+    "Head",
+    "head_end",
+    "headfront",
+    "LeftShoulder",
+    "LeftArm",
+    "LeftForeArm",
+    "LeftHand",
+    "RightShoulder",
+    "RightArm",
+    "RightForeArm",
+    "RightHand",
+    "LeftUpLeg",
+    "LeftLeg",
+    "LeftFoot",
+    "LeftToeBase",
+    "RightUpLeg",
+    "RightLeg",
+    "RightFoot",
+    "RightToeBase"
    ],
    "animations": 0
   },
   "low": {
    "file": "hero-lo.glb",
-   "bytes": 896916,
-   "sha256": "5be098f6e53ccd6736697788fa1823b2fd8323b6b4ad1eed741aed02de43d0a7",
+   "bytes": 883448,
+   "sha256": "1aab0b918f80c3060eeb72c3e3f1ce19f0d2b0d2469869f824a9e89f17115d60",
    "meshes": [
     {
-     "name": "base",
-     "triangles": 22148,
-     "vertices": 11911,
+     "name": "body",
+     "triangles": 21552,
+     "vertices": 11936,
      "material": "hero.body",
      "morphTargets": 0
     },
     {
-     "name": "cargo_pants",
+     "name": "cortu_cargo_pants",
      "triangles": 392,
      "vertices": 211,
      "material": "hero.cortu_cargo_pants",
      "morphTargets": 0
     },
     {
-     "name": "hair_05",
+     "name": "culturalibre_hair_05",
      "triangles": 4948,
      "vertices": 2604,
      "material": "hero.culturalibre_hair_05",
@@ -570,29 +664,29 @@
     },
     {
      "name": "eyebrow003",
-     "triangles": 192,
+     "triangles": 182,
      "vertices": 124,
      "material": "hero.eyebrow003",
      "morphTargets": 0
     },
     {
      "name": "eyelashes02",
-     "triangles": 368,
-     "vertices": 250,
+     "triangles": 339,
+     "vertices": 268,
      "material": "hero.eyelashes02",
      "morphTargets": 0
     },
     {
      "name": "high-poly",
-     "triangles": 1060,
-     "vertices": 552,
+     "triangles": 455,
+     "vertices": 423,
      "material": "hero.high-poly",
      "morphTargets": 0
     },
     {
-     "name": "Polo_t-shirt",
-     "triangles": 4106,
-     "vertices": 2189,
+     "name": "namuhekam_male_polo_shirt",
+     "triangles": 4011,
+     "vertices": 2146,
      "material": "hero.namuhekam_male_polo_shirt",
      "morphTargets": 0
     },
@@ -604,8 +698,8 @@
      "morphTargets": 0
     }
    ],
-   "triangles": 36534,
-   "vertices": 19563,
+   "triangles": 35199,
+   "vertices": 19434,
    "materials": [
     {
      "name": "hero.body",
@@ -618,7 +712,7 @@
       1
      ],
      "roughness": 0.6,
-     "baseColorTexture": "young_lightskinned_male_diffuse"
+     "baseColorTexture": "512×512"
     },
     {
      "name": "hero.cortu_cargo_pants",
@@ -657,7 +751,7 @@
       1
      ],
      "roughness": 0.7,
-     "baseColorTexture": "eyebrow003"
+     "baseColorTexture": "256×256"
     },
     {
      "name": "hero.eyelashes02",
@@ -670,7 +764,7 @@
       1
      ],
      "roughness": 0.7,
-     "baseColorTexture": "eyelashes02"
+     "baseColorTexture": "256×256"
     },
     {
      "name": "hero.high-poly",
@@ -683,7 +777,7 @@
       1
      ],
      "roughness": 0.05,
-     "baseColorTexture": "brown_eye"
+     "baseColorTexture": "256×256"
     },
     {
      "name": "hero.namuhekam_male_polo_shirt",
@@ -714,7 +808,7 @@
    ],
    "textures": [
     {
-     "name": "young_lightskinned_male_diffuse",
+     "name": "body",
      "mime": "image/webp",
      "size": [
       512,
@@ -741,7 +835,7 @@
      "bytes": 15332
     },
     {
-     "name": "brown_eye",
+     "name": "high-poly",
      "mime": "image/webp",
      "size": [
       256,
@@ -752,9 +846,296 @@
    ],
    "textureBytes": 54256,
    "bones": [
-    53
+    24
+   ],
+   "boneNames": [
+    "Hips",
+    "Spine02",
+    "Spine01",
+    "Spine",
+    "neck",
+    "Head",
+    "head_end",
+    "headfront",
+    "LeftShoulder",
+    "LeftArm",
+    "LeftForeArm",
+    "LeftHand",
+    "RightShoulder",
+    "RightArm",
+    "RightForeArm",
+    "RightHand",
+    "LeftUpLeg",
+    "LeftLeg",
+    "LeftFoot",
+    "LeftToeBase",
+    "RightUpLeg",
+    "RightLeg",
+    "RightFoot",
+    "RightToeBase"
    ],
    "animations": 0
+  }
+ },
+ "animations": {
+  "file": "hero-anims.glb",
+  "bytes": 265968,
+  "sha256": "4bd85e504ba4cea8f0c1e5fa16c700e5b7f455d8d5d4508386d9b33b9bd6b9fb",
+  "keysPerSecond": 15,
+  "unitM": 0.01,
+  "clips": {
+   "walk": {
+    "file": "walk.glb",
+    "source": "Armature|Casual_Walk|baselayer",
+    "loop": true,
+    "seconds": 4.167,
+    "sourceKeys": 126,
+    "hipsRangeM": [
+     0.077,
+     0.029,
+     0.004
+    ],
+    "hipsTravelM": [
+     0.003,
+     0
+    ],
+    "headingTurnedDeg": -2.4,
+    "droppedScaleMax": 0,
+    "droppedTranslationMaxM": 3.8e-8,
+    "restOffsetMaxM": 0.0165,
+    "restOffsetBone": "RightUpLeg",
+    "rootMotion": false,
+    "rootSpeedMps": 0.001,
+    "feetSpeedMps": 0.666,
+    "steps": 7,
+    "cycleSeconds": 1.19,
+    "speedMps": 0.666,
+    "loopCut": {
+     "fromKey": 0,
+     "toKey": 125,
+     "seconds": 4.167,
+     "gapBeforeDeg": 6.17,
+     "gapAtCutDeg": 6.17,
+     "blendedKeys": 8
+    },
+    "loopGapDeg": 0.04,
+    "keys": 64,
+    "tracks": 23
+   },
+   "sit_idle": {
+    "file": "sit_idle.glb",
+    "source": "Armature|Chair_Sit_Idle_M|baselayer",
+    "loop": true,
+    "seconds": 10.667,
+    "sourceKeys": 321,
+    "hipsRangeM": [
+     0.011,
+     0.013,
+     0.013
+    ],
+    "hipsTravelM": [
+     0,
+     0
+    ],
+    "headingTurnedDeg": -0.4,
+    "droppedScaleMax": 0,
+    "droppedTranslationMaxM": 5.7e-8,
+    "restOffsetMaxM": 0.0165,
+    "restOffsetBone": "RightUpLeg",
+    "loopGapDeg": 0.19,
+    "keys": 161,
+    "tracks": 23
+   },
+   "sit_down": {
+    "file": "stand_to_sit.glb",
+    "source": "Armature|Stand_to_Sit_Transition_M|baselayer",
+    "loop": false,
+    "seconds": 4.733,
+    "sourceKeys": 143,
+    "hipsRangeM": [
+     0.088,
+     0.364,
+     0.395
+    ],
+    "hipsTravelM": [
+     0.01,
+     -0.379
+    ],
+    "headingTurnedDeg": -3.8,
+    "droppedScaleMax": 0,
+    "droppedTranslationMaxM": 5.7e-8,
+    "restOffsetMaxM": 0.0165,
+    "restOffsetBone": "RightUpLeg",
+    "keys": 72,
+    "tracks": 23
+   },
+   "stand_up": {
+    "file": "sit_to_stand.glb",
+    "source": "Armature|Sit_to_Stand_Transition_M|baselayer",
+    "loop": false,
+    "seconds": 6.167,
+    "sourceKeys": 186,
+    "hipsRangeM": [
+     0.187,
+     0.352,
+     0.467
+    ],
+    "hipsTravelM": [
+     0.11,
+     0.429
+    ],
+    "headingTurnedDeg": -0.5,
+    "droppedScaleMax": 0,
+    "droppedTranslationMaxM": 5.7e-8,
+    "restOffsetMaxM": 0.0165,
+    "restOffsetBone": "RightUpLeg",
+    "keys": 94,
+    "tracks": 23
+   },
+   "talk": {
+    "file": "chat.glb",
+    "source": "Armature|Stand_and_Chat|baselayer",
+    "loop": true,
+    "seconds": 5.167,
+    "sourceKeys": 156,
+    "hipsRangeM": [
+     0.191,
+     0.01,
+     0.128
+    ],
+    "hipsTravelM": [
+     0,
+     0
+    ],
+    "headingTurnedDeg": -49.7,
+    "droppedScaleMax": 0,
+    "droppedTranslationMaxM": 5.7e-8,
+    "restOffsetMaxM": 0.0165,
+    "restOffsetBone": "RightUpLeg",
+    "loopGapDeg": 0.04,
+    "keys": 79,
+    "tracks": 23
+   },
+   "listen": {
+    "file": "listen.glb",
+    "source": "Armature|Listening_Gesture|baselayer",
+    "loop": true,
+    "seconds": 9.333,
+    "sourceKeys": 281,
+    "hipsRangeM": [
+     0.153,
+     0.018,
+     0.158
+    ],
+    "hipsTravelM": [
+     0,
+     0
+    ],
+    "headingTurnedDeg": -2.2,
+    "droppedScaleMax": 0,
+    "droppedTranslationMaxM": 3.8e-8,
+    "restOffsetMaxM": 0.0165,
+    "restOffsetBone": "RightUpLeg",
+    "loopGapDeg": 0.3,
+    "keys": 141,
+    "tracks": 23
+   },
+   "phone": {
+    "file": "phone.glb",
+    "source": "Armature|Phone_Call_Gesture|baselayer",
+    "loop": true,
+    "seconds": 10.033,
+    "sourceKeys": 302,
+    "hipsRangeM": [
+     0.178,
+     0.016,
+     0.058
+    ],
+    "hipsTravelM": [
+     0.002,
+     0
+    ],
+    "headingTurnedDeg": 1.2,
+    "droppedScaleMax": 0,
+    "droppedTranslationMaxM": 5.7e-8,
+    "restOffsetMaxM": 0.0165,
+    "restOffsetBone": "RightUpLeg",
+    "loopGapDeg": 0.41,
+    "keys": 152,
+    "tracks": 23
+   },
+   "agree": {
+    "file": "agree.glb",
+    "source": "Armature|Agree_Gesture|baselayer",
+    "loop": false,
+    "seconds": 13,
+    "sourceKeys": 391,
+    "hipsRangeM": [
+     0.209,
+     0.01,
+     0.228
+    ],
+    "hipsTravelM": [
+     0.017,
+     0.212
+    ],
+    "headingTurnedDeg": -4.6,
+    "droppedScaleMax": 0,
+    "droppedTranslationMaxM": 5.7e-8,
+    "restOffsetMaxM": 0.0165,
+    "restOffsetBone": "RightUpLeg",
+    "keys": 196,
+    "tracks": 23
+   },
+   "confused": {
+    "file": "confused.glb",
+    "source": "Armature|Confused_Scratch|baselayer",
+    "loop": false,
+    "seconds": 11.5,
+    "sourceKeys": 346,
+    "hipsRangeM": [
+     0.31,
+     0.015,
+     0.134
+    ],
+    "hipsTravelM": [
+     -0.034,
+     0.127
+    ],
+    "headingTurnedDeg": 3.8,
+    "droppedScaleMax": 0,
+    "droppedTranslationMaxM": 5.7e-8,
+    "restOffsetMaxM": 0.0165,
+    "restOffsetBone": "RightUpLeg",
+    "keys": 174,
+    "tracks": 23
+   }
+  },
+  "measuredButNotShipped": {
+   "idle": {
+    "file": "idle.glb",
+    "source": "Armature|Idle|baselayer",
+    "loop": true,
+    "seconds": 4,
+    "sourceKeys": 121,
+    "hipsRangeM": [
+     0.026,
+     0.03,
+     0.029
+    ],
+    "hipsTravelM": [
+     0,
+     0
+    ],
+    "headingTurnedDeg": -6,
+    "droppedScaleMax": 0,
+    "droppedTranslationMaxM": 3.8e-8,
+    "restOffsetMaxM": 0.0165,
+    "restOffsetBone": "RightUpLeg",
+    "loopGapDeg": 0.03,
+    "shipped": false,
+    "why": "not a calm standing pose (hips turned away from the head, knees bent); the idle is built from listen"
+   }
   }
  }
 }

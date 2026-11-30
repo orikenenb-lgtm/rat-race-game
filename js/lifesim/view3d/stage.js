@@ -20,7 +20,7 @@
 // used through a wall or across the counter.
 import * as THREE from 'three';
 import { TIERS, autoTier, probeWebGL, stepDown, envOf } from './quality.js';
-import { HERO_FILES, loadCharacter, fixMaterials, disposeObject, createRig, cloneCharacter, lookOf } from './character.js';
+import { HERO_FILES, ANIM_FILE, loadCharacter, loadAnimations, fixMaterials, disposeObject, createRig, cloneCharacter, lookOf } from './character.js';
 import { createAnimator } from './anim.js';
 import { createNav } from './nav.js';
 import { createMaterials, disposeKit } from './kit.js';
@@ -55,7 +55,7 @@ export function createStage(host, opts = {}) {
   const S = { status: 'loading', reason: null, phase: 'loading', tier: null, gl: null, disposed: false, paused: false, hidden: false, off: false, reduced: false, zone: 'out', cam: 'street', mode: CAMERA_MODES.includes(O.camera) ? O.camera : 'fixed',
     flow: null, view: null, pending: null, goal: null, keys: new Set(), recoveries: 0, replans: 0, fired: 0, refused: 0, renders: 0, lost: false, lightK: 0, frontK: 0, load: { ms: 0, bytes: 0, firstFrameMs: 0 }, autoStepped: 0 };
   let renderer = null, canvas = null, scene = null, camera = null, lights = null, mats = null, env = null, nav = null, model = null;
-  let hero = null, owner = null, ring = null, blobTex = null, raf = 0, last = 0, camAnim = null, beat = null, sayT = null;
+  let clips = null, hero = null, owner = null, ring = null, blobTex = null, raf = 0, last = 0, camAnim = null, beat = null, sayT = null;
   const frames = []; let adaptT = 0, lastInfo = { calls: 0, triangles: 0 }, t0 = performance.now(), loadToken = { aborted: false };
   const points = new Map(); let pointSig = '', prev = null;
   const mql = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
@@ -152,9 +152,9 @@ export function createStage(host, opts = {}) {
       host.dataset.tier = S.tier; setLoad('טוענים את הרחוב…', 0);
       try { buildRenderer(); } catch (e) { throw Object.assign(new Error('renderer'), { reason: 'no-webgl' }); }
       const tier = TIERS[S.tier], token = loadToken = { aborted: false };
-      const res = await loadCharacter(O.base + HERO_FILES[tier.asset], { signal: token, timeoutMs: LOAD_TIMEOUT_MS, onProgress: (p) => { if (!token.aborted) setLoad(p.total ? `טוענים את הדמויות… ${Math.round(p.loaded / p.total * 100)}%` : 'טוענים את הדמויות…', p.total ? p.loaded / p.total : null); } });
+      const [res, tracks] = await Promise.all([loadCharacter(O.base + HERO_FILES[tier.asset], { signal: token, timeoutMs: LOAD_TIMEOUT_MS, onProgress: (p) => { if (!token.aborted) setLoad(p.total ? `טוענים את הדמויות… ${Math.round(p.loaded / p.total * 100)}%` : 'טוענים את הדמויות…', p.total ? p.loaded / p.total : null); } }), loadAnimations(O.base + ANIM_FILE, { timeoutMs: LOAD_TIMEOUT_MS })]);
       if (token.aborted || S.disposed) { disposeObject(res.gltf.scene); throw Object.assign(new Error('aborted'), { reason: 'aborted' }); }
-      S.load.bytes = res.bytes; S.load.ms = Math.round(performance.now() - t0);
+      S.load.bytes = res.bytes + tracks.bytes; clips = tracks.clips; S.load.ms = Math.round(performance.now() - t0);
       setLoad('מסדרים את החנות…', null);
       model = res.gltf.scene; mats = createMaterials();
       env = buildShopEnv(mats, tier, O.shop); scene.add(env.group); for (const m of [mats.matte, mats.satin]) m.shadowSide = THREE.FrontSide;
@@ -180,7 +180,7 @@ export function createStage(host, opts = {}) {
     }
   }
   function makeActor(root, scale) {
-    const rig = createRig(root, { scale }), anim = createAnimator(rig); scene.add(rig.group, anim.props);
+    const rig = createRig(root, { scale }), anim = createAnimator(rig, { clips }); scene.add(rig.group, anim.props);
     if (!blobTex) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(0,0,0,0.85)'); r.addColorStop(0.5, 'rgba(0,0,0,0.4)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); blobTex = new THREE.CanvasTexture(c); }
     const blob = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.75), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, opacity: TIERS[S.tier].shadow ? 0.3 : 0.5, color: 0x1c140c, toneMapped: false })); blob.rotation.x = -Math.PI / 2; blob.position.y = 0.01; blob.renderOrder = 2; scene.add(blob);
     return { root, rig, anim, blob, label: '' };

@@ -123,50 +123,47 @@ export function disposeObject(root) {
   for (const s of skels) s.dispose();
 }
 
+/**
+ * The animation tracks of the library clips (assets/lifesim/hero/hero-anims.glb: bones' rotations and the hips' position, no
+ * mesh, no texture). One download serves every character: an AnimationClip is bound to a skeleton only by an animator.
+ * → { clips: Map<name, THREE.AnimationClip>, bytes }
+ */
+export function loadAnimations(url, o = {}) {
+  return new Promise((resolve, reject) => {
+    let done = false, bytes = 0;
+    const fail = (reason, e) => { if (done) return; done = true; clearTimeout(timer); const err = new Error('animations: ' + reason + (e && e.message ? ' — ' + e.message : '')); err.reason = reason; reject(err); };
+    const timer = setTimeout(() => fail('timeout'), o.timeoutMs || LOAD_TIMEOUT_MS);
+    new GLTFLoader().load(url, (gltf) => { if (done) return; done = true; clearTimeout(timer); resolve({ clips: new Map(gltf.animations.map((c) => [c.name, c])), bytes }); },
+      (ev) => { bytes = ev.loaded || bytes; }, (e) => fail(/JSON|parse|glTF|Unexpected/i.test(String(e && e.message)) ? 'parse' : 'network', e));
+  });
+}
+
 /* ------------------------------------------------------------ the rig */
-const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v = new THREE.Vector3();
-export const BONES = ['Root', 'pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'head',
-  'clavicle_l', 'upperarm_l', 'lowerarm_l', 'hand_l', 'clavicle_r', 'upperarm_r', 'lowerarm_r', 'hand_r',
-  'thigh_l', 'calf_l', 'foot_l', 'ball_l', 'thigh_r', 'calf_r', 'foot_r', 'ball_r'];
-const FINGERS = ['thumb', 'index', 'middle', 'ring', 'pinky'];
+export const ANIM_FILE = 'assets/lifesim/hero/hero-anims.glb';
+/** The 24 bones of the Meshy biped skeleton (head_end and headfront are end markers). */
+export const BONES = ['Hips', 'Spine02', 'Spine01', 'Spine', 'neck', 'Head', 'head_end', 'headfront',
+  'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand',
+  'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase', 'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase'];
 
 /**
  * The rig in "character space": X = the character's left, Y = up, Z = the way it faces, the floor at y = 0.
  * `group` is what the locomotion moves (position x/z and rotation.y); the model hangs inside it, lifted so the soles touch 0.
- * For every bone the rest pose is recorded once: local position / rotation and the rotation and position in character space.
+ * `opts.scale` makes a shorter or taller character. For every bone the rest pose is recorded once.
  */
 export function createRig(model, opts = {}) {
   const scale = opts.scale || 1; model.scale.setScalar(scale);
   const group = new THREE.Group(); group.name = 'hero'; group.rotation.order = 'YXZ';
-  // floor: the lowest vertex of the bind pose (positions are not quantised, so the geometry bounds are metres)
-  let minY = Infinity, maxY = -Infinity;
-  model.traverse((o) => { if (o.isMesh) { o.geometry.computeBoundingBox(); minY = Math.min(minY, o.geometry.boundingBox.min.y); maxY = Math.max(maxY, o.geometry.boundingBox.max.y); } });
-  model.position.set(0, -minY * scale, 0); group.add(model); group.updateMatrixWorld(true);
+  model.position.set(0, 0, 0); group.add(model); group.updateMatrixWorld(true);
+  // floor and height: the bounds of the meshes as they stand in the bind pose (the skeleton is in centimetres under a 0.01 node)
+  let minY = Infinity, maxY = -Infinity; const box = new THREE.Box3();
+  model.traverse((o) => { if (o.isMesh) { o.geometry.computeBoundingBox(); box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); minY = Math.min(minY, box.min.y); maxY = Math.max(maxY, box.max.y); } });
+  model.position.set(0, -minY, 0); group.updateMatrixWorld(true);
   const bone = {}, rest = {};
   model.traverse((o) => { if (o.isBone) bone[o.name] = o; });
-  for (const [name, b] of Object.entries(bone)) {
-    rest[name] = { q: b.quaternion.clone(), p: b.position.clone(), wq: b.getWorldQuaternion(new THREE.Quaternion()), wp: b.getWorldPosition(new THREE.Vector3()) };
-    rest[name].wqi = rest[name].wq.clone().invert();
-  }
-  const missing = BONES.filter((n) => !bone[n]);
-  const fingers = { l: [], r: [] };
-  for (const s of ['l', 'r']) for (const f of FINGERS) for (const i of [1, 2, 3]) { const b = bone[`${f}_0${i}_${s}`]; if (b) fingers[s].push({ b, f, i, q: b.quaternion.clone() }); }
-  const len = (a, b) => rest[a].wp.distanceTo(rest[b].wp);
-  const rig = {
-    group, model, bone, rest, missing, fingers, height: (maxY - minY) * scale,
-    upper: { l: len('upperarm_l', 'lowerarm_l'), r: len('upperarm_r', 'lowerarm_r') }, fore: { l: len('lowerarm_l', 'hand_l'), r: len('lowerarm_r', 'hand_r') },
-    thigh: { l: len('thigh_l', 'calf_l'), r: len('thigh_r', 'calf_r') }, calf: { l: len('calf_l', 'foot_l'), r: len('calf_r', 'foot_r') },
-    /** Rotate a bone by `d` given in character-space axes of the rest pose, carried by whatever its parents do. */
-    setDelta(name, d) { const r = rest[name]; bone[name].quaternion.copy(r.q).multiply(_q.copy(r.wqi)).multiply(d).multiply(_q2.copy(r.wq)); },
-    /** Back to the rest pose (the A-pose of the export). */
+  for (const [name, b] of Object.entries(bone)) rest[name] = { q: b.quaternion.clone(), p: b.position.clone(), wq: b.getWorldQuaternion(new THREE.Quaternion()), wp: b.getWorldPosition(new THREE.Vector3()) };
+  return {
+    group, model, bone, rest, missing: BONES.filter((n) => !bone[n]), height: maxY - minY,
+    /** Back to the bind pose of the file. */
     reset() { for (const [name, b] of Object.entries(bone)) { b.quaternion.copy(rest[name].q); b.position.copy(rest[name].p); } },
-    /** Finger curl 0..1 (0 = the export's open hand). Thumb curls less. */
-    curl(side, c, spread = 0) {
-      for (const f of fingers[side]) {
-        const k = f.f === 'thumb' ? 0.35 : 1; const a = c * k * (f.i === 1 ? 0.85 : f.i === 2 ? 1.15 : 0.8) + (f.i === 1 && f.f !== 'thumb' ? spread : 0);
-        f.b.quaternion.copy(f.q).multiply(_q.setFromAxisAngle(_v.set(1, 0, 0), a));
-      }
-    },
   };
-  return rig;
 }
