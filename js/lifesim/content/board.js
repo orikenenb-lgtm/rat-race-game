@@ -23,10 +23,10 @@ export const BOARD = Object.freeze({
     people: { level: 'A', name: 'פגישה ברחוב', texts: ['פגשת מישהו מוכר ברחוב ועצרתם לדבר.', 'שכן ותיק עצר לשאול מה שלומך.'] },
     shop: { level: 'B', name: 'הזדמנות עסקית — חנות ראשונה', scene: 'shop' },
     // the first year completed (schema 5): three desks (level B, scenes/desk.js) and the yearly talk at work (level A)
-    college: { level: 'B', name: 'המכללה — לימודי תעודה', scene: 'college' },
-    realty: { level: 'B', name: 'משרד התיווך — נכס להשקעה', scene: 'realty' },
-    bank: { level: 'B', name: 'הבנק — דלפק ההשקעות', scene: 'bank' },
-    career: { level: 'A', name: 'שיחה במקום העבודה' },
+    college: { level: 'B', name: 'המכללה', scene: 'college' },
+    realty: { level: 'B', name: 'משרד התיווך', scene: 'realty' },
+    bank: { level: 'B', name: 'הבנק', scene: 'bank' },
+    career: { level: 'A', name: 'שיחה בעבודה' },
   }),
   // 24 squares. Square 0 is home. Two "רחוב המסחר" squares lead to the shop scene.
   // (schema 5: four of the six "יום רגיל" squares became the college, the bank, the estate agent and the talk at work)

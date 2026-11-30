@@ -75,7 +75,8 @@ async def roll_until(pg, pred, limit=80):
             await pg.click('[data-k="bar-leave"]'); await pg.wait_for_selector('#lsRoll'); continue
         await pg.click('#lsRoll'); await pg.wait_for_function("['board-ready','scene-active'].includes(document.getElementById('lsApp').dataset.flow)")
     return -1
-in_scene = lambda st: st['flow']['state'] == 'scene-active'
+# (schema 5 put three desk scenes on the board: these sections are about the SHOP scene, so a desk that is landed on first is left — roll_until does it)
+in_scene = lambda st: st['flow']['state'] == 'scene-active' and st['flow']['cur']['scene']['id'] == 'shop'
 
 async def confirm(pg, twice=False):
     await pg.wait_for_selector('#lsDlg[open] #lsYes')
@@ -254,7 +255,8 @@ MAKE = """async (target) => {
   d({ type: 'moveDone' }); if (target === 'landing') return out();
   d({ type: 'land' }); if (target === 'returning') return out();
   d({ type: 'returned' });
-  for (let g = 0; g < 400 && st.flow.state !== 'scene-loading'; g++) { const s = st.flow.state; d({ type: s === 'board-ready' ? 'roll' : s === 'rolling' ? 'skip' : s === 'landing' ? 'land' : 'returned' }); }
+  const atShop = () => st.flow.state === 'scene-loading' && st.flow.cur.scene.id === 'shop';      // (a desk of schema 5 that is landed on first is left)
+  for (let g = 0; g < 400 && !atShop(); g++) { const s = st.flow.state; d({ type: s === 'board-ready' ? 'roll' : s === 'rolling' ? 'skip' : s === 'landing' ? 'land' : s === 'scene-loading' ? 'leave' : 'returned' }); }
   if (target === 'scene-loading') return out();
   d({ type: 'useLite' }); if (target === 'scene-active') return out();
   if (target === 'dialogue') { d({ type: 'talk' }); d({ type: 'ask', q: 'finance' }); return out(); }
@@ -308,7 +310,9 @@ async def sec_keys(b):
     await tab_to(pg, '[data-k="op-start"]'); await pg.keyboard.press('Enter'); await pg.wait_for_selector('#lsRoll')
     ok = await tab_to(pg, '#lsRoll'); ring = await pg.evaluate(RING)
     for n in range(80):
-        if (await flow(pg)) != 'board-ready': break
+        if (await flow(pg)) != 'board-ready':
+            if in_scene(await state(pg)): break
+            await pg.click('[data-k="bar-leave"]'); await pg.wait_for_selector('#lsRoll'); continue   # a desk scene (schema 5): not what this path is about
         if not await pg.evaluate("document.activeElement && document.activeElement.id === 'lsRoll'"): await tab_to(pg, '#lsRoll')
         await pg.keyboard.press('Enter')
     check(ok and ring and (await flow(pg)) == 'scene-active', f'keys: rolled with Enter until the shop scene ({n} rolls; the focus stays on the dice button)')
