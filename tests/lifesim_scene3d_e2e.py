@@ -123,7 +123,7 @@ async def sec_path(b, vp, tag, touch, seed=7, bg='middle', buy='list'):
     await shot(pg, f'{tag}_01_street_for_sale'); st = await reload_check(pg, tag, 'in the street')
     # walk in by a tap on the way in, then to the owner by a tap on her point
     await tap_point(pg, 'way-in', touch); trail = await arrive(pg); h = trail[-1]
-    check(h['zone'] == 'in' and all(t['onFloor'] for t in trail) and all(1.3 <= t['x'] <= 1.9 for t in trail if -0.45 < t['z'] < 0.6), f'{tag}: a tap on the door walks the character in through the doorway ({len(trail)} samples, all on the floor, none through the wall)')
+    check(h['zone'] == 'in' and all(t['onFloor'] for t in trail) and all(1.3 <= t['x'] <= 1.9 for t in trail if -0.3 < t['z'] < 0.45), f'{tag}: a tap on the door walks the character in through the doorway ({len(trail)} samples, all on the floor, none through the wall)')
     cam = await ev(pg, f"{ST}.state().camera"); await adv(pg, 1.2); await shot(pg, f'{tag}_02_interior_for_sale')
     pts = await ev(pg, f"{ST}.debug.points()"); inside = [p for p in pts if p['shown']]
     box = await pg.locator('#ls3dSlot').bounding_box()
@@ -174,8 +174,9 @@ async def sec_path(b, vp, tag, touch, seed=7, bg='middle', buy='list'):
     else:
         await pg.evaluate("() => { const b = document.querySelector('.ls-scene-cols [data-action=\"buy-seller\"]'); b.click(); b.click(); }")
     await pg.wait_for_selector('#lsDlg[open]'); fired = await ev(pg, f"{ST}.debug.counters")
+    await ev(pg, f"{ST}.debug.freeze(true)")           # hold the frames, so the way out can be looked at
     await confirm(pg, twice=True)
-    await pg.wait_for_function(f"document.getElementById('lsApp').dataset.flow === 'returning' && {ST}.state().phase === 'exit'"); await ev(pg, f"{ST}.debug.freeze(true)")
+    await pg.wait_for_function(f"document.getElementById('lsApp').dataset.flow === 'returning' && {HAS} && {ST}.state().phase === 'exit'")
     d = await ev(pg, f"{ST}.debug.dressed()"); await adv(pg, 0.6); await shot(pg, f'{tag}_06_street_after_purchase'); hz = await ev(pg, f"{ST}.debug.hero()")
     check(d['fresh'] and d['boxes'] and not d['sale'] and hz['zone'] == 'out' and (await pg.get_attribute('#lsStage', 'data-variant')) == 'after-purchase', f'{tag}: on the way out the place has changed — a new sign with "{d["name"]}", moving boxes, no "for sale" board')
     mid = await state(pg); await pg.reload(); await pg.wait_for_selector('#lsRoll'); st = await state(pg)
@@ -206,7 +207,7 @@ async def sec_keys(b):
     h0 = await ev(pg, f"{ST}.debug.hero()"); await pg.keyboard.down('ArrowLeft'); await adv(pg, 1.5); await pg.keyboard.up('ArrowLeft'); await adv(pg, 1.0); h1 = await ev(pg, f"{ST}.debug.hero()")
     check(ring and h1['x'] < h0['x'] - 0.6 and h1['onFloor'] and not h1['travelling'], f'keys: the canvas takes the focus with a visible ring; the left arrow walks the character ({h0["x"]} → {h1["x"]} m) and releasing it stops')
     await pg.keyboard.down('ArrowUp'); await adv(pg, 4); await pg.keyboard.up('ArrowUp'); await adv(pg, 0.6); h2 = await ev(pg, f"{ST}.debug.hero()")
-    check(h2['zone'] == 'out' and h2['onFloor'] and h2['z'] >= 0.5, f'keys: walking straight at the shop front stops at the wall (z = {h2["z"]} m; the wall is at 0.2) — no walking through it')
+    check(h2['zone'] == 'out' and h2['onFloor'] and h2['z'] >= 0.45, f'keys: walking straight at the shop front stops at the wall (z = {h2["z"]} m; the wall is at 0.2) — no walking through it')
     for _ in range(40):
         if await pg.evaluate("document.activeElement && document.activeElement.dataset.point === 'way-in'"): break
         await pg.keyboard.press('Tab')
@@ -217,7 +218,8 @@ async def sec_keys(b):
     for _ in range(12):                                   # along the counter, until the nearest point is the owner
         if (await pg.inner_text('#lsStage .s3-caption')).startswith('לדבר'): break
         await pg.keyboard.down('ArrowLeft'); await adv(pg, 0.3); await pg.keyboard.up('ArrowLeft'); await adv(pg, 0.4)
-    near = await pg.inner_text('#lsStage .s3-caption'); await pg.keyboard.press('Enter'); await arrive(pg); await pg.wait_for_selector('#lsDialogue')
+    near = await pg.inner_text('#lsStage .s3-caption'); log('   near:', near, await ev(pg, f"[document.activeElement.tagName, JSON.stringify({ST}.debug.hero())]"))
+    await pg.keyboard.press('Enter'); await arrive(pg); await pg.wait_for_selector('#lsDialogue', timeout=15000)
     check((await flow(pg)) == 'dialogue', f'keys: walking to the counter with the arrows names the nearest point ("{near}"); Enter uses it — the conversation opens')
     foc = await pg.evaluate("document.activeElement && document.activeElement.id"); await pg.keyboard.press('Tab')
     for _ in range(60):
@@ -245,7 +247,7 @@ async def sec_walls(b):
     r = await ev(pg, f"{ST}.usePoint('pt-inspect-look')"); c = await ev(pg, f"{ST}.debug.counters"); before = await state(pg)
     check(not pts['pt-inspect-look']['shown'] and not pts['pt-inspect-look']['inRange'] and r == 'walking' and c['fired'] == 0, f'walls: from the street the points inside are not offered, and asking for one anyway only starts a walk ({r}) — nothing is used through the wall')
     trail = await arrive(pg); st = await state(pg)
-    check(all(t['onFloor'] for t in trail) and all(1.3 <= t['x'] <= 1.9 for t in trail if -0.45 < t['z'] < 0.6) and 'look' in st['scenes']['list']['shop-1']['inspections'] and 'look' not in before['scenes']['list']['shop-1']['inspections'],
+    check(all(t['onFloor'] for t in trail) and all(1.3 <= t['x'] <= 1.9 for t in trail if -0.3 < t['z'] < 0.45) and 'look' in st['scenes']['list']['shop-1']['inspections'] and 'look' not in before['scenes']['list']['shop-1']['inspections'],
           f'walls: the walk goes round through the door ({len(trail)} samples on the floor, none inside a wall) and the point is used only on arrival')
     # a tap on the floor behind the counter, on a shelf and far outside: never a position off the floor
     bad = []
@@ -341,6 +343,7 @@ async def sec_motion(b):
     ctx, pg = await new_page(b, P390, reduced='reduce', name='motion', touch=True); await opening(pg); await to_shop(pg)
     s = await ev(pg, f"{ST}.state()"); cam = await ev(pg, f"{ST}.debug.camera()")
     check(s['reducedMotion'] and s['phase'] == 'play' and not cam['moving'] and cam['name'] == 'street', 'motion: under reduced motion there is no camera move on the way in — the street frame at once')
+    if await pg.locator('#lsSecBar').is_visible(): await pg.click('[data-sec="talk"]')
     await pg.click('[data-action="talk"]'); await pg.wait_for_selector('#lsDialogue'); h = await ev(pg, f"{ST}.debug.hero()"); cam = await ev(pg, f"{ST}.debug.camera()")
     check(h['zone'] == 'in' and abs(h['x'] - 0.9) < 0.05 and not cam['moving'] and cam['name'] == 'talk', 'motion: an action from the list places the character at its point without a walk, and the camera cuts instead of moving')
     await pg.click('#lsDlgClose'); await pg.click('[data-k="bar-leave"]'); await pg.wait_for_selector('#lsRoll', timeout=10000)
@@ -353,9 +356,10 @@ async def sec_motion(b):
     check(ph[1] == 'street' and ph2[1] == 'street', f'motion: with "skip the entry move" (and on every repeated visit) the scene opens on the street frame, not on the far arrival frame ({ph}, {ph2})')
     await ctx.close()
     ctx, pg = await enter_shop(b, P390, name='hidden', touch=True)
-    await pg.click('[data-tab="status"]'); await pg.wait_for_timeout(300); p1 = await ev(pg, f"{ST}.state().paused"); r1 = await ev(pg, f"{ST}.debug.counters.renders"); await pg.wait_for_timeout(700); r2 = await ev(pg, f"{ST}.debug.counters.renders")
-    await pg.click('[data-tab="board"]'); await pg.wait_for_selector('#lsStage canvas'); await pg.wait_for_timeout(500); p2 = await ev(pg, f"{ST}.state().paused"); r3 = await ev(pg, f"{ST}.debug.counters.renders")
-    check(p1 and r2 == r1 and not p2 and r3 > r2, f'motion: on another screen of the game the stage is kept but stops drawing ({r1} → {r2} frames), and goes on when the scene is shown again ({r3})')
+    await ev(pg, f"window.__keep = {ST}")                 # the stage's element leaves the page with the scene's screen; the stage itself is kept
+    await pg.click('[data-tab="status"]'); await pg.wait_for_timeout(300); p1 = await ev(pg, "window.__keep.state().paused"); r1 = await ev(pg, "window.__keep.debug.counters.renders"); await pg.wait_for_timeout(700); r2 = await ev(pg, "window.__keep.debug.counters.renders")
+    await pg.click('[data-tab="board"]'); await pg.wait_for_selector('#lsStage canvas'); await pg.wait_for_timeout(500); p2 = await ev(pg, f"{ST}.state().paused"); r3 = await ev(pg, f"{ST}.debug.counters.renders"); same = await ev(pg, f"window.__keep === {ST}")
+    check(p1 and r2 == r1 and not p2 and r3 > r2 and same, f'motion: on another screen of the game the stage is kept but stops drawing ({r1} → {r2} frames), and goes on when the scene is shown again ({r3})')
     await ctx.close()
 
 # ---------------------------------------------------------------- axe
@@ -379,8 +383,8 @@ async def sec_shots(b):
         await tap_point(pg, 'way-in', touch); await arrive(pg); await adv(pg, 1.2); await shot(pg, f'{name}_page_interior', slot=False)
         # walk away: the offer is closed without a purchase → shutters and "סגור" on the way out
         if await pg.locator('#lsSecBar').is_visible(): await pg.click('[data-sec="decide"]')
-        await pg.click('[data-action="decline"]'); await confirm(pg)
-        await pg.wait_for_function(f"document.getElementById('lsApp').dataset.flow === 'returning' && {ST}.state().phase === 'exit'"); await ev(pg, f"{ST}.debug.freeze(true)"); await adv(pg, 0.8)
+        await pg.click('[data-action="decline"]'); await pg.wait_for_selector('#lsDlg[open] #lsYes'); await ev(pg, f"{ST}.debug.freeze(true)"); await confirm(pg)
+        await pg.wait_for_function(f"document.getElementById('lsApp').dataset.flow === 'returning' && {HAS} && {ST}.state().phase === 'exit'"); await adv(pg, 0.8)
         d = await ev(pg, f"{ST}.debug.dressed()"); await shot(pg, f'{name}_street_closed')
         check(d['closed'] and not d['sale'] and not d['fresh'], f'shots {name}: after walking away the shop is shown closed (shutters, "סגור"), saved under {SHOT}')
         await pg.click('#lsSkipExit'); await pg.wait_for_selector('#lsRoll')

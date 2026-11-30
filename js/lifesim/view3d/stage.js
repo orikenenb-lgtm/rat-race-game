@@ -238,7 +238,7 @@ export function createStage(host, opts = {}) {
     floor = createNav({ ...NAV, radius: NAV.radius - 0.07, walk: NAV.walk.map((r) => [r[0] - 0.07, r[1] - 0.07, r[2] + 0.07, r[3] + 0.07]), block: [...NAV.block, ...extra] });
     if (hero) hero.anim.setBounds((x, z) => floor.walkable(x, z));
   }
-  const inRange = (pt) => { const p = heroXZ(), s = pt.spot.stand; return Math.hypot(p[0] - s[0], p[1] - s[1]) <= (pt.spot.range || 1) && nav.los(p, s); };
+  const inRange = (pt) => { const p = heroXZ(), s = pt.spot.stand; return Math.hypot(p[0] - s[0], p[1] - s[1]) <= (pt.spot.range || 1) && floor.los(p, s); };
   function walkTo(goal, face, pending) {
     const path = nav.path(heroXZ(), goal); if (!path) { caption('אין דרך להגיע לשם.', 'blocked', 2600); return false; }
     S.pending = pending || null; S.goal = { to: path[path.length - 1], face: face == null ? null : face, t: 0, from: heroXZ(), tries: 0 };
@@ -313,9 +313,9 @@ export function createStage(host, opts = {}) {
     if (!S.keys.size || locked()) return; let dx = 0, dz = 0; for (const k of S.keys) { dx += KEY_DIR[k][0]; dz += KEY_DIR[k][1]; }
     if (!dx && !dz) return; const l = Math.hypot(dx, dz), p = heroXZ();
     if (S.mode === 'third') { const yaw = hero.anim.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw), ox = dx; dx = -dz * fx - ox * fz; dz = -dz * fz + ox * fx; }   // forward = the way the character faces
-    for (const step of [0.55, 0.3]) { const t = [p[0] + dx / l * step, p[1] + dz / l * step]; if (nav.los(p, t)) { S.goal = null; hero.anim.walkPath([t]); return; } }
+    for (const step of [0.55, 0.3]) { const t = [p[0] + dx / l * step, p[1] + dz / l * step]; if (floor.los(p, t)) { S.goal = null; hero.anim.walkPath([t]); return; } }
     // straight ahead is not floor: slide along what is in the way
-    for (const t of [[p[0] + Math.sign(dx) * 0.3, p[1]], [p[0], p[1] + Math.sign(dz) * 0.3]]) if ((t[0] !== p[0] || t[1] !== p[1]) && nav.los(p, t)) { S.goal = null; hero.anim.walkPath([t]); return; }
+    for (const t of [[p[0] + Math.sign(dx) * 0.3, p[1]], [p[0], p[1] + Math.sign(dz) * 0.3]]) if ((t[0] !== p[0] || t[1] !== p[1]) && floor.los(p, t)) { S.goal = null; hero.anim.walkPath([t]); return; }
   }
   /** The usable point the character is standing next to (the nearest one in range), or the way in. */
   function nearestPoint() { let best = null, bd = Infinity; const p = heroXZ(); for (const pt of points.values()) { if (!pt.shown) continue; const s = pt.spot.stand, d = Math.hypot(p[0] - s[0], p[1] - s[1]); const ok = pt.action ? inRange(pt) : d < 2.6 && S.zone === 'out'; if (ok && d < bd) { bd = d; best = pt; } } return best; }
