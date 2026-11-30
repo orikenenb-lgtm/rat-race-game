@@ -22,7 +22,10 @@ const FAIL_TEXT = { 'no-webgl': 'הדפדפן הזה לא מציג תלת־ממ�
 /** What the button of an action does — the one place both the sheet and the 3D points go through. */
 export function runAction(ctx, a) { return a.type === 'talk' ? ctx.send({ type: 'talk' }) : a.type === 'leave' ? ctx.leave() : ctx.propose(a.type, a.args); }
 const prefsOf = (ctx) => (ctx.store ? ctx.store.prefs() : {});
-const wants3d = (ctx, v) => !!v && !prefsOf(ctx).lite3d && (!v.lite || S3.force) && S3.status !== 'lost' && S3.status !== 'failed';
+/** The environments that exist in 3D. A scene whose place is not one of them is the decision sheet (it answers useLite). */
+const ENVS_3D = ['street-shop'];
+const has3d = (v) => !!(v && v.place && ENVS_3D.includes(v.place.env));
+const wants3d = (ctx, v) => has3d(v) && !prefsOf(ctx).lite3d && (!v.lite || S3.force) && S3.status !== 'lost' && S3.status !== 'failed';
 function drop() {
   clearTimeout(S3.guard); S3.token++;
   if (S3.stage) { try { S3.stage.dispose(); } catch (e) { console.warn('scene3d: dispose', e); } S3.stage = null; }
@@ -58,7 +61,7 @@ function start(ctx, v, flow) {
 }
 export const scene3d = {
   /** main.js → what `scene-loading` answers by itself: the plain view when the player chose it, else nothing (the stage answers). */
-  loading(ctx) { return prefsOf(ctx).lite3d ? { type: 'useLite' } : null; },
+  loading(ctx) { return prefsOf(ctx).lite3d || !has3d(ctx.view) ? { type: 'useLite' } : null; },
   /** main.js → is the way out being played by the stage (then `returned` is sent when it ends)? */
   leaving(ctx) { return !!(S3.stage && S3.status === 'ready' && ctx.ui.tab === 'board' && !reducedMotion() && !ctx.ui.fatal); },
   /** main.js, before the page is rebuilt: remember a focus that lives inside the stage. */
@@ -66,7 +69,7 @@ export const scene3d = {
   /** main.js, after the page was rebuilt: put the stage into its slot, tell it what the view is now, or let it go. */
   after(ctx) {
     const st = ctx.ui.screen === 'game' ? ctx.st : null, cur = st && st.flow.cur, flow = st ? st.flow.state : null;
-    if (st && (flow === 'rolling' || flow === 'moving' || flow === 'landing') && cur && cur.level && cur.level !== 'A' && !prefsOf(ctx).lite3d && !S3.mod && !S3.importFailed) { const pm = S3.mod = import(STAGE_MOD); pm.catch(() => { if (S3.mod === pm) { S3.mod = null; S3.importFailed = true; } }); }   // the square is known from the roll: fetch the 3D code while the pawn walks
+    if (st && (flow === 'rolling' || flow === 'moving' || flow === 'landing') && cur && cur.type === 'shop' && cur.level && cur.level !== 'A' && !prefsOf(ctx).lite3d && !S3.mod && !S3.importFailed) { const pm = S3.mod = import(STAGE_MOD); pm.catch(() => { if (S3.mod === pm) { S3.mod = null; S3.importFailed = true; } }); }   // the square is known from the roll: fetch the 3D code while the pawn walks
     const v = cur && cur.scene ? ctx.view : null;
     if (!v) { if (S3.stage || S3.status !== 'none') { drop(); S3.status = 'none'; S3.reason = null; S3.force = false; S3.tier = null; S3.tierNote = null; } return; }
     if (S3.instance && S3.instance !== v.instance) { drop(); S3.status = 'none'; }
@@ -186,7 +189,7 @@ export function renderScene(ctx) {
     // the sheet is its own scroll area: on a phone the picture stays above it and nothing ever scrolls behind the picture
     h('div', { class: 'ls-sheet', id: 'lsSheet' },
     S3.status === 'lost' || S3.status === 'failed' ? h('p', { class: 'ls-banner warn', id: 'ls3dGone', role: 'status' }, FAIL_TEXT[S3.reason] || 'התצוגה התלת־ממדית לא נפתחה.', ' ממשיכים בדף ההחלטה — אותן פעולות, שום דבר לא אבד. ', h('button', { class: 'ls-link', k: 'retry3d', id: 'ls3dRetry', act: () => scene3d.retry(ctx) }, 'לנסות שוב בתלת־ממד')) : null,
-    displaySettings(ctx, v),
+    has3d(v) ? displaySettings(ctx, v) : null,
     h('header', { class: 'ls-panel ls-scene-head' },
       h('p', { class: 'ls-kicker' }, 'סצנת החלטה · ביקור ', num(v.visits)),
       h('h1', { id: 'lsH', tabindex: '-1' }, rich(v.title)),
