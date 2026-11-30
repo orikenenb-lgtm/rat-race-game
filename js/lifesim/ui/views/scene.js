@@ -38,7 +38,7 @@ function start(ctx, v, flow) {
     if (token !== S3.token || !S3.host || !S3.host.isConnected) { if (token === S3.token) { S3.status = 'none'; clearTimeout(S3.guard); } return; }
     const entering = flow === 'scene-loading';
     const stage = S3.stage = m.createStage(S3.host, {
-      quality: S3.tier || (QUALITY.some((q) => q[0] === p.q3d) ? p.q3d : 'auto'), reducedMotion: reducedMotion(), shop: v.place && v.place.shop,
+      quality: S3.tier || (QUALITY.some((q) => q[0] === p.q3d) ? p.q3d : 'auto'), reducedMotion: reducedMotion(), shop: v.place && v.place.shop, cast: v.cast && v.cast[0],
       intro: entering && !p.skipIntro && v.visits <= 1, start: S3.start || (!entering && progressed ? { pos: [1.6, -1.15], yaw: Math.PI } : null),
       onAction: (id, pt) => { const view = ctx.view, a = view && view.actions.find((x) => x.id === id); if (!a || a.state === 'blocked' || ctx.st.flow.state !== 'scene-active') return;
         if (pt.kind === 'offer' && a.type === 'offer') { ctx.sceneTab('offer', true); ctx.toast('בוחרים ברשימה כמה להציע.'); return; }      // a point never picks an amount: it opens the list of offers

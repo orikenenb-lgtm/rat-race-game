@@ -20,11 +20,11 @@
 // used through a wall or across the counter.
 import * as THREE from 'three';
 import { TIERS, autoTier, probeWebGL, stepDown, envOf } from './quality.js';
-import { HERO_FILES, ANIM_FILE, loadCharacter, loadAnimations, fixMaterials, disposeObject, createRig, cloneCharacter, lookOf } from './character.js';
+import { loadCast, ownerCast, WORLD_TINT, fixMaterials, disposeObject, createRig, cloneCharacter, lookOf } from './character.js';
 import { createAnimator } from './anim.js';
 import { createNav } from './nav.js';
-import { createMaterials, disposeKit } from './kit.js';
-import { buildShopEnv, dressOf, ANCHORS, WAY_IN, NAV, CAMERAS, CAMERA_BOX, ENTRY, OWNER_SPOT, ENV_ID } from './env-shop.js';
+import { createMaterials, disposeKit, loadProp } from './kit.js';
+import { buildShopEnv, dressOf, propsFor, ANCHORS, WAY_IN, NAV, CAMERAS, CAMERA_BOX, ENTRY, OWNER_SPOT, ENV_ID } from './env-shop.js';
 
 export const STAGE_LIGHTS = Object.freeze({
   day: { bg: 0xcfdde4, exposure: 1.0, hemi: [0xfff6ea, 0xb9a98c, 1.35], key: [0xfff0d6, 2.5, [4.2, 7.5, 5.2]], fill: [0xdfe8ff, 0.55, [-5, 3.5, 4]] },
@@ -51,7 +51,7 @@ export function ownerLook(cast) {
 }
 
 export function createStage(host, opts = {}) {
-  const O = { base: '', quality: 'auto', reducedMotion: 'auto', intro: true, start: null, camera: 'fixed', env: ENV_ID, shop: 'kiosk', onAction: null, onSay: null, onLost: null, onTier: null, ...opts };
+  const O = { base: '', quality: 'auto', reducedMotion: 'auto', intro: true, start: null, camera: 'fixed', env: ENV_ID, shop: 'kiosk', cast: null, onAction: null, onSay: null, onLost: null, onTier: null, ...opts };
   const S = { status: 'loading', reason: null, phase: 'loading', tier: null, gl: null, disposed: false, paused: false, hidden: false, off: false, reduced: false, zone: 'out', cam: 'street', mode: CAMERA_MODES.includes(O.camera) ? O.camera : 'fixed',
     flow: null, view: null, pending: null, goal: null, keys: new Set(), recoveries: 0, replans: 0, fired: 0, refused: 0, renders: 0, lost: false, lightK: 0, frontK: 0, load: { ms: 0, bytes: 0, firstFrameMs: 0 }, autoStepped: 0 };
   let renderer = null, canvas = null, scene = null, camera = null, lights = null, mats = null, env = null, nav = null, floor = null, model = null;
@@ -152,19 +152,23 @@ export function createStage(host, opts = {}) {
       host.dataset.tier = S.tier; setLoad('טוענים את הרחוב…', 0);
       try { buildRenderer(); } catch (e) { throw Object.assign(new Error('renderer'), { reason: 'no-webgl' }); }
       const tier = TIERS[S.tier], token = loadToken = { aborted: false };
-      const [res, tracks] = await Promise.all([loadCharacter(O.base + HERO_FILES[tier.asset], { signal: token, timeoutMs: LOAD_TIMEOUT_MS, onProgress: (p) => { if (!token.aborted) setLoad(p.total ? `טוענים את הדמויות… ${Math.round(p.loaded / p.total * 100)}%` : 'טוענים את הדמויות…', p.total ? p.loaded / p.total : null); } }), loadAnimations(O.base + ANIM_FILE, { timeoutMs: LOAD_TIMEOUT_MS })]);
-      if (token.aborted || S.disposed) { disposeObject(res.gltf.scene); throw Object.assign(new Error('aborted'), { reason: 'aborted' }); }
-      S.load.bytes = res.bytes + tracks.bytes; clips = tracks.clips; S.load.ms = Math.round(performance.now() - t0);
+      const o = { signal: token, timeoutMs: LOAD_TIMEOUT_MS, onProgress: (p) => { if (!token.aborted) setLoad(p.total ? `טוענים את הדמויות… ${Math.round(p.loaded / p.total * 100)}%` : 'טוענים את הדמויות…', p.total ? p.loaded / p.total : null); } };
+      const who0 = O.cast || (S.view && S.view.cast && S.view.cast[0]), castId = ownerCast(who0);
+      // the hero must arrive; the owner's own model may fail (then the owner is a re-dressed copy of the hero — never a missing person)
+      const [res, other] = await Promise.all([loadCast('hero', tier, O.base, o), loadCast(castId, tier, O.base, { signal: token, timeoutMs: LOAD_TIMEOUT_MS }).catch((e) => { console.warn('stage: the owner\'s model did not load, using a copy of the hero', e && e.reason); return null; })]);
+      if (token.aborted || S.disposed) { disposeObject(res.model); if (other) disposeObject(other.model); throw Object.assign(new Error('aborted'), { reason: 'aborted' }); }
+      S.load.bytes = res.bytes + (other ? other.bytes : 0); S.load.ms = Math.round(performance.now() - t0); clips = res.clips; S.ownerCast = other ? castId : 'hero-copy';
       setLoad('מסדרים את החנות…', null);
-      model = res.gltf.scene; mats = createMaterials();
+      model = res.model; mats = createMaterials();
       env = buildShopEnv(mats, tier, O.shop); scene.add(env.group); for (const m of [mats.matte, mats.satin]) m.shadowSide = THREE.FrontSide;
       env.group.traverse((o) => { if (o.isMesh && !tier.shadow) { o.castShadow = false; } });
       buildNav([]);
       // the hero and the second character (a clone: own skeleton and materials, shared geometry and textures)
-      const who = ownerLook(S.view && S.view.cast && S.view.cast[0]);
-      const copy = cloneCharacter(model);
-      fixMaterials(model, tier); fixMaterials(copy, tier, who.look);
-      hero = makeActor(model, 1); owner = makeActor(copy, who.scale); owner.label = who.label;
+      const who = ownerLook(who0);
+      hero = makeActor(model, 1, clips, res.entry.walkSpeed, res.entry.height);
+      if (other) owner = makeActor(other.model, 1, other.clips, other.entry.walkSpeed, other.entry.height);
+      else { const copy = cloneCharacter(model); fixMaterials(copy, tier, who.look); owner = makeActor(copy, who.scale, clips, res.entry.walkSpeed, res.entry.height); }
+      owner.label = who.label;
       hero.anim.setBounds((x, z) => floor.walkable(x, z));
       const st0 = O.start || ENTRY.street; hero.anim.place(st0.pos[0], st0.pos[1], st0.yaw); owner.anim.place(OWNER_SPOT.pos[0], OWNER_SPOT.pos[1], OWNER_SPOT.yaw);
       S.zone = hero.anim.position.z < 0.1 ? 'in' : 'out'; S.frontK = S.zone === 'in' ? 1 : 0; env.setFront(S.frontK); applyLight(S.frontK);
@@ -172,6 +176,9 @@ export function createStage(host, opts = {}) {
       applyReduced(); resize();
       if (S.view) applyView(S.view, true);
       setCam(O.intro && !S.reduced ? 'arrive' : wantCam(), true);
+      // generated props: fetched after the scene is usable, one by one; until (or unless) one arrives its kit stand-in is shown
+      S.props = { wanted: propsFor(S.tier).length, loaded: 0, failed: 0, bytes: 0 };
+      for (const [name, file] of propsFor(S.tier)) loadProp(O.base + file, WORLD_TINT).then((obj) => { if (S.disposed || token.aborted || !env) { obj.traverse((q) => { if (q.isMesh) { q.geometry.dispose(); if (q.material.map) q.material.map.dispose(); q.material.dispose(); } }); return; } if (!TIERS[S.tier].shadow) obj.traverse((q) => { q.castShadow = false; }); env.addProp(name, obj); S.props.loaded++; S.dirty = true; start(); }, () => { S.props.failed++; });
       setStatus('ready'); tick(0, null, true); S.load.firstFrameMs = Math.round(performance.now() - t0); setPhase('intro'); start();
       return api.state();
     } catch (e) {
@@ -179,8 +186,8 @@ export function createStage(host, opts = {}) {
       throw Object.assign(new Error('stage: disposed'), { reason: 'aborted' });
     }
   }
-  function makeActor(root, scale) {
-    const rig = createRig(root, { scale }), anim = createAnimator(rig, { clips }); scene.add(rig.group, anim.props);
+  function makeActor(root, scale, tracks, walkSpeed, height) {
+    const rig = createRig(root, { scale, height }), anim = createAnimator(rig, { clips: tracks, walkClipSpeed: walkSpeed }); scene.add(rig.group, anim.props);
     if (!blobTex) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(0,0,0,0.85)'); r.addColorStop(0.5, 'rgba(0,0,0,0.4)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); blobTex = new THREE.CanvasTexture(c); }
     const blob = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.75), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, opacity: TIERS[S.tier].shadow ? 0.3 : 0.5, color: 0x1c140c, toneMapped: false })); blob.rotation.x = -Math.PI / 2; blob.position.y = 0.01; blob.renderOrder = 2; scene.add(blob);
     return { root, rig, anim, blob, label: '' };
@@ -449,7 +456,7 @@ export function createStage(host, opts = {}) {
       const sorted = [...frames].sort((a, b) => a - b), n = sorted.length, avg = n ? sorted.reduce((a, b) => a + b, 0) / n : 0;
       return { frames: n, fps: avg ? +(1000 / avg).toFixed(1) : 0, frameMs: +avg.toFixed(2), frameMedianMs: n ? +sorted[n >> 1].toFixed(2) : 0, frameP95Ms: n ? +sorted[Math.min(n - 1, Math.floor(n * 0.95))].toFixed(2) : 0,
         drawCalls: lastInfo.calls, triangles: lastInfo.triangles, geometries: renderer ? renderer.info.memory.geometries : 0, textures: renderer ? renderer.info.memory.textures : 0, programs: renderer && renderer.info.programs ? renderer.info.programs.length : 0,
-        pixelRatio: renderer ? renderer.getPixelRatio() : 0, canvas: renderer ? [renderer.domElement.width, renderer.domElement.height] : [0, 0], env: env ? env.stats() : null, shadowMap: lights && lights.key.castShadow ? lights.key.shadow.mapSize.x : 0, navCells: nav ? nav.cells() : 0 };
+        pixelRatio: renderer ? renderer.getPixelRatio() : 0, canvas: renderer ? [renderer.domElement.width, renderer.domElement.height] : [0, 0], env: env ? env.stats() : null, shadowMap: lights && lights.key.castShadow ? lights.key.shadow.mapSize.x : 0, props: S.props ? { ...S.props } : null, navCells: nav ? nav.cells() : 0 };
     },
     dispose() {
       if (S.disposed) return; S.disposed = true; teardown();
@@ -463,7 +470,7 @@ export function createStage(host, opts = {}) {
       get counters() { return { fired: S.fired, refused: S.refused, recoveries: S.recoveries, replans: S.replans, renders: S.renders, lastRecover: S.lastRecover || null }; },
       get lastDisposeInfo() { return S.lastDisposeInfo || null; },
       hero() { return hero ? { x: +hero.anim.position.x.toFixed(3), z: +hero.anim.position.z.toFixed(3), yaw: +hero.anim.yaw.toFixed(3), zone: S.zone, travelling: hero.anim.travelling, clip: hero.anim.clip, onFloor: floor.walkable(hero.anim.position.x, hero.anim.position.z), pending: S.pending } : null; },
-      owner() { return owner ? { x: owner.anim.position.x, z: owner.anim.position.z, clip: owner.anim.clip, label: owner.label, height: +owner.rig.height.toFixed(3), heroHeight: +hero.rig.height.toFixed(3) } : null; },
+      owner() { return owner ? { x: owner.anim.position.x, z: owner.anim.position.z, clip: owner.anim.clip, label: owner.label, cast: S.ownerCast, height: +owner.rig.height.toFixed(3), heroHeight: +hero.rig.height.toFixed(3) } : null; },
       points() { layoutPoints(); return [...points.values()].map((p) => ({ id: p.id, action: p.action, kind: p.kind, anchor: p.anchor, state: p.a ? p.a.state : 'available', shown: p.shown, x: Math.round(p.x), y: Math.round(p.y), off: !!p.off, inRange: !!p.inRange, label: p.label })); },
       /** Canvas-relative CSS pixels of a spot on the floor (to aim a real tap). */
       screenOf(x, z, y = 0) { _v.set(x, y, z).project(camera); return { x: (_v.x + 1) / 2 * stageEl.clientWidth, y: (1 - _v.y) / 2 * stageEl.clientHeight, visible: _v.z < 1 && Math.abs(_v.x) <= 1 && Math.abs(_v.y) <= 1 }; },

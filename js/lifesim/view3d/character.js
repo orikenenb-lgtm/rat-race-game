@@ -138,6 +138,39 @@ export function loadAnimations(url, o = {}) {
   });
 }
 
+/* ------------------------------------------------------------ the cast
+   A character is an entry here: a model file per tier, its own file of animation tracks (clips are NOT shareable between
+   characters — each has its own rest pose), the speed its walk clip implies, and how its materials are prepared:
+     'makehuman'  the first hero: flat colours and shader fix-ups by material name (fixMaterials)
+     'baked'      a Meshy character: one baked base-colour texture, used as it is, under the shared world tint (fixBaked)
+   The hero is just the entry `hero`; replacing it with a Meshy-made hero is a change of this table (and of the asset files). */
+export const WORLD_TINT = Object.freeze([0.93, 0.89, 0.85]);   // what generated props and cast are multiplied by, so their toy-bright textures sit in the same light as the hero
+export const CAST = Object.freeze({
+  hero: { files: HERO_FILES, anims: 'assets/lifesim/hero/hero-anims.glb', look: 'makehuman', walkSpeed: 0.667, height: 1.72 },
+  'shop-owner-f': { files: { high: 'assets/lifesim/cast/shop-owner-f.glb', low: 'assets/lifesim/cast/shop-owner-f.glb' }, anims: 'assets/lifesim/cast/shop-owner-f-anims.glb', look: 'baked', walkSpeed: 0.572, height: 1.58 },
+  'shop-owner-m': { files: { high: 'assets/lifesim/cast/shop-owner-m.glb', low: 'assets/lifesim/cast/shop-owner-m.glb' }, anims: 'assets/lifesim/cast/shop-owner-m-anims.glb', look: 'baked', walkSpeed: 0.675, height: 1.74 },
+});
+/** Which cast entry plays a shop owner: by the grammatical form the scene view gives; an unknown form picks by the name. */
+export function ownerCast(cast) {
+  const g = cast && (cast.g === 'f' || cast.g === 'm') ? cast.g : null; let h = 0; for (const c of String((cast && cast.name) || '')) h = (h * 31 + c.codePointAt(0)) >>> 0;
+  return 'shop-owner-' + (g || (h % 2 ? 'f' : 'm'));
+}
+/** Prepare a character whose look is baked into one texture. */
+export function fixBaked(root, tier) {
+  root.traverse((o) => {
+    if (!o.isMesh) return; o.frustumCulled = false; o.castShadow = true; o.receiveShadow = !!tier.selfShadow;
+    const m = o.material; m.metalness = 0; m.roughness = 0.82; m.envMapIntensity = 0; m.color.setRGB(WORLD_TINT[0], WORLD_TINT[1], WORLD_TINT[2]);
+    if (m.map) { m.map.anisotropy = tier.anisotropy || 1; m.map.colorSpace = THREE.SRGBColorSpace; } m.needsUpdate = true;
+  });
+}
+/** Load one cast member for a tier: its model and its tracks, together. → { id, entry, model, clips, bytes } */
+export async function loadCast(id, tier, base = '', o = {}) {
+  const entry = CAST[id]; if (!entry) throw Object.assign(new Error('cast: unknown ' + id), { reason: 'parse' });
+  const [res, tracks] = await Promise.all([loadCharacter(base + entry.files[tier.asset] , o), loadAnimations(base + entry.anims, o)]);
+  if (entry.look === 'baked') fixBaked(res.gltf.scene, tier); else fixMaterials(res.gltf.scene, tier);
+  return { id, entry, model: res.gltf.scene, clips: tracks.clips, bytes: res.bytes + tracks.bytes };
+}
+
 /* ------------------------------------------------------------ the rig */
 export const ANIM_FILE = 'assets/lifesim/hero/hero-anims.glb';
 /** The 24 bones of the Meshy biped skeleton (head_end and headfront are end markers). */
@@ -163,7 +196,9 @@ export function createRig(model, opts = {}) {
   model.traverse((o) => { if (o.isBone) bone[o.name] = o; });
   for (const [name, b] of Object.entries(bone)) rest[name] = { q: b.quaternion.clone(), p: b.position.clone(), wq: b.getWorldQuaternion(new THREE.Quaternion()), wp: b.getWorldPosition(new THREE.Vector3()) };
   return {
-    group, model, bone, rest, missing: BONES.filter((n) => !bone[n]), height: maxY - minY,
+    group, model, bone, rest, missing: BONES.filter((n) => !bone[n]),
+    // the height comes from the cast table (the bounds of a skinned mesh under a scaled armature are not in world units)
+    height: (opts.height || 1.72) * scale,
     /** Back to the bind pose of the file. */
     reset() { for (const [name, b] of Object.entries(bone)) { b.quaternion.copy(rest[name].q); b.position.copy(rest[name].p); } },
   };

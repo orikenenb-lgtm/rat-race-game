@@ -879,8 +879,8 @@
  },
  "animations": {
   "file": "hero-anims.glb",
-  "bytes": 240076,
-  "sha256": "10f919decc6e8cbc9b5435dfe10f60016a97c8c5750c2b80fcdad2d8278cb9ba",
+  "bytes": 240652,
+  "sha256": "7545d84de3ece29e0726787e3606ac7b726cab442d5d29c95168051b672bf662",
   "keysPerSecond": 15,
   "unitM": 0.01,
   "clips": {
@@ -888,8 +888,8 @@
     "file": "walk.glb",
     "source": "Armature|Casual_Walk|baselayer",
     "loop": true,
-    "seconds": 4.167,
-    "sourceKeys": 126,
+    "seconds": 4.2,
+    "sourceKeys": 127,
     "hipsRangeM": [
      0.077,
      0.029,
@@ -899,27 +899,27 @@
      0.003,
      0
     ],
-    "headingTurnedDeg": -2.4,
+    "headingTurnedDeg": -2.3,
     "droppedScaleMax": 0,
     "droppedTranslationMaxM": 3.8e-8,
     "restOffsetMaxM": 0.0165,
     "restOffsetBone": "RightUpLeg",
     "rootMotion": false,
     "rootSpeedMps": 0.001,
-    "feetSpeedMps": 0.666,
+    "feetSpeedMps": 0.66,
     "steps": 7,
-    "cycleSeconds": 1.19,
-    "speedMps": 0.666,
+    "cycleSeconds": 1.2,
+    "speedMps": 0.66,
     "loopCut": {
      "fromKey": 0,
-     "toKey": 125,
-     "seconds": 4.167,
+     "toKey": 126,
+     "seconds": 4.2,
      "gapBeforeDeg": 6.17,
      "gapAtCutDeg": 6.17,
      "blendedKeys": 8
     },
     "keysPerSecond": 15,
-    "loopGapDeg": 0.04,
+    "loopGapDeg": 0,
     "keys": 64,
     "tracks": 23
    },
@@ -927,8 +927,8 @@
     "file": "stand_to_sit.glb",
     "source": "Armature|Stand_to_Sit_Transition_M|baselayer",
     "loop": false,
-    "seconds": 4.733,
-    "sourceKeys": 143,
+    "seconds": 4.767,
+    "sourceKeys": 144,
     "hipsRangeM": [
      0.088,
      0.364,
@@ -938,21 +938,21 @@
      0.01,
      -0.379
     ],
-    "headingTurnedDeg": -3.8,
+    "headingTurnedDeg": -3.7,
     "droppedScaleMax": 0,
     "droppedTranslationMaxM": 5.7e-8,
     "restOffsetMaxM": 0.0165,
     "restOffsetBone": "RightUpLeg",
     "keysPerSecond": 15,
-    "keys": 72,
+    "keys": 73,
     "tracks": 23
    },
    "sit_idle": {
     "file": "sit_idle.glb",
     "source": "Armature|Chair_Sit_Idle_M|baselayer",
     "loop": true,
-    "seconds": 10.667,
-    "sourceKeys": 321,
+    "seconds": 10.7,
+    "sourceKeys": 322,
     "hipsRangeM": [
      0.011,
      0.013,
@@ -969,15 +969,15 @@
     "restOffsetBone": "RightUpLeg",
     "keysPerSecond": 15,
     "loopGapDeg": 0.19,
-    "keys": 161,
+    "keys": 162,
     "tracks": 23
    },
    "stand_up": {
     "file": "sit_to_stand.glb",
     "source": "Armature|Sit_to_Stand_Transition_M|baselayer",
     "loop": false,
-    "seconds": 6.167,
-    "sourceKeys": 186,
+    "seconds": 6.2,
+    "sourceKeys": 187,
     "hipsRangeM": [
      0.158,
      0.352,
@@ -1000,10 +1000,10 @@
     "file": "chat.glb",
     "source": "Armature|Stand_and_Chat|baselayer",
     "loop": true,
-    "seconds": 5.167,
-    "sourceKeys": 156,
+    "seconds": 5.2,
+    "sourceKeys": 157,
     "hipsRangeM": [
-     0.191,
+     0.19,
      0.01,
      0.128
     ],
@@ -1017,7 +1017,7 @@
     "restOffsetMaxM": 0.0165,
     "restOffsetBone": "RightUpLeg",
     "keysPerSecond": 15,
-    "loopGapDeg": 0.04,
+    "loopGapDeg": 0,
     "keys": 79,
     "tracks": 23
    },
@@ -1025,8 +1025,8 @@
     "file": "listen.glb",
     "source": "Armature|Listening_Gesture|baselayer",
     "loop": true,
-    "seconds": 9.333,
-    "sourceKeys": 281,
+    "seconds": 9.367,
+    "sourceKeys": 282,
     "hipsRangeM": [
      0.153,
      0.018,
@@ -1043,15 +1043,15 @@
     "restOffsetBone": "RightUpLeg",
     "keysPerSecond": 15,
     "loopGapDeg": 0.3,
-    "keys": 141,
+    "keys": 142,
     "tracks": 23
    },
    "phone": {
     "file": "phone.glb",
     "source": "Armature|Phone_Call_Gesture|baselayer",
     "loop": true,
-    "seconds": 10.033,
-    "sourceKeys": 302,
+    "seconds": 10.067,
+    "sourceKeys": 303,
     "hipsRangeM": [
      0.178,
      0.016,
@@ -1076,7 +1076,7 @@
     "source": "Armature|Agree_Gesture|baselayer",
     "loop": false,
     "seconds": 4.067,
-    "sourceKeys": 391,
+    "sourceKeys": 392,
     "hipsRangeM": [
      0.209,
      0.01,
@@ -1092,8 +1092,8 @@
     "restOffsetMaxM": 0.0165,
     "restOffsetBone": "RightUpLeg",
     "window": [
-     0.2,
-     4.27
+     0.23,
+     4.3
     ],
     "keysPerSecond": 30,
     "keys": 123,
@@ -1104,7 +1104,7 @@
     "source": "Armature|Confused_Scratch|baselayer",
     "loop": false,
     "seconds": 3.7,
-    "sourceKeys": 346,
+    "sourceKeys": 347,
     "hipsRangeM": [
      0.31,
      0.015,
@@ -1133,8 +1133,8 @@
     "file": "idle.glb",
     "source": "Armature|Idle|baselayer",
     "loop": true,
-    "seconds": 4,
-    "sourceKeys": 121,
+    "seconds": 4.033,
+    "sourceKeys": 122,
     "hipsRangeM": [
      0.026,
      0.03,
@@ -1144,13 +1144,13 @@
      0,
      0
     ],
-    "headingTurnedDeg": -6,
+    "headingTurnedDeg": -5.9,
     "droppedScaleMax": 0,
     "droppedTranslationMaxM": 3.8e-8,
     "restOffsetMaxM": 0.0165,
     "restOffsetBone": "RightUpLeg",
     "keysPerSecond": 15,
-    "loopGapDeg": 0.03,
+    "loopGapDeg": 0.01,
     "shipped": false,
     "why": "not a calm standing pose (hips turned away from the head, knees bent); the idle is built from listen"
    }

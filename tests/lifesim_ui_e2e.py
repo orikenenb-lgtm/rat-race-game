@@ -311,6 +311,8 @@ async def sec_keys(b):
         if (await flow(pg)) != 'board-ready': break
         if not await pg.evaluate("document.activeElement && document.activeElement.id === 'lsRoll'"): await tab_to(pg, '#lsRoll')
         await pg.keyboard.press('Enter')
+    # the scene now loads its 3D view before it opens (scene-loading → sceneReady); it used to open in the same tick
+    await pg.wait_for_function("document.getElementById('lsApp').dataset.flow === 'scene-active'")
     check(ok and ring and (await flow(pg)) == 'scene-active', f'keys: rolled with Enter until the shop scene ({n} rolls; the focus stays on the dice button)')
     await tab_to(pg, '[data-action="talk"]'); await pg.keyboard.press('Enter'); await pg.wait_for_selector('#lsDialogue')
     await tab_to(pg, '[data-ask="finance"]'); await pg.keyboard.press('Space'); await pg.wait_for_selector('#lsAnswer')

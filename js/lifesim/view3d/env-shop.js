@@ -54,7 +54,7 @@ export const NAV = Object.freeze({
     [-3.0, -5.0, -0.8, -4.62],      // shelves on the back wall
     [-3.0, -4.3, -2.62, -0.7],      // shelves on the west wall
     [-1.4, -2.2, -0.4, -1.6],       // the display table
-    [-2.11, -1.11, -1.39, -0.39],   // the small table by the window
+    [-2.14, -1.14, -1.36, -0.36],   // the small table by the window
     [-1.26, -0.96, -0.84, -0.54],   // its chair
     [2.3, -2.62, 3.0, -1.88],       // the fridge
     [2.56, -1.46, 3.0, -0.54],      // the cabinet with the lease folder
@@ -62,6 +62,7 @@ export const NAV = Object.freeze({
     [-2.06, 2.36, -0.54, 2.86],     // the bench
     [-3.72, 2.62, -3.48, 2.88],     // the street lamp
     [3.9, 1.9, 4.7, 2.7],           // the tree planter
+    [-5.95, 0.2, -4.05, 1.08],      // the bicycle against the neighbour's wall (a bare strip of wall on the low tier)
     [2.38, 0.2, 3.2, 0.98],         // crates by the door
   ],
 });
@@ -79,6 +80,28 @@ export const CAMERAS = Object.freeze({
 });
 /** The camera never leaves this box [x0, y0, z0, x1, y1, z1]: it is always south of the front wall and above head height. */
 export const CAMERA_BOX = Object.freeze([-7, 1.7, 0.9, 7, 30, 40]);
+
+/**
+ * Generated props (assets/lifesim/props/, docs/life-sim/ASSETS.md §3). `tier`: the lowest quality tier that fetches the file —
+ * the LOW tier fetches none and shows the kit's own stand-ins, which are also what is on screen until a file arrives and
+ * what stays if it never does. `at`: where it stands ([x, y, z], yaw, scale); `swaps`: the stand-in it replaces;
+ * `dress`: shown only with that dressing ('tired' = for sale · 'moving' = the day after the purchase).
+ */
+export const PROPS = Object.freeze({
+  bench: { file: 'assets/lifesim/props/bench.glb', tier: 'medium', swaps: 'bench', at: [[[-1.3, 0, 2.6], PI, 0.94]] },
+  street_lamp: { file: 'assets/lifesim/props/street_lamp.glb', tier: 'medium', swaps: 'street_lamp', at: [[[-3.6, 0, 2.75], 0, 1]] },
+  small_table: { file: 'assets/lifesim/props/small_table.glb', tier: 'medium', swaps: 'small_table', at: [[[-1.75, 0, -0.75], 0, 0.8]] },
+  bar_stool: { file: 'assets/lifesim/props/bar_stool.glb', tier: 'medium', swaps: 'bar_stool', at: [[[-1.02, 0, -0.75], 0, 0.82]] },
+  ledger_book: { file: 'assets/lifesim/props/ledger_book.glb', tier: 'medium', swaps: 'ledger_book', at: [[[-0.05, 0.975, -3.14], 0.18, 1]] },
+  wooden_crate: { file: 'assets/lifesim/props/wooden_crate.glb', tier: 'medium', swaps: 'tired', dress: 'tired', at: [[[2.72, 0, 0.6], 0.25, 0.9]] },
+  moving_boxes: { file: 'assets/lifesim/props/moving_boxes.glb', tier: 'medium', swaps: 'moving', dress: 'moving', at: [[[2.72, 0, 0.6], 0.1, 0.9], [[0.4, 0, -1.2], 0.4, 1]] },
+  hanging_sign: { file: 'assets/lifesim/props/hanging_sign.glb', tier: 'medium', front: true, at: [[[2.66, 2.08, 0.34], 0, 0.8]] },
+  potted_plant: { file: 'assets/lifesim/props/potted_plant.glb', tier: 'high', at: [[[-2.86, 0, 0.62], 0, 0.62], [[2.62, 0, -4.3], 0.6, 0.7]] },
+  bicycle: { file: 'assets/lifesim/props/bicycle.glb', tier: 'high', at: [[[-5.0, 0, 0.72], 0, 1]] },
+});
+const TIER_RANK = { low: 0, medium: 1, high: 2 };
+/** The prop files a tier fetches. → [[name, file], …] */
+export const propsFor = (tierId) => Object.entries(PROPS).filter(([, p]) => TIER_RANK[tierId] >= TIER_RANK[p.tier]).map(([n, p]) => [n, p.file]);
 
 const TYPES = Object.freeze({
   kiosk: { accent: PAL.teal, second: PAL.trim, shape: 'box', colours: [PAL.red, PAL.yellow, PAL.blue, PAL.orange, PAL.white, PAL.green], size: [0.11, 0.17, 0.1], equip: 'fridge' },
@@ -135,9 +158,17 @@ export function buildShopEnv(mats, tier, shopType = 'kiosk') {
   s.box('matte', [5.25, 0.2, 0.215], [3.9, 0.4, 0.03], PAL.plinth, { ao: 0.8 });
   s.at(4.5, 0, 0.215, 0, () => shutter(s, { w: 1.9, h: 2.1 })); s.box('matte', [4.5, 2.2, 0.22], [2.1, 0.12, 0.08], PAL.nbTrim, { ao: 1 });
   s.box('satin', [6.35, 1.5, 0.21], [0.9, 1.2, 0.04], PAL.nbGlass, { ao: 0.9 }); s.box('matte', [6.35, 0.86, 0.23], [1.05, 0.08, 0.1], PAL.nbTrim, { ao: 1 });
-  s.at(-3.6, 0, 2.75, PI, () => streetLamp(s)); s.at(4.3, 0, 2.3, 0, () => tree(s)); s.at(-1.3, 0, 2.6, PI, () => bench(s));
+  s.at(4.3, 0, 2.3, 0, () => tree(s));
   for (const x of [-5.6, 6.6]) { s.cyl('matte', [x, 0.36, 2.95], 0.07, 0.72, PAL.metalDark, { seg: 8 }); s.blob([x, 0.006, 2.95], [0.45, 0.45], 0.4); }
   const street = s.build(mats, 'street'); root.add(street.group); tris += street.triangles;
+  // stand-ins: built from the kit, each in its own group, so that a generated prop can take its place (PROPS below)
+  const standIn = {}, standBlobs = [];
+  const stand = (key, fn) => { const q = createBuilder(); fn(q); const built = q.build(mats, 'kit:' + key); root.add(built.group); tris += built.triangles; standBlobs.push(...built.blobs); standIn[key] = built.group; };
+  stand('street_lamp', (q) => q.at(-3.6, 0, 2.75, PI, () => streetLamp(q)));
+  stand('bench', (q) => q.at(-1.3, 0, 2.6, PI, () => bench(q)));
+  stand('small_table', (q) => { q.at(-1.75, 0, -0.75, 0, () => table(q)); q.box('satin', [-1.75, 0.765, -0.75], [0.075, 0.012, 0.15], PAL.black, { ao: 1, rotY: 0.5 }); });
+  stand('bar_stool', (q) => q.at(-1.05, 0, -0.75, -PI / 2, () => chair(q)));
+  stand('ledger_book', (q) => { q.box('matte', [-0.05, 1.0, -3.14], [0.3, 0.05, 0.22], 0x7a2e2a, { ao: 1, rotY: 0.18 }); q.box('matte', [-0.05, 1.028, -3.14], [0.27, 0.008, 0.19], PAL.paper, { ao: 1, rotY: 0.18 }); });
 
   /* ---- the shell: floor, three walls, furniture that never changes */
   const b = createBuilder();
@@ -153,12 +184,9 @@ export function buildShopEnv(mats, tier, shopType = 'kiosk') {
   b.box('satin', [2.6, 0.93, -3.22], [0.8, 0.045, 0.52], PAL.trim, { ao: 1 }); b.box('matte', [2.96, 0.5, -3.22], [0.06, 0.9, 0.5], PAL.wood, { ao: 0.8 });
   b.at(1.75, 0.975, -3.2, 0, () => till(b));
   // the ledger (a thick book), the contract (a clipboard), and the lease folder on the cabinet
-  b.box('matte', [-0.05, 1.0, -3.14], [0.3, 0.05, 0.22], 0x7a2e2a, { ao: 1, rotY: 0.18 }); b.box('matte', [-0.05, 1.028, -3.14], [0.27, 0.008, 0.19], PAL.paper, { ao: 1, rotY: 0.18 });
   b.box('matte', [0.95, 0.985, -3.02], [0.24, 0.012, 0.32], PAL.woodDark, { ao: 1, rotY: -0.1 }); b.box('matte', [0.95, 0.993, -3.02], [0.21, 0.004, 0.28], PAL.paper, { ao: 1, rotY: -0.1 });
   b.at(2.78, 0, -1.0, -PI / 2, () => cabinet(b, { w: 0.9, d: 0.4 }));
   b.box('matte', [2.78, 0.96, -1.0], [0.24, 0.05, 0.32], PAL.blue, { ao: 1, rotY: 0.12 }); b.box('matte', [2.78, 0.988, -1.0], [0.2, 0.006, 0.27], PAL.paper, { ao: 1, rotY: 0.12 });
-  b.at(-1.75, 0, -0.75, 0, () => table(b)); b.at(-1.05, 0, -0.75, -PI / 2, () => chair(b));
-  b.box('satin', [-1.75, 0.765, -0.75], [0.075, 0.012, 0.15], PAL.black, { ao: 1, rotY: 0.5 });   // a phone on the table
   // the display table in the middle
   b.box('matte', [-0.9, 0.36, -1.9], [1.0, 0.72, 0.6], PAL.woodLight, { ao: 0.74 }); b.box('satin', [-0.9, 0.735, -1.9], [1.06, 0.035, 0.66], PAL.wood, { ao: 1 }); b.blob([-0.9, 0.006, -1.85], [1.6, 1.25], 0.5);
   const slots = [];
@@ -225,7 +253,7 @@ export function buildShopEnv(mats, tier, shopType = 'kiosk') {
   const idle = createBuilder(); crate(idle, [2.7, 0, 0.6], [0.5, 0.3, 0.4], { colour: PAL.cardDark, rotY: 0.25 }); idle.box('matte', [2.95, 0.3, 0.42], [0.04, 0.6, 0.5], PAL.woodDark, { ao: 0.8, rotZ: 0.2 }); idle.blob([2.75, 0.006, 0.6], [1.1, 0.9], 0.45);
   const tired = idle.build(mats, 'tired'); root.add(tired.group); tris += tired.triangles;
 
-  const allBlobs = [...street.blobs, ...shell.blobs, ...equip.kept.blobs];
+  const allBlobs = [...street.blobs, ...standBlobs, ...shell.blobs, ...equip.kept.blobs];
   const layer = blobLayer(allBlobs); root.add(layer); own.push(layer);
   const extra = { moving: blobLayer(moving.blobs), tired: blobLayer(tired.blobs) }; moving.group.add(extra.moving); tired.group.add(extra.tired); own.push(extra.moving, extra.tired);
 
@@ -237,10 +265,24 @@ export function buildShopEnv(mats, tier, shopType = 'kiosk') {
       : signBoard(d.name, 3.3, 0.62, { bg: 0xd9cdb6, fg: 0x6b5d4a });
     fascia.position.set(-1, 3.02, 0.215); signs.add(fascia);
     if (d.sale) { const sale = signBoard('למכירה', 1.5, 0.66, { bg: PAL.white, fg: PAL.red, border: PAL.red }); sale.position.set(-1.45, 1.3, 0.16); sale.rotation.z = -0.04; signs.add(sale); }
+    for (const m of hang.children.filter((c) => c.name === 'sign')) { hang.remove(m); m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); }
+    if (placed.hanging_sign) { const t = signBoard(d.sale ? 'למכירה' : d.closed ? 'סגור' : 'פתוח', 0.5, 0.26, d.sale ? { bg: PAL.white, fg: PAL.red } : d.closed ? { bg: PAL.red, fg: PAL.white } : { bg: T.accent, fg: PAL.trim }); t.position.set(2.66, 2.3, 0.41); hang.add(t); }
     if (d.closed) { const c = signBoard('סגור', 0.8, 0.42, { bg: PAL.red, fg: PAL.white, border: PAL.white }); c.position.set(1.6, 1.45, 0.25); signs.add(c); }
   }
+  const placed = {}, hang = new THREE.Group(); hang.name = 'hanging-sign'; facade.add(hang); let propTris = 0;
   const api = {
     group: root, type: shopType, anchors: ANCHORS,
+    /** A generated prop arrived: put a copy at each of its places and retire the stand-in it replaces. */
+    addProp(name, object) {
+      const P = PROPS[name]; if (!P || placed[name]) return false; const g = new THREE.Group(); g.name = 'prop:' + name;
+      P.at.forEach(([p, yaw, sc], i) => { const o = i ? object.clone() : object; o.position.set(p[0], p[1], p[2]); o.rotation.y = yaw; o.scale.setScalar(sc); g.add(o); });
+      propTris += (object.userData.triangles || 0) * P.at.length; placed[name] = g;
+      const host = P.swaps === 'tired' ? tired.group : P.swaps === 'moving' ? moving.group : P.front ? hang : root;
+      if (P.swaps === 'tired' || P.swaps === 'moving') for (const c of host.children) { if (c.name !== 'blobs') c.visible = false; } else if (P.swaps && standIn[P.swaps]) standIn[P.swaps].visible = false;
+      host.add(g); if (P.front && dressed) { dressed.key = ''; api.dress(dressed); }
+      return true;
+    },
+    props: () => Object.keys(placed),
     /** Lift the front wall and the roof away (k = 0 … 1 = gone). The stage fades between the two. */
     setFront(k) { facade.visible = k < 0.5; api.front = k; },
     front: 0,
@@ -256,7 +298,7 @@ export function buildShopEnv(mats, tier, shopType = 'kiosk') {
       return dressed;
     },
     dressed: () => dressed,
-    stats: () => ({ triangles: Math.round(tris), goods: stock.userData.total, blobs: allBlobs.length }),
+    stats: () => ({ triangles: Math.round(tris), propTriangles: Math.round(propTris), props: Object.keys(placed).length, goods: stock.userData.total, blobs: allBlobs.length }),
     dispose() { disposeGroup(root, mats); },
   };
   return api;

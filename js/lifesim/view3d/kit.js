@@ -10,6 +10,7 @@
 //   • Repeated props (goods on shelves, moving boxes) are instanced.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 /** The palette (sRGB). Names say what a colour is for; a dressing swaps accents only. */
 export const PAL = Object.freeze({
@@ -263,3 +264,20 @@ export function disposeGroup(root, shared) {
   });
 }
 export function disposeKit(mats) { for (const m of Object.values(mats)) m.dispose(); }
+
+/**
+ * A generated prop (assets/lifesim/props/*.glb: one mesh, one baked 1024² base-colour texture, pivot at the base centre, metres).
+ * Its material is brought into the kit's light: no metal, matte, multiplied by `tint` (the generated textures are brighter and
+ * more saturated than the flat palette). Rejects with .reason 'network' | 'timeout'. The caller disposes it with disposeGroup().
+ */
+export function loadProp(url, tint = [0.93, 0.89, 0.85], timeoutMs = 20000) {
+  return new Promise((resolve, reject) => {
+    let done = false; const fail = (reason) => { if (done) return; done = true; clearTimeout(t); reject(Object.assign(new Error('prop: ' + reason + ' ' + url), { reason })); };
+    const t = setTimeout(() => fail('timeout'), timeoutMs);
+    new GLTFLoader().load(url, (g) => {
+      if (done) return; done = true; clearTimeout(t); let tris = 0;
+      g.scene.traverse((o) => { if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = true; const m = o.material; m.metalness = 0; m.roughness = 0.88; m.envMapIntensity = 0; m.color.setRGB(tint[0], tint[1], tint[2]); if (m.map) m.map.anisotropy = 4; tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
+      g.scene.userData.triangles = tris; resolve(g.scene);
+    }, undefined, () => fail('network'));
+  });
+}

@@ -32,7 +32,7 @@
 //      at exactly that speed, so a planted foot does not slide;
 //   d. keys are thinned from 30 to 15 per second (LOSSY: linear / slerp between them) and rotations stored as normalised
 //      16-bit quaternions.
-import { readFileSync, writeFileSync, statSync } from 'node:fs';
+import { readFileSync, writeFileSync, statSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
@@ -52,7 +52,7 @@ const args = process.argv.slice(2); const srcDir = args.find((a) => !a.startsWit
 if (!srcDir) { console.error('usage: node tools/lifesim-hero-asset.mjs <dir with rigged.glb and the clip GLBs> [--keep-mouth] [--inspect]'); process.exit(2); }
 const KEEP_MOUTH = args.includes('--keep-mouth');
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
-const src = join(srcDir, 'rigged.glb');
+const src = args.includes('--cast') ? srcDir : join(srcDir, 'rigged.glb');
 /** file → the clip's name in the game. `loop`: the clip is played in a loop (its ends are checked against each other). */
 // The library "Idle" is measured but NOT shipped: it is a wary, half-crouched stance with the hips turned 40° from the head —
 // not someone standing in a shop. The game's idle is the calm upright start of `listen`, played slowly (anim.js).
@@ -142,7 +142,7 @@ async function build(variant) {
 /* ------------------------------------------------------------------ the clips → one small file of tracks */
 const qmul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
 const qrot = (q, v) => { const [x, y, z, w] = q, ix = w * v[0] + y * v[2] - z * v[1], iy = w * v[1] + z * v[0] - x * v[2], iz = w * v[2] + x * v[1] - y * v[0], iw = -x * v[0] - y * v[1] - z * v[2]; return [ix * w + iw * -x + iy * -z - iz * -y, iy * w + iw * -y + iz * -x - ix * -z, iz * w + iw * -z + ix * -y - iy * -x]; };
-async function buildClips(rigDoc) {
+async function buildClips(rigDoc, source, outFile) {
   const rig = rigDoc.getRoot(), joints = rig.listSkins()[0].listJoints(), names = joints.map((j) => j.getName());
   const restOf = Object.fromEntries(joints.map((j) => [j.getName(), { t: j.getTranslation(), r: j.getRotation(), s: j.getScale(), parent: (j.getParentNode() && names.includes(j.getParentNode().getName())) ? j.getParentNode().getName() : null }]));
   const armature = joints[0].getParentNode(), unit = armature ? armature.getScale()[1] : 1;      // Meshy writes the skeleton in centimetres under a 0.01 node
@@ -150,20 +150,26 @@ async function buildClips(rigDoc) {
   const node = Object.fromEntries(names.map((n) => { const nd = out.createNode(n).setTranslation(restOf[n].t).setRotation(restOf[n].r).setScale(restOf[n].s); scene.addChild(nd); return [n, nd]; }));
   const report = {}, unused = {}; let seatXZ = [0, 0];
   for (const [file, name, loop, cut] of CLIP_FILES) {
-    const path = join(srcDir, file + '.glb'), doc = await io.read(path), root = doc.getRoot();
+    const { root, an: picked } = await source(file);
     const got = root.listSkins()[0].listJoints().map((j) => j.getName());
     if (got.join() !== names.join()) throw new Error(`${file}.glb: its bones are not the bones of rigged.glb`);
-    const an = root.listAnimations()[0]; if (!an || root.listAnimations().length !== 1) throw new Error(`${file}.glb: expected exactly one animation`);
-    const tracks = {}; let times = null, maxScale = 0, maxTrans = 0, maxOff = 0, offBone = null;
+    const an = picked; if (!an) throw new Error(`${file}: the clip is missing`);
+    const tracks = {}, raws = []; let times = null, maxScale = 0, maxTrans = 0, maxOff = 0, offBone = null;
     for (const ch of an.listChannels()) {
       const n = ch.getTargetNode().getName(), s = ch.getSampler(), tin = s.getInput().getArray(), o = s.getOutput(), path2 = ch.getTargetPath();
       if (!names.includes(n)) throw new Error(`${file}.glb animates "${n}", which is not a bone`);
       if (s.getInterpolation() !== 'LINEAR') throw new Error(`${file}.glb: ${n}.${path2} is not linear`);
-      if (!times) times = Array.from(tin); else if (tin.length !== times.length) throw new Error(`${file}.glb: tracks of different lengths`);
-      const rows = []; for (let i = 0; i < o.getCount(); i++) rows.push(o.getElement(i, []));
+      const raw = []; for (let i = 0; i < o.getCount(); i++) raw.push(o.getElement(i, []));
+      // every track on the same 30-per-second grid (the cast files arrive with keys already thinned, each track on its own times)
+      const end = tin[tin.length - 1]; if (!times || end > times[times.length - 1] + 1e-4) { times = []; for (let t = 0; t <= end + 1e-4; t += 1 / 30) times.push(Math.min(t, end)); }
+      raws.push({ n, path2, tin: Array.from(tin), raw }); const rows = raw;
       if (path2 === 'scale') { for (const r of rows) for (let k = 0; k < 3; k++) maxScale = Math.max(maxScale, Math.abs(r[k] - restOf[n].s[k])); continue; }
       if (path2 === 'translation' && n !== 'Hips') { for (const r of rows) for (let k = 0; k < 3; k++) { maxTrans = Math.max(maxTrans, Math.abs(r[k] - rows[0][k]) * unit); const off = Math.abs(rows[0][k] - restOf[n].t[k]) * unit; if (off > maxOff) { maxOff = off; offBone = n; } } continue; }
-      (tracks[n] = tracks[n] || {})[path2] = rows;
+    }
+    const lerpRow = (a, b, t, quat) => { if (!quat) return a.map((c, k) => c + (b[k] - c) * t); let d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]; const bb = d < 0 ? b.map((c) => -c) : b; const r = a.map((c, k) => c + (bb[k] - c) * t), l = Math.hypot(...r) || 1; return r.map((c) => c / l); };
+    for (const { n, path2, tin, raw } of raws) {
+      if (path2 === 'scale' || (path2 === 'translation' && n !== 'Hips')) continue;
+      let j = 0; (tracks[n] = tracks[n] || {})[path2] = times.map((t) => { while (j < tin.length - 2 && tin[j + 1] < t) j++; const a = tin[j], b = tin[Math.min(j + 1, tin.length - 1)], f = b > a ? Math.min(1, Math.max(0, (t - a) / (b - a))) : 0; return lerpRow(raw[j], raw[Math.min(j + 1, raw.length - 1)], f, path2 === 'rotation'); });
     }
     if (maxScale > 2e-3) throw new Error(`${file}.glb: a bone is scaled by the clip (${maxScale})`);
     if (maxTrans > 2e-3) throw new Error(`${file}.glb: a bone other than the hips is moved by the clip (${maxTrans} m)`);
@@ -226,13 +232,33 @@ async function buildClips(rigDoc) {
     }
     info.keys = keep.length; info.tracks = anim.listChannels().length; report[name] = info;
   }
-  const glb = await io.writeBinary(out), file = join(OUT, 'hero-anims.glb'); writeFileSync(file, glb);
-  return { file: 'hero-anims.glb', bytes: glb.byteLength, sha256: sha(glb), keysPerSecond: 30 / KEY_STEP, unitM: unit, clips: report, measuredButNotShipped: unused };
+  const glb = await io.writeBinary(out); writeFileSync(outFile, glb);
+  return { file: outFile.split('/').pop(), bytes: glb.byteLength, sha256: sha(glb), keysPerSecond: 30 / KEY_STEP, unitM: unit, clips: report, measuredButNotShipped: unused };
 }
 
+/* ------------------------------------------------------------------ a cast member: one GLB with its ten clips inside
+   node tools/lifesim-hero-asset.mjs --cast <char.glb> <id>  →  assets/lifesim/cast/<id>.glb + <id>-anims.glb + <id>.json
+   The clips are NOT shareable between characters (every character has its own rest pose), so each gets its own tracks file,
+   put through exactly the same steps as the hero's (a–f above). */
+if (args.includes('--cast')) {
+  const [file, id] = args.filter((a) => !a.startsWith('--')); const CAST_OUT = join(ROOT, 'assets', 'lifesim', 'cast'); mkdirSync(CAST_OUT, { recursive: true });
+  const buf = readFileSync(file), doc = await io.read(file), before = summary(doc), clipDoc = await io.read(file);
+  for (const a of doc.getRoot().listAnimations()) a.dispose();
+  await doc.transform(F.prune({ keepLeaves: true }), F.weld(), F.quantize({ pattern: /^(NORMAL|TEXCOORD_\d+|WEIGHTS_\d+)$/, quantizeNormal: 10, quantizeTexcoord: 12, quantizeWeight: 8 }), F.prune({ keepLeaves: true }));
+  const glb = await io.writeBinary(doc); writeFileSync(join(CAST_OUT, id + '.glb'), glb);
+  const byName = Object.fromEntries(clipDoc.getRoot().listAnimations().map((a) => [a.getName(), a]));
+  const anims = await buildClips(await io.read(file), async (f) => ({ root: clipDoc.getRoot(), an: byName[f] }), join(CAST_OUT, id + '-anims.glb'));
+  let minY = Infinity, maxY = -Infinity; for (const m of doc.getRoot().listMeshes()) for (const p of m.listPrimitives()) { const pos = p.getAttribute('POSITION'), v = []; for (let i = 0; i < pos.getCount(); i++) { pos.getElement(i, v); minY = Math.min(minY, v[1]); maxY = Math.max(maxY, v[1]); } }
+  const man = { note: 'Written by tools/lifesim-hero-asset.mjs --cast — do not edit by hand. Licences and sources: docs/life-sim/ASSETS.md', id, tools: { '@gltf-transform/core': pkgv('@gltf-transform/core'), node: process.version },
+    source: { file: file.split('/').pop() + ' (not in the repository)', bytes: buf.length, sha256: sha(buf), triangles: before.triangles, animations: before.animations }, heightM: +(maxY - minY).toFixed(3),
+    model: { file: id + '.glb', bytes: glb.byteLength, sha256: sha(glb), ...summary(doc) }, animations: anims };
+  writeFileSync(join(CAST_OUT, id + '.json'), JSON.stringify(man, null, 1) + '\n');
+  console.log(`${id}.glb: ${glb.byteLength} bytes, ${man.model.triangles} triangles, height ${man.heightM} m · ${id}-anims.glb: ${anims.bytes} bytes · walk ${anims.clips.walk.speedMps} m/s`);
+  process.exit(0);
+}
 const srcBuf = readFileSync(src); const rigDoc = await io.read(src), before = summary(rigDoc);
 if (args.includes('--inspect')) { console.log(JSON.stringify({ bytes: srcBuf.length, sha256: sha(srcBuf), ...before }, null, 1)); process.exit(0); }
-const hi = await build('hi'), lo = await build('lo'), anims = await buildClips(rigDoc);
+const hi = await build('hi'), lo = await build('lo'), anims = await buildClips(rigDoc, async (f) => { const r = (await io.read(join(srcDir, f + '.glb'))).getRoot(); if (r.listAnimations().length !== 1) throw new Error(`${f}.glb: expected exactly one animation`); return { root: r, an: r.listAnimations()[0] }; }, join(OUT, 'hero-anims.glb'));
 const sources = Object.fromEntries(CLIP_FILES.map(([f]) => { const b = readFileSync(join(srcDir, f + '.glb')); return [f + '.glb', { bytes: b.length, sha256: sha(b) }]; }));
 const manifest = {
   note: 'Written by tools/lifesim-hero-asset.mjs — do not edit by hand. Licences and sources: docs/life-sim/ASSETS.md',
