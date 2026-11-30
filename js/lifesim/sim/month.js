@@ -9,11 +9,13 @@
 //   3b THE STORY HOOK: 2 draws of `story` (always), then hooks.story(state, ctx) if one is installed
 //      — the single place the story engine is called; docs/life-sim/CONTRACT-story.md
 //   4 the player's borrowing choice                               sim/credit.js
+//   5b (schema 5) the market's month, tuition and study progress, every owned property, the fund's fee   sim/invest.js, study.js, property.js
 //   5 bills in a fixed priority: housing, living, family, interest on the overdraft and on unpaid bills, loans,
 //     the debt-arrangement payment, an unplanned expense (2 draws of `shock`, always)      sim/credit.js
 //   6 early repayment choice                                      sim/credit.js
 //   7 cash clears unpaid bills, then the overdraft                sim/credit.js
-//   8 month end: raise, rent indexation, job ending, overdraft limit, energy, chapter goals, collapse check
+//   8 month end: raise, rent indexation, job ending, overdraft limit, energy, chapter goals (chapter 1: sim/goals.js;
+//     chapters 2 and up and the one-time move to the next chapter: sim/chapters.js), collapse check
 //     (rules 1: the game ends · rules ≥ 2: a debt arrangement and the life goes on), ledger compaction
 // The streams are consumed the same number of times every month whatever the player chose, so the ECONOMY of a seed is the
 // same for every player (macro path, shock months); only "did my application succeed" depends on what was applied for.
@@ -31,6 +33,10 @@ import { livingCost, loanPayments, monthlyOutgo, arrangementDue, collapseWarning
 import { updateGoals } from './goals.js';
 import { openStake, yieldStake, closeStake } from './business.js';
 import { milestones } from '../advisor.js';
+import { stepMarket, stepFund } from './invest.js';
+import { stepStudy } from './study.js';
+import { stepProperty } from './property.js';
+import { updateChapters, markBusiness } from './chapters.js';
 
 /** The numbers a screen, a bot, the advisor or the story engine may read. Nothing here changes the state. */
 export function view(st) {
@@ -145,6 +151,7 @@ export function tickClose(st, choice = {}) {
   st.cycle = null;
   stepBorrow(st, choice, K);                                     // 4
   const missedNow = stepBills(st, K);                            // 5
+  if (st.world) { stepMarket(st); stepStudy(st, rec); stepProperty(st); stepFund(st); }   // 5b (schema 5) — the market's month, tuition and study progress, every property, the fund's fee
   stepRepay(st, choice, K);                                      // 6
   stepSettle(st, K);                                             // 7
 
@@ -156,7 +163,15 @@ export function tickClose(st, choice = {}) {
   if (st.job && st.job.ending) st.job = null;
   monthEndCredit(st);
   if (rec) for (const ev of closeMonth(st, rec)) note(st, ev, ev === 'burnout-drop' ? rec.dropped : ev === 'plan-rejected' ? rec.rejected[0].code : st.time.energy);
+  const bz = st.chapter || { bizRan: 0, bizNet: 0 }, ran0 = bz.bizRan, net0 = bz.bizNet;    // read before the goals of chapter 1 clear them
   updateGoals(st, netSalary, missedNow);
+  if (st.world) {                                                // chapters 2 and up (sim/chapters.js) — state.world only
+    const w = st.world, tracks = !!rulesOf(st).tracks, ran = tracks ? ran0 > 0 : ran0 > (w.bizSeen | 0), shop = st.assets.some((a) => a && a.kind === 'business' && a.status === 'active');
+    const season = st.assets.some((a) => a && a.status === 'active' && a.kind === 'stake' && a.season && m <= a.season.until);
+    if (!tracks) w.bizSeen = ran0;
+    markBusiness(st, ran || season, ran && shop && (tracks ? net0 > 0 : true));
+    updateChapters(st, netSalary, missedNow);
+  }
   if (rulesOf(st).grants) for (const ms of milestones(st)) note(st, 'advisor-grant', ms.id);      // more questions at a milestone, once each
   stepCollapse(st, K);
   compact(st);

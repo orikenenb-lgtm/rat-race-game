@@ -1,0 +1,45 @@
+// מסלול חיים — the chapters of a life (brief v2 §20: "תכנן תשתית ל־20–25 פרקים. אל תשכפל אותו פרק עם מחירים גבוהים בלבד").
+// DATA ONLY. A chapter is a STAGE OF PROGRESS: a set of counted goals on the four tracks, and what it adds to the game.
+// It is not a country (several chapters play in the same country; `country` only says where its new opportunities open)
+// and it is not an asset (nothing has to be owned to open a chapter, and what is owned stays whatever chapter is played).
+//   status 'built'    the goals, the rules behind them and the balance tables exist (chapters 1–3)
+//   status 'planned'  a plan only: a name, a place and the ONE new dependency the chapter is about. It has no goals, it can
+//                     not be opened, and no screen may show it as available or as done (sim/chapters.js keeps it locked).
+// Opening chapter n+1 needs ceil(80 %) of the counted goals of chapter n to hold on the same bills day (sim/goals.js
+// goalsNeeded), with no unpaid bill and no running debt arrangement. `needBp` can differ per chapter; all use 8000.
+import { CHAPTER1_GOALS, TRACKS } from './ch1.js';
+import { CHAPTER2_GOALS } from './ch2.js';
+import { CHAPTER3_GOALS } from './ch3.js';
+
+export { TRACKS };
+const planned = (n, name, country, adds) => Object.freeze({ n, name, country, status: 'planned', needBp: 8000, goals: null, adds: Object.freeze([adds]), opens: Object.freeze([]) });
+export const CHAPTERS = Object.freeze([
+  Object.freeze({ n: 1, name: 'השנה הראשונה', country: 'il', status: 'built', needBp: 8000, goals: CHAPTER1_GOALS,
+    adds: Object.freeze(['פרנסה ראשונה, חשבון בנק, הוצאות חודשיות והחלטות על זמן.']), opens: Object.freeze([]) }),
+  Object.freeze({ n: 2, name: 'אחריות', country: 'il', status: 'built', needBp: 8000, goals: CHAPTER2_GOALS,
+    adds: Object.freeze(['מישהו תלוי בך: שוכר שמבקש תיקון, סוכן ניהול שעולה כסף וטועה בדרכו, תפקיד עם אנשים תחתיו.', 'רזרבה שגדלה עם כל נכס שנוסף.']), opens: Object.freeze([]) }),
+  Object.freeze({ n: 3, name: 'מעבר לים', country: 'pt', status: 'built', needBp: 8000, goals: CHAPTER3_GOALS,
+    adds: Object.freeze(['מדינה שנייה ומטבע שני: דירה באירו, שמנוהלת רק דרך סוכן מקומי, וכל תשלום מומר בשער של אותו יום.', 'מקור הכנסה אחד כבר לא מספיק.']),
+    opens: Object.freeze(['flat_pt']) }),
+  planned(4, 'שותף אמיתי', 'il', 'הסכם שותפות: החלטות משותפות, חלוקת רווח, וסעיף יציאה שצריך לכבד.'),
+  planned(5, 'עובדים', 'il', 'גיוס ושכר: עובדים שאפשר לאבד, ומנהל שהעסק תלוי בו.'),
+  planned(6, 'סניף שני', 'il', 'מקום שני: מלאי שמתחלק, זמן נסיעה, ומי מחליט כשלא נמצאים.'),
+  planned(7, 'בית', 'il', 'בית למגורים: חוב ארוך וסיכון ריבית מול שכירות.'),
+  planned(8, 'לקוח מעבר לים', 'gr', 'מכירה לחו"ל: תנאי תשלום, אשראי ללקוח וחשיפה למטבע.'),
+  planned(9, 'משפחה', 'il', 'אנשים שתלויים בך: ביטוחים, זמן, והחלטות שכבר אינן רק שלך.'),
+  planned(10, 'ספק רחוק', 'es', 'שרשרת אספקה: מקדמות, עיכובי משלוח ומלאי ביטחון.'),
+  planned(11, 'שנה קשה', 'il', 'מיתון: קווי אשראי, פיטורים, ומשא ומתן מחדש על חוזים.'),
+  planned(12, 'רישיון', 'de', 'רגולציה: רישיונות, ביקורת ועלות העמידה בכללים.'),
+  planned(13, 'מטבע שלישי', 'uk', 'גידור מול חשיפה פתוחה: כמה עולה לקבע שער.'),
+  planned(14, 'זיכיון', 'ae', 'שם של מישהו אחר: דמי זיכיון, סטנדרטים ותלות בזכיין.'),
+  planned(15, 'שוק גדול', 'us', 'גודל: סיכון משפטי, שותף מקומי ומימון צמיחה.'),
+  planned(16, 'נדל"ן מסחרי', 'ca', 'שוכרים עסקיים: חוזים ארוכים ותלות בשוכר אחד גדול.'),
+  planned(17, 'שוק תנודתי', 'br', 'אינפלציה גבוהה ומגבלות על הוצאת כסף מהמדינה.'),
+  planned(18, 'איכות', 'jp', 'יחסים ארוכים עם ספקים: איכות מול מחיר, ומוניטין.'),
+  planned(19, 'מרכז', 'sg', 'חברת אחזקות: ניהול מזומנים בין מדינות.'),
+  planned(20, 'צוות רחוק', 'in', 'צוות באזור זמן אחר: האצלה בלי לראות.'),
+  planned(21, 'מחזור', 'au', 'ענף מחזורי: שנים טובות ושנים רעות שאי אפשר לתזמן.'),
+  planned(22, 'להחזיר', 'za', 'ירושה ונתינה: חניכה, קרן, ומי ממשיך אחריך.'),
+]);
+export const chapterOf = (n) => CHAPTERS.find((c) => c.n === n) || null;
+export const lastBuilt = () => CHAPTERS.filter((c) => c.status === 'built').reduce((m, c) => Math.max(m, c.n), 1);

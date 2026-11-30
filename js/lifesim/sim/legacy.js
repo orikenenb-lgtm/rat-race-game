@@ -12,12 +12,12 @@ import { parse } from '../storage.js';
 import { startArrangement } from './credit.js';
 import { note } from './util.js';
 
-const S3_KEYS = ['clock', 'cycle', 'plan', 'board', 'flow', 'scenes', 'assets', 'signals'], S4_KEYS = ['chapter'];
+const S3_KEYS = ['clock', 'cycle', 'plan', 'board', 'flow', 'scenes', 'assets', 'signals'], S4_KEYS = ['chapter'], S5_KEYS = ['study', 'world'];
 /** The state as schema 2 would have stored it (a copy): for a life that never used the board, a scene or an asset. */
 export function toSchema2(st) {
   const s = JSON.parse(JSON.stringify(st));
   s.schema = 2;
-  for (const k of [...S3_KEYS, ...S4_KEYS]) delete s[k];
+  for (const k of [...S3_KEYS, ...S4_KEYS, ...S5_KEYS]) delete s[k];
   if (s.rng) delete s.rng.board;
   if (s.person) delete s.person.gender;
   return s;

@@ -6,8 +6,12 @@ import { makeStreams, STREAMS, ensureStream } from './rng.js';
 import { ECON, RULES } from './content/economy.js';
 import { CAL } from './content/calendar.js';
 import { BOARD } from './content/board.js';
+import { propsRealisable, propsBook } from './sim/property.js';
+import { fundRealisable, fundBook } from './sim/invest.js';
+import { MARKET } from './content/invest/fund.js';
+import { chapterOf } from './content/chapters/index.js';
 
-export const SCHEMA = 4;
+export const SCHEMA = 5;
 export const FLOW_STATES = Object.freeze(['board-ready', 'rolling', 'moving', 'landing', 'scene-loading', 'scene-active', 'dialogue', 'confirm', 'applying', 'returning']);
 export const STATUSES = ['active', 'bankrupt'];
 
@@ -31,6 +35,7 @@ export function blankState(seed, rules = ECON.rules) {
     ...schema2Fields(),
     ...schema3Fields(0),
     ...schema4Fields(),
+    ...schema5Fields(0),
     log: [],                                   // short human-readable month notes [{m, t, d}] (capped)
     ledger: newLedger(),
   };
@@ -77,6 +82,24 @@ function schema4Fields() {
   return { chapter: { earn: 0, bizNet: 0, bizRan: 0, lost: {}, regain: 0 } };
 }
 
+/**
+ * What schema 5 added (also what the migration from schema 4 creates): the study track, and `world` — chapters 2 and up,
+ * the open countries, properties, the investment fund, the market numbers, promotions, certificates and the personal
+ * history that the globe shows. Nothing here changes a life that does not use it: the market moves in its own numbers only.
+ *   study    null | the course in progress (sim/study.js)
+ *   world    chapter / opened / goals / countries (sim/chapters.js) · props / nextProp / offerN (sim/property.js) ·
+ *            fund / market (sim/invest.js) · career / certs (sim/career.js, sim/study.js) · history (sim/history.js) ·
+ *            lastM, month, bizRan, bizProfit, bizSeen — what the last bills day saw (sim/chapters.js)
+ */
+function schema5Fields(month) {
+  const m = Math.max(0, month - 1);
+  return { study: null, world: { chapter: 1, opened: { 1: 0 }, goals: {}, countries: ['il'], lastM: m, month: null, bizRan: -1, bizProfit: -1, bizSeen: 0,
+    props: [], nextProp: 1, offerN: {},
+    fund: { units: 0, cost: 0, n: 0, since: null, feeM: m, paidIn: 0, paidOut: 0, fees: 0, tax: 0, pending: [], events: [] },
+    market: { m, fundPpm: 1000000, propPpm: 1000000, eurPpm: MARKET.eur.start, hist: [] },
+    career: { top: 1, lastAsk: null, lastJob: null, asks: 0, promos: 0 }, certs: {}, studyN: 0, history: [] } };
+}
+
 export const ageMonths = (st) => ECON.startAgeMonths + st.month;
 export const ageYears = (st) => Math.floor(ageMonths(st) / 12);
 /** Game calendar: {year ≥ 1, month 1–12}. Month 0 (the opening) is year 1, month 1. Not a real date. */
@@ -97,8 +120,11 @@ export const assetsRealisable = (st) => (Array.isArray(st.assets) ? st.assets.re
  * netWorthBook() is the accountant's number (assets at what was paid): it is what the ledger balances to, and it is shown
  * next to the conservative one wherever a business is owned.
  */
-export const netWorth = (st) => st.household.cash + assetsRealisable(st) - liabilities(st);
-export const netWorthBook = (st) => st.household.cash + assetsBook(st) - liabilities(st);
+/** Properties and fund units (schema 5): what selling them today would leave, and what they cost. 0 for a life that owns none. */
+export const worldRealisable = (st) => (st.world ? propsRealisable(st) + fundRealisable(st) : 0);
+export const worldBook = (st) => (st.world ? propsBook(st) + fundBook(st) : 0);
+export const netWorth = (st) => st.household.cash + assetsRealisable(st) + worldRealisable(st) - liabilities(st);
+export const netWorthBook = (st) => st.household.cash + assetsBook(st) + worldBook(st) - liabilities(st);
 
 const isInt = Number.isSafeInteger;
 /**
@@ -237,6 +263,41 @@ export function problems(st) {
       if (st.ledger && st.ledger.bal && balance(st, 'A:business:' + a.id) !== a.book) bad('ledger asset ' + a.id);
     }
   }
+  // ---- schema 5: study, world (chapters, countries, properties, fund, market)
+  const sd = st.study;
+  // (a study record without a course id only takes time — time.js — and is not this engine's: it is checked for its shape alone)
+  if (sd != null && (typeof sd !== 'object' || typeof sd.paused !== 'boolean')) bad('study');
+  else if (sd != null && sd.id != null && (typeof sd.id !== 'string' || !isInt(sd.left) || sd.left < 0 || !isInt(sd.progress) || sd.progress < 0 || !isInt(sd.need) || sd.progress > sd.need || typeof sd.paused !== 'boolean')) bad('study');
+  const w = st.world;
+  if (!w || typeof w !== 'object' || !Array.isArray(w.props) || !w.fund || !w.market || !w.opened || !w.goals || !Array.isArray(w.countries) || !Array.isArray(w.history) || !w.career || !w.certs) bad('world');
+  else {
+    const built = chapterOf(w.chapter);
+    if (!isInt(w.chapter) || w.chapter < 1 || !built || built.status !== 'built') bad('world chapter ' + w.chapter);
+    else for (let n = 1; n <= w.chapter; n++) { if (!isInt(w.opened[n]) || w.opened[n] > st.month) bad('chapter ' + n + ' is played but was never opened'); if (n > 1 && (!w.goals[n] || typeof w.goals[n].done !== 'object' || !w.goals[n].base)) bad('chapter ' + n + ' has no goals memory'); }
+    for (const k of Object.keys(w.opened)) if (Number(k) > w.chapter) bad('chapter ' + k + ' is opened but not played');
+    if (!w.countries.includes('il') || new Set(w.countries).size !== w.countries.length) bad('world countries');
+    const ids = new Set();
+    for (const p of w.props) {
+      if (!p || typeof p.id !== 'string' || ids.has(p.id)) { bad('property id'); continue; } ids.add(p.id);
+      if (!['active', 'listed', 'sold'].includes(p.status) || !isInt(p.book) || p.book < 0 || (p.status === 'sold') !== (p.book === 0) || (p.status === 'sold') !== (p.sold != null)) bad('property ' + p.id);
+      if ((p.status === 'listed') !== (p.listing != null)) bad('property ' + p.id + ' listing');
+      if (p.status === 'sold' && (p.lease != null || p.loanId != null)) bad('property ' + p.id + ' was sold but still has a tenant or a mortgage');
+      if (!w.countries.includes(p.country)) bad('property ' + p.id + ' in a country that is not open');
+      if (isInt(ck.day) && isInt(p.since) && p.since > ck.day) bad('property ' + p.id + ' bought after today');
+      if (st.ledger && st.ledger.bal && balance(st, 'A:property:' + p.id) !== p.book) bad('ledger property ' + p.id);
+    }
+    const f = w.fund, mk = w.market;
+    if (!isInt(f.units) || f.units < 0 || !isInt(f.cost) || f.cost < 0 || (f.units === 0) !== (f.cost === 0) || !Array.isArray(f.pending)) bad('fund');
+    else {
+      const pend = f.pending.reduce((s, x) => s + (x && isInt(x.amount) && x.amount >= 0 ? x.amount : NaN), 0);
+      if (!isInt(pend)) bad('fund pending');
+      else if (st.ledger && st.ledger.bal && (balance(st, 'A:invest:fund') !== f.cost || balance(st, 'A:invest:pending') !== pend)) bad('ledger fund');
+      if (ck.items && f.pending.some((x) => !ck.items.some((it) => it.id === 'fund:' + x.id))) bad('a fund sale on its way has no arrival date');
+    }
+    for (const k of ['fundPpm', 'propPpm', 'eurPpm']) if (!isInt(mk[k]) || mk[k] <= 0) bad('market.' + k);
+    if (!isInt(mk.m) || mk.m > st.month) bad('market month');
+    if (st.ledger && st.ledger.bal) for (const k in st.ledger.bal) if (k.startsWith('A:property:') && st.ledger.bal[k] !== 0 && !w.props.some((p) => p && 'A:property:' + p.id === k)) bad('ledger has a property the state does not: ' + k);
+  }
   // ---- the books agree with the state
   if (!st.ledger || !st.ledger.bal) bad('ledger'); else {
     if (trialBalance(st) !== 0) bad('ledger does not balance');
@@ -289,11 +350,23 @@ export function problems(st) {
  *               bargaining rules (scenes/shop.js) read their extra numbers from the offer's own seed — nothing is stored
  *   fixture     tests/fixtures/lifesim/golden-schema3.json → saves[] (eighteen complete schema-3 save texts, from every
  *               flow state; tests/lifesim_review.test.mjs section M loads, checks and plays each one)
+ *
+ * 4 → 5 (the first year completed and the globe: study, promotion, property, the fund, chapters 2–3, countries):
+ *   field map   nothing is renamed or removed; every schema-4 field keeps its value; `rules` stays as it was
+ *   defaults    study null · world {chapter 1, opened {1: 0}, countries ['il'], no properties, an empty fund, the market at
+ *               its opening level, career.top 1, no certificate, an empty history}
+ *   economy     unchanged for a life that uses none of it: the market numbers move inside state.world only, and the
+ *               chapters after the first write to state.world only — never to the log, the ledger or a stream
+ *               (tests: lifesim_golden, lifesim_clock section G — the schema-1 and schema-2 lives are byte-identical)
+ *   chapter 2   a life that had already opened chapter 1 enters chapter 2 on its next bills day, once
+ *   fixture     tests/fixtures/lifesim/golden-schema4.json → saves[] (complete schema-4 save texts written by the
+ *               untouched 4228039 code; tests/lifesim_chapters.test.mjs section M loads, checks and plays each one)
  */
 export const MIGRATIONS = {
   1: (st) => ({ ...st, schema: 2, work: { ...st.work, partMonths: 0 }, ...schema2Fields() }),
   2: (st) => ({ ...st, schema: 3, ...schema3Fields(Number.isInteger(st.month) && st.month > 0 ? st.month : 0) }),
   3: migrate3,
+  4: (st) => ({ ...st, schema: 5, ...schema5Fields(Number.isInteger(st.month) && st.month > 0 ? st.month : 0) }),
 };
 function migrate3(st) {
   const out = { ...st, schema: 4, ...schema4Fields() };
