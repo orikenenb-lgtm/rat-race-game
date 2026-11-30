@@ -46,10 +46,10 @@ export const RULES_TEXT = Object.freeze([
 ]);
 
 /** The rules of the life in front of the player (rules ≥ 3 add what wear costs). RULES_TEXT above is the common part. */
-export const rulesText = (st) => (rulesOf(st).v4 ? [RULES_TEXT[0], 'בלוק פנוי אחד לפחות = מנוחה (+2 אנרגיה); שלושה בלוקים פנויים ומעלה = מנוחה של ממש (+3). זמן עם אנשים: בלוק אחד, +1.', RULES_TEXT[2],
+export const rulesText = (st) => (rulesOf(st).v4 ? [RULES_TEXT[0], RULES_TEXT[1], RULES_TEXT[2],
   'אנרגיה 3 ומטה: קשה יותר להתקבל לעבודה, הסיכוי לאבד את העבודה כפול, וחודש כזה הוא חודש חופש מהלימודים — בלי שכר לימוד ובלי התקדמות.',
   'אנרגיה 0: בחודש הבא מוותרים על פעילות אחת — לבחירתך — וימי מחלה מורידים עשירית מהשכר של אותו חודש.',
-  'לימודים לצד משרה מלאה מורידים את האנרגיה בנקודה אחת כל חודש (עבודה −2, לימודים −1, מנוחה +2). אחרי כמה חודשים מגיע חודש חופש, ואז ממשיכים. במשרה חלקית האנרגיה לא יורדת.']
+  'לימודים לצד משרה מלאה מורידים את האנרגיה בנקודה אחת כל חודש (עבודה −2, לימודים −1, מנוחה +2). כשהיא מגיעה ל־3 מגיע חודש חופש מהלימודים, שהוא מנוחה של ממש (+3 במקום +2) ומחזיר נקודה — ואז ממשיכים. במשרה חלקית האנרגיה לא יורדת.']
   : rulesOf(st).wear ? [...RULES_TEXT.slice(0, 3), 'אנרגיה 3 ומטה: קשה יותר להתקבל לעבודה, חודש לימודים לא נספר, והסיכוי לאבד את העבודה כפול.',
   'אנרגיה 0: בחודש הבא מוותרים על פעילות אחת — לבחירתך — וימי מחלה מורידים עשירית מהשכר של אותו חודש.'] : RULES_TEXT.slice());
 
@@ -98,7 +98,7 @@ function energyOfMonth(before, load, blocks, storyDelta = 0, deep = false) {
   if (blocks.side > 1) lines.push(['side', (blocks.side - 1) * T.side.energyAboveOne]);
   if (blocks.people > 0) lines.push(['people', T.people.energy]);
   if (storyDelta) lines.push(['story', storyDelta]);
-  if (blocks.free > 0) lines.push(['rest', deep && blocks.free >= ECON.v4.restDeep.fromFree ? ECON.v4.restDeep.energy : T.rest.energy]);   // rules ≥ 4: three free blocks are a real rest
+  if (blocks.free > 0) lines.push(['rest', deep ? ECON.v4.restDeep.energy : T.rest.energy]);   // rules ≥ 4: a month off from the course is a real rest (+3) — every other month rests as before
   let raw = 0; for (const l of lines) raw += l[1];
   const delta = Math.max(raw, -T.maxFall);
   const after = Math.max(0, Math.min(T.energyMax, before + delta));
@@ -114,7 +114,7 @@ function energyOfMonth(before, load, blocks, storyDelta = 0, deep = false) {
 export function studyLoad(st, blocks = 2) {
   const load = jobLoad(st.job || null), v4 = !!rulesOf(st).v4, kind = load.kind || 'none';
   const b = { work: load.blocks, extra: 0, study: blocks, side: 0, people: 0, story: 0, free: BLOCKS - load.blocks - blocks, total: BLOCKS };
-  const on = b.free < 0 ? null : energyOfMonth(T.energyMax, load, b, 0, v4).raw, off = energyOfMonth(0, load, { ...b, study: 0, free: BLOCKS - load.blocks }, 0, v4).raw;
+  const on = b.free < 0 ? null : energyOfMonth(T.energyMax, load, b, 0, false).raw, off = energyOfMonth(0, load, { ...b, study: 0, free: BLOCKS - load.blocks }, 0, v4).raw;
   const name = { none: 'בלי עבודה', part: 'במשרה חלקית', full: 'במשרה מלאה', long: 'במשרה של 48 שעות בשבוע ומעלה' }[kind];
   let text;
   if (on == null) text = `${name} אין מקום ל־${blocks} בלוקים של לימוד בחודש.`;
@@ -176,7 +176,7 @@ export function planMonth(st, choice = {}) {
   if (studyOff) blocks.study = 0;
   blocks.free = BLOCKS - blocks.work - blocks.extra - blocks.study - blocks.side - blocks.people;
   return { ok: !rejected.some((r) => r.from === 'choice'), hours, load, plan, blocks, free: blocks.free, rejected, dropped, eased, ...(studyOff ? { studyOff: true } : {}),
-    energy: energyOfMonth(before, load, blocks, 0, v4), low, studyCounts: blocks.study > 0 && !low,
+    energy: energyOfMonth(before, load, blocks, 0, studyOff), low, studyCounts: blocks.study > 0 && !low,
     extraPay: blocks.extra > 0 && job ? blocks.extra * Math.floor((job.base || job.gross) / T.extra.payDivisor) : 0 };
 }
 
@@ -201,7 +201,7 @@ export function addStoryEnergy(rec, delta, label) {
 }
 /** tick(): the month ends. Sets the new energy and the record the summary is written from. → events ['low-energy', 'burnout-drop', …] */
 export function closeMonth(st, rec) {
-  const e = energyOfMonth(rec.energy.before, rec.load, rec.blocks, rec.storyEnergy, !!rulesOf(st).v4), events = [];
+  const e = energyOfMonth(rec.energy.before, rec.load, rec.blocks, rec.storyEnergy, !!rec.studyOff), events = [];
   st.time.energy = e.after;
   st.time.last = { m: st.month, hours: rec.hours, blocks: { ...rec.blocks }, dropped: rec.dropped, eased: rec.eased, rejected: rec.rejected.map((r) => [r.code, r.from]),
     energy: { before: e.before, after: e.after, raw: e.raw, lines: e.lines }, storyLabels: rec.storyLabels, studyCounts: rec.studyCounts, extraPay: rec.paidExtra || 0, ...(rec.sick ? { sick: true } : {}), ...(rec.studyOff ? { studyOff: true } : {}) };
@@ -238,7 +238,7 @@ export function timeSummary(st) {
   if (L.dropped) out.push(`התחלת את החודש עם אנרגיה 0, ולכן ויתרת החודש על: ${NAMES[L.dropped]}` + (L.dropped === 'work' ? ' (חודש בלי שכר).' : '.'));
   if (L.eased) out.push(`התחלת את החודש עם אנרגיה 0, אבל כבר הקלת בעצמך את התוכנית (${L.eased === 'work' ? 'פחות עבודה' : 'בלי ' + NAMES[L.eased]}) — לא נדרש ויתור נוסף.`);
   if (b.study > 0 && !L.studyCounts) out.push('האנרגיה הייתה נמוכה מדי בתחילת החודש: חודש הלימודים לא נספר.');
-  if (L.studyOff) out.push('התחלת את החודש עם אנרגיה 3 או פחות, ולכן זה היה חודש חופש מהלימודים: לא שולם שכר לימוד, הלימודים לא התקדמו, והמועד האחרון לסיום נדחה בחודש. הלימודים חוזרים לבד בחודש שמתחיל עם אנרגיה 4 ומעלה.');
+  if (L.studyOff) out.push('התחלת את החודש עם אנרגיה 3 או פחות, ולכן זה היה חודש חופש מהלימודים: לא שולם שכר לימוד, הלימודים לא התקדמו, המנוחה הייתה מנוחה של ממש (+3), והמועד האחרון לסיום נדחה בחודש. הלימודים חוזרים לבד בחודש שמתחיל עם אנרגיה 4 ומעלה.');
   if (e.after === 0) out.push('האנרגיה אפסה. בחודש הבא יהיה צריך לוותר על פעילות אחת — אפשר לבחור איזו. כדי להתאושש: להשאיר בלוק פנוי (+2), זמן עם אנשים (+1), פחות משמרות או משרה חלקית.');
   else if (e.after <= T.lowAt) out.push(`שחיקה (אנרגיה ${e.after}): ${lowEffects(st)}. כדי להתאושש: להשאיר בלוק פנוי (+2), זמן עם אנשים (+1), פחות משמרות או משרה חלקית.`);
   return out;

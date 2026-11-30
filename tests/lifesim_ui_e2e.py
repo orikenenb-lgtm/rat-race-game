@@ -4,6 +4,8 @@
 #   serve the checkout:  python3 -m http.server 14800 --bind 127.0.0.1      (from the repository root)
 #   run:                 PYTHONDONTWRITEBYTECODE=1 python3 tests/lifesim_ui_e2e.py [base_url=http://127.0.0.1:14800/] [--only=a,b,…]
 # Sections (v2 adds): gender · chapter · insult · advisor · planx · ended · first10 · shots (4 sizes × light / dark).
+# The review of work/life-globe adds: world3 (in chapter 3 the board, the status screen, the advisor, the globe, the summary and
+# the journal agree; the euro with agorot; planned chapters apart; a desk scene's own sheet header).
 # Sections: flag · path (desktop + 390 px: opening → background → board → shop → inspect → negotiate → decide → result → save →
 # reload → continue → story card answered) · double (double clicks) · resume (a reload in every flow state) · keys (keyboard
 # only) · recover (broken saves, offline, failed save) · layout (360 / 390 / 844×390 / 1280) · axe · motion · plan.
@@ -21,6 +23,7 @@ AXE = os.path.join(HERE, 'vendor', 'axe-core', 'axe.min.js')
 LIFE = BASE + 'life.html?ff=lifesim'
 KEY = 'rr2-life:main'
 TO = 60000
+RULES_NOW = 4        # js/lifesim/content/economy.js ECON.rules
 results = []; SINKS = []; ERRS = []
 def log(*a): print(*a, flush=True)
 def check(cond, msg):
@@ -580,6 +583,95 @@ async def sec_chapter(b):
     await pg.locator('#lsChapter').scroll_into_view_if_needed(); await pg.click('#lsGoalRows > li >> nth=1 >> summary'); await shot(pg, 'chapter_panel')
     await ctx.close()
 
+# ---------------------------------------------------------------- the review of work/life-globe: everything follows the chapter being played
+# A life built IN THE PAGE by the real engine and stopped in chapter 3 (the same way tests/lifesim_globe_e2e.py builds one).
+WORLD3 = """async (opt) => {
+  const L = await import('./js/lifesim/index.js'), G = L.game, P = L.property;
+  const st = L.generateOpening(opt.seed || 7, { bg: 'rich' });
+  const give = (a) => { L.ledger.post(st, 'm' + st.month + ':test:gift:' + (st.ledger.seq + 1), 'test', 'test capital', [['A:cash', a], ['I:other', -a]]); st.household.cash += a; };
+  const month = (n = 1) => { for (let i = 0; i < n; i++) { const c = L.POLICIES.steady(st); if (c.apply) st.plan.apply = c.apply; st.plan.plan = { extra: 0, study: 0, side: 0, people: 1 }; G.advance(st, 30, { hooks: {} }); } };
+  give(90000000); month(8); G.advance(st, 10, { hooks: {} });
+  let o = P.genOffer(st, 'storage', 1); P.buy(st, o, { manage: 'agent', checked: true }); L.invest.buyFund(st, 2000000);
+  for (let i = 0; i < 40 && st.world.chapter < 3; i++) month(1);
+  if (opt.desk) { const pos = L.BOARD.ring.indexOf(opt.desk), type = L.BOARD.ring[pos];
+    st.flow = { state: 'landing', cur: { id: 't' + (st.board.turn + 1), kind: 'turn', dice: [1, 1], steps: 2, from: st.board.pos, to: pos, lap: false, type, level: L.BOARD.types[type].level, detail: 0, timed: false, moved: false, applied: null, time: null, scene: null, dialogue: false, pending: null, last: null } };
+    const r = G.dispatch(st, { type: 'land' }, { hooks: {} }); if (!r.ok) return { ok: false, why: 'land ' + r.reason }; if (st.flow.state === 'scene-loading') G.dispatch(st, { type: 'useLite' }); }
+  const r = L.storage.save(localStorage, 'main', st), g = G.currentChapter(st), wv = L.world.worldView(st);
+  return { ok: r.ok, problems: L.problems(st), chapter: st.world.chapter, rules: st.rules, done: g.done.length, total: g.total, need: g.need, name: g.name, rows: g.rows.map((x) => ({ id: x.id, text: x.text, progress: x.progress, done: x.done })), rule: g.rule,
+    globe: { done: wv.goals.done.length, total: wv.goals.total }, eur: wv.market.eurText, eurPpm: wv.market.eurPpm, flow: st.flow.state, sheet: opt.desk ? G.sceneView(st).sheet : null,
+    il: wv.countries.find((c) => c.id === 'il').chapters, ilPlanned: wv.countries.find((c) => c.id === 'il').chaptersPlanned }; }"""
+ANSWER = """async () => { const L = await import('./js/lifesim/index.js'); const st = L.storage.load(localStorage, 'main').state; const a = Object.values(st.advisor.answered).filter((x) => x.topic === 'board').pop(); return a ? a.answer.upside : null; }"""
+JOURNAL = """async () => {
+  const L = await import('./js/lifesim/index.js'), J = await import('./js/lifesim/ui/journal.js'), G = L.game;
+  const st = L.generateOpening(5, { bg: 'middle' }), out = [];
+  for (let m = 0; m < 80 && st.world.chapter < 2; m++) { const before = J.snap(st); const c = L.POLICIES.steady(st); if (c.apply) st.plan.apply = c.apply; st.plan.plan = { extra: 0, study: 0, side: 0, people: 1 }; G.advance(st, 30, { hooks: {} }); for (const n of J.notes(before, st)) if (n.kind === 'mile' && n.chapter) out.push([n.chapter, n.what, n.title]); }
+  // chapter 2 → 3: the same pictures, with the move made by the engine's own step
+  const before = J.snap(st), w = st.world; w.goals[2].completed = st.month; w.chapter = 3; w.opened[3] = st.month; w.goals[3] = { done: {}, lost: {}, c: { second: 0, abroad: 0, sources: 0, lead: 0, clean: 0, biz: 0, strong: 0 }, base: { nw: L.netWorth(st), m: st.month }, completed: null }; w.countries.push('pt');
+  for (const n of J.notes(before, st)) if (n.kind === 'mile' && n.chapter) out.push([n.chapter, n.what, n.title]);
+  return { out, problems: L.problems(st) }; }"""
+async def sec_world3(b):
+    ctx, pg = await new_page(b, P390, name='world3'); await pg.goto(LIFE); await pg.wait_for_selector('#lsApp[data-ready="1"]')
+    m = await pg.evaluate(WORLD3, {'seed': 7})
+    check(m['ok'] and not m['problems'] and m['chapter'] == 3 and m['total'] == 7 and m['need'] == 6 and m['rules'] == RULES_NOW, f'world3: a life built by the engine stands in chapter 3 with {m["done"]} of {m["total"]} goals (needs {m["need"]})')
+    await pg.goto(LIFE); await pg.wait_for_selector('#lsRoll')
+    # the board
+    num = await pg.get_attribute('#lsChNum', 'data-chapter'); dn = await pg.get_attribute('#lsChDone', 'data-done'); tot = await pg.get_attribute('#lsChDone', 'data-total'); line = await text(pg, '#lsChLine'); near = await text(pg, '#lsNear')
+    miss = [r for r in m['rows'] if not r['done']]
+    check(num == '3' and dn == str(m['done']) and tot == '7' and 'מעבר לים' in line and f'נפתח ב־{m["need"]}' in line, f'world3: the board\'s goal panel is about chapter 3 — its name, {m["done"]} of 7, and that {m["need"]} open the next chapter ({line.strip()!r})')
+    check(bool(miss) and miss[0]['text'] in near and miss[0]['progress'] in near and await pg.get_attribute('#lsNear', 'data-goal') == miss[0]['id'], f'world3: the nearest goal on the board is the first missing goal of chapter 3 ({miss[0]["id"] if miss else None})')
+    await shot(pg, 'world3_01_board')
+    # the status screen
+    await pg.click('#lsToGoals'); await pg.wait_for_selector('#lsGoalRows')
+    rows = await pg.evaluate("[...document.querySelectorAll('#lsGoalRows > li')].map(e => [e.dataset.goal, e.classList.contains('done')])"); body = await full(pg, '#lsChapter')
+    check(await pg.get_attribute('#stGoalH', 'data-chapter') == '3' and rows == [[r['id'], r['done']] for r in m['rows']] and (await text(pg, '#lsChRule')).strip() == m['rule'] and all(r['text'] in body and r['progress'] in body for r in m['rows']), 'world3: the status screen lists the seven goals of chapter 3 with their numbers and its rule (6 of 7)')
+    check('פרק 1' in await text(pg, '#lsChEarlier') and 'פרק 2' in await text(pg, '#lsChEarlier') and 'הפרק הבא נפתח כשמתקיימים' in await text(pg, '#lsChState'), 'world3: … names the chapters already completed, and says what opens the next one')
+    await shot(pg, 'world3_02_status')
+    # the advisor
+    await pg.click('[data-tab="advisor"]'); await pg.wait_for_selector('#lsTopics'); used0 = (await state(pg))['advisor']['used']
+    ms = await pg.evaluate("[...document.querySelectorAll('#lsMilestones li')].map(e => [e.dataset.ms, e.dataset.granted])")
+    await pg.click('[data-topic="board"]'); await confirm(pg); await pg.wait_for_selector('#lsBoardAnswer'); ans = await text(pg, '#lsBoardAnswer'); up = await pg.evaluate(ANSWER)
+    check((await state(pg))['advisor']['used'] == used0 + 1 and 'פרק 3' in ans and f'{m["done"]} מתוך 7' in ans and 'כל יעדי הפרק מתקיימים' not in ans and miss[0]['text'] in ans and up in ans, f'world3: the advisor\'s board answer is about chapter 3: {m["done"]} of 7 and the nearest missing goal (it used to say every goal holds)')
+    check(['chapter-2', '1'] in ms and ['chapter-3', '0'] in ms, f'world3: the milestones list a question for every chapter completed ({[x for x in ms if x[0].startswith("chapter")]})')
+    await shot(pg, 'world3_03_advisor')
+    # the globe
+    await pg.click('[data-tab="globe"]'); await pg.wait_for_selector('#lsGlobe'); prog = await text(pg, '#glChProg')
+    check(await pg.get_attribute('#lsGlobe', 'data-chapter') == '3' and f'{m["globe"]["done"]} מתוך {m["globe"]["total"]}' in prog and m['globe']['done'] == m['done'] and str(m['need']) in prog, f'world3: the globe says the same — chapter 3, {m["done"]} of 7 ({prog.strip()!r})')
+    await pg.click('#glModeList'); await pg.wait_for_selector('#lsGlobe[data-mode="list"]')
+    eur = await text(pg, '[data-f="t-eur"]'); here = await text(pg, '.gl-card[data-country="il"] [data-f="chapters-here"]')
+    import re as _re
+    check(_re.search(r'₪\d\.\d\d', eur) is not None and m['eur'] in eur, f'world3: the euro rate is shown with agorot ({eur.strip()!r})')
+    check('פרקים שמתרחשים כאן: 1, 2 ·' in here and 'מתוכננים לכאן, ועוד לא נבנו: 4, 5, 6' in here, f'world3: Israel\'s card lists chapters 1, 2 as happening and the planned ones apart ({here.strip()[:90]!r})')
+    await shot(pg, 'world3_04_globe_list')
+    # the summary
+    await pg.click('[data-tab="status"]'); await pg.wait_for_selector('#lsChapter')
+    sm = await pg.evaluate("async () => { const L = await import('./js/lifesim/index.js'); const st = L.storage.load(localStorage, 'main').state; return L.game.playedChapters(st).map((c) => [c.chapter, c.done.length, c.total]); }")
+    opened = await pg.locator('#lsToLife').count() == 1
+    if opened: await pg.click('#lsToLife')
+    if opened:
+        await pg.wait_for_selector('#lsSummary'); got = await pg.evaluate("[...document.querySelectorAll('[data-sum-chapter]')].map(e => [Number(e.dataset.sumChapter), Number(e.dataset.done), Number(e.dataset.total)])")
+        check(got == sm and [x[0] for x in got] == [1, 2, 3], f'world3: the summary lists every chapter that was played with its own count ({got})'); await shot(pg, 'world3_05_summary')
+    else: check(False, 'world3: no way to the summary screen was found')
+    await ctx.close()
+    # the journal: a line for every chapter completed and opened
+    ctx, pg = await new_page(b, P390, name='world3-journal'); await pg.goto(LIFE); await pg.wait_for_selector('#lsApp[data-ready="1"]')
+    j = await pg.evaluate(JOURNAL); kinds = [(x[0], x[1]) for x in j['out']]
+    check((1, 'done') in kinds and (2, 'opened') in kinds and (2, 'done') in kinds and (3, 'opened') in kinds and len(kinds) == 4 and 'מעבר לים' in [x[2] for x in j['out'] if x[0] == 3][0], f'world3: the journal writes a line when chapter 1 is completed, chapter 2 opened, chapter 2 completed and chapter 3 opened — each once ({kinds})')
+    await ctx.close()
+    # a desk scene has its own sheet header
+    for desk, own, never in (('college', ['שכר הלימוד כולו', 'דמי הרשמה'], 'מלגה'), ('realty', ['המחיר המבוקש', 'היום בלבד'], 'הורדה במחיר'), ('bank', ['מחיר יחידה היום', 'יום החיובים'], 'קנייה ומכירה')):
+        ctx, pg = await new_page(b, P390, name='desk-' + desk); await pg.goto(LIFE); await pg.wait_for_selector('#lsApp[data-ready="1"]')
+        m = await pg.evaluate(WORLD3, {'seed': 7, 'desk': desk})
+        if not (m.get('ok') and m['flow'] in ('scene-active', 'dialogue')): check(False, f'desk ({desk}): the scene did not open ({m.get("why") or m.get("flow")})'); await ctx.close(); continue
+        await pg.goto(LIFE); await pg.wait_for_selector('#lsDecBar'); key = await text(pg, '.ls-keyline'); cap = await text(pg, '#lsDecBar .ls-decbar-p small'); head = await full(pg, '#lsSec-offer'); tabt = await full(pg, '.ls-sectab[data-sec="offer"]')
+        check(await pg.get_attribute('.ls-scene', 'data-sheet') == 'desk' and all(x in key for x in own) and 'תוקף ההצעה' not in key and 'המחיר עכשיו' not in key and 'בחשבון שלך' in key and all(x in key for x in m['sheet']['keyline']), f'desk ({desk}): the header line is the desk\'s own — no "המחיר עכשיו / תוקף ההצעה" ({key.strip()[:80]!r})')
+        check(cap.strip() == m['sheet']['priceLabel'] and head.strip() == never and never in tabt and 'להתמקח' not in head + tabt and 'הצעה נגדית' not in await full(pg, '[data-section="offer"]'), f'desk ({desk}): the price caption is "{cap.strip()}", the section is "{never}" — not "להתמקח", and nothing about counter-offers')
+        await shot(pg, f'world3_desk_{desk}')
+        await ctx.close()
+    # the shop keeps its own header
+    ctx, pg = await new_page(b, P390, name='desk-shop'); await fixture(pg, kind='insult', seed=11); await pg.goto(LIFE); await pg.wait_for_selector('#lsDecBar')
+    check('המחיר עכשיו' in await text(pg, '.ls-keyline') and 'תוקף ההצעה' in await text(pg, '.ls-keyline') and await pg.get_attribute('.ls-scene', 'data-sheet') is None and (await full(pg, '#lsSec-offer')).strip() == 'להתמקח', 'desk: the shop scene is left exactly as it was')
+    await ctx.close()
+
 # ---------------------------------------------------------------- bargaining: the insult rule, the risk, ended and hardened talks
 async def sec_insult(b):
     for seed, want in ((11, 'end'), (10, 'harden')):
@@ -698,7 +790,7 @@ async def sec_ended(b):
     check(await pg.evaluate(f"localStorage.getItem('{KEY}')") == saved, 'ended: cancelling changes nothing')
     await pg.click('#lsEndUpgrade'); await confirm(pg); await pg.wait_for_selector('#lsRoll'); st = await state(pg)
     bad = await pg.evaluate("async () => { const L = await import('./js/lifesim/index.js'); return L.problems(L.storage.parse(localStorage.getItem('rr2-life:main')).state); }")
-    check(st['rules'] == 3 and st['status'] == 'active' and st['arrangement'] and bad == [] and 'עברת לכללים החדשים' in await text(pg, '#lsLast') and await pg.locator('#lsArr').count() == 1 and await pg.locator('#lsUpgrade').count() == 0, f'ended: upgradeRules() revived the life — rules 3, active, a debt arrangement, a healthy save ({bad[:2]})')
+    check(st['rules'] == RULES_NOW and st['status'] == 'active' and st['arrangement'] and bad == [] and 'עברת לכללים החדשים' in await text(pg, '#lsLast') and await pg.locator('#lsArr').count() == 1 and await pg.locator('#lsUpgrade').count() == 0, f'ended: upgradeRules() revived the life — rules {RULES_NOW}, active, a debt arrangement, a healthy save ({bad[:2]})')
     await shot(pg, 'ended_03_board_after_upgrade')
     await pg.click('#lsToArr'); await pg.wait_for_selector('#lsRecovery'); rec = await text(pg, '#lsRecovery')
     check(await pg.evaluate("document.activeElement && document.activeElement.id === 'stArrH'") and all(x in rec for x in ('המשחק לא נגמר', 'נשאר לשלם', 'תשלום חודשי קבוע', 'מה מוגבל', 'הדרך חזרה', 'פירעון מוקדם')) and await pg.locator('#lsWayBack li').count() == 4, 'recovery: the debt-arrangement screen explains what it is, what it limits, and the way back in four steps')
@@ -713,7 +805,7 @@ async def sec_ended(b):
     check(fx['rules'] == 2 and 'כללים קודמים' in await text(pg, '#lsUpgrade'), 'upgrade: a life on older rules is told so on the board')
     await shot(pg, 'upgrade_offer_board')
     await pg.click('#lsUpgradeBtn'); await pg.wait_for_selector('#lsDlg[open]'); await confirm(pg); await pg.wait_for_selector('#lsUpgrade', state='detached'); st = await state(pg)
-    check(st['rules'] == 3 and st['status'] == 'active' and st['arrangement'] is None and any(e['t'] == 'rules-upgraded' for e in st['log']), 'upgrade: after the confirmation the life is on rules 3 and the offer is gone')
+    check(st['rules'] == RULES_NOW and st['status'] == 'active' and st['arrangement'] is None and any(e['t'] == 'rules-upgraded' for e in st['log']), f'upgrade: after the confirmation the life is on rules {RULES_NOW} and the offer is gone')
     await ctx.close()
 
 # ---------------------------------------------------------------- the first ten minutes: taps and waiting, measured
@@ -816,7 +908,7 @@ async def main():
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=FB.chrome_args(MODE, []))
         secs = [('flag', lambda: sec_flag(b)), ('path', lambda: sec_path(b, DESK, 'desk')), ('path390', lambda: sec_path(b, P390, 'p390')), ('resume', lambda: sec_resume(b)), ('keys', lambda: sec_keys(b)),
                 ('recover', lambda: sec_recover(b)), ('layout', lambda: sec_layout(b)), ('axe', lambda: sec_axe(b)), ('motion', lambda: sec_motion(b)), ('plan', lambda: sec_plan(b)),
-                ('gender', lambda: sec_gender(b)), ('chapter', lambda: sec_chapter(b)), ('insult', lambda: sec_insult(b)), ('advisor', lambda: sec_advisor(b)), ('planx', lambda: sec_planx(b)), ('ended', lambda: sec_ended(b)), ('first10', lambda: sec_first10(b)), ('shots', lambda: sec_shots(b))]
+                ('gender', lambda: sec_gender(b)), ('chapter', lambda: sec_chapter(b)), ('world3', lambda: sec_world3(b)), ('insult', lambda: sec_insult(b)), ('advisor', lambda: sec_advisor(b)), ('planx', lambda: sec_planx(b)), ('ended', lambda: sec_ended(b)), ('first10', lambda: sec_first10(b)), ('shots', lambda: sec_shots(b))]
         for name, fn in secs:
             if not want(name): continue
             log(f'--- {name}')

@@ -8,7 +8,7 @@
 # the country and asset cards equals the engine's model of the saved state) · list (the list alternative carries the same
 # data) · keys (the keyboard path: globe keys, chips, bounded zoom) · act (a decision from an asset card: sheet → once) ·
 # fallback (no WebGL → list; context lost → list → retry) · chapters (22, a planned one is never open or done) · touch ·
-# layout (390 and 1280) · axe · shots.
+# layout (390 and 1280) · landscape (844×390: the globe on the first screen) · axe · shots.
 # THE RENDERER HERE IS SOFTWARE (no GPU): this suite says the globe is drawn and usable, nothing about speed on a phone.
 # Screenshots: $RR_SHOTS or /home/claude/audit/shots/life-globe/.
 import asyncio, json, os, sys
@@ -29,7 +29,7 @@ def log(*a): print(*a, flush=True)
 def check(cond, msg):
     results.append((bool(cond), msg)); log(('PASS ' if cond else 'FAIL ') + msg); return bool(cond)
 def want(name): return ONLY is None or name in ONLY
-DESK = {'width': 1280, 'height': 800}; P390 = {'width': 390, 'height': 844}
+DESK = {'width': 1280, 'height': 800}; P390 = {'width': 390, 'height': 844}; LAND = {'width': 844, 'height': 390}
 
 async def new_page(b, vp, name='', reduced='reduce', touch=False, init=None, scheme='light'):
     ctx = await b.new_context(**FB.new_context_kwargs(), viewport=vp, reduced_motion=reduced, has_touch=touch, color_scheme=scheme)
@@ -56,7 +56,7 @@ BUILD = """async (opt) => {
     if (opt.kind === 'sold') { P.list(st, st.world.props[1].id, true); month(2); }
   } else month(3);
   const r = L.storage.save(localStorage, 'main', st); if (opt.list) localStorage.setItem('rr2-life:ui', JSON.stringify({ globe: 'list' }));
-  return { ok: r.ok, chapter: st.world.chapter, props: st.world.props.map((p) => p.id + ':' + p.country + ':' + p.status), problems: L.problems(st) };
+  return { ok: r.ok, chapter: st.world.chapter, countries: st.world.countries, props: st.world.props.map((p) => p.id + ':' + p.country + ':' + p.status), problems: L.problems(st) };
 }"""
 MODEL = """async () => { const L = await import('./js/lifesim/index.js'); const st = L.storage.load(localStorage, 'main').state; const w = L.world.worldView(st);
   return { chapter: w.chapter, atEnd: w.atEnd, totals: w.totals, chapters: w.chapters.map((c) => [c.n, c.status]), markers: w.markers.map((m) => [m.id, m.country]),
@@ -113,7 +113,11 @@ async def sec_render(b):
         check('ישראל' in lab, f'render {name}: the selected country is labelled on the globe ({lab})')
         cl = await pg.evaluate(f"{G}.debug.clusters()")
         check(sum(c['count'] for c in cl) == 4 and any(c['count'] == 3 and c['country'] == 'il' for c in cl) and any(c['country'] == 'pt' and c['count'] == 1 for c in cl), f'render {name}: four markers for four owned things — three at home merged into one marker with a number, one in Portugal ({cl})')
+        o1 = await pg.evaluate(f"{G}.debug.outlines()")
         await pg.evaluate(f"{G}.focus('il')"); [await pg.evaluate(f"{G}.zoomBy(0.5)") for _ in range(4)]; await pg.evaluate(f"{G}.debug.settle()"); cl2 = await pg.evaluate(f"{G}.debug.clusters()")
+        o2 = await pg.evaluate(f"{G}.debug.outlines()"); ids = {l['id'] for l in o2['lines']}; v2 = await pg.evaluate(f"{G}.view()")
+        opened = set(built['countries']); check(len(o2['lines']) >= 13 and all(l['dashed'] and l['points'] >= 4 and l['kind'] in ('planned', 'locked') for l in o2['lines']) and not (ids & opened) and {'gr', 'jp', 'us'} <= ids and len(ids) == 15 - len(opened), f"render {name}: the dashed edge of every country that is not open is a vector line on the sphere ({len(o2['lines'])} lines; the open ones have none)")
+        check(o2['scale'] > o1['scale'] * 2 and abs(o2['scale'] * (v2['dist'] - 1) - o1['scale'] * (4.1 - 1)) < 0.05 * o1['scale'] * 3.1 + 0.2, f"render {name}: the dashes keep their size on the screen at high zoom (scale {o1['scale']:.2f} → {o2['scale']:.2f} at distance {v2['dist']:.2f})")
         check(len(cl2) > len(cl) and sum(c['count'] for c in cl2) == 4, f'render {name}: zoomed in, the merged marker opens into separate markers ({len(cl)} → {len(cl2)})')
         await pg.screenshot(path=SHOT + f'render_{name}_zoomed.png'); await ctx.close()
 
@@ -307,6 +311,20 @@ async def sec_layout(b):
         tabs = await pg.evaluate("[...document.querySelectorAll('.ls-tab')].map((e) => Math.round(e.getBoundingClientRect().top))"); check(len(tabs) == 6 and len(set(tabs)) == 1, f'layout {name}: the six tabs sit in one row')
         await ctx.close()
 
+# a phone held sideways (844 × 390): the globe is on the FIRST screen (the review, S7)
+async def sec_landscape(b):
+    for touch in (True,):
+        ctx, pg, _ = await open_life(b, LAND, 'landscape', touch=touch); await open_globe(pg); await pg.evaluate('window.scrollTo(0, 0)')
+        cv = await pg.locator('.gl-canvas').bounding_box(); s = await pg.evaluate(f"{G}.debug.sample(20)")
+        check(cv['y'] >= 0 and cv['y'] + cv['height'] <= LAND['height'] + 1 and cv['height'] >= 170 and cv['width'] >= 170, f"landscape 844×390: the whole globe is on the first screen without scrolling (top {round(cv['y'])}, {round(cv['width'])}×{round(cv['height'])} of {LAND['height']})")
+        check(s['globe'] / s['total'] > 0.3 and s['colours'] >= 5, f"landscape: and it is really drawn there ({s['globe']} of {s['total']} sampled pixels)")
+        card = await pg.locator('.gl-side .gl-card h2').bounding_box(); ctl = await pg.locator('.gl-ctls').bounding_box()
+        check(card['y'] < LAND['height'] and ctl['y'] < LAND['height'] + 60, f"landscape: the country card starts beside it on the first screen (card top {round(card['y'])})")
+        r = await pg.evaluate(MEASURE); check(r['over'] <= 0 and not r['out'] and not r['clip'] and not r['tiny'], 'landscape: no sideways scroll, nothing outside the screen, no clipped text, no text under 12 px' + ('' if not (r['out'] or r['clip'] or r['tiny'] or r['over'] > 0) else f' — {json.dumps(r, ensure_ascii=False)[:300]}'))
+        pt = await pg.evaluate(f"{G}.debug.screenOf('il')"); await pg.mouse.click(pt['x'], pt['y']); await pg.wait_for_timeout(200)
+        check(await pg.get_attribute('.gl-side .gl-card', 'data-country') == 'il', 'landscape: a tap on the globe still picks the country')
+        await pg.screenshot(path=SHOT + 'landscape_844x390.png'); await ctx.close()
+
 AXE_RUN = """async () => { const r = await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa','best-practice'] }, resultTypes: ['violations'] });
   return r.violations.map(v => ({ id: v.id, impact: v.impact, nodes: v.nodes.slice(0, 3).map(n => n.target.join(' ') + ' :: ' + (n.failureSummary || '').split('\\n').slice(1, 2).join(' ').slice(0, 140)) })); }"""
 async def sec_axe(b):
@@ -342,7 +360,7 @@ async def main():
     os.makedirs(SHOT, exist_ok=True)
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=ARGS)
-        secs = [('lazy', sec_lazy), ('render', sec_render), ('pick', sec_pick), ('cards', sec_cards), ('list', sec_list), ('keys', sec_keys), ('act', sec_act), ('fallback', sec_fallback), ('chapters', sec_chapters), ('touch', sec_touch), ('layout', sec_layout), ('axe', sec_axe), ('shots', sec_shots)]
+        secs = [('lazy', sec_lazy), ('render', sec_render), ('pick', sec_pick), ('cards', sec_cards), ('list', sec_list), ('keys', sec_keys), ('act', sec_act), ('fallback', sec_fallback), ('chapters', sec_chapters), ('touch', sec_touch), ('layout', sec_layout), ('landscape', sec_landscape), ('axe', sec_axe), ('shots', sec_shots)]
         for name, fn in secs:
             if not want(name): continue
             log(f'--- {name}')

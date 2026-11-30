@@ -20,8 +20,8 @@
 //   random    acts on whim: a third of the months nothing is decided; the lifestyle changes every half year for no reason;
 //             the cushion it keeps before buying is anything between none and three months; half the time nothing is
 //             inspected; money goes into the fund in arbitrary parts and is pulled out again in a bad month
-//   greedy    wants the most, now: every extra shift the body stands and no block for people, less than half the careful
-//             cushion, never inspects, everything above it into the fund
+//   greedy    wants the most, now: every extra shift the body stands and no block for people (until it is worn out),
+//             less than half the careful cushion, never inspects, everything above it into the fund
 //   cautious  afraid of every mistake: frugal until three months are in hand, a cushion one and a half times the careful
 //             one, never borrows, decides only every second month, studies only when rested, always inspects
 import { writeFileSync, mkdirSync } from 'node:fs';
@@ -82,7 +82,10 @@ function monthlyPlan(st, track, mem, style) {
   if (c.borrow) out.borrow = c.borrow; if (c.repay) out.repay = c.repay;
   const studying = st.study && !st.study.paused, low = st.time.energy <= (style === 'cautious' ? 5 : 4), side = L.business.activeBusiness(st) ? 1 : 0;
   let want = { extra: 0, study: studying && !low ? 2 : 0, side, people: studying && !low ? (st.job ? 0 : 1) : 1 };
-  if (style === 'greedy') { const e = st.time.energy, x = st.job && (st.job.hours || 'full') === 'full' && st.job.since < st.month ? (e >= 7 ? 2 : e >= 5 ? 1 : 0) : 0; want = { extra: studying ? Math.min(1, x) : x, study: studying && e > 3 ? 2 : 0, side, people: 0 }; }      // works every hour it can stand, never keeps a block for people
+  // greedy: works every hour it can stand (a course counts as such) and keeps no block for people — until it is worn out
+  // (energy ≤ 3: the promotion screen says so), then it stops the extra shifts and sees people until the energy is back at 6
+  if (style === 'greedy') { const e = st.time.energy; if (e <= 3) mem.tired = true; else if (e >= 6) mem.tired = false;
+    const x = st.job && (st.job.hours || 'full') === 'full' && st.job.since < st.month && !mem.tired ? (e >= 7 ? 2 : e >= 5 ? 1 : 0) : 0; want = { extra: studying ? 0 : x, study: studying ? 2 : 0, side, people: mem.tired && !studying ? 1 : 0 }; }
   if (style === 'random') { const r = whim(st, 'plan', Math.floor(st.month / 3)); want = { extra: st.job && (st.job.hours || 'full') === 'full' && st.job.since < st.month && r < 0.25 ? 1 : 0, study: studying ? 2 : 0, side, people: r > 0.6 ? 1 : 0 }; if (want.extra + want.study + want.side + want.people + (st.job ? 5 : 0) > 8) want.people = 0; if (want.extra + want.study + want.side + (st.job ? 5 : 0) > 8) want.extra = 0; }
   if (JSON.stringify(want) !== JSON.stringify(st.time.plan)) out.plan = want;
   return out;

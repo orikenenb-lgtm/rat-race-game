@@ -359,10 +359,11 @@ const loanOfProp = (st, p) => st.loans.find((l) => l.id === p.loanId) || null;
   month(old, steady, 60); eq([old.household.housing.kind, old.rules], ['family', 3], 'I the same life on rules 3 is still in the family home after five years');
   eq([sick(fam), sick(old)], [[], []], 'I both healthy');
   // the lifestyle grows with the income — on rules 4 only, and never for a frugal month
-  const a = afterBills(employed(71, { months: 13, cash: S(20000) })), b = clone(a); b.rules = 3;
+  const a = afterBills(employed(71, { months: 13, cash: S(20000) })); forceChapter(a, 2); const c1 = clone(a); c1.world.chapter = 1; const b = clone(a); b.rules = 3;
   a.job.gross = b.job.gross = S(14000); if (a.job.base != null) a.job.base = b.job.base = S(14000);
   ok(credit.lifestyleCreep(a, 'normal') > 0 && credit.lifestyleCreep(a, 'comfortable') > credit.lifestyleCreep(a, 'normal') && credit.lifestyleCreep(a, 'frugal') === 0, `I rules 4: a normal month costs ${fmt(credit.lifestyleCreep(a, 'normal'))} more at ₪14,000 gross; a frugal month costs the table`);
   eq([credit.lifestyleCreep(b, 'normal'), L.livingCost(b, 'normal') < L.livingCost(a, 'normal')], [0, true], 'I rules 3: the table alone');
+  c1.job.gross = S(14000); eq(credit.lifestyleCreep(c1, 'normal'), 0, 'I … and not in chapter 1: the first year keeps the economy it was tuned to');
   // level 2 by tenure, on rules 4 only
   const t4 = afterBills(employed(72, { months: 25 })), t3 = clone(t4); t3.rules = 3; for (const x of [t4, t3]) { x.person.skills = { ...x.person.skills, people: 0, practical: 0, digital: 0 }; x.time.energy = 8; x.world.career.lastAsk = null; }
   const q4 = L.career.promoQuote(t4), q3 = L.career.promoQuote(t3);

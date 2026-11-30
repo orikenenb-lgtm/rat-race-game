@@ -66,12 +66,13 @@ export const ECON = Object.freeze({
     familyFullAge: [21, 22],
     // A LIFESTYLE GROWS WITH THE INCOME (sim/credit.js lifestyleCreep): a normal / comfortable month costs, on top of the
     // table, this share of what is earned above `above` ₪ net a month (at the month's prices). Frugal: the table alone.
+    // From chapter 2 on — the first year is not touched.
     creep: { above: 6500, bp: { frugal: 0, normal: 6500, comfortable: 9000 } },
     // the yearly raise: the merit part of a job's raise is multiplied by this (inflation is still added in full)
     meritBp: 5000,
-    // REST: three free blocks or more are a real rest (+3 instead of +2) — a month with no course gives a full-time worker
-    // something back, so a worn-out student can recover and return
-    restDeep: { fromFree: 3, energy: 3 },
+    // A MONTH OFF FROM THE COURSE is a real rest: +3 instead of the usual +2 — it gives a full-time worker a point back,
+    // so a worn-out student recovers and returns. Every other month rests exactly as before.
+    restDeep: { energy: 3 },
     // STUDY NEXT TO A FULL-TIME JOB: a month that starts worn out (energy ≤ 3) is a month OFF from the course — no tuition
     // is charged, no block is taken, the month is not counted against the pauses the course allows, and the deadline of the
     // course moves one month — instead of a paid month that does not count
@@ -98,7 +99,7 @@ export const RULES = Object.freeze({
   //   grants   the advisor's question quota grows at milestones
   3: Object.freeze({ time: true, arrangement: true, tracks: true, fairOpen: true, debtCap: true, wear: true, grants: true }),
   // rules 4 (schema 6, the review of work/life-globe): docs/life-sim/03-ECONOMY.md §18
-  //   v4       the family-home discount ends at 21–22 · a deep rest · a worn-out study month is a month off, not a paid
+  //   v4       the family-home discount ends at 21–22 · a worn-out study month is a month off (a real rest), not a paid
   //            month that does not count · level 2 by tenure · a promotion changes stability and hours · chapter 3 has a
   //            seventh goal (depth in one track) and needs 6 of 7 · the tuned market and fund numbers (ECON4 in the content files)
   4: Object.freeze({ time: true, arrangement: true, tracks: true, fairOpen: true, debtCap: true, wear: true, grants: true, v4: true }),

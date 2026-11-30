@@ -50,8 +50,11 @@ const grind = (blocks) => (st) => steady(st, { plan: { study: st.study && !st.st
   ok(st.study === null && st.world.certs.tech_cert != null, `B the course ends with a certificate (after ${months} months, ${counted} of them counted, ${lowSkipped} lost to low energy)`);
   eq(charged + 120000 <= 0 ? 0 : bal(st, 'X:study'), S.enrolQuote(employed(5, { cash: 3000000 }), 'tech_cert').tuition, 'B the whole course cost exactly the tuition — not an agora more');
   // a month that starts worn out is paid for and does not count
-  const t = afterBills(employed(6, { cash: 3000000 })); S.enrol(t, 'tech_cert'); month(t, grind(2)); t.time.energy = 2; const p0 = t.study.progress, x0 = bal(t, 'X:study'); month(t, grind(2));
-  eq([t.study.progress - p0, bal(t, 'X:study') - x0 > 0, t.time.last.studyCounts], [0, true, false], 'B a month that starts with low energy: the payment is charged, the progress is not');
+  const t = afterBills(employed(6, { cash: 3000000 })); t.rules = 3; S.enrol(t, 'tech_cert'); month(t, grind(2)); t.time.energy = 2; const p0 = t.study.progress, x0 = bal(t, 'X:study'); month(t, grind(2));
+  eq([t.study.progress - p0, bal(t, 'X:study') - x0 > 0, t.time.last.studyCounts], [0, true, false], 'B rules 3: a month that starts with low energy: the payment is charged, the progress is not');
+  // rules 4 (the review, S1): the same month is a month OFF — nothing is charged, nothing counts, and the record says so
+  const t4 = afterBills(employed(6, { cash: 3000000 })); S.enrol(t4, 'tech_cert'); month(t4, grind(2)); t4.time.energy = 2; const p4 = t4.study.progress, x4 = bal(t4, 'X:study'); month(t4, grind(2));
+  eq([t4.rules, t4.study.progress - p4, bal(t4, 'X:study') - x4, t4.time.last.studyOff, t4.time.last.blocks.study, t4.study.off], [4, 0, 0, true, 0, 1], 'B rules 4: a month that starts with low energy is a month off from the course: no payment, no progress, no blocks taken');
   // the load is real: the same blocks every month with a full-time job wears the energy down, and worn-out months do not count
   { const a = employed(5, { cash: 3000000 }), b = clone(a); S.enrol(a, 'tech_cert'); S.enrol(b, 'tech_cert'); let ma = 0, mb = 0; while (a.study && ma < 24) { month(a, studyPlan(2)); ma++; } while (b.study && mb < 24) { month(b, grind(3)); mb++; }
     ok(a.world.certs.tech_cert != null && (b.world.certs.tech_cert == null || mb > ma - 6), `B pacing matters: studying when there is energy finishes in ${ma} months; three blocks every month regardless ${b.world.certs.tech_cert != null ? 'takes ' + mb : 'does not finish in 24'}`); }
@@ -71,7 +74,7 @@ const grind = (blocks) => (st) => steady(st, { plan: { study: st.study && !st.st
     if (st.person.skills.digital === Math.min(3, sk0 + 1)) skillUp++; if (st.person.skills.digital <= 3) cap++;
     // the certificate itself never changes a chance: the same state with and without it gives the same number
     const without = clone(st); delete without.world.certs.tech_cert; if (L.hireChanceBp(st, office) === L.hireChanceBp(without, office)) same++;
-    if (!could && L.canApply(st, office)) { opened++; if (st.job.id !== 'office') { tried++; const j0 = st.job.id; month(st, { apply: 'office' }); if (st.job && st.job.id === 'office' && j0 !== 'office') hiredFirst++; } }
+    if (!could && L.canApply(st, office)) { opened++; if (st.job && st.job.id !== 'office') { tried++; const j0 = st.job.id; month(st, { apply: 'office' }); if (st.job && st.job.id === 'office' && j0 !== 'office') hiredFirst++; } }
     void chance0;
   }
   ok(n >= 40, `C most employed lives with money finish the course (${n} of 60)`);

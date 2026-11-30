@@ -7,7 +7,7 @@ export const { game: G, storage: ST, ledger: LG, clock: C, money: M, CAL } = L;
 export const clone = (x) => JSON.parse(JSON.stringify(x)), J = (x) => JSON.stringify(x);
 export function harness() {
   let pass = 0, fail = 0;
-  const ok = (c, msg) => { if (c) pass++; else { fail++; console.log('FAIL ' + msg); } };
+  const ok = (c, msg) => { if (c) { pass++; if (process.env.VERBOSE) console.log('PASS ' + msg); } else { fail++; console.log('FAIL ' + msg); } };      // VERBOSE=1 prints every line
   const eq = (a, b, msg) => { const x = J(a), y = J(b); ok(x === y, msg + (x === y ? '' : `\n     got      ${String(x).slice(0, 500)}\n     expected ${String(y).slice(0, 500)}`)); };
   const done = () => { console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0); };
   return { ok, eq, done };

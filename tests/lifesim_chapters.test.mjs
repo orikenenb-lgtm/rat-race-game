@@ -30,7 +30,7 @@ const until = (seed, n, { bg = 'middle', max = 80, cash = 0 } = {}) => { const s
   }
   const kinds = (n) => new Set(CH.chapterOf(n).goals.map((g) => g.kind));
   ok([...kinds(2)].some((k) => !['work', 'cushion', 'self', 'clean', 'grow'].includes(k)) && [...kinds(3)].some((k) => !kinds(2).has(k)), 'A chapter 2 counts something chapter 1 did not, and chapter 3 something chapter 2 did not — not the same goals with bigger numbers');
-  eq([...kinds(3)].filter((k) => !kinds(2).has(k)).sort(), ['abroad', 'lead', 'sources'], 'A what chapter 3 adds: another country, responsibility for others, a second source of income');
+  eq([...kinds(3)].filter((k) => !kinds(2).has(k)).sort(), ['abroad', 'depth', 'lead', 'sources'], 'A what chapter 3 adds: another country, responsibility for others, a second source of income — and (rules 4) depth in one track');
   ok(L.COUNTRIES.every((c) => c.shape.length >= 4 && c.shape.every((p) => p.length === 2 && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 90) && Math.abs(c.at[0]) <= 180), 'A every country has a point and an outline inside the map');
 }
 
@@ -72,7 +72,7 @@ const until = (seed, n, { bg = 'middle', max = 80, cash = 0 } = {}) => { const s
   // the once-a-month guard
   const c = afterBills(clone(st)), snap = J(c.world); CH.updateChapters(c, 100, false); eq(J(c.world), snap, 'C running the chapter step a second time on the same bills day changes nothing');
   // chapter 2 → 3 through the real engine
-  const t = life(7, 'middle', 'assets', 80); ok(t.opened2 != null && t.opened3 != null && t.opened3 > t.opened2, `C a life that works and owns opens chapter 3 after chapter 2 (months ${t.opened2} and ${t.opened3})`);
+  const t = life(7, 'rich', 'assets', 144); ok(t.opened2 != null && t.opened3 != null && t.opened3 > t.opened2, `C a life that works and owns opens chapter 3 after chapter 2 (months ${t.opened2} and ${t.opened3})`);
 }
 
 /* ------------------------------------------------------------------ D. nothing is taken away */
@@ -157,16 +157,18 @@ const until = (seed, n, { bg = 'middle', max = 80, cash = 0 } = {}) => { const s
 
 /* ------------------------------------------------------------------ H. chapter 3 */
 {
-  const rows = CH.chapterOf(3).goals, need = L.goalsNeeded(rows.length);
-  eq([rows.length, need], [6, 5], 'H chapter 3: five of six');
-  // without a flat abroad: 5 of 6 is enough
+  const rows = CH.goalsFor(CH.chapterOf(3), 4), need = L.goalsNeeded(rows.length), rows3 = CH.goalsFor(CH.chapterOf(3), 3);
+  eq([rows.length, need, rows3.length, L.goalsNeeded(rows3.length)], [7, 6, 6, 5], 'H chapter 3: six of seven on rules 4 (five of six for a life on rules 3)');
+  // without a flat abroad: 6 of 7 is enough
   const st = afterBills(employed(21, { cash: 40000000, months: 6 })); forceChapter(st, 3); const g = st.world.goals[3];
-  for (const id of ['lead', 'sources', 'reserve', 'clean', 'grow']) g.done[id] = st.month; g.c.clean = 12; g.c.sources = 6; g.c.lead = 6; st.world.career.top = 3; st.world.lastM = st.month - 1;
+  for (const id of ['lead', 'sources', 'reserve', 'clean', 'grow', 'depth']) g.done[id] = st.month; g.c.clean = 12; g.c.sources = 6; g.c.lead = 6; st.world.career.top = 3; st.world.career.senior = 24; st.world.lastM = st.month - 1;
   const o = P.genOffer(st, 'storage', 1); P.buy(st, o, {}); give(st, 20000000); CH.updateChapters(st, 100, false);       // (the gift covers what buying cost, so the net worth goal holds)
   eq([g.completed, g.c.abroad, st.world.props.every((p) => p.country === 'il')], [st.month, 0, true], 'H the chapter completes with no asset abroad at all: owning in the new country is one goal, never a condition');
   // a salary alone reaches four of the six
-  const reach = rows.filter((r) => r.kind === 'lead' || r.kind === 'reserve' || r.kind === 'clean' || r.kind === 'grow').length;
-  eq([reach, reach < need], [4, true], 'H a life with only a job can reach four of the six: the design asks for one more source of income from chapter 3 on');
+  const reach3 = rows3.filter((r) => r.kind === 'lead' || r.kind === 'reserve' || r.kind === 'clean' || r.kind === 'grow').length;
+  eq([reach3, reach3 < L.goalsNeeded(rows3.length)], [4, true], 'H rules 3: a life with only a job reaches four of the six');
+  const reach = rows.filter((r) => ['lead', 'depth', 'reserve', 'clean', 'grow'].includes(r.kind) || (r.kind === 'sources' && r.strong4)).length;
+  eq([reach, reach >= need], [6, true], 'H rules 4: a life with only a job CAN reach six of the seven — by depth (level 3 with a certificate, or two years at level 2) and one strong source of income');
   ok(/שני מקורות/.test(rows.find((r) => r.kind === 'sources').text) && /לא צריך להחזיק שום חלק מסוים/.test(CH.goalsOf(st, 3).rows.find((r) => r.id === 'abroad').counts), 'H the screen says so: two sources of income; and one asset abroad is enough');
 }
 
@@ -195,7 +197,7 @@ const until = (seed, n, { bg = 'middle', max = 80, cash = 0 } = {}) => { const s
     const rawState = JSON.parse(s.text).state;
     if (!(rawState.schema === 4 && r.ok && r.migrated && r.from === 4)) { bad.push(s.name + ' did not load: ' + r.reason + ' ' + J(r.problems || '')); continue; }
     const st = r.state; void raw;
-    const backTo4 = clone(st); backTo4.schema = 4; delete backTo4.study; delete backTo4.world;
+    const backTo4 = clone(st); backTo4.schema = 4; delete backTo4.study; delete backTo4.world;      // (schema 6 adds fields inside state.world only)
     if (J(backTo4) !== J(rawState)) { bad.push(s.name + ' changed a schema-4 field'); continue; }
     if (st.rules !== s.rules || st.world.chapter !== 1 || st.study !== null || st.world.props.length || st.world.fund.units || J(st.world.countries) !== '["il"]' || st.world.market.fundPpm !== 1000000) { bad.push(s.name + ' defaults'); continue; }
     if (L.problems(st).length) { bad.push(s.name + ' ' + L.problems(st)[0]); continue; }
@@ -206,10 +208,10 @@ const until = (seed, n, { bg = 'middle', max = 80, cash = 0 } = {}) => { const s
     n++;
   }
   eq([bad, n], [[], f.saves.length], `M ${f.saves.length} schema-4 saves (rules 1, 2 and 3; on the board, mid-roll, in the shop scene, on the confirmation sheet, with a shop, with chapter 1 open, in a debt arrangement): each loads through the migration with every old field intact, starts with an empty world, and plays 30 more turns healthy; the life that had opened chapter 1 enters chapter 2 once`);
-  const mg = L.migrate(JSON.parse(f.saves[0].text).state); eq([mg.ok, mg.from, mg.steps, mg.state.schema], [true, 4, 1, 5], 'M migrate(): one step, 4 → 5');
+  const mg = L.migrate(JSON.parse(f.saves[0].text).state); eq([mg.ok, mg.from, mg.steps, mg.state.schema], [true, 4, 2, 6], 'M migrate(): two steps, 4 → 5 → 6');
   const newer = clone(mg.state); newer.schema = L.SCHEMA + 1; eq(ST.parse(ST.serialize(newer)).reason, 'newer', 'M a save of a newer schema is refused, not guessed');
   const f3 = JSON.parse((await import('node:fs')).readFileSync(new URL('./fixtures/lifesim/golden-schema3.json', import.meta.url), 'utf8')); let ok3 = 0;
-  for (const s of f3.saves) { const r = ST.parse(s.text); if (r.ok && r.state.schema === 5 && !L.problems(r.state).length && r.state.world.chapter === 1) ok3++; }
-  eq(ok3, f3.saves.length, `M the ${f3.saves.length} stored schema-3 saves also arrive at schema 5 healthy (3 → 4 → 5)`);
+  for (const s of f3.saves) { const r = ST.parse(s.text); if (r.ok && r.state.schema === L.SCHEMA && !L.problems(r.state).length && r.state.world.chapter === 1) ok3++; }
+  eq(ok3, f3.saves.length, `M the ${f3.saves.length} stored schema-3 saves also arrive at schema ${L.SCHEMA} healthy (3 → 4 → 5 → 6)`);
 }
 done();

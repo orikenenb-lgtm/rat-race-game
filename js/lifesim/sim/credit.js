@@ -17,9 +17,10 @@ export const earnedNow = (st) => (st.job ? netPay(st.job.gross) : 0) + (Array.is
 /**
  * rules ≥ 4 — A LIFESTYLE GROWS WITH THE INCOME: on top of the table, a "normal" or a "comfortable" month costs a share
  * (ECON.v4.creep.bp) of what is earned above ECON.v4.creep.above (at this month's prices). A frugal month costs the table
- * alone — living below one's means is the frugal lifestyle, and it is always available. Printed on the plan screen.
+ * alone — living below one's means is the frugal lifestyle, and it is always available. It starts with chapter 2: the
+ * first year (chapter 1) keeps the economy it was tuned to (03-ECONOMY §16). The status screen prints it.
  */
-export const lifestyleCreep = (st, lifestyle = st.household.lifestyle) => (rulesOf(st).v4 ? pctBp(Math.max(0, earnedNow(st) - indexed(S(ECON.v4.creep.above), st.macro.cpiPpm)), ECON.v4.creep.bp[lifestyle] || 0) : 0);
+export const lifestyleCreep = (st, lifestyle = st.household.lifestyle) => (rulesOf(st).v4 && st.world && st.world.chapter >= 2 ? pctBp(Math.max(0, earnedNow(st) - indexed(S(ECON.v4.creep.above), st.macro.cpiPpm)), ECON.v4.creep.bp[lifestyle] || 0) : 0);
 export const livingCost = (st, lifestyle = st.household.lifestyle) => indexed(S(ECON.living[st.household.housing.kind][lifestyle]), st.macro.cpiPpm) + lifestyleCreep(st, lifestyle);
 export const loanPayments = (st) => st.loans.reduce((s, l) => s + Math.min(l.payment, l.balance + monthInterest(l.balance, l.rateBp)), 0);
 /** This month's payment of a running debt arrangement (0 when there is none). */
