@@ -108,22 +108,22 @@ export function markBusiness(st, ran, profit) {
 
 const PROGRESS = {
   step: (st, g) => ({ have: st.world.career.top, need: g.level, unit: 'level', progress: `דרגה ${Math.max(1, st.world.career.top)} מתוך ${g.level}` + (Object.keys(st.world.certs).length ? ' · יש תעודה' : ' · אין תעודה') + ` · עסק: ${Math.min(bizMonths(st), g.bizMonths)} מתוך ${g.bizMonths} חודשים`,
-    counts: 'נספר ברגע שקרה אחד משלושה: קיבלת קידום לדרגה 2 (גם אם החלפת עבודה אחר כך), סיימת את לימודי התעודה, או שעסק בבעלותך פרסם 12 תוצאות חודשיות. נשאר לתמיד.' + (v4(st) ? ' קידום לדרגה 2 אפשר לבקש גם בלי הכישור ובלי תעודה, אחרי 24 חודשים באותה עבודה.' : '') }),
+    counts: 'נספר ברגע שקרה אחד משלושה: קיבלת קידום לדרגה 2 (גם אם החלפת עבודה אחר כך), סיימת את לימודי התעודה, או שעסק בבעלותך פעל 12 חודשים. נשאר לתמיד.' + (v4(st) ? ' קידום לדרגה 2 אפשר לבקש גם בלי הכישור ובלי תעודה, אחרי 24 חודשים באותה עבודה.' : '') }),
   lead: (st, g, gw) => ({ have: gw.c.lead, need: g.months, unit: 'months', progress: `דרגה ${Math.max(1, st.world.career.top)} מתוך ${g.level} · ניהול בידי אחר: ${Math.min(gw.c.lead, g.months)} מתוך ${g.months} חודשים`,
     counts: 'נספר ברגע שהגעת לדרגה 3 בעבודה, או אחרי שישה חודשים (לא חייבים ברצף) שבכל אחד מהם נכס שמנוהל בידי סוכן השאיר יותר ממה שעלה, או שעסק עם עובד סיים חודש ברווח.' }),
   second: (st, g, gw) => ({ have: gw.c.second, need: g.months, unit: 'months', progress: `${Math.min(gw.c.second, g.months)} מתוך ${g.months} חודשים`,
-    counts: 'נספר חודש שבו שוכר שילם שכר דירה על נכס שלך, או שעסק שלך פרסם תוצאת חודש. משכורת, תמיכה מהמשפחה ויחידות בקרן לא נספרות כאן. החודשים לא חייבים להיות רצופים, ונספרים מפתיחת הפרק.' }),
+    counts: 'נספר חודש שבו שוכר שילם שכר דירה על נכס שלך, או שעסק שלך סיים חודש פעילות. משכורת, תמיכה מהמשפחה ויחידות בקרן לא נספרות כאן. החודשים לא חייבים להיות רצופים, ונספרים מפתיחת הפרק.' }),
   abroad: (st, g, gw) => ({ have: gw.c.abroad, need: g.months, unit: 'months', progress: `${Math.min(gw.c.abroad, g.months)} מתוך ${g.months} חודשים`,
     counts: 'נספר חודש שבו שוכר שילם על נכס שלך במדינה שאינה ישראל. חודש ריק או חודש שהשוכר לא שילם לא נספר. לא צריך להחזיק שום חלק מסוים מנכסי המדינה — נכס אחד מספיק.' }),
   sources: (st, g, gw) => { const alt = v4(st) && g.strong4 ? g.strong4 : null; return { have: gw.c.sources, need: g.months, unit: 'months', progress: `שני מקורות: ${Math.min(gw.c.sources, g.months)} מתוך ${g.months} חודשים` + (alt ? ` · מקור אחד חזק: ${Math.min(gw.c.strong | 0, alt.months)} מתוך ${alt.months} חודשים` : ''),
     counts: 'נספר חודש שבו הגיעה הכנסה משניים לפחות מאלה: משכורת, תוצאת חודש של עסק, שכר דירה משוכר. תמיכה מהמשפחה, הלוואות ורווח ממכירה לא נספרים.' + (alt ? ` דרך שנייה: ${alt.months} חודשים (לא חייבים ברצף) שבכל אחד מהם השכר נטו ומה שהעסק השאיר אחרי מס כיסו יחד את כל הוצאות הבית של אותו חודש פי ${alt.bp / 10000}.` : '') }; },
   depth: (st, g) => { const w = st.world, cert = Object.keys(w.certs).length > 0; return { have: w.career.senior | 0, need: g.seniorMonths, unit: 'months',
     progress: `דרגה ${Math.max(1, w.career.top)} מתוך ${g.level}${cert ? ' · יש תעודה' : ' · אין תעודה'} · משכורת בדרגה 2 ומעלה: ${Math.min(w.career.senior | 0, g.seniorMonths)} מתוך ${g.seniorMonths} חודשים · עסק: ${Math.min(w.bizRanN | 0, g.bizMonths)} מתוך ${g.bizMonths} חודשים, ${Math.min(w.bizProfitN | 0, g.bizProfitMonths)} מתוך ${g.bizProfitMonths} ברווח · שכר דירה משוכר: ${Math.min(w.rentN | 0, g.rentMonths)} מתוך ${g.rentMonths} חודשים`,
-    counts: `נספר ברגע שקרה אחד משלושה: הגעת לדרגה ${g.level} ויש לך תעודה מקצועית; שולמה לך משכורת בדרגה 2 ומעלה ב־${g.seniorMonths} חודשים (בכל עבודה, לא חייבים ברצף); עסק שלך פרסם ${g.bizMonths} תוצאות חודשיות ו־${g.bizProfitMonths} מהן הסתיימו ברווח; או ששוכר שילם לך שכר דירה ב־${g.rentMonths} חודשים (בכל נכס, בכל מדינה, לא חייבים ברצף). הספירה היא מתחילת החיים, והיעד נשאר לתמיד. הוא לא דורש מדינה שנייה.` }; },
+    counts: `נספר ברגע שקרה אחד משלושה: הגעת לדרגה ${g.level} ויש לך תעודה מקצועית; שולמה לך משכורת בדרגה 2 ומעלה ב־${g.seniorMonths} חודשים (בכל עבודה, לא חייבים ברצף); עסק שלך פעל ${g.bizMonths} חודשים ו־${g.bizProfitMonths} מהם הסתיימו ברווח; או ששוכר שילם לך שכר דירה ב־${g.rentMonths} חודשים (בכל נכס, בכל מדינה, לא חייבים ברצף). הספירה היא מתחילת החיים, והיעד נשאר לתמיד. הוא לא דורש מדינה שנייה.` }; },
   reserve: (st, g) => { const want = reserveNeed(st, g), props = st.world.props.filter((p) => p.status !== 'sold').length; return { have: st.household.cash, need: want, unit: 'agorot', progress: `בחשבון ${fmt(st.household.cash)} מתוך ${fmt(want)}` + (st.overdraft.balance > 0 ? ' · יש מינוס' : ''),
     counts: `נספר רק כל עוד זה נכון: אין מינוס, ובחשבון יש ${numOf(st, g, 'months')} חודשי הוצאות רגילות (${fmt(monthlyOutgo(st))} לחודש)` + (props ? `, ועוד ${g.propMonths} חודשים של העלויות הקבועות של ${props === 1 ? 'הנכס' : props + ' הנכסים'} (ביטוח, חודש ריק, החזר משכנתה)` : '') + '. כל נכס שנוסף מגדיל את הסכום.' }; },
   clean: (st, g, gw) => { const want = gw.lost.clean != null ? g.regain : g.months; return { have: gw.c.clean, need: want, unit: 'months', progress: `${Math.min(gw.c.clean, want)} מתוך ${want} חודשים רצופים` + (gw.lost.clean != null ? ' (כדי לחזור)' : ''),
-    counts: `נספר חודש בלי חשבון שלא שולם ובלי תשלום הלוואה שהוחמץ, מאז פתיחת הפרק. אחרי ${g.months} כאלה ברצף היעד נספר — כל עוד אין חשבון פתוח. חשבון שלא שולם מפסיק את הספירה, ו־${g.regain} חודשים נקיים מחזירים אותה.` }; },
+    counts: `נספר חודש בלי חשבון שלא שולם ובלי תשלום הלוואה שלא שולם, מאז פתיחת הפרק. אחרי ${g.months} כאלה ברצף היעד נספר — כל עוד אין חשבון שלא שולם. חשבון שלא שולם מפסיק את הספירה, ו־${g.regain} חודשים נקיים מחזירים אותה.` }; },
   grow: (st, g, gw) => { const want = gw.base.nw + monthlyOutgo(st) * numOf(st, g, 'months'), nw = netWorth(st); return { have: nw, need: want, unit: 'agorot', progress: `שווי נקי ${fmt(nw)}; היעד ${fmt(want)}`,
     counts: `נספר רק כל עוד זה נכון: השווי הנקי — מזומן, ועוד מה שאפשר לקבל היום על נכסים, עסקים ויחידות בקרן אחרי עלויות המכירה, פחות כל החובות — גבוה ממה שהיה כשהפרק נפתח (${fmt(gw.base.nw)}) ב־${numOf(st, g, 'months')} חודשי הוצאות לפחות.` }; },
 };
@@ -141,7 +141,7 @@ export function goalsOf(st, n) {
   const tracks = {}; for (const t of Object.keys(TRACKS)) { const of = rows.filter((r) => r.tracks.includes(t)); tracks[t] = { name: TRACKS[t], total: of.length, done: of.filter((r) => r.done).length }; }
   const done = rows.filter((r) => r.done).map((r) => r.id);
   return { chapter: n, name: ch.name, total, need, done, missing: rows.filter((r) => !r.done).map((r) => r.id), holding: done.length >= need, open: gw.completed != null, completedMonth: gw.completed, opened: w.opened[n], rows, tracks,
-    rule: `הפרק הבא נפתח כש־${need} מתוך ${total} היעדים מתקיימים באותו יום חיובים, בלי חשבון שלא שולם ובלי הסדר חוב פעיל. פרק שנפתח נשאר פתוח, ומה שנקנה נשאר שלך.` };
+    rule: `הפרק הבא נפתח כש־${need} מתוך ${total} היעדים מתקיימים באותו יום חיובים, בלי חשבון שלא שולם ובלי הסדר חוב פעיל. פרק שהושלם נשאר כזה, ומה שנקנה נשאר שלך.` };
 }
 /**
  * Every chapter with its state — what a progress screen lists. status: 'done' (its goals opened the next chapter) ·

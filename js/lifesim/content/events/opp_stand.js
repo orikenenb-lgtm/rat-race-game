@@ -12,7 +12,7 @@ export const OPP_STAND = Object.freeze([
     context: '{name:friend} {g.friend:מגיע|מגיעה} עם מחברת, וזה כבר סימן. "דוכן אוכל בשוק של שישי. פיתות, שלושה מילויים, לימונדה. צריך {amt:stake} מכל שותף ושני סופי שבוע בחודש. ספרתי: זה יכול לעבוד."',
     choices: [
       { id: 'hear', kind: 'postpone', label: 'לשמוע את הכול, בלי להתחייב', effects: [{ follow: { id: 'stand_numbers', after: [1, 1] } }] },
-      { id: 'prep', kind: 'check', label: 'להתחיל להתכונן: לבדוק כמה אפשר לשים בצד, ואילו שישי פנויים', later: 'הכנה היא עדיין לא הסכמה.',
+      { id: 'prep', kind: 'check', label: 'להתחיל להתכונן: לבדוק כמה אפשר לשים בצד, ואילו ימי שישי פנויים', later: 'הכנה היא עדיין לא הסכמה.',
         effects: [{ flag: 'stand_prepared' }, { trust: ['friend', 1] }, { follow: { id: 'stand_numbers', after: [1, 2] } }] },
       { id: 'no', kind: 'decline', label: 'לומר כבר עכשיו שזה לא בשבילך', later: '{name:friend} {g.friend:ימשיך|תמשיך} לחפש שותף. אולי גם {g.friend:ימצא|תמצא}.',
         effects: [{ mem: ['friend', 'declined_stand'] }, { oppEnd: 'declined' }, { follow: { id: 'stand_without_you', after: [4, 6] } }] },
@@ -52,16 +52,16 @@ export const OPP_STAND = Object.freeze([
     ], wait: 2, default: 'no' },
 
   { id: 'stand_result', kind: 'opportunity', opp: 'opp_stand', stage: 4, tone: 'neutral', feel: 'outcome', title: 'סוף העונה', cast: ['friend'],
-    context: 'שלושה חודשים של שישי בשוק.',
+    context: 'שלושה חודשים של ימי שישי בשוק.',
     variants: [
       { id: 'great', w: 2, mod: [['regime:boom', 2], ['chose:stand_numbers=count', 1]], rates: { ret: 14500, back: 10000 }, amounts: { thanks: 400 },
         context: 'התור לדוכן הפך לדבר קבוע. {name:friend} לא {g.friend:מפסיק|מפסיקה} לחייך, ואחרי כל ההוצאות נשאר רווח יפה.' },
       { id: 'ok', w: 4, mod: [['chose:stand_numbers=mentor', 1], ['chose:stand_numbers=licence', 1]], rates: { ret: 11500, back: 10000 }, amounts: { thanks: 200 },
-        context: 'היו שישי טובים והיו חלשים. בסוף העונה, אחרי כל ההוצאות, נשאר רווח קטן. אמיתי, אבל קטן.' },
+        context: 'היו ימי שישי טובים והיו חלשים. בסוף העונה, אחרי כל ההוצאות, נשאר רווח קטן. אמיתי, אבל קטן.' },
       { id: 'thin', w: 3, mod: [['regime:slow', 1], ['chose:stand_numbers=trust', 1]], rates: { ret: 9000, back: 5000 },
         context: 'הדוכן כיסה את עצמו, בערך. כשמחשבים גם את דמי הדוכן שעלו באמצע העונה, חסר קצת.' },
       { id: 'loss', w: 2, mod: [['regime:slow', 2], ['chose:stand_numbers=count', -1], ['chose:stand_numbers=licence', -1]], rates: { ret: 5500, back: 5000 },
-        context: 'שני שישי גשומים, מקרר שהתקלקל, ועונה שנגמרה מוקדם. חלק גדול מהכסף לא חזר. {name:friend} {g.friend:מסתכל|מסתכלת} על הרצפה.' },
+        context: 'שני ימי שישי גשומים, מקרר שהתקלקל, ועונה שנגמרה מוקדם. חלק גדול מהכסף לא חזר. {name:friend} {g.friend:מסתכל|מסתכלת} על הרצפה.' },
     ],
     choices: [
       // ---- was a full partner
@@ -97,7 +97,7 @@ export const OPP_STAND = Object.freeze([
     choices: [
       { id: 'formal', kind: 'check', label: 'לחתום על הסכם שותפות פשוט', later: 'מכאן זה כבר עסק קטן, עם כל מה שבא איתו. זה הפרק הבא.',
         effects: [{ flag: 'stand_formal' }, { trust: ['partner', 1] }, { mem: ['partner', 'worked_together'] }] },
-      { id: 'silent', kind: 'other', label: 'להישאר בפנים עם הכסף, ועם פחות שישי בשוק', effects: [{ flag: 'stand_silent' }] },
+      { id: 'silent', kind: 'other', label: 'להישאר בפנים עם הכסף, ועם פחות ימי שישי בשוק', effects: [{ flag: 'stand_silent' }] },
       { id: 'sell', kind: 'money', label: 'למכור את החלק שלך ל{name:partner}, לפי מה שנשאר מההשקעה', need: ['staked:stand>=1'], later: 'הכסף חוזר אליך. מה שהדוכן ירוויח מכאן כבר לא שלך.',
         effects: [{ payout: ['stand', 'par', 'מכירת החלק בדוכן'] }, { flag: 'stand_sold' }, { mem: ['friend', 'partnered_out'] }] },
     ], wait: 2, default: 'silent' },
@@ -105,7 +105,7 @@ export const OPP_STAND = Object.freeze([
   { id: 'stand_without_you', kind: 'opportunity', opp: 'opp_stand', stage: 5, tone: 'good', feel: 'trust', title: 'שקית פיתות', cast: ['friend'],
     context: 'כמה חודשים אחרי. {name:friend} {g.friend:קופץ|קופצת} לבקר עם שקית פיתות.',
     variants: [
-      { id: 'well', w: 3, context: '"הדוכן רץ. לא התעשרנו, אבל הוא רץ." מה שהיה ביניכם בהתחלה, לטוב ולרע, לא נשכח, והוא נאמר בלי חשבון.' },
+      { id: 'well', w: 3, context: '"הדוכן רץ. לא התעשרנו, אבל הוא רץ." מה שהיה ביניכם בהתחלה, לטוב ולרע, לא נשכח, ועכשיו כבר מדברים עליו בלי להתחשבן.' },
       { id: 'soso', w: 2, context: '"סגרנו את הדוכן בסוף העונה. למדתי המון, בעיקר על מקררים." זה נאמר בצחוק, והצחוק אמיתי.' },
     ],
     choices: [

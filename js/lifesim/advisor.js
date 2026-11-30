@@ -11,7 +11,7 @@ export const TOPICS = Object.freeze({
   board: { label: 'מה כדאי לעשות עכשיו?', question: 'מה המצב שלי עכשיו על הלוח, ומה כדאי לעשות בתור הקרוב?' },
   loan: { label: 'לקחת הלוואה?', question: 'כדאי לי לקחת הלוואה עכשיו?' },
   job: { label: 'מה עם העבודה?', question: 'מה כדאי לעשות עם העבודה שלי עכשיו?' },
-  cushion: { label: 'כמה כרית צריך?', question: 'כמה כסף כדאי שיהיה לי בצד?' },
+  cushion: { label: 'כמה כרית ביטחון צריך?', question: 'כמה כסף כדאי שיהיה לי בצד?' },
 });
 /**
  * MILESTONES — each gives more questions, once (grant()). Checked at the end of every month of a life on rules ≥ 3
@@ -20,7 +20,7 @@ export const TOPICS = Object.freeze({
 export const MILESTONES = Object.freeze([
   { id: 'first-income', n: 1, text: 'חודש ראשון עם הכנסה מעבודה או מעסק', when: (st) => st.chapter && st.chapter.earn >= 1 },
   { id: 'first-business', n: 1, text: 'עסק ראשון: חנות, או חלק בשותפות', when: (st) => Array.isArray(st.assets) && st.assets.length > 0 },
-  { id: 'chapter-1', n: 1, text: 'הפרק הראשון נפתח', when: (st) => st.goals.completedMonth != null },
+  { id: 'chapter-1', n: 1, text: 'הפרק הראשון הושלם', when: (st) => st.goals.completedMonth != null },
 ]);
 export const YEAR_MILESTONE = Object.freeze({ n: 1, text: (k) => `שנה ${k} מאז גיל 18` });
 /** Every chapter after the first that was COMPLETED gives a question too ('chapter-2', 'chapter-3', …) — the grant follows
@@ -89,7 +89,7 @@ export function ruleAnswer(st, topic, view) {
     const b = view.board || {}, ch = b.chapter || null, rows = ch ? ch.rows : [], miss = rows.filter((r) => !r.done), due = b.nextTurn ? b.nextTurn.due : [], options = [];
     const nCh = ch ? ch.chapter : 1, left = ch ? Math.max(0, ch.need - (rows.length - miss.length)) : 0;
     if (b.card) options.push(`לענות לכרטיס שמחכה ("${b.card.title}") לפני יום המשכורת — בלי תשובה הוא ייסגר לפי ברירת המחדל שלו.`);
-    if (st.arrears.balance > 0) options.push(`לסגור קודם את החשבונות הפתוחים (${fmt(st.arrears.balance)}): הם צוברים ריבית ומקרבים הסדר חוב.`);
+    if (st.arrears.balance > 0) options.push(`לשלם קודם את החשבונות שלא שולמו (${fmt(st.arrears.balance)}): הם צוברים ריבית ומקרבים הסדר חוב.`);
     if (!st.job && !(Array.isArray(st.assets) && st.assets.some((a) => a.status === 'active'))) options.push(nCh === 1 ? 'להגיש מועמדות לעבודה בתוכנית החודשית: בלי הכנסה מעבודה או מעסק, שני יעדים של הפרק לא מתקדמים.' : 'להגיש מועמדות לעבודה בתוכנית החודשית: בלי הכנסה מעבודה או מעסק קשה לשמור על הרזרבה ועל חודשים נקיים.');
     if (miss.length && nCh > 1) options.push(`להתקדם ביעד החסר הקרוב של פרק ${nCh}: ${miss[0].text} (${miss[0].progress}).`);
     if (b.openScene) options.push(`לחזור להצעה הפתוחה (${b.openScene.title}, עוד ${b.openScene.daysLeft} ימים): חזרה עולה יום אחד, ואפשר רק לבדוק בלי לקנות.`);
@@ -101,21 +101,21 @@ export function ruleAnswer(st, topic, view) {
         : `כל ${rows.length} היעדים של פרק ${nCh} מתקיימים כרגע.`;
     return { ...base, upside,
       risk: due.length ? `בתור הקרוב יגיעו: ${due.map((d) => d.text).join(', ')}.` + (cash < view.outgo ? ` בחשבון יש פחות מחודש של הוצאות (${fmt(view.outgo)}).` : '') : 'בתור הקרוב לא צפוי חיוב ולא צפויה הכנסה.',
-      missing: 'על איזו משבצת הפיון ינחת. הקוביות קובעות לאן מגיעים, לא אם החלטה מצליחה.', options: options.slice(0, 4) };
+      missing: 'על איזו משבצת הכלי ינחת. הקוביות קובעות לאן מגיעים, לא אם החלטה מצליחה.', options: options.slice(0, 4) };
   }
   if (topic === 'loan') {
     const safe = pctBp(view.netPay, 2000);
     return { ...base, upside: 'הלוואה נותנת כסף עכשיו ומאפשרת לפרוס הוצאה גדולה.',
       risk: `כל החזר חודשי הוא התחייבות קבועה גם אם ההכנסה נפסקת. היום ההחזרים שלך ${fmt(view.payments)} בחודש.`,
       missing: st.job ? 'כמה יציבה העבודה שלך בשנה הקרובה.' : 'אין לך כרגע הכנסה מעבודה — זה הנתון החשוב ביותר.',
-      options: [`לא לקחת, ולבנות קודם כרית של חודשיים (${fmt(view.outgo * 2)}).`, `לקחת סכום קטן, כך שכל ההחזרים יחד לא יעברו ${fmt(safe)} בחודש (חמישית מהשכר נטו).`, 'לדחות את ההחלטה בחודש־חודשיים ולבדוק שוב.'] };
+      options: [`לא לקחת, ולבנות קודם כרית ביטחון של חודשיים (${fmt(view.outgo * 2)}).`, `לקחת סכום קטן, כך שכל ההחזרים יחד לא יעברו ${fmt(safe)} בחודש (חמישית מהשכר נטו).`, 'לדחות את ההחלטה בחודש־חודשיים ולבדוק שוב.'] };
   }
   if (topic === 'job') {
     return { ...base, upside: st.job ? 'ותק מביא העלאה שנתית וגישה לאשראי זול יותר.' : 'כל חודש עבודה מוסיף ניסיון, והניסיון מעלה את הסיכוי להתקבל.',
       risk: 'החלפת עבודה יכולה להשאיר חודש בלי משכורת.', missing: 'מה יהיה מצב שוק העבודה כשיגיע הזמן לחפש.',
-      options: ['להישאר ולצבור ותק.', 'להגיש מועמדות למשרה ששכרה גבוהה יותר, בלי לעזוב את העבודה הנוכחית.', 'לצמצם הוצאות לחודשיים כדי להגדיל את הכרית לפני שינוי.'] };
+      options: ['להישאר ולצבור ותק.', 'להגיש מועמדות למשרה ששכרה גבוהה יותר, בלי לעזוב את העבודה הנוכחית.', 'לצמצם הוצאות לחודשיים כדי להגדיל את כרית הביטחון לפני שינוי.'] };
   }
-  return { ...base, topic: 'cushion', upside: months == null ? 'כרית נותנת זמן להחליט בלי לחץ.' : `הכרית שלך מכסה בערך ${months} חודשים של הוצאות.`,
-    risk: 'בלי כרית, הוצאה לא צפויה אחת הופכת למינוס עם ריבית.', missing: 'מתי תגיע ההוצאה הלא צפויה הבאה.',
-    options: [`להגיע לחודשיים של הוצאות בצד (${fmt(view.outgo * 2)}).`, 'לעבור לחודש־חודשיים לרמת חיים חסכונית.', 'להקדים פירעון חוב רק אחרי שיש כרית.'] };
+  return { ...base, topic: 'cushion', upside: months == null ? 'כרית ביטחון נותנת זמן להחליט בלי לחץ.' : `כרית הביטחון שלך מכסה בערך ${months} חודשים של הוצאות.`,
+    risk: 'בלי כרית ביטחון, הוצאה לא צפויה אחת הופכת למינוס עם ריבית.', missing: 'מתי תגיע ההוצאה הלא צפויה הבאה.',
+    options: [`להגיע לחודשיים של הוצאות בצד (${fmt(view.outgo * 2)}).`, 'לעבור לחודש־חודשיים לרמת חיים חסכונית.', 'להקדים פירעון חוב רק אחרי שיש כרית ביטחון.'] };
 }

@@ -9,7 +9,7 @@ export const REASON_TEXT = Object.freeze({
   'load-failed': 'קובץ הדמות לא הגיע (אולי אין חיבור). בינתיים מוצגת תמונה.',
   'load-timeout': 'טעינת הדמות נמשכה יותר מדי זמן. בינתיים מוצגת תמונה.',
 });
-export const CARD_FACTS = Object.freeze(['בן 18, בתחילת הדרך', 'חולצת פולו כתומה, מכנסיים כחולים כהים, נעליים בהירות', 'שיער חום קצר']);
+export const CARD_FACTS = Object.freeze(['גיל 18, בתחילת הדרך', 'חולצת פולו כתומה, מכנסיים כחולים כהים, נעליים בהירות', 'שיער חום קצר']);
 
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
@@ -17,7 +17,7 @@ function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.
 export function renderFallback(host, { reason, base = '', onRetry, detail } = {}) {
   host.textContent = '';
   const card = el('figure', 'v3-card'); card.dataset.reason = reason || '';
-  const img = el('img', 'v3-card-img'); img.alt = 'הדמות הראשית: צעיר בחולצת פולו כתומה ובמכנסיים כחולים, עומד רגוע'; img.decoding = 'async'; img.width = 360; img.height = 540; img.src = base + CARD_IMAGE;
+  const img = el('img', 'v3-card-img'); img.alt = 'הדמות הראשית: דמות צעירה בחולצת פולו כתומה ובמכנסיים כחולים, עומדת רגועה'; img.decoding = 'async'; img.width = 360; img.height = 540; img.src = base + CARD_IMAGE;
   img.addEventListener('error', () => { img.hidden = true; card.classList.add('v3-card-noimg'); }, { once: true });
   const cap = el('figcaption', 'v3-card-text');
   cap.append(el('h3', 'v3-card-title', 'הדמות שלך'), el('p', 'v3-card-why', detail || REASON_TEXT[reason] || REASON_TEXT['no-webgl']));

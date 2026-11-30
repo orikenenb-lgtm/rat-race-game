@@ -5,15 +5,15 @@ export const BG_NAME = Object.fromEntries(L.openings.BACKGROUNDS.map((b) => [b.i
 export const BG_LINE = {
   rich: 'כסף בצד וקשרים, יחד עם ציפיות ותנאים של המשפחה.',
   middle: 'בית יציב ועזרה מוגבלת. רוב הדרך עליך.',
-  poor: 'מעט כסף, ולפעמים התחייבות לבית. מי שיוצא מכאן הוא אותו אדם, עם אותם כישורים.',
+  poor: 'מעט כסף, ולפעמים התחייבות לבית. נקודת הפתיחה קשה יותר; הכישורים והחלום לא תלויים בה.',
 };
 /** The player's Hebrew form for this layer's own strings: gg(st)('זכר|נקבה|ניטרלי') (lang.js; the engine's texts are already rendered). */
 export const gg = (st) => (body) => L.lang.g(st, body);
-export const GENDERS = [['n', 'בלי מגדר', 'את/ה, מוכן/ה'], ['f', 'בלשון נקבה', 'את, מוכנה'], ['m', 'בלשון זכר', 'אתה, מוכן']];
+export const GENDERS = [['n', 'בלי מגדר', 'בשתי הלשונות'], ['f', 'בלשון נקבה', 'את, מוכנה'], ['m', 'בלשון זכר', 'אתה, מוכן']];
 export const SQUARE_ICON = { calm: '🏠', errand: '🧾', news: '📰', refund: '💸', people: '👋', shop: '🏪', college: '🎓', realty: '🏢', bank: '🏦', career: '💼' };
 export const LIFESTYLE = { frugal: 'חסכונית', normal: 'רגילה', comfortable: 'נוחה' };
 export const HOUSING = { family: 'אצל המשפחה', rent: 'דירה בשכירות', room: 'חדר בדירת שותפים' };
-export const SOURCE = { owner: 'הבעלים אומר/ת', seen: 'ראית בעצמך', checked: 'נבדק על ידי איש מקצוע' };
+export const SOURCE = { owner: 'כך נאמר לך בחנות', seen: 'ראית בעצמך', checked: 'נבדק בידי בעל מקצוע' };
 export const SOURCE_ICON = { owner: '🗣', seen: '👁', checked: '✔' };
 export const FLOW_NAME = { 'board-ready': 'הלוח מוכן', rolling: 'הקוביות מתגלגלות', moving: 'הכלי זז', landing: 'נחיתה', 'scene-loading': 'נכנסים למקום',
   'scene-active': 'בתוך הסצנה', dialogue: 'שיחה', confirm: 'מחכה לאישור שלך', applying: 'מיישמים את ההחלטה', returning: 'חוזרים ללוח' };
@@ -29,7 +29,7 @@ export const SAVE_REASON = {
 };
 export const LOAN_NO = {
   amount: 'הסכום קטן מדי (המינימום ₪1,000).', months: 'מספר החודשים מחוץ לטווח שהבנק מציע.', arrangement: 'אין אשראי חדש כל עוד הסדר חוב פעיל.',
-  record: 'עוד לא עברה חצי שנה מסיום הסדר החוב.', 'too-many-loans': 'יש כבר שלוש הלוואות פעילות.', arrears: 'יש חשבון שלא שולם או תשלום הלוואה שהוחמץ.',
+  record: 'עוד לא עברה חצי שנה מסיום הסדר החוב.', 'too-many-loans': 'יש כבר שלוש הלוואות פעילות.', arrears: 'יש חשבון שלא שולם או תשלום הלוואה שלא שולם.',
   'no-income': 'אין הכנסה מעבודה.', tenure: 'הוותק בעבודה קצר מדי, ואין ערב מהמשפחה.', 'too-large': 'הסכום גדול מדי ביחס לשכר.', dti: 'ההחזר החודשי גבוה מדי ביחס לשכר.',
 };
 /** A line of state.log → Hebrew for "מה קרה" (null = not shown here; money lines are already in the time summary). */
@@ -67,7 +67,7 @@ export function logLine(e) {
     case 'sick-days': return 'ימי מחלה: התחלת את החודש בלי אנרגיה, והשכר של החודש ירד.';
     case 'business-bought': return 'קנית חנות.';
     case 'business-closed': return 'החנות נסגרה.';
-    case 'stake-bought': return 'נכנסת כשותף/ה לדוכן.';
+    case 'stake-bought': return 'נכנסת לשותפות בדוכן.';
     case 'stake-season': return 'עונה של הדוכן הסתיימה.';
     case 'stake-closed': return 'יצאת מהשותפות בדוכן.';
     case 'rules-upgraded': return 'החיים האלה עברו לכללים החדשים של המשחק.';

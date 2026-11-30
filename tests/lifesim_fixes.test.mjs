@@ -404,7 +404,7 @@ const loanOfProp = (st, p) => st.loans.find((l) => l.id === p.loanId) || null;
   ok((old.job.level || 1) >= 2 ? old.job.stableBp == null && old.job.hoursAdd == null : true, 'K a life on rules 3 is promoted as before: pay and level only');
   // the promotion texts
   const txt = L.world.eventText({ t: 'promo-refused', d: { to: 2 } }); ok(/משרה פנויה בדרגה הזאת/.test(txt) && !/תקן/.test(txt), 'K "לא הייתה משרה פנויה בדרגה הזאת", not "תקן פנוי"');
-  ok(L.chapters.chapterOf(2).goals.find((g) => g.id === 'grow').text.includes('גדל בסכום של שש הוצאות חודשיות') && L.chapters.chapterOf(3).goals.find((g) => g.id === 'grow').text.includes('גדל בסכום של תשע הוצאות חודשיות'), 'K "גדל בסכום של שש / תשע הוצאות חודשיות"');
+  ok(L.chapters.chapterOf(2).goals.find((g) => g.id === 'grow').text.includes('גדל בשישה חודשי הוצאות') && L.chapters.chapterOf(3).goals.find((g) => g.id === 'grow').text.includes('גדל בתשעה חודשי הוצאות'), 'K "גדל בשישה / בתשעה חודשי הוצאות"');
   ok(L.chapters.goalsOf(st, 2).rows.find((r) => r.id === 'step').counts.includes('ברגע שקרה אחד משלושה'), 'K "ברגע שקרה אחד משלושה"');
   // the map: still hand-authored, and says so; Europe and the Mediterranean are there
   const isLand = (pt2) => L.LAND.some((s) => L.world.inShape(pt2, s)), pts = { rome: [12.5, 41.9], madrid: [-3.7, 40.4], athens: [23.7, 38.0], ankara: [32.8, 39.9], telAviv: [34.8, 32.1], london: [-0.1, 51.5], tokyo: [139.7, 35.7], paris: [2.3, 48.8], cairo: [31.2, 30.0], sicily: [14.0, 37.5], sapporo: [142.0, 43.3] };

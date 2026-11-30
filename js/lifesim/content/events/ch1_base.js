@@ -16,13 +16,13 @@ export const CH1_BASE = Object.freeze([
     choices: [
       { id: 'treat', kind: 'money', label: 'להזמין את המשפחה לארוחה ({amt:meal})', later: 'ערב אחד, וזיכרון שנשאר.',
         effects: [{ out: ['social', 'meal', 'ארוחה עם המשפחה'] }, { rel: ['family', 1] }, { mem: ['family', 'treated'] }, { follow: { id: 'family_proud', after: [3, 6], chanceBp: 7000 } }] },
-      { id: 'plan', kind: 'check', label: 'לעבור עם {name:family} על התלוש: ברוטו, ניכויים, נטו', later: 'לא עולה כסף. אולי תגלו ששניכם לא ידעתם מה זה "דמי בריאות".',
+      { id: 'plan', kind: 'check', label: 'לעבור עם {name:family} על התלוש: ברוטו, ניכויים, נטו', later: 'לא עולה כסף. אולי תגלו ששניכם לא ידעתם מה זה "ביטוח בריאות" בתלוש.',
         effects: [{ trust: ['family', 1] }, { mem: ['family', 'shared_plan'] }, { follow: { id: 'family_proud', after: [3, 6], chanceBp: 6000 } }] },
       { id: 'self', kind: 'money', label: 'לקנות לעצמך משהו קטן ({amt:treat})', effects: [{ out: ['leisure', 'treat', 'פינוק מהמשכורת הראשונה'] }, { energy: 1 }] },
       { id: 'save', kind: 'other', label: 'לא לגעת: הכול נשאר בחשבון', effects: [{ flag: 'first_pay_saved' }] },
     ], wait: 1, default: 'save' },
 
-  { id: 'friend_asks_loan', kind: 'story', base: true, tone: 'neutral', feel: 'doubt', title: 'בקשה מחבר', tags: ['money-ask'],
+  { id: 'friend_asks_loan', kind: 'story', base: true, tone: 'neutral', feel: 'doubt', title: 'בקשה לא נעימה', tags: ['money-ask'],
     when: { minMonth: 4, need: ['rel:friend>=2', 'cash>=3000', 'opp:idle', '!lent:friend>=1'], notWithin: { tags: [['money-ask', 6]] } }, weight: 3, cast: ['friend'], amounts: { loan: 2000 },
     context: '{name:friend} {g.friend:מתקשר|מתקשרת} בערב. הרכב {g.friend:שלו|שלה} תקוע במוסך, ובלי רכב אין עבודה. "אני {g.friend:צריך|צריכה} {amt:loan} עד המשכורת הבאה. אני {g.friend:יודע|יודעת} שזה לא נעים לבקש."',
     choices: [
@@ -127,7 +127,7 @@ export const CH1_BASE = Object.freeze([
       { id: 'share', kind: 'check', label: 'לפתוח את המספרים: כמה נכנס, כמה יוצא, ומה היעד לשנה', later: 'זה חושף. לפעמים זה גם הופך שופטים לשותפים.',
         effects: [{ trust: ['family', 1] }, { mem: ['family', 'shared_plan'] }, { follow: { id: 'family_proud', after: [3, 6], chanceBp: 6500 } }] },
       { id: 'boundary', kind: 'postpone', label: 'לומר שעוד מוקדם, ושיהיה עדכון כשיהיה מה לספר', later: 'גבול שנאמר בנועם הוא לא חוצפה.', effects: [{ mem: ['family', 'boundary'] }] },
-      { id: 'promise', kind: 'other', label: 'להבטיח את מה שרוצים לשמוע', later: 'ארוחה שקטה היום. הבטחות נזכרות.', effects: [{ rel: ['family', 1] }, { mem: ['family', 'promised'] }, { flag: 'promised_family' }] },
+      { id: 'promise', kind: 'other', label: 'להבטיח את מה שרוצים לשמוע', later: 'ארוחה שקטה היום. הבטחות זוכרים.', effects: [{ rel: ['family', 1] }, { mem: ['family', 'promised'] }, { flag: 'promised_family' }] },
     ], wait: 0, default: 'boundary' },
 
   { id: 'payday_temptation', kind: 'story', base: true, tone: 'neutral', feel: 'humour', title: 'מבצע "רק היום"',

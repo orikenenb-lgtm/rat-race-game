@@ -16,7 +16,7 @@ function steps(n) {
 }
 
 function stepBackground(ctx, o) {
-  const setSeed = (e, el) => { const v = Math.floor(Number(el.value)); if (Number.isSafeInteger(v) && v > 0 && v < 4294967296) { o.seed = v; o.seedErr = null; } else o.seedErr = 'מספר זרע הוא מספר שלם חיובי.'; ctx.redraw(); };
+  const setSeed = (e, el) => { const v = Math.floor(Number(el.value)); if (Number.isSafeInteger(v) && v > 0 && v < 4294967296) { o.seed = v; o.seedErr = null; } else o.seedErr = 'קוד חיים הוא מספר שלם חיובי.'; ctx.redraw(); };
   const go = (bg) => () => { if (o.seedErr) return; o.bg = bg; o.dream = null; o.step = 2; ctx.redraw('lsH'); };
   return [
     h('h1', { id: 'lsH', tabindex: '-1' }, 'מסלול חיים'),
@@ -32,9 +32,9 @@ function stepBackground(ctx, o) {
       h('div', { class: 'ls-cards3' }, O.BACKGROUNDS.map((b) => h('button', { class: 'ls-choice', k: 'op-bg-' + b.id, act: go(b.id) }, h('b', null, b.name), h('span', null, BG_LINE[b.id])))),
     ),
     h('details', { class: 'ls-panel ls-seed' },
-      h('summary', null, 'מספר הזרע של החיים האלה: ', num(o.seed)),
-      h('p', { class: 'note' }, 'אותו מספר זרע עם אותן בחירות נותן בדיוק אותה פתיחה. אפשר לרשום אותו כדי לשחזר, או להקליד מספר של חבר.'),
-      h('label', { for: 'opSeed' }, 'מספר זרע'),
+      h('summary', null, 'קוד החיים האלה: ', num(o.seed)),
+      h('p', { class: 'note' }, 'אותו קוד עם אותן בחירות נותן בדיוק אותה פתיחה. אפשר לרשום אותו כדי לשחזר, או להקליד קוד שקיבלת מחבר או מחברה.'),
+      h('label', { for: 'opSeed' }, 'קוד חיים'),
       h('input', { id: 'opSeed', k: 'op-seed', type: 'text', inputmode: 'numeric', autocomplete: 'off', dir: 'ltr', value: String(o.seed), 'aria-describedby': 'opSeedErr', chg: setSeed }),
       h('p', { class: 'err', id: 'opSeedErr', role: 'alert' }, o.seedErr || ''),
     ),
@@ -48,7 +48,7 @@ function stepPerson(ctx, o) {
   const row = (a, b) => h('div', { class: 'row' }, h('span', null, a), h('b', null, b));
   return [
     h('h1', { id: 'lsH', tabindex: '-1' }, BG_NAME[p.bg]),
-    h('p', { class: 'ls-lead' }, p.chosen.bg ? ['בחרת את הרקע הזה. (ההגרלה של הזרע הזה נתנה: ', BG_NAME[p.bgRolled], '.)'] : 'זה הרקע שהוגרל לך.'),
+    h('p', { class: 'ls-lead' }, p.chosen.bg ? ['בחרת את הרקע הזה. (ההגרלה של הקוד הזה נתנה: ', BG_NAME[p.bgRolled], '.)'] : 'זה הרקע שהוגרל לך.'),
     h('section', { class: 'ls-panel', 'aria-labelledby': 'opTplH' },
       h('h2', { id: 'opTplH' }, 'הבית: ', tpl.name),
       h('p', null, rich(tpl.line)),
@@ -104,13 +104,13 @@ function stepFirst(ctx, o) {
         h('button', { class: 'ls-choice', 'aria-pressed': String(o.job === null), k: 'op-job-none', act: choose(null) }, h('b', null, 'עוד לא'), h('span', null, 'קודם להסתכל סביב. אפשר להגיש בכל חודש במסך "תוכנית".')),
       ),
       closed.length ? h('p', { class: 'note' }, 'סגור לך כרגע: ', closed.map((j) => j.name).join(' · '), ' — חסרים כישור, תעודה או קשר מתאים.') : null,
-      o.job ? h('label', { class: 'ls-check' }, h('input', { type: 'checkbox', k: 'op-keep', checked: o.keep !== false, chg: (e, el) => { o.keep = el.checked; } }), h('span', null, 'אם לא התקבלתי — להגיש שוב כל חודש עד שמתקבלים')) : null,
+      o.job ? h('label', { class: 'ls-check' }, h('input', { type: 'checkbox', k: 'op-keep', checked: o.keep !== false, chg: (e, el) => { o.keep = el.checked; } }), h('span', null, 'להמשיך להגיש כל חודש עד שמתקבלים')) : null,
     ),
     h('div', { class: 'acts ls-stick' },
       h('button', { k: 'op-back2', act: () => { o.step = 2; ctx.redraw('lsH'); } }, '› חזרה'),
       h('button', { class: 'primary', k: 'op-start', act: () => ctx.startLife(o) }, 'להתחיל את החיים ←'),
     ),
-    h('p', { class: 'note c' }, 'מספר הזרע: ', num(o.seed), ' · המשחק נשמר במכשיר הזה אחרי כל פעולה.'),
+    h('p', { class: 'note c' }, 'קוד החיים: ', num(o.seed), ' · המשחק נשמר במכשיר הזה אחרי כל פעולה.'),
   ];
 }
 

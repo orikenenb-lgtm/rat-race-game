@@ -11,9 +11,9 @@
 // and the independence test in tests/lifesim_core.test.mjs).
 
 export const BACKGROUNDS = Object.freeze([
-  { id: 'rich', name: 'משפחה עשירה', w: 2 },
-  { id: 'middle', name: 'מעמד ביניים', w: 5 },
-  { id: 'poor', name: 'משפחה ענייה', w: 3 },
+  { id: 'rich', name: 'בית מבוסס', w: 2 },
+  { id: 'middle', name: 'בית ממעמד הביניים', w: 5 },
+  { id: 'poor', name: 'בית שמתקשה כלכלית', w: 3 },
 ]);
 
 // housing.kind: 'family' (lives in the family home; `cost` = monthly contribution to the home) · 'rent' (a rented room; cost = rent)
@@ -40,21 +40,21 @@ export const TEMPLATES = Object.freeze([
   { id: 'm1', bg: 'middle', name: 'בית יציב, כיס קטן', line: 'גרים בבית, משתתפים קצת בהוצאות, ויש מעט חסכונות מעבודות קיץ.',
     cash: [6000, 15000, 500], housing: [{ kind: 'family', cost: [600, 1000, 100], w: 1 }],
     support: null, obligation: null, debt: null, guarantor: true, connections: [], pressure: null },
-  { id: 'm2', bg: 'middle', name: 'עצמאות מוקדמת', line: 'עברת לחדר בדירת שותפים. ההורים עוזרים קצת בשנה הראשונה, ואז זה עליך.',
+  { id: 'm2', bg: 'middle', name: 'עצמאות מוקדמת', line: 'עברת לחדר בדירת שותפים. המשפחה עוזרת קצת בשנה הראשונה, ואז זה עליך.',
     cash: [10000, 22000, 500], housing: [{ kind: 'rent', cost: [2200, 2900, 100], w: 1 }],
     support: { amount: [500, 1000, 100], months: 12, condition: null }, obligation: null, debt: null, guarantor: false, connections: [], pressure: null },
-  { id: 'm3', bg: 'middle', name: 'מענק ואופנוע', line: 'מענק חד־פעמי בחשבון, קטנוע שנקנה בהלוואה, וחדר בבית של ההורים.',
+  { id: 'm3', bg: 'middle', name: 'מענק וקטנוע', line: 'מענק חד־פעמי בחשבון, קטנוע שנקנה בהלוואה, וחדר בבית המשפחה.',
     cash: [15000, 28000, 500], housing: [{ kind: 'family', cost: [700, 900, 100], w: 1 }],
     support: null, obligation: null, debt: { label: 'הלוואה לקטנוע', principal: [6000, 10000, 500], months: 24, spreadBp: 350 }, guarantor: true, connections: [], pressure: null },
   // ---- poor
-  { id: 'p1', bg: 'poor', name: 'מפרנס שני בבית', line: 'בבית סומכים על כל מי שמרוויח: חלק מכל משכורת שלך הולך כל חודש הביתה.',
+  { id: 'p1', bg: 'poor', name: 'משכורת שנייה בבית', line: 'בבית סומכים על כל מי שמרוויח: חלק מכל משכורת שלך הולך כל חודש הביתה.',
     cash: [500, 3000, 100], housing: [{ kind: 'family', cost: [0, 300, 100], w: 1 }],
     support: null, obligation: { amount: [800, 1500, 100], label: 'עזרה בבית' }, debt: null, guarantor: false,
     expBonus: [12, 30], connections: ['ex_boss'], pressure: 'הבית סומך עליך: קשה לצמצם את העזרה.' },
   { id: 'p2', bg: 'poor', name: 'לבד בעיר', line: 'חדר זול שהשגת דרך מכר מהקהילה, בלי גב כלכלי — וגם בלי התחייבויות לאיש.',
     cash: [1500, 5000, 100], housing: [{ kind: 'rent', cost: [1800, 2400, 100], w: 1 }],
     support: null, obligation: null, debt: null, guarantor: false, expBonus: [6, 18], connections: ['community'], pressure: null },
-  { id: 'p3', bg: 'poor', name: 'חוב של המשפחה', line: 'חתמת עם ההורים על הלוואה ישנה, והיא משולמת גם מהכיס שלך. גם הבית צריך עזרה כל חודש.',
+  { id: 'p3', bg: 'poor', name: 'חוב של המשפחה', line: 'חתמת עם המשפחה על הלוואה ישנה, והיא משולמת גם מהכיס שלך. גם הבית צריך עזרה כל חודש.',
     cash: [1000, 4000, 100], housing: [{ kind: 'family', cost: [0, 300, 100], w: 1 }],
     support: null, obligation: { amount: [500, 900, 100], label: 'עזרה בבית' },
     debt: { label: 'הלוואה משפחתית (חתימה משותפת)', principal: [8000, 15000, 500], months: 36, spreadBp: 500 }, guarantor: false,
@@ -71,14 +71,14 @@ export const SKILLS = Object.freeze(['practical', 'people', 'digital']);   // ea
 export const SKILL_NAMES = Object.freeze({ practical: 'ידיים טובות', people: 'יחסי אנוש', digital: 'מחשבים' });
 export const EXPERIENCE_MONTHS = Object.freeze([0, 18]);   // months of work before 18 (summer jobs…), + a template's expBonus
 export const CONNECTIONS = Object.freeze([
-  { id: 'family_lawyer', name: 'עורך הדין של המשפחה', rolled: false },
+  { id: 'family_lawyer', name: 'משרד עורכי הדין של המשפחה', rolled: false },
   { id: 'family_firm', name: 'העסק המשפחתי', rolled: false },
   { id: 'club', name: 'חברים מהמועדון', rolled: false },
-  { id: 'ex_boss', name: 'בעל עסק בשכונה שמכיר את המשפחה', rolled: false },
+  { id: 'ex_boss', name: 'עסק בשכונה שמכיר את המשפחה', rolled: false },
   { id: 'community', name: 'מכר מהקהילה', rolled: false },
-  { id: 'teacher', name: 'מורה שמאמין בך', rolled: true, w: 3 },
-  { id: 'friend_biz', name: 'חבר עם ראש עסקי', rolled: true, w: 3 },
-  { id: 'cousin_trade', name: 'בן דוד בעל מקצוע', rolled: true, w: 2 },
+  { id: 'teacher', name: 'אמון של מורה מהתיכון', rolled: true, w: 3 },
+  { id: 'friend_biz', name: 'ראש עסקי בחבורה', rolled: true, w: 3 },
+  { id: 'cousin_trade', name: 'בעל מקצוע במשפחה', rolled: true, w: 2 },
   { id: 'none', name: null, rolled: true, w: 2 },
 ]);
 export const DREAMS = Object.freeze([

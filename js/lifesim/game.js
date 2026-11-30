@@ -36,7 +36,7 @@ const BOARD_DECISIONS = {
       if (!q) return { ok: false, reason: 'no-business', text: 'אין עסק פעיל כזה.' };
       const lines = [`מכירת המלאי והציוד: ${fmt(q.proceeds)} לחשבון.`, `סיום חוזה השכירות: ${fmt(q.lease)}.`,
         q.writeOff > 0 ? `מהמחיר ששילמת (${fmt(a.price)}) יירשם הפסד של ${fmt(q.writeOff)}.` : 'בלי הפסד על ההשקעה.'];
-      if (q.loanLeft > 0) lines.push(`החוב לבעלים הקודם (${fmt(q.loanLeft)}) נשאר וממשיכים לשלם אותו.`);
+      if (q.loanLeft > 0) lines.push(`החוב על קניית החנות (${fmt(q.loanLeft)}) נשאר וממשיכים לשלם אותו.`);
       lines.push(q.net >= 0 ? `בסך הכול ייכנסו ${fmt(q.net)} — זה השווי שהחנות נספרת בו היום בשווי הנקי שלך.` : `בסך הכול הסגירה תעלה ${fmt(-q.net)}: סיום החוזה יקר ממה שהמלאי והציוד שווים.`);
       lines.push('אי אפשר לבטל סגירה.');
       return { ok: true, proposal: { id: 'close:' + a.id, scene: 'board', instance: a.id, kind: 'close-business', args: { id: a.id }, label: 'לסגור את ' + a.name, lines, cost: { money: 0, days: 0 }, confirm: true, exit: false } };
@@ -80,7 +80,7 @@ BOARD_DECISIONS.consult = {
     if (!stored && st.advisor.pending && st.advisor.pending.id !== id) return { ok: false, reason: 'busy', text: 'שאלה אחרת ליועץ עדיין פתוחה.' };
     if (!stored && advisor.left(st) <= 0) return { ok: false, reason: 'no-quota', text: 'לא נשארו שאלות ליועץ. שאלות נוספות מתקבלות באבני דרך, והעזרה על המסך ועל הכללים תמיד חינם.' };
     return { ok: true, proposal: { id, scene: 'board', instance: 'advisor', kind: 'consult', args: { topic }, label: 'לשאול את היועץ: "' + T.question + '"', cost: { money: 0, days: 0 }, confirm: true, exit: false, question: stored ? 0 : 1,
-      lines: ['השאלה: ' + T.question, stored ? 'התשובה לשאלה הזאת, במצב הזה, כבר שמורה: לפתוח אותה שוב לא עולה שאלה.' : `זה ישתמש בשאלה אחת מתוך ${advisor.left(st)} שנשארו.`, 'התשובה מסבירה את המצב לפי מה שידוע היום. היא לא יודעת מה יקרה, ולא מחליטה במקומך.'] } };
+      lines: ['השאלה: ' + T.question, stored ? 'התשובה לשאלה הזאת, במצב הזה, כבר שמורה: לפתוח אותה שוב לא נספר כשאלה.' : `זה ישתמש בשאלה אחת מתוך ${advisor.left(st)} שנשארו.`, 'התשובה מסבירה את המצב לפי מה שידוע היום. היא לא יודעת מה יקרה, ולא מחליטה במקומך.'] } };
   },
   apply(st, p) {
     const stored = st.advisor.answered[p.id];

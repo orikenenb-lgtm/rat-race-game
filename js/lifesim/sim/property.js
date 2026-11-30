@@ -70,9 +70,9 @@ export function buyQuote(st, offer, opt = {}) {
   let rateBp = 0, payment = 0, months = 0;
   if (owed > 0) {
     if (!K.maxMonths) return no('no-mortgage', 'לנכס הזה אין משכנתה: קונה מחוץ למדינה משלם את כל המחיר.');
-    if (down < pctBp(priceLocal, K.minDownBp)) return no('down', `ההון העצמי הנמוך ביותר לנכס הזה הוא ${fmt(pctBp(priceLocal, K.minDownBp))}.`);
+    if (down < pctBp(priceLocal, K.minDownBp)) return no('down', `ההון העצמי המינימלי לנכס הזה הוא ${fmt(pctBp(priceLocal, K.minDownBp))}.`);
     months = opt.months | 0; if (months < 12 || months > K.maxMonths) return no('months', `תקופת המשכנתה היא בין 12 ל־${K.maxMonths} חודשים.`);
-    if (st.arrears.balance > 0 || st.loans.some((l) => l.missed > 0)) return no('arrears', 'הבנק לא נותן משכנתה כשיש חשבון שלא שולם או תשלום שהוחמץ.');
+    if (st.arrears.balance > 0 || st.loans.some((l) => l.missed > 0)) return no('arrears', 'הבנק לא נותן משכנתה כשיש חשבון שלא שולם או תשלום הלוואה שלא שולם.');
     if (st.record && st.record.lastEnd != null && st.month - st.record.lastEnd < ECON.arrangement.coolMonths) return no('record', 'אחרי הסדר חוב צריך לחכות לפני שהבנק נותן אשראי חדש.');
     if (!st.job || st.job.ending || st.month - st.job.since < P.mortgage.minIncomeMonths) return no('income', `משכנתה דורשת עבודה של ${P.mortgage.minIncomeMonths} חודשים לפחות.`);
     if (st.loans.length >= ECON.credit.maxLoans + 1) return no('too-many-loans', 'יש כבר יותר מדי הלוואות פתוחות.');

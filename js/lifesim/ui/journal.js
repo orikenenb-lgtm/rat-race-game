@@ -91,10 +91,10 @@ export function notes(before, st) {
   const now = chaptersOf(st), was = before.chapters || {};
   for (const n of Object.keys(now).map(Number).sort((a, b) => a - b)) {
     const c = now[n], b = was[n] || { opened: false, done: false };
-    if (c.done && !b.done) out.push({ ...base, kind: 'mile', chapter: n, what: 'done', title: n === 1 ? 'הפרק הראשון הושלם' : `פרק ${n} הושלם: ${c.name}`, lines: ['מספיק יעדים התקיימו יחד ביום החיובים, בלי חשבון פתוח ובלי הסדר חוב. מה שהושג נשאר.'] });
+    if (c.done && !b.done) out.push({ ...base, kind: 'mile', chapter: n, what: 'done', title: n === 1 ? 'הפרק הראשון הושלם' : `פרק ${n} הושלם: ${c.name}`, lines: ['מספיק יעדים התקיימו יחד ביום החיובים, בלי חשבון שלא שולם ובלי הסדר חוב. מה שהושג נשאר.'] });
     if (n > 1 && c.opened && !b.opened) out.push({ ...base, kind: 'mile', chapter: n, what: 'opened', title: `נפתח פרק ${n}: ${c.name}`, lines: ['היעדים החדשים נמצאים במסך "המצב שלי" ובמסך "גלובוס". מה שנבנה עד עכשיו נשאר שלך.'] });
   }
-  if (!Object.keys(now).length && !before.chapterOpen && st.goals.completedMonth != null) out.push({ ...base, kind: 'mile', chapter: 1, what: 'done', title: 'הפרק הראשון הושלם', lines: ['מספיק יעדים התקיימו יחד ביום החיובים. פרק שנפתח נשאר פתוח.'] });
+  if (!Object.keys(now).length && !before.chapterOpen && st.goals.completedMonth != null) out.push({ ...base, kind: 'mile', chapter: 1, what: 'done', title: 'הפרק הראשון הושלם', lines: ['מספיק יעדים התקיימו יחד ביום החיובים. פרק שהושלם נשאר כזה.'] });
   if (st.advisor.quota > before.quota) out.push({ ...base, kind: 'mile', title: 'אבן דרך', lines: [`קיבלת ${st.advisor.quota - before.quota === 1 ? 'שאלה נוספת' : (st.advisor.quota - before.quota) + ' שאלות נוספות'} ליועץ. נשארו ${L.advisor.left(st)}.`] });
   return out;
 }

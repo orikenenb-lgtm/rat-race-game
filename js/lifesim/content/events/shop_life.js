@@ -22,7 +22,7 @@ export const SHOP_LIFE = Object.freeze([
         effects: [{ follow: { id: 'shop_owner_call', after: [1, 2] } }] },
     ], wait: 1, default: 'carry' },
 
-  { id: 'shop_owner_call', kind: 'business', tone: 'good', feel: 'trust', title: 'שיחה מהבעלים הקודמים', assets: ['@shop'],
+  { id: 'shop_owner_call', kind: 'business', tone: 'good', feel: 'trust', title: 'שיחה מ{shop:owner}', assets: ['@shop'],
     context: '{shop:owner}, שמכר{g.owner:|ה} לך את {shop:name}, {g.owner:מתקשר|מתקשרת}. "רק רציתי לשמוע איך הולך. ויש כמה דברים קטנים שלא הספקתי להגיד: באיזה יום הספק באמת מגיע, ומי מהלקוחות משלם רק בסוף החודש."',
     choices: [
       { id: 'coffee', kind: 'time', label: 'לקבוע קפה ולשמוע הכול, עם דף ועט (בלוק זמן)', later: 'מה ש{shop:owner} {g.owner:יודע|יודעת} על החנות לא כתוב בשום ספר.',

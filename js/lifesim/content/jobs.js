@@ -5,7 +5,7 @@
 export const JOBS = Object.freeze([
   { id: 'service', track: 'service', name: 'עבודה במשמרות — שירות ומכירות', gross: 7200, hoursWeek: 42, hireBp: 7000, layoffBp: 120, raiseBp: 150,
     needAny: null },
-  { id: 'trade', track: 'trade', name: 'עוזר טכנאי', gross: 8400, hoursWeek: 45, hireBp: 5000, layoffBp: 80, raiseBp: 300,
+  { id: 'trade', track: 'trade', name: 'עזרה לטכנאי בשטח', gross: 8400, hoursWeek: 45, hireBp: 5000, layoffBp: 80, raiseBp: 300,
     needAny: [{ skill: 'practical', min: 1 }, { edu: 'tech' }, { conn: 'cousin_trade' }] },
   { id: 'office', track: 'office', name: 'תמיכה טכנית במשרד', gross: 9300, hoursWeek: 42, hireBp: 3500, layoffBp: 70, raiseBp: 350,
     needAny: [{ skill: 'digital', min: 2 }, { edu: 'tech' }, { edu: 'bagrut', skill: 'people', min: 2 }] },

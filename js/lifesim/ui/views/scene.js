@@ -133,7 +133,7 @@ function actionButton(ctx, a, extraClass = '') {
 
 function facts(v, who) {
   const by = { checked: [], seen: [], owner: [] }, f = who.g === 'f';
-  const SOURCE = { owner: 'מה ש' + who.name + (f ? ' אומרת' : ' אומר'), seen: 'מה שנראה בעיניים', checked: 'נבדק על ידי איש מקצוע' };
+  const SOURCE = { owner: 'מה ש' + who.name + (f ? ' אומרת' : ' אומר'), seen: 'מה שנראה בעיניים', checked: 'נבדק בידי בעל מקצוע' };
   for (const x of v.facts) (by[x.source] || by.owner).push(x);
   return ['checked', 'seen', 'owner'].filter((s) => by[s].length).map((s) => h('div', { class: 'ls-facts src-' + s },
     h('h3', null, h('span', { 'aria-hidden': 'true' }, SOURCE_ICON[s] + ' '), SOURCE[s]),
@@ -221,7 +221,7 @@ export function renderScene(ctx) {
         n.ended ? h('p', { class: 'ls-ended', id: 'lsTalksEnded', role: 'status' }, h('b', null, 'המשא ומתן על המחיר נגמר.'), ' ', who.name, f ? ' נעלבה' : ' נעלב', ', והמחיר נשאר ', money(n.price), '. עדיין אפשר לקנות במחיר הזה, להמשיך לבדוק, או לוותר.') : null,
         v.offers.length ? [h('h3', null, 'ההצעות שלך עד עכשיו'), h('ol', { class: 'ls-offers', id: 'lsOffers' }, v.offers.map((o) => h('li', { class: o.ended ? 'ended' : o.hardened ? 'hardened' : '', 'data-ended': o.ended ? '1' : null, 'data-hardened': o.hardened ? '1' : null }, money(o.amount), ' — ', offerLine(o, who))))] : null,
         !n.ended && rule ? h('div', { class: 'ls-rule', id: 'lsInsultRule' }, h('h3', null, 'הכלל של הצעה מעליבה'),
-          h('p', null, 'הצעה מתחת ל־', h('b', null, money(insultPrice)), ' נחשבת עלבון. מה שעלול לקרות אז: ', h('b', null, rich(pct(rule.endBp))), ' שהמשא ומתן נגמר במקום, ', h('b', null, rich(pct(rule.hardenBp))), ' שהמחיר הנמוך ביותר של הבעלים עולה (ב־', rich(pct(rule.shiftBp)), ' מהמחיר המבוקש). הצעה מעליבה אף פעם לא מביאה הצעה נגדית טובה יותר מהצעה מנומסת.')) : null,
+          h('p', null, 'הצעה מתחת ל־', h('b', null, money(insultPrice)), ' נחשבת עלבון. מה שעלול לקרות אז: ', h('b', null, rich(pct(rule.endBp))), ' שהמשא ומתן נגמר במקום, ', h('b', null, rich(pct(rule.hardenBp))), ' שהמחיר הנמוך ביותר של ', f ? 'בעלת החנות' : 'בעל החנות', ' עולה (ב־', rich(pct(rule.shiftBp)), ' מהמחיר המבוקש). הצעה מעליבה אף פעם לא מביאה הצעה נגדית טובה יותר מהצעה מנומסת.')) : null,
         n.ended ? null : h('p', { class: 'note' }, sh && sh.offerNote ? sh.offerNote : 'הסיכוי שליד כל הצעה הוא הסיכוי האמיתי שהיא תתקבל, לפי מה שכבר ידוע. סירוב מביא הצעה נגדית.'),
         acts(of('offer'))),
       section('decide', 'להחליט',

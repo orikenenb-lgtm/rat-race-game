@@ -48,7 +48,7 @@ export function promoQuote(st) {
   const base = st.job.base != null ? st.job.base : st.job.gross, raise = grossFor(base + pctBp(base, next.raiseBp), st.job.hours) - st.job.gross;
   const title = pick(next.title, formOf(st));
   const lv = rulesOf(st).v4 ? ECON.v4.level[next.level] : null, j0 = jobById(st.job.id);
-  const changes = lv ? [`הסיכוי לאבד את העבודה יורד ל־${lv.layoffBp / 100}% ממה שהוא היום.`, lv.hoursAdd > 0 ? `שעות העבודה עולות ל־${j0.hoursWeek + lv.hoursAdd} בשבוע` + (j0.hoursWeek + lv.hoursAdd >= ECON.time.job.long.fromHoursWeek && j0.hoursWeek + (st.job.hoursAdd | 0) < ECON.time.job.long.fromHoursWeek ? ': משרה כזאת מורידה 3 נקודות אנרגיה בחודש במקום 2.' : '.') : 'שעות העבודה לא משתנות.'] : [];
+  const changes = lv ? [`הסיכון לאבד את העבודה יורד ל־${lv.layoffBp / 100}% ממה שהוא היום.`, lv.hoursAdd > 0 ? `שעות העבודה עולות ל־${j0.hoursWeek + lv.hoursAdd} בשבוע` + (j0.hoursWeek + lv.hoursAdd >= ECON.time.job.long.fromHoursWeek && j0.hoursWeek + (st.job.hoursAdd | 0) < ECON.time.job.long.fromHoursWeek ? ': משרה כזאת מורידה 3 נקודות אנרגיה בחודש במקום 2.' : '.') : 'שעות העבודה לא משתנות.'] : [];
   if (missing.length) return { ok: false, reason: 'not-yet', text: 'עדיין אי אפשר לבקש את הקידום ל' + title + '.', missing, to: next.level, title, raise, duty: next.duty, changes };
   return { ok: true, level: lvl, to: next.level, title, raise, chanceBp: SLOT_BP[st.macro.regime] || SLOT_BP.normal, duty: next.duty, changes };
 }

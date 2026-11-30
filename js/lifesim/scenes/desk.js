@@ -122,7 +122,7 @@ export const college = desk({
   id: 'college', title: 'מזכירות המכללה — ' + C.name, who: { name: C.clerk.name, g: C.clerk.g, role: 'רכזת ההרשמה', mood: 'סבלנית' },
   intro: () => `${C.clerk.name} מניחה על השולחן את דף המסלול. ההרשמה היא להיום; אפשר לשאול הכול לפני שמחליטים.`,
   none: (st) => (!rulesOf(st).time ? 'עברת ליד המכללה. בחיים שמתנהלים לפי הכללים הישנים אין תכנון זמן, ולכן אין הרשמה ללימודים.'
-    : st.study ? 'עברת ליד המכללה. הלימודים שלך כבר רצים — כמה בלוקים בחודש הם מקבלים קובעים במסך "תוכנית".'
+    : st.study ? 'עברת ליד המכללה. הלימודים שלך כבר פעילים — כמה בלוקים בחודש הם מקבלים קובעים במסך "תוכנית".'
       : st.world.certs[C.gives.cert] != null ? 'עברת ליד המכללה. התעודה כבר אצלך.' : null),
   make: () => ({ course: C.id, scholar: false, checked: {} }),
   sheet: (st, inst, open) => { const q = study.enrolQuote(st, C.id, { scholarship: inst.data.scholar }), full = indexed(S(C.tuition), st.macro.cpiPpm);
@@ -147,7 +147,7 @@ export const college = desk({
     job: { label: 'התעודה מבטיחה עבודה?', answer: () => 'לא. היא פותחת דלתות: אפשר להגיש מועמדות למשרות שדורשות אותה, וקידום ראשון מגיע מהר יותר. הסיכוי להתקבל נשאר הסיכוי של המשרה.' },
     stop: { label: 'מה קורה אם אעזוב באמצע?', answer: () => `מה ששולם לא חוזר, והתשלומים נעצרים. הפסקה זמנית אפשרית עד ${C.pauseMax} חודשים; בזמן הפסקה אין תשלום ואין התקדמות.` },
     load: { label: 'אפשר לשלב עם עבודה מלאה?', answer: (st) => { const two = studyLoad(st, 2), full = st.job && (st.job.hours || 'full') === 'full';
-      return 'אפשר, וזה קשה. משרה מלאה תופסת 5 בלוקים מתוך 8; עם 2 בלוקים של לימוד נשאר בלוק אחד, ועם 3 לא נשאר כלום ואין מנוחה. ' + (full || !st.job ? 'החשבון במשרה מלאה: עבודה מורידה 2 נקודות אנרגיה בחודש, לימודים עוד אחת, והמנוחה מחזירה 2 — כלומר נקודה אחת פחות בכל חודש. ' : '') + two.text + (rulesOf(st).v4 ? ' במשרה חלקית (3 בלוקים) האנרגיה לא יורדת, והלימודים נגמרים בתוך שנה; המחיר הוא 60% מהשכר.' : '') + ' את המספרים האלה רואים גם במסך "תוכנית", לפני כל חודש.'; } },
+      return 'אפשר, וזה קשה. משרה מלאה תופסת 5 בלוקים מתוך 8; עם 2 בלוקים של לימוד נשאר בלוק אחד, ועם 3 לא נשאר כלום ואין מנוחה. ' + (full || !st.job ? 'החישוב במשרה מלאה: עבודה מורידה 2 נקודות אנרגיה בחודש, לימודים עוד אחת, והמנוחה מחזירה 2 — כלומר נקודה אחת פחות בכל חודש. ' : '') + two.text + (rulesOf(st).v4 ? ' במשרה חלקית (3 בלוקים) האנרגיה לא יורדת, והלימודים נגמרים בתוך שנה; המחיר הוא 60% מהשכר.' : '') + ' את המספרים האלה רואים גם במסך "תוכנית", לפני כל חודש.'; } },
     grant: { label: 'יש מלגה?', answer: (st) => `מלגה חלקית של ${pc(C.scholarshipBp)} ניתנת למי שיש לו פחות מ־${fmt(indexed(S(C.scholarshipCash), st.macro.cpiPpm))} ביום ההרשמה. סופרים את הכול יחד: מה שבחשבון, יחידות בקרן לפי מה שמכירה היום הייתה משאירה, וכסף ממכירה שעוד בדרך. זה כלל, לא שיקול דעת.` },
   },
   acts(st, inst) {
@@ -192,7 +192,7 @@ export const realty = desk({
   facts(st, inst) {
     const o = inst.data.offer, K = R.kinds[o.kind], price = priceNow(inst), cash = property.buyQuote(st, o, { price }), out = [
       { id: 'price', label: 'המחיר המבוקש', value: fmt(price) + (inst.data.discount ? ` (אחרי הורדה של ${fmt(inst.data.discount)})` : ''), source: 'owner' },
-      { id: 'rent', label: 'שכר הדירה', value: `${fmt(o.rent)} בחודש — ${pc(o.yieldBp)} בשנה מהמחיר, לפני הוצאות ומס`, source: 'owner' },
+      { id: 'rent', label: 'שכר הדירה', value: `${fmt(o.rent)} בחודש — תשואה שנתית ברוטו של ${pc(o.yieldBp)}, לפני הוצאות ומס`, source: 'owner' },
       { id: 'tenant', label: 'שוכר', value: o.tenantMonths > 0 ? `יש שוכר, והחוזה שלו נמשך עוד ${o.tenantMonths} חודשים` : 'הנכס ריק: עד שיימצא שוכר אין הכנסה ויש הוצאות', source: 'owner' },
       { id: 'costs', label: 'מה משלמים מעבר למחיר', value: `מס רכישה ${pc(R.buy.taxBp)} ועורך דין ${pc(R.buy.lawyerBp)}: ${fmt((cash.tax || 0) + (cash.lawyer || 0) || pctBp(price, R.buy.taxBp + R.buy.lawyerBp))} (הנחה של המשחק, לא חוק המס)`, source: 'checked' },
       { id: 'upkeep', label: 'הוצאות קבועות', value: `ביטוח ${fmt(Math.floor(price * K.insureBp / 120000))} בחודש; מס של ${pc(R.rent.taxBp)} על שכר הדירה; בחודש ריק עוד כ־${fmt(indexed(S(K.vacantCost), st.macro.cpiPpm))}`, source: 'checked' },
@@ -215,7 +215,7 @@ export const realty = desk({
     out.push({ id: 'ask-cut', type: 'offer', label: o.defect > 0 && eng ? `לבקש שהמוכר יוריד ${fmt(cut)} בגלל הליקוי` : 'לבקש הורדה במחיר', essential: true, args: { cut: true }, done: inst.data.discount > 0, oddsBp: 10000,
       block: inst.data.discount > 0 ? null : !eng ? { reason: 'unchecked', text: 'בלי בדיקה אין על מה לבקש הורדה: המוכר מוריד רק ליקוי שנמצא.' } : o.defect <= 0 ? { reason: 'no-defect', text: 'הבדיקה לא מצאה ליקוי, והמוכר לא מוריד מהמחיר.' } : null });
     const cash = property.buyQuote(st, o, buyOpt(st, inst, 'cash'));
-    out.push({ id: 'buy-full', type: 'buy', label: `לקנות במזומן: ${fmt(priceNow(inst))} ועוד מסים ושכר טרחה`, money: cash.ok ? cash.cash : 0, confirm: true, essential: true, exit: true, args: { how: 'cash' }, block: block(cash) });
+    out.push({ id: 'buy-full', type: 'buy', label: `לקנות במזומן: ${fmt(priceNow(inst))} ועוד מיסים ושכר טרחה`, money: cash.ok ? cash.cash : 0, confirm: true, essential: true, exit: true, args: { how: 'cash' }, block: block(cash) });
     if (K.maxMonths) for (const how of ['half', 'long']) {
       const opt = buyOpt(st, inst, how), q = property.buyQuote(st, o, opt);
       if (how === 'half' && opt.down <= pctBp(opt.price, K.minDownBp)) continue;

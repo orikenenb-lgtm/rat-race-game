@@ -18,10 +18,10 @@ export const ROLES = Object.freeze([
     helps: 'שיחה, ארוחה חמה, ומה שהבית יכול לתת. לא מעבר לזה.',
     remembers: 'מי הגיע ומי לא, ומה הובטח ליד השולחן.' },
   { id: 'friend', name: 'חבר קרוב|חברה קרובה', closeness: 3, trust: 2, met: true,
-    wants: 'שותף לרעיונות, ומישהו שיגיד את האמת.',
+    wants: '{g:שותף|שותפה} לרעיונות, ו{g:מישהו שיגיד|מישהי שתגיד|מי שיגיד} את האמת.',
     limit: '{g.friend:נדלק|נדלקת} מהר, והכסף {g.friend:אצלו|אצלה} תמיד קצר.',
     helps: 'זמן, ידיים, והיכרות עם חצי עיר.',
-    remembers: 'הלוואות שביקש ומה קרה איתן, ומי התייצב כשהיה צריך.' },
+    remembers: 'הלוואות {g.friend:שביקש|שביקשה} ומה קרה איתן, ומי התייצב כשהיה צריך.' },
   { id: 'employer', name: 'מעסיק|מעסיקה', closeness: 2, trust: 2, met: true,
     wants: 'שיהיה על מי לסמוך במשמרת.',
     limit: 'העסק קודם לכול; סבלנות יש, עד גבול מסוים.',
@@ -41,7 +41,7 @@ export const ROLES = Object.freeze([
     wants: 'להיות צעד אחד לפניך.',
     limit: 'קשה {g.rival:לו|לה} להודות כשמשהו לא הולך.',
     helps: 'כמעט בכלום; לפעמים, בלי לשים לב, במידע.',
-    remembers: 'מי ניצח בהשוואה האחרונה, ומי לא צחק כשנפל.' },
+    remembers: 'מי ניצח בהשוואה האחרונה, ומי לא צחק כש{g.rival:נפל|נפלה}.' },
 ]);
 
 /** Who the mentor is, by the contact the person started with (first match; the last is the default). {זכר|נקבה} */
@@ -74,12 +74,12 @@ export const TURNS = Object.freeze([
   { id: 'employer_relies', person: 'employer', need: ['memCount:employer:took_shift>=2'], effects: [{ trust: ['employer', 1] }, { flag: 'key_holder' }],
     text: '{name:employer} {g.employer:השאיר|השאירה} אצלך את המפתח של הקופה. בלי טקס: "{g:אתה סוגר|את סוגרת} היום, נכון?"' },
   { id: 'employer_cools', person: 'employer', need: ['memCount:employer:declined_shift>=3'], effects: [{ trust: ['employer', -1] }],
-    text: 'המשמרות הנוחות הולכות בזמן האחרון לאחרים. {name:employer} לא {g.employer:כועס|כועסת}; {g.employer:הוא פשוט מפסיק|היא פשוט מפסיקה} לשאול אותך ראשון.' },
+    text: 'המשמרות הנוחות הולכות בזמן האחרון לאחרים. {name:employer} לא {g.employer:כועס|כועסת}; {g.employer:הוא פשוט מפסיק|היא פשוט מפסיקה} לשאול אותך {g:ראשון|ראשונה}.' },
   { id: 'employer_teaches', person: 'employer', need: ['mem:employer:asked_goal|mem:employer:learning', 'jobMonths>=10'], effects: [{ rel: ['employer', 1] }, { flag: 'more_responsibility' }],
     text: '{name:employer} {g.employer:מושיב|מושיבה} אותך מול דף ההזמנות: "מי שיודע להזמין סחורה שווה יותר ממי שיודע רק למכור אותה." שעה של הסבר, על חשבון העסק.' },
   // ---- mentor: opens a door · steps back (the player can come back) · shares a failure
   { id: 'mentor_opens', person: 'mentor', need: ['memCount:mentor:came>=2'], effects: [{ trust: ['mentor', 1] }],
-    text: '{name:mentor} כבר לא מחכה שתקבע. "יום שלישי הראשון בכל חודש, אותה שעה. אם לא מתאים, רק {g:תגיד|תגידי}."' },
+    text: '{name:mentor} כבר לא מחכה {g:שתקבע|שתקבעי}. "יום שלישי הראשון בכל חודש, אותה שעה. אם לא מתאים, רק {g:תגיד|תגידי}."' },
   { id: 'mentor_waits', person: 'mentor', need: ['memCount:mentor:declined>=2', '!mem:mentor:came'], effects: [{ flag: 'mentor_waiting' }],
     text: '{name:mentor}: "אני לא ארדוף אחריך. הדלת פתוחה, והקפה עליי, כש{g:תרצה|תרצי}."' },
   { id: 'mentor_confides', person: 'mentor', need: ['trust:mentor>=4', 'rel:mentor>=3', 'month>=10'], effects: [{ rel: ['mentor', 1] }],
@@ -97,5 +97,5 @@ export const TURNS = Object.freeze([
   { id: 'rival_ahead', person: 'rival', need: ['month>=10', 'mem:rival:ignored|mem:rival:compared'], effects: [{ flag: 'rival_ahead' }],
     text: '{name:rival} {g.rival:קיבל|קיבלה} קידום, והפעם שמעת על זה ממישהו אחר. מוזר: זה מזיז לך פחות ממה שחשבת.' },
   { id: 'rival_moves', person: 'rival', need: ['month>=24', 'rel:rival<=1'], effects: [{ leave: 'rival' }],
-    text: '{name:rival} {g.rival:עבר|עברה} לעיר אחרת בשביל עבודה. ההודעה האחרונה בקבוצה: "נתראה כשאהיה מנכ״ל." אף אחד לא בטוח אם זו בדיחה.' },
+    text: '{name:rival} {g.rival:עבר|עברה} לעיר אחרת בשביל עבודה. ההודעה האחרונה בקבוצה: "נתראה כשאהיה {g.rival:מנכ״ל|מנכ״לית}." אף אחד לא בטוח אם זו בדיחה.' },
 ]);

@@ -35,7 +35,7 @@ const WHY_OUT = { unpaid: 'השוכר לא שילם פעמיים ועזב', negl
 export function eventText(e) {
   const d = e.d || {};
   switch (e.t) {
-    case 'bought': return `נקנה ב־${fmt(d.price)}: ${fmt(d.down)} מכספך` + (d.owed > 0 ? `, ${fmt(d.owed)} במשכנתה ל־${d.months} חודשים` : ', בלי הלוואה') + `; מסים ושכר טרחה ${fmt(d.costs)}` + (d.checked ? '; אחרי בדיקת מהנדס' : '; בלי בדיקה') + (d.tenant ? '; עם שוכר' : '; ריק');
+    case 'bought': return `נקנה ב־${fmt(d.price)}: ${fmt(d.down)} מכספך` + (d.owed > 0 ? `, ${fmt(d.owed)} במשכנתה ל־${d.months} חודשים` : ', בלי הלוואה') + `; מיסים ושכר טרחה ${fmt(d.costs)}` + (d.checked ? '; אחרי בדיקת מהנדס' : '; בלי בדיקה') + (d.tenant ? '; עם שוכר' : '; ריק');
     case 'repair-asked': return (d.why === 'defect' ? (d.known ? 'הליקוי שנמצא בבדיקה דורש תיקון' : 'התגלה ליקוי שלא נבדק לפני הקנייה') : 'השוכר ביקש תיקון') + `: ${fmt(d.cost)}`;
     case 'repaired': return `התיקון נעשה: ${fmt(d.cost)}` + (d.forced ? ' — אחרי שחיכה עד שאי אפשר היה לדחות, ולכן יקר יותר' : d.waited ? ` — אחרי ${d.waited === 1 ? 'חודש' : d.waited + ' חודשים'} של המתנה` : ' — באותו חודש');
     case 'repair-waits': return `תיקון מחכה כבר ${d.months === 1 ? 'חודש' : d.months + ' חודשים'}` + (d.tired ? ' (לא היה לך כוח לטפל בו)' : '') + `; היחסים עם השוכר ${d.rel} מתוך ${PROPERTY.care.relMax}`;
@@ -89,7 +89,7 @@ function businessCard(st, a, flows) {
   const owed0 = loan ? loan.principal : 0;
   return { id: a.id, kind: a.kind, kindName: KIND_NAME[a.kind], name: a.name, country: 'il', status: a.status, since: a.since, sinceText: dateText(a.since),
     financed: stake ? (a.price > 0 ? `שילמת ${fmt(a.price)} מכספך על החלק שלך` : 'החלק שלך ניתן תמורת עבודה, בלי כסף') : loan || a.loanId != null ? `מחיר ${fmt(a.price)}: ${fmt(a.price - owed0)} מכספך` + (loan ? `, והשאר בתשלומים לבעלים הקודם (נשארו ${fmt(loan.balance)})` : ', והתשלומים לבעלים הקודם הסתיימו') : `מחיר ${fmt(a.price)}, שולם כולו מכספך`,
-    partners: stake ? 'שותפות: החלק שלך רשום בספרים לפי מה שהשקעת; השותף מנהל את הדוכן איתך' : 'בלי שותפים. עובד אחד בשכר',
+    partners: stake ? 'שותפות: החלק שלך רשום בספרים לפי מה שהשקעת; הדוכן מנוהל יחד' : 'בלי שותפים. עובד אחד בשכר',
     value: realisable(a), book: a.book, debt: loan ? loan.balance : 0, income: fl.income, expense: fl.expense, cashflow: fl.income - fl.expense,
     state: a.status !== 'active' ? 'נסגר' : stake ? (a.season && st.month <= a.season.until ? 'העונה פעילה' : 'בין עונות') : `${a.months} חודשים פעיל`,
     events: stake ? (a.last ? [{ m: a.last.m, when: monthText(a.last.m), text: a.last.writeDown > 0 ? `סוף עונה: החלק ירד בערכו ב־${fmt(a.last.writeDown)}` : `סוף עונה: נכנסו ${fmt(a.last.net)} אחרי מס` }] : [])
@@ -104,7 +104,7 @@ function propertyCard(st, p, flows) {
     p.status === 'listed' ? (p.listing.forced && st.arrangement ? null : { kind: 'prop-unlist', args: { id: p.id }, label: 'להוריד מהשוק…' }) : { kind: 'prop-list', args: { id: p.id, quick: false }, label: 'להציע למכירה…' },
     p.status === 'listed' ? null : { kind: 'prop-list', args: { id: p.id, quick: true }, label: 'מכירה מהירה…' }].filter(Boolean);
   return { id: p.id, kind: 'property', kindName: KIND_NAME.property, name: p.name, country: p.country, status: p.status, since: p.since, sinceText: dateText(p.since),
-    financed: `מחיר ${fmt(p.paid)}: ${fmt(p.down)} מכספך` + (p.owed0 > 0 ? `, ${fmt(p.owed0)} במשכנתה` + (loan ? ` (נשארו ${fmt(loan.balance)}, ${fmt(loan.payment)} בחודש)` : sold ? ' (סולקה במכירה)' : ' (נפרעה)') : ', בלי הלוואה') + `; מסים, שכר טרחה והמרה ${fmt(p.buyCosts)}`,
+    financed: `מחיר ${fmt(p.paid)}: ${fmt(p.down)} מכספך` + (p.owed0 > 0 ? `, ${fmt(p.owed0)} במשכנתה` + (loan ? ` (נשארו ${fmt(loan.balance)}, ${fmt(loan.payment)} בחודש)` : sold ? ' (סולקה במכירה)' : ' (נפרעה)') : ', בלי הלוואה') + `; מיסים, שכר טרחה והמרה ${fmt(p.buyCosts)}`,
     partners: 'בלי שותפים — בבעלותך המלאה' + (sold ? '' : p.manage === 'agent' ? '; מנוהל בידי חברת ניהול' : '; בניהול שלך'),
     value: property.propRealisable(st, p), book: p.book, debt: loan ? loan.balance : 0, income: fl.income, expense: fl.expense, cashflow: fl.income - fl.expense,
     state: sold ? `נמכר ב${monthText(p.sold.m)}` : (p.status === 'listed' ? (p.listing.forced ? `במכירה מהירה בגלל הסדר החוב (צפי: ${monthText(p.listing.due)}) · ` : `מוצע למכירה (צפי: ${monthText(p.listing.due)}) · `) : '') + (p.lease ? `שוכר משלם ${fmt(rent)} בחודש, חוזה עד ${monthText(p.lease.until)}; יחסים ${p.rel} מתוך ${A.relMax}` : p.vacant <= 0 ? 'ריק מהחודש הזה' : p.vacant === 1 ? 'ריק כבר חודש' : `ריק כבר ${p.vacant} חודשים`) + (p.request ? ` · תיקון מחכה (${fmt(p.cur === 'ILS' ? p.request.cost : invest.toLocal(p.request.cost, st.world.market.eurPpm))})` : ''),
@@ -140,7 +140,7 @@ function opportunities(st, c) {
     const wait = offerWait(st, kind); if (wait) { out.push({ id: 'offer-' + kind, title: K.name, lines: [wait.text], actions: [] }); continue; }
     const o = offerOf(st, kind); if (!o) continue;
     const rate = w.market.eurPpm, eur = (x) => '€' + Math.round(x / 100).toLocaleString('en-US'), q = property.buyQuote(st, o, { price: o.checked && o.defect > 0 ? o.price - Math.floor(o.defect * 0.8) : o.price });
-    out.push({ id: 'offer-' + kind, title: o.name, lines: [`מחיר ${eur(o.price)} — היום ${fmt(invest.payCost(o.price, rate).base)}. שכר דירה ${eur(o.rent)} בחודש (${pc(o.yieldBp)} בשנה, לפני הוצאות ומס).`,
+    out.push({ id: 'offer-' + kind, title: o.name, lines: [`מחיר ${eur(o.price)} — היום ${fmt(invest.payCost(o.price, rate).base)}. שכר דירה ${eur(o.rent)} בחודש (תשואה שנתית ברוטו של ${pc(o.yieldBp)}, לפני הוצאות ומס).`,
       o.tenantMonths > 0 ? `יש שוכר, חוזה לעוד ${o.tenantMonths} חודשים.` : 'הנכס ריק.', o.checked ? (o.defect > 0 ? `נבדק: נמצא ליקוי (${eur(o.defect)}), והמחיר ירד בהתאם.` : 'נבדק: לא נמצא ליקוי.') : 'לא נבדק.',
       `שער היום: €1 = ${eurText(rate)}. כל המרה עולה ${pc(100)}.`, q.ok ? `כדי לקנות צריך ${fmt(q.cash)} בחשבון.` : q.text],
       actions: [o.checked ? null : { kind: 'offer-check', args: { kind }, label: 'בדיקת מהנדס…' }, { kind: 'offer-buy', args: { kind }, label: 'לקנות…' }, { kind: 'offer-pass', args: { kind }, label: 'לוותר — ההצעה הבאה ביום החיובים…' }].filter(Boolean) });

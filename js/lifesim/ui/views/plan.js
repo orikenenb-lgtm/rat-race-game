@@ -6,7 +6,7 @@ import { L } from '../store.js';
 import { LIFESTYLE, HOUSING, LOAN_NO, chanceText, netOf, gg } from '../text.js';
 
 const LIMIT = { extra: [0, 1, 2], study: [0, 2, 3], side: [0, 1, 2, 3], people: [0, 1] };
-const HELP = { extra: 'משמרת נוספת במשרה מלאה: עוד שכר, פחות אנרגיה.', study: 'מסלול לימודים, כשיש אחד פעיל.', side: 'זמן לעסק או לפרויקט צד. חנות צריכה בלוק אחד לפחות.', people: 'זמן עם אנשים: +1 אנרגיה, והקשרים נשמרים.' };
+const HELP = { extra: 'משמרת נוספת במשרה מלאה: עוד שכר, פחות אנרגיה.', study: 'מסלול לימודים, כשיש אחד פעיל.', side: 'זמן לעסק או לעבודה מהצד. חנות צריכה בלוק אחד לפחות.', people: 'זמן עם אנשים: +1 אנרגיה, והקשרים נשמרים.' };
 
 export function renderPlan(ctx) {
   const st = ctx.st, ui = ctx.ui, ready = st.flow.state === 'board-ready' && st.status === 'active';
@@ -55,7 +55,7 @@ export function renderPlan(ctx) {
         energyNow === 0 && (pm.dropped || pm.eased) ? h('div', { class: 'ls-drop', id: 'lsDrop' },
           h('h3', null, 'האנרגיה אפסה: על מה מוותרים בחודש הבא?'),
           pm.eased ? h('p', { class: 'ls-ok' }, 'התוכנית כבר הוקלה לעומת החודש שעבר, ולכן לא נדרש ויתור נוסף.')
-            : [h('p', { class: 'note' }, 'חודש שמתחיל באנרגיה 0 רץ בלי פעילות אחת. בלי בחירה מוותרים על הראשונה ברשימה. ויתור על עבודה הוא חודש בלי שכר.'),
+            : [h('p', { class: 'note' }, 'חודש שמתחיל באנרגיה 0 עובר בלי פעילות אחת. בלי בחירה מוותרים על הראשונה ברשימה. ויתור על עבודה הוא חודש בלי שכר.'),
               h('div', { class: 'ls-radio', role: 'group', 'aria-label': 'על מה לוותר' }, L.time.DROP_ORDER.filter((k) => (k === 'work' ? pm.load.blocks > 0 : pm.plan[k] > 0)).map((k) =>
                 h('button', { class: 'chip', 'aria-pressed': String(pm.dropped === k), k: 'pl-drop-' + k, 'data-drop': k, disabledWhy: lock, act: lock ? null : plan({ drop: k }, 'נרשם: בחודש הבא מוותרים על ' + L.time.NAMES[k] + '.', 'pl-drop-' + k) }, L.time.NAMES[k])))]) : null,
         h('div', { class: 'acts' },
@@ -101,7 +101,7 @@ function credit(ctx, lock, plan, payText) {
     asked ? h('p', { class: 'ls-ok', id: 'lsLoanAsked' }, '✔ ביקשת ', money(asked.amount), ' ל־', num(asked.months), ' חודשים. הבנק מחליט ביום החיובים הקרוב, לפי המצב באותו יום. ', h('button', { class: 'ls-link', k: 'pl-loan-undo', disabledWhy: lock, act: lock ? null : plan({ borrow: null }, 'בקשת ההלוואה בוטלה.', 'pl-loan') }, 'לבטל'))
       : [h('div', { class: 'ls-radio', role: 'group', 'aria-label': 'סכום ההלוואה' }, AMOUNTS.map((a) => h('button', { class: 'chip', 'aria-pressed': String(d.amount === S(a)), k: 'pl-la-' + a, 'data-loan-amount': a, act: () => { d.amount = S(a); ctx.redraw(); } }, money(S(a))))),
         h('div', { class: 'ls-radio', role: 'group', 'aria-label': 'לכמה חודשים' }, MONTHS.map((m) => h('button', { class: 'chip', 'aria-pressed': String(d.months === m), k: 'pl-lm-' + m, 'data-loan-months': m, act: () => { d.months = m; ctx.redraw(); } }, num(m), ' חודשים'))),
-        offer.ok ? h('p', { id: 'lsLoanOffer' }, 'לפי המצב היום הבנק היה מאשר: החזר של ', h('b', null, money(offer.payment)), ' בחודש, ריבית שנתית ', rich(pct(offer.rateBp)), ' (צמודה לפריים), עמלה חד־פעמית ', money(offer.fee), '. סך הכול יוחזרו בערך ', money(offer.payment * d.months), '.')
+        offer.ok ? h('p', { id: 'lsLoanOffer' }, 'לפי המצב היום הבנק היה מאשר: החזר של ', h('b', null, money(offer.payment)), ' בחודש, ריבית שנתית ', rich(pct(offer.rateBp)), ' (פריים ועוד ', rich(pct(offer.rateBp - st.macro.primeBp)), '), עמלה חד־פעמית ', money(offer.fee), '. סך הכול יוחזרו בערך ', money(offer.payment * d.months), '.')
           : h('p', { class: 'ls-why', id: 'lsLoanNo' }, '✖ לפי המצב היום הבנק היה מסרב: ', rich(LOAN_NO[offer.reason] || offer.reason), offer.reason === 'dti' && offer.maxPayment > 0 ? [' ההחזר הגבוה ביותר שאפשר: ', money(offer.maxPayment), '.'] : null),
         h('button', { k: 'pl-loan', id: 'lsLoanAsk', disabledWhy: lock || (!offer.ok ? 'הבנק היה מסרב לבקשה הזאת היום.' : null), act: lock || !offer.ok ? null : plan({ borrow: { amount: d.amount, months: d.months } }, 'הבקשה נרשמה. הבנק מחליט ביום החיובים.', 'pl-loan-undo') }, 'לבקש את ההלוואה'),
         h('p', { class: 'note' }, 'הלוואה היא התחייבות קבועה גם אם ההכנסה נפסקת. שאלה ליועץ על זה: במסך "יועץ ועזרה".')],

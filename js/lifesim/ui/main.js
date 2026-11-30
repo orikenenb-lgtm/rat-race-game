@@ -76,7 +76,7 @@ function absorb(a, r, events) {
     } else if (p.scope === 'board') {
       const world = !!L.worldDecisions.DECISIONS[p.kind] || ui.tab === 'globe';                            // a decision of the globe screen (globe/decisions.js): its own lines, shown there
       if (world) wantFocus = '#lsGlobeResH';
-      ui.last = r.applied ? { title: p.label + ' — בוצע', world, lines: Array.isArray(res.lines) ? res.lines : res.proceeds != null ? ['נכנסו לחשבון ' + L.money.fmt(res.proceeds) + ' ממכירת המלאי והציוד.', res.lease ? 'שולמו ' + L.money.fmt(res.lease) + ' על סיום חוזה השכירות.' : null, res.writeOff > 0 ? 'נרשם הפסד של ' + L.money.fmt(res.writeOff) + ' על ההשקעה.' : null, res.loanLeft > 0 ? 'החוב לבעלים הקודם (' + L.money.fmt(res.loanLeft) + ') נשאר.' : null].filter(Boolean) : [], time: [], events, story: ui.turnNotes }
+      ui.last = r.applied ? { title: p.label + ' — בוצע', world, lines: Array.isArray(res.lines) ? res.lines : res.proceeds != null ? ['נכנסו לחשבון ' + L.money.fmt(res.proceeds) + ' ממכירת המלאי והציוד.', res.lease ? 'שולמו ' + L.money.fmt(res.lease) + ' על סיום חוזה השכירות.' : null, res.writeOff > 0 ? 'נרשם הפסד של ' + L.money.fmt(res.writeOff) + ' על ההשקעה.' : null, res.loanLeft > 0 ? 'החוב על קניית החנות (' + L.money.fmt(res.loanLeft) + ') נשאר.' : null].filter(Boolean) : [], time: [], events, story: ui.turnNotes }
         : { title: 'לא בוצע', world, lines: [r.text || 'ההחלטה כבר לא אפשרית. שום דבר לא השתנה.'], time: [], events: [] };
       announce(ui.last.title);
     } else {
@@ -162,7 +162,7 @@ const ctx = {
     const st = store.state, ended = st.status !== 'active'; ui.trigger = trig();
     ui.ask = { id: 'upgrade', title: 'להמשיך לפי הכללים החדשים?', yes: 'כן, לעבור לכללים החדשים', cost: { money: 0, days: 0 }, time: null,
       lines: ['מה נשאר כמו שהוא: הכסף, החובות, העבודה, העסק, האנשים והסיפור.',
-        'מה משתנה: יעדי הפרק נספרים גם מעסק ולא רק ממשכורת; כרית, חודשים נקיים וגידול בשווי נספרים רק כל עוד הם מתקיימים; השווי הנקי סופר עסק לפי מה שאפשר לקבל עליו היום.',
+        'מה משתנה: יעדי הפרק נספרים גם מעסק ולא רק ממשכורת; כרית ביטחון, חודשים נקיים וגידול בשווי נספרים רק כל עוד הם מתקיימים; השווי הנקי סופר עסק לפי מה שאפשר לקבל עליו היום.',
         'מה נוסף: שאלות ליועץ באבני דרך, מעבר לחדר זול יותר, ותקרה לחוב של הסדר חוב.',
         'מה נעשה קשה יותר: הוצאות לא צפויות גדולות יותר, עבודה פחות בטוחה, ואנרגיה נמוכה מסכנת את העבודה.',
         ended ? 'החיים האלה נעצרו בקריסה. בכללים החדשים הקריסה הופכת להסדר חוב, והחיים ממשיכים מאותה נקודה.' : null,
@@ -174,7 +174,7 @@ const ctx = {
   },
   askNewLife() {
     const st = store.state; ui.trigger = trig();
-    ui.ask = { id: 'new-life', title: 'להתחיל חיים חדשים?', lines: ['החיים הנוכחיים (זרע ' + st.seed + ', ' + L.clock.dateText(st.clock.day) + ') יוחלפו בחיים חדשים.', 'אי אפשר לבטל את זה אחר כך.'], cost: { money: 0, days: 0 }, time: null, yes: 'כן, חיים חדשים',
+    ui.ask = { id: 'new-life', title: 'להתחיל חיים חדשים?', lines: ['החיים הנוכחיים (קוד ' + st.seed + ', ' + L.clock.dateText(st.clock.day) + ') יוחלפו בחיים חדשים.', 'אי אפשר לבטל את זה אחר כך.'], cost: { money: 0, days: 0 }, time: null, yes: 'כן, חיים חדשים',
       run: () => { Object.assign(ui, { screen: 'opening', opening: freshOpening(), last: null, advLast: null, turnNotes: [] }); store.state = null; wantFocus = '#lsH'; render(); } };
     render();
   },
@@ -227,9 +227,9 @@ function renderDialog() {
   const c = m.cost || { money: 0, days: 0 }, due = m.time ? m.time.due : null;
   dlg.replaceChildren(h('div', { class: 'ls-dlg' },
     h('h2', { id: 'lsDlgT', tabindex: '-1' }, rich(m.title)),
-    m.insult ? h('div', { class: 'ls-dlg-risk', id: 'lsDlgRisk', role: 'note' }, h('b', null, '⚠ זו הצעה מעליבה.'), ' הסיכון: ', rich(pct(m.insult.endBp)), ' שהמשא ומתן נגמר במקום · ', rich(pct(m.insult.hardenBp)), ' שהמחיר הנמוך ביותר של הבעלים עולה.') : null,
+    m.insult ? h('div', { class: 'ls-dlg-risk', id: 'lsDlgRisk', role: 'note' }, h('b', null, '⚠ זו הצעה מעליבה.'), ' הסיכון: ', rich(pct(m.insult.endBp)), ' שהמשא ומתן נגמר במקום · ', rich(pct(m.insult.hardenBp)), ' שהמחיר הנמוך ביותר שיתקבל עולה.') : null,
     lines(m.lines),
-    m.question != null ? h('p', { class: 'ls-dlg-due', id: 'lsDlgQ' }, m.question ? 'עולה: שאלה אחת ליועץ.' : 'לא עולה שאלה.') : null,
+    m.question != null ? h('p', { class: 'ls-dlg-due', id: 'lsDlgQ' }, m.question ? 'המחיר: שאלה אחת ליועץ.' : 'לא נספר כשאלה.') : null,
     h('div', { class: 'grid ls-dlg-cost', id: 'lsDlgCost' },
       h('div', { class: 'row' }, h('span', null, 'עלות'), h('b', null, c.money ? money(c.money) : 'בלי תשלום')),
       h('div', { class: 'row' }, h('span', null, 'זמן'), h('b', null, c.days ? rich(days(c.days)) : 'לא לוקח זמן'))),
@@ -277,7 +277,7 @@ function banners() {
   if (store && store.saveFailed && !store.foreign) out.push(h('p', { class: 'ls-banner warn', id: 'lsSaveFail', role: 'alert' }, 'השמירה האחרונה נכשלה (האחסון במכשיר מלא או חסום). מה שעשית מאז לא שמור. ', h('button', { class: 'ls-link', k: 'resave', act: () => { const r = store.save(); announce(r.ok ? 'נשמר.' : 'השמירה עדיין נכשלת.'); render(); } }, 'לנסות לשמור שוב')));
   if (info && info.source === 'backup' && !ui.hideInfo) out.push(h('p', { class: 'ls-banner warn', id: 'lsRecovered', role: 'status' }, 'השמירה האחרונה לא נקראה, ולכן המשכנו מהשמירה שלפניה. ייתכן שהפעולה האחרונה שלך חסרה. העותק הלא־קריא נשמר בצד. ', h('button', { class: 'ls-link', k: 'hide-info', act: () => { ui.hideInfo = true; render(); } }, 'הבנתי')));
   else if (info && info.resumed && info.resumed.steps.length && !ui.hideInfo) out.push(h('p', { class: 'ls-banner', id: 'lsResumed', role: 'status' }, 'המשכת מהשמירה. ', resumeText(info.resumed), ' ', h('button', { class: 'ls-link', k: 'hide-info', act: () => { ui.hideInfo = true; render(); } }, 'הבנתי')));
-  if (ui.error) out.push(h('p', { class: 'ls-banner warn', id: 'lsError', role: 'alert' }, rich(ui.error), ' ', h('button', { class: 'ls-link', k: 'hide-err', act: () => { ui.error = null; render(); } }, 'סגור')));
+  if (ui.error) out.push(h('p', { class: 'ls-banner warn', id: 'lsError', role: 'alert' }, rich(ui.error), ' ', h('button', { class: 'ls-link', k: 'hide-err', act: () => { ui.error = null; render(); } }, 'לסגור')));
   return out;
 }
 function resumeText(res) {

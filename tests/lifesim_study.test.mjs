@@ -196,7 +196,7 @@ const grind = (blocks) => (st) => steady(st, { plan: { study: st.study && !st.st
   const mid = reload(st); eq(mid.flow.state === 'returning' || mid.flow.state === 'board-ready', true, 'I a reload after the confirmation finishes the decision');
   ok(mid.study && mid.study.paid === act.cost.money && bal(mid, 'X:study') === act.cost.money, 'I …and the registration was applied exactly once');
   send(st, 'apply'); send(st, 'returned'); eq(J(st.study), J(mid.study), 'I the same decision without a reload gives the same course');
-  const again = land(st, POS.college); ok(again.landed && again.landed.none && /כבר רצים/.test(again.landed.text) && st.flow.state === 'returning', 'I while studying the college square is a short square');
+  const again = land(st, POS.college); ok(again.landed && again.landed.none && /כבר פעילים/.test(again.landed.text) && st.flow.state === 'returning', 'I while studying the college square is a short square');
   eq(sick(st), [], 'I healthy');
 }
 done();

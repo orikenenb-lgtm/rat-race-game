@@ -86,13 +86,13 @@ export function chapterStatus(st) {
   const outgo = st.household && st.household.housing ? monthlyOutgo(st) : 0, nw = v3 ? netWorth(st) : st.household.cash + (Array.isArray(st.assets) ? st.assets.reduce((s, a) => s + (a && a.status === 'active' ? a.book : 0), 0) : 0) - debts(st);
   const num = {
     work: () => { const have = v3 ? ch.earn : st.work.employedMonths; return { have, need: c.workMonths, unit: 'months', progress: `${Math.min(have, c.workMonths)} מתוך ${c.workMonths} חודשים`,
-      counts: v3 ? `נספר כל חודש שבו שולמה משכורת, וכל חודש שבו עסק שלך פעל (חנות שפרסמה תוצאות חודש, או עונה של הדוכן). חודש נספר פעם אחת. עד עכשיו: ${st.work.employedMonths} חודשי משכורת, ${Math.max(0, ch.earn - st.work.employedMonths)} חודשים של עסק בלבד.` : 'נספר כל חודש שבו שולמה משכורת.' }; },
+      counts: v3 ? `נספר כל חודש שבו שולמה משכורת, וכל חודש שבו עסק שלך פעל (חנות שסיימה חודש פעילות, או עונה של הדוכן). חודש נספר פעם אחת. עד עכשיו: ${st.work.employedMonths} חודשי משכורת, ${Math.max(0, ch.earn - st.work.employedMonths)} חודשים של עסק בלבד.` : 'נספר כל חודש שבו שולמה משכורת.' }; },
     cushion: () => { const want = outgo * c.cushionMonths; return { have: st.household.cash, need: want, unit: 'agorot', progress: `בחשבון ${fmt(st.household.cash)} מתוך ${fmt(want)}` + (st.overdraft.balance > 0 ? ' · יש מינוס' : ''),
       counts: v3 ? `נספר רק כל עוד זה נכון: אין מינוס, ובחשבון יש לפחות פעמיים ההוצאה החודשית הרגילה (${fmt(outgo)}). כשהכסף יורד מתחת לזה היעד מפסיק להיספר, וחוזר כשהכרית חוזרת.` : `נספר בפעם הראשונה שבחשבון יש פעמיים ההוצאה החודשית הרגילה (${fmt(outgo)}) ואין מינוס.` }; },
     self: () => ({ have: g.selfStreak, need: c.selfMonths, unit: 'months', progress: `${Math.min(g.selfStreak, c.selfMonths)} מתוך ${c.selfMonths} חודשים רצופים`,
       counts: v3 ? 'נספר חודש שבו ההכנסה מעבודה ומעסק (שכר נטו, ועוד מה שהעסק השאיר אחרי מס) כיסתה את כל הוצאות הבית של אותו חודש. תמיכה מהמשפחה והלוואות לא נספרות כהכנסה. אחרי ארבעה חודשים רצופים היעד הושג ונשאר.' : 'נספר חודש שבו השכר נטו כיסה את כל הוצאות אותו חודש.' }),
     clean: () => { const wantN = v3 && ch.lost.clean != null ? c.cleanRegain : c.cleanMonths; return { have: g.cleanStreak, need: wantN, unit: 'months', progress: `${Math.min(g.cleanStreak, wantN)} מתוך ${wantN} חודשים רצופים` + (v3 && ch.lost.clean != null ? ' (כדי לחזור)' : ''),
-      counts: v3 ? `נספר חודש בלי חשבון שלא שולם ובלי תשלום הלוואה שהוחמץ. אחרי תשעה כאלה ברצף היעד נספר — כל עוד אין חשבון פתוח. חשבון שלא שולם מפסיק את הספירה, ושלושה חודשים נקיים ברצף מחזירים אותה.` : 'נספר חודש בלי חשבון שלא שולם ובלי תשלום הלוואה שהוחמץ.' }; },
+      counts: v3 ? `נספר חודש בלי חשבון שלא שולם ובלי תשלום הלוואה שלא שולם. אחרי תשעה כאלה ברצף היעד נספר — כל עוד אין חשבון שלא שולם. חשבון שלא שולם מפסיק את הספירה, ושלושה חודשים נקיים ברצף מחזירים אותה.` : 'נספר חודש בלי חשבון שלא שולם ובלי תשלום הלוואה שלא שולם.' }; },
     grow: () => { const want = g.openNetWorth + outgo * c.growMonths; return { have: nw, need: want, unit: 'agorot', progress: `שווי נקי ${fmt(nw)}; היעד ${fmt(want)}`,
       counts: v3 ? `נספר רק כל עוד זה נכון: השווי הנקי — מזומן, ועוד מה שאפשר לקבל היום על עסק אם סוגרים אותו, פחות כל החובות — גבוה ממה שהיה בגיל 18 (${fmt(g.openNetWorth)}) בשלושה חודשי הוצאות לפחות. מחיר ששולם על חנות לא נספר כשווי.` : `נספר בפעם הראשונה שהשווי הנקי גבוה ממה שהיה בגיל 18 (${fmt(g.openNetWorth)}) בשלושה חודשי הוצאות.` }; },
   };
@@ -100,5 +100,5 @@ export function chapterStatus(st) {
     done: g.done[x.id] != null, since: g.done[x.id] == null ? null : g.done[x.id], lost: v3 && ch.lost[x.id] != null ? ch.lost[x.id] : null, ...num[x.id]() }));
   const tracks = {}; for (const t of Object.keys(TRACKS)) { const of = rows.filter((r) => r.tracks.includes(t)); tracks[t] = { name: TRACKS[t], total: of.length, done: of.filter((r) => r.done).length }; }
   return { chapter: 1, total, need, done, missing: CHAPTER1_GOALS.filter((x) => g.done[x.id] == null).map((x) => x.id), open: done.length >= need || g.completedMonth != null, holding: done.length >= need, completedMonth: g.completedMonth,
-    rows, tracks, rule: `הפרק נפתח כש־${need} מתוך ${total} היעדים מתקיימים באותו יום חיובים, בלי חשבון שלא שולם ובלי הסדר חוב פעיל. פרק שנפתח נשאר פתוח.` };
+    rows, tracks, rule: `הפרק מושלם, והפרק הבא נפתח, כש־${need} מתוך ${total} היעדים מתקיימים באותו יום חיובים, בלי חשבון שלא שולם ובלי הסדר חוב פעיל. פרק שהושלם נשאר כזה.` };
 }

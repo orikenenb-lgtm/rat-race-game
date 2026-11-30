@@ -5,7 +5,7 @@
 export const CH1_FOLLOWUPS = Object.freeze([
   { id: 'friend_repays', kind: 'follow-up', tone: 'good', feel: 'trust', title: 'הכסף חזר',
     when: { need: ['lent:friend>=1'] }, max: 2, cast: ['friend'], amounts: { falafel: 45 }, rates: { all: 10000 },
-    context: '{name:friend} {g.friend:מעביר|מעבירה} לך את הכסף, יום לפני המועד שסיכמתם. "סגרנו. ותודה שלא נשאלתי על זה כל יומיים."',
+    context: '{name:friend} {g.friend:מעביר|מעבירה} לך את הכסף, יום לפני המועד שסיכמתם. "סגרנו. ותודה שלא שאלת אותי על זה כל יומיים."',
     choices: [
       { id: 'accept', kind: 'other', label: 'לקבל, ולהגיד תודה', effects: [{ repay: ['friend', 'all', 'החזר הלוואה מ{name:friend}'] }, { trust: ['friend', 1] }, { mem: ['friend', 'repaid'] }] },
       { id: 'falafel', kind: 'money', label: 'לקבל, ולהזמין {g.friend:אותו|אותה} לפלאפל על חשבונך ({amt:falafel})',
@@ -46,9 +46,9 @@ export const CH1_FOLLOWUPS = Object.freeze([
     when: { need: ['lent:friend>=1'] }, max: 2, cast: ['friend'], rates: { all: 10000 },
     context: '{name:friend} {g.friend:סוגר|סוגרת} את היתרה. "עכשיו אני רשמית לא {g.friend:חייב|חייבת} לך כלום. חוץ מטובה."',
     choices: [
-      { id: 'ok', kind: 'other', label: 'לקבל', effects: [{ repay: ['friend', 'all', 'סגירת הלוואה מ{name:friend}'] }, { trust: ['friend', 1] }, { mem: ['friend', 'repaid'] }] },
+      { id: 'ok', kind: 'other', label: 'לקבל', effects: [{ repay: ['friend', 'all', 'החזר אחרון על ההלוואה ל{name:friend}'] }, { trust: ['friend', 1] }, { mem: ['friend', 'repaid'] }] },
       { id: 'write', kind: 'check', label: 'לקבל, ולהציע שבפעם הבאה תכתבו הכול מראש',
-        effects: [{ repay: ['friend', 'all', 'סגירת הלוואה מ{name:friend}'] }, { trust: ['friend', 1] }, { mem: ['friend', 'repaid'] }, { flag: 'loans_in_writing' }] },
+        effects: [{ repay: ['friend', 'all', 'החזר אחרון על ההלוואה ל{name:friend}'] }, { trust: ['friend', 1] }, { mem: ['friend', 'repaid'] }, { flag: 'loans_in_writing' }] },
     ], wait: 0, default: 'ok' },
 
   { id: 'friend_sorted', kind: 'follow-up', tone: 'good', feel: 'joy', title: 'הרכב יצא מהמוסך', cast: ['friend'],
@@ -65,7 +65,7 @@ export const CH1_FOLLOWUPS = Object.freeze([
   { id: 'boss_remembers', kind: 'follow-up', tone: 'good', feel: 'pride', title: 'לא שכחתי', max: 2, cast: ['employer'], amounts: { bonus: 350 },
     context: '{name:employer} {g.employer:עוצר|עוצרת} אותך ליד הלוקרים. "לא שכחתי. {g:אתה בוחר|את בוחרת}."',
     choices: [
-      { id: 'bonus', kind: 'money', label: 'תוספת חד־פעמית בתלוש ({amt:bonus})', effects: [{ in: ['extra', 'bonus', 'מענק מהמעסיק'] }] },
+      { id: 'bonus', kind: 'money', label: 'תוספת חד־פעמית בתלוש ({amt:bonus})', effects: [{ in: ['extra', 'bonus', 'בונוס חד־פעמי מהעבודה'] }] },
       { id: 'letter', kind: 'other', label: 'מכתב המלצה כתוב, לכל מקרה', later: 'לא שווה כסף היום. אולי שווה הרבה ביום של חיפוש עבודה.', effects: [{ flag: 'reference_letter' }, { trust: ['employer', 1] }] },
       { id: 'shifts', kind: 'other', label: 'עדיפות בבחירת משמרות', effects: [{ flag: 'good_shifts' }, { energy: 1 }] },
     ], wait: 0, default: 'bonus' },
@@ -101,7 +101,7 @@ export const CH1_FOLLOWUPS = Object.freeze([
       { id: 'cheaper', w: 1, amounts: { price: 340 }, context: 'הרצון לא עבר. גם המבצע "רק היום" עדיין שם, ועכשיו המחיר {amt:price}.' },
     ],
     choices: [
-      { id: 'aside', kind: 'other', label: 'להעביר את ה־{amt:price} לצד, לפני שמשהו אחר ינצנץ', need: ['variant:forgot'], effects: [{ flag: 'buffer_habit' }] },
+      { id: 'aside', kind: 'other', label: 'להעביר את הסכום ({amt:price}) לצד, לפני שמשהו אחר ינצנץ', need: ['variant:forgot'], effects: [{ flag: 'buffer_habit' }] },
       { id: 'shrug', kind: 'other', label: 'לא לעשות עם זה כלום', need: ['variant:forgot'], effects: [] },
       { id: 'buy', kind: 'money', label: 'לקנות ({amt:price})', need: ['variant:cheaper'], effects: [{ out: ['leisure', 'price', 'אוזניות'] }, { energy: 1 }] },
       { id: 'skip', kind: 'decline', label: 'לוותר בכל זאת', need: ['variant:cheaper'], effects: [] },

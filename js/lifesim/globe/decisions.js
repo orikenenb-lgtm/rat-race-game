@@ -69,12 +69,12 @@ export const DECISIONS = Object.freeze({
     (st, a) => { const p = property.propOf(st, a.id); if (!p || p.status === 'sold') return { ok: false, reason: 'no-property', text: 'אין נכס כזה בבעלותך.' }; if (!['self', 'agent'].includes(a.manage) || a.manage === p.manage) return { ok: false, reason: 'same', text: 'כך הנכס כבר מנוהל.' };
       if (a.manage === 'self' && PROPERTY.kinds[p.kind].agentOnly) return { ok: false, reason: 'agent-only', text: 'נכס במדינה אחרת מנוהל רק דרך חברת ניהול מקומית.' };
       const A = PROPERTY.agent; return { ok: true, id: a.id + ':' + a.manage + ':' + st.month, instance: a.id, label: a.manage === 'agent' ? 'להעביר את ' + p.name + ' לחברת ניהול' : 'לנהל את ' + p.name + ' לבד',
-        lines: a.manage === 'agent' ? [`עלות: ${pc(A.feeBp)} משכר הדירה בכל חודש, וחודש שכירות על כל שוכר חדש.`, `תיקונים דרך החברה עולים ${pc(A.repairMarkBp)} יותר, והשוכרים שהיא מביאה מחמיצים תשלום לעיתים קרובות יותר.`, 'מה שמקבלים: תיקון לא מחכה כשאין לך כוח, ושוכר חדש נמצא מהר יותר.'] : ['בלי דמי ניהול ובלי תוספת על תיקונים.', `כשהאנרגיה שלך ${PROPERTY.self.tiredAt} או פחות, תיקון שהתבקש מחכה חודש — והשוכר זוכר.`] }; },
+        lines: a.manage === 'agent' ? [`עלות: ${pc(A.feeBp)} משכר הדירה בכל חודש, וחודש שכירות על כל שוכר חדש.`, `תיקונים דרך החברה עולים ${pc(A.repairMarkBp)} יותר, והשוכרים שהיא מביאה מאחרים בתשלום לעיתים קרובות יותר.`, 'מה שמקבלים: תיקון לא מחכה כשאין לך כוח, ושוכר חדש נמצא מהר יותר.'] : ['בלי דמי ניהול ובלי תוספת על תיקונים.', `כשהאנרגיה שלך ${PROPERTY.self.tiredAt} או פחות, תיקון שהתבקש מחכה חודש — והשוכר זוכר.`] }; },
     (st, a) => { const r = property.setManage(st, a.id, a.manage); return r.ok ? { ok: true, lines: [a.manage === 'agent' ? 'הנכס עבר לחברת ניהול.' : 'הנכס בניהול שלך.'] } : r; }),
   'prop-list': decision('prop-list',
     (st, a) => { const q = property.listQuote(st, a.id, !!a.quick); if (!q.ok) return q; const n = q.now, S = PROPERTY.sale;
       return { ok: true, id: a.id + ':' + (a.quick ? 'q' : 'n') + ':' + st.month, instance: a.id, label: (a.quick ? 'מכירה מהירה של ' : 'להציע למכירה את ') + propName(st, a.id),
-        lines: [a.quick ? `מכירה בתוך חודש, ב־${pc(S.quickBp)} מהשווי.` : `מציאת קונה לוקחת ${q.range[0]} עד ${q.range[1]} חודשים במצב המשק הזה. עד אז הנכס ממשיך לעבוד ולעלות כסף.`,
+        lines: [a.quick ? `מכירה בתוך חודש, ב־${pc(S.quickBp)} מהשווי.` : `מציאת קונה לוקחת ${q.range[0]} עד ${q.range[1]} חודשים במצב המשק הזה. עד אז הנכס ממשיך להכניס ולעלות כסף.`,
           `לפי המחירים של היום: מחיר ${fmt(n.price)}; תיווך ועורך דין ${fmt(n.agent + n.lawyer)}` + (n.fx ? `; המרת מטבע ${fmt(n.fx)}` : '') + (n.tax ? `; מס על הרווח ${fmt(n.tax)}` : '') + (n.loan ? `; סילוק המשכנתה ${fmt(n.loan)}` : '') + '.',
           n.net >= 0 ? `לחשבון ייכנסו בערך ${fmt(n.net)} — לפי המחיר ביום המכירה, לא היום.` : `המחיר לא מכסה את המשכנתה: יחסרו בערך ${fmt(-n.net)}, והמכירה תיסגר רק אם הסכום יהיה בחשבון.`,
           'אחרי המכירה הנכס לא שלך, ושכר הדירה מפסיק. אפשר להוריד את הנכס מהשוק עד שנמצא קונה.'] }; },
@@ -82,7 +82,7 @@ export const DECISIONS = Object.freeze({
   'prop-unlist': decision('prop-unlist',
     (st, a) => { const p = property.propOf(st, a.id); if (!p || p.status !== 'listed') return { ok: false, reason: 'not-listed', text: 'הנכס לא מוצע למכירה.' };
       if (p.listing.forced && st.arrangement) return { ok: false, reason: 'forced', text: 'הנכס נמכר כחלק מהסדר החוב: המשכנתה שלו נפרעת מהמכירה, ואי אפשר להוריד אותו מהשוק כל עוד ההסדר פעיל.' };
-      return { ok: true, id: a.id + ':' + st.month, instance: a.id, label: 'להוריד את ' + p.name + ' מהשוק', lines: ['המכירה מתבטלת, בלי עלות.', 'הנכס נשאר שלך וממשיך לעבוד.'] }; },
+      return { ok: true, id: a.id + ':' + st.month, instance: a.id, label: 'להוריד את ' + p.name + ' מהשוק', lines: ['המכירה מתבטלת, בלי עלות.', 'הנכס נשאר שלך וממשיך להניב.'] }; },
     (st, a) => { const r = property.unlist(st, a.id); return r.ok ? { ok: true, lines: ['הנכס ירד מהשוק.'] } : r; }),
   'fund-buy': decision('fund-buy',
     (st, a) => { const q = invest.buyQuote(st, a.amount); if (!q.ok) return q;

@@ -56,9 +56,9 @@ export const SHOP = Object.freeze({
   inspections: Object.freeze({
     look: { fee: 0, days: 0, label: 'להסתובב בחנות ולהסתכל', anchor: 'shelves', kind: 'inspect', reveals: ['equip', 'revenue'] },
     watch: { fee: 0, days: 1, label: 'לשבת יום מול החנות ולספור לקוחות', anchor: 'street', kind: 'inspect', reveals: ['revenue', 'area'] },
-    books: { fee: 900, days: 3, label: 'רואה חשבון עובר על הספרים', anchor: 'ledger', kind: 'paper', reveals: ['revenue', 'debt'] },
-    lease: { fee: 600, days: 2, label: 'עורך דין קורא את חוזה השכירות', anchor: 'lease', kind: 'paper', reveals: ['lease'] },
-    tech: { fee: 350, days: 1, label: 'טכנאי בודק את הציוד', anchor: 'equipment', kind: 'inspect', reveals: ['equip'] },
+    books: { fee: 900, days: 3, label: 'בדיקת הספרים אצל רואה חשבון', anchor: 'ledger', kind: 'paper', reveals: ['revenue', 'debt'] },
+    lease: { fee: 600, days: 2, label: 'בדיקת חוזה השכירות אצל עורך דין', anchor: 'lease', kind: 'paper', reveals: ['lease'] },
+    tech: { fee: 350, days: 1, label: 'בדיקת הציוד בידי טכנאי', anchor: 'equipment', kind: 'inspect', reveals: ['equip'] },
   }),
   lookBandBp: 2000, watchBandBp: 500,                          // how wide the turnover estimate is after looking / after a day of counting
   offerSteps: [500, 1000, 1500, 2000, 3000],                   // the ready-made lower offers (bp under the standing price)
@@ -70,7 +70,7 @@ export const SHOP = Object.freeze({
 
 export const TEXT = Object.freeze({
   title: 'הזדמנות עסקית — חנות ראשונה',
-  intro: (o, shop) => `${o.name}, הבעלים של ${shop}, ${o.g === 'f' ? 'מציעה' : 'מציע'} את העסק למכירה.`,
+  intro: (o, shop) => `${o.name}, ${o.g === 'f' ? 'בעלת' : 'בעל'} ${shop}, ${o.g === 'f' ? 'מציעה' : 'מציע'} את העסק למכירה.`,
   questions: Object.freeze({
     reason: 'למה העסק נמכר?', revenue: 'כמה נכנס בחודש?', lease: 'מה מצב חוזה השכירות?', equip: 'מה מצב הציוד?',
     area: 'מה קורה באזור — מתחרים, שינויים?', debt: 'יש חובות לספקים?', finance: 'אפשר לשלם חלק עכשיו והשאר בתשלומים?',
@@ -86,8 +86,8 @@ export const TEXT = Object.freeze({
   mood: Object.freeze({ calm: '{g.owner:סבלני|סבלנית}', tense: '{g.owner:מתחיל|מתחילה} לאבד סבלנות', final: 'לא {g.owner:מוכן|מוכנה} להתמקח יותר', ended: '{g.owner:נעלב|נעלבה} — אין יותר על מה לדבר במחיר', agreed: '{g.owner:מרוצה|מרוצה} מהסיכום' }),
   blocked: Object.freeze({
     closed: 'ההצעה כבר לא פתוחה.', done: 'כבר נעשה.', 'no-cash': (x) => `חסרים ${x} בחשבון.`, 'past-deadline': 'הבדיקה תסתיים אחרי שההצעה תפוג.',
-    final: 'הבעלים לא {g.owner:מוכן|מוכנה} להמשיך להתמקח. המחיר האחרון עומד.', agreed: 'כבר סיכמתם על מחיר.', 'bad-amount': 'הסכום צריך להיות בין הרצפה המותרת למחיר הנוכחי.',
-    'ask-first': 'קודם צריך לשאול את הבעלים אם אפשר לשלם בתשלומים.', 'no-finance': 'הבעלים רוצה את כל הסכום במזומן.',
+    final: '{g.owner:בעל החנות לא מוכן|בעלת החנות לא מוכנה} להמשיך להתמקח. המחיר האחרון עומד.', agreed: 'כבר סיכמתם על מחיר.', 'bad-amount': 'הסכום צריך להיות בין ההצעה הנמוכה ביותר שמותרת למחיר הנוכחי.',
+    'ask-first': 'קודם צריך לשאול את {g.owner:בעל|בעלת} החנות אם אפשר לשלם בתשלומים.', 'no-finance': '{g.owner:בעל החנות רוצה|בעלת החנות רוצה} את כל הסכום במזומן.',
     arrangement: 'בזמן הסדר חוב אי אפשר לקחת התחייבות חדשה.', 'has-business': 'כבר יש לך עסק פעיל.', 'no-quota': 'לא נשארו שאלות ליועץ.',
     'same-question': 'היועץ כבר ענה על השאלה הזאת — התשובה שמורה, ואין מידע חדש לשאול עליו.', ended: 'המשחק הזה הסתיים.',
   }),

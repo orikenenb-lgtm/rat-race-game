@@ -49,7 +49,7 @@ export function openBusiness(st, spec) {
   const lines = [['A:business:' + spec.id, price], ['A:cash', -down]]; let loanId = null;
   if (owed > 0) {
     loanId = st.nextLoanId++; const rateBp = st.macro.primeBp + spec.finance.spreadBp;
-    st.loans.push({ id: loanId, kind: 'seller', label: 'תשלומים לבעלים הקודם של ' + spec.name, principal: owed, balance: owed, spreadBp: spec.finance.spreadBp, rateBp,
+    st.loans.push({ id: loanId, kind: 'seller', label: 'תשלומים על קניית ' + spec.name, principal: owed, balance: owed, spreadBp: spec.finance.spreadBp, rateBp,
       months: spec.finance.months, monthsLeft: spec.finance.months, payment: spec.payment, start: st.month, missed: 0, paidPrincipal: 0, paidInterest: 0 });
     lines.push(['L:loan:' + loanId, -owed]);
   }

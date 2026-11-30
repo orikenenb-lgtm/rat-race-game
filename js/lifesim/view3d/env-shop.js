@@ -124,12 +124,11 @@ export function dressOf(view) {
   const known = n.checkedRev != null ? [n.checkedRev, 'checked'] : band.length >= 2 ? [(band[0] + band[1]) / 2, 'seen'] : [n.statedRev || 0, 'said'];
   const eq = facts.find((f) => f.id === 'equip:seen' || f.id === 'equip:checked');
   const bought = place.variant === 'after-purchase', closed = view.status === 'closed' && !bought;
-  const role = (view.cast && view.cast[0] && view.cast[0].role) || '';
   return {
     shop: TYPES[place.shop] ? place.shop : 'kiosk', variant: bought ? 'after-purchase' : 'for-sale', status: view.status || 'open',
     sale: !bought && !closed, fresh: bought, boxes: bought, closed,
-    fill: BANDS.find((b) => known[0] < b[0])[1], fillFrom: known[1], worn: !!(eq && /בלוי/.test(eq.value)),
-    name: role.replace(/^הבעלים של\s*/, '') || 'החנות',
+    fill: BANDS.find((b) => known[0] < b[0])[1], fillFrom: known[1], worn: !!eq && n.equipWorn === true,
+    name: place.name || 'החנות',
   };
 }
 
@@ -272,7 +271,7 @@ export function buildShopEnv(mats, tier, shopType = 'kiosk') {
   function setSigns(d) {
     for (const m of [...signs.children]) { signs.remove(m); m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); }
     const fascia = d.fresh
-      ? signBoard(d.name, 3.3, 0.62, { bg: T.accent, fg: PAL.trim, border: PAL.trim, sub: 'בעלים חדשים · פתוח' })
+      ? signBoard(d.name, 3.3, 0.62, { bg: T.accent, fg: PAL.trim, border: PAL.trim, sub: 'בהנהלה חדשה · פתוח' })
       : signBoard(d.name, 3.3, 0.62, { bg: 0xd9cdb6, fg: 0x6b5d4a });
     fascia.position.set(-1, 3.02, 0.215); signs.add(fascia);
     if (d.sale) { const sale = signBoard('למכירה', 1.5, 0.66, { bg: PAL.white, fg: PAL.red, border: PAL.red }); sale.position.set(-1.45, 1.3, 0.16); sale.rotation.z = -0.04; signs.add(sale); }

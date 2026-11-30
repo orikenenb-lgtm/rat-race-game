@@ -13,11 +13,11 @@ function chapterPanel(ctx, ch) {
   // ch is the chapter BEING PLAYED (game.js currentChapter). Chapter 1 keeps its own wording ("the chapter opens"); from
   // chapter 2 on the goals open the NEXT chapter, and a completed chapter says so.
   const first = ch.chapter === 1, left = Math.max(0, ch.need - ch.done.length), earlier = (L.game.boardView(st).chapters || []).filter((c) => c.n < ch.chapter);
-  const state = first ? (ch.holding ? ['✔ הפרק פתוח: ', num(ch.done.length), ' מתוך ', num(ch.total), ' יעדים מתקיימים עכשיו.']
-    : ch.open ? ['הפרק נפתח בעבר ונשאר פתוח. כרגע מתקיימים ', num(ch.done.length), ' מתוך ', num(ch.total), '.']
-      : ['מתקיימים ', num(ch.done.length), ' מתוך ', num(ch.total), '. הפרק נפתח כשמתקיימים ', num(ch.need), ' — חסרים עוד ', num(left), '.'])
+  const state = first ? (ch.holding ? ['✔ הפרק הושלם: ', num(ch.done.length), ' מתוך ', num(ch.total), ' יעדים מתקיימים עכשיו.']
+    : ch.open ? ['הפרק הושלם בעבר, והוא נשאר כזה. כרגע מתקיימים ', num(ch.done.length), ' מתוך ', num(ch.total), '.']
+      : ['מתקיימים ', num(ch.done.length), ' מתוך ', num(ch.total), '. הפרק מושלם כשמתקיימים ', num(ch.need), ' — חסרים עוד ', num(left), '.'])
     : ch.open ? ['✔ יעדי הפרק הושלמו. כרגע מתקיימים ', num(ch.done.length), ' מתוך ', num(ch.total), '.', ch.atEnd ? ' הפרק הבא עוד לא נבנה: מה שבנית נשאר שלך, והחיים ממשיכים.' : '']
-      : ['מתקיימים ', num(ch.done.length), ' מתוך ', num(ch.total), '. הפרק הבא נפתח כשמתקיימים ', num(ch.need), left ? [' — חסרים עוד ', num(left), '.'] : ' באותו יום חיובים, בלי חשבון פתוח ובלי הסדר חוב.'];
+      : ['מתקיימים ', num(ch.done.length), ' מתוך ', num(ch.total), '. הפרק הבא נפתח כשמתקיימים ', num(ch.need), left ? [' — חסרים עוד ', num(left), '.'] : ' באותו יום חיובים, בלי חשבון שלא שולם ובלי הסדר חוב.'];
   return h('section', { class: 'ls-panel ls-chapter', 'aria-labelledby': 'stGoalH', id: 'lsChapter' },
     h('h2', { id: 'stGoalH', tabindex: '-1', 'data-chapter': ch.chapter }, 'פרק ', num(ch.chapter), ch.name ? [' — ', rich(ch.name)] : null, ': מה נספר ומה חסר'),
     earlier.length ? h('p', { class: 'note', id: 'lsChEarlier' }, 'פרקים שכבר הושלמו: ', earlier.map((c, i) => [i ? ' · ' : '', 'פרק ', num(c.n), ' (', rich(c.name), ')']), '. היעדים שלהם נמצאים במסך "גלובוס".') : null,
@@ -40,8 +40,8 @@ function recoveryPanel(ctx, v) {
     if (!near && !past) return null;
     return h('section', { class: 'ls-panel ls-arr' + (near ? ' warn' : ''), 'aria-labelledby': 'stArrH', id: 'lsRecovery' },
       h('h2', { id: 'stArrH', tabindex: '-1' }, near ? 'חובות שלא שולמו' : 'אחרי הסדר החוב'),
-      near ? [h('p', { class: 'ls-warn' }, 'חשבונות שלא שולמו: ', money(st.arrears.balance), ' — ', rich(pct(w.arrearsBp)), ' מהסף שמוביל להסדר חוב.', w.missed ? [' תשלומי הלוואה שהוחמצו ברצף: ', num(w.missed), ' מתוך ', num(w.of), '.'] : null),
-        h('p', null, 'מה עוצר את זה: לשלם את החשבונות הפתוחים, לרדת לרמת חיים חסכונית, ולהביא הכנסה. הסדר חוב לא מסיים את המשחק, אבל הוא מגביל אותו לשנתיים.'),
+      near ? [h('p', { class: 'ls-warn' }, 'חשבונות שלא שולמו: ', money(st.arrears.balance), ' — ', rich(pct(w.arrearsBp)), ' מהסף שמוביל להסדר חוב.', w.missed ? [' תשלומי הלוואה שלא שולמו ברצף: ', num(w.missed), ' מתוך ', num(w.of), '.'] : null),
+        h('p', null, 'מה עוצר את זה: לשלם את החשבונות שלא שולמו, לרדת לרמת חיים חסכונית, ולהביא הכנסה. הסדר חוב לא מסיים את המשחק, אבל הוא מגביל אותו לשנתיים.'),
         v.collapseAssets && v.collapseAssets.assetLines.length ? h('ul', { class: 'ls-lines ls-warn', id: 'lsCollapseOwned' }, v.collapseAssets.assetLines.map((x) => h('li', null, rich(x)))) : null] : null,
       past ? h('p', null, 'הסדר חוב אחד כבר נסגר (', num(st.record.arrangements), ' בסך הכול)', st.record.lastEnd != null && st.month - st.record.lastEnd < A.coolMonths ? ['. אשראי חדש יחזור בעוד ', num(A.coolMonths - (st.month - st.record.lastEnd)), ' חודשים.'] : '. האשראי חזר.') : null);
   }
@@ -55,7 +55,7 @@ function recoveryPanel(ctx, v) {
       row('תשלום חודשי קבוע', money(v.arrangement.payment)),
       row('חודשים שנשארו', num(a.monthsLeft)),
       row('שולם עד עכשיו', [money(a.paid), ' (', rich(pct(paidBp)), ')']),
-      a.missed ? row('תשלומים שהוחמצו ברצף', num(a.missed)) : null,
+      a.missed ? row('תשלומים שלא שולמו ברצף', num(a.missed)) : null,
       a.written ? row('נמחק מעל התקרה', money(a.written)) : null),
     h('div', { class: 'ls-bar', role: 'img', 'aria-label': 'שולמו ' + pct(paidBp) + ' מההסדר' }, h('i', { style: 'width:' + (paidBp / 100) + '%' })),
     h('h3', null, 'מה מוגבל בזמן ההסדר'),
@@ -63,7 +63,7 @@ function recoveryPanel(ctx, v) {
       h('li', null, 'אין מינוס ואין הלוואה חדשה — עד שההסדר נגמר, ועוד ', num(A.coolMonths), ' חודשים אחריו.'),
       h('li', null, 'רמת החיים ירדה לחסכונית, ו"נוחה" לא זמינה.'),
       st.household.housing.kind !== 'family' ? h('li', null, 'מי שגר בשכירות עבר לחדר זול יותר, ואי אפשר לעבור לדירה יקרה יותר.') : null,
-      h('li', null, 'פרק לא נפתח כל עוד הסדר חוב פעיל; היעד "חודשים נקיים" חוזר להיספר אחרי שלושה חודשים בלי חשבון פתוח.'),
+      h('li', null, 'פרק לא מושלם כל עוד הסדר חוב פעיל; היעד "חודשים נקיים" חוזר להיספר אחרי שלושה חודשים בלי חשבון שלא שולם.'),
       a.capped ? h('li', null, 'החוב הזה כבר לא יכול לגדול: מה שמעל התקרה נמחק ונרשם.') : h('li', null, 'חודש שלא משלמים בו מוסיף את הריבית שלו לחוב ומאריך את ההסדר בחודש.')),
     aa && (aa.assetRules.length || aa.assetLines.length) ? [h('h3', { id: 'stArrOwnH' }, 'מה קורה למה שבבעלותך'),
       aa.assetLines.length ? h('ul', { class: 'ls-lines', id: 'lsArrOwned' }, aa.assetLines.map((x) => h('li', null, rich(x)))) : null,
@@ -138,7 +138,7 @@ export function renderStatus(ctx) {
         notes.length ? [h('div', { class: 'ls-notes' }, notes.slice(0, 6).map((n) => h('div', { class: 'ls-note-wrap' }, h('p', { class: 'ls-note-d' }, rich(n.date)), storyNote(n)))),
           notes.length > 6 ? h('details', null, h('summary', null, 'עוד ', num(notes.length - 6), ' מוקדמים יותר'), h('div', { class: 'ls-notes' }, notes.slice(6).map((n) => h('div', { class: 'ls-note-wrap' }, h('p', { class: 'ls-note-d' }, rich(n.date)), storyNote(n))))) : null]
           : h('p', { class: 'empty' }, 'עוד לא נענה כרטיס ועוד לא קרה משהו עם האנשים שלך. כשזה יקרה, ייכתב כאן מה נבחר ומה זה שינה.'))),
-    h('p', { class: 'note c' }, 'מספר הזרע של החיים האלה: ', num(st.seed), ' · המשחק נשמר במכשיר הזה אחרי כל פעולה.'),
+    h('p', { class: 'note c' }, 'קוד החיים האלה: ', num(st.seed), ' · המשחק נשמר במכשיר הזה אחרי כל פעולה.'),
   );
 }
 

@@ -164,7 +164,7 @@ export function renderText(str, st, ev, vr, form = formOf(st)) {
   // player knows is read from it (its name, its former owner's name and form) — CONTRACT-story §7.
   const ref = (S.current && S.current.ref) || (S.shop && S.shop.instance), shop = ref && st.scenes && st.scenes.list ? st.scenes.list[ref] : null;
   return String(str).replace(/\{([a-z.]+):([^{}]*)\}/g, (whole, k, body) => {
-    if (k === 'shop') return shop ? (body === 'owner' ? shop.owner.name : shop.name) : body === 'owner' ? 'הבעלים הקודמים' : 'החנות';
+    if (k === 'shop') return shop ? (body === 'owner' ? shop.owner.name : shop.name) : body === 'owner' ? 'בעל/ת החנות לשעבר' : 'החנות';
     if (k === 'g.owner') return two(body, shop ? shop.owner.g : 'm');
     if (k === 'name') return S.people[body].name;
     if (k === 'title') return two(MENTOR_TITLES.find((t) => t.id === S.people[body].title).text, S.people[body].g);

@@ -48,7 +48,7 @@ export function lifestyleNote(st) {
   if (!rulesOf(st).v4 || !st.world || st.world.chapter < 2) return null;
   const C = ECON.v4.creep, above = indexed(S(C.above), st.macro.cpiPpm), now = lifestyleCreep(st), ls = st.household.lifestyle, pcOf = (k) => C.bp[k] / 100;
   return { now, earned: earnedNow(st), above, bp: C.bp[ls] || 0,
-    text: `מפרק 2, רמת החיים עולה עם ההכנסה: חודש ברמה "רגילה" עולה, מעבר לטבלה, ${pcOf('normal')}% ממה שמרוויחים מעל ${fmt(above)} נטו בחודש, וחודש ברמה "נוחה" — ${pcOf('comfortable')}%. חודש "חסכוני" עולה את הטבלה בלבד.` + (now > 0 ? ` החודש זה מוסיף ${fmt(now)} למחיה.` : ls === 'frugal' ? ' ברמה החסכונית של היום אין תוספת.' : ' ההכנסה של היום מתחת לסכום הזה, ולכן אין תוספת.') };
+    text: `מפרק 2 המחיה מתייקרת עם ההכנסה: ברמה "רגילה" נוספים למחיר הבסיס ${pcOf('normal')}% מכל מה שמרוויחים מעל ${fmt(above)} נטו בחודש, וברמה "נוחה" — ${pcOf('comfortable')}%. ברמה "חסכונית" משלמים את מחיר הבסיס בלבד.` + (now > 0 ? ` החודש זה מוסיף ${fmt(now)} למחיה.` : ls === 'frugal' ? ' ברמה החסכונית של היום אין תוספת.' : ' ההכנסה של היום מתחת לסכום הזה, ולכן אין תוספת.') };
 }
 /** What the plan and status screens say about it: null when it does not apply (not a family home, older rules, already done). */
 export function familyFull(st) {

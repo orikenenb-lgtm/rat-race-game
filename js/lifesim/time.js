@@ -24,7 +24,7 @@ const T = ECON.time;
 export const BLOCKS = T.blocks;
 export const PLAN_KEYS = Object.freeze(['extra', 'study', 'side', 'people']);
 export const DROP_ORDER = Object.freeze(['extra', 'side', 'study', 'work']);
-export const NAMES = Object.freeze({ work: 'עבודה', extra: 'משמרות נוספות', study: 'לימודים', side: 'פרויקט צד', people: 'זמן עם אנשים', story: 'אירוע החודש', rest: 'מנוחה' });
+export const NAMES = Object.freeze({ work: 'עבודה', extra: 'משמרות נוספות', study: 'לימודים', side: 'עבודה מהצד', people: 'זמן עם אנשים', story: 'אירוע החודש', rest: 'מנוחה' });
 export const REASONS = Object.freeze({
   'bad-value': 'התוכנית מכילה ערך לא תקין',
   'blocks': 'אין מספיק זמן: בחודש יש 8 בלוקים',
@@ -32,8 +32,8 @@ export const REASONS = Object.freeze({
   'extra-max': 'אפשר לקחת עד 2 בלוקים של משמרות נוספות בחודש',
   'study-unavailable': 'אין כרגע מסלול לימודים פעיל',
   'study-blocks': 'לימודים דורשים 2 או 3 בלוקים',
-  'side-unavailable': 'אין כרגע פרויקט צד או עסק שאפשר להשקיע בו זמן',
-  'side-max': 'פרויקט צד מקבל עד 3 בלוקים בחודש',
+  'side-unavailable': 'אין כרגע עבודה מהצד או עסק שאפשר להשקיע בו זמן',
+  'side-max': 'עבודה מהצד מקבלת עד 3 בלוקים בחודש',
   'people-max': 'זמן עם אנשים הוא בלוק אחד בחודש',
 });
 /** The rules as the plan screen prints them (the whole rule — there is no hidden effect). */
@@ -47,10 +47,10 @@ export const RULES_TEXT = Object.freeze([
 
 /** The rules of the life in front of the player (rules ≥ 3 add what wear costs). RULES_TEXT above is the common part. */
 export const rulesText = (st) => (rulesOf(st).v4 ? [RULES_TEXT[0], RULES_TEXT[1], RULES_TEXT[2],
-  'אנרגיה 3 ומטה: קשה יותר להתקבל לעבודה, הסיכוי לאבד את העבודה כפול, וחודש כזה הוא חודש חופש מהלימודים — בלי שכר לימוד ובלי התקדמות.',
+  'אנרגיה 3 ומטה: קשה יותר להתקבל לעבודה, הסיכון לאבד את העבודה כפול, וחודש כזה הוא חודש חופש מהלימודים — בלי שכר לימוד ובלי התקדמות.',
   'אנרגיה 0: בחודש הבא מוותרים על פעילות אחת — לבחירתך — וימי מחלה מורידים עשירית מהשכר של אותו חודש.',
   'לימודים לצד משרה מלאה מורידים את האנרגיה בנקודה אחת כל חודש (עבודה −2, לימודים −1, מנוחה +2). כשהיא מגיעה ל־3 מגיע חודש חופש מהלימודים, שהוא מנוחה של ממש (+3 במקום +2) ומחזיר נקודה — ואז ממשיכים. במשרה חלקית האנרגיה לא יורדת.']
-  : rulesOf(st).wear ? [...RULES_TEXT.slice(0, 3), 'אנרגיה 3 ומטה: קשה יותר להתקבל לעבודה, חודש לימודים לא נספר, והסיכוי לאבד את העבודה כפול.',
+  : rulesOf(st).wear ? [...RULES_TEXT.slice(0, 3), 'אנרגיה 3 ומטה: קשה יותר להתקבל לעבודה, חודש לימודים לא נספר, והסיכון לאבד את העבודה כפול.',
   'אנרגיה 0: בחודש הבא מוותרים על פעילות אחת — לבחירתך — וימי מחלה מורידים עשירית מהשכר של אותו חודש.'] : RULES_TEXT.slice());
 
 const isInt = Number.isInteger;
@@ -228,12 +228,12 @@ export function timeSummary(st) {
   const e = L.energy, causes = e.lines.map(([k, d]) => `${k === 'story' && L.storyLabels.length ? L.storyLabels.join(', ') : NAMES[k]} ${signed(d)}`).join(', ');
   const applied = e.after - e.before;
   let line = `אנרגיה: ${e.before} ← ${e.after} (${signed(applied)})` + (causes ? ` — ${causes}` : ' — אין שינוי');
-  if (e.raw < -T.maxFall) line += ` · החשבון הוא ${signed(e.raw)}, אבל בחודש אחד האנרגיה יורדת ב־${T.maxFall} לכל היותר`;
+  if (e.raw < -T.maxFall) line += ` · החישוב נותן ${signed(e.raw)}, אבל בחודש אחד האנרגיה יורדת ב־${T.maxFall} לכל היותר`;
   else if (e.before + e.raw > T.energyMax) line += ` · המקסימום הוא ${T.energyMax}`;
   else if (e.before + e.raw < 0) line += ' · המינימום הוא 0';
   if (b.free === 0) line += ' · לא נשאר בלוק פנוי, ולכן לא הייתה מנוחה';
   out.push(line);
-  for (const [code, from] of L.rejected) out.push(from === 'choice' ? `התוכנית שביקשת לא התקבלה: ${REASONS[code] || code}. החודש רץ לפי התוכנית הקודמת.` : `התוכנית צומצמה: ${REASONS[code] || code}.`);
+  for (const [code, from] of L.rejected) out.push(from === 'choice' ? `התוכנית שביקשת לא התקבלה: ${REASONS[code] || code}. החודש מתנהל לפי התוכנית הקודמת.` : `התוכנית צומצמה: ${REASONS[code] || code}.`);
   if (L.sick) out.push('התחלת את החודש עם אנרגיה 0: ימי מחלה הורידו עשירית מהשכר של החודש.');
   if (L.dropped) out.push(`התחלת את החודש עם אנרגיה 0, ולכן ויתרת החודש על: ${NAMES[L.dropped]}` + (L.dropped === 'work' ? ' (חודש בלי שכר).' : '.'));
   if (L.eased) out.push(`התחלת את החודש עם אנרגיה 0, אבל כבר הקלת בעצמך את התוכנית (${L.eased === 'work' ? 'פחות עבודה' : 'בלי ' + NAMES[L.eased]}) — לא נדרש ויתור נוסף.`);

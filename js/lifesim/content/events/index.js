@@ -10,7 +10,7 @@ export const EVENTS = Object.freeze([...CH1_BASE, ...CH1_FOLLOWUPS, ...OPP_STAND
 /** The central opportunities of chapter 1. fit: any of these conditions on the person (skill:, conn:) is enough; one of the
  *  fitting ones is chosen by the seed. fallback: offered when nothing fits. */
 export const OPPORTUNITIES = Object.freeze([
-  { id: 'opp_stand', name: 'דוכן עם חבר', fit: ['conn:friend_biz', 'skill:people>=2'], first: 'stand_idea' },
+  { id: 'opp_stand', name: 'דוכן בשוק', fit: ['conn:friend_biz', 'skill:people>=2'], first: 'stand_idea' },
   { id: 'opp_course', name: 'קורס מקצועי', fit: ['skill:practical>=1', 'skill:digital>=1'], first: 'course_open_day', fallback: true },
 ]);
 /** Cards that the board and the scenes start through state.signals — never in the monthly pool (shop_life.js). */

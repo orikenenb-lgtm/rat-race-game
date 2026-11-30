@@ -12,7 +12,7 @@
 //     conversion pays the spread — a round trip can only lose.
 // Ledger: A:invest:fund (what the units cost) · A:invest:pending (a sale on its way) · X:invest:fee · X:invest:loss ·
 // I:invest:gain · X:fx (conversion spread) · X:tax.
-import { mulDiv } from '../money.js';
+import { mulDiv, fmt } from '../money.js';
 import { post } from '../ledger.js';
 import { mix32, hashStr } from '../rng.js';
 import { schedule } from '../clock.js';
@@ -67,7 +67,7 @@ const ev = (f, st, t, d) => { f.events.push({ m: st.month, day: st.clock.day, t,
 export const fundValue = (st) => floorMulDiv(fundOf(st).units, st.world.market.fundPpm, 1000000);
 /** Would this order be accepted, and what would it buy? Changes nothing. */
 export function buyQuote(st, amount) {
-  if (!Number.isSafeInteger(amount) || amount < FUND.minOrder * 100) return { ok: false, reason: 'amount', text: 'הזמנה לקרן מתחילה מ־₪' + FUND.minOrder + '.' };
+  if (!Number.isSafeInteger(amount) || amount < FUND.minOrder * 100) return { ok: false, reason: 'amount', text: `קנייה בקרן מתחילה מ־${fmt(FUND.minOrder * 100)}.` };
   if (amount > st.household.cash) return { ok: false, reason: 'no-cash', text: 'אין מספיק כסף בחשבון להזמנה הזאת.' };
   if (st.arrangement) return { ok: false, reason: 'arrangement', text: 'בזמן הסדר חוב אי אפשר לקנות יחידות בקרן.' };
   const fee = feeBp(amount, FUND.buyFeeBp), units = floorMulDiv(amount - fee, 1000000, st.world.market.fundPpm);

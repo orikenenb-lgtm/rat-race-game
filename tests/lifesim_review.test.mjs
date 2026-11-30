@@ -464,7 +464,7 @@ const resigned = (st, edit) => { const s = clone(st); edit(s); return ST.parse(S
   const all = topics.map((t) => G.help(t.id));
   ok(topics.length >= 6 && all.every((h) => h && h.title && h.lines.length >= 3) && JSON.stringify(b) === h0 && G.help.length === 1, 'A help(topic) answers ' + topics.length + ' topics about the screen and the rules; it takes no state, so it cannot cost a question (' + topics.map((t) => t.id).join(', ') + ')');
   eq([G.help('nope'), G.help('__proto__'), G.help()], [null, null, null], 'A an unknown help topic is simply null');
-  ok(/לא עולה שאלה/.test(G.help('advisor').lines.join(' ')), 'A the advisor\'s own help says that help is free');
+  ok(/לא נספרת כשאלה/.test(G.help('advisor').lines.join(' ')), 'A the advisor\'s own help says that help is free');
 
   // ---- NIT: the shop advice counts the payback from the profit after tax
   const sh = inShop(21, { cash: 20000000 }), inst = sh.scenes.list['shop-1'], adv = L.shopScene.advice(sh, inst), gross = inst.stated.profit, net = gross - L.taxOn(gross);

@@ -10,9 +10,9 @@ export const CHAPTER2_GOALS = Object.freeze([
   { id: 'second', kind: 'second', tracks: ['assets', 'business'], keep: 'once', months: 6,
     text: 'שישה חודשים עם הכנסה שלא תלויה רק בשעות העבודה שלך: שוכר ששילם, או עסק שפעל' },
   { id: 'reserve', kind: 'reserve', tracks: ['stability'], keep: 'held', months: 3, propMonths: 3,
-    text: 'רזרבה: שלושה חודשי הוצאות בחשבון, ועוד שלושה חודשי עלויות קבועות לכל נכס — בלי מינוס' },
+    text: 'כרית ביטחון: שלושה חודשי הוצאות בחשבון, ועוד שלושה חודשי עלויות קבועות לכל נכס — בלי מינוס' },
   { id: 'clean', kind: 'clean', tracks: ['stability'], keep: 'held', months: 12, regain: 3,
     text: '12 חודשים רצופים בפרק הזה בלי חשבון שלא שולם ובלי פיגור בהלוואה' },
   { id: 'grow', kind: 'grow', tracks: ['assets', 'career'], keep: 'held', months: 6,
-    text: 'השווי הנקי גדל בסכום של שש הוצאות חודשיות מאז שהפרק נפתח' },
+    text: 'השווי הנקי גדל בשישה חודשי הוצאות מאז שהפרק נפתח' },
 ]);
