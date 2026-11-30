@@ -34,7 +34,7 @@ const whim = (st, tag, m = st.month) => { let h = 2166136261 >>> 0; const t = st
 export const HUMAN = ['random', 'greedy', 'cautious'];
 /** What a style changes in the track decisions: how many times the careful cushion, whether it inspects, whether it acts this month. */
 const KNOBS = {
-  steady: { cushion: () => 1, inspect: () => true, acts: () => true, fund: () => 1, lag: 0 },
+  steady: { cushion: () => 1, inspect: () => true, acts: () => true, fund: () => 1, lag: 3 },
   spender: { cushion: () => 1, inspect: () => true, acts: () => true, fund: () => 1, lag: 0 },
   random: { cushion: (st) => whim(st, 'cushion', Math.floor(st.month / 6)) * 1.5, inspect: (st) => whim(st, 'inspect') < 0.5, acts: (st) => whim(st, 'acts') >= 0.33, fund: (st) => whim(st, 'fund'), lag: 18 },
   greedy: { cushion: () => 0.4, inspect: () => false, acts: () => true, fund: () => 1, lag: 12 },

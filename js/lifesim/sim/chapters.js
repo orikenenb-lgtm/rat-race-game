@@ -38,7 +38,9 @@ const textOf = (st, g) => (v4(st) && g.text4 ? g.text4 : g.text);
 const newGoals = (st) => ({ done: {}, lost: {}, c: { second: 0, abroad: 0, sources: 0, lead: 0, clean: 0, biz: 0, strong: 0 }, base: { nw: netWorth(st), m: st.month }, completed: null });
 const bizActive = (st) => st.assets.some((a) => a && a.status === 'active');
 const bizMonths = (st) => st.assets.reduce((mx, a) => Math.max(mx, a && a.kind === 'business' ? a.months | 0 : 0), 0);
-const reserveNeed = (st, g) => monthlyOutgo(st) * g.months + st.world.props.reduce((s, p) => s + (p.status === 'sold' ? 0 : carryCost(st, p) * g.propMonths), 0);
+/** A number of a goal for this life: `<key>4` on rules ≥ 4 where the goal has one. */
+const numOf = (st, g, key) => (v4(st) && g[key + '4'] != null ? g[key + '4'] : g[key]);
+const reserveNeed = (st, g) => monthlyOutgo(st) * numOf(st, g, 'months') + st.world.props.reduce((s, p) => s + (p.status === 'sold' ? 0 : carryCost(st, p) * g.propMonths), 0);
 
 /** Does a goal hold now? `gw` is the chapter's working memory, `now` what this bills day saw. */
 const HOLDS = {
@@ -50,7 +52,7 @@ const HOLDS = {
   depth: (st, g) => (st.world.career.top >= g.level && (!g.cert || Object.keys(st.world.certs).length > 0)) || (st.world.career.senior | 0) >= g.seniorMonths || ((st.world.bizRanN | 0) >= g.bizMonths && (st.world.bizProfitN | 0) >= g.bizProfitMonths) || (g.rentMonths != null && (st.world.rentN | 0) >= g.rentMonths),
   reserve: (st, g) => st.overdraft.balance === 0 && st.household.cash >= reserveNeed(st, g),
   clean: (st, g, gw, now) => (gw.done.clean != null ? now.clean : gw.c.clean >= (gw.lost.clean != null ? g.regain : g.months)),
-  grow: (st, g, gw) => netWorth(st) >= gw.base.nw + monthlyOutgo(st) * g.months,
+  grow: (st, g, gw) => netWorth(st) >= gw.base.nw + monthlyOutgo(st) * numOf(st, g, 'months'),
 };
 function openChapter(st, n) {
   const w = st.world, c = chapterOf(n);
@@ -119,11 +121,11 @@ const PROGRESS = {
     progress: `דרגה ${Math.max(1, w.career.top)} מתוך ${g.level}${cert ? ' · יש תעודה' : ' · אין תעודה'} · משכורת בדרגה 2 ומעלה: ${Math.min(w.career.senior | 0, g.seniorMonths)} מתוך ${g.seniorMonths} חודשים · עסק: ${Math.min(w.bizRanN | 0, g.bizMonths)} מתוך ${g.bizMonths} חודשים, ${Math.min(w.bizProfitN | 0, g.bizProfitMonths)} מתוך ${g.bizProfitMonths} ברווח · שכר דירה משוכר: ${Math.min(w.rentN | 0, g.rentMonths)} מתוך ${g.rentMonths} חודשים`,
     counts: `נספר ברגע שקרה אחד משלושה: הגעת לדרגה ${g.level} ויש לך תעודה מקצועית; שולמה לך משכורת בדרגה 2 ומעלה ב־${g.seniorMonths} חודשים (בכל עבודה, לא חייבים ברצף); עסק שלך פרסם ${g.bizMonths} תוצאות חודשיות ו־${g.bizProfitMonths} מהן הסתיימו ברווח; או ששוכר שילם לך שכר דירה ב־${g.rentMonths} חודשים (בכל נכס, בכל מדינה, לא חייבים ברצף). הספירה היא מתחילת החיים, והיעד נשאר לתמיד. הוא לא דורש מדינה שנייה.` }; },
   reserve: (st, g) => { const want = reserveNeed(st, g), props = st.world.props.filter((p) => p.status !== 'sold').length; return { have: st.household.cash, need: want, unit: 'agorot', progress: `בחשבון ${fmt(st.household.cash)} מתוך ${fmt(want)}` + (st.overdraft.balance > 0 ? ' · יש מינוס' : ''),
-    counts: `נספר רק כל עוד זה נכון: אין מינוס, ובחשבון יש ${g.months} חודשי הוצאות רגילות (${fmt(monthlyOutgo(st))} לחודש)` + (props ? `, ועוד ${g.propMonths} חודשים של העלויות הקבועות של ${props === 1 ? 'הנכס' : props + ' הנכסים'} (ביטוח, חודש ריק, החזר משכנתה)` : '') + '. כל נכס שנוסף מגדיל את הסכום.' }; },
+    counts: `נספר רק כל עוד זה נכון: אין מינוס, ובחשבון יש ${numOf(st, g, 'months')} חודשי הוצאות רגילות (${fmt(monthlyOutgo(st))} לחודש)` + (props ? `, ועוד ${g.propMonths} חודשים של העלויות הקבועות של ${props === 1 ? 'הנכס' : props + ' הנכסים'} (ביטוח, חודש ריק, החזר משכנתה)` : '') + '. כל נכס שנוסף מגדיל את הסכום.' }; },
   clean: (st, g, gw) => { const want = gw.lost.clean != null ? g.regain : g.months; return { have: gw.c.clean, need: want, unit: 'months', progress: `${Math.min(gw.c.clean, want)} מתוך ${want} חודשים רצופים` + (gw.lost.clean != null ? ' (כדי לחזור)' : ''),
     counts: `נספר חודש בלי חשבון שלא שולם ובלי תשלום הלוואה שהוחמץ, מאז פתיחת הפרק. אחרי ${g.months} כאלה ברצף היעד נספר — כל עוד אין חשבון פתוח. חשבון שלא שולם מפסיק את הספירה, ו־${g.regain} חודשים נקיים מחזירים אותה.` }; },
-  grow: (st, g, gw) => { const want = gw.base.nw + monthlyOutgo(st) * g.months, nw = netWorth(st); return { have: nw, need: want, unit: 'agorot', progress: `שווי נקי ${fmt(nw)}; היעד ${fmt(want)}`,
-    counts: `נספר רק כל עוד זה נכון: השווי הנקי — מזומן, ועוד מה שאפשר לקבל היום על נכסים, עסקים ויחידות בקרן אחרי עלויות המכירה, פחות כל החובות — גבוה ממה שהיה כשהפרק נפתח (${fmt(gw.base.nw)}) ב־${g.months} חודשי הוצאות לפחות.` }; },
+  grow: (st, g, gw) => { const want = gw.base.nw + monthlyOutgo(st) * numOf(st, g, 'months'), nw = netWorth(st); return { have: nw, need: want, unit: 'agorot', progress: `שווי נקי ${fmt(nw)}; היעד ${fmt(want)}`,
+    counts: `נספר רק כל עוד זה נכון: השווי הנקי — מזומן, ועוד מה שאפשר לקבל היום על נכסים, עסקים ויחידות בקרן אחרי עלויות המכירה, פחות כל החובות — גבוה ממה שהיה כשהפרק נפתח (${fmt(gw.base.nw)}) ב־${numOf(st, g, 'months')} חודשי הוצאות לפחות.` }; },
 };
 /**
  * The goals of one chapter with exactly what counts and what is missing. For chapter 1 this is chapterStatus() of
