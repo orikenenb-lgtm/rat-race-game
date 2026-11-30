@@ -22,7 +22,7 @@ import { post } from '../ledger.js';
 import { hashStr } from '../rng.js';
 import { ECON } from '../content/economy.js';
 import { PROPERTY } from '../content/property/market.js';
-import { pay, loanPayments } from './credit.js';
+import { pay, loanPayments, toArrangement, settleArrangement, addToArrangement } from './credit.js';
 import { netPay } from './work.js';
 import { note } from './util.js';
 import { draw, feeBp, payCost, receiveNet, toLocal } from './invest.js';
@@ -139,11 +139,13 @@ export function setManage(st, id, manage) {
   if (manage === 'self' && P.kinds[p.kind].agentOnly) return { ok: false, reason: 'agent-only', text: 'נכס במדינה אחרת מנוהל רק דרך חברת ניהול מקומית.' };
   p.manage = manage; ev(st, p, 'manage', { manage }); return { ok: true, manage };
 }
-/** How long a sale would take if it were listed now (months). quick = one month at P.sale.quickBp of the value. */
+/** How long a sale would take if it were listed now (months). quick = one month at P.sale.quickBp of the value.
+ *  The buyer's luck is ONE fixed draw per property (not per month): taking it off the market and listing it again, or
+ *  waiting for another month, cannot roll a shorter sale — only the state of the economy changes the range. */
 export function listQuote(st, id, quick = false) {
   const p = propOf(st, id); if (!p || p.status === 'sold') return { ok: false, reason: 'no-property', text: 'אין נכס כזה בבעלותך.' };
   if (p.status === 'listed') return { ok: false, reason: 'listed', text: 'הנכס כבר מוצע למכירה.' };
-  const r = P.sale.months[st.macro.regime] || P.sale.months.normal, months = quick ? 1 : r[0] + Math.floor(draw(st, 'sale:' + p.id + ':' + st.month) * (r[1] - r[0] + 1)), bp = quick ? P.sale.quickBp : 10000;
+  const r = P.sale.months[st.macro.regime] || P.sale.months.normal, months = quick ? 1 : r[0] + Math.floor(draw(st, 'sale:' + p.id) * (r[1] - r[0] + 1)), bp = quick ? P.sale.quickBp : 10000;
   return { ok: true, months, range: quick ? [1, 1] : r.slice(), bp, quick: !!quick, now: saleQuote(st, p, bp) };
 }
 export function list(st, id, quick = false) {
@@ -152,22 +154,35 @@ export function list(st, id, quick = false) {
   ev(st, p, 'listed', { months: q.months, quick: q.quick }); note(st, 'property-listed', q.months);
   return q;
 }
+/** A collapse puts a mortgaged property up for a quick sale (sim/credit.js seizeAssets): one month, at the quick price,
+ *  and it cannot be taken off the market while the debt arrangement runs. A listing that was already open becomes this one. */
+export function forceList(st, id) {
+  const p = propOf(st, id); if (!p || p.status === 'sold') return { ok: false, reason: 'no-property' };
+  const due = p.listing ? Math.min(p.listing.due, st.month + 1) : st.month + 1;
+  p.status = 'listed'; p.listing = { since: p.listing ? p.listing.since : st.month, due, bp: P.sale.quickBp, quick: true, forced: true };
+  ev(st, p, 'forced-sale', { bp: P.sale.quickBp }); return { ok: true, due };
+}
 export function unlist(st, id) {
   const p = propOf(st, id); if (!p || p.status !== 'listed') return { ok: false, reason: 'not-listed', text: 'הנכס לא מוצע למכירה.' };
+  if (p.listing.forced && st.arrangement) return { ok: false, reason: 'forced', text: 'הנכס נמכר כחלק מהסדר החוב: המשכנתה שלו נפרעת מהמכירה, ואי אפשר להוריד אותו מהשוק כל עוד ההסדר פעיל.' };
   p.status = 'active'; p.listing = null; ev(st, p, 'unlisted'); return { ok: true };
 }
 
 /* ------------------------------------------------------------------ the month */
 function closeSale(st, p, K) {
-  const q = saleQuote(st, p, p.listing.bp), h = st.household;
-  if (q.net < 0 && h.cash < -q.net) { p.listing.due += 1; ev(st, p, 'sale-stuck', { short: -q.net - h.cash }); return null; }   // the price would not even close the mortgage, and there is no cash to add
-  const diff = q.price - p.book, lines = [['A:cash', q.net], ['X:property:sell', q.agent + q.lawyer], ['X:fx', q.fx], ['X:tax', q.tax], ['A:property:' + p.id, -p.book], diff >= 0 ? ['I:property:gain', -diff] : ['X:property:loss', -diff]];
+  const q = saleQuote(st, p, p.listing.bp), h = st.household, forced = !!p.listing.forced && !!st.arrangement;
+  // the price would not even close the mortgage, and there is no cash to add: an ordinary sale waits; a sale forced by a
+  // collapse closes anyway, and what the price did not cover joins the debt arrangement (the property is gone by then)
+  if (q.net < 0 && h.cash < -q.net && !forced) { p.listing.due += 1; ev(st, p, 'sale-stuck', { short: -q.net - h.cash }); return null; }
+  const short = q.net < 0 && forced ? -q.net : 0, toDebt = q.net > 0 ? toArrangement(st, q.net) : 0, cash = short ? 0 : q.net - toDebt;
+  const diff = q.price - p.book, lines = [['A:cash', cash], ['L:arrangement', toDebt - short], ['X:property:sell', q.agent + q.lawyer], ['X:fx', q.fx], ['X:tax', q.tax], ['A:property:' + p.id, -p.book], diff >= 0 ? ['I:property:gain', -diff] : ['X:property:loss', -diff]];
   if (q.loan > 0) { const l = st.loans.find((x) => x.id === p.loanId); lines.push(['L:loan:' + l.id, q.loan]); l.paidPrincipal += q.loan; st.loans = st.loans.filter((x) => x !== l); }
-  post(st, K('sale'), 'property-sale', 'מכירת ' + p.name, lines);
-  h.cash += q.net;
-  p.sold = { m: st.month, day: st.clock.day, price: q.price, net: q.net, gain: q.gain, tax: q.tax, costs: q.agent + q.lawyer + q.fx, loan: q.loan };
+  post(st, K('sale'), 'property-sale', 'מכירת ' + p.name, lines.filter((l) => l[1] !== 0 || l[0] === 'A:cash'));
+  h.cash += cash; if (short) addToArrangement(st, short);
+  p.sold = { m: st.month, day: st.clock.day, price: q.price, net: q.net, gain: q.gain, tax: q.tax, costs: q.agent + q.lawyer + q.fx, loan: q.loan, ...(toDebt || short ? { toDebt, short } : {}), ...(p.listing.forced ? { forced: true } : {}) };
   p.status = 'sold'; p.book = 0; p.lease = null; p.request = null; p.defect = null; p.listing = null; p.loanId = null;
-  ev(st, p, 'sold', { price: q.price, net: q.net, gain: q.gain, loan: q.loan }); note(st, 'property-sold', q.net);
+  ev(st, p, 'sold', { price: q.price, net: q.net, gain: q.gain, loan: q.loan, toDebt, short }); note(st, 'property-sold', q.net);
+  settleArrangement(st);
   return q;
 }
 /**

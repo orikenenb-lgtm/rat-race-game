@@ -29,8 +29,19 @@ const propName = (st, id) => { const p = property.propOf(st, id); return p ? p.n
 export function offerOf(st, kind) {
   const K = PROPERTY.kinds[kind]; if (!K || !st.world.countries.includes(K.country) || K.country === 'il') return null;
   const opensIn = [1, 2, 3].map(chapterOf).find((c) => c && c.opens.includes(kind)); if (!opensIn || st.world.opened[opensIn.n] == null) return null;
+  if (offerWait(st, kind)) return null;
   const n = (st.world.offerN[kind] | 0) + 1, o = property.genOffer(st, kind, n);
   return { ...o, checked: st.world.offerN[kind + ':checked'] === n };
+}
+/**
+ * After an offer was passed the next one is NOT on the table at once: it arrives on the next bills day (no free re-roll
+ * until a cheap one shows up). world.offerN['<kind>:until'] = the month whose bills day brings it.
+ * → null (an offer is on the table) | {month, text}
+ */
+export function offerWait(st, kind) {
+  const until = st.world.offerN[kind + ':until']; if (until == null) return null;
+  if (st.month > until || (st.month === until && !st.cycle)) return null;
+  return { month: until, text: 'ויתרת על ההצעה הקודמת. ההצעה הבאה תגיע ביום החיובים הקרוב.' };
 }
 const priceOf = (o) => (o.checked && o.defect > 0 ? o.price - pctBp(o.defect, 8000) : o.price);
 
@@ -100,6 +111,7 @@ export const DECISIONS = Object.freeze({
       return { ok: true, asset: r.id, lines: [`הנכס שלך: ${o.name}. יצאו מהחשבון ${fmt(r.cash)}.`] }; }),
   'offer-pass': decision('offer-pass',
     (st, a) => { const o = offerOf(st, a.kind); if (!o) return { ok: false, reason: 'no-offer', text: 'ההזדמנות הזאת עוד לא נפתחה.' };
-      return { ok: true, id: a.kind + ':' + o.n, instance: o.id, label: 'לוותר על ' + o.name, lines: ['בלי עלות. במקומו יוצע נכס אחר, במחיר אחר.', 'אי אפשר לחזור להצעה הזאת.'] }; },
-    (st, a) => { const o = offerOf(st, a.kind); st.world.offerN[a.kind] = o.n; remember(st, o.country, null, 'offer-passed', { name: o.name }); return { ok: true, lines: ['ויתרת. הצעה אחרת מחכה.'] }; }),
+      return { ok: true, id: a.kind + ':' + o.n, instance: o.id, label: 'לוותר על ' + o.name, lines: ['בלי עלות בכסף. ההצעה הבאה — נכס אחר, במחיר אחר — תגיע רק ביום החיובים הקרוב.', 'אי אפשר לחזור להצעה הזאת.'] }; },
+    (st, a) => { const o = offerOf(st, a.kind); if (!o) return { ok: false, reason: 'no-offer', text: 'אין כרגע הצעה לוותר עליה.' }; st.world.offerN[a.kind] = o.n; st.world.offerN[a.kind + ':until'] = st.cycle ? st.month : st.month + 1;
+      remember(st, o.country, null, 'offer-passed', { name: o.name }); return { ok: true, lines: ['ויתרת. ההצעה הבאה תגיע ביום החיובים הקרוב.'] }; }),
 });

@@ -19,6 +19,7 @@ import * as story from './story.js';
 import * as advisor from './advisor.js';
 import { hashStr } from './rng.js';
 import { chapterStatus } from './sim/goals.js';
+import { goalsOf, chapterList, atEndOfBuilt } from './sim/chapters.js';
 import { DESKS } from './scenes/desk.js';
 import * as invest from './sim/invest.js';
 import { DECISIONS as WORLD_DECISIONS } from './globe/decisions.js';
@@ -44,10 +45,24 @@ const BOARD_DECISIONS = {
   },
 };
 
+/**
+ * THE CHAPTER BEING PLAYED, with its goals — what every chapter-aware screen and the advisor read (review M2: the board,
+ * the status screen, the summary, the journal and the advisor used to show chapter 1 for ever).
+ * The same shape as chapterStatus() (rows, tracks, rule, total, need, done, missing, holding, open, completedMonth) plus
+ * `chapter` (its number), `name`, and `nextBuilt` (false when the next chapter is only a plan). For a save without
+ * state.world this is chapter 1.
+ */
+export function currentChapter(st) {
+  if (!st.world) return { ...chapterStatus(st), name: 'השנה הראשונה', nextBuilt: true, atEnd: false };
+  const n = st.world.chapter, g = goalsOf(st, n) || { ...chapterStatus(st), name: 'השנה הראשונה' }, list = chapterList(st), next = list.find((c) => c.n === n + 1);
+  return { ...g, nextBuilt: !!(next && next.built), atEnd: atEndOfBuilt(st) };
+}
+/** Every chapter that was opened, with its goals (the summary of a life lists all of them, not only the current one). */
+export const playedChapters = (st) => (st.world ? Object.keys(st.world.opened).map(Number).sort((a, b) => a - b).map((n) => goalsOf(st, n)).filter(Boolean) : [{ ...chapterStatus(st), name: 'השנה הראשונה' }]);
 /** What the advisor may look at for a board question — the same numbers the board screen shows. */
 function advisorView(st) {
   const open = st.scenes.open ? st.scenes.list[st.scenes.open] : null;
-  return { ...simView(st), board: { turnDays: CAL.turnDays, nextTurn: clock.preview(st, CAL.turnDays), nextCycle: clock.cycleNext(st), chapter: chapterStatus(st), card: storyCard(st),
+  return { ...simView(st), board: { turnDays: CAL.turnDays, nextTurn: clock.preview(st, CAL.turnDays), nextCycle: clock.cycleNext(st), chapter: currentChapter(st), card: storyCard(st),
     openScene: open ? { title: open.name, daysLeft: open.deadline - st.clock.day } : null } };
 }
 const answerLines = (a) => [a.snapshot, a.upside, a.risk, 'מה חסר כדי לדעת: ' + a.missing, ...a.options.map((o) => '• ' + o), ...a.assumptions];
@@ -124,7 +139,8 @@ export function boardView(st) {
     advisor: { left: advisor.left(st), quota: st.advisor.quota, used: st.advisor.used, topics: Object.keys(advisor.TOPICS).map((id) => ({ id, label: advisor.TOPICS[id].label, question: advisor.TOPICS[id].question })),
       answers: Object.keys(st.advisor.answered).map((id) => ({ id, topic: st.advisor.answered[id].topic, month: st.advisor.answered[id].m, answer: st.advisor.answered[id].answer })).slice(-6),
       milestones: advisor.milestoneList(st), help: advisor.helpTopics() },
-    chapter: chapterStatus(st),            // the goals with what exactly is counted (rows[]), additive
+    chapter: currentChapter(st),           // the goals of the chapter BEING PLAYED with what exactly is counted (rows[]); .chapter is its number
+    chapters: st.world ? chapterList(st).filter((c) => c.opened != null).map((c) => ({ n: c.n, name: c.name, status: c.status, opened: c.opened, completed: c.completed })) : [{ n: 1, name: 'השנה הראשונה', status: 'current', opened: 0, completed: null }],
     card: storyCard(st), storyEvents: st.story && st.story.last ? st.story.last.events : [],
   };
 }

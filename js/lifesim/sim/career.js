@@ -39,14 +39,18 @@ export function promoQuote(st) {
   const c = st.world.career, certs = st.world.certs, missing = [];
   const need = certs[HALF_WITH] != null && lvl === 1 ? Math.ceil(next.months / 2) : next.months, have = monthsAtLevel(st);
   if (have < need) missing.push(`ותק: ${have} מתוך ${need} חודשים בדרגה הנוכחית` + (certs[HALF_WITH] == null && lvl === 1 ? ' (עם תעודה מספיק חצי)' : ''));
-  const sk = st.person.skills[next.skill.id] | 0, byCert = next.cert && certs[next.cert] != null, byTime = next.orMonths != null && have >= next.orMonths;
-  if (sk < next.skill.min && !byCert && !byTime) missing.push(`כישור: ${SKILL_NAMES[next.skill.id]} ${sk} מתוך ${next.skill.min}` + (next.cert ? ' (או תעודה מקצועית)' : '') + (next.orMonths != null ? ` (או ${next.orMonths} חודשים בדרגה הנוכחית — עד עכשיו ${have})` : ''));
+  // rules ≥ 4: the first step can be reached by plain tenure — ECON.v4.tenureForLevel2 months in the job replace the skill
+  const orMonths = next.orMonths != null ? next.orMonths : rulesOf(st).v4 && next.level === 2 ? ECON.v4.tenureForLevel2 : null;
+  const sk = st.person.skills[next.skill.id] | 0, byCert = next.cert && certs[next.cert] != null, byTime = orMonths != null && have >= orMonths;
+  if (sk < next.skill.min && !byCert && !byTime) missing.push(`כישור: ${SKILL_NAMES[next.skill.id]} ${sk} מתוך ${next.skill.min}` + (next.cert ? ' (או תעודה מקצועית)' : '') + (orMonths != null ? ` (או ${orMonths} חודשים בדרגה הנוכחית — עד עכשיו ${have})` : ''));
   if (rulesOf(st).time && st.time.energy <= ECON.time.lowAt) missing.push('אנרגיה נמוכה: קשה לבקש קידום כשכבר שחוקים');
   if (c.lastAsk != null && st.month - c.lastAsk < WAIT && c.lastJob === st.job.id) missing.push(`אפשר לבקש שוב בעוד ${WAIT - (st.month - c.lastAsk)} חודשים`);
   const base = st.job.base != null ? st.job.base : st.job.gross, raise = grossFor(base + pctBp(base, next.raiseBp), st.job.hours) - st.job.gross;
   const title = pick(next.title, formOf(st));
-  if (missing.length) return { ok: false, reason: 'not-yet', text: 'עדיין אי אפשר לבקש את הקידום ל' + title + '.', missing, to: next.level, title, raise, duty: next.duty };
-  return { ok: true, level: lvl, to: next.level, title, raise, chanceBp: SLOT_BP[st.macro.regime] || SLOT_BP.normal, duty: next.duty };
+  const lv = rulesOf(st).v4 ? ECON.v4.level[next.level] : null, j0 = jobById(st.job.id);
+  const changes = lv ? [`הסיכוי לאבד את העבודה יורד ל־${lv.layoffBp / 100}% ממה שהוא היום.`, lv.hoursAdd > 0 ? `שעות העבודה עולות ל־${j0.hoursWeek + lv.hoursAdd} בשבוע` + (j0.hoursWeek + lv.hoursAdd >= ECON.time.job.long.fromHoursWeek && j0.hoursWeek + (st.job.hoursAdd | 0) < ECON.time.job.long.fromHoursWeek ? ': משרה כזאת מורידה 3 נקודות אנרגיה בחודש במקום 2.' : '.') : 'שעות העבודה לא משתנות.'] : [];
+  if (missing.length) return { ok: false, reason: 'not-yet', text: 'עדיין אי אפשר לבקש את הקידום ל' + title + '.', missing, to: next.level, title, raise, duty: next.duty, changes };
+  return { ok: true, level: lvl, to: next.level, title, raise, chanceBp: SLOT_BP[st.macro.regime] || SLOT_BP.normal, duty: next.duty, changes };
 }
 /** Ask. → {ok:true, granted, level, title, raise} | {ok:false, …}. One request a month at most; a refusal starts the wait. */
 export function askPromotion(st) {
@@ -58,6 +62,9 @@ export function askPromotion(st) {
   const base = j.base != null ? j.base : j.gross, up = base + pctBp(base, ladderOf(st).levels.find((x) => x.level === q.to).raiseBp), before = j.gross;
   if (j.base != null) { j.base = up; j.gross = grossFor(up, j.hours); } else j.gross = up;
   j.level = q.to; j.levelSince = st.month; c.top = Math.max(c.top, q.to); c.promos += 1;
+  // rules ≥ 4: the position changes more than the pay — it is harder to lose (sim/work.js reads job.stableBp) and the top
+  // one takes more hours of the week (time.js reads job.hoursAdd; 48 hours and above is a "long" job: energy −3 a month)
+  if (rulesOf(st).v4 && ECON.v4.level[q.to]) { j.stableBp = ECON.v4.level[q.to].layoffBp; j.hoursAdd = ECON.v4.level[q.to].hoursAdd; }
   note(st, 'promoted', q.to); remember(st, 'il', 'job:' + j.id, 'promoted', { to: q.to, raise: j.gross - before });
   return { ok: true, granted: true, level: q.to, title: q.title, raise: j.gross - before };
 }

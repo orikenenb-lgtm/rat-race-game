@@ -2,7 +2,7 @@
 // setting (₪, monthly pay, prime-linked loans). They are NOT real statistics and are not legal / tax advice.
 // docs/life-sim/03-ECONOMY.md explains every block and how the balance targets are measured. Amounts in whole ₪, rates in bp.
 export const ECON = Object.freeze({
-  rules: 3,                                   // bump when a number here changes outcomes (a save keeps its own rules number; see RULES below)
+  rules: 4,                                   // bump when a number here changes outcomes (a save keeps its own rules number; see RULES below)
   startAgeMonths: 18 * 12,
   // --- pay slip (one deduction line in the ledger): social 7 % of gross + 10 % of the part above ₪7,500
   tax: { socialBp: 700, threshold: 7500, aboveBp: 1000 },
@@ -57,6 +57,33 @@ export const ECON = Object.freeze({
     // written off and stays on the credit record
     arrangement: { maxCount: 2, capMonths: 12 },
   },
+  // --- rules 4 (the review of work/life-globe; docs/life-sim/03-ECONOMY.md §18 states the targets and the measured tables)
+  v4: {
+    // THE FAMILY HOME IS NOT FREE FOR EVER: on the birthday in `familyFullAge` (21 or 22 — fixed by the life's seed) the
+    // discount ends. From that month the life pays like any renter — the market rent of a place of its own
+    // (housing.rent.rent at that month's prices, re-priced every year) and a renter's living costs — and, like any
+    // renter, it may move to a room in a shared flat. The screens say so from the first month (sim/month.js familyFull).
+    familyFullAge: [21, 22],
+    // A LIFESTYLE GROWS WITH THE INCOME (sim/credit.js lifestyleCreep): a normal / comfortable month costs, on top of the
+    // table, this share of what is earned above `above` ₪ net a month (at the month's prices). Frugal: the table alone.
+    creep: { above: 6500, bp: { frugal: 0, normal: 6500, comfortable: 9000 } },
+    // the yearly raise: the merit part of a job's raise is multiplied by this (inflation is still added in full)
+    meritBp: 5000,
+    // REST: three free blocks or more are a real rest (+3 instead of +2) — a month with no course gives a full-time worker
+    // something back, so a worn-out student can recover and return
+    restDeep: { fromFree: 3, energy: 3 },
+    // STUDY NEXT TO A FULL-TIME JOB: a month that starts worn out (energy ≤ 3) is a month OFF from the course — no tuition
+    // is charged, no block is taken, the month is not counted against the pauses the course allows, and the deadline of the
+    // course moves one month — instead of a paid month that does not count
+    study: { autoPauseMax: 12 },
+    // PROMOTION: the first step can also be reached by plain tenure (months in the job at level 1 that replace the skill)
+    tenureForLevel2: 24,
+    // what a position above the entry level changes besides the pay (content/jobs/ladders.js gives the same numbers per level):
+    // the chance of losing the job × layoffBp/10000, and weekly hours + hoursAdd (48 and above is a "long" job: energy −3)
+    level: { 2: { layoffBp: 8000, hoursAdd: 0 }, 3: { layoffBp: 6000, hoursAdd: 6 } },
+    // the scholarship's means test counts everything liquid: cash + the fund (units and sales on their way)
+    // an offer abroad that was passed is replaced on the next bills day, not at once
+  },
 });
 /** What each rules number switches on. A life keeps the number it started with (a schema-1 save stays on rules 1 until the
  *  player accepts the new rules — sim/legacy.js upgradeRules). */
@@ -70,5 +97,10 @@ export const RULES = Object.freeze({
   //   wear     working at low energy has a price: a higher chance of losing the job
   //   grants   the advisor's question quota grows at milestones
   3: Object.freeze({ time: true, arrangement: true, tracks: true, fairOpen: true, debtCap: true, wear: true, grants: true }),
+  // rules 4 (schema 6, the review of work/life-globe): docs/life-sim/03-ECONOMY.md §18
+  //   v4       the family-home discount ends at 21–22 · a deep rest · a worn-out study month is a month off, not a paid
+  //            month that does not count · level 2 by tenure · a promotion changes stability and hours · chapter 3 has a
+  //            seventh goal (depth in one track) and needs 6 of 7 · the tuned market and fund numbers (ECON4 in the content files)
+  4: Object.freeze({ time: true, arrangement: true, tracks: true, fairOpen: true, debtCap: true, wear: true, grants: true, v4: true }),
 });
 export const rulesOf = (st) => RULES[st.rules] || RULES[ECON.rules];

@@ -2,15 +2,25 @@
 // the amortising prime-linked loan, missed payments, early repayment, clearing debts, the collapse check
 // (docs/life-sim/03-ECONOMY.md §4–5). 2 draws of the `shock` stream every month. Pure.
 import { next, intStep } from '../rng.js';
-import { S, pctBp, monthInterest, indexed, annuity } from '../money.js';
+import { S, pctBp, monthInterest, indexed, annuity, fmt } from '../money.js';
 import { post } from '../ledger.js';
 import { ECON, rulesOf } from '../content/economy.js';
 import { note } from './util.js';
 import { netPay } from './work.js';
+import { fundRealisable, sellFund } from './invest.js';              // (a cycle with property.js / invest.js: every use is inside a function)
+import { propRealisable, forceList } from './property.js';
 
 const C = ECON.credit;
 
-export const livingCost = (st, lifestyle = st.household.lifestyle) => indexed(S(ECON.living[st.household.housing.kind][lifestyle]), st.macro.cpiPpm);
+/** What the player earns in an ordinary month now: the net pay of the job, and what a shop left after tax last month. */
+export const earnedNow = (st) => (st.job ? netPay(st.job.gross) : 0) + (Array.isArray(st.assets) ? st.assets.reduce((s, a) => s + (a && a.kind === 'business' && a.status === 'active' && a.last && a.last.net > 0 ? a.last.net : 0), 0) : 0);
+/**
+ * rules ≥ 4 — A LIFESTYLE GROWS WITH THE INCOME: on top of the table, a "normal" or a "comfortable" month costs a share
+ * (ECON.v4.creep.bp) of what is earned above ECON.v4.creep.above (at this month's prices). A frugal month costs the table
+ * alone — living below one's means is the frugal lifestyle, and it is always available. Printed on the plan screen.
+ */
+export const lifestyleCreep = (st, lifestyle = st.household.lifestyle) => (rulesOf(st).v4 ? pctBp(Math.max(0, earnedNow(st) - indexed(S(ECON.v4.creep.above), st.macro.cpiPpm)), ECON.v4.creep.bp[lifestyle] || 0) : 0);
+export const livingCost = (st, lifestyle = st.household.lifestyle) => indexed(S(ECON.living[st.household.housing.kind][lifestyle]), st.macro.cpiPpm) + lifestyleCreep(st, lifestyle);
 export const loanPayments = (st) => st.loans.reduce((s, l) => s + Math.min(l.payment, l.balance + monthInterest(l.balance, l.rateBp)), 0);
 /** This month's payment of a running debt arrangement (0 when there is none). */
 export const arrangementDue = (st) => { const a = st.arrangement; if (!a) return 0; const i = monthInterest(a.balance, a.rateBp); return Math.min(Math.max(a.payment, i + 1), a.balance + i); };
@@ -159,7 +169,9 @@ export function stepRepay(st, choice, K) {
       if (l.balance > 0) l.payment = annuity(l.balance, l.rateBp, Math.max(1, l.monthsLeft));
     }
   }
-  st.loans = st.loans.filter((l) => { if (l.balance > 0) return true; note(st, 'loan-closed', l.id); return false; });
+  st.loans = st.loans.filter((l) => { if (l.balance > 0) return true; note(st, 'loan-closed', l.id);
+    if (st.world) for (const p of st.world.props) if (p.loanId === l.id) p.loanId = null;        // a mortgage that was paid off: the property is free of it
+    return false; });
 }
 
 /** Step 7 — cash clears unpaid bills first, then the overdraft. */
@@ -187,30 +199,121 @@ export const collapsed = (st) => st.arrears.balance >= monthlyOutgo(st) * C.coll
  *   ECON.arrangement.months · the overdraft is closed and no new credit is given until it is paid (and coolMonths after) ·
  *   a renter moves to a cheaper room · the lifestyle drops to frugal, and "comfortable" is not available while it runs.
  * A second collapse while one runs folds the new unpaid bills into it and spreads the whole debt again.
+ * What is OWNED is dealt with first (seizeAssets below): the fund is sold toward the debt and a mortgage stays secured.
  */
 /** The ceiling of a debt arrangement on rules ≥ 3: `capMonths` months of what this household itself costs (no debt payments). */
 export const debtCap = (st) => (st.household.housing.cost + livingCost(st, 'frugal') + (st.household.obligation ? st.household.obligation.amount : 0)) * ECON.v3.arrangement.capMonths;
-/** rules ≥ 3: whatever of a capped arrangement is above the ceiling is written off (and recorded). → the amount written off */
+/** The mortgage that is secured by a property the player still owns (it never joins a debt arrangement). */
+export const securedLoan = (st, l) => !!l && l.kind === 'mortgage' && !!st.world && st.world.props.some((p) => p.status !== 'sold' && p.loanId === l.id);
+/**
+ * What the player could still raise to pay an unsecured debt: the cash, the fund (units and sales on their way) at what a
+ * sale today would leave, and every owned property at its conservative value less its own mortgage. A debt is never
+ * written off while this covers it.
+ */
+export function debtCover(st) {
+  let c = st.household.cash; const w = st.world; if (!w) return c;
+  c += fundRealisable(st);
+  for (const p of w.props) { if (p.status === 'sold') continue; const l = p.loanId == null ? null : st.loans.find((x) => x.id === p.loanId); c += Math.max(0, propRealisable(st, p) - (l ? l.balance : 0)); }
+  return c;
+}
+/**
+ * rules ≥ 3: whatever of a capped arrangement is above the ceiling is written off (and recorded) — but never more than the
+ * part of the debt that the cash and everything that is owned could not pay (debtCover): nothing is forgiven to someone
+ * who holds a fund or a property. → the amount written off
+ */
 export function capArrangement(st, K = (s) => 'm' + st.month + ':' + s) {
   const a = st.arrangement; if (!a || !a.capped) return 0;
-  const cap = debtCap(st), over = a.balance - cap; if (over <= 0) return 0;
+  const cap = debtCap(st), over = Math.min(a.balance - cap, Math.max(0, a.balance - debtCover(st))); if (over <= 0) return 0;
   post(st, K('arrangement-cap'), 'arrangement-cap', 'הסדר חוב — מחיקה מעל התקרה', [['L:arrangement', over], ['I:relief', -over]]);
-  a.balance = cap; a.written = (a.written || 0) + over; a.payment = annuity(a.balance, a.rateBp, Math.max(1, a.monthsLeft));
+  a.balance -= over; a.written = (a.written || 0) + over; a.payment = annuity(a.balance, a.rateBp, Math.max(1, a.monthsLeft));
   st.record.written = (st.record.written || 0) + over; note(st, 'debt-capped', over);
   return over;
 }
+/**
+ * WHAT A COLLAPSE DOES TO WHAT IS OWNED (schema ≥ 5) — before any debt is spread, and long before any is written off:
+ *   • the fund: every unit is sold now, and that money — like every sale already on its way — goes to the debt
+ *     arrangement when it arrives (the rest, if any, to the account);
+ *   • a property with a mortgage: it is put up for a quick sale (PROPERTY.sale.quickBp of its value, one month). The
+ *     mortgage is NOT part of the arrangement: it stays a loan secured by that property and is paid from the sale; what
+ *     the sale leaves goes to the arrangement first. Only if the price does not cover the mortgage does the remainder
+ *     join the arrangement — after the property is gone.
+ * A property without a mortgage stays the player's; it counts against any write-off (debtCover). → {fund, pending, props}
+ */
+function seizeAssets(st) {
+  const w = st.world, out = { fund: 0, pending: 0, props: [] }; if (!w) return out;
+  if (w.fund.units > 0) { const r = sellFund(st, w.fund.units); if (r.ok) { out.fund = r.net; note(st, 'collapse-fund-sold', r.net); } }
+  for (const x of w.fund.pending) { x.toDebt = true; out.pending += x.amount; }
+  for (const p of w.props) if (p.status !== 'sold' && securedLoan(st, st.loans.find((l) => l.id === p.loanId))) { if (forceList(st, p.id).ok) { out.props.push(p.id); note(st, 'collapse-forced-sale', p.id); } }
+  return out;
+}
+/** Money from a sale (a property, fund units) that arrives while a debt arrangement runs: the arrangement is paid first.
+ *  → the part that went to the debt (the caller posts ['L:arrangement', part] and gives the rest to the account). */
+export function toArrangement(st, amount) {
+  const a = st.arrangement; if (!a || amount <= 0) return 0;
+  const part = Math.min(amount, a.balance);
+  a.balance -= part; a.paid += part; a.fromSales = (a.fromSales || 0) + part;
+  if (a.balance > 0) a.payment = annuity(a.balance, a.rateBp, Math.max(1, a.monthsLeft));
+  return part;
+}
+/** After toArrangement() was posted: an arrangement that was paid in full ends. */
+export function settleArrangement(st) { if (st.arrangement && st.arrangement.balance === 0) endArrangement(st); }
+/** A forced sale whose price did not cover the mortgage: the remainder becomes part of the running arrangement (the caller posts ['L:arrangement', -short]). */
+export function addToArrangement(st, short) {
+  const a = st.arrangement; if (!a || short <= 0) return false;
+  a.balance += short; a.total += short; a.payment = annuity(a.balance, a.rateBp, Math.max(1, a.monthsLeft));
+  return true;
+}
+/**
+ * THE ARRANGEMENT SCREEN'S DATA about what is owned (also shown with the collapse warning, before anything happened):
+ * → { rules: [Hebrew lines — the whole rule], owns (anything a collapse would touch or count), cover (debtCover),
+ *     fund (what the units and the sales on their way would leave today), forced: [{id, name, due}] (properties on a
+ *     forced quick sale), secured: [{id, label, balance, payment}] (mortgages that stayed loans of their own),
+ *     seized: {m, fund, pending, props} | null (what the collapse sold), fromSales (what sales paid into the debt),
+ *     lines: [Hebrew — what happened / what would happen, with this life's numbers] }
+ */
+export function arrangementAssets(st) {
+  const w = st.world, a = st.arrangement; if (!w) return { assetRules: [], owns: false, assetLines: [] };
+  const fund = fundRealisable(st), live = w.props.filter((p) => p.status !== 'sold'), mort = live.filter((p) => securedLoan(st, st.loans.find((l) => l.id === p.loanId)));
+  const forced = live.filter((p) => p.listing && p.listing.forced).map((p) => ({ id: p.id, name: p.name, due: p.listing.due }));
+  const secured = st.loans.filter((l) => securedLoan(st, l)).map((l) => ({ id: l.id, label: l.label, balance: l.balance, payment: l.payment }));
+  const owns = fund > 0 || live.length > 0, lines = [];
+  if (a) {
+    if (a.seized && a.seized.fund > 0) lines.push(`ביום הקריסה נמכרו היחידות בקרן: ${fmt(a.seized.fund)} הלכו קודם כול לחוב.`);
+    if (a.fromSales > 0) lines.push(`עד עכשיו כיסו מכירות ${fmt(a.fromSales)} מהחוב.`);
+    for (const f of forced) lines.push(`${f.name} במכירה מהירה: המשכנתה תיפרע מהמכירה, ומה שיישאר ילך קודם לחוב.`);
+    for (const l of secured) lines.push(`${l.label} לא נכנסה להסדר: נשארו ${fmt(l.balance)}, ${fmt(l.payment)} בחודש, עד שהנכס יימכר.`);
+    if (a.capped && owns) lines.push(`מה שבבעלותך שווה היום ${fmt(debtCover(st) - st.household.cash)}. חוב לא נמחק כל עוד זה מכסה אותו.`);
+  } else if (owns) {
+    if (fund > 0) lines.push(`אם תהיה קריסה, היחידות בקרן (${fmt(fund)} אחרי עמלה ומס) יימכרו והכסף ילך קודם כול לחוב.`);
+    for (const p of mort) lines.push(`אם תהיה קריסה, ${p.name} יוצע למכירה מהירה ב־92% מהשווי, והמשכנתה תיפרע מהמכירה.`);
+    if (live.length > mort.length) lines.push('נכס בלי משכנתה נשאר שלך, אבל שום חוב לא נמחק כל עוד הוא יכול לכסות אותו.');
+  }
+  return { assetRules: owns || (a && (a.seized || a.fromSales)) ? ARRANGEMENT_ASSET_RULES.slice() : [], owns, cover: debtCover(st), fund, forced, secured, seized: a && a.seized ? a.seized : null, fromSales: a ? a.fromSales || 0 : 0, assetLines: lines };
+}
+/** The rules of a collapse for someone who owns things, as the arrangement screen prints them. */
+export const ARRANGEMENT_ASSET_RULES = Object.freeze([
+  'יחידות בקרן נמכרות ביום הקריסה, והכסף שמגיע מהן הולך קודם כול לחוב. מה שנשאר אחרי שהחוב נסגר חוזר לחשבון.',
+  'נכס עם משכנתה מוצע למכירה מהירה, ב־92% מהשווי, ונמכר בתוך חודש. המשכנתה לא נכנסת להסדר: היא נשארת הלוואה שהנכס מבטיח, ונפרעת מהמכירה.',
+  'מה שנשאר מהמכירה אחרי המשכנתה הולך קודם להסדר החוב, ורק אחריו לחשבון. אם המחיר לא מכסה את המשכנתה, היתרה מצטרפת להסדר.',
+  'נכס בלי משכנתה נשאר שלך. חוב לא נמחק כל עוד יש לך מזומן, יחידות בקרן או נכס שיכולים לכסות אותו.',
+  'בזמן הסדר חוב, כל כסף ממכירת נכס או יחידות בקרן הולך קודם לחוב.',
+]);
 export function startArrangement(st, K = (s) => 'm' + st.month + ':' + s) {
   const A = ECON.arrangement, m = st.month, h = st.household, od = st.overdraft, ar = st.arrears, a0 = st.arrangement;
+  const seized = seizeAssets(st), secured = st.loans.filter((l) => securedLoan(st, l)), join = st.loans.filter((l) => !secured.includes(l));
+  for (const l of secured) { l.missed = 0; l.payment = annuity(l.balance, l.rateBp, Math.max(1, l.monthsLeft)); }   // stays a secured loan; its property is on a quick sale
+  const keepSeized = (a) => { if (seized.fund || seized.pending || seized.props.length) a.seized = { m, fund: (a.seized ? a.seized.fund : 0) + seized.fund, pending: seized.pending, props: [...new Set([...(a.seized ? a.seized.props : []), ...seized.props])] }; };
   if (a0 && rulesOf(st).debtCap && a0.count >= ECON.v3.arrangement.maxCount) {
     // the arrangement was already re-spread as often as it can be: the new unpaid bills join it WITHOUT a fee and without
     // a new plan, and the total is held under the ceiling. The debt can no longer grow from here.
     const lines = []; let moved = 0;
-    for (const l of st.loans) { lines.push(['L:loan:' + l.id, l.balance]); moved += l.balance; }
+    for (const l of join) { lines.push(['L:loan:' + l.id, l.balance]); moved += l.balance; }
     if (od.balance > 0) { lines.push(['L:overdraft', od.balance]); moved += od.balance; }
     if (ar.balance > 0) { lines.push(['L:arrears', ar.balance]); moved += ar.balance; }
     lines.push(['L:arrangement', -moved]);
     post(st, K('arrangement'), 'arrangement', 'הסדר חוב — צירוף חשבונות שלא שולמו', lines);
-    st.loans = []; od.balance = 0; od.limit = 0; ar.balance = 0; ar.streak = 0;
+    keepSeized(a0);
+    st.loans = secured; od.balance = 0; od.limit = 0; ar.balance = 0; ar.streak = 0;
     a0.balance += moved; a0.total += moved; a0.capped = true; a0.folds = (a0.folds || 0) + 1;
     a0.payment = annuity(a0.balance, a0.rateBp, Math.max(1, a0.monthsLeft));
     h.lifestyle = 'frugal'; note(st, 'arrangement-fold', moved);
@@ -218,16 +321,18 @@ export function startArrangement(st, K = (s) => 'm' + st.month + ':' + s) {
     return a0;
   }
   const lines = []; let moved = 0;
-  for (const l of st.loans) { lines.push(['L:loan:' + l.id, l.balance]); moved += l.balance; }
+  for (const l of join) { lines.push(['L:loan:' + l.id, l.balance]); moved += l.balance; }
   if (od.balance > 0) { lines.push(['L:overdraft', od.balance]); moved += od.balance; }
   if (ar.balance > 0) { lines.push(['L:arrears', ar.balance]); moved += ar.balance; }
   const fee = pctBp(moved, A.feeBp);
   lines.push(['X:fees', fee], ['L:arrangement', -(moved + fee)]);
   post(st, K('arrangement'), 'arrangement', a0 ? 'הסדר חוב — פריסה מחדש' : 'הסדר חוב', lines);
-  st.loans = []; od.balance = 0; od.limit = 0; ar.balance = 0; ar.streak = 0;
+  st.loans = secured; od.balance = 0; od.limit = 0; ar.balance = 0; ar.streak = 0;
   const balance = (a0 ? a0.balance : 0) + moved + fee, rateBp = a0 ? a0.rateBp : st.macro.primeBp;
   st.arrangement = { start: a0 ? a0.start : m, restart: m, count: (a0 ? a0.count : 0) + 1, total: balance, balance, rateBp, months: A.months, monthsLeft: A.months,
     payment: annuity(balance, rateBp, A.months), missed: 0, paid: a0 ? a0.paid : 0 };
+  if (a0 && a0.seized) st.arrangement.seized = a0.seized; if (a0 && a0.fromSales) st.arrangement.fromSales = a0.fromSales;
+  keepSeized(st.arrangement);
   st.record.arrangements += 1;
   const cheap = indexed(S(A.cheapRoom), st.macro.cpiPpm);
   if (h.housing.kind === 'rent' && h.housing.cost > cheap) { note(st, 'moved', h.housing.cost - cheap); h.housing.cost = cheap; h.housing.cpiAt = st.macro.cpiPpm; h.housing.since = m; }

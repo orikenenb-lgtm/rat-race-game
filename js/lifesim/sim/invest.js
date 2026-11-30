@@ -18,6 +18,7 @@ import { mix32, hashStr } from '../rng.js';
 import { schedule } from '../clock.js';
 import { FUND, MARKET } from '../content/invest/fund.js';
 import { clamp, note } from './util.js';
+import { toArrangement, settleArrangement } from './credit.js';   // (a cycle: used inside onSettle only)
 
 /** A fixed number in [0, 1) for this life and this tag. Stateless: the same call gives the same number for ever. */
 export const draw = (st, tag) => mix32((mix32(((st.seed >>> 0) ^ hashStr(String(tag))) >>> 0) + 0x9e3779b9) >>> 0) / 4294967296;
@@ -104,9 +105,12 @@ export function sellFund(st, units) {
 function onSettle(st, it) {
   const f = fundOf(st), i = f.pending.findIndex((p) => p.id === it.data.id); if (i < 0) return { text: null };
   const p = f.pending[i]; f.pending.splice(i, 1);
-  post(st, 'm' + st.month + ':fund:settle:' + p.id, 'invest', 'התקבל כסף ממכירת יחידות בקרן', [['A:cash', p.amount], ['A:invest:pending', -p.amount]]);
-  st.household.cash += p.amount; f.paidOut += p.amount; ev(f, st, 'settled', { amount: p.amount });
-  return { text: 'הכסף ממכירת היחידות בקרן הגיע לחשבון' };
+  // while a debt arrangement runs, money from a sale pays the arrangement first (sim/credit.js) — the rest reaches the account
+  const toDebt = toArrangement(st, p.amount), cash = p.amount - toDebt;
+  post(st, 'm' + st.month + ':fund:settle:' + p.id, 'invest', 'התקבל כסף ממכירת יחידות בקרן', [['A:cash', cash], ...(toDebt ? [['L:arrangement', toDebt]] : []), ['A:invest:pending', -p.amount]]);
+  st.household.cash += cash; f.paidOut += p.amount; ev(f, st, 'settled', { amount: p.amount, ...(toDebt ? { toDebt } : {}) });
+  settleArrangement(st);
+  return { text: toDebt ? (cash > 0 ? 'הכסף ממכירת היחידות בקרן הגיע: חלק סגר את הסדר החוב, והשאר נכנס לחשבון' : 'הכסף ממכירת היחידות בקרן הגיע והלך להסדר החוב') : 'הכסף ממכירת היחידות בקרן הגיע לחשבון' };
 }
 export const handlers = Object.freeze({ 'fund-settle': onSettle });
 /** The month's management fee: units leave the holding (rounded up), and their share of the cost is written off as a fee. */

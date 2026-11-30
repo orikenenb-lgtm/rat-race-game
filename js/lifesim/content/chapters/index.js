@@ -41,5 +41,8 @@ export const CHAPTERS = Object.freeze([
   planned(21, 'מחזור', 'au', 'ענף מחזורי: שנים טובות ושנים רעות שאי אפשר לתזמן.'),
   planned(22, 'להחזיר', 'za', 'ירושה ונתינה: חניכה, קרן, ומי ממשיך אחריך.'),
 ]);
+/** The counted goals of a chapter for a life on rules number `rules`: a goal that carries `rules: n` exists from rules n on
+ *  (a life keeps the goals it started with until the player accepts the new rules). */
+export const goalsFor = (ch, rules) => (ch && ch.goals ? ch.goals.filter((g) => g.rules == null || rules >= g.rules) : []);
 export const chapterOf = (n) => CHAPTERS.find((c) => c.n === n) || null;
 export const lastBuilt = () => CHAPTERS.filter((c) => c.status === 'built').reduce((m, c) => Math.max(m, c.n), 1);

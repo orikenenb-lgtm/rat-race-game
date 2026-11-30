@@ -3,19 +3,29 @@
 // payment and every receipt is converted at the rate of that day with a spread, so the same rent is worth a different
 // amount each month, and it can only be run through a local agent. And one source of income is no longer enough: the
 // chapter counts months in which money came from two different sources.
-// Design decision (docs/life-sim/01-GDD.md §10): from this chapter a salary ALONE does not open the next one — a life with
-// only a job reaches 4 of the 6 goals and needs one more source of income (a rented storage unit is enough).
+// RULES ≤ 3 (lives that started before the review of work/life-globe): six goals, five needed — a salary ALONE reaches 4
+// and needs one more source of income.
+// RULES ≥ 4 (brief §20: a chapter can be completed by DEPTH in one track): a seventh goal, `depth`, and six of seven are
+// needed. A life that goes deep in ONE track — a career to its top with a certificate or two years in a senior position,
+// a shop that has run two years and ended a year of months with a profit, or two years of rent from a tenant — reaches lead + depth + sources (by its
+// `strong` alternative: one source of income that carries the household 1.3 times over for a year) + the three held goals
+// = 6 of 7 without ever buying a property; a life that spreads out (a flat abroad, two sources) reaches 6 without the depth.
+// A goal that carries `rules: n` exists only for a life on rules ≥ n; a field ending in `4` is read only on rules ≥ 4.
 export const CHAPTER3_GOALS = Object.freeze([
   { id: 'lead', kind: 'lead', tracks: ['career', 'business'], keep: 'once', level: 3, months: 6,
     text: 'אחריות על אחרים: דרגה 3 בעבודה, או שישה חודשים שבהם נכס או עסק שלך נוהל בידי מישהו אחר והשאיר רווח' },
   { id: 'abroad', kind: 'abroad', tracks: ['assets'], keep: 'once', months: 6,
     text: 'שישה חודשים שבהם שוכר שילם על נכס שלך במדינה שנייה' },
   { id: 'sources', kind: 'sources', tracks: ['assets', 'business', 'stability'], keep: 'once', sources: 2, months: 6,
-    text: 'שישה חודשים שבכל אחד מהם הגיעה הכנסה משני מקורות שונים לפחות: משכורת, עסק, שכר דירה' },
+    strong4: { months: 12, bp: 13000 },
+    text: 'שישה חודשים שבכל אחד מהם הגיעה הכנסה משני מקורות שונים לפחות: משכורת, עסק, שכר דירה',
+    text4: 'הכנסה שלא עומדת על רגל אחת חלשה: שישה חודשים עם שני מקורות הכנסה שונים (משכורת, עסק, שכר דירה) — או 12 חודשים שבהם ההכנסה מעבודה או מעסק לבדה כיסתה את כל הוצאות החודש פי 1.3' },
   { id: 'reserve', kind: 'reserve', tracks: ['stability'], keep: 'held', months: 4, propMonths: 3,
     text: 'רזרבה: ארבעה חודשי הוצאות בחשבון, ועוד שלושה חודשי עלויות קבועות לכל נכס — בלי מינוס' },
   { id: 'clean', kind: 'clean', tracks: ['stability'], keep: 'held', months: 12, regain: 3,
     text: '12 חודשים רצופים בפרק הזה בלי חשבון שלא שולם ובלי פיגור בהלוואה' },
   { id: 'grow', kind: 'grow', tracks: ['assets', 'career'], keep: 'held', months: 9,
-    text: 'השווי הנקי גדל בתשעה חודשי הוצאות מאז שהפרק נפתח' },
+    text: 'השווי הנקי גדל בסכום של תשע הוצאות חודשיות מאז שהפרק נפתח' },
+  { id: 'depth', kind: 'depth', rules: 4, tracks: ['career', 'business', 'assets'], keep: 'once', level: 3, cert: true, seniorMonths: 24, bizMonths: 24, bizProfitMonths: 12, rentMonths: 24,
+    text: 'עומק במסלול אחד: דרגה 3 בעבודה יחד עם תעודה מקצועית, או 24 חודשי משכורת בדרגה 2 ומעלה; עסק שפעל 24 חודשים ו־12 מהם הסתיימו ברווח; או 24 חודשים שבהם שוכר שילם לך שכר דירה' },
 ]);

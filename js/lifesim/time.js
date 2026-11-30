@@ -46,7 +46,11 @@ export const RULES_TEXT = Object.freeze([
 ]);
 
 /** The rules of the life in front of the player (rules ≥ 3 add what wear costs). RULES_TEXT above is the common part. */
-export const rulesText = (st) => (rulesOf(st).wear ? [...RULES_TEXT.slice(0, 3), 'אנרגיה 3 ומטה: קשה יותר להתקבל לעבודה, חודש לימודים לא נספר, והסיכוי לאבד את העבודה כפול.',
+export const rulesText = (st) => (rulesOf(st).v4 ? [RULES_TEXT[0], 'בלוק פנוי אחד לפחות = מנוחה (+2 אנרגיה); שלושה בלוקים פנויים ומעלה = מנוחה של ממש (+3). זמן עם אנשים: בלוק אחד, +1.', RULES_TEXT[2],
+  'אנרגיה 3 ומטה: קשה יותר להתקבל לעבודה, הסיכוי לאבד את העבודה כפול, וחודש כזה הוא חודש חופש מהלימודים — בלי שכר לימוד ובלי התקדמות.',
+  'אנרגיה 0: בחודש הבא מוותרים על פעילות אחת — לבחירתך — וימי מחלה מורידים עשירית מהשכר של אותו חודש.',
+  'לימודים לצד משרה מלאה מורידים את האנרגיה בנקודה אחת כל חודש (עבודה −2, לימודים −1, מנוחה +2). אחרי כמה חודשים מגיע חודש חופש, ואז ממשיכים. במשרה חלקית האנרגיה לא יורדת.']
+  : rulesOf(st).wear ? [...RULES_TEXT.slice(0, 3), 'אנרגיה 3 ומטה: קשה יותר להתקבל לעבודה, חודש לימודים לא נספר, והסיכוי לאבד את העבודה כפול.',
   'אנרגיה 0: בחודש הבא מוותרים על פעילות אחת — לבחירתך — וימי מחלה מורידים עשירית מהשכר של אותו חודש.'] : RULES_TEXT.slice());
 
 const isInt = Number.isInteger;
@@ -55,7 +59,8 @@ export function jobLoad(job, hours = job ? job.hours || 'full' : 'full') {
   if (!job) return { blocks: 0, energy: 0, kind: null };
   if (hours === 'part') return { blocks: T.job.part.blocks, energy: T.job.part.energy, kind: 'part' };
   const j = jobById(job.id);
-  return j && j.hoursWeek >= T.job.long.fromHoursWeek ? { blocks: T.job.long.blocks, energy: T.job.long.energy, kind: 'long' } : { blocks: T.job.full.blocks, energy: T.job.full.energy, kind: 'full' };
+  // job.hoursAdd: the weekly hours a position above the entry level adds (sim/career.js writes it at a promotion on rules ≥ 4)
+  return j && j.hoursWeek + (job.hoursAdd | 0) >= T.job.long.fromHoursWeek ? { blocks: T.job.long.blocks, energy: T.job.long.energy, kind: 'long' } : { blocks: T.job.full.blocks, energy: T.job.full.energy, kind: 'full' };
 }
 export const studyAvailable = (st) => !!st.study && !st.study.paused;
 export const sideAvailable = (st) => Array.isArray(st.assets) && st.assets.some((a) => a && a.kind === 'business' && a.status === 'active');
@@ -85,7 +90,7 @@ const TRIM = { 'extra-no-job': 'extra', 'extra-max': 'extra', 'study-unavailable
 const reasonText = (code, need) => (code === 'blocks' && need ? `${REASONS.blocks} — התוכנית דורשת ${need}` : REASONS[code] || code);
 
 /** Energy lines of a month: [[activity, delta]], their sum, the applied change (the fall is limited) and the result. */
-function energyOfMonth(before, load, blocks, storyDelta = 0) {
+function energyOfMonth(before, load, blocks, storyDelta = 0, deep = false) {
   const lines = [];
   if (blocks.work > 0 && load.energy) lines.push(['work', load.energy]);
   if (blocks.extra > 0) lines.push(['extra', blocks.extra * T.extra.energy]);
@@ -93,11 +98,31 @@ function energyOfMonth(before, load, blocks, storyDelta = 0) {
   if (blocks.side > 1) lines.push(['side', (blocks.side - 1) * T.side.energyAboveOne]);
   if (blocks.people > 0) lines.push(['people', T.people.energy]);
   if (storyDelta) lines.push(['story', storyDelta]);
-  if (blocks.free > 0) lines.push(['rest', T.rest.energy]);
+  if (blocks.free > 0) lines.push(['rest', deep && blocks.free >= ECON.v4.restDeep.fromFree ? ECON.v4.restDeep.energy : T.rest.energy]);   // rules ≥ 4: three free blocks are a real rest
   let raw = 0; for (const l of lines) raw += l[1];
   const delta = Math.max(raw, -T.maxFall);
   const after = Math.max(0, Math.min(T.energyMax, before + delta));
   return { before, lines, raw, delta, limited: delta !== raw, after };
+}
+
+/**
+ * WHAT A COURSE COSTS IN ENERGY next to the job the player has now — the plain arithmetic of this file, for the college
+ * desk and the plan screen (no state is changed, nothing is guessed). `blocks` = 2 or 3 study blocks a month.
+ * → { job: 'none'|'part'|'full'|'long', blocks, free, perMonth (the change of energy in a month with the course),
+ *     offMonth (the change in a month off from it), sustainable, text (one Hebrew sentence) }
+ */
+export function studyLoad(st, blocks = 2) {
+  const load = jobLoad(st.job || null), v4 = !!rulesOf(st).v4, kind = load.kind || 'none';
+  const b = { work: load.blocks, extra: 0, study: blocks, side: 0, people: 0, story: 0, free: BLOCKS - load.blocks - blocks, total: BLOCKS };
+  const on = b.free < 0 ? null : energyOfMonth(T.energyMax, load, b, 0, v4).raw, off = energyOfMonth(0, load, { ...b, study: 0, free: BLOCKS - load.blocks }, 0, v4).raw;
+  const name = { none: 'בלי עבודה', part: 'במשרה חלקית', full: 'במשרה מלאה', long: 'במשרה של 48 שעות בשבוע ומעלה' }[kind];
+  let text;
+  if (on == null) text = `${name} אין מקום ל־${blocks} בלוקים של לימוד בחודש.`;
+  else if (on >= 0) text = `${name}, ${blocks} בלוקים של לימוד בחודש לא מורידים את האנרגיה: אפשר ללמוד כל חודש.`;
+  else if (v4 && off > 0) text = `${name}, ${blocks} בלוקים של לימוד מורידים את האנרגיה ב־${-on} כל חודש. כשהיא מגיעה ל־${T.lowAt} מגיע חודש חופש מהלימודים (בלי שכר לימוד, בלי התקדמות), שמחזיר ${off}. בפועל: בערך חודש לימודים מכל שניים אחרי ההתחלה — אפשרי, אבל איטי וקשה יותר מאשר במשרה חלקית.`;
+  else if (v4) text = `${name}, ${blocks} בלוקים של לימוד מורידים את האנרגיה ב־${-on} כל חודש, וחודש חופש מהלימודים לא מחזיר אותה. בלי לעבור למשרה חלקית, או להוסיף זמן עם אנשים, הלימודים ייעצרו אחרי כמה חודשים ולא יחזרו.`;
+  else text = `${name}, ${blocks} בלוקים של לימוד מורידים את האנרגיה ב־${-on} כל חודש. מאנרגיה ${T.lowAt} ומטה חודש הלימודים לא נספר, אבל שכר הלימוד ממשיך.`;
+  return { job: kind, blocks, free: b.free, perMonth: on, offMonth: off, sustainable: on != null && (on >= 0 || (v4 && off > 0)), text };
 }
 
 /**
@@ -144,10 +169,14 @@ export function planMonth(st, choice = {}) {
   }
   const blocks = { work: dropped === 'work' ? 0 : load.blocks, extra: dropped === 'extra' || dropped === 'work' ? 0 : plan.extra, study: dropped === 'study' ? 0 : plan.study,
     side: dropped === 'side' ? 0 : plan.side, people: plan.people, story: 0, free: 0, total: BLOCKS };
+  const low = before <= T.lowAt, v4 = !!rulesOf(st).v4;
+  // rules ≥ 4: a month that starts worn out is a month OFF from the course — its blocks stay free (rest), no tuition is
+  // charged (sim/study.js) and the month summary says so. Before: the blocks were spent and paid for, and did not count.
+  const studyOff = v4 && low && blocks.study > 0;
+  if (studyOff) blocks.study = 0;
   blocks.free = BLOCKS - blocks.work - blocks.extra - blocks.study - blocks.side - blocks.people;
-  const low = before <= T.lowAt;
-  return { ok: !rejected.some((r) => r.from === 'choice'), hours, load, plan, blocks, free: blocks.free, rejected, dropped, eased,
-    energy: energyOfMonth(before, load, blocks), low, studyCounts: blocks.study > 0 && !low,
+  return { ok: !rejected.some((r) => r.from === 'choice'), hours, load, plan, blocks, free: blocks.free, rejected, dropped, eased, ...(studyOff ? { studyOff: true } : {}),
+    energy: energyOfMonth(before, load, blocks, 0, v4), low, studyCounts: blocks.study > 0 && !low,
     extraPay: blocks.extra > 0 && job ? blocks.extra * Math.floor((job.base || job.gross) / T.extra.payDivisor) : 0 };
 }
 
@@ -172,10 +201,11 @@ export function addStoryEnergy(rec, delta, label) {
 }
 /** tick(): the month ends. Sets the new energy and the record the summary is written from. → events ['low-energy', 'burnout-drop', …] */
 export function closeMonth(st, rec) {
-  const e = energyOfMonth(rec.energy.before, rec.load, rec.blocks, rec.storyEnergy), events = [];
+  const e = energyOfMonth(rec.energy.before, rec.load, rec.blocks, rec.storyEnergy, !!rulesOf(st).v4), events = [];
   st.time.energy = e.after;
   st.time.last = { m: st.month, hours: rec.hours, blocks: { ...rec.blocks }, dropped: rec.dropped, eased: rec.eased, rejected: rec.rejected.map((r) => [r.code, r.from]),
-    energy: { before: e.before, after: e.after, raw: e.raw, lines: e.lines }, storyLabels: rec.storyLabels, studyCounts: rec.studyCounts, extraPay: rec.paidExtra || 0, ...(rec.sick ? { sick: true } : {}) };
+    energy: { before: e.before, after: e.after, raw: e.raw, lines: e.lines }, storyLabels: rec.storyLabels, studyCounts: rec.studyCounts, extraPay: rec.paidExtra || 0, ...(rec.sick ? { sick: true } : {}), ...(rec.studyOff ? { studyOff: true } : {}) };
+  if (rec.studyOff) events.push('study-month-off');
   if (rec.dropped) events.push('burnout-drop');
   if (e.after <= T.lowAt && e.before > T.lowAt) events.push('low-energy');
   if (rec.rejected.length) events.push('plan-rejected');
@@ -208,6 +238,7 @@ export function timeSummary(st) {
   if (L.dropped) out.push(`התחלת את החודש עם אנרגיה 0, ולכן ויתרת החודש על: ${NAMES[L.dropped]}` + (L.dropped === 'work' ? ' (חודש בלי שכר).' : '.'));
   if (L.eased) out.push(`התחלת את החודש עם אנרגיה 0, אבל כבר הקלת בעצמך את התוכנית (${L.eased === 'work' ? 'פחות עבודה' : 'בלי ' + NAMES[L.eased]}) — לא נדרש ויתור נוסף.`);
   if (b.study > 0 && !L.studyCounts) out.push('האנרגיה הייתה נמוכה מדי בתחילת החודש: חודש הלימודים לא נספר.');
+  if (L.studyOff) out.push('התחלת את החודש עם אנרגיה 3 או פחות, ולכן זה היה חודש חופש מהלימודים: לא שולם שכר לימוד, הלימודים לא התקדמו, והמועד האחרון לסיום נדחה בחודש. הלימודים חוזרים לבד בחודש שמתחיל עם אנרגיה 4 ומעלה.');
   if (e.after === 0) out.push('האנרגיה אפסה. בחודש הבא יהיה צריך לוותר על פעילות אחת — אפשר לבחור איזו. כדי להתאושש: להשאיר בלוק פנוי (+2), זמן עם אנשים (+1), פחות משמרות או משרה חלקית.');
   else if (e.after <= T.lowAt) out.push(`שחיקה (אנרגיה ${e.after}): ${lowEffects(st)}. כדי להתאושש: להשאיר בלוק פנוי (+2), זמן עם אנשים (+1), פחות משמרות או משרה חלקית.`);
   return out;

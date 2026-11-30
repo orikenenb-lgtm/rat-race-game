@@ -44,6 +44,8 @@ export const grossFor = (base, hours) => (hours === 'part' ? pctBp(base, ECON.ti
 export function layoffChanceBp(st, job) {
   let bp = mulDiv(job.layoffBp, st.macro.unempBp, ECON.macro.start.unempBp);
   if (rulesOf(st).wear) { bp = pctBp(bp, ECON.v3.layoffBp); if (st.time.energy <= ECON.time.lowAt) bp = pctBp(bp, ECON.v3.lowLayoffBp); }
+  // a position above the entry level is harder to lose: job.stableBp is written at a promotion on rules ≥ 4 (sim/career.js)
+  if (st.job && st.job.id === job.id && Number.isInteger(st.job.stableBp)) bp = pctBp(bp, st.job.stableBp);
   return bp;
 }
 
@@ -101,7 +103,8 @@ export function stepIncome(st, payer, K, rec = null) {
 export function yearlyRaise(st) {
   const m = st.month;
   if (st.job && st.job.since < m && !st.job.ending && (m - st.job.since) % ECON.job.raiseEvery === 0) {
-    const j = jobById(st.job.id); const merit = st.macro.regime === 'slow' ? Math.floor(j.raiseBp / 2) : j.raiseBp;
+    const j = jobById(st.job.id); let merit = st.macro.regime === 'slow' ? Math.floor(j.raiseBp / 2) : j.raiseBp;
+    if (rulesOf(st).v4) merit = pctBp(merit, ECON.v4.meritBp);
     if (st.job.base != null) { st.job.base += pctBp(st.job.base, merit + st.macro.inflBp); st.job.gross = grossFor(st.job.base, st.job.hours); }
     else st.job.gross += pctBp(st.job.gross, merit + st.macro.inflBp);
     st.job.raises += 1; note(st, 'raise', st.job.gross);

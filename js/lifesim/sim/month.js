@@ -29,15 +29,27 @@ import { planMonth, openMonth, closeMonth, takeBlocks, addStoryEnergy, BLOCKS } 
 import { note } from './util.js';
 import { stepMacro } from './macro.js';
 import { netPay, supportDue, stepWork, stepIncome, yearlyRaise } from './work.js';
-import { livingCost, loanPayments, monthlyOutgo, arrangementDue, collapseWarning, pay, stepBorrow, stepBills, stepRepay, stepSettle, monthEndCredit, stepCollapse, stepMove } from './credit.js';
+import { livingCost, loanPayments, monthlyOutgo, arrangementDue, collapseWarning, pay, stepBorrow, stepBills, stepRepay, stepSettle, monthEndCredit, stepCollapse, stepMove, arrangementAssets } from './credit.js';
 import { updateGoals } from './goals.js';
 import { openStake, yieldStake, closeStake } from './business.js';
 import { milestones } from '../advisor.js';
-import { stepMarket, stepFund } from './invest.js';
+import { stepMarket, stepFund, draw } from './invest.js';
+import { S, indexed, fmt } from '../money.js';
 import { stepStudy } from './study.js';
 import { stepProperty } from './property.js';
 import { updateChapters, markBusiness } from './chapters.js';
 
+/** rules ≥ 4: the month (since 18) in which the contribution to the family home becomes the market rent of a room — the
+ *  21st or the 22nd birthday, fixed by the life's seed. */
+export const familyFullMonth = (st) => (ECON.v4.familyFullAge[draw(st, 'family-full') < 0.5 ? 0 : 1] * 12 - ECON.startAgeMonths);
+/** What the plan and status screens say about it: null when it does not apply (not a family home, older rules, already done). */
+export function familyFull(st) {
+  const h = st.household.housing; if (!rulesOf(st).v4 || !h || h.kind !== 'family') return null;
+  const m = familyFullMonth(st), rent = indexed(S(ECON.housing.rent.rent), st.macro.cpiPpm), room = indexed(S(ECON.housing.room.rent), st.macro.cpiPpm);
+  const living = indexed(S(ECON.living.rent[st.household.lifestyle]), st.macro.cpiPpm);
+  return { month: m, inMonths: Math.max(0, m - st.month), age: Math.floor((ECON.startAgeMonths + m) / 12), rent, room, living, now: h.cost,
+    text: `בגיל ${Math.floor((ECON.startAgeMonths + m) / 12)} (בעוד ${Math.max(0, m - st.month)} חודשים) ההנחה של בית ההורים נגמרת: מאותו חודש משלמים שכר דירה של השוק — היום ${fmt(rent)} בחודש — והמחיה עולה כמו של מי ששוכר (${fmt(living)} ברמת החיים של היום). אפשר אז לעבור לחדר בדירת שותפים (${fmt(room)}).` };
+}
 /** The numbers a screen, a bot, the advisor or the story engine may read. Nothing here changes the state. */
 export function view(st) {
   const np = st.job ? netPay(st.job.gross) : 0, R = rulesOf(st), a = st.arrangement;
@@ -48,8 +60,11 @@ export function view(st) {
     energy: p ? p.energy.before : null, lowEnergy: p ? p.low : false, hours: st.job ? st.job.hours || 'full' : null,
     blocks: p ? p.blocks : null, freeBlocks: p ? p.free : null,
     // credit trouble: how close a collapse is, and the arrangement that follows one
+    familyFull: familyFull(st),                                  // rules ≥ 4: when the family-home discount ends, and what it becomes
     collapse: collapseWarning(st),
-    arrangement: a ? { balance: a.balance, payment: arrangementDue(st), monthsLeft: a.monthsLeft, count: a.count, start: a.start } : null };
+    arrangement: a ? { balance: a.balance, payment: arrangementDue(st), monthsLeft: a.monthsLeft, count: a.count, start: a.start, ...arrangementAssets(st) } : null,
+    // what a collapse would do to what is owned (printed with the collapse warning, before it happens)
+    collapseAssets: !a && st.world ? arrangementAssets(st) : null };
 }
 
 const STORY_X = /^X:story(:[a-z0-9_-]+)*$/, STORY_I = /^I:story(:[a-z0-9_-]+)*$/, TAG = /^[a-z0-9_-]+$/;
@@ -149,6 +164,7 @@ export function tickClose(st, choice = {}) {
   if (!choice || typeof choice !== 'object') choice = {};
   const m = st.month, h = st.household, K = (s) => 'm' + m + ':' + s, rec = c.rec, netSalary = c.netSalary;
   st.cycle = null;
+  const payerLevel = netSalary > 0 && st.job ? st.job.level || 1 : 0;   // the level the month's salary was paid at (read before a job that ended is cleared)
   stepBorrow(st, choice, K);                                     // 4
   const missedNow = stepBills(st, K);                            // 5
   if (st.world) { stepMarket(st); stepStudy(st, rec); stepProperty(st); stepFund(st); }   // 5b (schema 5) — the market's month, tuition and study progress, every property, the fund's fee
@@ -160,6 +176,13 @@ export function tickClose(st, choice = {}) {
   if (h.housing.kind !== 'family' && m > h.housing.since && (m - h.housing.since) % ECON.rentIndexEvery === 0) {   // a year after moving in, never in the month of the move
     h.housing.cost = mulDiv(h.housing.cost, st.macro.cpiPpm, h.housing.cpiAt); h.housing.cpiAt = st.macro.cpiPpm;
   }
+  if (rulesOf(st).v4 && h.housing.kind === 'family') {            // rules ≥ 4: the family home is not free for ever
+    if (m >= familyFullMonth(st)) {                               // from here the life pays like any renter: market rent, a renter's living costs, and it may move to a room
+      const rent = indexed(S(ECON.housing.rent.rent), st.macro.cpiPpm), was = h.housing.cost;
+      h.housing = { kind: 'rent', cost: rent, cpiAt: st.macro.cpiPpm, since: m, full: m };
+      note(st, 'family-full', rent - was);
+    }
+  }
   if (st.job && st.job.ending) st.job = null;
   monthEndCredit(st);
   if (rec) for (const ev of closeMonth(st, rec)) note(st, ev, ev === 'burnout-drop' ? rec.dropped : ev === 'plan-rejected' ? rec.rejected[0].code : st.time.energy);
@@ -170,7 +193,7 @@ export function tickClose(st, choice = {}) {
     const season = st.assets.some((a) => a && a.status === 'active' && a.kind === 'stake' && a.season && m <= a.season.until);
     if (!tracks) w.bizSeen = ran0;
     markBusiness(st, ran || season, ran && shop && (tracks ? net0 > 0 : true));
-    updateChapters(st, netSalary, missedNow);
+    updateChapters(st, netSalary, missedNow, { bizNet: tracks ? net0 : 0, level: payerLevel });
   }
   if (rulesOf(st).grants) for (const ms of milestones(st)) note(st, 'advisor-grant', ms.id);      // more questions at a milestone, once each
   stepCollapse(st, K);

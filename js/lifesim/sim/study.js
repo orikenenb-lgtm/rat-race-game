@@ -12,7 +12,8 @@
 // Ledger: X:study (tuition). Every key carries the month and the enrolment number, so a month can be charged once.
 import { S, indexed, pctBp, fmt } from '../money.js';
 import { post } from '../ledger.js';
-import { rulesOf } from '../content/economy.js';
+import { ECON, rulesOf } from '../content/economy.js';
+import { fundRealisable } from './invest.js';
 import { COURSES, courseById } from '../content/study/courses.js';
 import { signal } from '../clock.js';
 import { pay } from './credit.js';
@@ -22,7 +23,10 @@ import { remember } from './history.js';
 export { COURSES, courseById };
 const priceOf = (st, c, what) => indexed(S(c[what]), st.macro.cpiPpm);
 /** A partial scholarship is a RULE, not luck: little money in the account at registration (courses.scholarshipCash). */
-export const scholarship = (st, c) => (st.household.cash < priceOf(st, c, 'scholarshipCash') ? c.scholarshipBp : 0);
+/** What the scholarship's means test counts: the cash and everything that is as good as cash — the fund's units at what
+ *  a sale today would leave, and sales already on their way to the account (moving the cash into the fund hides nothing). */
+export const means = (st) => st.household.cash + (st.world ? fundRealisable(st) : 0);
+export const scholarship = (st, c) => (means(st) < priceOf(st, c, 'scholarshipCash') ? c.scholarshipBp : 0);
 /** What registering would mean today. Changes nothing. → {ok, course, tuition, deposit, monthly, payments, months:[fast, slow]} | {ok:false, reason, text} */
 export function enrolQuote(st, id, { scholarship: ask = false } = {}) {
   const c = courseById(id); if (!c) return { ok: false, reason: 'no-course', text: 'אין מסלול לימודים כזה.' };
@@ -31,7 +35,7 @@ export function enrolQuote(st, id, { scholarship: ask = false } = {}) {
   if (st.world.certs[c.gives.cert] != null) return { ok: false, reason: 'done', text: 'התעודה הזאת כבר אצלך.' };
   if (st.arrangement) return { ok: false, reason: 'arrangement', text: 'בזמן הסדר חוב אי אפשר להירשם ללימודים בתשלומים.' };
   const off = ask ? scholarship(st, c) : 0, full = priceOf(st, c, 'tuition'), tuition = full - pctBp(full, off), deposit = Math.min(tuition, priceOf(st, c, 'deposit'));
-  if (ask && !off) return { ok: false, reason: 'no-scholarship', text: `המלגה החלקית ניתנת למי שיש בחשבון פחות מ־${fmt(priceOf(st, c, 'scholarshipCash'))} ביום ההרשמה.` };
+  if (ask && !off) return { ok: false, reason: 'no-scholarship', text: `המלגה החלקית ניתנת למי שיש לו פחות מ־${fmt(priceOf(st, c, 'scholarshipCash'))} ביום ההרשמה — בחשבון, ביחידות בקרן ובכסף ממכירה שעוד בדרך יחד. אצלך יש ${fmt(means(st))}.` };
   if (st.household.cash < deposit) return { ok: false, reason: 'no-cash', text: `דמי ההרשמה הם ${fmt(deposit)}, ואין סכום כזה בחשבון.` };
   const monthly = Math.ceil((tuition - deposit) / c.payments);
   return { ok: true, course: c.id, tuition, full, offBp: off, deposit, monthly, payments: c.payments, need: c.need, months: [Math.ceil(c.need / 3), Math.ceil(c.need / 2)], maxMonths: c.maxMonths };
@@ -68,6 +72,13 @@ export function stepStudy(st, rec) {
   const c = courseById(s.id); if (!c) return null;               // a study record this engine did not create (it only takes time — time.js)
   const K = (x) => 'm' + st.month + ':study:' + s.n + ':' + x, out = { charged: 0, unpaid: 0, counted: 0, finished: false, lapsed: false };
   if (s.paused) { s.pausedMonths += 1; if (s.pausedMonths > c.pauseMax) { out.lapsed = true; end(st, 'study-lapsed'); } return out; }
+  // rules ≥ 4: a month that started worn out is a month off (time.js planMonth took the blocks back): nothing is charged,
+  // nothing counts, the deadline moves a month — up to ECON.v4.study.autoPauseMax such months, then the deadline stands
+  if (rec && rec.studyOff && rulesOf(st).v4) {
+    s.off = (s.off | 0) + 1; out.off = true; note(st, 'study-off', s.off);
+    if (st.month - s.start >= c.maxMonths + Math.min(s.off, ECON.v4.study.autoPauseMax)) { out.lapsed = true; end(st, 'study-lapsed'); }
+    return out;
+  }
   s.months += 1;
   const due = Math.min(s.monthly, s.left);
   if (due > 0) { const r = pay(st, K('pay'), 'study', 'שכר לימוד — ' + c.name, 'X:study', due); s.left -= due; s.paid += due; out.charged = due; out.unpaid = r.unpaid; }
@@ -80,7 +91,7 @@ export function stepStudy(st, rec) {
     signal(st, 'study:' + s.n + ':done', 'study.done', { course: c.id, months: s.months });
     remember(st, 'il', 'study:' + c.id, 'study-done', { months: s.months, paid: s.paid, skill: c.gives.skill, from: before, to: sk[c.gives.skill] }); note(st, 'study-done', c.id);
     st.study = null; out.finished = true;
-  } else if (st.month - s.start >= c.maxMonths) { out.lapsed = true; end(st, 'study-lapsed'); }
+  } else if (st.month - s.start >= c.maxMonths + Math.min(s.off | 0, ECON.v4.study.autoPauseMax)) { out.lapsed = true; end(st, 'study-lapsed'); }
   return out;
 }
 /** What a screen shows about the course in progress (null when there is none). */
@@ -88,5 +99,5 @@ export function studyView(st) {
   const s = st.study; if (!s) return null;
   const c = courseById(s.id); if (!c) return null;
   return { id: c.id, name: c.name, school: c.school, progress: s.progress, need: s.need, left: s.left, paid: s.paid, tuition: s.tuition, monthly: Math.min(s.monthly, s.left), paused: s.paused,
-    pauseLeft: c.pauseMax - s.pausedMonths, months: s.months, counted: s.counted, monthsLeft: Math.max(0, c.maxMonths - (st.month - s.start)), opens: c.opens.slice() };
+    pauseLeft: c.pauseMax - s.pausedMonths, months: s.months, counted: s.counted, monthsLeft: Math.max(0, c.maxMonths + Math.min(s.off | 0, ECON.v4.study.autoPauseMax) - (st.month - s.start)), off: s.off | 0, opens: c.opens.slice() };
 }

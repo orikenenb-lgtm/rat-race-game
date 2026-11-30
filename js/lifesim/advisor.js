@@ -23,16 +23,22 @@ export const MILESTONES = Object.freeze([
   { id: 'chapter-1', n: 1, text: 'הפרק הראשון נפתח', when: (st) => st.goals.completedMonth != null },
 ]);
 export const YEAR_MILESTONE = Object.freeze({ n: 1, text: (k) => `שנה ${k} מאז גיל 18` });
+/** Every chapter after the first that was COMPLETED gives a question too ('chapter-2', 'chapter-3', …) — the grant follows
+ *  the chapter that is played, not only the first one. */
+export const CHAPTER_MILESTONE = Object.freeze({ n: 1, text: (k) => `יעדי פרק ${k} הושלמו` });
+const chaptersDone = (st) => (st.world && st.world.goals ? Object.keys(st.world.goals).map(Number).filter((n) => n >= 2 && st.world.goals[n] && st.world.goals[n].completed != null).sort((a, b) => a - b) : []);
 /** Grant what was reached and not yet granted. → [{id, n, text}] (usually empty) */
 export function milestones(st) {
   const got = [];
   for (const ms of MILESTONES) if (ms.when(st) && grant(st, ms.id, ms.n)) got.push({ id: ms.id, n: ms.n, text: ms.text });
+  for (const n of chaptersDone(st)) if (grant(st, 'chapter-' + n, CHAPTER_MILESTONE.n)) got.push({ id: 'chapter-' + n, n: CHAPTER_MILESTONE.n, text: CHAPTER_MILESTONE.text(n) });
   const years = Math.floor(st.month / 12);
   for (let k = 1; k <= years; k++) if (grant(st, 'year-' + k, YEAR_MILESTONE.n)) got.push({ id: 'year-' + k, n: YEAR_MILESTONE.n, text: YEAR_MILESTONE.text(k) });
   return got;
 }
 /** Every milestone with whether it was reached (for the advisor sheet). */
 export const milestoneList = (st) => [...MILESTONES.map((ms) => ({ id: ms.id, n: ms.n, text: ms.text, granted: st.advisor.granted.includes(ms.id) })),
+  ...(st.world ? Object.keys(st.world.opened).map(Number).filter((n) => n >= 2).sort((a, b) => a - b).map((n) => ({ id: 'chapter-' + n, n: CHAPTER_MILESTONE.n, text: `השלמת היעדים של פרק ${n}`, granted: st.advisor.granted.includes('chapter-' + n) })) : []),
   { id: 'year', n: YEAR_MILESTONE.n, text: 'כל שנה שעוברת', granted: st.advisor.granted.filter((x) => x.startsWith('year-')).length }];
 
 /**
@@ -79,15 +85,21 @@ export function ruleAnswer(st, topic, view) {
   const snapshot = `בחשבון ${fmt(cash)}, ההוצאות החודשיות בערך ${fmt(view.outgo)}, חובות ${fmt(loansBalance(st) + st.overdraft.balance + st.arrears.balance)}, שווי נקי ${fmt(netWorth(st))}.`;
   const base = { topic, snapshot, assumptions: ['החישוב לפי המחירים והריבית של החודש הזה; שניהם יכולים להשתנות.', 'אין לי דרך לדעת מה יקרה בחודשים הבאים.'] };
   if (topic === 'board') {
-    const b = view.board || {}, rows = b.chapter ? b.chapter.rows : [], miss = rows.filter((r) => !r.done), due = b.nextTurn ? b.nextTurn.due : [], options = [];
+    // b.chapter is the chapter BEING PLAYED (game.js advisorView → sim/chapters.js goalsOf), never chapter 1 by default
+    const b = view.board || {}, ch = b.chapter || null, rows = ch ? ch.rows : [], miss = rows.filter((r) => !r.done), due = b.nextTurn ? b.nextTurn.due : [], options = [];
+    const nCh = ch ? ch.chapter : 1, left = ch ? Math.max(0, ch.need - (rows.length - miss.length)) : 0;
     if (b.card) options.push(`לענות לכרטיס שמחכה ("${b.card.title}") לפני יום המשכורת — בלי תשובה הוא ייסגר לפי ברירת המחדל שלו.`);
     if (st.arrears.balance > 0) options.push(`לסגור קודם את החשבונות הפתוחים (${fmt(st.arrears.balance)}): הם צוברים ריבית ומקרבים הסדר חוב.`);
-    if (!st.job && !(Array.isArray(st.assets) && st.assets.some((a) => a.status === 'active'))) options.push('להגיש מועמדות לעבודה בתוכנית החודשית: בלי הכנסה מעבודה או מעסק, שני יעדים של הפרק לא מתקדמים.');
+    if (!st.job && !(Array.isArray(st.assets) && st.assets.some((a) => a.status === 'active'))) options.push(nCh === 1 ? 'להגיש מועמדות לעבודה בתוכנית החודשית: בלי הכנסה מעבודה או מעסק, שני יעדים של הפרק לא מתקדמים.' : 'להגיש מועמדות לעבודה בתוכנית החודשית: בלי הכנסה מעבודה או מעסק קשה לשמור על הרזרבה ועל חודשים נקיים.');
+    if (miss.length && nCh > 1) options.push(`להתקדם ביעד החסר הקרוב של פרק ${nCh}: ${miss[0].text} (${miss[0].progress}).`);
     if (b.openScene) options.push(`לחזור להצעה הפתוחה (${b.openScene.title}, עוד ${b.openScene.daysLeft} ימים): חזרה עולה יום אחד, ואפשר רק לבדוק בלי לקנות.`);
     if (months != null && months < 1) options.push('לעבור לרמת חיים חסכונית עד שיש בחשבון לפחות חודש של הוצאות.');
     if (options.length < 3) options.push('לעבור על התוכנית החודשית לפני התור: רמת חיים, שעות עבודה ובלוקים של זמן.');
     options.push('לזרוק את הקוביות: התור הבא לוקח ' + (b.turnDays || 5) + ' ימים.');
-    return { ...base, upside: miss.length ? `היעד הקרוב ביותר: ${miss[0].text} — ${miss[0].progress}. מתקיימים עכשיו ${rows.length - miss.length} מתוך ${rows.length}.` : 'כל יעדי הפרק מתקיימים כרגע.',
+    const upside = !ch ? 'אין כרגע פרק עם יעדים פתוחים.'
+      : miss.length ? `פרק ${nCh} (${ch.name || ''}): מתקיימים עכשיו ${rows.length - miss.length} מתוך ${rows.length} יעדים` + (ch.open ? ', והפרק כבר הושלם.' : left > 0 ? `, וצריך ${ch.need} — חסרים עוד ${left}.` : `, וזה מספיק (צריך ${ch.need}).`) + ` היעד החסר הקרוב: ${miss[0].text} — ${miss[0].progress}.`
+        : `כל ${rows.length} היעדים של פרק ${nCh} מתקיימים כרגע.`;
+    return { ...base, upside,
       risk: due.length ? `בתור הקרוב יגיעו: ${due.map((d) => d.text).join(', ')}.` + (cash < view.outgo ? ` בחשבון יש פחות מחודש של הוצאות (${fmt(view.outgo)}).` : '') : 'בתור הקרוב לא צפוי חיוב ולא צפויה הכנסה.',
       missing: 'על איזו משבצת הפיון ינחת. הקוביות קובעות לאן מגיעים, לא אם החלטה מצליחה.', options: options.slice(0, 4) };
   }
