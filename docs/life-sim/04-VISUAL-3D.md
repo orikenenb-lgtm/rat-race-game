@@ -224,7 +224,7 @@ itself). **The measuring rule has not been exercised by a test**: on this machin
 below it. The thresholds are guesses until a real phone is measured.
 
 Fallbacks, each tested: no WebGL / the player's choice → the 2D card; context lost → the card at once, the 3D view returns
-when the browser restores the context (three loss / restore rounds); model not delivered → the card with "try again";
+when the browser restores the context (seven loss / restore rounds, six of them straight after starting a clip); model not delivered → the card with "try again";
 three.js not delivered → the page says so. Hidden tab → the loop stops. Reduced motion → no ambient motion, camera presets
 cut instead of moving, an unmoving view is not redrawn (0 frames in 1.5 s); a clip the player asks for still plays.
 Closing the viewer disposes geometries, materials, textures, the skeleton's bone texture, decoded bitmaps and the shadow
