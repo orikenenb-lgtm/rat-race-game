@@ -24,6 +24,8 @@ const ACCEL = 1.5, DECEL = 1.7; // m/s² — start / stop easing
 const STANCE_HALF = 0.1;       // m — half the distance between the feet when standing relaxed (the A-pose stands wider)
 const TOE_OUT = 7 * DEG;
 const SWING = 0.4;             // part of the cycle a foot is in the air
+const REACH = 0.992;           // a leg is never straighter than this part of its length: near full extension a millimetre of
+                               // ankle travel turns the knee by degrees (the IK singularity), which reads as a snap
 const SEAT_H = 0.47;           // m — top of the stool
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3(0, 0, 1);
 
@@ -102,7 +104,7 @@ export function createAnimator(rig, opts = {}) {
   const feet = {};
   for (const s of sides) feet[s] = { side: sgn[s], P: new THREE.Vector3(sgn[s] * STANCE_HALF, 0, 0), yaw: 0, swing: false, s: 0, dur: 0.4, from: new THREE.Vector3(), fromYaw: 0, pitch: 0, pitch0: 0, land: 0, lift: 0,
     slide: 0, prev: null, steps: [] };
-  const st = { t: 0, clip: 'idle', gesture: null, gEnd: 0, gHold: false, gt: Object.fromEntries(GESTURES.map((g) => [g, 0])), w: Object.fromEntries(GESTURES.map((g) => [g, 0])), sit: 0, sitTarget: 0, sitHold: false, sitT: 0, ambient: 1, measure: false, walked: 0, queue: null, drop: 0 };
+  const st = { t: 0, clip: 'idle', gesture: null, gEnd: 0, gHold: false, gt: Object.fromEntries(GESTURES.map((g) => [g, 0])), w: Object.fromEntries(GESTURES.map((g) => [g, 0])), sit: 0, sitTarget: 0, sitHold: false, sitT: 0, ambient: 1, measure: false, walked: 0, queue: null, drop: 0, maxStepDeg: 0, maxStepBone: null, maxPelvisStepMm: 0, maxJumpDeg: 0, maxJumpBone: null, maxPelvisJumpMm: 0 };
   const listeners = new Set();
   const emit = () => { for (const f of listeners) f(st.clip); };
   const setClip = (c) => { if (st.clip !== c) { st.clip = c; emit(); } };
@@ -184,11 +186,11 @@ export function createAnimator(rig, opts = {}) {
         f.s = Math.min(1, f.s + dt / f.dur); const rem = (1 - f.s) * f.dur;
         const py = loco.yaw + loco.yawRate * rem, hx = Math.sin(loco.yaw), hz = Math.cos(loco.yaw);
         const pp = _b.set(loco.pos.x + hx * loco.v * rem, 0, loco.pos.z + hz * loco.v * rem);
-        const lead = loco.v * T * (1 - SWING) * 0.36;
+        const lead = loco.v * T * (1 - SWING) * 0.33;
         const tgt = neutral(s, pp, py, _c); tgt.x += Math.sin(py) * lead; tgt.z += Math.cos(py) * lead;
         const e = smooth(f.s), len = Math.hypot(tgt.x - f.from.x, tgt.z - f.from.z);
         f.P.set(lerp(f.from.x, tgt.x, e), 0, lerp(f.from.z, tgt.z, e));
-        f.lift = (0.022 + 0.055 * clamp(len / 0.6, 0, 1)) * Math.pow(Math.sin(Math.PI * f.s), 0.85);
+        f.lift = (0.024 + 0.06 * clamp(len / 0.6, 0, 1)) * Math.pow(Math.sin(Math.PI * f.s), 2);   // sin²: leaves and meets the floor with no vertical speed
         f.yaw = f.fromYaw + wrap(py - f.fromYaw) * e;
         f.land = -0.2 * clamp(len / 0.6, 0, 1);
         f.pitch = lerp(f.pitch0, f.land, smooth(f.s * 1.15));
@@ -281,6 +283,8 @@ export function createAnimator(rig, opts = {}) {
     pose.pel.set(0, 0, 0); pose.phone = 0; pose.sheet = 0; pose.thumb = 0;
     const A = loco.amp, amb = st.ambient * (1 - 0.75 * A), ph = loco.phase * TAU;
     for (const s of sides) { const p = pose.arm[s]; p.off[0] = ARM0.off[0]; p.off[1] = ARM0.off[1]; p.off[2] = ARM0.off[2]; p.pole[0] = ARM0.pole[0]; p.pole[1] = ARM0.pole[1]; p.pole[2] = ARM0.pole[2]; p.curl = ARM0.curl; p.wrist[0] = p.wrist[1] = p.wrist[2] = 0; }
+    // stance: the shoulders come down a little with the arms (the A-pose holds them up), so the upper arm turns less in the sleeve
+    add('clavicle_l', 0, 0, -5 * DEG); add('clavicle_r', 0, 0, 5 * DEG);
     // idle: breathing, weight shift, head micro-motion
     const br = Math.sin(t * TAU / 3.9), shift = noise(t * 0.62, 1), se = smooth(st.sit);
     add('spine_02', -0.55 * br * DEG, 0, 0, amb); add('spine_03', -0.8 * br * DEG, 0, 0, amb); add('neck_01', 0.5 * br * DEG, 0, 0, amb);
@@ -310,7 +314,7 @@ export function createAnimator(rig, opts = {}) {
     bone.pelvis.getWorldQuaternion(wq.pelvis); bone.spine_03.getWorldQuaternion(wq.chest); torso.copy(wq.chest).multiply(rest.spine_03.wqi);
     for (const s of sides) { bone['thigh_' + s].getWorldPosition(hip[s]); bone['upperarm_' + s].getWorldPosition(sh[s]); bone['clavicle_' + s].getWorldQuaternion(wq.clav[s]); }
     // reach: lift the heel first (only for a foot behind the hip), then lower the pelvis
-    let drop = 0; const MAXR = LEG * 0.998;
+    let drop = 0; const MAXR = LEG * REACH;
     for (const s of sides) {
       const f = feet[s]; let p = f.pitch;
       if (!f.swing) {
@@ -325,7 +329,8 @@ export function createAnimator(rig, opts = {}) {
       const dx = Math.hypot(ank[s].x - hip[s].x, ank[s].z - hip[s].z), dy = hip[s].y - ank[s].y;
       if (dx < MAXR) drop = Math.max(drop, dy - Math.sqrt(MAXR * MAXR - dx * dx));
     }
-    drop = clamp(drop, 0, 0.3); st.drop = drop; if (st.measure) st.maxDrop = Math.max(st.maxDrop || 0, drop);
+    // the pelvis follows the needed drop at a bounded speed (a drop that appears for two frames at a touchdown would be a jerk)
+    drop = clamp(drop, 0, 0.3); drop = st.drop = approach(st.drop, drop, (drop > st.drop ? 0.2 : 0.1) * Math.max(dt, 1e-4)); if (st.measure) st.maxDrop = Math.max(st.maxDrop || 0, drop);
     if (drop > 0) { bone.pelvis.position.add(_a.set(0, -drop, 0).applyQuaternion(rootWQi)); for (const s of sides) { hip[s].y -= drop; sh[s].y -= drop; } }
     // legs
     for (const s of sides) {
@@ -352,7 +357,15 @@ export function createAnimator(rig, opts = {}) {
     if (phone.visible) { phone.scale.setScalar(smooth(pose.phone * 1.6)); phone.position.copy(_a.set(0.03, 0.075, 0.045).applyQuaternion(torso)).add(hand.r); phone.quaternion.copy(torso).multiply(_q.setFromEuler(_eu.set(58 * DEG, 0.25, 0, 'YXZ'))); }
     if (sheet.visible) { sheet.scale.setScalar(smooth(pose.sheet * 1.6)); sheet.position.copy(hand.l).add(hand.r).multiplyScalar(0.5).add(_a.set(0, 0.085, 0.04).applyQuaternion(torso)); sheet.quaternion.copy(torso).multiply(_q.setFromEuler(_eu.set(-52 * DEG, 0, 0, 'YXZ'))); }
     if (stool.visible) { stool.position.set(0, 0, SIT.z - 0.03).applyAxisAngle(Y, loco.yaw).add(loco.pos); stool.rotation.y = loco.yaw; }
-    if (st.measure) measure();
+    if (st.measure && dt > 0) { measure(); trackPops(); }
+  }
+
+  // ---- measured continuity: the largest rotation any main bone makes in one update (a pop shows up as a spike)
+  const TRACK = ['pelvis', 'spine_01', 'spine_03', 'head', 'upperarm_l', 'lowerarm_l', 'upperarm_r', 'lowerarm_r', 'thigh_l', 'calf_l', 'thigh_r', 'calf_r', 'foot_l', 'foot_r'];
+  const prevQ = Object.fromEntries(TRACK.map((n) => [n, null])), prevStep = Object.fromEntries(TRACK.map((n) => [n, 0])); let prevPel = null, prevPelStep = 0;
+  function trackPops() {
+    for (const n of TRACK) { const q = bone[n].quaternion; if (prevQ[n]) { const a = 2 * Math.acos(Math.min(1, Math.abs(q.dot(prevQ[n])))) / DEG; if (a > st.maxStepDeg) { st.maxStepDeg = a; st.maxStepBone = n; } const j = Math.abs(a - prevStep[n]); if (j > st.maxJumpDeg) { st.maxJumpDeg = j; st.maxJumpBone = n; } prevStep[n] = a; prevQ[n].copy(q); } else prevQ[n] = q.clone(); }
+    const p = bone.pelvis.position; if (prevPel) { const d = p.distanceTo(prevPel) * 1000; st.maxPelvisStepMm = Math.max(st.maxPelvisStepMm, d); st.maxPelvisJumpMm = Math.max(st.maxPelvisJumpMm, Math.abs(d - prevPelStep)); prevPelStep = d; prevPel.copy(p); } else prevPel = p.clone();
   }
 
   // ---- measured foot sliding: horizontal travel of the contact point of a stance foot, from the real bone matrices
@@ -375,13 +388,18 @@ export function createAnimator(rig, opts = {}) {
   update(0);
   return {
     props, update, play, footSlide,
+    /** Since the last reset, while measuring: the largest rotation of a main bone in one update (degrees — fast motion is fine) and
+     *  the largest CHANGE of that step from one update to the next ("jump": a pop is a step unlike its neighbours); same for the pelvis (mm). */
+    continuity(reset) { const o = { maxStepDeg: +st.maxStepDeg.toFixed(2), bone: st.maxStepBone, maxJumpDeg: +st.maxJumpDeg.toFixed(2), jumpBone: st.maxJumpBone, maxPelvisStepMm: +st.maxPelvisStepMm.toFixed(2), maxPelvisJumpMm: +st.maxPelvisJumpMm.toFixed(2) }; if (reset) { st.maxStepDeg = 0; st.maxStepBone = null; st.maxPelvisStepMm = 0; st.maxJumpDeg = 0; st.maxJumpBone = null; st.maxPelvisJumpMm = 0; } return o; },
+    /** A compact signature of the pose (for "did anything move?" checks) and whether every number in it is finite. */
+    signature() { let ok = true; const out = []; for (const n of TRACK) { const q = bone[n].quaternion; for (const v of [q.x, q.y, q.z, q.w]) { if (!Number.isFinite(v)) ok = false; out.push(Math.round(v * 1e5)); } } const p = bone.pelvis.position; for (const v of [p.x, p.y, p.z]) { if (!Number.isFinite(v)) ok = false; out.push(Math.round(v * 1e5)); } return { finite: ok, sig: out.join(',') }; },
     get clip() { return st.clip; },
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     setAmbient(a) { st.ambient = clamp(a, 0, 1); },
     setMeasure(on) { st.measure = !!on; },
     /** Is anything moving that needs a new frame? (for render-on-demand under reduced motion) */
     get moving() { return st.clip !== 'idle' || st.ambient > 0 || loco.v > 0 || feet.l.swing || feet.r.swing; },
-    info() { return { clip: st.clip, gesture: st.gesture, sit: +st.sit.toFixed(3), v: +loco.v.toFixed(3), yaw: +loco.yaw.toFixed(4), x: +loco.pos.x.toFixed(4), z: +loco.pos.z.toFixed(4), phase: +loco.phase.toFixed(3), drop: +st.drop.toFixed(4), weights: { ...st.w }, feet: { l: { swing: feet.l.swing, pitch: +feet.l.pitch.toFixed(3) }, r: { swing: feet.r.swing, pitch: +feet.r.pitch.toFixed(3) } } }; },
+    info() { return { clip: st.clip, gesture: st.gesture, sit: +st.sit.toFixed(3), v: +loco.v.toFixed(3), yaw: +loco.yaw.toFixed(4), x: +loco.pos.x.toFixed(4), z: +loco.pos.z.toFixed(4), phase: +loco.phase.toFixed(3), drop: +st.drop.toFixed(4), reach: [+(ank.l.distanceTo(hip.l) / LEG).toFixed(4), +(ank.r.distanceTo(hip.r) / LEG).toFixed(4)], weights: { ...st.w }, feet: { l: { swing: feet.l.swing, pitch: +feet.l.pitch.toFixed(3) }, r: { swing: feet.r.swing, pitch: +feet.r.pitch.toFixed(3) } } }; },
     feetWorld() { return { l: feet.l.P, r: feet.r.P, liftL: feet.l.lift, liftR: feet.r.lift }; },
     position: loco.pos,
     disposeProps() { props.traverse((o) => { if (o.geometry) o.geometry.dispose(); const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach((x) => x.dispose()); }); },

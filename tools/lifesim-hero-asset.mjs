@@ -21,7 +21,7 @@
 //   6. textures re-encoded as WebP (EXT_texture_webp — decoded by the browser, no decoder script): skin 1024² q90, eye 512²
 //      (LOSSY: from 1024²), lashes / brows 512² lossless alpha.
 //   8. trousers: the waist band is a coarse ring (the whole garment is 392 triangles) whose corners poke through the polo's hem.
-//      Triangles that lie entirely above the hem + 2.8 cm are always under the shirt → removed (LOSSY if a shirt is ever shorter).
+//      Triangles that lie entirely above the hem + 1.3 cm are always under the shirt → removed (LOSSY if a shirt is ever shorter).
 //   7. KHR_mesh_quantization: normals 10 bit, UV 12, weights 8 (read natively by three's GLTFLoader). Positions stay float32:
 //      quantising them makes gltf-transform write one skin per mesh (8 skeletons instead of 1) for a saving of about 80 KB.
 import { readFileSync, writeFileSync, statSync } from 'node:fs';
@@ -44,7 +44,7 @@ const args = process.argv.slice(2); const src = args.find((a) => !a.startsWith('
 if (!src) { console.error('usage: node tools/lifesim-hero-asset.mjs <source.glb> [--keep-mouth] [--inspect]'); process.exit(2); }
 const KEEP_MOUTH = args.includes('--keep-mouth');
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
-const WAIST_CUT = 0.045;   // metres in the export's space: 2.8 cm above the polo's hem (y = 0.017)
+const WAIST_CUT = 0.03;   // metres in the export's space: 1.3 cm above the polo's hem (y = 0.017)
 let trimmed = 0;
 const sha = (buf) => createHash('sha256').update(buf).digest('hex');
 

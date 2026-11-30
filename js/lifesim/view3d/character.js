@@ -12,7 +12,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 export const HERO_FILES = Object.freeze({ high: 'assets/lifesim/hero/hero.glb', low: 'assets/lifesim/hero/hero-lo.glb' });
 export const LOOK = Object.freeze({
   polo: [0.80, 0.22, 0.08], trousers: [0.05, 0.09, 0.19], hair: [0.045, 0.025, 0.012], shoes: [0.82, 0.80, 0.76], brows: [0.05, 0.03, 0.015],
-  skinTint: [0.62, 0.36, 0.24], skinMix: 0.6, irisDark: 0.6, irisDesat: 0.6, eyeLift: 0.1,
+  skinTint: [0.62, 0.36, 0.24], skinMix: 0.6, irisDark: 0.85, irisDesat: 0.75, eyeLift: 0.16, hairLift: 1.6,
 });
 const LOAD_TIMEOUT_MS = 30000;
 
@@ -77,13 +77,13 @@ export function fixMaterials(root, tier) {
     o.renderOrder = card ? 2 : 0;
     if (seen.has(m)) return; seen.add(m);
     m.metalness = 0; m.envMapIntensity = 0; m.normalMap = null; m.clearcoat = 0;
-    m.transparent = card; m.depthWrite = !card; m.alphaTest = card ? 0.02 : 0; m.side = card || part === 'hair' || part === 'polo' || part === 'trousers' ? THREE.DoubleSide : THREE.FrontSide;   // collar, hem and cuffs are single sheets
+    m.transparent = card; m.forceSinglePass = true; m.depthWrite = !card; m.alphaTest = card ? 0.02 : 0; m.side = card || part === 'hair' || part === 'polo' || part === 'trousers' ? THREE.DoubleSide : THREE.FrontSide;   // collar, hem and cuffs are single sheets
     if (!card) m.opacity = 1;
     if (m.map) { m.map.anisotropy = maxAniso; m.map.colorSpace = THREE.SRGBColorSpace; }
     switch (part) {
       case 'skin': m.color.setRGB(1, 1, 1); m.roughness = 0.58; skinShader(m); break;
       case 'eyes': m.color.setRGB(1, 1, 1); m.roughness = 0.12; m.emissiveMap = m.map; m.emissive.setRGB(LOOK.eyeLift, LOOK.eyeLift, LOOK.eyeLift); eyeShader(m); break;   // the lift stands in for light scattered inside the eye socket
-      case 'hair': m.map = null; m.color.copy(col(LOOK.hair)); m.roughness = 0.5; break;
+      case 'hair': m.map = null; m.color.copy(col(LOOK.hair)).multiplyScalar(LOOK.hairLift); m.roughness = 0.46; break;   // lifted: without the render's bounce light the exact albedo reads as black
       case 'polo': m.map = null; m.color.copy(col(LOOK.polo)); m.roughness = 0.8; break;
       case 'trousers': m.map = null; m.color.copy(col(LOOK.trousers)); m.roughness = 0.85; break;
       case 'shoes': m.map = null; m.color.copy(col(LOOK.shoes)); m.roughness = 0.6; break;

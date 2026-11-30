@@ -18,13 +18,13 @@ import { renderFallback, REASON_TEXT } from './fallback.js';
 
 export { CLIPS };
 export const LIGHTS = Object.freeze({
-  day: { bg: 0x8c8474, floor: 0xb89f7e, exposure: 1.08, hemi: [0xe6ecff, 0x9a8468, 1.4], key: [0xfff0dc, 2.4, [2.4, 4.6, 3.2]], fill: [0xcfdcff, 0.9, [-3.2, 2.2, 2.6]], rim: [0xffffff, 1.5, [-1.6, 3.2, -4.2]] },
-  interior: { bg: 0x574c40, floor: 0x7d6549, exposure: 1.0, hemi: [0xffe0bc, 0x4a3a2c, 0.6], key: [0xffcf9a, 2.5, [1.7, 3.3, 2.3]], fill: [0xe2c7a6, 0.4, [-2.8, 1.6, 2.2]], rim: [0xffc890, 0.8, [1.8, 2.6, -3.6]] },
+  day: { bg: 0x8c8474, floor: 0xb89f7e, exposure: 1.12, hemi: [0xfff3e4, 0xa08a6c, 1.5], key: [0xfff0dc, 2.3, [2.4, 4.6, 3.2]], fill: [0xdfe6ff, 0.85, [-3.2, 2.2, 2.6]], rim: [0xffffff, 1.5, [-1.6, 3.2, -4.2]] },
+  interior: { bg: 0x60574c, floor: 0x8c7a62, exposure: 1.05, hemi: [0xffe6cc, 0x6a5a48, 0.95], key: [0xffdcb4, 2.1, [1.7, 3.3, 2.3]], fill: [0xe6d2bc, 0.55, [-2.8, 1.6, 2.2]], rim: [0xffd2a0, 0.8, [1.8, 2.6, -3.6]] },
 });
 export const CAMERAS = Object.freeze({
   full: { target: [0, 0.9, 0], pos: [0.95, 1.25, 4.5], fov: 32 },
   face: { target: [0, 1.575, 0.02], pos: [0.2, 1.6, 0.86], fov: 26 },
-  walk: { target: [0, 0.92, 0], pos: [1.4, 1.35, 5.6], fov: 34 },
+  walk: { target: [0, 0.92, 0], pos: [1.2, 1.3, 4.9], fov: 34 },
   sit: { target: [0, 0.78, -0.1], pos: [2.5, 1.2, 2.7], fov: 32 },
   talk: { target: [0, 1.36, 0], pos: [0.55, 1.46, 1.75], fov: 30 },
 });
@@ -51,7 +51,7 @@ export function createViewer(container, opts = {}) {
   const stage = document.createElement('div'); stage.className = 'v3-stage';
   const loadEl = document.createElement('div'); loadEl.className = 'v3-load'; loadEl.setAttribute('role', 'status');
   loadEl.innerHTML = '<p class="v3-load-text"></p><div class="v3-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="טעינת הדמות"><i></i></div>';
-  const fbEl = document.createElement('div'); fbEl.className = 'v3-fallback'; fbEl.hidden = true;
+  const fbEl = document.createElement('div'); fbEl.className = 'v3-fallback'; fbEl.hidden = true; fbEl.tabIndex = 0; fbEl.setAttribute('role', 'group'); fbEl.setAttribute('aria-label', 'תצוגה קלה של הדמות');   // focusable: on a short screen the card scrolls
   container.append(stage, loadEl, fbEl);
   const setLoad = (text, f) => { loadEl.querySelector('.v3-load-text').textContent = text; const bar = loadEl.querySelector('.v3-bar'); if (f == null) bar.removeAttribute('aria-valuenow'); else { bar.setAttribute('aria-valuenow', String(Math.round(f * 100))); bar.firstChild.style.width = Math.round(f * 100) + '%'; } bar.classList.toggle('v3-bar-busy', f == null); };
 
@@ -75,6 +75,7 @@ export function createViewer(container, opts = {}) {
     renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.shadowMap.enabled = tier.shadow > 0; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, tier.pixelRatio));
+    renderer.info.autoReset = false;   // reset by hand before each frame, so the counts include the shadow pass
     canvas.addEventListener('webglcontextlost', onLost, false); canvas.addEventListener('webglcontextrestored', onRestored, false);
     canvas.addEventListener('keydown', onKey);
     if (!scene) buildScene();
@@ -119,8 +120,8 @@ export function createViewer(container, opts = {}) {
     const C = CAMERAS[name] || CAMERAS.full; S.camera = CAMERAS[name] ? name : 'full'; const p = anim ? anim.position : new THREE.Vector3();
     const portrait = container.clientHeight > container.clientWidth * 1.15, wide = container.clientWidth > container.clientHeight * 1.9;
     const tgt = new THREE.Vector3(...C.target).add(p), pos = new THREE.Vector3(...C.pos).add(p);
-    // a narrow portrait canvas sees less to the sides and a wide short one less height: move back so the framing holds
-    const k = (name === 'walk' && portrait) ? 1.5 : wide && name !== 'face' ? 1.0 : 1; pos.sub(tgt).multiplyScalar(k).add(tgt);
+    // a narrow portrait canvas sees less to the sides (move back a little); a wide short one has room to come closer
+    const k = portrait && (name === 'walk' || name === 'sit') ? 1.2 : wide && (name === 'full' || name === 'walk') ? 0.8 : 1; pos.sub(tgt).multiplyScalar(k).add(tgt);
     if (instant || S.reduced || !controls) { camera.position.copy(pos); camera.fov = C.fov; camera.updateProjectionMatrix(); if (controls) { controls.target.copy(tgt); controls.update(); } camAnim = null; } else camAnim = { t: 0, p0: camera.position.clone(), t0: controls.target.clone(), f0: camera.fov, p1: pos.sub(p), t1: tgt.sub(p), f1: C.fov, base: p.clone() };
     container.dataset.camera = S.camera; S.dirty = true; notify();
   }
@@ -160,7 +161,7 @@ export function createViewer(container, opts = {}) {
     for (let i = 0; i < 2; i++) { const b = blobs[i]; const yw = anim.info().yaw; b.position.x = fp[i].x + Math.sin(yw) * 0.045; b.position.z = fp[i].z + Math.cos(yw) * 0.045; const k = 1 - Math.min(1, fy[i] / 0.09); b.scale.set(0.2 + 0.1 * (1 - k), 0.34 + 0.1 * (1 - k), 1); b.rotation.z = yw; b.material.opacity = (TIERS[S.tier].shadow ? 0.34 : 0.5) * (0.45 + 0.55 * k); }
     // render on demand under reduced motion: an idle, unmoving character is not redrawn 60 times a second
     if (!(force || S.dirty || wasMoving || anim.moving || camAnim)) return;
-    const r0 = performance.now(); renderer.render(scene, camera); const r1 = performance.now(); S.dirty = false;
+    const r0 = performance.now(); renderer.info.reset(); renderer.render(scene, camera); const r1 = performance.now(); S.dirty = false; S.renders = (S.renders || 0) + 1;
     lastInfo = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
     if (now != null) { if (frames.t != null) { frames.push(now - frames.t); if (frames.length > 180) frames.shift(); } frames.t = now; renders.push(r1 - r0); if (renders.length > 180) renders.shift(); }
     if (!S.load.firstFrameMs) { S.load.firstFrameMs = Math.round(performance.now() - t0); notify(); }
@@ -171,7 +172,7 @@ export function createViewer(container, opts = {}) {
     const med = [...frames].sort((a, b) => a - b)[frames.length >> 1]; adaptT = now;
     const down = stepDown(S.tier); if (med > ADAPT_BAD_MS && down) { S.autoStepped++; switchTier(down); }
   }
-  function start() { if (!raf && !S.paused && S.status === 'ready' && !S.contextLost) { last = performance.now(); frames.t = null; raf = requestAnimationFrame(frame); } }
+  function start() { if (!raf && !S.paused && !S.frozen && S.status === 'ready' && !S.contextLost) { last = performance.now(); frames.t = null; raf = requestAnimationFrame(frame); } }
   function stop() { if (raf) cancelAnimationFrame(raf); raf = 0; }
   const onVis = () => { S.paused = document.hidden; if (S.paused) stop(); else { S.dirty = true; start(); } notify(); };
   document.addEventListener('visibilitychange', onVis);
@@ -278,20 +279,34 @@ export function createViewer(container, opts = {}) {
       /** Run the animation `seconds` forward in fixed 1/60 s steps without drawing, then draw once. */
       advance(seconds, measure) { if (!anim || S.status !== 'ready') return null; if (measure != null) anim.setMeasure(measure); const n = Math.round(seconds * 60); for (let i = 0; i < n; i++) { anim.update(1 / 60); } tick(0, null, true); return anim.info(); },
       info() { return anim ? anim.info() : null; },
+      /** Stop / restart the live loop, so a test drives time with advance() alone. */
+      freeze(on) { S.frozen = !!on; if (on) stop(); else start(); },
       footSlide(reset) { return anim ? anim.footSlide(reset) : null; },
-      /** Draw now and read a grid of pixels back: how many differ from the corner (backdrop) colour, and how many distinct colours. */
+      continuity(reset) { return anim ? anim.continuity(reset) : null; },
+      signature() { return anim ? anim.signature() : null; },
+      camera() { if (!camera) return null; const o = camera.position.clone().sub(controls.target); return { distance: +o.length().toFixed(4), azimuth: +Math.atan2(o.x, o.z).toFixed(4), polar: +Math.acos(o.y / o.length()).toFixed(4), fov: camera.fov, target: controls.target.toArray().map((v) => +v.toFixed(3)) }; },
+      get renders() { return S.renders || 0; },
+      /** Draw now and read a grid of pixels back. `model` counts samples that are neither the backdrop (top-left corner) nor the
+       *  floor (bottom-left corner); orange / blue / skin count the polo, the trousers and the skin by colour. */
       sample(n = 24) {
         if (!renderer || S.status !== 'ready') return null; tick(0, null, true);
-        const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(4), seen = new Set(); let diff = 0, total = 0, bg = null;
-        renderer.render(scene, camera);
-        for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { gl.readPixels(Math.floor((i + 0.5) * w / n), Math.floor((j + 0.5) * h / n), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); if (!bg) bg = [px[0], px[1], px[2]]; total++; seen.add((px[0] >> 3) << 10 | (px[1] >> 3) << 5 | (px[2] >> 3)); if (Math.abs(px[0] - bg[0]) + Math.abs(px[1] - bg[1]) + Math.abs(px[2] - bg[2]) > 40) diff++; }
-        return { total, different: diff, colours: seen.size, size: [w, h] };
+        const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(4), seen = new Set();
+        const out = { total: 0, model: 0, orange: 0, blue: 0, skin: 0, colours: 0, size: [w, h] };
+        renderer.info.reset(); renderer.render(scene, camera);
+        const at = (x, y) => { gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return [px[0], px[1], px[2]]; };
+        const far = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) > 45;
+        const bg = at(2, h - 3), fl = at(2, 2);   // GL rows start at the bottom
+        for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+          const c = at(Math.floor((i + 0.5) * w / n), Math.floor((j + 0.5) * h / n)); out.total++; seen.add((c[0] >> 3) << 10 | (c[1] >> 3) << 5 | (c[2] >> 3));
+          if (far(c, bg) && far(c, fl)) { out.model++; if (c[0] > 150 && c[0] > c[2] * 1.9 && c[1] > c[2] * 1.15 && c[1] < c[0] * 0.8) out.orange++; else if (c[2] > c[0] * 1.5 && c[2] > 50) out.blue++; else if (c[0] > 150 && c[1] > 100 && c[2] > 80 && c[0] > c[2] * 1.12) out.skin++; }
+        }
+        out.colours = seen.size; return out;
       },
       loseContext() { const e = renderer && renderer.getContext().getExtension('WEBGL_lose_context'); if (!e) return false; S._lose = e; e.loseContext(); return true; },
       restoreContext() { if (!S._lose) return false; S._lose.restoreContext(); return true; },
       bones() { return rig ? Object.keys(rig.bone).length : 0; },
       /** Draw the export's own rest pose (A-pose) once, untouched by the animator — to tell asset defects from animation defects. */
-      restPose() { if (!rig || S.status !== 'ready') return false; stop(); rig.reset(); rig.group.position.set(0, 0, 0); rig.group.rotation.set(0, 0, 0); renderer.render(scene, camera); return true; },
+      restPose() { if (!rig || S.status !== 'ready') return false; stop(); rig.reset(); rig.group.position.set(0, 0, 0); rig.group.rotation.set(0, 0, 0); renderer.info.reset(); renderer.render(scene, camera); return true; },
       three: THREE.REVISION,
     },
   };

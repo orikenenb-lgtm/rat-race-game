@@ -60,12 +60,11 @@ export function startQA({ main, app, live }) {
   function press(sel, attr, value) { for (const b of main.querySelectorAll(sel)) b.setAttribute('aria-pressed', String(b.getAttribute(attr) === value)); }
   function sync() {
     const s = viewer ? viewer.state() : { status: 'disposed', quality: cfg.quality, light: cfg.light, camera: cfg.camera, clip: 'idle', load: {} };
-    press('[data-clip]', 'data-clip', s.clip === 'idle-return' ? 'idle' : s.clip); press('[data-cam]', 'data-cam', s.camera); press('[data-light]', 'data-light', s.light); press('[data-quality]', 'data-quality', s.quality);
+    press('button[data-clip]', 'data-clip', s.clip === 'idle-return' ? 'idle' : s.clip); press('button[data-cam]', 'data-cam', s.camera); press('button[data-light]', 'data-light', s.light); press('button[data-quality]', 'data-quality', s.quality);
     openBtn.textContent = viewer ? 'לסגור את התצוגה' : 'לפתוח את התצוגה'; motionBox.checked = viewer ? s.reducedMotion : cfg.reduced === true;
     const off = !viewer || s.status !== 'ready';
-    for (const b of main.querySelectorAll('[data-clip],[data-cam],[data-preset],.qa-orbit button,[data-k^="list-"]')) b.toggleAttribute('disabled', off);
-    for (const b of main.querySelectorAll('[data-light]')) b.toggleAttribute('disabled', off);
-    for (const b of main.querySelectorAll('[data-quality]')) b.toggleAttribute('disabled', !viewer);
+    for (const b of main.querySelectorAll('button[data-clip],button[data-cam],button[data-preset],button[data-light],.qa-orbit button,button[data-k^="list-"]')) b.toggleAttribute('disabled', off);
+    for (const b of main.querySelectorAll('button[data-quality]')) b.toggleAttribute('disabled', !viewer);
     const tier = s.tier ? QUALITY_LABEL[s.tier] : '—';
     statusEl.textContent = `מצב: ${STATUS_LABEL[s.status] || s.status}` + (s.status === 'ready' ? ` · תנועה: ${(CLIP_LABEL[s.clip === 'idle-return' ? 'idle' : s.clip] || ['—'])[0]} · איכות בפועל: ${tier}` + (s.quality === 'auto' ? ' (אוטומטי)' : '') : '');
     app.dataset.status = s.status; app.dataset.clip = s.clip; app.dataset.tier = s.tier || ''; app.dataset.quality = s.quality;
@@ -74,8 +73,8 @@ export function startQA({ main, app, live }) {
     if (!viewer) { readEl.textContent = ''; return; }
     const st = viewer.stats(), s = viewer.state();
     const rows = [['קצב', st.frames ? `${st.fps} פריימים בשנייה` : '—'], ['זמן פריים', st.frames ? `${st.frameMs} מ״ש (חציון ${st.frameMedianMs}, אחוזון 95: ${st.frameP95Ms})` : '—'], ['זמן ציור', st.frames ? `${st.renderMs} מ״ש` : '—'],
-      ['קריאות ציור', nf.format(st.drawCalls)], ['משולשים', nf.format(st.triangles)], ['גאומטריות / טקסטורות', `${st.geometries} / ${st.textures}`],
-      ['זיכרון טקסטורות (הערכה)', mb(st.textureBytesEstimate + st.shadowMapBytesEstimate)], ['גודל הציור', `${st.canvas[0]}×${st.canvas[1]} (יחס פיקסלים ${st.pixelRatio})`],
+      ['קריאות ציור', nf.format(st.drawCalls)], ['משולשים', nf.format(st.triangles)], ['משאבים בכרטיס', `${st.geometries} גאומטריות, ${st.textures} טקסטורות`],
+      ['זיכרון טקסטורות (הערכה)', mb(st.textureBytesEstimate + st.shadowMapBytesEstimate)], ['גודל הציור', `רוחב ${st.canvas[0]}, גובה ${st.canvas[1]} פיקסלים (יחס פיקסלים ${st.pixelRatio})`],
       ['הורדת הדמות', s.load.bytes ? `${mb(s.load.bytes)} ב־${nf.format(s.load.ms)} מ״ש` : '—'], ['מנוע הציור', s.renderer ? (s.software ? 'תוכנה (בלי כרטיס מסך): ' : '') + s.renderer.slice(0, 70) : '—']];
     readEl.textContent = ''; for (const [k, v] of rows) readEl.append(h('dt', { text: k }), h('dd', { text: v }));
   }
