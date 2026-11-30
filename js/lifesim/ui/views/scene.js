@@ -62,7 +62,7 @@ export const scene3d = {
   /** main.js → is the way out being played by the stage (then `returned` is sent when it ends)? */
   leaving(ctx) { return !!(S3.stage && S3.status === 'ready' && ctx.ui.tab === 'board' && !reducedMotion() && !ctx.ui.fatal); },
   /** main.js, before the page is rebuilt: remember a focus that lives inside the stage. */
-  before() { const a = document.activeElement; S3.focus = S3.host && a && S3.host.contains(a) ? a : null; },
+  before() { const a = document.activeElement; S3.focus = S3.host && a && S3.host.contains(a) ? a : null; const sh = document.getElementById('lsSheet'); S3.sheetTop = sh ? sh.scrollTop : 0; },
   /** main.js, after the page was rebuilt: put the stage into its slot, tell it what the view is now, or let it go. */
   after(ctx) {
     const st = ctx.ui.screen === 'game' ? ctx.st : null, cur = st && st.flow.cur, flow = st ? st.flow.state : null;
@@ -76,9 +76,10 @@ export const scene3d = {
     if (!S3.host) { S3.host = document.createElement('div'); S3.host.className = 'ls-stage-host'; S3.host.id = 'lsStage'; }
     slot.append(S3.host);
     if (S3.focus && S3.focus.isConnected && (!document.activeElement || document.activeElement === document.body)) S3.focus.focus({ preventScroll: true }); S3.focus = null;   // only when nothing else took the focus
-    // on a phone the picture is stuck to the top of the screen: when another part of the sheet is opened, bring its start back
-    // to just under the picture (otherwise a shorter part can end up behind it)
-    if (S3.sec !== ctx.ui.sceneTab) { S3.sec = ctx.ui.sceneTab; if (getComputedStyle(slot).position === 'sticky') { const y = slot.getBoundingClientRect().top + window.scrollY; if (window.scrollY > y) window.scrollTo(0, y); } }
+    // the sheet is rebuilt on every render: put its scroll back where it was (from the top when another part was opened),
+    // then make sure whatever holds the focus is in view
+    const sheet = document.getElementById('lsSheet');
+    if (sheet) { const same = S3.sec === ctx.ui.sceneTab && S3.sheetFlow === flow; S3.sec = ctx.ui.sceneTab; S3.sheetFlow = flow; sheet.scrollTop = same ? S3.sheetTop || 0 : 0; const a = document.activeElement; if (a && a !== document.body && sheet.contains(a) && sheet.scrollHeight > sheet.clientHeight) a.scrollIntoView({ block: 'nearest' }); }
     if (!S3.stage && S3.status === 'none') return start(ctx, v, flow);
     if (!S3.stage) return;
     S3.stage.setReducedMotion(reducedMotion()); S3.stage.pause(false); S3.stage.sync(v, flow);
@@ -182,6 +183,8 @@ export function renderScene(ctx) {
   const insultPrice = n.insultBelow, rule = n.insult;
   return h('div', { class: 'ls-scene' + (on3d ? ' has-3d' : ''), 'data-scene': v.scene, 'data-instance': v.instance, 'data-sec': sec, 'data-view': on3d ? '3d' : 'sheet' },
     on3d ? stageSlot(ctx, v) : null,
+    // the sheet is its own scroll area: on a phone the picture stays above it and nothing ever scrolls behind the picture
+    h('div', { class: 'ls-sheet', id: 'lsSheet' },
     S3.status === 'lost' || S3.status === 'failed' ? h('p', { class: 'ls-banner warn', id: 'ls3dGone', role: 'status' }, FAIL_TEXT[S3.reason] || 'התצוגה התלת־ממדית לא נפתחה.', ' ממשיכים בדף ההחלטה — אותן פעולות, שום דבר לא אבד. ', h('button', { class: 'ls-link', k: 'retry3d', id: 'ls3dRetry', act: () => scene3d.retry(ctx) }, 'לנסות שוב בתלת־ממד')) : null,
     displaySettings(ctx, v),
     h('header', { class: 'ls-panel ls-scene-head' },
@@ -220,5 +223,5 @@ export function renderScene(ctx) {
       h('p', { class: 'ls-decbar-p' }, h('small', null, n.agreed ? 'המחיר שסוכם' : n.ended || n.final ? 'המחיר — סופי' : 'המחיר עכשיו'), h('b', null, money(n.price))),
       h('button', { class: canBuy ? 'primary' : '', k: 'bar-decide', id: 'lsBarDecide', disabledWhy: talking ? 'השיחה פתוחה. מסיימים אותה כדי להחליט.' : null, act: talking ? null : () => ctx.sceneTab('decide', true) }, canBuy ? 'להחליט ←' : 'להחליט'),
       leave ? h('button', { k: 'bar-leave', id: 'lsBarLeave', 'data-action': 'leave-top', act: () => ctx.leave() }, '› לצאת') : null),
-  );
+  ));
 }

@@ -85,15 +85,21 @@
 .ls-app .s3-mi[data-state=blocked]{background:transparent;border:1.5px dashed var(--mut);color:var(--mut)}
 /* desktop: the picture is not stretched over the whole page width (a 2.5:1 strip makes the room a third of it) */
 @media (min-width:861px){.ls-stage3d{max-width:940px;margin-inline:auto;height:min(62vh,600px)}}
-/* a phone held upright: the picture takes just under half the height and stays in view while the sheet scrolls under it
-   (under half, so that whatever the page scrolls to the middle of the screen is never behind the picture); the status row of the page gives its place to it (the price and the account are in the scene's own line) */
+/* the sheet's wrapper is transparent to the layout everywhere but on an upright phone (where it is the scroll area) */
+.ls-sheet{display:contents}
+/* a phone held upright: the scene is the screen. The page itself does not scroll: the picture sits under the top bar, and the
+   decision sheet is its own scroll area below it — so nothing is ever behind the picture, and a reaction in the picture is
+   seen while the sheet is used. The status row of the page gives its place to the picture (price and account are in the
+   scene's own line). */
 @media (max-width:860px) and (min-height:561px){
-  .ls-scene.has-3d{--s3h:min(44dvh,480px)}
-  .ls-scene.has-3d .ls-stage3d{position:sticky;top:0;z-index:calc(var(--z-panel) + 1);height:var(--s3h);min-height:0;margin-inline:calc(-1 * clamp(12px,2.5vw,22px));border-radius:0 0 var(--r-lg) var(--r-lg)}
-  .ls-scene.has-3d .ls-secbar{top:var(--s3h)}
-  html:has(.ls-scene.has-3d){scroll-padding-top:calc(min(44dvh,480px) + 64px)}
+  .ls-app:has(.ls-scene.has-3d){height:100dvh;display:flex;flex-direction:column;overflow:hidden;padding-bottom:0}
+  .ls-app:has(.ls-scene.has-3d) #lsView{flex:1;min-height:0;display:flex;flex-direction:column}
+  .ls-app:has(.ls-scene.has-3d) #lsMain{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;margin-top:var(--sp-1);padding-top:0;padding-bottom:0}
   .ls-app:has(.ls-scene.has-3d) .ls-stats{display:none}
-  .ls-app:has(.ls-scene.has-3d) #lsMain{margin-top:var(--sp-1);padding-top:0}
+  .ls-scene.has-3d{flex:1;min-height:0;display:flex;flex-direction:column}
+  .ls-scene.has-3d .ls-stage3d{flex:0 0 min(46dvh,500px);height:auto;min-height:0;margin:0 calc(-1 * clamp(12px,2.5vw,22px));border-radius:0 0 var(--r-lg) var(--r-lg)}
+  .ls-scene.has-3d .ls-sheet{display:block;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-top:var(--sp-2);scroll-padding-top:64px;scroll-padding-bottom:84px}
+  .ls-scene.has-3d[data-loading] .ls-load,.ls-scene.has-3d[data-leaving] .ls-load{flex:0 0 auto}
 }
 /* a phone on its side: the picture fills the height; the decision bar does not float over it */
 @media (max-height:560px) and (orientation:landscape){
