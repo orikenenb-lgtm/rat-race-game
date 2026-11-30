@@ -550,3 +550,22 @@ Known gaps / honest notes:
 
 How to resume: `cd /home/claude/wt-life-globe && git status && git log --oneline -12`; the four new node suites;
 `node tools/lifesim-chapters.mjs --seeds=60`; start the server and run `tests/lifesim_globe_e2e.py`.
+
+---
+
+## work/life-globe-fix — the independent review of work/life-globe @ 9979282 (in progress)
+
+Branch `work/life-globe-fix` from `work/life-globe` (9979282). Ports 14930–14950. No push / PR / deploy. The files of the
+other worker (`js/lifesim/view3d/**`, `ui/views/scene.js`) are not touched.
+
+| # | What | State |
+|---|---|---|
+| F0 | `tools/lifesim-golden5.mjs` + `tests/fixtures/lifesim/golden-schema5.json` (10 schema-5 saves written by the untouched 9979282 code, one of them the review's seed-3 life with the folded mortgage) | done |
+| F1 | M1 — a collapse sells / redirects what is owned before any debt is spread or written off; a mortgage stays secured | pending |
+| F2 | schema 6 + rules 4 (`MIGRATIONS[5]`, tested with the fixture) | pending |
+| F3 | M2 — board, status, summary, journal, advisor, help follow the chapter being played | pending |
+| F4 | S1–S8 | pending |
+| F5 | NITs, Hebrew, map pass, desk header, promotion hooks, log lines | pending |
+| F6 | full run with real counts, docs | pending |
+
+How to resume: `cd /home/claude/wt-life-globe && git status && git log --oneline -15`, then this table.
