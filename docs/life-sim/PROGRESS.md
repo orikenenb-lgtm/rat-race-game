@@ -480,11 +480,44 @@ Screenshots: `/home/claude/audit/shots/life-3d/` (59 files): `390_*` and `1280_*
 
 ## Worker scene 3D — review round on `work/life-scene3d` (after the independent review of d3841fd)
 
-Status line (resume from here): **review fixes committed; the full suites are being re-run after the last code commit.**
-Per-suite summary files: `/tmp/sum/{scene,ui,3d,perf,node}.txt` (written by `/tmp/runfinal.sh`; they do not survive a restart
-— re-run: serve on 14900, then `PYTHONDONTWRITEBYTECODE=1 python3 tests/lifesim_scene3d_e2e.py`, `tests/lifesim_ui_e2e.py`,
-`tests/lifesim_3d_e2e.py`, the node suites). What was fixed and what was not: the section below this one is replaced by the
-final text when the run is in.
+Status: **done for this round; not pushed, no PR, not deployed.** Last code commit `23a9513`; everything below was run on it
+(software rendering, server on port 14900). Where this section and the older one below disagree, this one is current.
+
+Fixed (details: `04-VISUAL-3D.md` §14, `ASSETS.md`):
+- MUST 1 — phone: the picture is 46 % of an upright phone's height with the decision sheet as its own scroll area under it;
+  a look into the room instead of a top-down view; a side-on conversation frame; points beside their anchors with leaders,
+  never on a person, ≥ 50 px apart, only the current zone's, overflow into the chip "פעולות נוספות"; asserted from 11 places at
+  360 and 390 (`phone`, `sizes` sections).
+- MUST 2 — the dead animation data is pruned from every model; the node suite asserts no unreferenced accessor / buffer view.
+- MUST 3 — real tiers: 22k / ≈14k / ≈8k triangles, 1024² / 1024² / 512², `KHR_mesh_quantization` (declared required — that was
+  the validator error), 512² prop textures, the owner loaded after the street is usable. Measured and asserted: low 2.37 MB,
+  medium 3.6–3.8 MB in all (limits 2.5 / 4), uncompressed.
+- MUST 4 — a context lost on the way out completes the return (tested). MUST 5 — "try again" after a failed code import
+  reloads the page (tested).
+- SHOULD, done: landscape and desktop frames; reactions seen on a phone (the picture never leaves the screen); the owner
+  reacts to an offer; the bench sit after "a day of counting customers"; Escape closes the conversation; focus goes to the
+  canvas when a focused point leaves; the dead nav corner; walk 1.25 m/s and no false replans while turning; stock that
+  reads as stock in flowers / phones / toys; arms brought in while idle; the kit's ledger; QA lead text; intro taps.
+- Also: a scene whose environment does not exist in 3D answers `useLite` (so desk scenes of other branches stay sheets).
+
+NOT done (open):
+- Foot sliding: no IK foot-lock, no phase-matched blends, the library turn clips unused. Still above the reviewer's numbers.
+- The owned shop and the closed shop as real visits: no engine hook was added; they are still only the exit beat.
+- The confirmation sheet is not docked beside the picture on desktop.
+- At 360 × 640 the sheet's own scroll area is short (about 150 px above the decision bar).
+- `sceneView().sheet` (CONTRACT-scene §8.6 on `work/life-globe-fix`) is not read by `ui/views/scene.js` yet — it can be: the
+  keyline, the decision bar's caption, the name of the offer section / tab and its note are each one expression there.
+- No phone was measured. Hebrew on the stage was read by its author only.
+
+Last runs, all on `23a9513`: `lifesim_scene3d_e2e` **121 / 0** (+ `--only=perf` 2 / 0) · `lifesim_3d_e2e` **132 / 0** ·
+`lifesim_ui_e2e` **208 / 0** · node: board_story 52, clock 83, core 172, flow 68, golden 30, recovery 90, review 167, shop 72,
+story 109, time 75, scene_nav 68, view3d 221 (all 0 failed) · flags 19 / 0 · preload 221 / 0 · saves 156 / 0 · account_local 9 / 0 ·
+fallback_reasons 152 / 152 · contrast 847 / 0 · guard_lint 0 violations · `build-edge --check` exit 0 · gltf-validator 0 errors.
+Test limits that were moved in this round, and why: `lifesim_3d_e2e` "interrupted clips" rotation jump 12° → 17° (cutting into
+the 1.5 s fist pump measures 15°); `lifesim_scene3d_e2e` cycles: the first entry may hold one geometry more than the later ones.
+
+How to resume: as in the section below; rebuild a prop with `--prop <file> <name>`; summaries of a run are written by
+`/tmp/runfinal.sh` to `/tmp/sum/` (not kept across a restart).
 
 ## Worker scene 3D — the reference scene in 3D, on Meshy cast and props (branch `work/life-scene3d`, from `work/life-3d` 4228039)
 

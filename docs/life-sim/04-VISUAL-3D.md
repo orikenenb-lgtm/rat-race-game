@@ -538,3 +538,74 @@ triangle count). **Software rendering (llvmpipe) — not a phone; no phone has b
 Budget per tier (draw calls · triangles on screen without the shadow pass): low ≤ 40 · ≤ 52,000; medium ≤ 60 · ≤ 75,000;
 high ≤ 65 · ≤ 90,000 — the measured rows are inside it, and 44,000 of those triangles are the two characters on every tier.
 For a phone the first thing to cut is the characters (a 8–10k LOD and a 512² texture for the low tier).
+
+## 14. Review round (independent review of d3841fd) — what changed, measured again
+
+§12.5, §13's cost table and "no low variant" are superseded by this section. Software rendering (llvmpipe) throughout — **no phone has been measured**.
+
+### 14.1 The phone
+- On an upright phone the page does not scroll while a scene is shown in 3D: the picture is the full width and 46 % of the
+  height (370 × 388 px at 390 × 844; 340 × 294 at 360 × 640), and the decision sheet is its own scroll area under it — nothing
+  is ever behind the picture, and a reaction in the picture is seen while the sheet is used. The status row of the page is
+  hidden there (price and account are in the scene's own line). Two sticky layouts were tried first (60 % and 44–48 % of the
+  height, the sheet scrolling under the picture): controls ended up behind the picture and the 2D suite caught it.
+- The interior frame looks INTO the room from the doorway side (about 27° above the horizontal, not a top-down dollhouse), is
+  narrower than the room and follows the character sideways; a conversation is framed from the side of the counter, so both
+  faces are seen. Landscape (844 × 390): the picture fills the height above the decision bar. Desktop: at most 940 px wide.
+- Points: beside the anchor with a leader, never on a person (the layout knows the screen boxes of both people), at least
+  50 px apart, only the points of the zone the character is in; a point with no free place goes into the chip
+  "פעולות נוספות", which opens a list. Measured in the suite from 11 places at 360 and 390: no point on a head, no pair closer
+  than 48 px, none lost. The owner's name is one line at the top, not over a face.
+- Honest reading of the result: at 390 the interior now reads as a small shop — counter, till, shelves with stock, the owner
+  behind the counter, the player in front, both unobstructed. It is still a small picture: the shelves on the west wall are
+  cut by the frame when the character stands on the east side, 6–7 round buttons with leaders are visible at once, and the
+  chip covers the top-left corner. At 360 × 640 the picture is 282 px high and the room is tight.
+
+### 14.2 Assets per tier (the low tier is real now)
+`tools/lifesim-hero-asset.mjs --cast` writes three models per character: 22,000 triangles + 1024² (high), ≈14,000 + 1024²
+(medium), ≈8,000 + 512² (low); the animation key data that the first version left dead inside the models is removed; normals
+and UVs are quantised with `KHR_mesh_quantization` declared as required (that declaration was what the validator missed).
+Props carry 512² textures. The owner is loaded after the street is usable. What the scene downloads in all (three.js, scene
+code, player, owner, props — uncompressed, as the test server sends them; `data/download-scene3d.json`):
+
+| Tier | Total | Files | Character models (bytes) |
+|---|---|---|---|
+| low | 2.37 MB | 17 | hero-n-lo.glb 463,244, shop-owner-f-lo.glb 459,708 |
+| medium | 3.71 MB | 24 | hero-n-md.glb 879,628, shop-owner-f-md.glb 809,780 |
+| high | 4.8 MB | 26 | hero-n.glb 1,162,288, shop-owner-f.glb 1,124,816 |
+
+Asserted in `tests/lifesim_scene3d_e2e.py` (`budget`): low ≤ 2.5 MB, medium ≤ 4 MB.
+
+| Viewport | Tier | Zone | Canvas | Median frame ms | p95 ms | Draw calls | Triangles (with shadow pass) | Geometries / textures / programs | Shadow map |
+|---|---|---|---|---|---|---|---|---|---|
+| 390 | low | street | 370×388 | 16.7 | 33.4 | 30 | 20,588 | 32 / 9 / 9 | — |
+| 390 | low | interior | 370×388 | 33.3 | 66.7 | 20 | 19,898 | 32 / 9 / 9 | — |
+| 390 | medium | street | 370×388 | 100 | 133.3 | 48 | 92,883 | 38 / 17 / 16 | 1024 |
+| 390 | medium | interior | 370×388 | 100 | 133.2 | 34 | 85,261 | 38 / 17 / 17 | 1024 |
+| 390 | high | street | 370×388 | 166.7 | 300 | 54 | 156,883 | 40 / 19 / 16 | 2048 |
+| 390 | high | interior | 370×388 | 166.6 | 300 | 39 | 143,261 | 40 / 19 / 17 | 2048 |
+| 1280 | low | street | 940×496 | 50 | 50.1 | 32 | 20,636 | 32 / 9 / 9 | — |
+| 1280 | low | interior | 940×496 | 50 | 50.1 | 22 | 19,946 | 32 / 9 / 9 | — |
+| 1280 | medium | street | 940×496 | 200 | 283.3 | 52 | 97,396 | 38 / 17 / 16 | 1024 |
+| 1280 | medium | interior | 940×496 | 166.7 | 283.3 | 35 | 85,273 | 38 / 17 / 17 | 1024 |
+| 1280 | high | street | 940×496 | 283.3 | 366.6 | 58 | 161,396 | 41 / 19 / 16 | 2048 |
+| 1280 | high | interior | 940×496 | 250 | 466.6 | 41 | 149,273 | 41 / 19 / 17 | 2048 |
+
+### 14.3 Also fixed
+A WebGL context lost on the way out completes the return to the board; "try again" after the code itself failed to load
+reloads the page (a failed module stays failed; every state is a save point); Escape closes the conversation; the focus goes
+to the canvas when a focused point leaves; taps right after skipping the entry move do not walk; the dead corner by the
+window table is no longer floor; the owner reacts to an offer (accepted → the short happy clip, an insult that ended or
+hardened the talks → the shrug); after "a day of counting customers" the player sits down on the bench and gets up; the walk
+is 1.25 m/s; stock reads as stock in the other three dressings (potted flowers, boxed phones, boxes and balls); the idle
+arms are brought in from the library's half A-pose; the ledger is the kit's own book.
+
+### 14.4 Not done in this round (still open)
+- **Foot sliding** is not fixed: no IK foot-lock, no phase-matched blending. The walk speed already comes from each
+  character's own manifest; the library turn clips are still unused (turning on the spot is code + the walk clip).
+- **The owned shop and the closed shop are still only the exit beat.** No engine hook was added; landing on your own shop
+  does not open the scene.
+- The confirmation sheet still covers the picture on desktop (not docked).
+- Two art styles are no longer in one cast (the heroes and the owners are one generation), but the kit's flat walls and
+  furniture are plainer than the generated props next to them.
+- QA page: no face camera fitted to the shorter owner.

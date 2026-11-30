@@ -21,8 +21,8 @@
    "hero-n-anims.glb": 269424,
    "shop-owner-f-md.glb": 809780,
    "shop-owner-f-anims.glb": 266984,
-   "bench.glb": 136144,
    "street_lamp.glb": 96952,
+   "bench.glb": 136144,
    "small_table.glb": 71424,
    "bar_stool.glb": 87648,
    "wooden_crate.glb": 102348,
@@ -40,14 +40,14 @@
    "hero-n-anims.glb": 269424,
    "shop-owner-f.glb": 1124816,
    "street_lamp.glb": 96952,
-   "small_table.glb": 71424,
    "shop-owner-f-anims.glb": 266984,
    "bench.glb": 136144,
+   "small_table.glb": 71424,
    "bar_stool.glb": 87648,
-   "wooden_crate.glb": 102348,
    "moving_boxes.glb": 46212,
-   "hanging_sign.glb": 95900,
+   "wooden_crate.glb": 102348,
    "potted_plant.glb": 226812,
+   "hanging_sign.glb": 95900,
    "bicycle.glb": 324376
   }
  }
