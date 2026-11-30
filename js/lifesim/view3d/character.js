@@ -146,7 +146,7 @@ export function loadAnimations(url, o = {}) {
    The hero is just the entry `hero`; replacing it with a Meshy-made hero is a change of this table (and of the asset files). */
 export const WORLD_TINT = Object.freeze([0.93, 0.89, 0.85]);   // what generated props and cast are multiplied by, so their toy-bright textures sit in the same light as the hero
 export const CAST = Object.freeze({
-  hero: { files: HERO_FILES, anims: 'assets/lifesim/hero/hero-anims.glb', look: 'makehuman', walkSpeed: 0.667, height: 1.72 },
+  hero: { files: HERO_FILES, anims: 'assets/lifesim/hero/hero-anims.glb', look: 'makehuman', walkSpeed: 0.66, height: 1.72 },
   'shop-owner-f': { files: { high: 'assets/lifesim/cast/shop-owner-f.glb', low: 'assets/lifesim/cast/shop-owner-f.glb' }, anims: 'assets/lifesim/cast/shop-owner-f-anims.glb', look: 'baked', walkSpeed: 0.572, height: 1.58 },
   'shop-owner-m': { files: { high: 'assets/lifesim/cast/shop-owner-m.glb', low: 'assets/lifesim/cast/shop-owner-m.glb' }, anims: 'assets/lifesim/cast/shop-owner-m-anims.glb', look: 'baked', walkSpeed: 0.675, height: 1.74 },
 });

@@ -29,7 +29,7 @@ const GESTURE_CLIP = { talk: 'talk', listen: 'listen', phone: 'phone', success: 
 const GESTURE_USE = { talk: [0, 5.1], listen: [0, 9.3], phone: [0, 10], success: [0, 4.0], disappointment: [0, 3.6], document: [0, 5.5] };
 const FADE_IN = 0.35, FADE_OUT = 0.45;
 const DEG = Math.PI / 180, TAU = Math.PI * 2;
-export const WALK_CLIP_SPEED = 0.667;   // m/s the feet of the walk clip imply at timeScale 1 (hero.json → animations.clips.walk.speedMps)
+export const WALK_CLIP_SPEED = 0.66;    // m/s the feet of the walk clip imply at timeScale 1 (hero.json → animations.clips.walk.speedMps)
 const V_MAX = 1.0;                      // m/s — the clip at 1.5×: an unhurried walk
 const ACCEL = 1.6, DECEL = 1.9;
 const SIT_DOWN_RATE = 1.5, STAND_UP_RATE = 1.7, IDLE_RATE = 0.5;
