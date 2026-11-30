@@ -1,0 +1,46 @@
+/* מסלול חיים · the 3D character view (js/lifesim/view3d/**) and its QA page (life-qa.html). Loaded only by pages that show it.
+   Uses the game's tokens (css/game.css). Text sits on --paper / --paper2 / --paper3 only; nothing is drawn over the canvas
+   except the loading line, which has its own solid surface. Touch targets ≥ var(--tap). */
+.v3{position:relative;display:block;overflow:hidden;border-radius:var(--r-lg);background:var(--paper3);min-height:240px}
+.v3-stage{position:absolute;inset:0}
+.v3-stage[hidden],.v3-load[hidden],.v3-fallback[hidden]{display:none}
+.v3-canvas{display:block;width:100%;height:100%;touch-action:none;outline-offset:-3px;border-radius:inherit;cursor:grab}
+.v3-canvas:active{cursor:grabbing}
+.v3-canvas:focus-visible{outline:3px solid var(--focus)}
+.v3-load{position:absolute;inset:auto 12px 12px 12px;z-index:2;padding:10px 14px;border-radius:var(--r-md);background:var(--paper);color:var(--ink);box-shadow:var(--shadow-s);font-weight:700}
+.v3[data-status=loading]{background:var(--paper3)}
+.v3-load p{margin:0 0 6px}
+.v3-bar{height:8px;border-radius:var(--r-pill);background:var(--paper3);overflow:hidden}
+.v3-bar>i{display:block;height:100%;width:0;background:var(--gold2);border-radius:inherit;transition:width var(--dur-1,.15s) linear}
+.v3-bar-busy>i{width:35%;animation:v3busy 1.2s ease-in-out infinite alternate}
+@keyframes v3busy{from{margin-inline-start:0}to{margin-inline-start:65%}}
+.v3-fallback{position:absolute;inset:0;overflow:auto;background:var(--paper2)}
+.v3-card{margin:0;min-height:100%;display:grid;grid-template-columns:minmax(120px,42%) 1fr;gap:var(--sp-4);align-items:center;padding:var(--sp-4)}
+.v3-card-img{width:100%;height:auto;max-height:70vh;object-fit:contain;border-radius:var(--r-md);background:var(--paper3)}
+.v3-card-noimg{grid-template-columns:1fr}
+.v3-card-title{margin:0;font:var(--fs-xl)/1.2 var(--title)}
+.v3-card-why{margin:var(--sp-2) 0 0;color:var(--ink)}
+.v3-card-facts{margin:var(--sp-2) 0 0;padding-inline-start:1.2em;color:var(--mut)}
+.v3-retry{margin-top:var(--sp-3);min-height:var(--tap);padding:0 16px;border-radius:12px;background:var(--gold);color:var(--gold-ink);font-weight:800}
+@media (max-width:520px){.v3-card{grid-template-columns:1fr;justify-items:center;text-align:center}.v3-card-img{max-width:220px}.v3-card-facts{text-align:start}}
+@media (prefers-reduced-motion:reduce){.v3-bar>i{transition:none}.v3-bar-busy>i{animation:none;width:100%;opacity:.5}}
+:root[data-motion=reduce] .v3-bar>i{transition:none}
+:root[data-motion=reduce] .v3-bar-busy>i{animation:none;width:100%;opacity:.5}
+
+/* the QA page */
+#qaMain{display:block;background:var(--paper);border-radius:22px;padding:clamp(12px,2.5vw,22px);box-shadow:var(--shadow);margin-top:var(--sp-3)}
+.qa-layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(280px,1fr);gap:var(--sp-4);align-items:start;margin-top:var(--sp-3)}
+.qa-view{position:sticky;top:8px}
+.qa-stage{height:min(72vh,720px)}
+.qa-orbit{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-2);justify-content:center}
+.qa-orbit .ls-btn{min-width:var(--tap);background:var(--paper3);font-size:1.125rem}
+.qa-status{margin:var(--sp-2) 0 0;font-weight:700;text-align:center}
+.qa-side>.qa-group:first-child{margin-top:0}
+.qa-group h2{font:var(--fs-md)/1.2 var(--title)}
+.qa-read{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:var(--sp-2) 0 0}
+.qa-read dt{font-weight:700;color:var(--mut)}
+.qa-read dd{margin:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.qa-list{display:grid;gap:6px}
+.ls-app .qa-group button:disabled{opacity:.55;cursor:not-allowed}
+@media (max-width:860px){.qa-layout{grid-template-columns:1fr}.qa-view{position:static}.qa-stage{height:min(62vh,560px)}}
+@media (max-height:480px) and (orientation:landscape){.qa-stage{height:78vh}}

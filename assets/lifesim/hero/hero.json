@@ -1,0 +1,760 @@
+{
+ "note": "Written by tools/lifesim-hero-asset.mjs — do not edit by hand. Licences and sources: docs/life-sim/ASSETS.md",
+ "tools": {
+  "@gltf-transform/core": "4.5.1",
+  "sharp": "0.35.6",
+  "node": "v22.23.5"
+ },
+ "options": {
+  "keepMouth": false,
+  "waistCut": 0.045,
+  "trouserTrianglesRemoved": 56
+ },
+ "source": {
+  "file": "hero.glb (Blender export, not in the repository)",
+  "bytes": 5869464,
+  "sha256": "93132901ec1b2053f52011b0dcc2d6ebcf8047fd3890f6d5167f58a371f3d04b",
+  "meshes": [
+   {
+    "name": "base",
+    "triangles": 22148,
+    "vertices": 11911,
+    "material": "hero.body",
+    "morphTargets": 0
+   },
+   {
+    "name": "cargo_pants",
+    "triangles": 392,
+    "vertices": 232,
+    "material": "hero.cortu_cargo_pants",
+    "morphTargets": 0
+   },
+   {
+    "name": "hair_05",
+    "triangles": 4948,
+    "vertices": 2604,
+    "material": "hero.culturalibre_hair_05",
+    "morphTargets": 0
+   },
+   {
+    "name": "eyebrow003",
+    "triangles": 192,
+    "vertices": 124,
+    "material": "hero.eyebrow003",
+    "morphTargets": 0
+   },
+   {
+    "name": "eyelashes02",
+    "triangles": 368,
+    "vertices": 250,
+    "material": "hero.eyelashes02",
+    "morphTargets": 0
+   },
+   {
+    "name": "high-poly",
+    "triangles": 2040,
+    "vertices": 1076,
+    "material": "hero.high-poly",
+    "morphTargets": 0
+   },
+   {
+    "name": "Polo_t-shirt",
+    "triangles": 4106,
+    "vertices": 2349,
+    "material": "hero.namuhekam_male_polo_shirt",
+    "morphTargets": 0
+   },
+   {
+    "name": "shoes04",
+    "triangles": 3320,
+    "vertices": 1846,
+    "material": "hero.shoes04",
+    "morphTargets": 0
+   },
+   {
+    "name": "teeth_base",
+    "triangles": 7120,
+    "vertices": 4494,
+    "material": "hero.teeth_base",
+    "morphTargets": 0
+   },
+   {
+    "name": "tongue01",
+    "triangles": 448,
+    "vertices": 253,
+    "material": "hero.tongue01",
+    "morphTargets": 0
+   }
+  ],
+  "triangles": 45082,
+  "vertices": 25139,
+  "materials": [
+   {
+    "name": "hero.body",
+    "alphaMode": "BLEND",
+    "doubleSided": true,
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "roughness": 0.6,
+    "baseColorTexture": "young_lightskinned_male_diffuse"
+   },
+   {
+    "name": "hero.cortu_cargo_pants",
+    "alphaMode": "BLEND",
+    "doubleSided": true,
+    "baseColorFactor": [
+     0.05,
+     0.09,
+     0.19,
+     1
+    ],
+    "roughness": 0.85,
+    "baseColorTexture": "cargo_pants_diff"
+   },
+   {
+    "name": "hero.culturalibre_hair_05",
+    "alphaMode": "BLEND",
+    "doubleSided": true,
+    "baseColorFactor": [
+     0.045,
+     0.025,
+     0.012,
+     1
+    ],
+    "roughness": 0.5,
+    "baseColorTexture": "hair_05"
+   },
+   {
+    "name": "hero.eyebrow003",
+    "alphaMode": "BLEND",
+    "doubleSided": true,
+    "baseColorFactor": [
+     0.07,
+     0.04,
+     0.02,
+     1
+    ],
+    "roughness": 0.7,
+    "baseColorTexture": "eyebrow003"
+   },
+   {
+    "name": "hero.eyelashes02",
+    "alphaMode": "BLEND",
+    "doubleSided": true,
+    "baseColorFactor": [
+     0.07,
+     0.04,
+     0.02,
+     1
+    ],
+    "roughness": 0.7,
+    "baseColorTexture": "eyelashes02"
+   },
+   {
+    "name": "hero.high-poly",
+    "alphaMode": "BLEND",
+    "doubleSided": true,
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "roughness": 0.05,
+    "baseColorTexture": "brown_eye"
+   },
+   {
+    "name": "hero.namuhekam_male_polo_shirt",
+    "alphaMode": "BLEND",
+    "doubleSided": true,
+    "baseColorFactor": [
+     0.8,
+     0.22,
+     0.08,
+     1
+    ],
+    "roughness": 0.8,
+    "baseColorTexture": "Polo_Base_Color"
+   },
+   {
+    "name": "hero.shoes04",
+    "alphaMode": "BLEND",
+    "doubleSided": true,
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "roughness": 0.6,
+    "baseColorTexture": "shoes04_diffuse"
+   },
+   {
+    "name": "hero.teeth_base",
+    "alphaMode": "BLEND",
+    "doubleSided": true,
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "roughness": 0.7,
+    "baseColorTexture": "teeth"
+   },
+   {
+    "name": "hero.tongue01",
+    "alphaMode": "BLEND",
+    "doubleSided": true,
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "roughness": 0.7,
+    "baseColorTexture": "tongue01_diffuse"
+   }
+  ],
+  "textures": [
+   {
+    "name": "young_lightskinned_male_diffuse",
+    "mime": "image/png",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 1115166
+   },
+   {
+    "name": "cargo_pants_diff",
+    "mime": "image/png",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 32925
+   },
+   {
+    "name": "hair_05",
+    "mime": "image/png",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 20719
+   },
+   {
+    "name": "eyebrow003",
+    "mime": "image/png",
+    "size": [
+     512,
+     512
+    ],
+    "bytes": 92174
+   },
+   {
+    "name": "eyebrow003",
+    "mime": "image/png",
+    "size": [
+     512,
+     512
+    ],
+    "bytes": 64875
+   },
+   {
+    "name": "eyelashes02",
+    "mime": "image/png",
+    "size": [
+     512,
+     512
+    ],
+    "bytes": 124911
+   },
+   {
+    "name": "brown_eye",
+    "mime": "image/png",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 610817
+   },
+   {
+    "name": "Polo_Base_Color",
+    "mime": "image/png",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 20719
+   },
+   {
+    "name": "shoes04_diffuse",
+    "mime": "image/png",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 714208
+   },
+   {
+    "name": "teeth",
+    "mime": "image/png",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 837345
+   },
+   {
+    "name": "tongue01_diffuse",
+    "mime": "image/png",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 625419
+   }
+  ],
+  "textureBytes": 4259278,
+  "bones": [
+   53
+  ],
+  "animations": 0
+ },
+ "variants": {
+  "high": {
+   "file": "hero.glb",
+   "bytes": 1001760,
+   "sha256": "dd0a495c6738f54dc1d98158192a8ff2cdf98a38f66381cedd1ea05ee8480578",
+   "meshes": [
+    {
+     "name": "base",
+     "triangles": 22148,
+     "vertices": 11911,
+     "material": "hero.body",
+     "morphTargets": 0
+    },
+    {
+     "name": "cargo_pants",
+     "triangles": 336,
+     "vertices": 184,
+     "material": "hero.cortu_cargo_pants",
+     "morphTargets": 0
+    },
+    {
+     "name": "hair_05",
+     "triangles": 4948,
+     "vertices": 2604,
+     "material": "hero.culturalibre_hair_05",
+     "morphTargets": 0
+    },
+    {
+     "name": "eyebrow003",
+     "triangles": 192,
+     "vertices": 124,
+     "material": "hero.eyebrow003",
+     "morphTargets": 0
+    },
+    {
+     "name": "eyelashes02",
+     "triangles": 368,
+     "vertices": 250,
+     "material": "hero.eyelashes02",
+     "morphTargets": 0
+    },
+    {
+     "name": "high-poly",
+     "triangles": 1060,
+     "vertices": 552,
+     "material": "hero.high-poly",
+     "morphTargets": 0
+    },
+    {
+     "name": "Polo_t-shirt",
+     "triangles": 4106,
+     "vertices": 2189,
+     "material": "hero.namuhekam_male_polo_shirt",
+     "morphTargets": 0
+    },
+    {
+     "name": "shoes04",
+     "triangles": 3320,
+     "vertices": 1722,
+     "material": "hero.shoes04",
+     "morphTargets": 0
+    }
+   ],
+   "triangles": 36478,
+   "vertices": 19536,
+   "materials": [
+    {
+     "name": "hero.body",
+     "alphaMode": "OPAQUE",
+     "doubleSided": false,
+     "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "roughness": 0.6,
+     "baseColorTexture": "young_lightskinned_male_diffuse"
+    },
+    {
+     "name": "hero.cortu_cargo_pants",
+     "alphaMode": "OPAQUE",
+     "doubleSided": true,
+     "baseColorFactor": [
+      0.05,
+      0.09,
+      0.19,
+      1
+     ],
+     "roughness": 0.85,
+     "baseColorTexture": null
+    },
+    {
+     "name": "hero.culturalibre_hair_05",
+     "alphaMode": "OPAQUE",
+     "doubleSided": true,
+     "baseColorFactor": [
+      0.045,
+      0.025,
+      0.012,
+      1
+     ],
+     "roughness": 0.5,
+     "baseColorTexture": null
+    },
+    {
+     "name": "hero.eyebrow003",
+     "alphaMode": "BLEND",
+     "doubleSided": true,
+     "baseColorFactor": [
+      0.07,
+      0.04,
+      0.02,
+      1
+     ],
+     "roughness": 0.7,
+     "baseColorTexture": "eyebrow003"
+    },
+    {
+     "name": "hero.eyelashes02",
+     "alphaMode": "BLEND",
+     "doubleSided": true,
+     "baseColorFactor": [
+      0.07,
+      0.04,
+      0.02,
+      1
+     ],
+     "roughness": 0.7,
+     "baseColorTexture": "eyelashes02"
+    },
+    {
+     "name": "hero.high-poly",
+     "alphaMode": "OPAQUE",
+     "doubleSided": false,
+     "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "roughness": 0.05,
+     "baseColorTexture": "brown_eye"
+    },
+    {
+     "name": "hero.namuhekam_male_polo_shirt",
+     "alphaMode": "OPAQUE",
+     "doubleSided": true,
+     "baseColorFactor": [
+      0.8,
+      0.22,
+      0.08,
+      1
+     ],
+     "roughness": 0.8,
+     "baseColorTexture": null
+    },
+    {
+     "name": "hero.shoes04",
+     "alphaMode": "OPAQUE",
+     "doubleSided": false,
+     "baseColorFactor": [
+      0.82,
+      0.8,
+      0.76,
+      1
+     ],
+     "roughness": 0.6,
+     "baseColorTexture": null
+    }
+   ],
+   "textures": [
+    {
+     "name": "young_lightskinned_male_diffuse",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 80726
+    },
+    {
+     "name": "eyebrow003",
+     "mime": "image/webp",
+     "size": [
+      512,
+      512
+     ],
+     "bytes": 29552
+    },
+    {
+     "name": "eyelashes02",
+     "mime": "image/webp",
+     "size": [
+      512,
+      512
+     ],
+     "bytes": 35044
+    },
+    {
+     "name": "brown_eye",
+     "mime": "image/webp",
+     "size": [
+      512,
+      512
+     ],
+     "bytes": 14866
+    }
+   ],
+   "textureBytes": 160188,
+   "bones": [
+    53
+   ],
+   "animations": 0
+  },
+  "low": {
+   "file": "hero-lo.glb",
+   "bytes": 895828,
+   "sha256": "7c952b8f60e71d8666a1e499a5740f9c49870bbf804e8c554a721dd271eb659b",
+   "meshes": [
+    {
+     "name": "base",
+     "triangles": 22148,
+     "vertices": 11911,
+     "material": "hero.body",
+     "morphTargets": 0
+    },
+    {
+     "name": "cargo_pants",
+     "triangles": 336,
+     "vertices": 184,
+     "material": "hero.cortu_cargo_pants",
+     "morphTargets": 0
+    },
+    {
+     "name": "hair_05",
+     "triangles": 4948,
+     "vertices": 2604,
+     "material": "hero.culturalibre_hair_05",
+     "morphTargets": 0
+    },
+    {
+     "name": "eyebrow003",
+     "triangles": 192,
+     "vertices": 124,
+     "material": "hero.eyebrow003",
+     "morphTargets": 0
+    },
+    {
+     "name": "eyelashes02",
+     "triangles": 368,
+     "vertices": 250,
+     "material": "hero.eyelashes02",
+     "morphTargets": 0
+    },
+    {
+     "name": "high-poly",
+     "triangles": 1060,
+     "vertices": 552,
+     "material": "hero.high-poly",
+     "morphTargets": 0
+    },
+    {
+     "name": "Polo_t-shirt",
+     "triangles": 4106,
+     "vertices": 2189,
+     "material": "hero.namuhekam_male_polo_shirt",
+     "morphTargets": 0
+    },
+    {
+     "name": "shoes04",
+     "triangles": 3320,
+     "vertices": 1722,
+     "material": "hero.shoes04",
+     "morphTargets": 0
+    }
+   ],
+   "triangles": 36478,
+   "vertices": 19536,
+   "materials": [
+    {
+     "name": "hero.body",
+     "alphaMode": "OPAQUE",
+     "doubleSided": false,
+     "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "roughness": 0.6,
+     "baseColorTexture": "young_lightskinned_male_diffuse"
+    },
+    {
+     "name": "hero.cortu_cargo_pants",
+     "alphaMode": "OPAQUE",
+     "doubleSided": true,
+     "baseColorFactor": [
+      0.05,
+      0.09,
+      0.19,
+      1
+     ],
+     "roughness": 0.85,
+     "baseColorTexture": null
+    },
+    {
+     "name": "hero.culturalibre_hair_05",
+     "alphaMode": "OPAQUE",
+     "doubleSided": true,
+     "baseColorFactor": [
+      0.045,
+      0.025,
+      0.012,
+      1
+     ],
+     "roughness": 0.5,
+     "baseColorTexture": null
+    },
+    {
+     "name": "hero.eyebrow003",
+     "alphaMode": "BLEND",
+     "doubleSided": true,
+     "baseColorFactor": [
+      0.07,
+      0.04,
+      0.02,
+      1
+     ],
+     "roughness": 0.7,
+     "baseColorTexture": "eyebrow003"
+    },
+    {
+     "name": "hero.eyelashes02",
+     "alphaMode": "BLEND",
+     "doubleSided": true,
+     "baseColorFactor": [
+      0.07,
+      0.04,
+      0.02,
+      1
+     ],
+     "roughness": 0.7,
+     "baseColorTexture": "eyelashes02"
+    },
+    {
+     "name": "hero.high-poly",
+     "alphaMode": "OPAQUE",
+     "doubleSided": false,
+     "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "roughness": 0.05,
+     "baseColorTexture": "brown_eye"
+    },
+    {
+     "name": "hero.namuhekam_male_polo_shirt",
+     "alphaMode": "OPAQUE",
+     "doubleSided": true,
+     "baseColorFactor": [
+      0.8,
+      0.22,
+      0.08,
+      1
+     ],
+     "roughness": 0.8,
+     "baseColorTexture": null
+    },
+    {
+     "name": "hero.shoes04",
+     "alphaMode": "OPAQUE",
+     "doubleSided": false,
+     "baseColorFactor": [
+      0.82,
+      0.8,
+      0.76,
+      1
+     ],
+     "roughness": 0.6,
+     "baseColorTexture": null
+    }
+   ],
+   "textures": [
+    {
+     "name": "young_lightskinned_male_diffuse",
+     "mime": "image/webp",
+     "size": [
+      512,
+      512
+     ],
+     "bytes": 23050
+    },
+    {
+     "name": "eyebrow003",
+     "mime": "image/webp",
+     "size": [
+      256,
+      256
+     ],
+     "bytes": 10756
+    },
+    {
+     "name": "eyelashes02",
+     "mime": "image/webp",
+     "size": [
+      256,
+      256
+     ],
+     "bytes": 15332
+    },
+    {
+     "name": "brown_eye",
+     "mime": "image/webp",
+     "size": [
+      256,
+      256
+     ],
+     "bytes": 5118
+    }
+   ],
+   "textureBytes": 54256,
+   "bones": [
+    53
+   ],
+   "animations": 0
+  }
+ }
+}
