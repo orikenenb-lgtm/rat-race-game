@@ -1,0 +1,215 @@
+// מסלול חיים — chapters as data, the 80 % rule, the one-time move to the next chapter, migration 4 → 5 (brief v2 §20, §24,
+// §27). Run: node tests/lifesim_chapters.test.mjs      (about two minutes: section J plays 15,000 lives)
+// Pure Node. Sections: A the data: 22 chapters, three built, the rest only a plan · B ceil(80 %) · C the move happens once
+// and survives save → load · D nothing is taken away · E a planned chapter is never open and never done · F held goals are
+// lost and regained · G what exactly is counted · H chapter 3: a second country is not a condition, a second source of
+// income is · J 500 seeds × 3 backgrounds × 5 tracks × 2 styles: the table and its limits · M the stored schema-4 saves.
+import { L, G, ST, LG, M, harness, sick, month, steady, employed, afterBills, give, land, send, decide, reload, clone, J, mem, forceChapter } from './lib/lifesim_world.mjs';
+import { run, table, TRACKS, BGS, life } from '../tools/lifesim-chapters.mjs';
+import { readFixture } from '../tools/lifesim-golden4.mjs';
+import { makePilot, play, steadyPlan } from '../tools/lifesim-pilot.mjs';
+
+const { ok, eq, done } = harness();
+const CH = L.chapters, P = L.property, W = L.world;
+const hist = (st, t) => st.world.history.filter((h) => h.t === t);
+/** A steady life played until chapter `n` is open (or `max` months). */
+const until = (seed, n, { bg = 'middle', max = 80, cash = 0 } = {}) => { const st = L.generateOpening(seed, { bg }); if (cash) give(st, cash); for (let m = 0; m < max && st.world.opened[n] == null; m++) month(st, steady); return st; };
+
+/* ------------------------------------------------------------------ A. the data */
+{
+  const C = CH.CHAPTERS, built = C.filter((c) => c.status === 'built'), planned = C.filter((c) => c.status === 'planned');
+  ok(C.length >= 20 && C.length <= 25 && C.every((c, i) => c.n === i + 1), `A ${C.length} chapters, numbered in order (the brief asks for 20–25)`);
+  eq([built.map((c) => c.n), planned.length, planned.every((c) => c.goals === null && c.adds.length === 1 && c.adds[0].length > 20)], [[1, 2, 3], C.length - 3, true], 'A chapters 1–3 are built; every other chapter is a plan with no goals — a name, a place and the one new dependency it is about');
+  ok(C.every((c) => L.countryById(c.country)), 'A every chapter names a country that exists');
+  ok(new Set(C.map((c) => c.country)).size < C.length && new Set(C.map((c) => c.country)).size >= 10, `A a country is not a chapter: ${C.length} chapters play in ${new Set(C.map((c) => c.country)).size} countries`);
+  eq(new Set(C.map((c) => c.adds.join('|'))).size, C.length, 'A no two chapters add the same thing');
+  for (const c of built) {
+    const tracks = new Set(c.goals.flatMap((g) => g.tracks)), ids = new Set(c.goals.map((g) => g.id));
+    eq([[...tracks].sort(), ids.size], [['assets', 'business', 'career', 'stability'], c.goals.length], `A chapter ${c.n}: its ${c.goals.length} goals have their own ids and reach all four tracks`);
+    ok(c.goals.every((g) => ['once', 'held'].includes(g.keep) && g.text.length > 10), `A chapter ${c.n}: every goal says whether it is a milestone or a state, in words`);
+  }
+  const kinds = (n) => new Set(CH.chapterOf(n).goals.map((g) => g.kind));
+  ok([...kinds(2)].some((k) => !['work', 'cushion', 'self', 'clean', 'grow'].includes(k)) && [...kinds(3)].some((k) => !kinds(2).has(k)), 'A chapter 2 counts something chapter 1 did not, and chapter 3 something chapter 2 did not — not the same goals with bigger numbers');
+  eq([...kinds(3)].filter((k) => !kinds(2).has(k)).sort(), ['abroad', 'lead', 'sources'], 'A what chapter 3 adds: another country, responsibility for others, a second source of income');
+  ok(L.COUNTRIES.every((c) => c.shape.length >= 4 && c.shape.every((p) => p.length === 2 && Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 90) && Math.abs(c.at[0]) <= 180), 'A every country has a point and an outline inside the map');
+}
+
+/* ------------------------------------------------------------------ B. ceil(80 %) */
+{
+  eq([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15].map((n) => L.goalsNeeded(n)), [1, 2, 3, 4, 4, 5, 6, 7, 8, 8, 12], 'B ceil(80 %): 4 of 5, 5 of 6, 6 of 7 — always rounded up');
+  const st = afterBills(until(3, 2)); eq(st.world.chapter, 2, 'B a steady life reaches chapter 2');
+  const gw = st.world.goals[2], goals = CH.chapterOf(2).goals, need = L.goalsNeeded(goals.length), v = CH.goalsOf(st, 2);
+  eq([v.total, v.need, v.rows.length, v.rule.includes(`${need} מתוך ${goals.length}`)], [5, 4, 5, true], 'B the screen is told how many goals count and how many are needed');
+  // exactly at the threshold
+  const mk = (doneIds) => { const c = clone(st); const g = c.world.goals[2]; g.done = Object.fromEntries(doneIds.map((id) => [id, c.month])); g.completed = null; return c; };
+  eq([CH.goalsOf(mk(['step', 'second', 'reserve']), 2).holding, CH.goalsOf(mk(['step', 'second', 'reserve', 'grow']), 2).holding], [false, true], 'B 3 of 5 do not open the next chapter; 4 of 5 do');
+  void gw;
+}
+
+/* ------------------------------------------------------------------ C. the move happens once */
+{
+  let lives = 0, twice = 0, late = 0, reloadDiff = 0, entered = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    const st = L.generateOpening(seed, { bg: BGS[seed % 3] }); let at = null, copyBefore = null;
+    for (let m = 0; m < 60; m++) {
+      if (st.goals.completedMonth == null) copyBefore = clone(st);
+      month(st, steady);
+      if (at == null && st.world.opened[2] != null) { at = st.world.opened[2]; if (at !== st.goals.completedMonth) late++; }
+    }
+    if (at == null) continue; lives++;
+    if (st.world.opened[2] !== at || hist(st, 'chapter-open').filter((h) => h.d.n === 2).length !== 1) twice++;
+    // a save made the month before the move: the loaded life makes the same move, once
+    const b = reload(copyBefore); while (b.month < st.month || (b.cycle != null) !== (st.cycle != null)) month(b, steady);
+    if (J(b.world.opened) !== J(st.world.opened) || hist(b, 'chapter-open').length !== hist(st, 'chapter-open').length) reloadDiff++;
+    if (st.world.chapter >= 2) entered++;
+  }
+  ok(lives >= 50, `C most steady lives open chapter 1 within five years (${lives} of 60)`);
+  eq([late, twice, reloadDiff], [0, 0, 0], 'C chapter 2 is entered on the bills day chapter 1 opens, exactly once, and a save made before it loads to the same single move');
+  // a save made ON the day of the move, and in every flow state around it
+  const st = until(5, 2), text = ST.serialize(st), back = ST.parse(text).state; eq(J(back), J(st), 'C the state right after the move is a faithful save');
+  const a = clone(st), b = reload(st); month(a, steady, 30); month(b, steady, 30);
+  eq([J(a.world.opened), J(b.world), a.world.opened[2]], [J(b.world.opened), J(a.world), st.world.opened[2]], 'C thirty months later the saved and the unsaved life are the same, and the month chapter 2 opened never changed');
+  // the once-a-month guard
+  const c = afterBills(clone(st)), snap = J(c.world); CH.updateChapters(c, 100, false); eq(J(c.world), snap, 'C running the chapter step a second time on the same bills day changes nothing');
+  // chapter 2 → 3 through the real engine
+  const t = life(7, 'middle', 'assets', 80); ok(t.opened2 != null && t.opened3 != null && t.opened3 > t.opened2, `C a life that works and owns opens chapter 3 after chapter 2 (months ${t.opened2} and ${t.opened3})`);
+}
+
+/* ------------------------------------------------------------------ D. nothing is taken away */
+{
+  let shrank = 0, lostAsset = 0, lostGoal = 0, n = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const st = afterBills(employed(seed, { cash: 30000000 })); const o = P.genOffer(st, 'storage', 1); P.buy(st, o, { manage: 'agent' }); L.invest.buyFund(st, 500000); n++;
+    let countries = st.world.countries.slice(), ch = st.world.chapter;
+    for (let m = 0; m < 70; m++) {
+      const before = { props: st.world.props.map((p) => p.id + p.status), biz: st.assets.map((a) => a.id + a.status), units: st.world.fund.units > 0, job: st.job && st.job.id, ch1: st.goals.completedMonth, certs: J(st.world.certs), opened: J(st.world.opened) };
+      month(st, steady);
+      if (!countries.every((c) => st.world.countries.includes(c))) shrank++; countries = st.world.countries.slice();
+      if (st.world.chapter !== ch) { ch = st.world.chapter;
+        if (J(st.world.props.map((p) => p.id + p.status)) !== J(before.props) && !st.world.props.some((p) => p.status === 'sold')) lostAsset++;
+        if (J(st.assets.map((a) => a.id + a.status)) !== J(before.biz) || (before.units && st.world.fund.units === 0) || J(st.world.certs) !== before.certs) lostAsset++;
+        if ((before.ch1 != null && st.goals.completedMonth !== before.ch1) || !J(st.world.opened).startsWith(before.opened.slice(0, -1))) lostGoal++;
+      }
+    }
+  }
+  eq([shrank, lostAsset, lostGoal], [0, 0, 0], `D ${n} lives with a property and fund units across the chapter moves: the list of countries only grows, no asset, certificate or earlier opening is removed`);
+  const st = until(5, 2); const c1 = CH.goalsOf(st, 1); ok(c1 && c1.open && c1.completedMonth === st.goals.completedMonth && W.worldView(st).chapters[0].status === 'done', 'D chapter 1 stays readable, and done, after chapter 2 opened');
+}
+
+/* ------------------------------------------------------------------ E. a planned chapter is never open and never done */
+{
+  // a full life to the end of chapter 3
+  const st = L.generateOpening(11, { bg: 'rich' }); give(st, 80000000);
+  for (let m = 0; m < 120 && !(st.world.goals[3] && st.world.goals[3].completed != null); m++) {
+    month(st, steady); afterBills(st);
+    if (st.job && !st.world.props.length) { const o = P.genOffer(st, 'storage', 1); if (P.buyQuote(st, o, {}).ok) P.buy(st, o, { manage: 'agent' }); }
+    if (st.world.chapter >= 3 && !st.world.props.some((p) => p.country === 'pt')) { const o = L.worldDecisions.offerOf(st, 'flat_pt'); if (o && P.buyQuote(st, o, {}).ok) { P.buy(st, o, {}); st.world.offerN.flat_pt = o.n; } }
+    G.advance(st, 20, { hooks: {} });
+  }
+  const list = CH.chapterList(st), wv = W.worldView(st);
+  ok(st.world.goals[3] && st.world.goals[3].completed != null, 'E a rich life with a managed property at home and a flat abroad completes chapter 3');
+  eq([st.world.chapter, st.world.opened[4], list[2].status, list[3].status, list.filter((c) => c.status === 'planned').length, list.some((c) => c.status === 'planned' && (c.opened != null || c.completed != null || c.current)), CH.atEndOfBuilt(st), wv.atEnd],
+    [3, undefined, 'done', 'planned', CH.CHAPTERS.length - 3, false, true, true], 'E after chapter 3: it is done; chapter 4 is a plan — not opened, not current, not done — and the game says it stands at the end of what is built');
+  month(st, steady, 24); eq([st.world.chapter, st.world.opened[4], st.world.goals[3].completed <= st.month, sick(st)], [3, undefined, true, []], 'E two more years: still chapter 3, nothing planned was opened, healthy');
+  ok(wv.countries.filter((c) => c.status === 'planned').every((c) => !c.open && c.assets.length === 0 && c.opportunities.length === 0 && c.goals.length === 0 && /עוד לא נבנה/.test(c.statusText)), 'E a country of a planned chapter is shown locked, with nothing to do in it, and says it is not built');
+  const bad = clone(st); bad.world.chapter = 4; bad.world.opened[4] = bad.month; bad.world.goals[4] = { done: {}, base: {} }; ok(L.problems(bad).some((p) => /world chapter 4/.test(p)), 'E a state that claims to play a planned chapter is not a healthy state');
+  const bad2 = clone(st); bad2.world.opened[4] = bad2.month; ok(L.problems(bad2).length > 0, 'E …nor one that claims to have opened it');
+  const s = mem(); s.setItem('rr2-life:a', ST.serialize(bad)); eq(ST.load(s, 'a').ok, false, 'E such a save does not load as a game');
+}
+
+/* ------------------------------------------------------------------ F. held goals are lost and regained */
+{
+  const st = afterBills(until(9, 2)); month(st, steady, 14); afterBills(st);
+  const v0 = CH.goalsOf(st, 2); ok(v0.rows.find((r) => r.id === 'reserve').done && v0.rows.find((r) => r.id === 'clean').done, 'F a steady year in chapter 2 holds the reserve and the clean record');
+  const c = clone(st); LG.post(c, 'm' + c.month + ':test:spend', 'test', 'test', [['X:shock', c.household.cash - 1000], ['A:cash', -(c.household.cash - 1000)]]); c.household.cash = 1000; month(c, steady);
+  const v1 = CH.goalsOf(afterBills(c), 2), r = v1.rows.find((x) => x.id === 'reserve');
+  ok(!r.done && r.lost != null && c.world.goals[2].lost.reserve != null && hist(c, 'goal-lost').length >= 1, 'F the reserve stops counting the month the money is gone — and that is recorded');
+  give(c, 30000000); month(c, steady); ok(CH.goalsOf(afterBills(c), 2).rows.find((x) => x.id === 'reserve').done && c.world.goals[2].lost.reserve == null, 'F …and counts again when it is back');
+  // a property raises the reserve that is asked for
+  const a = clone(st), need0 = CH.goalsOf(a, 2).rows.find((x) => x.id === 'reserve').need; give(a, 20000000); const o = P.genOffer(a, 'storage', 1); P.buy(a, o, {});
+  const need1 = CH.goalsOf(a, 2).rows.find((x) => x.id === 'reserve').need; eq(need1 - need0, P.carryCost(a, a.world.props[0]) * 3, 'F every property adds three months of its fixed costs to the reserve that is asked for');
+  // an unpaid bill breaks the clean months; three clean months win them back
+  const d = clone(st); d.arrears.balance += 5000; LG.post(d, 'm' + d.month + ':test:arrears', 'test', 'test', [['X:shock', 5000], ['L:arrears', -5000]]);
+  const before = d.world.goals[2].completed; d.world.goals[2].completed = null; delete d.world.goals[2].done.grow; delete d.world.goals[2].done.step; delete d.world.goals[2].done.second;
+  void before; d.household.cash = 0; LG.post(d, 'm' + d.month + ':test:zero', 'test', 'test', [['X:shock', LG.balance(d, 'A:cash')], ['A:cash', -LG.balance(d, 'A:cash')]]); d.job = null; d.overdraft.limit = 0;
+  month(d, { lifestyle: 'frugal' }); afterBills(d);
+  ok(d.world.goals[2].done.clean == null && d.world.goals[2].lost.clean != null, 'F a month with an unpaid bill takes the clean record away');
+  eq(CH.goalsOf(d, 2).rows.find((x) => x.id === 'clean').need, 3, 'F …and the way back is three clean months, not twelve');
+}
+
+/* ------------------------------------------------------------------ G. what exactly is counted */
+{
+  // no opening while a bill is unpaid, whatever the goals say
+  const st = afterBills(until(3, 2)); const g = st.world.goals[2]; for (const id of ['step', 'second', 'reserve', 'grow']) g.done[id] = st.month; g.c.second = 6; st.world.career.top = 2;
+  const blocked = clone(st); blocked.arrears.balance = 700; LG.post(blocked, 'm' + blocked.month + ':test:a', 'test', 'test', [['X:shock', 700], ['L:arrears', -700]]); blocked.world.lastM = blocked.month - 1; CH.updateChapters(blocked, 100, false);
+  eq([blocked.world.chapter, blocked.world.goals[2].completed], [2, null], 'G four goals hold but a bill is unpaid: the chapter does not open');
+  const free = clone(st); give(free, 30000000); free.world.lastM = free.month - 1; CH.updateChapters(free, 100, false);
+  eq([free.world.chapter, free.world.goals[2].completed, free.world.opened[3], free.world.countries.includes('pt')], [3, free.month, free.month, true], 'G the same life without the unpaid bill: chapter 3 opens that day, and Portugal with it');
+  // `second` counts a tenant who paid or a business that ran — not a salary
+  const s = afterBills(until(4, 2)); const c0 = s.world.goals[2].c.second; month(s, steady, 3); eq(s.world.goals[2].c.second, c0, 'G months of salary alone do not count as income that is not your hours');
+  give(s, 20000000); afterBills(s); let o = null, n = 1; do { o = P.genOffer(s, 'storage', n); n += 2; } while (o.tenantMonths < 4); P.buy(s, o, {}); const pid = s.world.props[0].id;
+  let paid = 0; for (let m = 0; m < 3; m++) { const r0 = s.world.props[0].total.rent; month(s, steady); if (s.world.props[0].total.rent > r0) paid++; }
+  eq(s.world.goals[2].c.second - c0, paid, `G a month a tenant paid counts — exactly those months (${paid} of 3)`);
+  const rows = CH.goalsOf(s, 2).rows; ok(rows.every((r) => r.counts.length > 40 && r.progress.length > 3 && typeof r.have === 'number' && typeof r.need === 'number'), 'G every goal tells in words exactly what is counted, and gives its numbers');
+  ok(/שוכר שילם|שוכר ששילם/.test(rows.find((r) => r.id === 'second').counts) && /לא נספרות/.test(rows.find((r) => r.id === 'second').counts), 'G …including what is NOT counted');
+  void pid;
+}
+
+/* ------------------------------------------------------------------ H. chapter 3 */
+{
+  const rows = CH.chapterOf(3).goals, need = L.goalsNeeded(rows.length);
+  eq([rows.length, need], [6, 5], 'H chapter 3: five of six');
+  // without a flat abroad: 5 of 6 is enough
+  const st = afterBills(employed(21, { cash: 40000000, months: 6 })); forceChapter(st, 3); const g = st.world.goals[3];
+  for (const id of ['lead', 'sources', 'reserve', 'clean', 'grow']) g.done[id] = st.month; g.c.clean = 12; g.c.sources = 6; g.c.lead = 6; st.world.career.top = 3; st.world.lastM = st.month - 1;
+  const o = P.genOffer(st, 'storage', 1); P.buy(st, o, {}); give(st, 20000000); CH.updateChapters(st, 100, false);       // (the gift covers what buying cost, so the net worth goal holds)
+  eq([g.completed, g.c.abroad, st.world.props.every((p) => p.country === 'il')], [st.month, 0, true], 'H the chapter completes with no asset abroad at all: owning in the new country is one goal, never a condition');
+  // a salary alone reaches four of the six
+  const reach = rows.filter((r) => r.kind === 'lead' || r.kind === 'reserve' || r.kind === 'clean' || r.kind === 'grow').length;
+  eq([reach, reach < need], [4, true], 'H a life with only a job can reach four of the six: the design asks for one more source of income from chapter 3 on');
+  ok(/שני מקורות/.test(rows.find((r) => r.kind === 'sources').text) && /לא צריך להחזיק שום חלק מסוים/.test(CH.goalsOf(st, 3).rows.find((r) => r.id === 'abroad').counts), 'H the screen says so: two sources of income; and one asset abroad is enough');
+}
+
+/* ------------------------------------------------------------------ J. 500 seeds: the table */
+{
+  const t0 = Date.now(), out = run({ seeds: 500, months: 120 }), row = (style, track, bg) => out.rows.find((r) => r.style === style && r.track === track && r.bg === bg);
+  console.log(table(out)); console.log(`(section J: ${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+  eq([out.lives, out.unhealthy], [500 * 3 * 5 * 2, 0], 'J 15,000 lives of ten years, checked every year: not one unhealthy state');
+  const own = TRACKS.filter((t) => t !== 'career');
+  ok(BGS.every((bg) => TRACKS.every((t) => row('steady', t, bg).ch2 >= 95)), 'J careful play: chapter 2 opens for at least 95 % of every background on every track');
+  ok(BGS.every((bg) => own.every((t) => row('steady', t, bg).done3 >= 85)), 'J careful play: every background completes chapter 3 on every track that has a second source of income (≥ 85 %)');
+  ok(BGS.every((bg) => row('steady', 'career', bg).done3 === 0 && row('steady', 'career', bg).ch3 >= 95), 'J the stated design: a salary alone reaches chapter 3 and does not complete it');
+  for (const bg of BGS) { const r = own.map((t) => row('steady', t, bg).done3), m = own.map((t) => row('steady', t, bg).mDone3);
+    ok(Math.max(...r) - Math.min(...r) <= 15 && Math.max(...m) <= Math.min(...m) * 1.7, `J no dominant track for a ${bg} background (careful play): completion ${Math.min(...r)}–${Math.max(...r)} %, median month ${Math.min(...m)}–${Math.max(...m)}`); }
+  ok(BGS.every((bg) => own.every((t) => row('spender', t, bg).done3 >= 35)), 'J easy-going play: no background is shut out of chapter 3 on any owning track (≥ 35 %)');
+  ok(BGS.every((bg) => TRACKS.every((t) => row('spender', t, bg).ch2 >= 85)), 'J easy-going play: chapter 2 still opens for at least 85 % of every background');
+  for (const bg of ['middle', 'poor']) { const r = own.map((t) => row('spender', t, bg).done3); ok(Math.max(...r) - Math.min(...r) <= 15, `J easy-going play, ${bg}: the tracks are within 15 points of each other (${Math.min(...r)}–${Math.max(...r)} %)`); }
+  ok(row('steady', 'poor' === 'x' ? 'career' : 'assets', 'poor').m3 >= row('steady', 'assets', 'rich').m3, 'J a poor background reaches chapter 3 later than a rich one on the assets track — capital matters, and does not decide');
+}
+
+/* ------------------------------------------------------------------ M. the stored schema-4 saves */
+{
+  const f = readFixture(); let n = 0; const bad = [];
+  for (const s of f.saves) {
+    const store = mem(); store.setItem('rr2-life:a', s.text); const r = ST.parse(s.text), raw = ST.load(store, 'a'); if (!raw.ok || raw.source !== 'main') { bad.push(s.name + ' store'); continue; }
+    const rawState = JSON.parse(s.text).state;
+    if (!(rawState.schema === 4 && r.ok && r.migrated && r.from === 4)) { bad.push(s.name + ' did not load: ' + r.reason + ' ' + J(r.problems || '')); continue; }
+    const st = r.state; void raw;
+    const backTo4 = clone(st); backTo4.schema = 4; delete backTo4.study; delete backTo4.world;
+    if (J(backTo4) !== J(rawState)) { bad.push(s.name + ' changed a schema-4 field'); continue; }
+    if (st.rules !== s.rules || st.world.chapter !== 1 || st.study !== null || st.world.props.length || st.world.fund.units || J(st.world.countries) !== '["il"]' || st.world.market.fundPpm !== 1000000) { bad.push(s.name + ' defaults'); continue; }
+    if (L.problems(st).length) { bad.push(s.name + ' ' + L.problems(st)[0]); continue; }
+    G.resume(st); if (!ST.save(store, 'a', st).ok) { bad.push(s.name + ' save'); continue; }
+    try { play(st, makePilot('decliner', { turns: st.board.turn + 30, policy: st.rules >= 2 ? steadyPlan : null })); } catch (e) { bad.push(s.name + ' play: ' + e.message.slice(0, 160)); continue; }
+    if (L.problems(st).length) { bad.push(s.name + ' after 30 turns: ' + L.problems(st)[0]); continue; }
+    if (s.chapterOpen != null && (st.world.chapter !== 2 || hist(st, 'chapter-open').filter((h) => h.d.n === 2).length !== 1 || st.world.opened[2] <= s.month - 1)) { bad.push(s.name + ' did not enter chapter 2 once'); continue; }
+    n++;
+  }
+  eq([bad, n], [[], f.saves.length], `M ${f.saves.length} schema-4 saves (rules 1, 2 and 3; on the board, mid-roll, in the shop scene, on the confirmation sheet, with a shop, with chapter 1 open, in a debt arrangement): each loads through the migration with every old field intact, starts with an empty world, and plays 30 more turns healthy; the life that had opened chapter 1 enters chapter 2 once`);
+  const mg = L.migrate(JSON.parse(f.saves[0].text).state); eq([mg.ok, mg.from, mg.steps, mg.state.schema], [true, 4, 1, 5], 'M migrate(): one step, 4 → 5');
+  const newer = clone(mg.state); newer.schema = L.SCHEMA + 1; eq(ST.parse(ST.serialize(newer)).reason, 'newer', 'M a save of a newer schema is refused, not guessed');
+  const f3 = JSON.parse((await import('node:fs')).readFileSync(new URL('./fixtures/lifesim/golden-schema3.json', import.meta.url), 'utf8')); let ok3 = 0;
+  for (const s of f3.saves) { const r = ST.parse(s.text); if (r.ok && r.state.schema === 5 && !L.problems(r.state).length && r.state.world.chapter === 1) ok3++; }
+  eq(ok3, f3.saves.length, `M the ${f3.saves.length} stored schema-3 saves also arrive at schema 5 healthy (3 → 4 → 5)`);
+}
+done();
