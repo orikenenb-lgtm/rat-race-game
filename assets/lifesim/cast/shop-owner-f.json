@@ -7,42 +7,49 @@
  },
  "source": {
   "file": "char_shop_owner.glb (not in the repository)",
-  "bytes": 2385164,
-  "sha256": "49d2499cd8b56f3c2e9db473711c210c9bd5c1ecfafb4ae8fb84fafff935dae1",
-  "triangles": 22000,
-  "animations": 13,
+  "bytes": 2689012,
+  "sha256": "e90349a904b2d7d9496f76f3762ea71ce6366b75617c3c9c291c674b3df60f7f",
+  "triangles": 21998,
+  "animations": 20,
   "clipNames": [
    "idle",
+   "idle_neutral",
    "walk",
+   "turn_left",
+   "turn_right",
    "sit_idle",
+   "sit_talk",
    "stand_to_sit",
    "sit_to_stand",
    "chat",
    "listen",
    "phone",
+   "inspect",
+   "open_door",
+   "thinking",
    "agree",
    "confused",
-   "idle_neutral",
-   "open_door",
+   "happy",
+   "disappointed",
    "wave"
   ]
  },
- "heightM": 1.527,
+ "heightM": 1.58,
  "model": {
   "file": "shop-owner-f.glb",
-  "bytes": 2294432,
-  "sha256": "1b1a31a6e2406b8541eb82a34ac0042fb84bd97bc0d4be862b0d9f242d1da9ef",
+  "bytes": 2541908,
+  "sha256": "a3e0ba9cc926362cf9168619e332b355ab8597bee19ac2296d78fcee42875180",
   "meshes": [
    {
     "name": "char_shop_owner",
-    "triangles": 22000,
-    "vertices": 16689,
+    "triangles": 21998,
+    "vertices": 18299,
     "material": "char_shop_owner",
     "morphTargets": 0
    }
   ],
-  "triangles": 22000,
-  "vertices": 16689,
+  "triangles": 21998,
+  "vertices": 18299,
   "materials": [
    {
     "name": "char_shop_owner",
@@ -66,10 +73,10 @@
      1024,
      1024
     ],
-    "bytes": 262634
+    "bytes": 179916
    }
   ],
-  "textureBytes": 262634,
+  "textureBytes": 179916,
   "bones": [
    24
   ],
@@ -103,10 +110,10 @@
  },
  "animations": {
   "file": "shop-owner-f-anims.glb",
-  "bytes": 260796,
-  "sha256": "819f773c3fdda18c357ba28009a88472b8d4461ed01c8bec437dbbf0293ca0d9",
+  "bytes": 266984,
+  "sha256": "bf20987828ba753b6ea6f1b18b5de83db6907b779a629e5eb806b7c4961a6b90",
   "keysPerSecond": 15,
-  "unitM": 0.010347055196762085,
+  "unitM": 0.01,
   "clips": {
    "idle": {
     "source": "idle_neutral",
@@ -114,8 +121,8 @@
     "seconds": 6.033,
     "sourceKeys": 182,
     "hipsRangeM": [
-     0.008,
-     0,
+     0.009,
+     0.001,
      0.007
     ],
     "hipsTravelM": [
@@ -123,9 +130,9 @@
      0
     ],
     "headingTurnedDeg": -2.4,
-    "droppedScaleMax": 0.0000015,
-    "droppedTranslationMaxM": 2.4e-15,
-    "restOffsetMaxM": 0.0092,
+    "droppedScaleMax": 0.0000062,
+    "droppedTranslationMaxM": 1.5e-10,
+    "restOffsetMaxM": 0.0101,
     "restOffsetBone": "RightUpLeg",
     "keysPerSecond": 15,
     "loopGapDeg": 0.09,
@@ -138,31 +145,31 @@
     "seconds": 4.2,
     "sourceKeys": 127,
     "hipsRangeM": [
-     0.067,
-     0.026,
-     0.005
+     0.072,
+     0.028,
+     0.006
     ],
     "hipsTravelM": [
      0.002,
      0
     ],
     "headingTurnedDeg": -2.3,
-    "droppedScaleMax": 0.0000015,
-    "droppedTranslationMaxM": 2e-8,
-    "restOffsetMaxM": 0.0092,
+    "droppedScaleMax": 0.0000062,
+    "droppedTranslationMaxM": 1.9e-8,
+    "restOffsetMaxM": 0.0101,
     "restOffsetBone": "RightUpLeg",
     "rootMotion": false,
     "rootSpeedMps": 0.001,
-    "feetSpeedMps": 0.591,
+    "feetSpeedMps": 0.631,
     "steps": 7,
     "cycleSeconds": 1.2,
-    "speedMps": 0.591,
+    "speedMps": 0.631,
     "loopCut": {
      "fromKey": 0,
      "toKey": 126,
      "seconds": 4.2,
-     "gapBeforeDeg": 6.21,
-     "gapAtCutDeg": 6.21,
+     "gapBeforeDeg": 6.16,
+     "gapAtCutDeg": 6.16,
      "blendedKeys": 8
     },
     "keysPerSecond": 15,
@@ -176,18 +183,18 @@
     "seconds": 4.767,
     "sourceKeys": 144,
     "hipsRangeM": [
-     0.078,
-     0.324,
-     0.362
+     0.083,
+     0.344,
+     0.383
     ],
     "hipsTravelM": [
-     0.008,
-     -0.347
+     0.009,
+     -0.368
     ],
     "headingTurnedDeg": -3.7,
-    "droppedScaleMax": 0.0000015,
-    "droppedTranslationMaxM": 5.9e-16,
-    "restOffsetMaxM": 0.0092,
+    "droppedScaleMax": 0.0000062,
+    "droppedTranslationMaxM": 1.9e-8,
+    "restOffsetMaxM": 0.0101,
     "restOffsetBone": "RightUpLeg",
     "keysPerSecond": 15,
     "keys": 73,
@@ -199,18 +206,18 @@
     "seconds": 11.367,
     "sourceKeys": 342,
     "hipsRangeM": [
-     0.009,
+     0.01,
      0.003,
-     0.026
+     0.027
     ],
     "hipsTravelM": [
      0,
      0
     ],
     "headingTurnedDeg": 1,
-    "droppedScaleMax": 0.0000015,
-    "droppedTranslationMaxM": 5.9e-16,
-    "restOffsetMaxM": 0.0092,
+    "droppedScaleMax": 0.0000062,
+    "droppedTranslationMaxM": 1.9e-8,
+    "restOffsetMaxM": 0.0101,
     "restOffsetBone": "RightUpLeg",
     "keysPerSecond": 15,
     "loopGapDeg": 2.49,
@@ -223,18 +230,18 @@
     "seconds": 4.733,
     "sourceKeys": 143,
     "hipsRangeM": [
-     0.026,
-     0.26,
-     0.383
+     0.028,
+     0.277,
+     0.405
     ],
     "hipsTravelM": [
-     -0.008,
-     0.347
+     -0.009,
+     0.368
     ],
     "headingTurnedDeg": 0.1,
-    "droppedScaleMax": 0.0000015,
-    "droppedTranslationMaxM": 2e-8,
-    "restOffsetMaxM": 0.0092,
+    "droppedScaleMax": 0.0000062,
+    "droppedTranslationMaxM": 1.9e-8,
+    "restOffsetMaxM": 0.0101,
     "restOffsetBone": "RightUpLeg",
     "keysPerSecond": 15,
     "keys": 72,
@@ -246,18 +253,18 @@
     "seconds": 5.2,
     "sourceKeys": 157,
     "hipsRangeM": [
-     0.165,
-     0.008,
-     0.113
+     0.176,
+     0.009,
+     0.12
     ],
     "hipsTravelM": [
      0,
      0
     ],
     "headingTurnedDeg": -49.7,
-    "droppedScaleMax": 0.0000015,
-    "droppedTranslationMaxM": 2.4e-15,
-    "restOffsetMaxM": 0.0092,
+    "droppedScaleMax": 0.0000062,
+    "droppedTranslationMaxM": 9.5e-9,
+    "restOffsetMaxM": 0.0101,
     "restOffsetBone": "RightUpLeg",
     "keysPerSecond": 15,
     "loopGapDeg": 0,
@@ -270,21 +277,21 @@
     "seconds": 9.367,
     "sourceKeys": 282,
     "hipsRangeM": [
-     0.138,
-     0.016,
-     0.142
+     0.146,
+     0.017,
+     0.15
     ],
     "hipsTravelM": [
      0,
      0
     ],
     "headingTurnedDeg": -2.2,
-    "droppedScaleMax": 0.0000015,
-    "droppedTranslationMaxM": 9.9e-9,
-    "restOffsetMaxM": 0.0092,
+    "droppedScaleMax": 0.0000062,
+    "droppedTranslationMaxM": 1.9e-8,
+    "restOffsetMaxM": 0.0101,
     "restOffsetBone": "RightUpLeg",
     "keysPerSecond": 15,
-    "loopGapDeg": 0.58,
+    "loopGapDeg": 0.16,
     "keys": 142,
     "tracks": 23
    },
@@ -294,76 +301,95 @@
     "seconds": 10.067,
     "sourceKeys": 303,
     "hipsRangeM": [
-     0.155,
-     0.014,
-     0.055
+     0.165,
+     0.015,
+     0.058
     ],
     "hipsTravelM": [
-     0.001,
+     0.002,
      0
     ],
     "headingTurnedDeg": 1.2,
-    "droppedScaleMax": 0.0000015,
-    "droppedTranslationMaxM": 2e-8,
-    "restOffsetMaxM": 0.0092,
+    "droppedScaleMax": 0.0000062,
+    "droppedTranslationMaxM": 1.9e-8,
+    "restOffsetMaxM": 0.0101,
     "restOffsetBone": "RightUpLeg",
     "keysPerSecond": 15,
     "loopGapDeg": 0.4,
     "keys": 152,
     "tracks": 23
    },
-   "agree": {
-    "source": "agree",
+   "inspect": {
+    "source": "inspect",
     "loop": false,
-    "seconds": 4.067,
-    "sourceKeys": 392,
+    "seconds": 4.4,
+    "sourceKeys": 217,
     "hipsRangeM": [
-     0.184,
-     0.009,
-     0.206
+     0.093,
+     0.127,
+     0.163
     ],
     "hipsTravelM": [
-     0.015,
-     0.19
+     0,
+     0
     ],
-    "headingTurnedDeg": -4.6,
-    "droppedScaleMax": 0.0000015,
-    "droppedTranslationMaxM": 2e-8,
-    "restOffsetMaxM": 0.0092,
+    "headingTurnedDeg": -2.1,
+    "droppedScaleMax": 0.0000062,
+    "droppedTranslationMaxM": 1.9e-8,
+    "restOffsetMaxM": 0.0101,
     "restOffsetBone": "RightUpLeg",
     "window": [
-     0.23,
-     4.3
+     2.5,
+     6.9
     ],
     "keysPerSecond": 30,
-    "keys": 123,
+    "keys": 133,
+    "tracks": 23
+   },
+   "agree": {
+    "source": "happy",
+    "loop": false,
+    "seconds": 1.533,
+    "sourceKeys": 47,
+    "hipsRangeM": [
+     0.014,
+     0.076,
+     0.066
+    ],
+    "hipsTravelM": [
+     0,
+     0
+    ],
+    "headingTurnedDeg": 2.7,
+    "droppedScaleMax": 0.0000062,
+    "droppedTranslationMaxM": 1.1e-15,
+    "restOffsetMaxM": 0.0101,
+    "restOffsetBone": "RightUpLeg",
+    "keysPerSecond": 30,
+    "keys": 47,
     "tracks": 23
    },
    "confused": {
-    "source": "confused",
+    "source": "disappointed",
     "loop": false,
-    "seconds": 3.7,
-    "sourceKeys": 347,
+    "seconds": 2.033,
+    "sourceKeys": 62,
     "hipsRangeM": [
-     0.274,
-     0.012,
-     0.12
+     0.006,
+     0.002,
+     0.015
     ],
     "hipsTravelM": [
-     -0.032,
-     0.113
+     0,
+     0
     ],
-    "headingTurnedDeg": 3.8,
-    "droppedScaleMax": 0.0000015,
-    "droppedTranslationMaxM": 2e-8,
-    "restOffsetMaxM": 0.0092,
+    "headingTurnedDeg": 0.7,
+    "droppedScaleMax": 0.0000062,
+    "droppedTranslationMaxM": 3.8e-8,
+    "restOffsetMaxM": 0.0101,
     "restOffsetBone": "RightUpLeg",
-    "window": [
-     0.3,
-     4
-    ],
     "keysPerSecond": 30,
-    "keys": 112,
+    "keys": 62,
     "tracks": 23
    }
   }

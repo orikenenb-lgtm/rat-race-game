@@ -132,9 +132,10 @@ async def sec_clips(b):
         frac, cols = await visible(pg)
         if not (frac > 0.015): check(False, f'clips: {c} — the model is still visible after the clip ({frac:.1%})')
     cont = await ev(pg, f"{V}.debug.continuity()")
+    # the fist pump is the fastest clip: about 10° between two 1/60 s steps (the limit for rotations was 9°).
     # library clips cross-faded: the hips of two clips can be 0.4 m apart (standing ↔ seat), so a fade moves the pelvis fast and its
     # start / end is felt as a small hitch. The limit was 4 mm with the procedural animation; what the clips deliver is 11–18 mm.
-    check(cont['maxJumpDeg'] < 12 and cont['maxPelvisJumpMm'] < 20,   # the fist pump is the fastest clip: about 10° between two steps f'clips: no pop inside any clip — the largest change of a main bone\'s 1/60 s step from one step to the next is {cont["maxJumpDeg"]}° ({cont["jumpBone"]}), pelvis {cont["maxPelvisJumpMm"]} mm; fastest step {cont["maxStepDeg"]}° ({cont["bone"]})')
+    check(cont['maxJumpDeg'] < 12 and cont['maxPelvisJumpMm'] < 20, f'clips: no pop inside any clip — the largest change of a main bone\'s 1/60 s step from one step to the next is {cont["maxJumpDeg"]}° ({cont["jumpBone"]}), pelvis {cont["maxPelvisJumpMm"]} mm; fastest step {cont["maxStepDeg"]}° ({cont["bone"]})')
     slide = await ev(pg, f"{V}.debug.footSlide()")
     # library clips, not IK-planted feet: the stance foot is NOT pinned any more. The limits are what the walk clip delivers at its
     # own measured speed (mean about 25 mm, worst about 60 mm per stance) — worse than the 5.7 / 21 mm of the old procedural walk.

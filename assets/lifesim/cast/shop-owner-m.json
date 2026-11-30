@@ -7,10 +7,10 @@
  },
  "source": {
   "file": "char_man_mid.glb (not in the repository)",
-  "bytes": 2375868,
-  "sha256": "84e3757555faad8395ec192b944d46c1e847748ac9d28a971bbd1d983c86606e",
+  "bytes": 2610768,
+  "sha256": "1dd6ebf22e5e74e5c6682e8f6072e205bf864d6674f7280883c1ccf225a8e4c6",
   "triangles": 22000,
-  "animations": 13,
+  "animations": 19,
   "clipNames": [
    "idle",
    "walk",
@@ -24,14 +24,20 @@
    "confused",
    "idle_neutral",
    "open_door",
-   "wave"
+   "wave",
+   "turn_left",
+   "turn_right",
+   "sit_talk",
+   "thinking",
+   "happy",
+   "disappointed"
   ]
  },
  "heightM": 1.74,
  "model": {
   "file": "shop-owner-m.glb",
-  "bytes": 2285224,
-  "sha256": "c11bcacade5be2d3226be62044b504d3adaed6971d1826bfed478a0103010d80",
+  "bytes": 2478224,
+  "sha256": "334be3ab95d04cc147ad9c4dd085da24ef677146493819f91c8b1b852f8d93cd",
   "meshes": [
    {
     "name": "char_man_mid",
@@ -103,8 +109,8 @@
  },
  "animations": {
   "file": "shop-owner-m-anims.glb",
-  "bytes": 262924,
-  "sha256": "2ecdb61a2b759f1f03a9415f73072a0b5ece9b4b3d9b04c29a1ec88ab25fdd42",
+  "bytes": 238684,
+  "sha256": "1fcd82d7b08d9c65b1ff90efc983f9c40c89f113f07df78a5641815bdf642386",
   "keysPerSecond": 15,
   "unitM": 0.01,
   "clips": {
@@ -313,57 +319,49 @@
     "tracks": 23
    },
    "agree": {
-    "source": "agree",
+    "source": "happy",
     "loop": false,
-    "seconds": 4.067,
-    "sourceKeys": 392,
+    "seconds": 1.533,
+    "sourceKeys": 47,
     "hipsRangeM": [
-     0.208,
-     0.01,
-     0.234
+     0.015,
+     0.082,
+     0.07
     ],
     "hipsTravelM": [
-     0.018,
-     0.216
+     0,
+     0
     ],
-    "headingTurnedDeg": -4.6,
+    "headingTurnedDeg": 2.7,
     "droppedScaleMax": 0.0000031,
     "droppedTranslationMaxM": 1.9e-8,
     "restOffsetMaxM": 0.0078,
     "restOffsetBone": "RightUpLeg",
-    "window": [
-     0.23,
-     4.3
-    ],
     "keysPerSecond": 30,
-    "keys": 123,
+    "keys": 47,
     "tracks": 23
    },
    "confused": {
-    "source": "confused",
+    "source": "disappointed",
     "loop": false,
-    "seconds": 3.7,
-    "sourceKeys": 347,
+    "seconds": 2.033,
+    "sourceKeys": 62,
     "hipsRangeM": [
-     0.311,
-     0.013,
-     0.136
+     0.007,
+     0.002,
+     0.016
     ],
     "hipsTravelM": [
-     -0.037,
-     0.129
+     0,
+     0
     ],
-    "headingTurnedDeg": 3.8,
+    "headingTurnedDeg": 0.7,
     "droppedScaleMax": 0.0000031,
-    "droppedTranslationMaxM": 1.9e-8,
+    "droppedTranslationMaxM": 3.8e-8,
     "restOffsetMaxM": 0.0078,
     "restOffsetBone": "RightUpLeg",
-    "window": [
-     0.3,
-     4
-    ],
     "keysPerSecond": 30,
-    "keys": 112,
+    "keys": 62,
     "tracks": 23
    }
   }

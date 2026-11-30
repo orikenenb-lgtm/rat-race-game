@@ -24,15 +24,16 @@ are being regenerated — is replacing its three files. Clips are not shareable 
 | `hero-m` | 2,533,156 + 269,340 | 22,000 · 1.76 m · walk 0.664 m/s | `char_hero_m.glb` 2,694,324 B, SHA-256 `949c0d1a67b6a61b…`, 22 clips | the player when the life's form is m |
 | `hero-f` | 2,461,252 + 267,140 | 22,000 · 1.66 m · walk 0.665 m/s | `char_hero_f.glb` 2,622,448 B, SHA-256 `c2d32c3cd780154c…`, 22 clips | the player, form f |
 | `hero-n` | 2,641,320 + 269,424 | 22,000 · 1.7 m · walk 0.655 m/s | `char_hero_n.glb` 2,802,572 B, SHA-256 `94e846f0458538f9…`, 22 clips | the player, neutral form (and any unknown form) |
-| `shop-owner-f` | 2,294,432 + 260,796 | 22,000 · 1.527 m · walk 0.591 m/s | `char_shop_owner.glb` 2,385,164 B, SHA-256 `49d2499cd8b56f3c…`, 13 clips | the shop owner when `cast[].g` is f |
-| `shop-owner-m` | 2,285,224 + 262,924 | 22,000 · 1.74 m · walk 0.675 m/s | `char_man_mid.glb` 2,375,868 B, SHA-256 `84e3757555faad83…`, 13 clips | the shop owner when `cast[].g` is m |
+| `shop-owner-f` | 2,541,908 + 266,984 | 21,998 · 1.58 m · walk 0.631 m/s | `char_shop_owner.glb` 2,689,012 B, SHA-256 `e90349a904b2d7d9…`, 20 clips | the shop owner when `cast[].g` is f |
+| `shop-owner-m` | 2,478,224 + 238,684 | 22,000 · 1.74 m · walk 0.675 m/s | `char_man_mid.glb` 2,610,768 B, SHA-256 `1dd6ebf22e5e74e5…`, 19 clips | the shop owner when `cast[].g` is m |
 
 Also here: `hero-card.webp` (3,434 bytes) — a 360 × 540 still of `hero-n` taken in the viewer itself: the 2D card of the QA page.
 
 Producer's pipeline (task ids per asset: `/home/claude/meshy_assets/MANIFEST.json` and `CLIPS.md`, not in the repository):
 Meshy text-to-3D → texture refine → local decimation to 22,000 triangles, re-unwrap and re-bake to one 1024² WebP
 base-colour texture → Meshy rigging (24 joints) → Meshy library clips, embedded in the file as named animations (22 for a
-player hero, 13 for an NPC). The other two cast files (`char_young_woman`, `char_young_man`) are not used and not copied.
+player hero, 19–20 for an NPC). The two shop owners were regenerated once by the producer (the woman in the heroes'
+proportions) and dropped into the same paths: rebuilding them was running the tool again — no code changed. The other two cast files (`char_young_woman`, `char_young_man`) are not used and not copied.
 
 ### What `tools/lifesim-hero-asset.mjs --cast <file> <id>` does
 
@@ -64,7 +65,13 @@ player hero, 13 for an NPC). The other two cast files (`char_young_woman`, `char
 Not shipped, and why: `idle` (the look-around variation; `idle_neutral` is the idle), `turn_left` / `turn_right` (about 110°
 of yaw is baked into the hips — the game turns the node in code and lets the walk clip step), `sit_talk`, `texting`,
 `texting_walk`, `open_door`, `thinking`, `wave` (no action of the shop scene uses them yet), and the 13 s / 11.5 s `agree` /
-`confused` performances of the heroes (they have the short `happy` / `disappointed`; an NPC gets one 4 s beat of each).
+`confused` performances of the heroes (every character now has the short `happy` / `disappointed`; the tool still falls back to one 4 s beat of the long ones for a file without them).
+
+Known defects of the cast, as the producer reports them and as the scene works around them: no finger bones (hands move
+as a block; a phone or a sheet rests against the palm); the shop owner's apron is skinned with the legs and flares when
+she sits or bends — in the shop she only stands behind the counter (idle, talk, listen); ponytails can clip on bends;
+`hero-m`'s idle holds the palms forward. `texting` / `texting_walk` were measured by the tool once (loop gaps 0.01° and
+2.74°, hips as in the idle) but **not watched in motion** — they are not shipped.
 
 ### Checked with the Khronos validator and in three.js
 

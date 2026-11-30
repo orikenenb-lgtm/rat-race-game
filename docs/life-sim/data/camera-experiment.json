@@ -11,7 +11,7 @@
    "onScreen": 10,
    "clear": 2,
    "minGapPx": 154,
-   "heroPx": 66,
+   "heroPx": 65,
    "heroClear": true
   },
   "door": {
@@ -25,7 +25,7 @@
    "onScreen": 9,
    "clear": 9,
    "minGapPx": 42,
-   "heroPx": 67,
+   "heroPx": 66,
    "heroClear": true
   },
   "counter": {
@@ -53,7 +53,7 @@
    "onScreen": 9,
    "clear": 9,
    "minGapPx": 42,
-   "heroPx": 66,
+   "heroPx": 65,
    "heroClear": true
   }
  },
@@ -97,7 +97,7 @@
    "onScreen": 9,
    "clear": 5,
    "minGapPx": 52,
-   "heroPx": 59,
+   "heroPx": 58,
    "heroClear": false
   },
   "shelves": {
@@ -141,7 +141,7 @@
    "onScreen": 6,
    "clear": 4,
    "minGapPx": 68,
-   "heroPx": 204,
+   "heroPx": 201,
    "heroClear": true
   },
   "counter": {
@@ -155,7 +155,7 @@
    "onScreen": 6,
    "clear": 4,
    "minGapPx": 68,
-   "heroPx": 147,
+   "heroPx": 145,
    "heroClear": true
   },
   "shelves": {
