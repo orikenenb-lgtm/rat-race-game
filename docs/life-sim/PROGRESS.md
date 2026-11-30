@@ -478,6 +478,14 @@ Rebuilding the model needs the Blender export and `@gltf-transform` + `sharp` in
 Screenshots: `/home/claude/audit/shots/life-3d/` (59 files): `390_*` and `1280_*` (face, full, back, 8 walk frames, 4 sit,
 6 gestures, turn, both lights, the page), `page_<size>` ×4, the three fallback cards, `quality_medium_dpr2`, `flag_off_qa`.
 
+## Worker scene 3D — review round on `work/life-scene3d` (after the independent review of d3841fd)
+
+Status line (resume from here): **review fixes committed; the full suites are being re-run after the last code commit.**
+Per-suite summary files: `/tmp/sum/{scene,ui,3d,perf,node}.txt` (written by `/tmp/runfinal.sh`; they do not survive a restart
+— re-run: serve on 14900, then `PYTHONDONTWRITEBYTECODE=1 python3 tests/lifesim_scene3d_e2e.py`, `tests/lifesim_ui_e2e.py`,
+`tests/lifesim_3d_e2e.py`, the node suites). What was fixed and what was not: the section below this one is replaced by the
+final text when the run is in.
+
 ## Worker scene 3D — the reference scene in 3D, on Meshy cast and props (branch `work/life-scene3d`, from `work/life-3d` 4228039)
 
 Status: **done for this round; not pushed, no PR, not deployed.** Flag `lifesim` still `false` by default; no pinned engine
