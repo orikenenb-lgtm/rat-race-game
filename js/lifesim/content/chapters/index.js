@@ -17,7 +17,7 @@ export const CHAPTERS = Object.freeze([
   Object.freeze({ n: 1, name: 'השנה הראשונה', country: 'il', status: 'built', needBp: 8000, goals: CHAPTER1_GOALS,
     adds: Object.freeze(['פרנסה ראשונה, חשבון בנק, הוצאות חודשיות והחלטות על זמן.']), opens: Object.freeze([]) }),
   Object.freeze({ n: 2, name: 'אחריות', country: 'il', status: 'built', needBp: 8000, goals: CHAPTER2_GOALS,
-    adds: Object.freeze(['מישהו תלוי בך: שוכר שמבקש תיקון, סוכן ניהול שעולה כסף וטועה בדרכו, תפקיד עם אנשים תחתיו.', 'רזרבה שגדלה עם כל נכס שנוסף.']), opens: Object.freeze([]) }),
+    adds: Object.freeze(['מישהו תלוי בך: שוכר שמבקש תיקון, חברת ניהול שעולה כסף ועושה טעויות משלה, תפקיד עם אנשים תחתיו.', 'רזרבה שגדלה עם כל נכס שנוסף.']), opens: Object.freeze([]) }),
   Object.freeze({ n: 3, name: 'מעבר לים', country: 'pt', status: 'built', needBp: 8000, goals: CHAPTER3_GOALS,
     adds: Object.freeze(['מדינה שנייה ומטבע שני: דירה באירו, שמנוהלת רק דרך סוכן מקומי, וכל תשלום מומר בשער של אותו יום.', 'מקור הכנסה אחד כבר לא מספיק.']),
     opens: Object.freeze(['flat_pt']) }),

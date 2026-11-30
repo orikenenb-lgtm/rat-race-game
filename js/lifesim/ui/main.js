@@ -312,6 +312,27 @@ function shell(content) {
 }
 
 /* ------------------------------------------------------------ render */
+/**
+ * A DESK IS NOT A SHOP (the review of work/life-globe). The decision sheet (views/scene.js — shared with the shop, and not
+ * this worker's file) prints the shop's header for every scene: "המחיר עכשיו … תוקף ההצעה", a section called "להתמקח" and a
+ * note about counter-offers. A desk scene carries its own words in sceneView().sheet (scenes/desk.js); this puts them in
+ * place after the sheet was drawn: the header line, the caption of the price in the decision bar, the name of the "offer"
+ * section and its note. Nothing here computes anything, and a scene without `sheet` (the shop) is left exactly as drawn.
+ */
+function deskSheet() {
+  const st = store && store.state; if (ui.screen !== 'game' || !st || !st.flow.cur || !st.flow.cur.scene || st.flow.state === 'scene-loading') return;
+  const root0 = viewEl.querySelector('.ls-scene'); if (!root0) return;
+  const sh = L.game.sceneView(st).sheet; if (!sh) return;
+  root0.dataset.sheet = 'desk';
+  const key = root0.querySelector('.ls-keyline'); if (key && Array.isArray(sh.keyline)) { key.id = 'lsKeyline'; key.replaceChildren(...sh.keyline.flatMap((t, i) => (i ? [' · ', h('span', null, t)] : [h('span', null, t)]))); }
+  const cap = root0.querySelector('#lsDecBar .ls-decbar-p small'); if (cap && sh.priceLabel) cap.textContent = sh.priceLabel;
+  const name = sh.sections && sh.sections.offer;
+  if (name) {
+    const head = root0.querySelector('#lsSec-offer'); if (head) head.textContent = name;
+    const tab = root0.querySelector('.ls-sectab[data-sec="offer"]'); if (tab && tab.firstChild && tab.firstChild.nodeType === 3) tab.firstChild.textContent = name;
+  }
+  const note = root0.querySelector('[data-section="offer"] > p.note'); if (note && sh.offerNote) note.textContent = sh.offerNote;
+}
 function render() {
   let body;
   try {
@@ -328,6 +349,7 @@ function render() {
   } catch (e) { return fatal(e); }
   const act = document.activeElement, key = act && viewEl.contains(act) ? act.dataset.k : null, y = window.scrollY;
   viewEl.replaceChildren(...[body].flat(3).filter(Boolean));
+  try { deskSheet(); } catch (e) { /* the sheet stays as the shared view drew it */ }
   root.dataset.screen = ui.screen; root.dataset.flow = store && store.state ? store.state.flow.state : ''; root.dataset.tab = ui.screen === 'game' ? ui.tab : ''; root.dataset.status = store && store.state ? store.state.status : '';
   try { renderDialog(); } catch (e) { return fatal(e); }
   if (!dlg.open) {

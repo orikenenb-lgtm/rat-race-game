@@ -162,6 +162,11 @@ export function forceList(st, id) {
   p.status = 'listed'; p.listing = { since: p.listing ? p.listing.since : st.month, due, bp: P.sale.quickBp, quick: true, forced: true };
   ev(st, p, 'forced-sale', { bp: P.sale.quickBp }); return { ok: true, due };
 }
+/** The arrangement that forced a sale ended before a buyer was found: the property comes off the market and stays the player's. */
+export function releaseForced(st, id) {
+  const p = propOf(st, id); if (!p || p.status !== 'listed' || !p.listing || !p.listing.forced) return false;
+  p.status = 'active'; p.listing = null; ev(st, p, 'forced-released'); return true;
+}
 export function unlist(st, id) {
   const p = propOf(st, id); if (!p || p.status !== 'listed') return { ok: false, reason: 'not-listed', text: 'הנכס לא מוצע למכירה.' };
   if (p.listing.forced && st.arrangement) return { ok: false, reason: 'forced', text: 'הנכס נמכר כחלק מהסדר החוב: המשכנתה שלו נפרעת מהמכירה, ואי אפשר להוריד אותו מהשוק כל עוד ההסדר פעיל.' };

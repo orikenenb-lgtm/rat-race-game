@@ -75,8 +75,11 @@ function goalPanel(ctx, bv) {
   const st = ctx.st, ch = bv.chapter, near = ch.rows.find((r) => !r.done), dream = L.openings.DREAMS.find((d) => d.id === st.person.dream);
   return h('section', { class: 'ls-panel ls-goal', 'aria-labelledby': 'lsGoalH', id: 'lsGoal' }, h('h2', { id: 'lsGoalH' }, 'לאן הולכים'),
     h('p', { class: 'ls-chline', id: 'lsChLine' }, h('span', { class: 'pips', role: 'img', 'aria-label': ch.done.length + ' מתוך ' + ch.total }, ch.rows.map((r) => h('i', { class: r.done ? 'on' : '' }))),
-      ' פרק ', num(1), ': מתקיימים ', h('b', null, num(ch.done.length), ' מתוך ', num(ch.total)), ch.open ? (ch.holding ? ' — הפרק פתוח ✔' : ' — הפרק פתוח (נפתח בעבר)') : [' — הפרק נפתח ב־', num(ch.need)]),
-    near ? h('p', { class: 'ls-near' }, h('small', null, 'היעד הקרוב'), h('b', null, rich(near.text)), h('span', { class: 'ls-near-p' }, rich(near.progress))) : h('p', { class: 'ls-ok' }, '✔ כל יעדי הפרק מתקיימים.'),
+      // the chapter BEING PLAYED (game.js currentChapter) — its number, its name and its own goals, never chapter 1 by default
+      ' פרק ', h('span', { id: 'lsChNum', 'data-chapter': ch.chapter }, num(ch.chapter)), ch.name ? [' (', rich(ch.name), ')'] : null, ': מתקיימים ', h('b', { id: 'lsChDone', 'data-done': ch.done.length, 'data-total': ch.total }, num(ch.done.length), ' מתוך ', num(ch.total)),
+      ch.chapter === 1 ? (ch.open ? (ch.holding ? ' — הפרק פתוח ✔' : ' — הפרק פתוח (נפתח בעבר)') : [' — הפרק נפתח ב־', num(ch.need)])
+        : ch.open ? (ch.atEnd ? ' — הפרק הושלם ✔ הפרק הבא עוד לא נבנה' : ' — הפרק הושלם ✔') : [' — הפרק הבא נפתח ב־', num(ch.need)]),
+    near ? h('p', { class: 'ls-near', id: 'lsNear', 'data-goal': near.id }, h('small', null, 'היעד הקרוב'), h('b', null, rich(near.text)), h('span', { class: 'ls-near-p' }, rich(near.progress))) : h('p', { class: 'ls-ok', id: 'lsNear' }, '✔ כל יעדי פרק ', num(ch.chapter), ' מתקיימים.'),
     h('button', { class: 'ls-link', k: 'to-goals', id: 'lsToGoals', act: () => ctx.go('status', 'stGoalH') }, 'מה נספר ומה חסר ←'),
     dream ? h('p', { class: 'ls-dream' }, h('small', null, 'החלום'), h('b', null, dream.name)) : null);
 }

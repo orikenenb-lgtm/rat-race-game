@@ -65,3 +65,21 @@
   .gl-nums{grid-template-columns:repeat(3,minmax(0,1fr))}
   .gl-nums.gl-totals{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
+/* A phone held sideways (844 × 390 and the like): the globe is on the FIRST screen. The chapter strip becomes one line, the
+   stage sits beside the country card, and the globe takes the height that is left — nothing has to be scrolled to see it. */
+@media (orientation:landscape) and (max-height:520px){
+  .ls-globe>h1{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .ls-globe{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-2)}
+  .ls-globe>.gl-cols{order:-2;grid-template-columns:minmax(0,46vh) minmax(0,1fr);gap:var(--sp-2);align-items:start;margin:0}
+  .ls-globe>.gl-list{order:0}
+  .ls-globe>.gl-chapter{order:-1;padding-block:var(--sp-2)}
+  .ls-globe>.gl-modes{order:-1;margin-top:0}
+  .gl-chapter .ls-kicker{display:inline;margin-inline-end:var(--sp-2)}
+  .gl-chapter h2{display:inline;font-size:1rem}
+  .gl-stage{padding:var(--sp-2)}
+  .gl-frame{max-block-size:max(180px,calc(100dvh - 150px));max-inline-size:max(180px,calc(100dvh - 150px))}
+  .gl-ctls{grid-template-columns:repeat(7,minmax(0,1fr))}
+  .gl-ctl{min-height:36px}
+  .gl-stage>.note{display:none}
+  .gl-side>.gl-card{margin-top:0}
+}

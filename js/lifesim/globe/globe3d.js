@@ -11,7 +11,7 @@
 //   • draws only when something changed (no frame loop while idle); reduced motion: no glide, the globe jumps
 //   • WebGL missing → createGlobe() throws; context lost → state 'lost' and the caller shows the list; restored → 'ready'
 import * as THREE from '../../../vendor/three/build/three.module.min.js';
-import { COUNTRIES, LAND } from '../content/chapters/countries.js';
+import { COUNTRIES, LAND, shapesOf } from '../content/chapters/countries.js';
 import { clusterMarkers, pickCountry } from './model.js';
 
 export const LIMITS = Object.freeze({ distMin: 1.75, distMax: 5.2, latMax: 72, start: { lon: 28, lat: 30, dist: 4.1 } });
@@ -34,9 +34,9 @@ function paint(cv, data) {
   const by = Object.fromEntries((data.countries || []).map((c) => [c.id, c]));
   for (const c of COUNTRIES) {
     const d = by[c.id] || { status: 'planned' }, k = d.status === 'open' ? 'open' : d.status === 'locked' ? 'locked' : 'planned', sel = data.selected === c.id;
-    poly(c.shape); g.fillStyle = COLORS[k]; g.fill();
-    if (k !== 'open') g.setLineDash(k === 'locked' ? [10, 6] : [3, 6]); else g.setLineDash([]);
-    g.strokeStyle = sel ? COLORS.selected : COLORS[k + 'Edge']; g.lineWidth = sel ? 7 : 3; g.stroke(); g.setLineDash([]);
+    // the fill and a thin solid edge are in the texture; the DASHED edge of a country that is not open is drawn as vector
+    // lines on the sphere (createGlobe → outlines), so that it stays sharp and evenly spaced at every zoom
+    for (const shape of shapesOf(c)) { poly(shape); g.fillStyle = COLORS[k]; g.fill(); g.strokeStyle = sel ? COLORS.selected : COLORS[k + 'Edge']; g.lineWidth = sel ? 7 : k === 'open' ? 3 : 1.5; g.globalAlpha = sel || k === 'open' ? 1 : 0.55; g.stroke(); g.globalAlpha = 1; }
     // a small country would be a few pixels: a ring around its point keeps it findable
     const small = c.shape.reduce((m, p) => Math.max(m, Math.abs(p[0] - c.at[0]), Math.abs(p[1] - c.at[1])), 0) < 4;
     if (small || sel) { g.beginPath(); g.arc(X(c.at[0]), Y(c.at[1]), small ? 15 : 9, 0, Math.PI * 2); g.strokeStyle = sel ? COLORS.selected : COLORS[k + 'Edge']; g.lineWidth = sel ? 6 : 4; g.stroke(); if (small) { g.fillStyle = COLORS[k]; g.globalAlpha = 0.55; g.fill(); g.globalAlpha = 1; } }
@@ -66,6 +66,26 @@ export function createGlobe(host, opts = {}) {
   const markerGeo = new THREE.SphereGeometry(0.022, 16, 12), stemGeo = new THREE.CylinderGeometry(0.004, 0.004, 0.06, 6), markerGroup = new THREE.Group(); world.add(markerGroup);
   const markerMats = {}; const matOf = (kind) => (markerMats[kind] ||= new THREE.MeshBasicMaterial({ color: KIND_COLOR[kind] || 0x333333 }));
   const stemMat = new THREE.MeshBasicMaterial({ color: 0x1b1b1b });
+  // dashed outlines of the countries that are not open: line loops on the sphere (long dashes: locked · short: planned).
+  // The dash is kept at about the same size ON THE SCREEN at every zoom (frame() sets the materials' scale).
+  const outlineGroup = new THREE.Group(); world.add(outlineGroup);
+  const dashMats = { locked: new THREE.LineDashedMaterial({ color: 0x24384d, dashSize: 0.02, gapSize: 0.012 }), planned: new THREE.LineDashedMaterial({ color: 0x4a5258, dashSize: 0.007, gapSize: 0.012 }) };
+  let outlineGeos = [];
+  function buildOutlines() {
+    for (const g of outlineGeos) g.dispose(); outlineGeos = []; outlineGroup.clear();
+    const by = Object.fromEntries((data.countries || []).map((c) => [c.id, c]));
+    for (const c of COUNTRIES) {
+      const d = by[c.id] || { status: 'planned' }; if (d.status === 'open') continue;
+      for (const shape of shapesOf(c)) {
+        const pts = [];
+        for (let i = 0; i < shape.length; i++) { const a = shape[i], b = shape[(i + 1) % shape.length], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.5)); for (let k = 0; k < n; k++) pts.push(toVec(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n, 1.004)); }
+        pts.push(pts[0].clone());
+        const geo = new THREE.BufferGeometry().setFromPoints(pts), line = new THREE.Line(geo, dashMats[d.status === 'locked' ? 'locked' : 'planned']);
+        line.computeLineDistances(); line.userData = { id: c.id, kind: d.status === 'locked' ? 'locked' : 'planned', points: pts.length }; outlineGeos.push(geo); outlineGroup.add(line);
+      }
+    }
+  }
+  const dashScale = () => (LIMITS.start.dist - 1) / Math.max(0.2, v.dist - 1);        // nearer → more dashes per unit of the sphere: the same length on the screen
 
   const v = { ...LIMITS.start }, target = { lon: null, lat: null, t0: 0, from: null };
   let data = { countries: [], markers: [], selected: null }, clusters = [], status = 'ready', dirty = true, raf = 0, disposed = false, w = 0, h = 0, clusterDeg = -1;
@@ -102,7 +122,7 @@ export function createGlobe(host, opts = {}) {
       v.lon = target.from.lon + dl * e; v.lat = target.from.lat + (target.lat - target.from.lat) * e; if (k >= 1) target.from = null; dirty = true;
     }
     if (!dirty) return; dirty = false;
-    clampView(); applyView(); buildMarkers();
+    clampView(); applyView(); buildMarkers(); dashMats.locked.scale = dashMats.planned.scale = dashScale();
     if (renderer.getContext().isContextLost()) { setStatus('lost'); return; }
     renderer.render(scene, camera); drawLabels();
     if (opts.onView) opts.onView({ ...v });
@@ -149,6 +169,7 @@ export function createGlobe(host, opts = {}) {
   const api = {
     setData(d) { const sel = d.selected !== data.selected, shape = JSON.stringify((d.countries || []).map((c) => [c.id, c.status])) !== JSON.stringify((data.countries || []).map((c) => [c.id, c.status]));
       const mk = JSON.stringify(d.markers) !== JSON.stringify(data.markers); data = { countries: d.countries || [], markers: d.markers || [], selected: d.selected || null };
+      if (shape || !api._painted) buildOutlines();
       if (sel || shape || !api._painted) { paint(texCanvas, data); tex.needsUpdate = true; api._painted = true; } if (mk) clusterDeg = -1; touch(); },
     view: () => ({ ...v }),
     rotateBy(dLon, dLat) { target.from = null; v.lon += dLon; v.lat += dLat; clampView(); touch(); return { ...v }; },
@@ -163,7 +184,7 @@ export function createGlobe(host, opts = {}) {
     dispose() { if (disposed) return; disposed = true; cancelAnimationFrame(raf); if (ro) ro.disconnect();
       canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove); canvas.removeEventListener('pointerup', onUp); canvas.removeEventListener('pointercancel', onUp);
       canvas.removeEventListener('wheel', onWheel); canvas.removeEventListener('webglcontextlost', onLost); canvas.removeEventListener('webglcontextrestored', onRestored);
-      for (const x of [sphereGeo, haloGeo, markerGeo, stemGeo, sphereMat, haloMat, stemMat, tex, ...Object.values(markerMats)]) x.dispose();
+      for (const x of [sphereGeo, haloGeo, markerGeo, stemGeo, sphereMat, haloMat, stemMat, tex, ...Object.values(markerMats), ...Object.values(dashMats), ...outlineGeos]) x.dispose();
       renderer.dispose(); canvas.remove(); labels.remove(); },
     canvas,
     // for the browser suite: read the picture back, find a country on the screen, lose the context on purpose
@@ -173,6 +194,8 @@ export function createGlobe(host, opts = {}) {
         for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { gl.readPixels(Math.floor((i + 0.5) * W / n), Math.floor((j + 0.5) * H / n), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); if (px[3] > 200) { globe++; seen.add((px[0] >> 4) + ',' + (px[1] >> 4) + ',' + (px[2] >> 4)); } }
         return { total: n * n, globe, colours: seen.size }; },
       screenOf(id) { const c = COUNTRIES.find((x) => x.id === id); if (!c) return null; dirty = true; frame(performance.now()); const s = project(c.at[0], c.at[1]), r = canvas.getBoundingClientRect(); return { x: r.left + s.x, y: r.top + s.y, front: s.front }; },
+      /** The dashed outlines: vector lines, with the scale that keeps a dash the same size on the screen. */
+      outlines: () => ({ scale: dashMats.locked.scale, lines: outlineGroup.children.map((l) => ({ ...l.userData, dashed: !!l.material.isLineDashedMaterial })) }),
       clusters: () => clusters.map((c) => ({ count: c.count, ids: c.ids.slice(), country: c.country })),
       settle() { if (target.from) { v.lon = target.lon; v.lat = target.lat; target.from = null; } dirty = true; frame(performance.now()); return { ...v }; },
       lose() { loseExt = loseExt || renderer.getContext().getExtension('WEBGL_lose_context'); if (loseExt) loseExt.loseContext(); return !!loseExt; },      // (the extension cannot be asked for once the context is lost)

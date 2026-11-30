@@ -49,8 +49,8 @@ export const DECISIONS = Object.freeze({
   'promo-ask': decision('promo-ask',
     (st) => { const q = career.promoQuote(st); if (!q.ok) return { ok: false, reason: q.reason, text: q.text + (q.missing && q.missing.length ? ' חסר: ' + q.missing.join('; ') + '.' : '') };
       return { ok: true, id: st.month + ':' + st.job.id, instance: 'job', label: 'לבקש קידום ל' + q.title, lines: [`התפקיד: ${q.title}. ${q.duty}`, `תוספת לשכר ברוטו: ${fmt(q.raise)} בחודש.`,
-        `הסיכוי שיש עכשיו תקן פנוי: ${pc(q.chanceBp)} — תלוי במצב המשק, לא בך.`, `אם אין תקן, אפשר לבקש שוב בעוד ${6} חודשים. הבקשה עצמה לא עולה דבר.`] }; },
-    (st) => { const r = career.askPromotion(st); if (!r.ok) return r; return { ok: true, granted: r.granted, lines: r.granted ? [`קיבלת את הקידום: ${r.title}.`, `השכר ברוטו עלה ב־${fmt(r.raise)} בחודש, מהמשכורת הבאה.`] : ['אין כרגע תקן פנוי. לא קיבלת את הקידום הפעם.', `אפשר לבקש שוב בעוד ${r.wait} חודשים.`] }; }),
+        `הסיכוי שיש עכשיו משרה פנויה בדרגה הזאת: ${pc(q.chanceBp)} — תלוי במצב המשק, לא בך.`, ...(q.changes || []), `אם אין משרה פנויה, אפשר לבקש שוב בעוד ${6} חודשים. הבקשה עצמה לא עולה דבר.`] }; },
+    (st) => { const r = career.askPromotion(st); if (!r.ok) return r; return { ok: true, granted: r.granted, lines: r.granted ? [`קיבלת את הקידום: ${r.title}.`, `השכר ברוטו עלה ב־${fmt(r.raise)} בחודש, מהמשכורת הבאה.`] : ['אין כרגע משרה פנויה בדרגה הזאת. לא קיבלת את הקידום הפעם.', `אפשר לבקש שוב בעוד ${r.wait} חודשים.`] }; }),
   'study-pause': decision('study-pause',
     (st, a) => { const s = study.studyView(st); if (!s) return { ok: false, reason: 'no-study', text: 'אין מסלול לימודים פעיל.' }; const to = !!a.paused; if (to === s.paused) return { ok: false, reason: 'same', text: to ? 'הלימודים כבר בהפסקה.' : 'הלימודים כבר פעילים.' };
       if (to && s.pauseLeft <= 0) return { ok: false, reason: 'pause-used', text: 'כל חודשי ההפסקה כבר נוצלו.' };
@@ -63,7 +63,7 @@ export const DECISIONS = Object.freeze({
   'prop-care': decision('prop-care',
     (st, a) => { const p = property.propOf(st, a.id); if (!p || p.status === 'sold') return { ok: false, reason: 'no-property', text: 'אין נכס כזה בבעלותך.' }; if (!['prompt', 'minimal'].includes(a.care) || a.care === p.care) return { ok: false, reason: 'same', text: 'זו כבר הדרך שבה הנכס מטופל.' };
       return { ok: true, id: a.id + ':' + a.care + ':' + st.month, instance: a.id, label: a.care === 'prompt' ? 'לתקן מיד כל מה שהשוכר מבקש' : 'לדחות תיקונים כמה שאפשר',
-        lines: a.care === 'prompt' ? ['תיקון משולם בחודש שבו הוא מתבקש.', 'שוכר שמטפלים בו מהר נוטה להישאר בסוף החוזה.'] : [`תיקון מחכה עד ${PROPERTY.care.deferMonths} חודשים, ואז הוא חובה ועולה ${pc(PROPERTY.care.deferMarkBp)} יותר.`, 'כל חודש שתיקון מחכה פוגע ביחסים עם השוכר. שוכר שנפגע מספיק עוזב, והנכס נשאר ריק.'] }; },
+        lines: a.care === 'prompt' ? ['תיקון משולם בחודש שבו הוא מתבקש.', 'שוכר שמטפלים בו מהר נוטה להישאר בסוף החוזה.'] : [`תיקון יכול לחכות עד ${PROPERTY.care.deferMonths} חודשים. אחר כך אי אפשר לדחות אותו עוד, והוא עולה ${pc(PROPERTY.care.deferMarkBp)} יותר.`, 'כל חודש שתיקון מחכה פוגע ביחסים עם השוכר. שוכר שנפגע מספיק עוזב, והנכס נשאר ריק.'] }; },
     (st, a) => { const r = property.setCare(st, a.id, a.care); return r.ok ? { ok: true, lines: [a.care === 'prompt' ? 'מעכשיו תיקונים נעשים מיד.' : 'מעכשיו תיקונים נדחים.'] } : r; }),
   'prop-manage': decision('prop-manage',
     (st, a) => { const p = property.propOf(st, a.id); if (!p || p.status === 'sold') return { ok: false, reason: 'no-property', text: 'אין נכס כזה בבעלותך.' }; if (!['self', 'agent'].includes(a.manage) || a.manage === p.manage) return { ok: false, reason: 'same', text: 'כך הנכס כבר מנוהל.' };
@@ -81,6 +81,7 @@ export const DECISIONS = Object.freeze({
     (st, a) => { const r = property.list(st, a.id, !!a.quick); return r.ok ? { ok: true, months: r.months, lines: [`הנכס הוצע למכירה. המכירה צפויה בעוד ${r.months === 1 ? 'חודש' : r.months + ' חודשים'}, ביום החיובים.`] } : r; }),
   'prop-unlist': decision('prop-unlist',
     (st, a) => { const p = property.propOf(st, a.id); if (!p || p.status !== 'listed') return { ok: false, reason: 'not-listed', text: 'הנכס לא מוצע למכירה.' };
+      if (p.listing.forced && st.arrangement) return { ok: false, reason: 'forced', text: 'הנכס נמכר כחלק מהסדר החוב: המשכנתה שלו נפרעת מהמכירה, ואי אפשר להוריד אותו מהשוק כל עוד ההסדר פעיל.' };
       return { ok: true, id: a.id + ':' + st.month, instance: a.id, label: 'להוריד את ' + p.name + ' מהשוק', lines: ['המכירה מתבטלת, בלי עלות.', 'הנכס נשאר שלך וממשיך לעבוד.'] }; },
     (st, a) => { const r = property.unlist(st, a.id); return r.ok ? { ok: true, lines: ['הנכס ירד מהשוק.'] } : r; }),
   'fund-buy': decision('fund-buy',

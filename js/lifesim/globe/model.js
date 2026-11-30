@@ -10,7 +10,7 @@ import { fmt } from '../money.js';
 import { entriesOf } from '../ledger.js';
 import { dateText } from '../clock.js';
 import { netWorth, netWorthBook, realisable, liabilities } from '../state.js';
-import { COUNTRIES, countryById } from '../content/chapters/countries.js';
+import { COUNTRIES, countryById, shapesOf } from '../content/chapters/countries.js';
 import { PROPERTY } from '../content/property/market.js';
 import { FUND } from '../content/invest/fund.js';
 import { TEMPLATES, BACKGROUNDS } from '../content/openings.js';
@@ -20,10 +20,15 @@ import * as property from '../sim/property.js';
 import * as invest from '../sim/invest.js';
 import { studyView } from '../sim/study.js';
 import { careerView } from '../sim/career.js';
-import { offerOf } from './decisions.js';
+import { offerOf, offerWait } from './decisions.js';
 
 const pc = (bp) => (bp / 100).toFixed(1).replace(/\.0$/, '') + '%';
 const monthText = (m) => { const y = Math.floor(m / 12) + 1, mo = (m % 12) + 1; return `חודש ${mo}, שנה ${y}`; };
+/** The euro's price with its agorot: 4,123,456 ppm → "₪4.12" (fmt() prints whole shekels: a rate needs the agorot). */
+export const eurText = (ppm) => '₪' + (Math.round(ppm / 10000) / 100).toFixed(2);
+const KIND_MANY = { business: 'עסקים', stake: 'חלקים בשותפות', property: 'נכסים מניבים', fund: 'קרנות', study: 'לימודים', job: 'עבודות' };
+/** "נכס מניב אחד" / "3 נכסים מניבים" — the Hebrew plural, not "3 נכס מניב". */
+const countText = (k, n) => (k === 'fund' ? 'יחידות בקרן' : n === 1 ? `${KIND_NAME[k]} אחד` : `${n} ${KIND_MANY[k] || KIND_NAME[k]}`);
 export const KIND_NAME = Object.freeze({ business: 'עסק', stake: 'חלק בשותפות', property: 'נכס מניב', fund: 'יחידות בקרן', study: 'לימודים', job: 'עבודה' });
 const WHY_OUT = { unpaid: 'השוכר לא שילם פעמיים ועזב', neglect: 'השוכר עזב אחרי שתיקון חיכה יותר מדי', 'lease-end': 'השוכר לא חידש את החוזה' };
 /** One recorded fact → one Hebrew line. Types written by sim/property.js, study.js, career.js, chapters.js, decisions.js. */
@@ -40,16 +45,18 @@ export function eventText(e) {
     case 'lease-renewed': return `השוכר חידש את החוזה לשנה: ${fmt(d.rent)} בחודש`;
     case 'care': return d.care === 'prompt' ? 'החלטת: תיקונים נעשים מיד' : 'החלטת: תיקונים נדחים';
     case 'manage': return d.manage === 'agent' ? 'הנכס עבר לחברת ניהול' : 'הנכס עבר לניהול שלך';
-    case 'listed': return d.quick ? 'הוצע למכירה מהירה' : `הוצע למכירה (צפי: ${d.months} חודשים)`;
+    case 'listed': return d.quick ? 'הוצע למכירה מהירה' : `הוצע למכירה (צפי: ${d.months === 1 ? 'חודש אחד' : d.months + ' חודשים'})`;
+    case 'forced-sale': return `קריסה: הנכס הוצע למכירה מהירה ב־${pc(d.bp)} מהשווי, והמשכנתה שלו תיפרע מהמכירה`;
     case 'unlisted': return 'ירד מהשוק';
+    case 'forced-released': return 'הסדר החוב נסגר לפני שנמצא קונה: המכירה המהירה בוטלה, והנכס נשאר שלך';
     case 'sale-stuck': return `המכירה לא נסגרה: המחיר לא כיסה את המשכנתה, וחסרו ${fmt(d.short)}`;
-    case 'sold': return `נמכר ב־${fmt(d.price)}` + (d.loan > 0 ? `; המשכנתה (${fmt(d.loan)}) סולקה` : '') + `; לחשבון נכנסו ${fmt(d.net)}` + (d.gain >= 0 ? `; רווח ${fmt(d.gain)}` : `; הפסד ${fmt(-d.gain)}`);
+    case 'sold': return `נמכר ב־${fmt(d.price)}` + (d.loan > 0 ? `; המשכנתה (${fmt(d.loan)}) סולקה` : '') + (d.short > 0 ? `; המחיר לא כיסה את המשכנתה, ו־${fmt(d.short)} הצטרפו להסדר החוב` : d.toDebt > 0 ? `; ${fmt(d.toDebt)} הלכו להסדר החוב, ולחשבון נכנסו ${fmt(d.net - d.toDebt)}` : `; לחשבון נכנסו ${fmt(d.net)}`) + (d.gain >= 0 ? `; רווח ${fmt(d.gain)}` : `; הפסד ${fmt(-d.gain)}`);
     case 'study-start': return `נרשמת ללימודי תעודה: ${fmt(d.tuition)}` + (d.offBp ? ` (אחרי מלגה של ${pc(d.offBp)})` : '') + `, מתוכם ${fmt(d.deposit)} דמי הרשמה`;
     case 'study-done': return `סיימת את לימודי התעודה אחרי ${d.months} חודשים; שולמו ${fmt(d.paid)}`;
     case 'study-dropped': return `עזבת את הלימודים; ${fmt(d.paid)} ששולמו לא חזרו`;
     case 'study-lapsed': return `מסלול הלימודים נסגר בלי תעודה; ${fmt(d.paid)} ששולמו לא חזרו`;
     case 'promoted': return `קידום לדרגה ${d.to}: עוד ${fmt(d.raise)} בחודש ברוטו`;
-    case 'promo-refused': return `ביקשת קידום לדרגה ${d.to}, ולא היה תקן פנוי`;
+    case 'promo-refused': return `ביקשת קידום לדרגה ${d.to}, ולא הייתה משרה פנויה בדרגה הזאת`;
     case 'chapter-open': return `נפתח פרק ${d.n}: ${(chapterOf(d.n) || {}).name || ''}`;
     case 'chapter-done': return `יעדי פרק ${d.n} הושלמו`;
     case 'goal-lost': return `יעד של פרק ${d.n} הפסיק להיספר`;
@@ -94,13 +101,13 @@ function propertyCard(st, p, flows) {
   const actions = sold ? [] : [
     p.care === 'prompt' ? { kind: 'prop-care', args: { id: p.id, care: 'minimal' }, label: 'לדחות תיקונים…' } : { kind: 'prop-care', args: { id: p.id, care: 'prompt' }, label: 'לתקן מיד…' },
     PROPERTY.kinds[p.kind].agentOnly ? null : p.manage === 'self' ? { kind: 'prop-manage', args: { id: p.id, manage: 'agent' }, label: 'להעביר לחברת ניהול…' } : { kind: 'prop-manage', args: { id: p.id, manage: 'self' }, label: 'לנהל לבד…' },
-    p.status === 'listed' ? { kind: 'prop-unlist', args: { id: p.id }, label: 'להוריד מהשוק…' } : { kind: 'prop-list', args: { id: p.id, quick: false }, label: 'להציע למכירה…' },
+    p.status === 'listed' ? (p.listing.forced && st.arrangement ? null : { kind: 'prop-unlist', args: { id: p.id }, label: 'להוריד מהשוק…' }) : { kind: 'prop-list', args: { id: p.id, quick: false }, label: 'להציע למכירה…' },
     p.status === 'listed' ? null : { kind: 'prop-list', args: { id: p.id, quick: true }, label: 'מכירה מהירה…' }].filter(Boolean);
   return { id: p.id, kind: 'property', kindName: KIND_NAME.property, name: p.name, country: p.country, status: p.status, since: p.since, sinceText: dateText(p.since),
     financed: `מחיר ${fmt(p.paid)}: ${fmt(p.down)} מכספך` + (p.owed0 > 0 ? `, ${fmt(p.owed0)} במשכנתה` + (loan ? ` (נשארו ${fmt(loan.balance)}, ${fmt(loan.payment)} בחודש)` : sold ? ' (סולקה במכירה)' : ' (נפרעה)') : ', בלי הלוואה') + `; מסים, שכר טרחה והמרה ${fmt(p.buyCosts)}`,
     partners: 'בלי שותפים — בבעלותך המלאה' + (sold ? '' : p.manage === 'agent' ? '; מנוהל בידי חברת ניהול' : '; בניהול שלך'),
     value: property.propRealisable(st, p), book: p.book, debt: loan ? loan.balance : 0, income: fl.income, expense: fl.expense, cashflow: fl.income - fl.expense,
-    state: sold ? `נמכר ב${monthText(p.sold.m)}` : (p.status === 'listed' ? `מוצע למכירה (צפי: ${monthText(p.listing.due)}) · ` : '') + (p.lease ? `שוכר משלם ${fmt(rent)} בחודש, חוזה עד ${monthText(p.lease.until)}; יחסים ${p.rel} מתוך ${A.relMax}` : `ריק כבר ${p.vacant} חודשים`) + (p.request ? ` · תיקון מחכה (${fmt(p.cur === 'ILS' ? p.request.cost : invest.toLocal(p.request.cost, st.world.market.eurPpm))})` : ''),
+    state: sold ? `נמכר ב${monthText(p.sold.m)}` : (p.status === 'listed' ? (p.listing.forced ? `במכירה מהירה בגלל הסדר החוב (צפי: ${monthText(p.listing.due)}) · ` : `מוצע למכירה (צפי: ${monthText(p.listing.due)}) · `) : '') + (p.lease ? `שוכר משלם ${fmt(rent)} בחודש, חוזה עד ${monthText(p.lease.until)}; יחסים ${p.rel} מתוך ${A.relMax}` : p.vacant <= 0 ? 'ריק מהחודש הזה' : p.vacant === 1 ? 'ריק כבר חודש' : `ריק כבר ${p.vacant} חודשים`) + (p.request ? ` · תיקון מחכה (${fmt(p.cur === 'ILS' ? p.request.cost : invest.toLocal(p.request.cost, st.world.market.eurPpm))})` : ''),
     totals: { rent: p.total.rent, costs: p.total.costs, repairs: p.total.repairs, tax: p.total.tax, net: p.total.net, vacant: p.total.vacant, months: p.months },
     events: timeline(p.events.slice(-12)), actions };
 }
@@ -119,7 +126,7 @@ function opportunities(st, c) {
   const out = [], w = st.world;
   if (c.id === 'il') {
     const cv = careerView(st), sv = studyView(st);
-    if (cv && cv.next) out.push({ id: 'promo', title: 'קידום בעבודה: ' + cv.next.title, lines: cv.next.can ? [`תוספת של ${cv.next.raiseText} בחודש ברוטו. הסיכוי שיש תקן פנוי עכשיו: ${pc(cv.next.chanceBp)}.`] : ['עוד חסר: ' + cv.next.missing.join('; ') + '.'],
+    if (cv && cv.next) out.push({ id: 'promo', title: 'קידום בעבודה: ' + cv.next.title, lines: (cv.next.can ? [`תוספת של ${cv.next.raiseText} בחודש ברוטו. הסיכוי שיש עכשיו משרה פנויה בדרגה הזאת: ${pc(cv.next.chanceBp)}.`] : ['עוד חסר: ' + cv.next.missing.join('; ') + '.']).concat(cv.next.changes || []),
       actions: cv.next.can ? [{ kind: 'promo-ask', args: {}, label: 'לבקש קידום…' }] : [] });
     else if (!st.job) out.push({ id: 'job', title: 'עבודה', lines: ['אין כרגע עבודה. מועמדות מגישים במסך "תוכנית".'], actions: [] });
     if (sv) out.push({ id: 'study', title: 'הלימודים שלך: ' + sv.name, lines: [`${sv.progress} מתוך ${sv.need} בלוקים. ${sv.paused ? 'בהפסקה' : 'פעיל'}. נשאר לשלם ${fmt(sv.left)}; נשארו ${sv.monthsLeft} חודשים לסיים.`],
@@ -130,12 +137,13 @@ function opportunities(st, c) {
   }
   for (const kind of Object.keys(PROPERTY.kinds)) {
     const K = PROPERTY.kinds[kind]; if (K.country !== c.id || K.country === 'il') continue;
+    const wait = offerWait(st, kind); if (wait) { out.push({ id: 'offer-' + kind, title: K.name, lines: [wait.text], actions: [] }); continue; }
     const o = offerOf(st, kind); if (!o) continue;
     const rate = w.market.eurPpm, eur = (x) => '€' + Math.round(x / 100).toLocaleString('en-US'), q = property.buyQuote(st, o, { price: o.checked && o.defect > 0 ? o.price - Math.floor(o.defect * 0.8) : o.price });
     out.push({ id: 'offer-' + kind, title: o.name, lines: [`מחיר ${eur(o.price)} — היום ${fmt(invest.payCost(o.price, rate).base)}. שכר דירה ${eur(o.rent)} בחודש (${pc(o.yieldBp)} בשנה, לפני הוצאות ומס).`,
       o.tenantMonths > 0 ? `יש שוכר, חוזה לעוד ${o.tenantMonths} חודשים.` : 'הנכס ריק.', o.checked ? (o.defect > 0 ? `נבדק: נמצא ליקוי (${eur(o.defect)}), והמחיר ירד בהתאם.` : 'נבדק: לא נמצא ליקוי.') : 'לא נבדק.',
-      `שער היום: €1 = ${fmt(Math.round(rate / 10000))}. כל המרה עולה ${pc(100)}.`, q.ok ? `כדי לקנות צריך ${fmt(q.cash)} בחשבון.` : q.text],
-      actions: [o.checked ? null : { kind: 'offer-check', args: { kind }, label: 'בדיקת מהנדס…' }, { kind: 'offer-buy', args: { kind }, label: 'לקנות…' }, { kind: 'offer-pass', args: { kind }, label: 'לוותר — הצעה אחרת…' }].filter(Boolean) });
+      `שער היום: €1 = ${eurText(rate)}. כל המרה עולה ${pc(100)}.`, q.ok ? `כדי לקנות צריך ${fmt(q.cash)} בחשבון.` : q.text],
+      actions: [o.checked ? null : { kind: 'offer-check', args: { kind }, label: 'בדיקת מהנדס…' }, { kind: 'offer-buy', args: { kind }, label: 'לקנות…' }, { kind: 'offer-pass', args: { kind }, label: 'לוותר — ההצעה הבאה ביום החיובים…' }].filter(Boolean) });
   }
   return out;
 }
@@ -160,10 +168,11 @@ export function worldView(st) {
     const debts = c.id === 'il' ? liabilities(st) - live.filter((a) => a.country !== 'il').reduce((s, a) => s + a.debt, 0) : live.reduce((s, a) => s + a.debt, 0);
     const history = open ? timeline(w.history.filter((e) => e.c === c.id && e.a == null || (e.c === c.id && typeof e.a === 'string' && (e.a.startsWith('study:') || e.a.startsWith('job:'))))) : [];
     if (c.id === 'il') history.unshift({ m: 0, when: monthText(0), text: `גיל 18: התחלת כאן. ${bgOf ? bgOf.name : ''}${tplOf ? ' — ' + tplOf.name : ''}.` });
-    return { id: c.id, name: c.name, cur: c.cur, curName: c.curName, at: c.at.slice(), home: !!c.home, open, chapters: chs.map((x) => x.n),
+    // chapters: the BUILT chapters that play here; chaptersPlanned: chapters that are only a plan (never shown as happening)
+    return { id: c.id, name: c.name, cur: c.cur, curName: c.curName, at: c.at.slice(), home: !!c.home, open, chapters: chs.filter((x) => x.built).map((x) => x.n), chaptersPlanned: chs.filter((x) => !x.built).map((x) => x.n),
       status: open ? 'open' : chs.some((x) => x.built) ? 'locked' : 'planned',
       statusText: open ? 'פתוחה' : chs.some((x) => x.built) ? `תיפתח בפרק ${chs.find((x) => x.built).n}` : chs.length ? `מתוכננת לפרק ${chs[0].n} — עוד לא נבנה` : 'לא בתוכנית',
-      assets: live, sold: mine.filter((a) => !live.includes(a)), counts, kindsText: Object.keys(counts).length ? Object.keys(counts).map((k) => `${counts[k]} ${KIND_NAME[k]}`).join(' · ') : 'אין נכסים',
+      assets: live, sold: mine.filter((a) => !live.includes(a)), counts, kindsText: Object.keys(counts).length ? Object.keys(counts).map((k) => countText(k, counts[k])).join(' · ') : 'אין נכסים',
       income: fl.income, expense: fl.expense, cashflow: fl.income - fl.expense, flowMonth: flows.m, debts, value: live.reduce((s, a) => s + a.value, 0), book: live.reduce((s, a) => s + a.book, 0),
       job: c.id === 'il' && st.job ? { name: (jobById(st.job.id) || {}).name || st.job.id, level: st.job.level || 1 } : null,
       goals: open ? chs.filter((x) => x.built && x.opened != null).map((x) => goalsOf(st, x.n)).filter(Boolean) : [],
@@ -174,7 +183,36 @@ export function worldView(st) {
   for (const c of countries) c.assets.forEach((a, i) => { const ang = i * 2.399963, r = c.assets.length > 1 ? 2.2 + 0.6 * i : 0; markers.push({ id: a.id, country: c.id, kind: a.kind, name: a.name, at: [c.at[0] + r * Math.cos(ang), c.at[1] + r * Math.sin(ang)], status: a.status }); });
   return { chapter: w.chapter, chapters, goals: goalsOf(st, w.chapter), atEnd: atEndOfBuilt(st), countries, markers,
     totals: { cash: st.household.cash, netWorth: netWorth(st), netWorthBook: netWorthBook(st), debts: liabilities(st), assets: cards.length, countriesOpen: w.countries.length, flowMonth: flows.m, flowText: flows.m >= 1 ? monthText(flows.m) : 'עוד לא עבר חודש' },
-    market: { fundPpm: w.market.fundPpm, propPpm: w.market.propPpm, eurPpm: w.market.eurPpm, eurText: fmt(Math.round(w.market.eurPpm / 10000)) } };
+    market: { fundPpm: w.market.fundPpm, propPpm: w.market.propPpm, eurPpm: w.market.eurPpm, eurText: eurText(w.market.eurPpm) } };
+}
+/**
+ * A line of state.log about what schema 5 / 6 added → Hebrew for the board's "מה קרה" (null: not one of these). The
+ * board's own table (ui/text.js logLine) falls back to this, so the notes of study, promotion, property, the fund and a
+ * collapse are no longer skipped on the board.
+ */
+export function worldLogLine(e) {
+  const d = e && e.d, a = (x) => fmt(Math.abs(x || 0));
+  switch (e && e.t) {
+    case 'property-bought': return 'קנית נכס ב־' + a(d) + '. הוא מופיע במסך "גלובוס".';
+    case 'property-listed': return 'הנכס הוצע למכירה. המכירה צפויה בעוד ' + (d === 1 ? 'חודש' : d + ' חודשים') + '.';
+    case 'property-sold': return d >= 0 ? 'הנכס נמכר: ' + a(d) + ' אחרי המשכנתה, המס ועלויות המכירה.' : 'הנכס נמכר, והמחיר לא כיסה את המשכנתה: חסרו ' + a(d) + '.';
+    case 'fund-buy': return 'קנית יחידות בקרן ב־' + a(d) + '.';
+    case 'fund-sell': return 'מכרת יחידות בקרן: ' + a(d) + ' יגיעו לחשבון בעוד שלושה ימים.';
+    case 'study-start': return 'נרשמת ללימודי תעודה. שכר הלימוד כולו: ' + a(d) + '.';
+    case 'study-done': return '🎓 סיימת את לימודי התעודה.';
+    case 'study-dropped': return 'עזבת את הלימודים. מה ששולם לא חוזר.';
+    case 'study-lapsed': return 'מסלול הלימודים נסגר בלי תעודה: הזמן שהוקצב לו נגמר.';
+    case 'study-paused': return 'הלימודים בהפסקה: בלי תשלום ובלי התקדמות.';
+    case 'study-resumed': return 'חזרת ללימודים.';
+    case 'study-off': case 'study-month-off': return 'חודש חופש מהלימודים: התחלת את החודש עם מעט מדי אנרגיה. לא שולם שכר לימוד, והלימודים לא התקדמו.';
+    case 'promoted': return '🎉 קיבלת קידום לדרגה ' + d + '.';
+    case 'promo-refused': return 'ביקשת קידום, ולא הייתה משרה פנויה בדרגה הזאת. אפשר לבקש שוב בעוד שישה חודשים.';
+    case 'family-full': return 'ההנחה של בית ההורים נגמרה: מהחודש הזה משלמים שכר דירה של השוק, ' + a(d) + ' יותר בחודש. אפשר לעבור לחדר בדירת שותפים במסך "תוכנית".';
+    case 'collapse-fund-sold': return 'קריסה: היחידות בקרן נמכרו, ו־' + a(d) + ' ילכו קודם כול לחוב.';
+    case 'collapse-forced-sale': return 'קריסה: נכס עם משכנתה הוצע למכירה מהירה. המשכנתה תיפרע מהמכירה.';
+    case 'desk-college': case 'desk-realty': case 'desk-bank': return null;
+    default: return null;
+  }
 }
 export const countryCard = (st, id) => worldView(st).countries.find((c) => c.id === id) || null;
 export const assetCard = (st, id) => { for (const c of worldView(st).countries) { const a = c.assets.concat(c.sold).find((x) => x.id === id); if (a) return a; } return null; };
@@ -202,7 +240,7 @@ export function inShape(pt, shape) {
 /** The country a click at [lon, lat] means: the one whose outline holds the point (the smallest first, so a small country
  *  inside a big neighbour's rough outline wins), else the nearest marker point within `near` degrees. → id | null */
 export function pickCountry(pt, near = 4) {
-  const hit = COUNTRIES.filter((c) => inShape(pt, c.shape)).sort((a, b) => area(a.shape) - area(b.shape))[0];
+  const hit = COUNTRIES.filter((c) => shapesOf(c).some((s) => inShape(pt, s))).sort((a, b) => area(a.shape) - area(b.shape))[0];
   if (hit) return hit.id;
   let best = null, bd = near;
   for (const c of COUNTRIES) { const d = Math.hypot((c.at[0] - pt[0]) * Math.cos(pt[1] * Math.PI / 180), c.at[1] - pt[1]); if (d < bd) { bd = d; best = c.id; } }

@@ -8,7 +8,7 @@ import { ECON, rulesOf } from '../content/economy.js';
 import { note } from './util.js';
 import { netPay } from './work.js';
 import { fundRealisable, sellFund } from './invest.js';              // (a cycle with property.js / invest.js: every use is inside a function)
-import { propRealisable, forceList } from './property.js';
+import { propRealisable, forceList, releaseForced } from './property.js';
 
 const C = ECON.credit;
 
@@ -296,7 +296,7 @@ export const ARRANGEMENT_ASSET_RULES = Object.freeze([
   'נכס עם משכנתה מוצע למכירה מהירה, ב־92% מהשווי, ונמכר בתוך חודש. המשכנתה לא נכנסת להסדר: היא נשארת הלוואה שהנכס מבטיח, ונפרעת מהמכירה.',
   'מה שנשאר מהמכירה אחרי המשכנתה הולך קודם להסדר החוב, ורק אחריו לחשבון. אם המחיר לא מכסה את המשכנתה, היתרה מצטרפת להסדר.',
   'נכס בלי משכנתה נשאר שלך. חוב לא נמחק כל עוד יש לך מזומן, יחידות בקרן או נכס שיכולים לכסות אותו.',
-  'בזמן הסדר חוב, כל כסף ממכירת נכס או יחידות בקרן הולך קודם לחוב.',
+  'בזמן הסדר חוב, כל כסף ממכירת נכס או יחידות בקרן הולך קודם לחוב. אם החוב נסגר לפני שנמצא קונה, המכירה המהירה מתבטלת והנכס נשאר שלך.',
 ]);
 export function startArrangement(st, K = (s) => 'm' + st.month + ':' + s) {
   const A = ECON.arrangement, m = st.month, h = st.household, od = st.overdraft, ar = st.arrears, a0 = st.arrangement;
@@ -340,7 +340,10 @@ export function startArrangement(st, K = (s) => 'm' + st.month + ':' + s) {
   note(st, a0 ? 'arrangement-more' : 'arrangement-start', balance);
   return st.arrangement;
 }
-function endArrangement(st) { st.arrangement = null; st.record.lastEnd = st.month; note(st, 'arrangement-end'); }
+function endArrangement(st) {
+  st.arrangement = null; st.record.lastEnd = st.month; note(st, 'arrangement-end');
+  if (st.world) for (const p of st.world.props) if (p.status === 'listed' && p.listing && p.listing.forced) releaseForced(st, p.id);      // the debt is paid: nothing forces the sale any more
+}
 /** The fixed monthly payment, from cash only. A month that cannot pay adds its interest to the debt and makes the plan one month longer. → missed */
 function payArrangement(st, K) {
   const a = st.arrangement, h = st.household, interest = monthInterest(a.balance, a.rateBp), due = arrangementDue(st);
