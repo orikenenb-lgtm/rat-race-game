@@ -181,7 +181,8 @@ async def sec_quality(b):
     await pg.locator('#qaStage').screenshot(path=SHOT + 'fallback_2d_card.png')
     await pg.click('[data-k="quality-auto"]'); s = await ready(pg)
     check(s['status'] == 'ready' and s['tier'] == 'low' and s['quality'] == 'auto', f'quality: automatic pick on this machine (software renderer) is "low" — got {s["tier"]}')
-    check(reqs.count('hero.glb') >= 1 and reqs.count('hero-lo.glb') >= 1, f'quality: the low tier fetches its own smaller file ({sorted(set(r for r in reqs if r.endswith(".glb")))})')
+    # there is no smaller file for the low tier any more (the Meshy cast ships one model per character) — a known cost, see 04-VISUAL-3D §13
+    check(sorted(set(r for r in reqs if r.endswith('.glb'))) == ['hero-m-anims.glb', 'hero-m.glb'], f'quality: every tier uses the one model file of the character and its tracks ({sorted(set(r for r in reqs if r.endswith(".glb")))})')
     await ctx.close()
     # automatic step-down: on a software renderer a forced high start in auto mode is not possible (auto picks low), so the rule is checked in Node (quality.js)
 
