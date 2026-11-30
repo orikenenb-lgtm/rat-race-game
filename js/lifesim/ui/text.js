@@ -10,7 +10,7 @@ export const BG_LINE = {
 /** The player's Hebrew form for this layer's own strings: gg(st)('זכר|נקבה|ניטרלי') (lang.js; the engine's texts are already rendered). */
 export const gg = (st) => (body) => L.lang.g(st, body);
 export const GENDERS = [['n', 'בלי מגדר', 'את/ה, מוכן/ה'], ['f', 'בלשון נקבה', 'את, מוכנה'], ['m', 'בלשון זכר', 'אתה, מוכן']];
-export const SQUARE_ICON = { calm: '🏠', errand: '🧾', news: '📰', refund: '💸', people: '👋', shop: '🏪' };
+export const SQUARE_ICON = { calm: '🏠', errand: '🧾', news: '📰', refund: '💸', people: '👋', shop: '🏪', college: '🎓', realty: '🏢', bank: '🏦', career: '💼' };
 export const LIFESTYLE = { frugal: 'חסכונית', normal: 'רגילה', comfortable: 'נוחה' };
 export const HOUSING = { family: 'אצל המשפחה', rent: 'דירה בשכירות', room: 'חדר בדירת שותפים' };
 export const SOURCE = { owner: 'הבעלים אומר/ת', seen: 'ראית בעצמך', checked: 'נבדק על ידי איש מקצוע' };

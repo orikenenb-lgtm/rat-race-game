@@ -42,14 +42,19 @@ const localOf = (st, p, amount) => (foreign(p) ? toLocal(amount, rateOf(st)) : a
 /** Offer number `n` of a kind for this life. Pure function of the seed, the kind, n and the price level of the day it is made. */
 export function genOffer(st, kind, n) {
   const K = P.kinds[kind]; if (!K) throw new Error('property: kind ' + kind);
-  const u = (t) => draw(st, 'offer:' + kind + ':' + n + ':' + t), unit = (x) => mulDiv(x * 100, st.world.market.propPpm, 1000000);
+  const u = (t) => draw(st, 'offer:' + kind + ':' + n + ':' + t), round = (x, to) => Math.max(to, Math.round(x / to) * to), unit = (x) => round(mulDiv(x * 100, st.world.market.propPpm, 1000000), 10000);   // whole hundreds
   const price = unit(step(K.price, u('price'))), yieldBp = step(K.yieldBp, u('yield'));
   const defect = u('defect') * 10000 < K.defectBp ? unit(step(K.defect, u('defect-cost'))) : 0;
-  return { id: kind + '-' + n, kind, n, country: K.country, cur: K.cur, name: K.name + ' ' + K.places[Math.floor(u('place') * K.places.length)], price, yieldBp, rent: mulDiv(price, yieldBp, 120000),
+  return { id: kind + '-' + n, kind, n, country: K.country, cur: K.cur, name: K.name + ' ' + K.places[Math.floor(u('place') * K.places.length)], price, yieldBp, rent: round(mulDiv(price, yieldBp, 120000), 1000),
     tenantMonths: u('tenant') < 0.5 ? 3 + Math.floor(u('tenant-months') * 8) : 0, defect, sub: hashStr(st.seed + ':' + kind + ':' + n) };
 }
 export const inspectFee = (st, offer) => { const f = indexed(S(P.kinds[offer.kind].inspect), st.macro.cpiPpm); return foreign(offer) ? payCost(f, rateOf(st)).total : f; };
 
+/** Pay for an inspection of an offer (the desk scene and the offer abroad both come here). */
+export function payInspection(st, offer, fee = inspectFee(st, offer)) {
+  post(st, 'm' + st.month + ':prop:check:' + offer.id, 'inspection', 'בדיקת מהנדס — ' + offer.name, [['X:property:inspection', fee], ['A:cash', -fee]]); st.household.cash -= fee;
+  return fee;
+}
 /**
  * What buying would take. opt = {price (the agreed price in the offer's currency; default the asking price), down (agorot of
  * your own money toward the price; default all of it), months (of the mortgage), manage: 'self'|'agent'}. Changes nothing.

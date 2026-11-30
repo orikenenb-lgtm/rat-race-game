@@ -19,9 +19,13 @@ import * as story from './story.js';
 import * as advisor from './advisor.js';
 import { hashStr } from './rng.js';
 import { chapterStatus } from './sim/goals.js';
+import { DESKS } from './scenes/desk.js';
+import * as invest from './sim/invest.js';
+import { DECISIONS as WORLD_DECISIONS } from './globe/decisions.js';
+import { worldView } from './globe/model.js';
 
-export const SCENES = Object.freeze({ shop });
-export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers });
+export const SCENES = Object.freeze({ shop, ...DESKS });                       // + the three desks of the first year (scenes/desk.js)
+export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers, ...invest.handlers });
 
 /** Board-level decisions that need a confirmation (the same confirm → applying path as a scene decision). */
 const BOARD_DECISIONS = {
@@ -76,6 +80,7 @@ BOARD_DECISIONS.consult = {
 export const help = advisor.help;
 export const helpTopics = advisor.helpTopics;
 
+Object.assign(BOARD_DECISIONS, WORLD_DECISIONS);       // promotion, study, property, fund, the offer abroad (globe/decisions.js)
 const flow = makeFlow({ scenes: SCENES, handlers: HANDLERS, boardDecisions: BOARD_DECISIONS });
 /**
  * THE STORY IS PART OF THE GAME: every month that passes on the board runs the story hook (js/lifesim/story.js) on pay
@@ -93,6 +98,9 @@ export const resume = (st, env) => flow.resume(st, withHooks(env));
 export const advance = (st, days, env) => clock.advance(st, days, { handlers: HANDLERS, hooks: withHooks(env).hooks || {} });
 /** The story card on the table, rendered for this player (null when there is none) — the same object story.card() gives. */
 export const storyCard = (st) => story.card(st, { freeBlocks: simView(st).freeBlocks == null ? undefined : simView(st).freeBlocks });
+
+/** What the globe screen and its list alternative show: chapters, countries, assets, goals, history (globe/model.js). Pure. */
+export { worldView };
 
 /** What the board screen shows. Pure. */
 export function boardView(st) {

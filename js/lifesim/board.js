@@ -10,6 +10,7 @@ import { pay } from './sim/credit.js';
 import { note } from './sim/util.js';
 import { signal } from './clock.js';
 import { BOARD } from './content/board.js';
+import { promoQuote } from './sim/career.js';
 
 export const SIZE = BOARD.ring.length;
 export const LEVELS = BOARD.levels;
@@ -43,6 +44,13 @@ export function shortEffect(st, type, detail) {
     const m = st.macro, pc = (bp) => (bp / 100).toFixed(2).replace(/\.?0+$/, '') + '%';
     const mood = m.regime === 'boom' ? 'המשק בצמיחה' : m.regime === 'slow' ? 'המשק בהאטה' : 'המשק יציב';
     return { type, amount: 0, memo: null, text: `${mood}. ריבית הפריים ${pc(m.primeBp)}, עליית המחירים השנתית ${pc(m.inflBp)}, האבטלה ${pc(m.unempBp)}.` };
+  }
+  if (type === 'career') {                                         // schema 5: where the job stands — the request itself is a decision (game.js 'promo-ask')
+    const q = st.world ? promoQuote(st) : { ok: false, reason: 'no-job', missing: [] };
+    const text = q.ok ? `שיחה במקום העבודה: אפשר לבקש קידום ל${q.title}. מבקשים במסך "גלובוס", בכרטיס של ישראל.`
+      : q.reason === 'no-job' ? 'עברת ליד מקום עבודה. אין לך כרגע עבודה שאפשר להתקדם בה.' : q.reason === 'top' ? 'שיחה במקום העבודה: הגעת לדרגה הגבוהה ביותר במסלול הזה.'
+        : `שיחה במקום העבודה. לקידום ל${q.title} עוד חסר: ${q.missing.join('; ')}.`;
+    return { type, amount: 0, memo: null, text };
   }
   return { type, amount: 0, memo: null, text: pickBy(t.texts, detail) };
 }
