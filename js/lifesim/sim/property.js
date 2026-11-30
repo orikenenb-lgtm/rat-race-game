@@ -177,6 +177,7 @@ function closeSale(st, p, K) {
  */
 export function stepProperty(st) {
   const w = st.world, sum = { m: st.month, rent: false, abroad: false, delegated: false, net: 0, sold: [] };
+  if (w.month && w.month.m === st.month) return { ...sum, repeat: true };      // this bills day was already done: nothing is paid, received or counted twice
   for (const p of w.props) {
     if (p.status === 'sold' || p.last === st.month) continue;
     p.last = st.month; p.months += 1;
