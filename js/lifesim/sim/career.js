@@ -3,7 +3,8 @@
 // is the job of content/jobs.js. This file adds the steps above it (content/jobs/ladders.js):
 //   • a promotion is ASKED for — a decision of the player, never a monthly lottery;
 //   • whether the request is even possible is a rule with no luck in it: months in the job at this level (halved by the
-//     certificate), and the skill the step needs or the certificate that replaces it, and not being worn out (energy > 3);
+//     certificate), and the skill the step needs — or the certificate, or the long experience, that replaces it — and not
+//     being worn out (energy > 3);
 //   • whether there is an open position that month depends on the economy (SLOT_BP by state.macro.regime) and on a fixed
 //     draw of the life's seed for that job and month — shown to the player as a chance before asking; a refusal costs
 //     nothing but WAIT months until the next request;
@@ -38,8 +39,8 @@ export function promoQuote(st) {
   const c = st.world.career, certs = st.world.certs, missing = [];
   const need = certs[HALF_WITH] != null && lvl === 1 ? Math.ceil(next.months / 2) : next.months, have = monthsAtLevel(st);
   if (have < need) missing.push(`ותק: ${have} מתוך ${need} חודשים בדרגה הנוכחית` + (certs[HALF_WITH] == null && lvl === 1 ? ' (עם תעודה מספיק חצי)' : ''));
-  const sk = st.person.skills[next.skill.id] | 0, byCert = next.cert && certs[next.cert] != null;
-  if (sk < next.skill.min && !byCert) missing.push(`כישור: ${SKILL_NAMES[next.skill.id]} ${sk} מתוך ${next.skill.min}` + (next.cert ? ' (או תעודה מקצועית)' : ''));
+  const sk = st.person.skills[next.skill.id] | 0, byCert = next.cert && certs[next.cert] != null, byTime = next.orMonths != null && have >= next.orMonths;
+  if (sk < next.skill.min && !byCert && !byTime) missing.push(`כישור: ${SKILL_NAMES[next.skill.id]} ${sk} מתוך ${next.skill.min}` + (next.cert ? ' (או תעודה מקצועית)' : '') + (next.orMonths != null ? ` (או ${next.orMonths} חודשים בדרגה הנוכחית — עד עכשיו ${have})` : ''));
   if (rulesOf(st).time && st.time.energy <= ECON.time.lowAt) missing.push('אנרגיה נמוכה: קשה לבקש קידום כשכבר שחוקים');
   if (c.lastAsk != null && st.month - c.lastAsk < WAIT && c.lastJob === st.job.id) missing.push(`אפשר לבקש שוב בעוד ${WAIT - (st.month - c.lastAsk)} חודשים`);
   const base = st.job.base != null ? st.job.base : st.job.gross, raise = grossFor(base + pctBp(base, next.raiseBp), st.job.hours) - st.job.gross;
