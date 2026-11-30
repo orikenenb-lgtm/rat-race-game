@@ -76,6 +76,9 @@ export const scene3d = {
     if (!S3.host) { S3.host = document.createElement('div'); S3.host.className = 'ls-stage-host'; S3.host.id = 'lsStage'; }
     slot.append(S3.host);
     if (S3.focus && S3.focus.isConnected && (!document.activeElement || document.activeElement === document.body)) S3.focus.focus({ preventScroll: true }); S3.focus = null;   // only when nothing else took the focus
+    // on a phone the picture is stuck to the top of the screen: when another part of the sheet is opened, bring its start back
+    // to just under the picture (otherwise a shorter part can end up behind it)
+    if (S3.sec !== ctx.ui.sceneTab) { S3.sec = ctx.ui.sceneTab; if (getComputedStyle(slot).position === 'sticky') { const y = slot.getBoundingClientRect().top + window.scrollY; if (window.scrollY > y) window.scrollTo(0, y); } }
     if (!S3.stage && S3.status === 'none') return start(ctx, v, flow);
     if (!S3.stage) return;
     S3.stage.setReducedMotion(reducedMotion()); S3.stage.pause(false); S3.stage.sync(v, flow);

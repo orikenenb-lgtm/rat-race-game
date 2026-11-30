@@ -19,13 +19,15 @@ A character is data — three files with one stem: `<id>.glb` (the model), `<id>
 lists the entries (`CAST`) and reads height and walk speed from the manifest, so replacing a character — the two NPC women
 are being regenerated — is replacing its three files. Clips are not shareable between characters (rest poses differ).
 
-| Entry | Bytes: model + tracks | Triangles · height · walk | Source (not in the repository) | Used for |
-|---|---|---|---|---|
-| `hero-m` | 2,533,156 + 269,340 | 22,000 · 1.76 m · walk 0.664 m/s | `char_hero_m.glb` 2,694,324 B, SHA-256 `949c0d1a67b6a61b…`, 22 clips | the player when the life's form is m |
-| `hero-f` | 2,461,252 + 267,140 | 22,000 · 1.66 m · walk 0.665 m/s | `char_hero_f.glb` 2,622,448 B, SHA-256 `c2d32c3cd780154c…`, 22 clips | the player, form f |
-| `hero-n` | 2,641,320 + 269,424 | 22,000 · 1.7 m · walk 0.655 m/s | `char_hero_n.glb` 2,802,572 B, SHA-256 `94e846f0458538f9…`, 22 clips | the player, neutral form (and any unknown form) |
-| `shop-owner-f` | 2,541,908 + 266,984 | 21,998 · 1.58 m · walk 0.631 m/s | `char_shop_owner.glb` 2,689,012 B, SHA-256 `e90349a904b2d7d9…`, 20 clips | the shop owner when `cast[].g` is f |
-| `shop-owner-m` | 2,478,224 + 238,684 | 22,000 · 1.74 m · walk 0.675 m/s | `char_man_mid.glb` 2,610,768 B, SHA-256 `1dd6ebf22e5e74e5…`, 19 clips | the shop owner when `cast[].g` is m |
+| Entry | Model bytes: high (22k tris, 1024²) / medium (≈14k, 1024²) / low (≈8k, 512²) | Tracks | Height · walk | Source (not in the repository) | Used for |
+|---|---|---|---|---|---|
+| `hero-m` | 1,065,204 / 797,968 / 426,204 | 269,340 | 1.76 m · 0.664 m/s | `char_hero_m.glb` 2,694,324 B, SHA-256 `949c0d1a67b6a61b…`, 22 clips | the player when the life's form is m |
+| `hero-f` | 993,444 / 738,200 / 407,420 | 267,140 | 1.66 m · 0.665 m/s | `char_hero_f.glb` 2,622,448 B, SHA-256 `c2d32c3cd780154c…`, 22 clips | the player, form f |
+| `hero-n` | 1,162,288 / 879,628 / 463,244 | 269,424 | 1.7 m · 0.655 m/s | `char_hero_n.glb` 2,802,572 B, SHA-256 `94e846f0458538f9…`, 22 clips | the player, neutral form (and any unknown form) |
+| `shop-owner-f` | 1,124,816 / 809,780 / 459,708 | 266,984 | 1.58 m · 0.631 m/s | `char_shop_owner.glb` 2,689,012 B, SHA-256 `e90349a904b2d7d9…`, 20 clips | the shop owner when `cast[].g` is f |
+| `shop-owner-m` | 1,126,080 / 832,428 / 447,948 | 238,684 | 1.74 m · 0.675 m/s | `char_man_mid.glb` 2,610,768 B, SHA-256 `1dd6ebf22e5e74e5…`, 19 clips | the shop owner when `cast[].g` is m |
+
+Files per entry: `<id>.glb`, `<id>-md.glb`, `<id>-lo.glb`, `<id>-anims.glb`, `<id>.json`. A quality tier fetches exactly one of the three models (`TIERS[…].asset`).
 
 Also here: `hero-card.webp` (3,434 bytes) — a 360 × 540 still of `hero-n` taken in the viewer itself: the 2D card of the QA page.
 
@@ -37,8 +39,12 @@ proportions) and dropped into the same paths: rebuilding them was running the to
 
 ### What `tools/lifesim-hero-asset.mjs --cast <file> <id>` does
 
-- **Model**: the animations are taken out. Nothing else — geometry and texture are the producer's. (Quantising normals / UVs
-  made the Khronos validator reject an accessor, so it is not done; the models are 2.3–2.6 MB each.)
+- **Model**, once per tier: the animations are taken out together with their samplers and key data (a first version disposed
+  only the animation and left 1.1–1.2 MB of dead accessors in every file — found by the independent review); the mesh is
+  welded; the medium and low models are simplified with meshoptimizer (`simplify`, error 0.02) to about 14,000 and 8,000
+  triangles; the low model's texture is resized to 512²; normals and UVs are quantised (`KHR_mesh_quantization`, declared as
+  **required** — the earlier validator error was exactly that missing declaration); everything unreferenced is pruned.
+  No Draco, no Meshopt compression: three.js reads the files without a decoder.
 - **Clips**: the table `GAME_CLIPS` of the tool says which source clip becomes which game clip. Every animated node must be
   a joint; scale tracks and the translation of every bone but the hips are dropped after checking that they never move; every
   track is resampled to one 30-per-second grid; **each clip is turned so that its mean head direction is +Z** (the library
@@ -75,30 +81,31 @@ she sits or bends — in the shop she only stands behind the counter (idle, talk
 
 ### Checked with the Khronos validator and in three.js
 
-`gltf-validator` (npm, 2.0.0-dev.3.x), run on the five shipped models, the five tracks files, the ten props and the seven
-source cast files: **0 errors everywhere**; one warning on every character model, shipped and source alike
+`gltf-validator` (npm, 2.0.0-dev.3.x), run on the fifteen shipped models (five characters × three tiers), the five tracks
+files, the ten props and the seven source cast files: **0 errors everywhere**; one warning on every character model, shipped and source alike
 (`NODE_SKINNED_MESH_NON_ROOT` — the skinned mesh sits under the scaled `Armature` node; three.js ignores a skinned mesh's
 own transform, as the specification says); infos only otherwise. All five characters load and play every shipped clip in
 three.js r170 (`tests/lifesim_3d_e2e.py`, `tests/lifesim_scene3d_e2e.py`).
 
 ## 2. Props of the shop scene (`assets/lifesim/props/`)
 
-Copied unchanged from the producer's output: one mesh, one material, one baked 1024² WebP base-colour texture
-(`EXT_texture_webp`), pivot at the base centre, metres, no Draco / Meshopt. Only the ten the scene uses are in the repository
-(2,478,412 bytes of the 27 files / 8.4 MB produced).
+From the producer's output (one mesh, one material, pivot at the base centre, metres), through
+`tools/lifesim-hero-asset.mjs --prop <file> <name>`: the 1024² base-colour texture is resized to **512²** WebP, normals and
+UVs are quantised (`KHR_mesh_quantization`), nothing else. Only the ten the scene uses are in the repository
+(1,263,568 bytes; the same ten were 2,478,412 bytes as produced).
 
 | File | Bytes | Triangles | Size (m) | Tier that fetches it | In the scene |
 |---|---|---|---|---|---|
-| `bench.glb` | 224,416 | 4,000 | 1.6 × 0.871 × 0.723 | medium, high | the bench of "a day of counting customers" |
-| `street_lamp.glb` | 212,980 | 3,000 | 0.798 × 3.601 × 0.799 | medium, high | the street lamp |
-| `small_table.glb` | 143,608 | 2,000 | 0.925 × 0.74 × 0.925 | medium, high | the table of the phone point |
-| `bar_stool.glb` | 150,932 | 2,500 | 0.431 × 0.75 × 0.432 | medium, high | the seat next to it |
-| `ledger_book.glb` | 205,196 | 1,499 | 0.34 × 0.165 × 0.192 | medium, high | the ledger on the counter |
-| `wooden_crate.glb` | 233,316 | 1,999 | 0.6 × 0.315 × 0.414 | medium, high | the tired crate by the door while the shop is for sale |
-| `moving_boxes.glb` | 102,640 | 1,200 | 0.575 × 0.9 × 0.416 | medium, high | the boxes of the day after the purchase (two places) |
-| `hanging_sign.glb` | 168,516 | 2,500 | 0.9 × 0.787 × 0.15 | medium, high | blank; the text is drawn in the engine (למכירה / פתוח / סגור) |
-| `potted_plant.glb` | 466,916 | 5,000 | 1.071 × 0.898 × 1.026 | high | dressing (two places) |
-| `bicycle.glb` | 569,892 | 6,000 | 1.748 × 1.266 × 0.639 | high | dressing, against the neighbour's wall |
+| `bench.glb` | 136,144 | 4,000 | 1.6 × 0.871 × 0.723 | medium, high | the bench of "a day of counting customers" |
+| `street_lamp.glb` | 96,952 | 3,000 | 0.798 × 3.601 × 0.799 | medium, high | the street lamp |
+| `small_table.glb` | 71,424 | 2,000 | 0.925 × 0.74 × 0.925 | medium, high | the table of the phone point |
+| `bar_stool.glb` | 87,648 | 2,500 | 0.431 × 0.75 × 0.432 | medium, high | the seat next to it |
+| `ledger_book.glb` | 75,752 | 1,499 | 0.34 × 0.165 × 0.192 | medium, high | the ledger on the counter |
+| `wooden_crate.glb` | 102,348 | 1,999 | 0.6 × 0.315 × 0.414 | medium, high | the tired crate by the door while the shop is for sale |
+| `moving_boxes.glb` | 46,212 | 1,200 | 0.575 × 0.9 × 0.416 | medium, high | the boxes of the day after the purchase (two places) |
+| `hanging_sign.glb` | 95,900 | 2,500 | 0.9 × 0.787 × 0.15 | medium, high | blank; the text is drawn in the engine (למכירה / פתוח / סגור) |
+| `potted_plant.glb` | 226,812 | 5,000 | 1.071 × 0.898 × 1.026 | high | dressing (two places) |
+| `bicycle.glb` | 324,376 | 6,000 | 1.748 × 1.266 × 0.639 | high | dressing, against the neighbour's wall |
 
 The LOW tier fetches none of them: every prop has a stand-in built from the component kit (`js/lifesim/view3d/kit.js`), which is
 also what is on screen until a file arrives and what stays if it never does. Not used, and why: `shop_counter` (1.3 m; the

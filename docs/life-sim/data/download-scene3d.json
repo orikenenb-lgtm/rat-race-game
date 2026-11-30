@@ -1,0 +1,56 @@
+{
+ "low": {
+  "entryMB": 2.37,
+  "entryFiles": 17,
+  "totalMB": 2.37,
+  "totalFiles": 17,
+  "models": {
+   "hero-n-lo.glb": 463244,
+   "hero-n-anims.glb": 269424,
+   "shop-owner-f-lo.glb": 459708,
+   "shop-owner-f-anims.glb": 266984
+  }
+ },
+ "medium": {
+  "entryMB": 3.78,
+  "entryFiles": 25,
+  "totalMB": 3.78,
+  "totalFiles": 25,
+  "models": {
+   "hero-n-md.glb": 879628,
+   "hero-n-anims.glb": 269424,
+   "shop-owner-f-md.glb": 809780,
+   "shop-owner-f-anims.glb": 266984,
+   "bench.glb": 136144,
+   "street_lamp.glb": 96952,
+   "small_table.glb": 71424,
+   "ledger_book.glb": 75752,
+   "bar_stool.glb": 87648,
+   "wooden_crate.glb": 102348,
+   "moving_boxes.glb": 46212,
+   "hanging_sign.glb": 95900
+  }
+ },
+ "high": {
+  "entryMB": 4.87,
+  "entryFiles": 27,
+  "totalMB": 4.87,
+  "totalFiles": 27,
+  "models": {
+   "hero-n-anims.glb": 269424,
+   "hero-n.glb": 1162288,
+   "shop-owner-f.glb": 1124816,
+   "bench.glb": 136144,
+   "shop-owner-f-anims.glb": 266984,
+   "street_lamp.glb": 96952,
+   "small_table.glb": 71424,
+   "bar_stool.glb": 87648,
+   "ledger_book.glb": 75752,
+   "wooden_crate.glb": 102348,
+   "moving_boxes.glb": 46212,
+   "hanging_sign.glb": 95900,
+   "bicycle.glb": 324376,
+   "potted_plant.glb": 226812
+  }
+ }
+}

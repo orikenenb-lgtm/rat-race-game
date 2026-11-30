@@ -66,7 +66,7 @@
 .s3-pt[data-side=l] .s3-lb{left:50px}
 .s3-pt[data-side=r] .s3-lb{right:50px}
 .s3-pt:focus-visible .s3-lb,.s3-pt:hover .s3-lb{display:block}
-.ls-app .s3-name{position:absolute;left:50%;top:8px;translate:-50% 0;margin:0;max-width:min(300px,62%);padding:3px 10px;border-radius:var(--r-pill);background:var(--paper);color:var(--ink);font-size:var(--fs-sm);font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;box-shadow:var(--shadow-s)}
+.ls-app .s3-name{position:absolute;right:8px;top:14px;margin:0;max-width:calc(100% - 200px);padding:3px 10px;border-radius:var(--r-pill);background:var(--paper);color:var(--ink);font-size:var(--fs-sm);font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;box-shadow:var(--shadow-s)}
 .ls-app .s3-name[hidden],.ls-app .s3-caption[hidden],.s3-load[hidden]{display:none}
 .ls-app .s3-caption{position:absolute;inset-inline:8px;bottom:8px;margin:0;padding:5px 12px;border-radius:var(--r-md);background:var(--paper);color:var(--ink);font-size:var(--fs-sm);font-weight:700;text-align:center;pointer-events:none;box-shadow:var(--shadow-s);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ls-app .s3-caption[data-kind=blocked]{color:var(--red)}
@@ -85,19 +85,18 @@
 .ls-app .s3-mi[data-state=blocked]{background:transparent;border:1.5px dashed var(--mut);color:var(--mut)}
 /* desktop: the picture is not stretched over the whole page width (a 2.5:1 strip makes the room a third of it) */
 @media (min-width:861px){.ls-stage3d{max-width:940px;margin-inline:auto;height:min(62vh,600px)}}
-/* a phone held upright: the scene is the screen. The picture takes most of the height and stays in view while the sheet
-   scrolls under it; the status row of the page gives its place to it (the price and the account are in the scene's own line) */
+/* a phone held upright: the picture takes just under half the height and stays in view while the sheet scrolls under it
+   (under half, so that whatever the page scrolls to the middle of the screen is never behind the picture); the status row of the page gives its place to it (the price and the account are in the scene's own line) */
 @media (max-width:860px) and (min-height:561px){
-  .ls-scene.has-3d{--s3h:min(60dvh,600px)}
+  .ls-scene.has-3d{--s3h:min(48dvh,520px)}
   .ls-scene.has-3d .ls-stage3d{position:sticky;top:0;z-index:calc(var(--z-panel) + 1);height:var(--s3h);min-height:0;margin-inline:calc(-1 * clamp(12px,2.5vw,22px));border-radius:0 0 var(--r-lg) var(--r-lg)}
   .ls-scene.has-3d .ls-secbar{top:var(--s3h)}
-  html:has(.ls-scene.has-3d){scroll-padding-top:calc(min(60dvh,600px) + 64px)}
+  html:has(.ls-scene.has-3d){scroll-padding-top:calc(min(48dvh,520px) + 64px)}
   .ls-app:has(.ls-scene.has-3d) .ls-stats{display:none}
   .ls-app:has(.ls-scene.has-3d) #lsMain{margin-top:var(--sp-1);padding-top:0}
 }
 /* a phone on its side: the picture fills the height; the decision bar does not float over it */
 @media (max-height:560px) and (orientation:landscape){
-  .ls-scene.has-3d .ls-stage3d{height:calc(100dvh - 20px);max-width:none}
-  .ls-scene.has-3d .ls-decbar{position:static}
+  .ls-scene.has-3d .ls-stage3d{height:calc(100dvh - 104px);min-height:230px;max-width:none}   /* the decision bar floats in the strip that is left under it */
   .ls-app:has(.ls-scene.has-3d) .ls-stats{display:none}
 }
