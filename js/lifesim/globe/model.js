@@ -171,7 +171,7 @@ export function worldView(st) {
   });
   // markers: one per live asset, spread a little around the country's point so that they can be told apart when zoomed in
   const markers = [];
-  for (const c of countries) c.assets.forEach((a, i) => { const ang = i * 2.399963, r = c.assets.length > 1 ? 0.9 + 0.35 * i : 0; markers.push({ id: a.id, country: c.id, kind: a.kind, name: a.name, at: [c.at[0] + r * Math.cos(ang), c.at[1] + r * Math.sin(ang)], status: a.status }); });
+  for (const c of countries) c.assets.forEach((a, i) => { const ang = i * 2.399963, r = c.assets.length > 1 ? 2.2 + 0.6 * i : 0; markers.push({ id: a.id, country: c.id, kind: a.kind, name: a.name, at: [c.at[0] + r * Math.cos(ang), c.at[1] + r * Math.sin(ang)], status: a.status }); });
   return { chapter: w.chapter, chapters, goals: goalsOf(st, w.chapter), atEnd: atEndOfBuilt(st), countries, markers,
     totals: { cash: st.household.cash, netWorth: netWorth(st), netWorthBook: netWorthBook(st), debts: liabilities(st), assets: cards.length, countriesOpen: w.countries.length, flowMonth: flows.m, flowText: flows.m >= 1 ? monthText(flows.m) : 'עוד לא עבר חודש' },
     market: { fundPpm: w.market.fundPpm, propPpm: w.market.propPpm, eurPpm: w.market.eurPpm, eurText: fmt(Math.round(w.market.eurPpm / 10000)) } };
