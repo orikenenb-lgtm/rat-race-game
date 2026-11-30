@@ -201,7 +201,7 @@ export function createStage(host, opts = {}) {
     const p = [npc.anim.position.x, npc.anim.position.z];
     if (want === 'sit') {
       if (instant || S.reduced) { npc.anim.place(T.seat.at[0], T.seat.at[1], T.seat.face); npc.anim.play('sit', { seat: false, hold: true }); npc.seat = 'sat'; }
-      else { const path = nav.path(p, T.seat.stand) || [T.seat.stand]; npc.anim.rest(); npc.anim.walkPath([...path, T.seat.at], T.seat.face); npc.seat = 'going'; }
+      else { const path = nav.path(p, T.seat.stand) || [T.seat.stand]; npc.anim.rest(); npc.anim.walkPath([...path.slice(0, -1), T.seat.at], T.seat.face); npc.seat = 'going'; }   // the last leg goes straight to the seat's own spot (a waypoint 4 cm before the end makes the walk stop short)
     } else {
       const back = () => { const path = nav.path(T.seat.stand, T.spot.pos) || [T.spot.pos]; return [T.seat.stand, ...path.slice(0, -1), T.spot.pos]; };
       if (instant || S.reduced) { npc.anim.place(T.spot.pos[0], T.spot.pos[1], T.spot.yaw); npc.seat = null; } else { npc.anim.rest(); npc.anim.walkPath(back(), T.spot.yaw); npc.seat = null; }

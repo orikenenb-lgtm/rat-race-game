@@ -32,8 +32,8 @@ def want(name): return ONLY is None or name in ONLY
 VPS = {'360': {'width': 360, 'height': 640}, '390': {'width': 390, 'height': 844}, '844x390': {'width': 844, 'height': 390}, '1280': {'width': 1280, 'height': 800}}
 P390 = VPS['390']; DESK = VPS['1280']
 ST = "__envqa.stage"; HAS = "(globalThis.__envqa && __envqa.stage)"
-ENVS = {'home-room': {'dress': ['rich', 'middle', 'poor'], 'key': 'bg', 'who': 'f', 'seats': ['pt-desk', 'pt-bed'], 'mid': (0.2, -1.4)},
-        'flat-first': {'dress': ['moving-in', 'settled'], 'key': 'variant', 'who': 'friend', 'seats': ['pt-table'], 'mid': (-0.05, -1.2)}}
+ENVS = {'home-room': {'dress': ['rich', 'middle', 'poor'], 'key': 'bg', 'who': 'f', 'seats': ['pt-desk', 'pt-bed'], 'mid': (0.2, -1.4), 'far': (0.6, -0.45), 'other': 'wardrobe'},
+        'flat-first': {'dress': ['moving-in', 'settled'], 'key': 'variant', 'who': 'friend', 'seats': ['pt-table'], 'mid': (-0.05, -1.2), 'far': (-0.05, -1.2), 'other': 'fridge'}}
 is3d = lambda u: '/vendor/three/' in u or '/view3d/stage' in u or '/view3d/env-home' in u or '/view3d/kit' in u or '.glb' in u
 
 async def new_page(b, vp, reduced='no-preference', name='', touch=False, scheme='light'):
@@ -183,7 +183,7 @@ async def sec_walk(b):
         await pg.evaluate("document.getElementById('qeBox').scrollIntoView({ block: 'start' })"); await tap_point(pg, 'pt-exit', touch)
         for _ in range(80):
             if (await qstate(pg))['out']: break
-            if await ev(pg, HAS): await adv(pg, 0.3)
+            await ev(pg, f"{HAS} ? {ST}.debug.advance(0.3) : null")
             await pg.wait_for_timeout(60)
         check((await qstate(pg))['out'] and await pg.locator('canvas').count() == 0 and await pg.locator('[data-k="qe-retry"]').count() == 1, f'{tag}: the exit point walks to the door and leaves: the stage is gone and the page says so')
         (await pg.locator('[data-k="qe-retry"]').tap()) if touch else (await pg.click('[data-k="qe-retry"]')); await stage_ready(pg, npc=True)
@@ -208,6 +208,7 @@ async def sec_keys(b):
         await pg.keyboard.down('ArrowDown'); await pg.wait_for_timeout(400); await pg.keyboard.up('ArrowDown'); h = (await arrive(pg))[-1]
         check(h['seat'] is None and h['onFloor'] and h['sit'] == 'none', f'{tag}: an arrow key gets the character up and off the seat, back onto the floor')
         tab = await pg.evaluate("() => [...document.querySelectorAll('#qeStage .s3-pt:not([hidden])')].every((e) => e.tabIndex >= 0 && e.getAttribute('aria-label'))")
+        await ev(pg, f"{ST}.debug.place({ENVS[env]['far'][0]}, {ENVS[env]['far'][1]}, 0)"); await adv(pg, 0.3)   # a spot with no point in range: the caption is free for the focused one
         first = pg.locator('#qeStage .s3-pt:not([hidden])').first; await first.focus(); cap = await pg.inner_text('#qeStage .s3-caption'); lbl = await first.get_attribute('aria-label')
         check(tab and cap and lbl.startswith(cap), f'{tag}: every marker is reachable with Tab and names itself; the caption under the picture repeats the focused one ("{cap}")')
         await ctx.close()
@@ -308,7 +309,7 @@ async def sec_lost(b):
             gone = await pg.locator('canvas').count() == 0 and await pg.locator('#qeBox').is_hidden() and await pg.locator('#qeNotice').is_visible() and (await pg.get_attribute('#qaApp', 'data-view')) == 'sheet'
             if rnd == 0:
                 check(ok and gone and st['reason'] == 'context-lost' and st['flow'] == 'scene-active' and st['done'] == done, f'{tag}: a lost WebGL context drops to the action list with a plain notice; what was chosen is kept ({await pg.locator("#qeNotice").inner_text()})')
-                await pg.locator('#qeActions .qe-act[data-state="available"]').first.tap(); st2 = await qstate(pg)
+                await pg.locator(f'#qeActions [data-action="{ENVS[env]["other"]}"]').tap(); st2 = await qstate(pg)
                 check(len(st2['done']) == len(done) + 1, f'{tag}: the scene goes on in the list (an action is chosen there)'); done = st2['done']; await shot(pg, f'lost_{env}_sheet', box=False)
             await pg.locator('[data-k="qe-retry"]').tap(); await stage_ready(pg, npc=True); await adv(pg, 0.4)
         s = await ev(pg, f"{ST}.debug.sample(16)"); h = await ev(pg, f"{ST}.debug.hero()"); marks = await pg.locator('#qeStage .s3-pt[data-state="done"]').count()

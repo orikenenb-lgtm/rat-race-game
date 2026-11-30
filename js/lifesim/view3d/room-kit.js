@@ -8,8 +8,8 @@ import { PAL, crate } from './kit.js';
 
 export const RPAL = Object.freeze({
   linen: 0xe8e0d2, blanket: 0x5f8f8c, blanketWarm: 0xb9785a, blanketGrey: 0x8c8f96, pillow: 0xf3eee4, mattress: 0xdcd6c8,
-  rugA: 0xb5684a, rugB: 0xe3d3b4, rugC: 0x4f7f86, denim: 0x4a5f7d, cloth: 0xa7b0a0, clothWarm: 0xc98f6a, book1: 0x8a4b3c, book2: 0x3f6f7a, book3: 0xc9a44c, book4: 0x5b6e4a,
-  appliance: 0xe9e8e3, applianceDark: 0x3c4046, hob: 0x26282c, laptop: 0x4a4f58, screen: 0x9fc4d6, guitar: 0xb9772e, guitarDark: 0x5a3a1e, strap: 0x2b3340, shade: 0xe9d7b0,
+  rugA: 0xa46b55, rugB: 0xe3d3b4, rugC: 0x4f7f86, denim: 0x4a5f7d, cloth: 0xa7b0a0, clothWarm: 0xc98f6a, book1: 0x8a4b3c, book2: 0x3f6f7a, book3: 0xc9a44c, book4: 0x5b6e4a,
+  appliance: 0xe9e8e3, applianceDark: 0x3c4046, hob: 0x26282c, laptop: 0x4a4f58, screen: 0x9fc4d6, guitar: 0xae7b42, guitarDark: 0x5a3a1e, strap: 0x2b3340, shade: 0xe9d7b0,
   sky: 0xcfe6f2, skyWarm: 0xf6e2c0, stain: 0xb7a888, patch: 0xdacfb9, curtain: 0xc9b79a, curtainRich: 0x7f9a9c, hall: 0x9c8468, hallDark: 0x6e5a44,
 });
 
