@@ -158,10 +158,10 @@ export function createStage(host, opts = {}) {
       env.group.traverse((o) => { if (o.isMesh && !tier.shadow) { o.castShadow = false; } });
       buildNav([]);
       // the hero and the second character (a clone: own skeleton and materials, shared geometry and textures)
-      hero = makeActor(model, 1, clips, res.walkSpeed, res.height);
+      hero = makeActor(model, 1, clips, res.walkSpeed, res.height, res.arms);
       // the owner: her own model when it arrives; if it does not, a re-tinted copy of the player's — never a missing person
       const addOwner = (a, cast) => { if (S.disposed || token.aborted || !scene) { if (a.root) disposeObject(a.root); return; } owner = a; S.ownerCast = cast; owner.label = ownerLabel(who0 || (S.view && S.view.cast && S.view.cast[0])); owner.anim.setAmbient(S.reduced ? 0 : 1); owner.anim.place(OWNER_SPOT.pos[0], OWNER_SPOT.pos[1], OWNER_SPOT.yaw); if (S.flow === 'dialogue') owner.anim.play('talk', { hold: true }); S.dirty = true; start(); };
-      loadCast(castId, tier, O.base, { signal: token, timeoutMs: LOAD_TIMEOUT_MS }).then((other) => { if (S.disposed || token.aborted || !scene) return disposeObject(other.model); S.load.bytes += other.bytes; addOwner(makeActor(other.model, 1, other.clips, other.walkSpeed, other.height), castId); },
+      loadCast(castId, tier, O.base, { signal: token, timeoutMs: LOAD_TIMEOUT_MS }).then((other) => { if (S.disposed || token.aborted || !scene) return disposeObject(other.model); S.load.bytes += other.bytes; addOwner(makeActor(other.model, 1, other.clips, other.walkSpeed, other.height, other.arms), castId); },
         (e) => { if (S.disposed || token.aborted || !scene || !model) return; console.warn('stage: the owner\'s model did not load, using a copy of the player\'s', e && e.reason); addOwner(makeActor(cloneCharacter(model, tier), 0.96, clips, res.walkSpeed, res.height), 'hero-copy'); });
       hero.anim.setBounds((x, z) => floor.walkable(x, z));
       const st0 = O.start || ENTRY.street; hero.anim.place(st0.pos[0], st0.pos[1], st0.yaw);
@@ -180,8 +180,8 @@ export function createStage(host, opts = {}) {
       throw Object.assign(new Error('stage: disposed'), { reason: 'aborted' });
     }
   }
-  function makeActor(root, scale, tracks, walkSpeed, height) {
-    const rig = createRig(root, { scale, height }), anim = createAnimator(rig, { clips: tracks, walkClipSpeed: walkSpeed }); scene.add(rig.group, anim.props);
+  function makeActor(root, scale, tracks, walkSpeed, height, arms) {
+    const rig = createRig(root, { scale, height }), anim = createAnimator(rig, { clips: tracks, walkClipSpeed: walkSpeed, arms }); scene.add(rig.group, anim.props);
     if (!blobTex) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(0,0,0,0.85)'); r.addColorStop(0.5, 'rgba(0,0,0,0.4)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); blobTex = new THREE.CanvasTexture(c); }
     const blob = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.75), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, opacity: TIERS[S.tier].shadow ? 0.3 : 0.5, color: 0x1c140c, toneMapped: false })); blob.rotation.x = -Math.PI / 2; blob.position.y = 0.01; blob.renderOrder = 2; scene.add(blob);
     return { root, rig, anim, blob, label: '' };
@@ -192,7 +192,7 @@ export function createStage(host, opts = {}) {
     const d = env.dress(dressOf(view)); host.dataset.variant = d.variant; host.dataset.closed = d.closed ? '1' : '0'; host.dataset.fill = String(d.fill);
     const boxes = d.boxes ? [[-0.1, -1.5, 0.95, -0.82]] : [];
     if (!nav || nav.extra !== boxes.length) { buildNav(boxes); if (!floor.walkable(hero.anim.position.x, hero.anim.position.z)) recover('place'); }
-    const cast = view.cast && view.cast[0]; if (cast) { const lb = ownerLabel(cast); if (owner) owner.label = lb; nameEl.textContent = lb + (cast.mood ? ' — ' + cast.mood : ''); }
+    const cast = view.cast && view.cast[0]; if (cast) { const lb = ownerLabel(cast); if (owner) owner.label = lb; nameEl.textContent = lb; nameEl.title = cast.mood || ''; }   // the mood is in the sheet's header; the tag stays one short line
     buildPoints(view);
     // small reactions to what just happened (pictures of results the engine already applied)
     const n = view.numbers || {}, now = { offers: (view.offers || []).length, inspected: (n.inspected || []).length, advice: view.advice ? JSON.stringify(view.advice).length : 0, bought: d.fresh, lines: view.dialogue ? view.dialogue.lines.length : -1 };

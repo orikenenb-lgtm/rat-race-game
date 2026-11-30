@@ -16,10 +16,11 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
 const DIR = 'assets/lifesim/cast/', LOAD_TIMEOUT_MS = 30000;
 export const WORLD_TINT = Object.freeze([0.93, 0.89, 0.85]);
-/** The cast. `role`: who may play it. Height and walk speed are read from the manifest at load time. */
+/** The cast. `role`: who may play it. `arms`: degrees the upper arms are brought in while standing idle (the library idle holds
+ *  them out in a half A-pose). Height and walk speed are read from the manifest at load time. */
 export const CAST = Object.freeze({
-  'hero-m': { role: 'player', g: 'm' }, 'hero-f': { role: 'player', g: 'f' }, 'hero-n': { role: 'player', g: 'n' },
-  'shop-owner-f': { role: 'shop-owner', g: 'f' }, 'shop-owner-m': { role: 'shop-owner', g: 'm' },
+  'hero-m': { role: 'player', g: 'm', arms: 13 }, 'hero-f': { role: 'player', g: 'f', arms: 8 }, 'hero-n': { role: 'player', g: 'n', arms: 10 },
+  'shop-owner-f': { role: 'shop-owner', g: 'f', arms: 10 }, 'shop-owner-m': { role: 'shop-owner', g: 'm', arms: 8 },
 });
 const TIER_SUFFIX = { high: '', medium: '-md', low: '-lo' };
 /** The files of a character for a tier's `asset` ('high' | 'medium' | 'low'): the model differs per tier, tracks and manifest do not. */
@@ -92,7 +93,7 @@ export async function loadCast(id, tier, base = '', o = {}) {
   if (!CAST[id]) throw Object.assign(new Error('cast: unknown ' + id), { reason: 'parse' });
   const f = castFiles(id, tier.asset), [res, tracks, man] = await Promise.all([loadCharacter(base + f.model, o), loadAnimations(base + f.anims, o), loadManifest(base + f.manifest, o)]);
   fixBaked(res.gltf.scene, tier);
-  return { id, model: res.gltf.scene, clips: tracks.clips, height: man.heightM, walkSpeed: man.animations.clips.walk.speedMps, bytes: res.bytes + tracks.bytes, manifest: man };
+  return { id, arms: CAST[id].arms || 0, model: res.gltf.scene, clips: tracks.clips, height: man.heightM, walkSpeed: man.animations.clips.walk.speedMps, bytes: res.bytes + tracks.bytes, manifest: man };
 }
 /**
  * A second body from an already loaded character (own skeleton and materials, the SAME geometry and textures): what stands in

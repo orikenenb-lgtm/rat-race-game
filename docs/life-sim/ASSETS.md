@@ -82,7 +82,7 @@ she sits or bends — in the shop she only stands behind the counter (idle, talk
 ### Checked with the Khronos validator and in three.js
 
 `gltf-validator` (npm, 2.0.0-dev.3.x), run on the fifteen shipped models (five characters × three tiers), the five tracks
-files, the ten props and the seven source cast files: **0 errors everywhere**; one warning on every character model, shipped and source alike
+files, the props and the seven source cast files: **0 errors everywhere**; one warning on every character model, shipped and source alike
 (`NODE_SKINNED_MESH_NON_ROOT` — the skinned mesh sits under the scaled `Armature` node; three.js ignores a skinned mesh's
 own transform, as the specification says); infos only otherwise. All five characters load and play every shipped clip in
 three.js r170 (`tests/lifesim_3d_e2e.py`, `tests/lifesim_scene3d_e2e.py`).
@@ -91,8 +91,8 @@ three.js r170 (`tests/lifesim_3d_e2e.py`, `tests/lifesim_scene3d_e2e.py`).
 
 From the producer's output (one mesh, one material, pivot at the base centre, metres), through
 `tools/lifesim-hero-asset.mjs --prop <file> <name>`: the 1024² base-colour texture is resized to **512²** WebP, normals and
-UVs are quantised (`KHR_mesh_quantization`), nothing else. Only the ten the scene uses are in the repository
-(1,263,568 bytes; the same ten were 2,478,412 bytes as produced).
+UVs are quantised (`KHR_mesh_quantization`), nothing else. Only the nine the scene uses are in the repository
+(1,187,816 bytes; the same nine were 2,273,216 bytes as produced).
 
 | File | Bytes | Triangles | Size (m) | Tier that fetches it | In the scene |
 |---|---|---|---|---|---|
@@ -100,7 +100,6 @@ UVs are quantised (`KHR_mesh_quantization`), nothing else. Only the ten the scen
 | `street_lamp.glb` | 96,952 | 3,000 | 0.798 × 3.601 × 0.799 | medium, high | the street lamp |
 | `small_table.glb` | 71,424 | 2,000 | 0.925 × 0.74 × 0.925 | medium, high | the table of the phone point |
 | `bar_stool.glb` | 87,648 | 2,500 | 0.431 × 0.75 × 0.432 | medium, high | the seat next to it |
-| `ledger_book.glb` | 75,752 | 1,499 | 0.34 × 0.165 × 0.192 | medium, high | the ledger on the counter |
 | `wooden_crate.glb` | 102,348 | 1,999 | 0.6 × 0.315 × 0.414 | medium, high | the tired crate by the door while the shop is for sale |
 | `moving_boxes.glb` | 46,212 | 1,200 | 0.575 × 0.9 × 0.416 | medium, high | the boxes of the day after the purchase (two places) |
 | `hanging_sign.glb` | 95,900 | 2,500 | 0.9 × 0.787 × 0.15 | medium, high | blank; the text is drawn in the engine (למכירה / פתוח / סגור) |
@@ -108,7 +107,7 @@ UVs are quantised (`KHR_mesh_quantization`), nothing else. Only the ten the scen
 | `bicycle.glb` | 324,376 | 6,000 | 1.748 × 1.266 × 0.639 | high | dressing, against the neighbour's wall |
 
 The LOW tier fetches none of them: every prop has a stand-in built from the component kit (`js/lifesim/view3d/kit.js`), which is
-also what is on screen until a file arrives and what stays if it never does. Not used, and why: `shop_counter` (1.3 m; the
+also what is on screen until a file arrives and what stays if it never does. Not used, and why: `ledger_book` (its baked texture carries garbled lettering; the ledger on the counter is the kit's own book), `shop_counter` (1.3 m; the
 scene's counter is 2.6 m and carries four interaction points), `wall_shelf` (the shelves are the kit's because their goods are
 instanced and counted — the fill level tells what the player knows), `shop_door` / `shop_window` / `awning` (they do not fit
 the openings of the kit's wall, and their glass is opaque paint), `display_rack` (grade B). In the engine every prop and every

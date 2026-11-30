@@ -64,7 +64,7 @@ ok(/"three":"\.\/vendor\/three\/build\/three\.module\.min\.js"/.test(read('life-
 
 // --- the cast: every entry of CAST has its three files, the manifest describes them, the tracks are tracks only
 const charSrc = read('js/lifesim/view3d/character.js'), animSrc = read('js/lifesim/view3d/anim.js');
-const ids = [...charSrc.matchAll(/'([a-z-]+)': \{ role: '(player|shop-owner)', g: '([mfn])' \}/g)].map((m) => ({ id: m[1], role: m[2], g: m[3] }));
+const ids = [...charSrc.matchAll(/'([a-z-]+)': \{ role: '(player|shop-owner)', g: '([mfn])'/g)].map((m) => ({ id: m[1], role: m[2], g: m[3] }));
 ok(ids.filter((c) => c.role === 'player').map((c) => c.g).sort().join() === 'f,m,n' && ids.filter((c) => c.role === 'shop-owner').map((c) => c.g).sort().join() === 'f,m', `the cast: a player for each form (m / f / n) and a shop owner for each (${ids.map((c) => c.id).join(', ')})`);
 const fileClips = /FILE_CLIPS = Object\.freeze\(\[([^\]]+)\]/.exec(animSrc)[1].replace(/['\s]/g, '').split(',');
 const CD = 'assets/lifesim/cast/', glbJson = (buf) => JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString('utf8'));
@@ -100,7 +100,7 @@ ok(/walkSpeed: man\.animations\.clips\.walk\.speedMps/.test(charSrc) && /height:
 ok(statSync(join(ROOT, CD + 'hero-card.webp')).size < 40000, 'the 2D card picture is small');
 // props: the files the environment names exist and are small
 const envSrc = read('js/lifesim/view3d/env-shop.js'), propFiles = [...envSrc.matchAll(/file: '(assets\/lifesim\/props\/[a-z_]+\.glb)', tier: '(medium|high)'/g)];
-ok(propFiles.length === 10 && propFiles.every((m) => existsSync(join(ROOT, m[1])) && statSync(join(ROOT, m[1])).size < 350 * 1024 && glbJson(readFileSync(join(ROOT, m[1]))).images.length === 1), `the ${propFiles.length} generated props the shop names are in the repository, each under 350 KB with one 512² texture`);
+ok(propFiles.length === 9 && propFiles.every((m) => existsSync(join(ROOT, m[1])) && statSync(join(ROOT, m[1])).size < 350 * 1024 && glbJson(readFileSync(join(ROOT, m[1]))).images.length === 1), `the ${propFiles.length} generated props the shop names are in the repository, each under 350 KB with one 512² texture`);
 ok(readdirSync(join(ROOT, 'assets/lifesim/props')).filter((n) => n.endsWith('.glb')).length === propFiles.length, 'no prop file is shipped that the scene does not use');
 const A = read('docs/life-sim/ASSETS.md');
 for (const w of ['Meshy', 'to be confirmed by the owner', 'hero-m', 'hero-f', 'hero-n', 'shop-owner-f', 'shop-owner-m', 'gltf-validator', 'MakeHuman', ...propFiles.map((m) => m[1].split('/').pop())]) ok(A.includes(w), `ASSETS.md names ${w}`);

@@ -198,7 +198,7 @@ export function createViewer(container, opts = {}) {
     const res = await loadCast(who, tier, O.base, { signal: token, onProgress: (p) => { if (!token.aborted) setLoad(p.total ? `טוען את הדמות… ${Math.round(p.loaded / p.total * 100)}%` : `טוען את הדמות… ${(p.loaded / 1048576).toFixed(1)} מ״ב`, p.total ? p.loaded / p.total : null); } });
     if (token.aborted || S.disposed) { disposeObject(res.model); return; }
     dropModel();
-    model = res.model; rig = createRig(model, { height: res.height }); anim = createAnimator(rig, { clips: res.clips, walkClipSpeed: res.walkSpeed }); S.load.who = res.id; anim.setAmbient(S.reduced ? 0 : 1);
+    model = res.model; rig = createRig(model, { height: res.height }); anim = createAnimator(rig, { clips: res.clips, walkClipSpeed: res.walkSpeed, arms: res.arms }); S.load.who = res.id; anim.setAmbient(S.reduced ? 0 : 1);
     anim.on(() => notify());
     scene.add(rig.group, anim.props); S.load.url = url; S.load.bytes = res.bytes; S.load.animBytes = 0; S.load.ms = Math.round(res.ms); prevPos.set(0, 0, 0);
     if (rig.missing.length) console.warn('view3d: bones missing from the rig', rig.missing);

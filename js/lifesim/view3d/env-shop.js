@@ -95,7 +95,6 @@ export const PROPS = Object.freeze({
   street_lamp: { file: 'assets/lifesim/props/street_lamp.glb', tier: 'medium', swaps: 'street_lamp', at: [[[-3.6, 0, 2.75], 0, 1]] },
   small_table: { file: 'assets/lifesim/props/small_table.glb', tier: 'medium', swaps: 'small_table', at: [[[-1.75, 0, -0.75], 0, 0.8]] },
   bar_stool: { file: 'assets/lifesim/props/bar_stool.glb', tier: 'medium', swaps: 'bar_stool', at: [[[-1.02, 0, -0.75], 0, 0.82]] },
-  ledger_book: { file: 'assets/lifesim/props/ledger_book.glb', tier: 'medium', swaps: 'ledger_book', at: [[[-0.05, 0.975, -3.14], 0.18, 1]] },
   wooden_crate: { file: 'assets/lifesim/props/wooden_crate.glb', tier: 'medium', swaps: 'tired', dress: 'tired', at: [[[2.72, 0, 0.6], 0.25, 0.9]] },
   moving_boxes: { file: 'assets/lifesim/props/moving_boxes.glb', tier: 'medium', swaps: 'moving', dress: 'moving', at: [[[2.72, 0, 0.6], 0.1, 0.9], [[0.4, 0, -1.2], 0.4, 1]] },
   hanging_sign: { file: 'assets/lifesim/props/hanging_sign.glb', tier: 'medium', front: true, at: [[[2.66, 2.08, 0.34], 0, 0.8]] },
@@ -108,8 +107,8 @@ export const propsFor = (tierId) => Object.entries(PROPS).filter(([, p]) => TIER
 
 const TYPES = Object.freeze({
   kiosk: { accent: PAL.teal, second: PAL.trim, shape: 'box', colours: [PAL.red, PAL.yellow, PAL.blue, PAL.orange, PAL.white, PAL.green], size: [0.11, 0.17, 0.1], equip: 'fridge' },
-  flowers: { accent: 0x8a5fa0, second: 0xf6e7ee, shape: 'cone', colours: [PAL.pink, PAL.red, PAL.yellow, PAL.purple, PAL.white, 0xf29a4a], size: [0.17, 0.26, 0.17], equip: 'fridge' },
-  phones: { accent: PAL.blue, second: PAL.trim, shape: 'box', colours: [PAL.black, PAL.steel, PAL.blue, PAL.white, PAL.red, PAL.metal], size: [0.085, 0.16, 0.03], equip: 'bench' },
+  flowers: { accent: 0x8a5fa0, second: 0xf6e7ee, shape: 'ball', colours: [PAL.pink, PAL.red, PAL.yellow, PAL.purple, PAL.white, 0xf29a4a], size: [0.2, 0.3, 0.2], equip: 'fridge' },
+  phones: { accent: PAL.blue, second: PAL.trim, shape: 'box', colours: [PAL.black, PAL.white, PAL.blue, PAL.white, PAL.red, PAL.steel], size: [0.13, 0.2, 0.05], equip: 'bench' },
   toys: { accent: PAL.orange, second: PAL.yellow, shape: 'box', colours: [PAL.red, PAL.yellow, PAL.blue, PAL.green, PAL.pink, PAL.purple], size: [0.15, 0.15, 0.13], equip: 'machine' },
 });
 const BANDS = [[1600000, 0.42], [2200000, 0.58], [2800000, 0.74], [Infinity, 0.9]];   // monthly turnover in agorot → how full the shelves are
@@ -221,7 +220,16 @@ export function buildShopEnv(mats, tier, shopType = 'kiosk') {
     }
   }
   for (let i = 0; i < 14; i++) items.push({ x: -1.32 + (i % 7) * 0.14, y: 0.7525, z: -2.02 + Math.floor(i / 7) * 0.22, sx: T.size[0], sy: T.size[1] * 0.8, sz: T.size[2], rotY: (rnd() - 0.5) * 0.4, colour: T.colours[i % T.colours.length], rank: rnd() });
-  const stock = goods(items, T.shape); root.add(stock); own.push(stock); tris += stock.userData.total * (T.shape === 'box' ? 12 : 18);
+  // what stands on the shelves, per kind of shop — always the SAME ranked items, so a fill level shows the same goods, more or fewer:
+  //   kiosk    packets (boxes)                      flowers  a clay pot with a round bunch of flowers in it
+  //   phones   boxed phones and a row of accessories   toys     boxes and balls
+  const part = (list, shape, map) => { const m = goods(map ? list.map(map) : list, shape); root.add(m); own.push(m); tris += m.userData.total * (shape === 'box' ? 12 : shape === 'cyl' ? 40 : 110); return m; };
+  const stockParts = shopType === 'flowers'
+    ? [part(items, 'cyl', (it) => ({ ...it, sx: it.sx * 0.62, sz: it.sx * 0.62, sy: it.sy * 0.42, colour: 0xb5673f })), part(items, 'ball', (it) => ({ ...it, y: it.y + it.sy * 0.38, sx: it.sx * 1.05, sz: it.sx * 1.05, sy: it.sy * 0.72 })), part(items, 'cyl', (it) => ({ ...it, y: it.y + it.sy * 0.3, sx: 0.025, sz: 0.025, sy: it.sy * 0.25, colour: PAL.greenDark }))]
+    : shopType === 'toys' ? [part(items.filter((_, i) => i % 3 !== 1), 'box'), part(items.filter((_, i) => i % 3 === 1), 'ball', (it) => ({ ...it, sx: it.sx * 0.95, sy: it.sx * 0.95, sz: it.sx * 0.95 }))]
+    : shopType === 'phones' ? [part(items.filter((_, i) => i % 2 === 0), 'box', (it) => ({ ...it, sx: 0.12, sy: 0.2, sz: 0.045, colour: it.colour === PAL.black ? 0x2f3540 : it.colour })), part(items.filter((_, i) => i % 2 === 1), 'box', (it) => ({ ...it, sx: 0.075, sy: 0.13, sz: 0.03 }))]
+    : [part(items, 'box')];
+  const stock = { userData: { total: items.length, setFill: (f) => { let n = 0; for (const m of stockParts) n += m.userData.setFill(f); return shopType === 'flowers' ? Math.round(n / 3) : n; } } };
 
   /* ---- the front: wall, door, window, awning, fascia — lifted away when the character is inside */
   const f = createBuilder();

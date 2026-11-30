@@ -74,7 +74,7 @@ export function createAnimator(rig, opts = {}) {
   const loco = { pos: new THREE.Vector3(), yaw: 0, v: 0, yawRate: 0, script: [], amp: 0 };
   const st = { t: 0, clip: 'idle', gesture: null, gHold: false, gT: 0, w: Object.fromEntries(GESTURES.map((g) => [g, 0])), sit: 0, sitPhase: 'none', aw: {}, snap: true, sw: { down: 0, idle: 0, up: 0 }, sitHold: false, sitT: 0, ambient: 1, measure: false, walked: 0, blocked: 0,
     look: 0, lookTarget: 0, maxStepDeg: 0, maxStepBone: null, maxJumpDeg: 0, maxJumpBone: null, maxPelvisStepMm: 0, maxPelvisJumpMm: 0 };
-  let bounds = null, clipSpeed = opts.walkClipSpeed || WALK_CLIP_SPEED; const listeners = new Set();
+  let bounds = null, clipSpeed = opts.walkClipSpeed || WALK_CLIP_SPEED; const armsIn = (opts.arms || 0) * DEG; const listeners = new Set();
   const emit = () => { for (const f of listeners) f(st.clip); };
   const setClip = (c) => { if (st.clip !== c) { st.clip = c; emit(); } };
   const mkFoot = (s) => ({ b: bone[s + 'Foot'], toe: bone[s + 'ToeBase'] || bone[s + 'Foot'], prev: null, slide: 0, down: false, steps: [], w: new THREE.Vector3(), tw: new THREE.Vector3() });
@@ -151,10 +151,15 @@ export function createAnimator(rig, opts = {}) {
   }
 
   /** Rotate a bone by `d` (a rotation in the character's own space: X = its left, Y = up, Z = the way it faces), weight w. */
+  // The mixer writes a bone only when its blended value CHANGED since the last frame. A rotation added on top must therefore
+  // be taken off again before the next mixer step, or it would pile up frame after frame on a bone that holds still.
+  const touched = new Map();
+  const untouch = () => { for (const [b, q] of touched) b.quaternion.copy(q); touched.clear(); };
   function addDelta(b, d, w) {
     if (!b || w <= 0.001) return;
-    group.getWorldQuaternion(_g); b.getWorldQuaternion(_q); b.parent.getWorldQuaternion(_q2);
-    _q3.copy(ID).slerp(d, w); _q3.premultiply(_g).multiply(_g.invert());                       // the delta in world space
+    if (!touched.has(b)) touched.set(b, b.quaternion.clone());
+    _q3.copy(ID).slerp(d, w);                                                                  // first: `d` may be one of the scratch quaternions used below
+    group.getWorldQuaternion(_g); b.getWorldQuaternion(_q); b.parent.getWorldQuaternion(_q2); _q3.premultiply(_g).multiply(_g.invert());                       // the delta in world space
     b.quaternion.copy(_q2.invert()).multiply(_q3).multiply(_q); b.updateWorldMatrix(false, true);
   }
 
@@ -201,10 +206,12 @@ export function createAnimator(rig, opts = {}) {
     for (const k of ['sit_idle', 'talk', 'listen', 'phone', 'talk:upper', 'listen:upper', 'phone:upper', 'success:upper', 'disappointment:upper', 'document:upper']) if (act[k]) act[k].timeScale = k === 'sit_idle' ? st.ambient : 1;
     // one-shot gestures run once through their window and hold its last pose while they fade
     for (const g of ['success', 'disappointment', 'document']) { const a = act[GESTURE_CLIP[g]], u2 = use[g]; if (a) { if (st.w[g] > 0 && a.time >= u2[1]) { a.time = u2[1]; a.timeScale = 0; } else a.timeScale = st.w[g] > 0 ? 1 : 0; } }
-    mixer.update(dt);
+    untouch(); mixer.update(dt);
 
     // -- the procedural layer
     const wDoc = smooth(st.w.document);
+    // standing idle: bring the upper arms in from the library's half A-pose (per character; nothing while walking, sitting or gesturing)
+    const armW = armsIn * (st.aw.idle || 0) * (ownIdle ? 1 : 0); if (armW > 0.01) { _q.setFromAxisAngle(_a.set(0, 0, 1), -armW); addDelta(bone.LeftArm, _q, 1); _q.setFromAxisAngle(_a.set(0, 0, 1), armW); addDelta(bone.RightArm, _q, 1); }
     if (st.w.listen > 0.001) { _q.setFromAxisAngle(_a.set(1, 0, 0), (0.05 + 0.045 * Math.sin(st.t * 2.1)) * st.ambient); addDelta(bone.Head, _q, st.w.listen); }   // listening: a slow nod
     st.look = approach(st.look, st.lookTarget, 1.6 * dt);
     if (Math.abs(st.look) > 0.002) { _q.setFromAxisAngle(_a.set(0, 1, 0), st.look * 0.45); addDelta(bone.neck, _q, 1); addDelta(bone.Head, _q, 1); }
