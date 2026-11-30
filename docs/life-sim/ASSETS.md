@@ -119,3 +119,72 @@ The street, the shop's walls, floor, counter, shelves, goods, fridge, signs (tex
 stand-ins: `js/lifesim/view3d/kit.js` + `env-shop.js`. The stool, the phone and the sheet of paper a character uses:
 `js/lifesim/view3d/anim.js`. three.js r170 and its addons: `ATTRIBUTION.md` (`SkeletonUtils.js` was added from the same
 npm package `three@0.170.0`, MIT).
+
+## 4. The home scenes — `home-room`, `flat-first` (branch `work/life-env`, 2026-12-01)
+
+Licence line of every file in this section, as for everything under `assets/lifesim/`: *generated with the owner's Meshy account; usage rights per his plan
+terms — to be confirmed by the owner before public release.* Sources: `/home/claude/meshy_assets/` (`MANIFEST.json`, `CLIPS.md`; not in the repository).
+Nothing was edited by hand: every file below is the output of `tools/lifesim-hero-asset.mjs` (unchanged) on the producer's file.
+
+### 4.1 Cast (`assets/lifesim/cast/`) — `--cast <file> <id> --also=wave`
+
+The same steps as §1 (three models per character, tracks, manifest). `--also=wave` adds the library clip `wave` to the tracks file as an optional clip: the animator
+(`anim.js`) plays it as the gesture `wave` for a character whose file carries it. `inspect` is in these files (the source has it) and is not used by the rooms.
+
+| Entry | Model bytes: high (22k tris, 1024²) / medium (≈14k, 1024²) / low (≈8k, 512²) | Tracks (12 clips) | Height · walk | Source (not in the repository) | Used for |
+|---|---|---|---|---|---|
+| `parent-f` | 1,128,736 / 819,460 / 453,692 | 283,956 | 1.62 m · 0.647 m/s | `char_mother.glb` 2,693,372 B, SHA-256 `fa23ad116948eff5…`, 20 clips | the parent at the door of `home-room` when `cast[].g` is f (or unknown) |
+| `parent-m` | 1,067,968 / 805,336 / 411,272 | 286,340 | 1.76 m · 0.682 m/s | `char_father.glb` 2,623,740 B, SHA-256 `2898ab005eedd453…`, 20 clips | the parent, form m |
+| `friend-m` | 1,049,360 / 771,864 / 412,236 | 286,020 | 1.72 m · 0.663 m/s | `char_friend.glb` 2,607,364 B, SHA-256 `22a1468b57f64cc4…`, 20 clips | the friend visiting `flat-first` |
+
+Files per entry, as in §1: `<id>.glb`, `<id>-md.glb`, `<id>-lo.glb`, `<id>-anims.glb`, `<id>.json` (15 files, 7,811,585 bytes).
+Clips in each tracks file: idle, walk, sit_down, sit_idle, stand_up, talk, listen, phone, inspect, agree, confused, wave. Not shipped: `sit_talk` — a seated
+conversation is the sitting clip with the upper body of `talk` / `listen` (the animator's seated gestures), `open_door`, `thinking`, `texting`, the turn clips.
+
+### 4.2 Room props (`assets/lifesim/rooms/`) — `--prop <file> ../rooms/<name>`
+
+One mesh, one material, pivot at the base centre, metres; the 1024² base-colour texture resized to **512²** WebP, normals and UVs quantised
+(`KHR_mesh_quantization`, required), nothing else — exactly the treatment of §2. They live in their own folder because the shop's suite counts the files of
+`assets/lifesim/props/`. The LOW tier downloads none of them (kit stand-ins: `js/lifesim/view3d/room-kit.js`).
+
+| File | Bytes | Source bytes | Triangles | Size as produced (m) | Tier that downloads it | In the scene (placement, scale and tint: `env-home.js` / `env-flat.js`) |
+|---|---|---|---|---|---|---|
+| `armchair.glb` | 118,844 | 270,200 | 4,000 | 0.946 × 0.9 × 0.928 | high, high | home: the armchair (well-off); red-orange taken down — saturation 40 %, tint 0.80 / 0.78 / 0.76 |
+| `backpack.glb` | 160,444 | 186,420 | 3,000 | 0.38 × 0.459 × 0.352 | high, high | home: the school backpack |
+| `bookshelf.glb` | 303,420 | 566,500 | 7,999 | 1.595 × 1.8 × 0.816 | high, high | home: the bookshelf (well-off; scaled to 0.96 × 0.37 m) |
+| `coffee_table.glb` | 67,408 | 176,204 | 2,000 | 1 × 0.201 × 0.638 | high, high | flat: the low table by the mattress; saturation 60 % |
+| `desk_chair.glb` | 108,376 | 299,328 | 3,000 | 0.507 × 0.85 × 0.582 | medium, high | home: the desk chair — a seat |
+| `dining_table_two.glb` | 74,160 | 243,588 | 2,000 | 1.11 × 0.75 × 0.858 | medium, high | flat: the table for two |
+| `floor_lamp.glb` | 95,608 | 238,084 | 2,500 | 0.495 × 1.599 × 0.495 | medium, high | flat: the standing lamp |
+| `folding_chair.glb` | 106,556 | 168,616 | 3,000 | 0.45 × 0.8 × 0.392 | medium, high | flat: two folding chairs — seats; red taken down — saturation 34 %, tint 0.8 |
+| `gas_hob.glb` | 119,896 | 200,500 | 3,000 | 0.601 × 0.134 × 0.443 | high, high | flat: the two-burner hob on the kit's unit |
+| `guitar.glb` | 149,424 | 343,864 | 3,000 | 0.369 × 1 × 0.111 | medium, high | home: the guitar in the corner (well-off and middle) |
+| `kitchenette.glb` | 162,016 | 282,172 | 5,000 | 0.862 × 1.2 × 0.614 | medium, high | flat: the kitchen unit with the sink |
+| `mattress_floor.glb` | 130,972 | 320,468 | 2,500 | 1.908 × 0.514 × 1.157 | medium, high | flat: the mattress on the floor |
+| `mini_fridge.glb` | 50,612 | 60,184 | 1,500 | 0.572 × 0.849 × 0.638 | medium, high | flat: the small fridge |
+| `nightstand_lamp.glb` | 112,768 | 274,480 | 3,000 | 0.597 × 0.95 × 0.571 | medium, high | home: bedside table with lamp (well-off and middle) |
+| `old_laptop.glb` | 111,716 | 126,676 | 2,000 | 0.358 × 0.275 × 0.322 | high, high | home: the laptop on the desk |
+| `rug.glb` | 86,564 | 357,168 | 800 | 1.799 × 0.021 × 1.207 | high, high | home: the rug (well-off and middle); colour taken down to 70 % |
+| `single_bed.glb` | 209,420 | 387,552 | 5,000 | 1.619 × 0.956 × 2 | medium, high | home: the bed (scaled to 1.0 m wide) |
+| `suitcase.glb` | 121,752 | 146,316 | 3,500 | 0.322 × 0.701 × 0.279 | high, high | flat: the suitcase of the first days; saturation 80 % |
+| `teen_desk.glb` | 108,788 | 186,272 | 4,000 | 0.897 × 0.76 × 0.599 | medium, high | home: the desk under the window |
+| `wardrobe.glb` | 151,724 | 251,828 | 4,999 | 1.638 × 2 × 1.086 | medium, high | home: the wardrobe (scaled to 1.2 × 0.6 × 1.95 m) |
+| `washing_machine.glb` | 125,288 | 188,856 | 4,000 | 0.575 × 0.852 × 0.627 | medium, high | flat: the washing machine |
+
+21 files, 2,675,756 bytes (the same files were 5,275,276 bytes as produced). Also used by the flat, from §2 and unchanged: `props/moving_boxes.glb` (medium, high) and
+`props/potted_plant.glb` (high; on the low table of the settled flat). Not used from the producer's 72 props, and why: `shop_window` / `shop_door` (their glass is opaque
+paint and they do not fit the kit's openings — the rooms' window is the kit's frame with a real transparent pane, a bright sky behind it and a patch of daylight on
+the floor; the doors are the kit's), `double_bed`, `sofa`, `corner_sofa`, `tv_stand`, `fridge`, `kitchen_table_chairs`, `desk_old_computer` (belong to a better flat or a
+family living room — not built), the café, office, meeting, balcony and Portugal sets (other scenes).
+
+### 4.3 Checked
+
+`gltf-validator` on the 21 room props and the 12 new cast files: **0 errors**; 9 warnings, all `NODE_SKINNED_MESH_NON_ROOT` on the nine character models (the same
+warning as §1, source and shipped alike); output kept in `/home/claude/audit/env-runs/gltf-validator.txt`. `tests/lifesim_env.test.mjs` checks every file: binary glTF 2.0,
+no accessor and no buffer view that nothing refers to, no Draco / Meshopt, a 512² WebP texture per prop, pivot at the base centre, manifest hashes, tier sizes.
+What the generated props look like next to the kit, and what does not look good: `docs/life-sim/04b-ENV-ROOMS.md` §6.
+
+### 4.4 Made in code (no file)
+
+Both rooms' walls, floor, door, window, curtain, daylight patch, wall marks and the Hebrew labels (`signBoard`: מטבח, שביר, לוח שנה, מערכת שעות, תעודת הצטיינות — drawn on a
+canvas at run time, never baked into a texture), and a kit stand-in for every prop above: `js/lifesim/view3d/room-kit.js`, `room-env.js`, `env-home.js`, `env-flat.js`.

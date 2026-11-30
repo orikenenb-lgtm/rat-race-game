@@ -14,6 +14,7 @@
 //                         stain and a patched piece of wall. No rug, no curtain.
 // No economic information lives in the picture: the dressing shows the background the opening already stated in words.
 import { PAL, chair, crate } from './kit.js';
+import { BACKGROUND_IDS } from './env-views.js';
 import { RPAL, bedKit, deskKit, nightstandKit, wardrobeKit, bookshelfKit, rugKit, guitarKit, backpackKit, laptopKit, armchairKit, boxStackKit, clothesKit, bookPileKit, acKit, curtainKit } from './room-kit.js';
 
 const PI = Math.PI, R = 'assets/lifesim/rooms/';
@@ -36,7 +37,6 @@ export const DRESSINGS = Object.freeze({
     marks: [['back', -1.75, 2.36, 0.8, 0.22, 0xd3c6ab, null, 'soft'], ['west', -1.0, 2.38, 0.6, 0.2, 0xd3c6ab, null, 'soft'], ['east', -2.9, 1.2, 0.62, 0.5, 0xe9dfc9], ['back', 1.95, 1.9, 0.012, 0.9, 0xb9aa8c], ['west', -2.4, 1.5, 0.3, 0.24, 0xa9bfc4]],
     signs: [['מערכת שעות', 0.34, 0.24, [-0.97, 1.5, -3.588], 0, { bg: 0xf1ebdc, fg: 0x3a3f4a }]] },
 });
-export const BACKGROUND_IDS = Object.freeze(['rich', 'middle', 'poor']);
 
 export const HOME = Object.freeze({
   id: 'home-room', title: 'החדר בבית ההורים',
@@ -108,31 +108,4 @@ export const HOME = Object.freeze({
   /** Which dressing a scene view asks for: `place.background` ('rich' | 'middle' | 'poor'); anything else is 'middle'. Pure. */
   dressOf(view, opts = {}) { const id = (view && view.place && view.place.background) || opts.background; return DRESSINGS[id] || DRESSINGS.middle; },
 });
-
-/**
- * A scene view of this room for the QA page and the tests (the real one will come from the scene's logic module, after the
- * merge — CONTRACT-scene.md §3). Every point names an entry of `actions`: the list is the complete, accessible way to act.
- * o: { background, parent: 'f' | 'm' | null, pose: 'stand' | 'sit', done: [action ids], dialogue: bool }
- */
-export function demoView(o = {}) {
-  const g = o.parent === undefined ? 'f' : o.parent, who = g === 'm' ? 'אבא' : 'אמא', done = new Set(o.done || []);
-  const act = (id, type, label, extra) => ({ id, type, label, state: done.has(id) ? 'done' : 'available', reason: '', cost: { money: 0, days: 0 }, confirm: false, essential: false, exit: false, args: {}, ...extra });
-  const actions = [
-    ...(g ? [act('talk', 'talk', 'לדבר עם ' + who)] : []),
-    act('desk', 'inspect', 'לשבת מול המחשב'), act('bed', 'inspect', 'לשבת על המיטה'), act('wardrobe', 'inspect', 'לפתוח את הארון'), act('backpack', 'inspect', 'לבדוק את התיק'),
-    act('leave', 'leave', 'לצאת מהחדר', { exit: true, essential: true }),
-  ];
-  const points = [
-    ...(g ? [{ id: 'pt-talk', kind: 'talk', label: 'לדבר עם ' + who, anchor: 'parent', action: 'talk' }] : []),
-    { id: 'pt-desk', kind: 'inspect', label: 'לשבת מול המחשב', anchor: 'desk', action: 'desk' }, { id: 'pt-bed', kind: 'inspect', label: 'לשבת על המיטה', anchor: 'bed', action: 'bed' },
-    { id: 'pt-wardrobe', kind: 'inspect', label: 'לפתוח את הארון', anchor: 'wardrobe', action: 'wardrobe' }, { id: 'pt-backpack', kind: 'inspect', label: 'לבדוק את התיק', anchor: 'backpack', action: 'backpack' },
-    { id: 'pt-exit', kind: 'exit', label: 'לצאת מהחדר', anchor: 'door', action: 'leave' },
-  ];
-  return {
-    scene: 'home', instance: 'home-qa', level: 'B', title: HOME.title, status: 'open',
-    place: { env: HOME.id, entry: 'door', exit: 'door', variant: 'age-18', background: DRESSINGS[o.background] ? o.background : 'middle' },
-    cast: g ? [{ id: 'parent', name: g === 'm' ? 'יוסי' : 'רונית', role: who, g, mood: 'רגוע', pose: o.pose === 'sit' ? 'sit' : 'stand' }] : [],
-    intro: 'החדר שלך בבית ההורים.', visits: 1, facts: [], missing: [], numbers: {}, changes: [], offers: [], advice: null, result: null, actions, points,
-    dialogue: o.dialogue && g ? { with: 'parent', lines: [{ who: 'parent', text: 'איך היה היום?' }], options: [] } : null, save: { safe: true, note: '' },
-  };
-}
+export { BACKGROUND_IDS };

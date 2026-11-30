@@ -1,14 +1,12 @@
 // מסלול חיים · view3d — the environment QA page (life-qa.html?ff=lifesim&env=home-room | flat-first): one room environment
 // opened by itself, with switches for the quality tier, the dressing (family background / how settled the flat is), who else
 // is in the room and whether they sit, reduced motion and the plain view. It plays the room with a scene view made for
-// this page (env-home.js / env-flat.js `demoView`) — there is NO game behind it: an action chosen here changes nothing but
+// this page (env-views.js) — there is NO game behind it: an action chosen here changes nothing but
 // the mark next to it. What it does keep from the game: the list of actions under the picture is the complete way to act
 // (every point in the picture is one of its entries), and a failed or lost 3D view falls back to that list alone.
 //   ?env=…&q=auto|high|medium|low&bg=rich|middle|poor&variant=moving-in|settled&who=f|m|friend|none&pose=sit&hero=m|f|n
 //   &motion=reduce&lite=1&intro=1
-import { createStage, ROOM_ENVS } from './stage-room.js';
-import { demoView as homeView, BACKGROUND_IDS } from './env-home.js';
-import { demoView as flatView, VARIANT_IDS } from './env-flat.js';
+import { ENV_IDS, ENV_TITLE, BACKGROUND_IDS, VARIANT_IDS, homeView, flatView } from './env-views.js';
 import { QUALITY_LABEL } from './labels.js';
 
 const h = (tag, attrs, ...kids) => {
@@ -17,7 +15,7 @@ const h = (tag, attrs, ...kids) => {
   for (const k of kids.flat()) if (k != null) e.append(k);
   return e;
 };
-const ENV_LABEL = { 'home-room': 'החדר בבית ההורים', 'flat-first': 'הדירה השכורה הראשונה' };
+const ENV_LABEL = ENV_TITLE, STAGE_MOD = './stage-room.js';   // three.js and the stage are requested only when the room is really shown in 3D
 const BG_LABEL = { rich: 'משפחה מבוססת', middle: 'מעמד ביניים', poor: 'משפחה מתקשה' };
 const VARIANT_LABEL = { 'moving-in': 'ימים ראשונים', settled: 'אחרי כמה חודשים' };
 const WHO = { 'home-room': [['f', 'אמא בדלת'], ['m', 'אבא בדלת'], ['none', 'אף אחד']], 'flat-first': [['none', 'לבד'], ['friend', 'חבר בא לבקר']] };
@@ -28,11 +26,11 @@ const nf = new Intl.NumberFormat('he-IL');
 export function startEnvQA({ main, app, live }) {
   const q = new URLSearchParams(location.search), pick = (v, list, d) => (list.includes(v) ? v : d);
   const cfg = {
-    env: pick(q.get('env'), Object.keys(ROOM_ENVS), 'home-room'), quality: pick(q.get('q'), QUALITY, 'auto'), bg: pick(q.get('bg'), BACKGROUND_IDS, 'middle'), variant: pick(q.get('variant'), VARIANT_IDS, 'moving-in'),
+    env: pick(q.get('env'), ENV_IDS, 'home-room'), quality: pick(q.get('q'), QUALITY, 'auto'), bg: pick(q.get('bg'), BACKGROUND_IDS, 'middle'), variant: pick(q.get('variant'), VARIANT_IDS, 'moving-in'),
     who: q.get('who'), pose: q.get('pose') === 'sit' ? 'sit' : 'stand', hero: pick(q.get('hero'), ['m', 'f', 'n'], 'n'), reduced: q.get('motion') === 'reduce' ? true : q.get('motion') === 'full' ? false : 'auto', lite: q.get('lite') === '1', intro: q.get('intro') === '1',
   };
   cfg.who = pick(cfg.who, WHO[cfg.env].map((w) => w[0]), cfg.env === 'home-room' ? 'f' : 'none');
-  const T = { stage: null, status: 'none', reason: null, flow: 'scene-active', done: new Set(), dialogue: false, token: 0, out: false, timer: 0 };
+  const T = { mod: null, importFailed: false, stage: null, status: 'none', reason: null, flow: 'scene-active', done: new Set(), dialogue: false, token: 0, out: false, timer: 0 };
   const say = (t) => { live.textContent = ''; setTimeout(() => { live.textContent = t; }, 30); };
   const view = () => (cfg.env === 'home-room'
     ? homeView({ background: cfg.bg, parent: cfg.who === 'none' ? null : cfg.who, pose: cfg.pose, done: [...T.done], dialogue: T.dialogue })
@@ -51,7 +49,7 @@ export function startEnvQA({ main, app, live }) {
   const liteBox = h('input', { type: 'checkbox', id: 'qeLite', 'data-k': 'qe-lite', onchange: (e) => { cfg.lite = !!e.target.checked; reopen(); } }); liteBox.checked = cfg.lite;
   const poseBox = h('input', { type: 'checkbox', id: 'qePose', 'data-k': 'qe-pose', onchange: (e) => { cfg.pose = e.target.checked ? 'sit' : 'stand'; url(); render(); } }); poseBox.checked = cfg.pose === 'sit';
   const set = (key, v) => { cfg[key] = v; reopen(); };
-  const envLinks = h('p', { class: 'qe-links' }, Object.keys(ROOM_ENVS).map((id) => h('a', { class: 'ls-btn' + (id === cfg.env ? ' primary' : ''), href: './life-qa.html?ff=lifesim&env=' + id, 'data-k': 'env-' + id, 'aria-current': id === cfg.env ? 'page' : null, text: ENV_LABEL[id] })),
+  const envLinks = h('p', { class: 'qe-links' }, ENV_IDS.map((id) => h('a', { class: 'ls-btn' + (id === cfg.env ? ' primary' : ''), href: './life-qa.html?ff=lifesim&env=' + id, 'data-k': 'env-' + id, 'aria-current': id === cfg.env ? 'page' : null, text: ENV_LABEL[id] })),
     h('a', { class: 'ls-btn', href: './life-qa.html?ff=lifesim', text: 'בדיקת הדמות' }));
   main.textContent = '';
   main.append(
@@ -123,21 +121,23 @@ export function startEnvQA({ main, app, live }) {
   function fail(reason, token) {
     if (token !== T.token) return; drop(); T.status = reason === 'context-lost' ? 'lost' : 'failed'; T.reason = reason;
     if (T.flow === 'returning') { T.flow = 'scene-active'; T.out = true; }
-    notice((FAIL_TEXT[reason] || 'התצוגה התלת־ממדית לא נפתחה.') + ' ממשיכים ברשימת הפעולות — שום דבר לא אבד.', 'לנסות שוב בתלת־ממד', () => open()); say(FAIL_TEXT[reason] || 'התצוגה התלת־ממדית לא נפתחה.'); render();
+    notice((FAIL_TEXT[reason] || 'התצוגה התלת־ממדית לא נפתחה.') + ' ממשיכים ברשימת הפעולות — שום דבר לא אבד.', 'לנסות שוב בתלת־ממד', () => (T.importFailed ? location.reload() : open())); say(FAIL_TEXT[reason] || 'התצוגה התלת־ממדית לא נפתחה.'); render();
   }
   function open() {
     drop(); notice(''); url(); press();
     if (cfg.lite) { T.status = 'none'; render(); return Promise.resolve(null); }
-    const token = T.token, v = view(); T.status = 'loading'; T.reason = null; stageBox.hidden = false;
-    const stage = T.stage = createStage(hostEl, {
-      env: cfg.env, background: cfg.bg, variant: cfg.variant, hero: 'hero-' + cfg.hero, cast: v.cast[0] || null, quality: cfg.quality, reducedMotion: cfg.reduced, intro: cfg.intro, start: T.start || null,
-      onAction: (id) => run(id, 'point'), onSay: (text) => say(text), onLost: (reason) => fail(reason, token),
-      onTier: (tier) => { if (token !== T.token || cfg.quality !== 'auto') return; T.start = stage.where(); T.tierNote = tier; cfg.quality = tier; open(); },
-    });
-    T.start = null; hostEl.__stage = stage; globalThis.__envqa.stage = stage; stage.sync(v, T.flow); render();
-    T.timer = setInterval(read, 700);
-    return stage.ready.then(() => { if (token !== T.token) return null; T.status = 'ready'; render(); return stage.enter(); }).then(() => { if (token === T.token) { render(); read(); } return stage; })
-      .catch((e) => { if (e && e.reason === 'aborted') return null; console.warn('qa-env: not shown', e); fail(e && e.reason ? e.reason : 'load-failed', token); return null; });
+    const token = T.token, v = view(); T.status = 'loading'; T.reason = null; stageBox.hidden = false; render();
+    return (T.mod = T.mod || import(STAGE_MOD)).then((m) => {
+      if (token !== T.token) return null;
+      const stage = T.stage = m.createStage(hostEl, {
+        env: cfg.env, background: cfg.bg, variant: cfg.variant, hero: 'hero-' + cfg.hero, cast: v.cast[0] || null, quality: cfg.quality, reducedMotion: cfg.reduced, intro: cfg.intro, start: T.start || null,
+        onAction: (id) => run(id, 'point'), onSay: (text) => say(text), onLost: (reason) => fail(reason, token),
+        onTier: (tier) => { if (token !== T.token || cfg.quality !== 'auto') return; T.start = stage.where(); cfg.quality = tier; open(); },
+      });
+      T.start = null; hostEl.__stage = stage; globalThis.__envqa.stage = stage; stage.sync(view(), T.flow); render();
+      T.timer = setInterval(read, 700);
+      return stage.ready.then(() => { if (token !== T.token) return null; T.status = 'ready'; render(); return stage.enter(); }).then(() => { if (token === T.token) { render(); read(); } return stage; });
+    }).catch((e) => { if (e && e.reason === 'aborted') return null; console.warn('qa-env: not shown', e); if (!e || !e.reason) { T.mod = null; T.importFailed = true; } fail(e && e.reason ? e.reason : 'load-failed', token); return null; });   // no .reason = the code itself did not arrive
   }
   function reopen() { if (T.stage && T.status === 'ready') T.start = T.stage.where(); T.out = false; return open(); }
 

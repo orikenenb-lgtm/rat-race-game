@@ -9,6 +9,7 @@
 //   moving-in   the first days: boxes with their labels still on, a suitcase, bare walls
 //   settled     a few months in: one box left, a rug, a curtain, a plant (high tier), a picture and a calendar on the wall
 import { PAL, crate } from './kit.js';
+import { VARIANT_IDS } from './env-views.js';
 import { RPAL, mattressKit, coffeeTableKit, miniFridgeKit, kitchenetteKit, hobKit, tableTwoKit, foldingChairKit, floorLampKit, washerKit, suitcaseKit, boxStackKit, rugKit, curtainKit } from './room-kit.js';
 
 const PI = Math.PI, R = 'assets/lifesim/rooms/';
@@ -24,7 +25,6 @@ export const DRESSINGS = Object.freeze({
     marks: [['back', -0.2, 2.25, 0.5, 0.16, 0xdcd3bf, null, 'soft'], ['east', -3.2, 1.3, 0.4, 0.3, 0xdfd7c6], ['west', -1.3, 1.5, 0.6, 0.42, 0xc98f6a, 0x7b5636], ['east', -1.5, 1.55, 0.36, 0.46, 0x7f9a9c, 0xfaf4e8]],
     signs: [['לוח שנה', 0.3, 0.2, [0.1, 1.55, -3.988], 0, { bg: 0xf7f3e8, fg: 0x3a3f4a, border: 0xc8452f }]] },
 });
-export const VARIANT_IDS = Object.freeze(['moving-in', 'settled']);
 
 export const FLAT = Object.freeze({
   id: 'flat-first', title: 'הדירה השכורה הראשונה',
@@ -89,23 +89,4 @@ export const FLAT = Object.freeze({
   /** Which dressing a scene view asks for: `place.variant` ('moving-in' | 'settled'); anything else is 'moving-in'. Pure. */
   dressOf(view, opts = {}) { const id = (view && view.place && view.place.variant) || opts.variant; return DRESSINGS[id] || DRESSINGS['moving-in']; },
 });
-
-/**
- * A scene view of the flat for the QA page and the tests (the real one will come from the scene's logic module, after the
- * merge). o: { variant, friend: bool, pose: 'stand' | 'sit', done: [action ids], dialogue: bool }
- */
-export function demoView(o = {}) {
-  const friend = !!o.friend, done = new Set(o.done || []);
-  const act = (id, type, label, extra) => ({ id, type, label, state: done.has(id) ? 'done' : 'available', reason: '', cost: { money: 0, days: 0 }, confirm: false, essential: false, exit: false, args: {}, ...extra });
-  const rows = [['kitchen', 'להכין משהו לאכול'], ['fridge', 'לבדוק מה יש במקרר'], ['washer', 'להפעיל מכונת כביסה'], ['table', 'לשבת ליד השולחן'], ['mattress', 'לסדר את המזרן']];
-  const actions = [...(friend ? [act('talk', 'talk', 'לדבר עם עומר')] : []), ...rows.map(([id, label]) => act(id, 'inspect', label)), act('leave', 'leave', 'לצאת מהדירה', { exit: true, essential: true })];
-  const points = [...(friend ? [{ id: 'pt-talk', kind: 'talk', label: 'לדבר עם עומר', anchor: 'friend', action: 'talk' }] : []), ...rows.map(([id, label]) => ({ id: 'pt-' + id, kind: 'inspect', label, anchor: id, action: id })),
-    { id: 'pt-exit', kind: 'exit', label: 'לצאת מהדירה', anchor: 'door', action: 'leave' }];
-  return {
-    scene: 'flat', instance: 'flat-qa', level: 'B', title: FLAT.title, status: 'open',
-    place: { env: FLAT.id, entry: 'door', exit: 'door', variant: DRESSINGS[o.variant] ? o.variant : 'moving-in' },
-    cast: friend ? [{ id: 'friend', name: 'עומר', role: 'חבר', g: 'm', mood: 'בא לבקר', pose: o.pose === 'sit' ? 'sit' : 'stand' }] : [],
-    intro: 'הדירה השכורה הראשונה שלך.', visits: 1, facts: [], missing: [], numbers: {}, changes: [], offers: [], advice: null, result: null, actions, points,
-    dialogue: o.dialogue && friend ? { with: 'friend', lines: [{ who: 'friend', text: 'נו, איך זה לגור לבד?' }], options: [] } : null, save: { safe: true, note: '' },
-  };
-}
+export { VARIANT_IDS };

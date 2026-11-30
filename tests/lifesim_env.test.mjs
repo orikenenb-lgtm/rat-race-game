@@ -20,14 +20,16 @@ register('data:text/javascript,' + encodeURIComponent(`
   const STUB = 'data:text/javascript,' + encodeURIComponent("const P = new Proxy(function () {}, { get: (t, k) => (k === 'then' ? undefined : P), construct: () => P, apply: () => P }); export default P; export const Color = P, Matrix4 = P, Quaternion = P, Vector3 = P, Euler = P, Group = P, Mesh = P, BufferGeometry = P, BufferAttribute = P, MeshBasicMaterial = P, MeshStandardMaterial = P, CanvasTexture = P, PlaneGeometry = P, BoxGeometry = P, CylinderGeometry = P, ConeGeometry = P, SphereGeometry = P, InstancedMesh = P, AdditiveBlending = 2, SRGBColorSpace = 'srgb', DoubleSide = 2, mergeGeometries = P, GLTFLoader = P;");
   export async function resolve(spec, ctx, next) { if (spec === 'three' || spec.startsWith('three/addons/')) return { url: STUB, shortCircuit: true }; return next(spec, ctx); }
 `));
-const { HOME, DRESSINGS: HOME_DRESS, BACKGROUND_IDS, demoView: homeView } = await import('../js/lifesim/view3d/env-home.js');
-const { FLAT, DRESSINGS: FLAT_DRESS, VARIANT_IDS, demoView: flatView } = await import('../js/lifesim/view3d/env-flat.js');
+const { HOME, DRESSINGS: HOME_DRESS } = await import('../js/lifesim/view3d/env-home.js');
+const { FLAT, DRESSINGS: FLAT_DRESS } = await import('../js/lifesim/view3d/env-flat.js');
+const { ENV_IDS, BACKGROUND_IDS, VARIANT_IDS, homeView, flatView } = await import('../js/lifesim/view3d/env-views.js');
 const { roomNav, roomItems, roomProps, footRect } = await import('../js/lifesim/view3d/room-env.js');
 const TIERS = ['low', 'medium', 'high'];
 const ENVS = [[HOME, HOME_DRESS, (d, o) => homeView({ background: d, ...o }), ['f', 'm', null].map((g) => ({ parent: g }))], [FLAT, FLAT_DRESS, (d, o) => flatView({ variant: d, ...o }), [{ friend: false }, { friend: true }]]];
 
 // --- ids and the pieces every environment must name (the stage reads exactly these)
-ok(HOME.id === 'home-room' && FLAT.id === 'flat-first', 'the two environments are selected by place.env: home-room, flat-first');
+ok(HOME.id === 'home-room' && FLAT.id === 'flat-first' && ENV_IDS.join() === 'home-room,flat-first', 'the two environments are selected by place.env: home-room, flat-first');
+ok(!/\bimport\b/.test(strip(read('js/lifesim/view3d/env-views.js'))) && !/from '\.\/(stage-room|env-home|env-flat|kit|room-env)\.js'/.test(read('js/lifesim/view3d/qa-env.js')) && /import\(STAGE_MOD\)/.test(read('js/lifesim/view3d/qa-env.js')), 'the views import nothing, and the QA page reaches the stage (and three.js) by dynamic import only — the plain view needs no 3D code');
 ok(BACKGROUND_IDS.join() === 'rich,middle,poor' && BACKGROUND_IDS.every((b) => read('js/lifesim/content/openings.js').includes(`id: '${b}'`)), 'the three dressings of the home are the background ids of content/openings.js (rich, middle, poor)');
 ok(VARIANT_IDS.join() === 'moving-in,settled', 'the flat has two dressings by place.variant');
 for (const [DEF, DRESS] of ENVS) {
@@ -160,7 +162,7 @@ for (const id of ['parent-f', 'parent-m', 'friend-m']) {
 }
 // --- download budget, from the files (the browser suite measures the same on the wire): three.js + code + player + other person + props
 { const size = (f) => statSync(join(ROOT, f)).size, code = ['vendor/three/build/three.module.min.js', 'vendor/three/examples/jsm/loaders/GLTFLoader.js', 'vendor/three/examples/jsm/utils/BufferGeometryUtils.js', 'vendor/three/examples/jsm/utils/SkeletonUtils.js',
-    ...['stage-room', 'room-env', 'room-kit', 'env-home', 'env-flat', 'kit', 'nav', 'anim', 'character', 'quality', 'qa-env', 'qa-boot', 'labels'].map((n) => `js/lifesim/view3d/${n}.js`)].reduce((a, f) => a + size(f), 0);
+    ...['stage-room', 'room-env', 'room-kit', 'env-home', 'env-flat', 'env-views', 'kit', 'nav', 'anim', 'character', 'quality', 'qa-env', 'qa-boot', 'labels'].map((n) => `js/lifesim/view3d/${n}.js`)].reduce((a, f) => a + size(f), 0);
   const suffix = { low: '-lo', medium: '-md', high: '' };
   for (const [DEF, DRESS] of ENVS) for (const dress of Object.values(DRESS)) for (const [tier, limit] of [['low', 2.5], ['medium', 4.0]]) {
     const other = DEF === HOME ? 'parent-f' : 'friend-m', cast = ['hero-n', other].reduce((a, id) => a + size(CD + id + suffix[tier] + '.glb') + size(CD + id + '-anims.glb') + size(CD + id + '.json'), 0);
@@ -169,7 +171,7 @@ for (const id of ['parent-f', 'parent-m', 'friend-m']) {
   } }
 
 // --- the code keeps the rules of the view (as tests/lifesim_view3d.test.mjs checks them for the shop's files)
-for (const f of ['stage-room', 'room-env', 'room-kit', 'env-home', 'env-flat', 'qa-env']) {
+for (const f of ['stage-room', 'room-env', 'room-kit', 'env-home', 'env-flat', 'env-views', 'qa-env']) {
   const src = strip(read(`js/lifesim/view3d/${f}.js`));
   ok(!/\b(dispatch|sceneView|boardView|Math\.random|Date\.now)\b/.test(src), `${f}.js never touches the game, wall-clock time or Math.random`);
   ok(!/\b(fetch|XMLHttpRequest|localStorage|sessionStorage|indexedDB)\b/.test(src), `${f}.js makes no network call of its own and touches no storage`);
