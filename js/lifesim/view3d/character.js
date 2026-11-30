@@ -21,6 +21,8 @@ export const WORLD_TINT = Object.freeze([0.93, 0.89, 0.85]);
 export const CAST = Object.freeze({
   'hero-m': { role: 'player', g: 'm', arms: 13 }, 'hero-f': { role: 'player', g: 'f', arms: 8 }, 'hero-n': { role: 'player', g: 'n', arms: 10 },
   'shop-owner-f': { role: 'shop-owner', g: 'f', arms: 10 }, 'shop-owner-m': { role: 'shop-owner', g: 'm', arms: 8 },
+  // [life-env] the people of the home scenes (env-home.js, env-flat.js): a parent of each form, a friend
+  'parent-f': { role: 'parent', g: 'f', arms: 10 }, 'parent-m': { role: 'parent', g: 'm', arms: 8 }, 'friend-m': { role: 'friend', g: 'm', arms: 8 },
 });
 const TIER_SUFFIX = { high: '', medium: '-md', low: '-lo' };
 /** The files of a character for a tier's `asset` ('high' | 'medium' | 'low'): the model differs per tier, tracks and manifest do not. */

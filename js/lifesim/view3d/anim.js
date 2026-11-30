@@ -24,10 +24,10 @@ import * as THREE from 'three';
 export const CLIPS = Object.freeze(['idle', 'walk', 'turn', 'sit', 'stand', 'talk', 'listen', 'phone', 'document', 'success', 'disappointment']);
 /** The clip names a tracks file (assets/lifesim/cast/<id>-anims.glb) may hold. `idle` and `inspect` are optional (an NPC has no inspect). */
 export const FILE_CLIPS = Object.freeze(['idle', 'inspect', 'walk', 'sit_idle', 'sit_down', 'stand_up', 'talk', 'listen', 'phone', 'agree', 'confused']);
-const GESTURES = ['talk', 'listen', 'phone', 'document', 'success', 'disappointment'];
-const GESTURE_CLIP = { talk: 'talk', listen: 'listen', phone: 'phone', success: 'agree', disappointment: 'confused', document: 'inspect' };
+const GESTURES = ['talk', 'listen', 'phone', 'document', 'success', 'disappointment', 'wave'];   // [life-env] 'wave': a greeting — only a character whose tracks file carries the optional clip `wave` shows it; it is not in CLIPS / FILE_CLIPS
+const GESTURE_CLIP = { talk: 'talk', listen: 'listen', phone: 'phone', success: 'agree', disappointment: 'confused', document: 'inspect', wave: 'wave' };
 /** [first second, last second] of the library clip that is used, and whether the gesture loops while it is held. */
-const GESTURE_USE = { talk: [0, 5.1], listen: [0, 9.3], phone: [0, 10], success: [0, 4.0], disappointment: [0, 3.6], document: [0, 5.5] };
+const GESTURE_USE = { talk: [0, 5.1], listen: [0, 9.3], phone: [0, 10], success: [0, 4.0], disappointment: [0, 3.6], document: [0, 5.5], wave: [0, 4.0] };
 const FADE_IN = 0.35, FADE_OUT = 0.45;
 const DEG = Math.PI / 180, TAU = Math.PI * 2;
 export const WALK_CLIP_SPEED = 0.66;   // only the default when no manifest value is passed   // m/s the feet of the walk clip imply at timeScale 1 (hero.json → animations.clips.walk.speedMps)
@@ -51,10 +51,10 @@ export function createAnimator(rig, opts = {}) {
   const { bone, group } = rig, clips = opts.clips || new Map();
   const mixer = new THREE.AnimationMixer(rig.model), act = {};
   const make = (key, clip, loop) => { const a = mixer.clipAction(clip); a.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity); a.clampWhenFinished = !loop; a.enabled = true; a.setEffectiveWeight(0); a.play(); act[key] = a; return a; };
-  for (const n of FILE_CLIPS) { const c = clips.get(n); if (c) make(n, c, !['sit_down', 'stand_up', 'agree', 'confused', 'inspect'].includes(n)); }
+  for (const n of [...FILE_CLIPS, 'wave']) { const c = clips.get(n); if (c) make(n, c, !['sit_down', 'stand_up', 'agree', 'confused', 'inspect', 'wave'].includes(n)); }   // [life-env] + the optional 'wave'
   // a file without its own calm idle stands on the upright `listen` clip, played slowly
   const ownIdle = !!act.idle; if (!ownIdle && clips.get('listen')) { const c = clips.get('listen').clone(); c.name = 'idle'; make('idle', c, true); }
-  const use = { ...GESTURE_USE }; for (const [g, k] of [['success', 'agree'], ['disappointment', 'confused'], ['document', 'inspect']]) if (act[k]) use[g] = [0, act[k].getClip().duration - 0.04];
+  const use = { ...GESTURE_USE }; for (const [g, k] of [['success', 'agree'], ['disappointment', 'confused'], ['document', 'inspect'], ['wave', 'wave']]) if (act[k]) use[g] = [0, act[k].getClip().duration - 0.04];
   // seated gestures: the same clips, upper body only
   for (const g of Object.keys(GESTURE_CLIP)) { const c = clips.get(GESTURE_CLIP[g]); if (c) make(g + ':upper', new THREE.AnimationClip(c.name + ':upper', c.duration, c.tracks.filter((t) => UPPER.test(t.name))), true); }
   const missing = FILE_CLIPS.filter((n) => !act[n]);
@@ -84,7 +84,7 @@ export function createAnimator(rig, opts = {}) {
 
   // ---- public control
   function play(name, o = {}) {
-    if (!CLIPS.includes(name)) return false;
+    if (!CLIPS.includes(name) && name !== 'wave') return false;   // [life-env] 'wave' is accepted (and changes nothing for a character without the clip)
     if (name === 'idle') { st.gesture = null; st.gHold = false; if (st.sitPhase !== 'none') standUp(); st.sitHold = false; loco.script = [{ type: 'walk', to: [0, 0], final: 0 }]; setClip(st.sit > 0.01 || loco.pos.length() > 0.05 || Math.abs(wrap(loco.yaw)) > 0.02 ? 'idle-return' : 'idle'); return true; }
     if (GESTURES.includes(name)) {
       if (st.gesture !== name) { st.gT = 0; const c = GESTURE_CLIP[name]; if (c && st.w[name] < 0.02) for (const k of [c, name + ':upper']) if (act[k]) act[k].time = name === 'listen' && !ownIdle ? 4.5 : use[name][0]; }
@@ -205,7 +205,7 @@ export function createAnimator(rig, opts = {}) {
     if (act.idle) act.idle.timeScale = st.ambient * (ownIdle ? 1 : IDLE_RATE);
     for (const k of ['sit_idle', 'talk', 'listen', 'phone', 'talk:upper', 'listen:upper', 'phone:upper', 'success:upper', 'disappointment:upper', 'document:upper']) if (act[k]) act[k].timeScale = k === 'sit_idle' ? st.ambient : 1;
     // one-shot gestures run once through their window and hold its last pose while they fade
-    for (const g of ['success', 'disappointment', 'document']) { const a = act[GESTURE_CLIP[g]], u2 = use[g]; if (a) { if (st.w[g] > 0 && a.time >= u2[1]) { a.time = u2[1]; a.timeScale = 0; } else a.timeScale = st.w[g] > 0 ? 1 : 0; } }
+    for (const g of ['success', 'disappointment', 'document', 'wave']) { const a = act[GESTURE_CLIP[g]], u2 = use[g]; if (a) { if (st.w[g] > 0 && a.time >= u2[1]) { a.time = u2[1]; a.timeScale = 0; } else a.timeScale = st.w[g] > 0 ? 1 : 0; } }
     untouch(); mixer.update(dt);
 
     // -- the procedural layer
