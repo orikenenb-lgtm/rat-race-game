@@ -477,3 +477,15 @@ run `PYTHONDONTWRITEBYTECODE=1 python3 tests/lifesim_3d_e2e.py [--only=…] [--o
 Rebuilding the model needs the Blender export and `@gltf-transform` + `sharp` installed outside the repository (`ASSETS.md`).
 Screenshots: `/home/claude/audit/shots/life-3d/` (59 files): `390_*` and `1280_*` (face, full, back, 8 walk frames, 4 sit,
 6 gestures, turn, both lights, the page), `page_<size>` ×4, the three fallback cards, `quality_medium_dpr2`, `flag_off_qa`.
+
+## Worker scene 3D — the reference scene in 3D + the Meshy rig and clips (branch `work/life-scene3d`, from `work/life-3d` 4228039)
+
+Status line (kept current while working — resume from here): **in progress.** Committed so far: navigation grid, component
+kit, `street-shop` environment, the stage, the wiring into `life.html`, the Meshy rig + clip animator, the asset tool,
+`tests/lifesim_scene3d_e2e.py`, `tests/lifesim_scene_nav.test.mjs`. Details, counts and gaps are filled in at the end of this section.
+
+How to resume: `cd /home/claude/wt-life-fix && git status && git log --oneline -8`; serve with
+`python3 -m http.server 14900 --bind 127.0.0.1`; play: `http://127.0.0.1:14900/life.html?ff=lifesim` (seed 7, "מעמד ביניים":
+the shop is the fifth roll); run `PYTHONDONTWRITEBYTECODE=1 python3 tests/lifesim_scene3d_e2e.py [--only=…]`,
+`node tests/lifesim_scene_nav.test.mjs`, `node tests/lifesim_view3d.test.mjs`. Rebuild the hero files:
+`LIFESIM_TOOLS=/home/claude/tools3d node tools/lifesim-hero-asset.mjs /home/claude/meshy_assets/hero`.

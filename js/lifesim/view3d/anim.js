@@ -140,7 +140,7 @@ export function createAnimator(rig, opts = {}) {
       // a scene's collision: never step into what is not floor. Slide along the obstacle when one axis is free, else stop.
       if (bounds(nx, loco.pos.z)) nz = loco.pos.z; else if (bounds(loco.pos.x, nz)) nx = loco.pos.x; else { nx = loco.pos.x; nz = loco.pos.z; loco.v = 0; }
       st.blocked += dt;
-    }
+    } else st.blocked = Math.max(0, st.blocked - dt);
     st.walked += Math.hypot(nx - loco.pos.x, nz - loco.pos.z); loco.pos.x = nx; loco.pos.z = nz;
     // how much of the walk is in the pose: by speed, and a little while turning on the spot (so the feet step, not pivot)
     // two cascaded followers: the blend starts and ends without a kink (a linear ramp makes the hips hitch at both ends)

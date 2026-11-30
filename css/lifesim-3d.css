@@ -66,7 +66,7 @@
 .s3-pt[data-side=l] .s3-lb{left:50px}
 .s3-pt[data-side=r] .s3-lb{right:50px}
 .s3-pt:focus-visible .s3-lb,.s3-pt:hover .s3-lb{display:block}
-.ls-app .s3-name{position:absolute;left:0;top:0;translate:-50% 0;margin:0;max-width:150px;padding:3px 10px;border-radius:var(--r-pill);background:var(--paper);color:var(--ink);font-size:var(--fs-sm);font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;box-shadow:var(--shadow-s)}
+.ls-app .s3-name{position:absolute;left:0;top:0;translate:-50% 0;margin:0;max-width:min(260px,80%);padding:3px 10px;border-radius:var(--r-pill);background:var(--paper);color:var(--ink);font-size:var(--fs-sm);font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;box-shadow:var(--shadow-s)}
 .ls-app .s3-name[hidden],.ls-app .s3-caption[hidden],.s3-load[hidden]{display:none}
 .ls-app .s3-caption{position:absolute;inset-inline:8px;bottom:8px;margin:0;padding:5px 12px;border-radius:var(--r-md);background:var(--paper);color:var(--ink);font-size:var(--fs-sm);font-weight:700;text-align:center;pointer-events:none;box-shadow:var(--shadow-s);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ls-app .s3-caption[data-kind=blocked]{color:var(--red)}

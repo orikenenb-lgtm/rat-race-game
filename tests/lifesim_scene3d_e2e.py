@@ -194,7 +194,7 @@ async def sec_blocked(b):
     a = await ev(pg, "(async () => { const L = await import('./js/lifesim/index.js'); return L.game.sceneView(JSON.parse(localStorage.getItem('rr2-life:main')).state).actions.find((x) => x.id === 'buy-cash'); })()")
     el = pg.locator('#lsStage [data-point="pt-buy-cash"]'); await ev(pg, f"{ST}.debug.points()")
     aria = [await el.get_attribute('aria-disabled'), await el.get_attribute('aria-label'), await el.get_attribute('data-state')]
-    await el.tap(); await adv(pg, 0.5); cap = await pg.inner_text('#lsStage .s3-caption'); h = await ev(pg, f"{ST}.debug.hero()")
+    await el.tap(force=True); await adv(pg, 0.5); cap = await pg.inner_text('#lsStage .s3-caption'); h = await ev(pg, f"{ST}.debug.hero()")
     check(a['state'] == 'blocked' and aria[0] == 'true' and aria[2] == 'blocked' and a['reason'] in aria[1], f'blocked: the point of a blocked action is visible, marked, and named with its reason ("{aria[1]}")')
     check(a['reason'] in cap.replace('⁨', '').replace('⁩', '') and not h['travelling'] and core(before) == core(await state(pg)) and (await flow(pg)) == 'scene-active', f'blocked: a tap on it shows the Hebrew reason from the scene view ("{cap}"), walks nowhere and changes nothing')
     await shot(pg, 'blocked_390'); await ctx.close()
@@ -213,8 +213,10 @@ async def sec_keys(b):
     ok = await pg.evaluate("document.activeElement && document.activeElement.dataset.point === 'way-in'"); await pg.keyboard.press('Enter'); t = await arrive(pg)
     check(ok and t[-1]['zone'] == 'in', 'keys: Tab reaches the way in, Enter walks the character into the shop')
     await pg.focus('#lsStage canvas')
-    for k, sec in (('ArrowUp', 1.6), ('ArrowLeft', 0.9)):
-        await pg.keyboard.down(k); await adv(pg, sec); await pg.keyboard.up(k); await adv(pg, 0.5)
+    await pg.keyboard.down('ArrowUp'); await adv(pg, 1.6); await pg.keyboard.up('ArrowUp'); await adv(pg, 0.5)
+    for _ in range(12):                                   # along the counter, until the nearest point is the owner
+        if (await pg.inner_text('#lsStage .s3-caption')).startswith('לדבר'): break
+        await pg.keyboard.down('ArrowLeft'); await adv(pg, 0.3); await pg.keyboard.up('ArrowLeft'); await adv(pg, 0.4)
     near = await pg.inner_text('#lsStage .s3-caption'); await pg.keyboard.press('Enter'); await arrive(pg); await pg.wait_for_selector('#lsDialogue')
     check((await flow(pg)) == 'dialogue', f'keys: walking to the counter with the arrows names the nearest point ("{near}"); Enter uses it — the conversation opens')
     foc = await pg.evaluate("document.activeElement && document.activeElement.id"); await pg.keyboard.press('Tab')

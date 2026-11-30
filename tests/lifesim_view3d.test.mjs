@@ -52,7 +52,13 @@ for (const f of readdirSync(join(ROOT, DIR)).filter((n) => n.endsWith('.js'))) {
   }
   ok(!/\b(fetch|XMLHttpRequest|localStorage|sessionStorage|indexedDB)\b/.test(src.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')), `${f} does no network call of its own and touches no storage`);
 }
-for (const f of ['js/lifesim/ui/main.js', 'js/main.js', 'js/lobby.js', 'index.html', 'life.html']) ok(!/view3d|lifesim-3d|assets\/lifesim/.test(read(f)), `${f} does not reference the 3D view (it is reached only from life-qa.html)`);
+for (const f of ['js/lifesim/ui/main.js', 'js/main.js', 'js/lobby.js', 'index.html']) ok(!/view3d|lifesim-3d|assets\/lifesim/.test(read(f)), `${f} does not reference the 3D view`);
+// life.html shows a scene in 3D: the only way to the 3D code is ONE dynamic import in the scene view (nothing static, so a board-only visit fetches no three.js)
+const sceneJs = read('js/lifesim/ui/views/scene.js'), statics = [...sceneJs.matchAll(/^import\s[^;]*?from\s*['"]([^'"]+)['"]/gm)].map((m) => m[1]);
+ok(statics.every((x) => !/view3d|three/.test(x)), `ui/views/scene.js imports nothing of the 3D view statically (${statics.join(', ')})`);
+ok(/const STAGE_MOD = '\.\.\/\.\.\/view3d\/stage\.js'/.test(sceneJs) && (sceneJs.match(/import\(STAGE_MOD\)/g) || []).length === 2, 'the stage is reached by dynamic import only (on a roll that lands on a scene, and when the scene starts)');
+ok(!/view3d|assets\/lifesim/.test(read('life.html')) && /"three":"\.\/vendor\/three\/build\/three\.module\.min\.js"/.test(read('life.html')) && /css\/lifesim-3d\.css/.test(read('life.html')), 'life.html carries the import map and the stage stylesheet, and no 3D script or asset by itself');
+for (const f of ['js/lifesim/view3d/stage.js', 'js/lifesim/view3d/env-shop.js', 'js/lifesim/view3d/kit.js', 'js/lifesim/view3d/nav.js']) ok(!/\b(dispatch|sceneView|boardView|Math\.random|Date\.now)\b/.test(read(f).replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')), `${f} never touches the game (no dispatch, no view function), wall-clock time or Math.random`);
 ok(/flag\('lifesim'\) !== true/.test(read(`${DIR}/qa-boot.js`)) && !/from\s*['"]\.\/(viewer|qa)\.js/.test(read(`${DIR}/qa-boot.js`)), 'the gate checks the flag before any dynamic import of the viewer');
 ok(/"three":"\.\/vendor\/three\/build\/three\.module\.min\.js"/.test(read('life-qa.html')), 'life-qa.html maps three to the vendored build');
 
@@ -63,12 +69,25 @@ for (const [k, file] of [['high', 'hero.glb'], ['low', 'hero-lo.glb']]) {
   ok(v.bytes === statSync(p).size && v.sha256 === createHash('sha256').update(buf).digest('hex'), `${file} is the file the manifest describes`);
   ok(buf.readUInt32LE(0) === 0x46546c67 && buf.readUInt32LE(4) === 2, `${file} is a binary glTF 2.0`);
   ok(v.bytes <= 2.5 * 1048576, `${file} ≤ 2.5 MB (${v.bytes})`);
-  ok(v.bones[0] === 53 && v.animations === 0 && v.meshes.every((m) => m.morphTargets === 0), `${file}: 53 bones, no baked animation, no morph targets (as documented)`);
+  ok(v.bones[0] === 24 && v.animations === 0 && v.meshes.every((m) => m.morphTargets === 0), `${file}: the 24 bones of the Meshy biped skeleton, no animation inside the model file, no morph targets (as documented)`);
   ok(v.textures.every((t) => t.mime === 'image/webp'), `${file}: textures are WebP`);
 }
 ok(man.variants.low.bytes < man.variants.high.bytes && man.variants.high.triangles < man.source.triangles, 'the low file is smaller; the run-time file has fewer triangles than the export');
 ok(statSync(join(ROOT, 'assets/lifesim/hero/hero-card.webp')).size < 40000, 'the 2D card picture is small');
+// the animation tracks: one small file, the clips the animator names, the measured walk speed the animator uses
+const an = man.animations, ap = join(ROOT, 'assets/lifesim/hero', an.file), ab = readFileSync(ap);
+ok(an.bytes === statSync(ap).size && an.sha256 === createHash('sha256').update(ab).digest('hex') && ab.readUInt32LE(0) === 0x46546c67, 'hero-anims.glb is the file the manifest describes');
+ok(an.bytes < 400 * 1024, `the tracks of all clips weigh ${an.bytes} bytes (< 400 KB) — the ten source files were ${Object.values(man.source.clipFiles).reduce((a, f) => a + f.bytes, 0)} bytes`);
+const aj = JSON.parse(ab.subarray(20, 20 + ab.readUInt32LE(12)).toString('utf8'));
+ok(!aj.meshes && !aj.images && !aj.textures && !aj.skins, 'hero-anims.glb has no mesh, no image and no skin — tracks only');
+const animSrc = read('js/lifesim/view3d/anim.js'), fileClips = /FILE_CLIPS = Object\.freeze\(\[([^\]]+)\]/.exec(animSrc)[1].replace(/['\s]/g, '').split(',');
+ok(aj.animations.map((a) => a.name).sort().join() === [...fileClips].sort().join() && Object.keys(an.clips).sort().join() === [...fileClips].sort().join(), `the file holds exactly the clips the animator plays (${fileClips.join(', ')})`);
+ok(aj.nodes.map((n) => n.name).join() === man.variants.high.boneNames.join(), 'the tracks are written for the bones of hero.glb, by name');
+ok(aj.animations.every((a) => a.channels.every((c) => c.target.path === 'rotation' || (c.target.path === 'translation' && aj.nodes[c.target.node].name === 'Hips'))), 'only rotations, and the position of the hips: no scale track, no other bone is moved');
+ok(Math.abs(Number(/WALK_CLIP_SPEED = ([\d.]+)/.exec(animSrc)[1]) - an.clips.walk.speedMps) < 0.005 && an.clips.walk.rootMotion === false && Math.abs(an.clips.walk.hipsTravelM[1]) < 0.01, `the walk has no root motion and the animator walks at the speed its feet imply (${an.clips.walk.speedMps} m/s at 1×)`);
+ok(Object.values(an.clips).filter((c) => c.loop).every((c) => c.loopGapDeg < 1), 'every looping clip closes on itself (< 1° between its last and first key)');
+ok(an.measuredButNotShipped && an.measuredButNotShipped.idle && !fileClips.includes('idle'), 'the library idle is measured, documented and not shipped');
 const A = read('docs/life-sim/ASSETS.md');
-for (const w of ['MakeHuman', 'CC0', 'MPFB', 'GPL', 'makehuman_system_assets', 'hair01', 'culturalibre_hair_05', 'shirts01', 'namuhekam_male_polo_shirt', 'pants01', 'cortu_cargo_pants', 'static.makehumancommunity.org/assets/assetpacks', 'gltf-transform', man.source.sha256.slice(0, 16)]) ok(A.includes(w), `ASSETS.md names ${w}`);
+for (const w of ['MakeHuman', 'CC0', 'MPFB', 'GPL', 'makehuman_system_assets', 'hair01', 'culturalibre_hair_05', 'shirts01', 'namuhekam_male_polo_shirt', 'pants01', 'cortu_cargo_pants', 'static.makehumancommunity.org/assets/assetpacks', 'gltf-transform', 'Meshy', '01a22ce1-c66f-7671-8641-1aecbf1eb99f', 'to be confirmed by the owner', 'hero-anims.glb', man.source.sha256.slice(0, 16)]) ok(A.includes(w), `ASSETS.md names ${w}`);
 
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

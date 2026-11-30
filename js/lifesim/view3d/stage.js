@@ -54,7 +54,7 @@ export function createStage(host, opts = {}) {
   const O = { base: '', quality: 'auto', reducedMotion: 'auto', intro: true, start: null, camera: 'fixed', env: ENV_ID, shop: 'kiosk', onAction: null, onSay: null, onLost: null, onTier: null, ...opts };
   const S = { status: 'loading', reason: null, phase: 'loading', tier: null, gl: null, disposed: false, paused: false, hidden: false, off: false, reduced: false, zone: 'out', cam: 'street', mode: CAMERA_MODES.includes(O.camera) ? O.camera : 'fixed',
     flow: null, view: null, pending: null, goal: null, keys: new Set(), recoveries: 0, replans: 0, fired: 0, refused: 0, renders: 0, lost: false, lightK: 0, frontK: 0, load: { ms: 0, bytes: 0, firstFrameMs: 0 }, autoStepped: 0 };
-  let renderer = null, canvas = null, scene = null, camera = null, lights = null, mats = null, env = null, nav = null, model = null;
+  let renderer = null, canvas = null, scene = null, camera = null, lights = null, mats = null, env = null, nav = null, floor = null, model = null;
   let clips = null, hero = null, owner = null, ring = null, blobTex = null, raf = 0, last = 0, camAnim = null, beat = null, sayT = null;
   const frames = []; let adaptT = 0, lastInfo = { calls: 0, triangles: 0 }, t0 = performance.now(), loadToken = { aborted: false };
   const points = new Map(); let pointSig = '', prev = null;
@@ -159,13 +159,13 @@ export function createStage(host, opts = {}) {
       model = res.gltf.scene; mats = createMaterials();
       env = buildShopEnv(mats, tier, O.shop); scene.add(env.group); for (const m of [mats.matte, mats.satin]) m.shadowSide = THREE.FrontSide;
       env.group.traverse((o) => { if (o.isMesh && !tier.shadow) { o.castShadow = false; } });
-      nav = createNav(NAV);
+      buildNav([]);
       // the hero and the second character (a clone: own skeleton and materials, shared geometry and textures)
       const who = ownerLook(S.view && S.view.cast && S.view.cast[0]);
       const copy = cloneCharacter(model);
       fixMaterials(model, tier); fixMaterials(copy, tier, who.look);
       hero = makeActor(model, 1); owner = makeActor(copy, who.scale); owner.label = who.label;
-      hero.anim.setBounds((x, z) => nav.walkable(x, z));
+      hero.anim.setBounds((x, z) => floor.walkable(x, z));
       const st0 = O.start || ENTRY.street; hero.anim.place(st0.pos[0], st0.pos[1], st0.yaw); owner.anim.place(OWNER_SPOT.pos[0], OWNER_SPOT.pos[1], OWNER_SPOT.yaw);
       S.zone = hero.anim.position.z < 0.1 ? 'in' : 'out'; S.frontK = S.zone === 'in' ? 1 : 0; env.setFront(S.frontK); applyLight(S.frontK);
       ring = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.22, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.012; ring.renderOrder = 3; scene.add(ring);
@@ -190,7 +190,7 @@ export function createStage(host, opts = {}) {
   function applyView(view, first) {
     const d = env.dress(dressOf(view)); host.dataset.variant = d.variant; host.dataset.closed = d.closed ? '1' : '0'; host.dataset.fill = String(d.fill);
     const boxes = d.boxes ? [[-0.1, -1.5, 0.95, -0.82]] : [];
-    if (!nav || nav.extra !== boxes.length) { nav = createNav({ ...NAV, block: [...NAV.block, ...boxes] }); nav.extra = boxes.length; hero.anim.setBounds((x, z) => nav.walkable(x, z)); if (!nav.walkable(hero.anim.position.x, hero.anim.position.z)) recover('place'); }
+    if (!nav || nav.extra !== boxes.length) { buildNav(boxes); if (!floor.walkable(hero.anim.position.x, hero.anim.position.z)) recover('place'); }
     const cast = view.cast && view.cast[0]; if (cast) { owner.label = ownerLook(cast).label; nameEl.textContent = owner.label + (cast.mood ? ' — ' + cast.mood : ''); }
     buildPoints(view);
     // small reactions to what just happened (pictures of results the engine already applied)
@@ -231,6 +231,13 @@ export function createStage(host, opts = {}) {
 
   /* ---------------------------------------------------------------- walking and using points */
   const heroXZ = () => [hero.anim.position.x, hero.anim.position.z];
+  /** Paths are planned on `nav` (a full body radius away from everything). The collision itself uses `floor`: the same
+   *  rectangles 7 cm more generous, so a path that rounds a corner is never stopped by the corner it was planned around. */
+  function buildNav(extra) {
+    nav = createNav({ ...NAV, block: [...NAV.block, ...extra] }); nav.extra = extra.length;
+    floor = createNav({ ...NAV, radius: NAV.radius - 0.07, walk: NAV.walk.map((r) => [r[0] - 0.07, r[1] - 0.07, r[2] + 0.07, r[3] + 0.07]), block: [...NAV.block, ...extra] });
+    if (hero) hero.anim.setBounds((x, z) => floor.walkable(x, z));
+  }
   const inRange = (pt) => { const p = heroXZ(), s = pt.spot.stand; return Math.hypot(p[0] - s[0], p[1] - s[1]) <= (pt.spot.range || 1) && nav.los(p, s); };
   function walkTo(goal, face, pending) {
     const path = nav.path(heroXZ(), goal); if (!path) { caption('אין דרך להגיע לשם.', 'blocked', 2600); return false; }
@@ -271,7 +278,7 @@ export function createStage(host, opts = {}) {
     g.t += dt; const moved = Math.hypot(p[0] - g.from[0], p[1] - g.from[1]);
     if (g.t > 1.2) {
       // no progress for 1.2 s, or held back by an obstacle: plan again from here; the second time, stop and say so
-      if (moved < 0.12 || hero.anim.blocked > 0.5) {
+      if (moved < 0.12) {
         if (g.tries < 1) { const path = nav.path(p, g.to); S.replans++; g.tries++; g.t = 0; g.from = p; if (path) hero.anim.walkPath(path, g.face); else { hero.anim.halt(); S.goal = null; S.pending = null; } }
         else { hero.anim.halt(); S.goal = null; S.pending = null; caption('לא הצלחנו להגיע לשם. אפשר לנסות שוב, או לבחור מרשימת הפעולות.', 'blocked', 5000); }
       } else { g.t = 0; g.from = p; }
@@ -317,7 +324,7 @@ export function createStage(host, opts = {}) {
   function sim(dt) {
     keyWalk();
     hero.anim.update(dt); owner.anim.update(dt); travel(dt);
-    const p = hero.anim.position; if (!nav.walkable(p.x, p.z)) recover('off-floor');
+    const p = hero.anim.position; if (!floor.walkable(p.x, p.z)) recover('off-floor');
     const zone = p.z < 0.12 ? 'in' : 'out';
     if (zone !== S.zone) { S.zone = zone; host.dataset.zone = zone; if (S.phase === 'play') setCam(wantCam()); hint(); }
     const fk = S.zone === 'in' || S.mode === 'third' && false ? 1 : 0, want = S.mode === 'third' ? 0 : fk;
@@ -370,7 +377,7 @@ export function createStage(host, opts = {}) {
     _v.set(owner.anim.position.x, owner.rig.height + 0.12, owner.anim.position.z).project(camera);
     const hp = heroXZ(), nearOwner = Math.hypot(hp[0] - ANCHORS.counter.stand[0], hp[1] - ANCHORS.counter.stand[1]) < 1.6;
     const showName = S.zone === 'in' && _v.z < 1 && Math.abs(_v.x) < 0.9 && Math.abs(_v.y) < 0.9 && (S.flow === 'dialogue' || (!lock && nearOwner));
-    nameEl.hidden = !showName; if (showName) nameEl.style.transform = `translate(${Math.round(clamp((_v.x + 1) / 2 * w, 80, w - 80))}px, ${Math.round(clamp((1 - _v.y) / 2 * h - 30, 4, h - 40))}px)`;
+    nameEl.hidden = !showName; if (showName) nameEl.style.transform = `translate(${Math.round(clamp((_v.x + 1) / 2 * w, 135, w - 135))}px, ${Math.round(clamp((1 - _v.y) / 2 * h - 30, 4, h - 40))}px)`;
     if (!lock && near && capEl.dataset.kind !== 'blocked' && !S.goal) { const t = near.label; if (capEl.textContent !== t) caption(t, 'near'); }
   }
 
@@ -389,7 +396,7 @@ export function createStage(host, opts = {}) {
       S.lastDisposeInfo = { geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures };
       renderer.dispose(); renderer.forceContextLoss(); canvas.remove(); renderer = null; canvas = null;
     }
-    scene = null; camera = null; lights = null; nav = null; points.clear(); pointsEl.replaceChildren(); pointSig = '';
+    scene = null; camera = null; lights = null; nav = null; floor = null; points.clear(); pointsEl.replaceChildren(); pointSig = '';
   }
 
   const api = {
@@ -455,7 +462,7 @@ export function createStage(host, opts = {}) {
     debug: {
       get counters() { return { fired: S.fired, refused: S.refused, recoveries: S.recoveries, replans: S.replans, renders: S.renders, lastRecover: S.lastRecover || null }; },
       get lastDisposeInfo() { return S.lastDisposeInfo || null; },
-      hero() { return hero ? { x: +hero.anim.position.x.toFixed(3), z: +hero.anim.position.z.toFixed(3), yaw: +hero.anim.yaw.toFixed(3), zone: S.zone, travelling: hero.anim.travelling, clip: hero.anim.clip, onFloor: nav.walkable(hero.anim.position.x, hero.anim.position.z), pending: S.pending } : null; },
+      hero() { return hero ? { x: +hero.anim.position.x.toFixed(3), z: +hero.anim.position.z.toFixed(3), yaw: +hero.anim.yaw.toFixed(3), zone: S.zone, travelling: hero.anim.travelling, clip: hero.anim.clip, onFloor: floor.walkable(hero.anim.position.x, hero.anim.position.z), pending: S.pending } : null; },
       owner() { return owner ? { x: owner.anim.position.x, z: owner.anim.position.z, clip: owner.anim.clip, label: owner.label, height: +owner.rig.height.toFixed(3), heroHeight: +hero.rig.height.toFixed(3) } : null; },
       points() { layoutPoints(); return [...points.values()].map((p) => ({ id: p.id, action: p.action, kind: p.kind, anchor: p.anchor, state: p.a ? p.a.state : 'available', shown: p.shown, x: Math.round(p.x), y: Math.round(p.y), off: !!p.off, inRange: !!p.inRange, label: p.label })); },
       /** Canvas-relative CSS pixels of a spot on the floor (to aim a real tap). */
