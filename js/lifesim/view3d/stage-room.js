@@ -106,13 +106,18 @@ export function createStage(host, opts = {}) {
     if (S.top) { const c = new THREE.Vector3(0, 0, -DEF.SIZE.d / 2); return { pos: new THREE.Vector3(0, 13, -DEF.SIZE.d / 2 + 0.01), target: c, fov: 30 }; }   // QA only: the plan of the room
     let C = DEF.CAMERAS[name] || DEF.CAMERAS.room, target;
     if (name === 'talk' && hero && npc) {
-      // the two people from the side they are open to: the camera stays south of them, on the side away from the nearer wall
-      const h = hero.anim.position, n = npc.anim.position, mx = (h.x + n.x) / 2, mz = (h.z + n.z) / 2, side = mx > 0 ? -1 : 1;
-      target = new THREE.Vector3(mx, 1.1, mz); C = { ...C, dir: [Math.abs(C.dir[0]) * side, C.dir[1], C.dir[2]], w: Math.max(C.w, Math.hypot(h.x - n.x, h.z - n.z) * 0.5 + 0.9) };
+      // the two people seen across the line between them (both faces, nobody's back), from the south: when one stands north
+      // of the other the camera goes to the side — the side away from the nearer wall
+      const h = hero.anim.position, n = npc.anim.position, mx = (h.x + n.x) / 2, mz = (h.z + n.z) / 2, dx = n.x - h.x, dz = n.z - h.z, l = Math.hypot(dx, dz) || 1;
+      let px = -dz / l, pz = dx / l; if (pz < 0) { px = -px; pz = -pz; } if (pz < 0.5) px = Math.abs(px) * (mx > 0 ? -1 : 1);
+      const k = Math.abs(C.dir[0]) / 0.5;
+      target = new THREE.Vector3(mx, 1.1, mz); C = { ...C, dir: [px * k * 0.8, C.dir[1], pz * 0.6 + C.dir[2] * 0.7], w: Math.max(C.w, l * 0.5 + 0.9), inside: true };
     } else { if (name === 'talk') C = DEF.CAMERAS.room; target = new THREE.Vector3(...C.target); if (C.follow && hero) target.x += clamp(hero.anim.position.x * C.follow, -C.followMax, C.followMax); }
     const vf = C.fov * Math.PI / 180, hf = 2 * Math.atan(Math.tan(vf / 2) * a), d = Math.max(C.w / Math.tan(hf / 2), C.h / Math.tan(vf / 2));
     const pos = new THREE.Vector3(...C.dir).normalize().multiplyScalar(d).add(target);
     pos.x = clamp(pos.x, B[0], B[3]); pos.y = clamp(pos.y, B[1], B[4]); pos.z = clamp(pos.z, B[2], B[5]);
+    // a frame that looks in from the side stays in front of the opening: then no wall is ever between the camera and anyone in the room
+    if (C.inside) pos.x = clamp(pos.x, -DEF.SIZE.w / 2 + 0.3, DEF.SIZE.w / 2 - 0.3);
     return { pos, target, fov: C.fov };
   }
   function placeCamera(f) { camera.position.copy(f.pos); camera.fov = f.fov; camera.updateProjectionMatrix(); if (S.top) camera.up.set(0, 0, -1); else camera.up.set(0, 1, 0); camera.lookAt(f.target); camera.userData.target = f.target.clone(); S.dirty = true; }
@@ -484,8 +489,9 @@ export function createStage(host, opts = {}) {
         if (flow === 'dialogue' && npc) {
           const c = [...points.values()].find((p) => p.kind === 'talk' && p.spot), spot = (c && c.spot) || spotOf(Object.keys(DEF.ANCHORS).find((k) => DEF.ANCHORS[k].npc)); S.pending = null;
           if (spot && !S.seat) { if (S.reduced) hero.anim.place(spot.stand[0], spot.stand[1], spot.face); else if (Math.hypot(heroXZ()[0] - spot.stand[0], heroXZ()[1] - spot.stand[1]) > 0.4) { const path = nav.path(heroXZ(), spot.stand); if (path) { hero.anim.walkPath(path, spot.face); S.goal = null; } } else hero.anim.face(spot.face); }
+          if (spot && npc.pose !== 'sit' && !S.reduced) npc.anim.face(Math.atan2(spot.stand[0] - npc.anim.position.x, spot.stand[1] - npc.anim.position.z));   // the other person turns to where the player comes to stand
           npc.anim.play('talk', { hold: true }); hero.anim.play('listen', { hold: true }); caption('');
-        } else if (was === 'dialogue') { clearTimeout(sayT); if (npc) npc.anim.rest(); hero.anim.rest(); }
+        } else if (was === 'dialogue') { clearTimeout(sayT); if (npc) { npc.anim.rest(); if (npc.pose !== 'sit' && !S.reduced) npc.anim.face(DEF.NPC.spot.yaw); } hero.anim.rest(); }
         if (S.phase === 'play') { setCam(wantCam()); if (!locked()) hint(); else if (flow !== 'dialogue') caption(''); }
       }
       S.dirty = true; start();

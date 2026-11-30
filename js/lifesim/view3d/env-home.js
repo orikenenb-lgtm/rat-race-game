@@ -33,7 +33,7 @@ export const DRESSINGS = Object.freeze({
     signs: [['מערכת שעות', 0.34, 0.24, [-0.97, 1.5, -3.588], 0, { bg: 0xf7f3e8, fg: 0x3a3f4a }]] },
   poor: { id: 'poor', label: 'מתקשה', look: LOOKS.poor, blanket: RPAL.blanketGrey, worn: true,
     // a damp stain under the ceiling, a patch of newer plaster, a hairline crack — and one small picture
-    marks: [['back', -1.75, 2.38, 0.9, 0.3, RPAL.stain], ['back', -1.95, 2.18, 0.42, 0.2, 0xc4b594], ['west', -1.0, 2.42, 0.7, 0.24, RPAL.stain], ['east', -2.9, 1.2, 0.62, 0.5, RPAL.patch], ['back', 1.95, 1.9, 0.012, 0.9, 0xb9aa8c], ['west', -2.4, 1.5, 0.3, 0.24, 0xa9bfc4]],
+    marks: [['back', -1.75, 2.36, 0.8, 0.22, 0xd3c6ab, null, 'soft'], ['west', -1.0, 2.38, 0.6, 0.2, 0xd3c6ab, null, 'soft'], ['east', -2.9, 1.2, 0.62, 0.5, 0xe9dfc9], ['back', 1.95, 1.9, 0.012, 0.9, 0xb9aa8c], ['west', -2.4, 1.5, 0.3, 0.24, 0xa9bfc4]],
     signs: [['מערכת שעות', 0.34, 0.24, [-0.97, 1.5, -3.588], 0, { bg: 0xf1ebdc, fg: 0x3a3f4a }]] },
 });
 export const BACKGROUND_IDS = Object.freeze(['rich', 'middle', 'poor']);
@@ -51,7 +51,7 @@ export const HOME = Object.freeze({
     single_bed: { file: R + 'single_bed.glb', tier: 'medium' }, teen_desk: { file: R + 'teen_desk.glb', tier: 'medium' }, desk_chair: { file: R + 'desk_chair.glb', tier: 'medium' },
     wardrobe: { file: R + 'wardrobe.glb', tier: 'medium' }, nightstand_lamp: { file: R + 'nightstand_lamp.glb', tier: 'medium' }, guitar: { file: R + 'guitar.glb', tier: 'medium' },
     backpack: { file: R + 'backpack.glb', tier: 'high' }, old_laptop: { file: R + 'old_laptop.glb', tier: 'high' }, rug: { file: R + 'rug.glb', tier: 'high', tint: [0.9, 0.9, 0.92], sat: 0.7 },
-    bookshelf: { file: R + 'bookshelf.glb', tier: 'high' }, armchair: { file: R + 'armchair.glb', tier: 'high', tint: [0.86, 0.82, 0.8], sat: 0.55 },
+    bookshelf: { file: R + 'bookshelf.glb', tier: 'high' }, armchair: { file: R + 'armchair.glb', tier: 'high', tint: [0.8, 0.78, 0.76], sat: 0.4 },
   }),
   ITEMS: Object.freeze([
     { key: 'bed', kit: (b, d) => bedKit(b, { blanket: d.blanket }), at: [-1.78, -2.52], foot: [1.0, 2.0], prop: 'single_bed', scale: [0.62, 1, 1] },
@@ -63,16 +63,16 @@ export const HOME = Object.freeze({
     { key: 'chair', kit: (b) => chair(b), at: [-0.17, -2.3], yaw: PI, foot: [0.42, 0.42], prop: 'desk_chair' },
     { key: 'wardrobe', kit: (b, d) => wardrobeKit(b, { worn: d.worn }), at: [2.0, -1.5], yaw: -PI / 2, foot: [1.2, 0.6], prop: 'wardrobe', scale: [0.73, 0.975, 0.55] },
     { key: 'guitar', in: ['rich', 'middle'], kit: (b) => guitarKit(b), at: [1.95, -3.5], foot: [0.36, 0.2], prop: 'guitar' },
-    { key: 'backpack', kit: (b) => backpackKit(b), at: [-1.06, -1.3], yaw: 0.9, foot: [0.36, 0.3], prop: 'backpack' },
+    { key: 'backpack', kit: (b) => backpackKit(b), at: [-1.06, -0.9], yaw: 0.9, foot: [0.36, 0.3], prop: 'backpack' },
     { key: 'rug', in: ['rich', 'middle'], kit: (b) => rugKit(b), at: [-0.1, -1.5], prop: 'rug' },
     { key: 'bookshelf', in: ['rich'], kit: (b) => bookshelfKit(b, { fill: 0.9 }), at: [-2.1, -0.72], yaw: PI / 2, foot: [0.96, 0.36], prop: 'bookshelf', scale: [0.6, 1, 0.45] },
-    { key: 'armchair', in: ['rich'], kit: (b) => armchairKit(b), at: [1.78, -0.42], yaw: -2.3, foot: [0.86, 0.86], prop: 'armchair', scale: 0.9 },
+    { key: 'armchair', in: ['rich'], kit: (b) => armchairKit(b), at: [1.72, -0.47], yaw: -2.3, foot: [0.6, 0.6], prop: 'armchair', scale: 0.9 },
     { key: 'curtain', in: ['rich', 'middle'], kit: (b, d) => curtainKit(b, { w: 1.2, h: 1.42, y: 2.26, colour: d.curtain }), at: [-0.17, -3.6] },
     { key: 'ac', in: ['rich'], kit: (b) => acKit(b), at: [-1.62, -3.6], y: 2.3 },
     { key: 'clothes', in: ['middle'], kit: (b) => clothesKit(b), at: [1.35, -0.5], yaw: 0.6 },
     { key: 'laundry', in: ['poor'], kit: (b) => clothesKit(b, { colours: [RPAL.cloth, RPAL.denim, 0xb9b3a4] }), at: [1.95, -3.36], foot: [0.4, 0.3] },
-    { key: 'spare-mattress', in: ['poor'], kit: (b) => { b.box('matte', [0, 0.5, 0], [0.92, 1.0, 0.16], RPAL.mattress, { ao: 0.8, rotX: -0.12 }); b.box('matte', [0, 0.5, 0.16], [0.92, 1.0, 0.16], 0xcfc8b8, { ao: 0.8, rotX: -0.12 }); b.blob([0, 0.006, 0.1], [1.3, 0.8], 0.45); }, at: [2.08, -0.56], yaw: -PI / 2, foot: [0.95, 0.42] },
-    { key: 'storage', in: ['poor'], kit: (b) => boxStackKit(b, { n: 3 }), at: [-2.0, -0.62], yaw: 0.2, foot: [0.6, 0.46] },
+    { key: 'spare-mattress', in: ['poor'], kit: (b) => { b.box('matte', [0, 0.5, 0], [0.92, 1.0, 0.16], RPAL.mattress, { ao: 0.8, rotX: -0.12 }); b.box('matte', [0, 0.5, 0.16], [0.92, 1.0, 0.16], 0xcfc8b8, { ao: 0.8, rotX: -0.12 }); b.blob([0, 0.006, 0.1], [1.3, 0.8], 0.45); }, at: [2.08, -0.45], yaw: -PI / 2, foot: [0.9, 0.42] },
+    { key: 'storage', in: ['poor'], kit: (b) => boxStackKit(b, { n: 3 }), at: [-1.94, -0.62], yaw: 0.2, foot: [0.6, 0.46] },
     { key: 'storage-top', in: ['poor'], kit: (b) => { crate(b, [-0.25, 0, 0], [0.5, 0.26, 0.4], { rotY: 0.05 }); crate(b, [0.3, 0, 0.02], [0.4, 0.2, 0.36], { colour: PAL.cardDark, rotY: -0.1 }); }, at: [2.0, -1.5], y: 1.99, yaw: -PI / 2 },
   ]),
   /**
@@ -82,11 +82,11 @@ export const HOME = Object.freeze({
    */
   ANCHORS: Object.freeze({
     door: { pos: [1.07, 2.14, -3.6], stand: [1.25, -2.9], face: PI, range: 1.0 },
-    parent: { npc: true, pos: [0.8, 2.0, -3.1], stand: [0.55, -2.05], face: 2.9, range: 1.3 },
+    parent: { npc: true, pos: [0.8, 2.0, -3.1], stand: [1.5, -2.7], face: -2.09, range: 1.3 },
     desk: { pos: [-0.17, 1.3, -3.3], stand: [0.39, -2.7], face: PI, range: 0.9, seat: { at: [-0.17, -2.68], face: PI } },
     bed: { pos: [-1.7, 1.05, -2.0], stand: [-1.0, -2.0], face: PI / 2, range: 0.9, seat: { at: [-1.04, -2.0], face: PI / 2 } },
     wardrobe: { pos: [1.86, 2.12, -1.5], stand: [1.3, -1.5], face: PI / 2, range: 1.0 },
-    backpack: { pos: [-1.06, 0.62, -1.3], stand: [-0.4, -1.3], face: -PI / 2, range: 0.9 },
+    backpack: { pos: [-1.06, 0.62, -0.9], stand: [-0.4, -0.9], face: -PI / 2, range: 0.9 },
   }),
   /** The other person: where they stand, where they can sit (the edge of the bed), who plays them. */
   NPC: Object.freeze({

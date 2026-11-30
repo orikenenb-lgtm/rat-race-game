@@ -7,7 +7,7 @@
 // x −w/2 … w/2, z −d … 0. The south wall is not built: the camera looks in through it (a dark cut line marks it).
 //
 // An item:  { key, kit(b, dress), at: [x, z], y?, yaw?, foot?: [w, d] (its footprint, local; omitted = nothing to walk around),
-//             prop?: a key of the environment's FILES, propYaw?, scale?: n | [x, y, z], in?: [dressing ids] }
+//             prop?: a key of the environment's FILES, propYaw? (the file's own front is not +Z), scale?: n | [x, y, z], in?: [dressing ids] }
 // A FILES entry: { file, tier: 'medium' | 'high', tint?: [r, g, b], sat?: 0…1 } — the lowest tier that downloads the file; the
 // LOW tier downloads none: every item is its kit stand-in there, merged into the room's few meshes.
 import * as THREE from 'three';
@@ -87,11 +87,12 @@ export function buildRoom(DEF, mats, tier, dress) {
   for (const sx of [-1, 1]) b.box('matte', [sx * (W / 2 - 0.012), 0.05, -D / 2], [0.024, 0.1, D], L.skirt, { ao: 1 });
   b.box('matte', [0, 0.04, 0.1], [W + 0.4, 0.08, 0.2], L.cut || PAL.wallDark, { ao: 1 });
   b.floor('matte', [0, -0.02, -D / 2 + 1], [W + 9, D + 9], L.ground || 0x6f665a);                          // what is around the room: dark ground, so the room does not hang in the air
-  // wall marks: stains, patches, posters, frames — thin boxes a few millimetres off a wall. [wall, along, y, w, h, colour, frame?]
+  // wall marks: stains, patches, posters, frames — thin boxes a few millimetres off a wall. [wall, along, y, w, h, colour, frame?, 'soft'?]
   for (const mk of dress.marks || []) {
-    const [wl, a, y, mw, mh, col, frame] = mk, t = 0.008;
+    const [wl, a, y, mw, mh, col, frame, soft] = mk, t = 0.008;
     const put = (dw, dh, c, off) => { if (wl === 'back') b.box('matte', [a, y, -D + off], [dw, dh, t], c, { ao: 1 }); else b.box('matte', [(wl === 'west' ? -1 : 1) * (W / 2 - off), y, a], [t, dh, dw], c, { ao: 1 }); };
     if (frame != null) put(mw + 0.06, mh + 0.06, frame, 0.006); put(mw, mh, col, frame != null ? 0.012 : 0.005);
+    if (soft) { put(mw * 0.62, mh * 1.7, col, 0.0055); put(mw * 1.3, mh * 0.5, col, 0.0045); }                      // a stain has no straight outline
   }
   /* ---- openings: a door with what is behind it, a window with the sky behind it and a patch of daylight in front */
   const glassPanes = [];

@@ -22,3 +22,4 @@
 .qe-links{display:flex;flex-wrap:wrap;gap:8px;margin:var(--sp-2) 0 0}
 @media (max-width:860px){.qe-layout{grid-template-columns:1fr}.qe-view{position:static}.qe-stage{height:min(46dvh,500px);min-height:240px}}
 @media (max-height:480px) and (orientation:landscape){.qe-layout{grid-template-columns:minmax(0,1.4fr) minmax(240px,1fr)}.qe-view{position:sticky}.qe-stage{height:calc(100dvh - 96px);min-height:200px}}
+@media (max-height:480px) and (orientation:landscape){.qa-head .ls-lead,.qa-head .ls-kicker{display:none}.qa-head h1{font-size:var(--fs-md);margin:0}.qe-links{margin-top:4px}}
