@@ -67,7 +67,7 @@ export const ECON = Object.freeze({
     // A LIFESTYLE GROWS WITH THE INCOME (sim/credit.js lifestyleCreep): a normal / comfortable month costs, on top of the
     // table, this share of what is earned above `above` ₪ net a month (at the month's prices). Frugal: the table alone.
     // From chapter 2 on — the first year is not touched.
-    creep: { above: 6500, bp: { frugal: 0, normal: 6500, comfortable: 9000 } },
+    creep: { above: 6500, bp: { frugal: 0, normal: 6500, comfortable: 7500 } },
     // the yearly raise: the merit part of a job's raise is multiplied by this (inflation is still added in full)
     meritBp: 5000,
     // A MONTH OFF FROM THE COURSE is a real rest: +3 instead of the usual +2 — it gives a full-time worker a point back,
