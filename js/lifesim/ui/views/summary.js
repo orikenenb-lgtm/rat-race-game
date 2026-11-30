@@ -13,7 +13,8 @@ const monthsText = (n) => (n === 1 ? 'חודש אחד' : n + ' חודשים');
 export function renderSummary(ctx) {
   const st = ctx.st, p = st.person, O = L.openings, ended = st.status !== 'active';
   const tpl = O.TEMPLATES.find((t) => t.id === p.tpl) || { name: '' }, dream = O.DREAMS.find((d) => d.id === p.dream) || { name: p.dream };
-  const ch = L.chapterStatus(st), nw = L.netWorth(st), open = st.goals.openNetWorth, job = st.job ? L.jobById(st.job.id) : null;
+  // every chapter that was played, not only the first (game.js playedChapters); `ch` is the one being played now
+  const played = L.game.playedChapters(st), ch = played[played.length - 1], nw = L.netWorth(st), open = st.goals.openNetWorth, job = st.job ? L.jobById(st.job.id) : null;
   const owned = st.assets || [], people = story.peopleView(st).filter((x) => x.met), notes = ctx.journal().items;
   const answered = st.story && Array.isArray(st.story.history) ? st.story.history.filter((x) => x.choice != null).length : 0;
   const rec = st.record || {}, crises = [];
@@ -23,7 +24,7 @@ export function renderSummary(ctx) {
   if (rec.written > 0) crises.push(`חוב שנמחק מעל התקרה: ${L.money.fmt(rec.written)}.`);
   for (const a of owned.filter((x) => x.status !== 'active')) crises.push(`${a.kind === 'business' ? 'חנות שנסגרה' : 'שותפות שהסתיימה'}: ${a.name}.`);
   if (st.arrears.balance > 0) crises.push(`יש עכשיו חשבונות שלא שולמו: ${L.money.fmt(st.arrears.balance)}.`);
-  const lost = Object.keys((st.chapter && st.chapter.lost) || {});
+  const lost = played.reduce((a, c) => a.concat(c.rows.filter((r) => r.lost != null && !r.done).map((r) => c.chapter + ':' + r.id)), []);
   if (lost.length) crises.push(`${lost.length === 1 ? 'יעד אחד שהושג הפסיק' : lost.length + ' יעדים שהושגו הפסיקו'} להיספר, ומחכים לחזור.`);
   return h('div', { class: 'ls-summary', id: 'lsSummary', 'data-ended': ended ? '1' : '0' },
     h('p', { class: 'ls-kicker' }, ended ? 'סוף הדרך של החיים האלה' : 'סיכום החיים עד עכשיו'),
@@ -53,7 +54,8 @@ export function renderSummary(ctx) {
           row('עבודה', job ? job.name + ' · מאז חודש ' + (st.job.since + 1) : 'בלי עבודה כרגע'),
           row('חודשים עם משכורת', num(st.work.employedMonths)),
           row('מגורים', HOUSING[st.household.housing.kind] || st.household.housing.kind),
-          row('יעדי הפרק', [num(ch.done.length), ' מתוך ', num(ch.total), ch.open ? ' · הפרק פתוח' : ''])),
+          played.map((c) => row(['פרק ', num(c.chapter), ' — ', rich(c.name)], h('span', { 'data-sum-chapter': c.chapter, 'data-done': c.done.length, 'data-total': c.total }, num(c.done.length), ' מתוך ', num(c.total), ' יעדים',
+            c.completedMonth != null ? [' · הושלם בחודש ', num(c.completedMonth + 1)] : c.chapter === ch.chapter ? ' · הפרק הנוכחי' : '')))),
         owned.length ? [h('h3', null, 'עסקים'), h('ul', { class: 'ls-lines' }, owned.map((a) => h('li', null, rich(a.name), ' — ', a.status === 'active' ? [a.kind === 'business' ? 'חנות פעילה' : 'שותפות פעילה', ', שווה היום ', money(L.realisable(a))] : 'נסגר')))] : h('p', { class: 'note' }, 'עוד אין עסק או נכס.')),
       h('section', { class: 'ls-panel', 'aria-labelledby': 'smPplH', id: 'lsSumPeople' },
         h('h2', { id: 'smPplH' }, 'האנשים'),

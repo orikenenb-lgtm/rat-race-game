@@ -26,7 +26,7 @@ export const goalsNeeded = (n, bp = ECON.chapter1.needBp) => Math.floor((n * bp 
 export { CHAPTER1_GOALS, TRACKS };
 
 /** Household spending of month `m`: every expense except the pay-slip tax and what a business paid from its own turnover. */
-function spentIn(st, m) {
+export function spentIn(st, m) {
   const t = monthTotals(st, m); let spent = 0;
   for (const k in t) if (k.startsWith('X:') && k !== 'X:tax' && !k.startsWith('X:business:')) spent += t[k];
   return spent;

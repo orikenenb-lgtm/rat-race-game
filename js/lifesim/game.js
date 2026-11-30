@@ -19,9 +19,14 @@ import * as story from './story.js';
 import * as advisor from './advisor.js';
 import { hashStr } from './rng.js';
 import { chapterStatus } from './sim/goals.js';
+import { goalsOf, chapterList, atEndOfBuilt } from './sim/chapters.js';
+import { DESKS } from './scenes/desk.js';
+import * as invest from './sim/invest.js';
+import { DECISIONS as WORLD_DECISIONS } from './globe/decisions.js';
+import { worldView } from './globe/model.js';
 
-export const SCENES = Object.freeze({ shop });
-export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers });
+export const SCENES = Object.freeze({ shop, ...DESKS });                       // + the three desks of the first year (scenes/desk.js)
+export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers, ...invest.handlers });
 
 /** Board-level decisions that need a confirmation (the same confirm → applying path as a scene decision). */
 const BOARD_DECISIONS = {
@@ -40,10 +45,24 @@ const BOARD_DECISIONS = {
   },
 };
 
+/**
+ * THE CHAPTER BEING PLAYED, with its goals — what every chapter-aware screen and the advisor read (review M2: the board,
+ * the status screen, the summary, the journal and the advisor used to show chapter 1 for ever).
+ * The same shape as chapterStatus() (rows, tracks, rule, total, need, done, missing, holding, open, completedMonth) plus
+ * `chapter` (its number), `name`, and `nextBuilt` (false when the next chapter is only a plan). For a save without
+ * state.world this is chapter 1.
+ */
+export function currentChapter(st) {
+  if (!st.world) return { ...chapterStatus(st), name: 'השנה הראשונה', nextBuilt: true, atEnd: false };
+  const n = st.world.chapter, g = goalsOf(st, n) || { ...chapterStatus(st), name: 'השנה הראשונה' }, list = chapterList(st), next = list.find((c) => c.n === n + 1);
+  return { ...g, nextBuilt: !!(next && next.built), atEnd: atEndOfBuilt(st) };
+}
+/** Every chapter that was opened, with its goals (the summary of a life lists all of them, not only the current one). */
+export const playedChapters = (st) => (st.world ? Object.keys(st.world.opened).map(Number).sort((a, b) => a - b).map((n) => goalsOf(st, n)).filter(Boolean) : [{ ...chapterStatus(st), name: 'השנה הראשונה' }]);
 /** What the advisor may look at for a board question — the same numbers the board screen shows. */
 function advisorView(st) {
   const open = st.scenes.open ? st.scenes.list[st.scenes.open] : null;
-  return { ...simView(st), board: { turnDays: CAL.turnDays, nextTurn: clock.preview(st, CAL.turnDays), nextCycle: clock.cycleNext(st), chapter: chapterStatus(st), card: storyCard(st),
+  return { ...simView(st), board: { turnDays: CAL.turnDays, nextTurn: clock.preview(st, CAL.turnDays), nextCycle: clock.cycleNext(st), chapter: currentChapter(st), card: storyCard(st),
     openScene: open ? { title: open.name, daysLeft: open.deadline - st.clock.day } : null } };
 }
 const answerLines = (a) => [a.snapshot, a.upside, a.risk, 'מה חסר כדי לדעת: ' + a.missing, ...a.options.map((o) => '• ' + o), ...a.assumptions];
@@ -76,6 +95,7 @@ BOARD_DECISIONS.consult = {
 export const help = advisor.help;
 export const helpTopics = advisor.helpTopics;
 
+Object.assign(BOARD_DECISIONS, WORLD_DECISIONS);       // promotion, study, property, fund, the offer abroad (globe/decisions.js)
 const flow = makeFlow({ scenes: SCENES, handlers: HANDLERS, boardDecisions: BOARD_DECISIONS });
 /**
  * THE STORY IS PART OF THE GAME: every month that passes on the board runs the story hook (js/lifesim/story.js) on pay
@@ -93,6 +113,9 @@ export const resume = (st, env) => flow.resume(st, withHooks(env));
 export const advance = (st, days, env) => clock.advance(st, days, { handlers: HANDLERS, hooks: withHooks(env).hooks || {} });
 /** The story card on the table, rendered for this player (null when there is none) — the same object story.card() gives. */
 export const storyCard = (st) => story.card(st, { freeBlocks: simView(st).freeBlocks == null ? undefined : simView(st).freeBlocks });
+
+/** What the globe screen and its list alternative show: chapters, countries, assets, goals, history (globe/model.js). Pure. */
+export { worldView };
 
 /** What the board screen shows. Pure. */
 export function boardView(st) {
@@ -116,7 +139,8 @@ export function boardView(st) {
     advisor: { left: advisor.left(st), quota: st.advisor.quota, used: st.advisor.used, topics: Object.keys(advisor.TOPICS).map((id) => ({ id, label: advisor.TOPICS[id].label, question: advisor.TOPICS[id].question })),
       answers: Object.keys(st.advisor.answered).map((id) => ({ id, topic: st.advisor.answered[id].topic, month: st.advisor.answered[id].m, answer: st.advisor.answered[id].answer })).slice(-6),
       milestones: advisor.milestoneList(st), help: advisor.helpTopics() },
-    chapter: chapterStatus(st),            // the goals with what exactly is counted (rows[]), additive
+    chapter: currentChapter(st),           // the goals of the chapter BEING PLAYED with what exactly is counted (rows[]); .chapter is its number
+    chapters: st.world ? chapterList(st).filter((c) => c.opened != null).map((c) => ({ n: c.n, name: c.name, status: c.status, opened: c.opened, completed: c.completed })) : [{ n: 1, name: 'השנה הראשונה', status: 'current', opened: 0, completed: null }],
     card: storyCard(st), storyEvents: st.story && st.story.last ? st.story.last.events : [],
   };
 }

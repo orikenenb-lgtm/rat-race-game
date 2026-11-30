@@ -17,16 +17,18 @@ import { renderStatus, renderLedger } from './views/status.js';
 import { renderPlan } from './views/plan.js';
 import { renderAdvisor } from './views/advisor.js';
 import { renderSummary } from './views/summary.js';
+import { renderGlobe } from './views/globe.js';
 
 const root = document.getElementById('lsApp'), viewEl = document.getElementById('lsView'), dlg = document.getElementById('lsDlg'), live = document.getElementById('lsLive');
 const LOBBY = './index.html?ff=lifesim';
 const ROLL_MS = 650, STEP_MS = 120;
-const TABS = [['board', 'הלוח', '🎲'], ['status', 'המצב שלי', '📊'], ['plan', 'תוכנית', '🗓'], ['ledger', 'חשבון', '🧾'], ['advisor', 'יועץ ועזרה', '🧭']];
+const TABS = [['board', 'הלוח', '🎲'], ['status', 'המצב שלי', '📊'], ['plan', 'תוכנית', '🗓'], ['ledger', 'חשבון', '🧾'], ['globe', 'גלובוס', '🌍'], ['advisor', 'יועץ ועזרה', '🧭']];
 const toastEl = document.getElementById('lsToast');
 
 let store = null, timer = null, wantFocus = null;
 const ui = { screen: 'loading', tab: 'board', opening: null, last: null, pawnAt: null, sceneLast: null, lastLine: null, ask: null, error: null, autoNote: null,
-  broken: null, online: typeof navigator === 'undefined' ? true : navigator.onLine !== false, planDraft: null, applyHours: 'full', sceneStuck: false, fatal: null, sceneTab: 'known', advLast: null, helpOpen: null, turnNotes: [], loan: null, repay: null };
+  broken: null, online: typeof navigator === 'undefined' ? true : navigator.onLine !== false, planDraft: null, applyHours: 'full', sceneStuck: false, fatal: null, sceneTab: 'known', advLast: null, helpOpen: null, turnNotes: [], loan: null, repay: null,
+  globe: { mode: null, country: 'il', asset: null, chapters: false } };      // the globe screen (views/globe.js): 3D or list, the country and the asset whose card is open
 const trig = () => { const a = document.activeElement; return a && a.dataset ? a.dataset.k || null : null; };
 const freshOpening = () => ({ step: 1, seed: newSeed(), bg: null, dream: null, job: undefined, keep: true, seedErr: null, gender: ['m', 'f', 'n'].includes(store && store.prefs().form) ? store.prefs().form : 'n' });
 
@@ -72,8 +74,10 @@ function absorb(a, r, events) {
       if (r.applied) { ui.advLast = { topic: res.topic, consumed: res.consumed, answer: res.answer }; ui.tab = 'advisor'; wantFocus = '#advAnsH'; announce('התשובה של היועץ הגיעה.'); }
       else { ui.error = r.text || 'השאלה לא נשלחה. שום שאלה לא נוצלה.'; announce(ui.error); }
     } else if (p.scope === 'board') {
-      ui.last = r.applied ? { title: p.label + ' — בוצע', lines: res.proceeds != null ? ['נכנסו לחשבון ' + L.money.fmt(res.proceeds) + ' ממכירת המלאי והציוד.', res.lease ? 'שולמו ' + L.money.fmt(res.lease) + ' על סיום חוזה השכירות.' : null, res.writeOff > 0 ? 'נרשם הפסד של ' + L.money.fmt(res.writeOff) + ' על ההשקעה.' : null, res.loanLeft > 0 ? 'החוב לבעלים הקודם (' + L.money.fmt(res.loanLeft) + ') נשאר.' : null].filter(Boolean) : [], time: [], events, story: ui.turnNotes }
-        : { title: 'לא בוצע', lines: [r.text || 'ההחלטה כבר לא אפשרית. שום דבר לא השתנה.'], time: [], events: [] };
+      const world = !!L.worldDecisions.DECISIONS[p.kind] || ui.tab === 'globe';                            // a decision of the globe screen (globe/decisions.js): its own lines, shown there
+      if (world) wantFocus = '#lsGlobeResH';
+      ui.last = r.applied ? { title: p.label + ' — בוצע', world, lines: Array.isArray(res.lines) ? res.lines : res.proceeds != null ? ['נכנסו לחשבון ' + L.money.fmt(res.proceeds) + ' ממכירת המלאי והציוד.', res.lease ? 'שולמו ' + L.money.fmt(res.lease) + ' על סיום חוזה השכירות.' : null, res.writeOff > 0 ? 'נרשם הפסד של ' + L.money.fmt(res.writeOff) + ' על ההשקעה.' : null, res.loanLeft > 0 ? 'החוב לבעלים הקודם (' + L.money.fmt(res.loanLeft) + ') נשאר.' : null].filter(Boolean) : [], time: [], events, story: ui.turnNotes }
+        : { title: 'לא בוצע', world, lines: [r.text || 'ההחלטה כבר לא אפשרית. שום דבר לא השתנה.'], time: [], events: [] };
       announce(ui.last.title);
     } else {
       ui.sceneLast = r.applied ? { title: (p.label || 'בוצע') + (r.repeat ? ' (כבר נעשה — זו אותה תוצאה)' : ''), lines: res.lines || [], time: res.time ? res.time.lines.concat(events) : events }
@@ -319,7 +323,7 @@ function render() {
     else if (ui.screen === 'opening') body = [banners(), h('main', { id: 'lsMain' }, renderOpening(ctx))];
     else if (ui.screen === 'game' && st) {
       const inScene = !!(st.flow.cur && st.flow.cur.scene);
-      body = shell(st.status !== 'active' || ui.tab === 'summary' ? renderSummary(ctx) : ui.tab === 'status' ? renderStatus(ctx) : ui.tab === 'plan' ? renderPlan(ctx) : ui.tab === 'ledger' ? renderLedger(ctx) : ui.tab === 'advisor' ? renderAdvisor(ctx) : inScene ? renderScene(ctx) : [h('h1', { id: 'lsH', tabindex: '-1', class: 'sr' }, 'הלוח'), renderBoard(ctx)]);
+      body = shell(st.status !== 'active' || ui.tab === 'summary' ? renderSummary(ctx) : ui.tab === 'status' ? renderStatus(ctx) : ui.tab === 'plan' ? renderPlan(ctx) : ui.tab === 'ledger' ? renderLedger(ctx) : ui.tab === 'advisor' ? renderAdvisor(ctx) : ui.tab === 'globe' ? renderGlobe(ctx) : inScene ? renderScene(ctx) : [h('h1', { id: 'lsH', tabindex: '-1', class: 'sr' }, 'הלוח'), renderBoard(ctx)]);
     } else body = h('main', { id: 'lsMain' }, h('div', { class: 'ls-load', role: 'status' }, 'טוען…'));
   } catch (e) { return fatal(e); }
   const act = document.activeElement, key = act && viewEl.contains(act) ? act.dataset.k : null, y = window.scrollY;

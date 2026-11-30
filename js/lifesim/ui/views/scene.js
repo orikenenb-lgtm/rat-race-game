@@ -173,18 +173,22 @@ export function renderScene(ctx) {
   if (flow === 'returning') return h('div', { class: 'ls-scene has-3d', 'data-scene': v.scene, 'data-leaving': '1' }, stageSlot(ctx, v),
     h('div', { class: 'ls-panel ls-load', role: 'status' }, h('h1', { id: 'lsH', tabindex: '-1' }, 'חוזרים ללוח…'), h('div', { class: 'acts' }, h('button', { class: 'primary', k: 'skip-exit', id: 'lsSkipExit', act: () => ctx.send({ type: 'returned' }) }, 'לדלג'))));
   const who = v.cast[0], n = v.numbers, f = who.g === 'f', talking = flow === 'dialogue';
+  // a desk is not a shop (CONTRACT-scene §8.6): a scene that carries `sheet` brings its own words for the header line, the
+  // caption of the price, the name of the "offer" part and its note; a scene without it (the shop) is drawn as before
+  const sh = v.sheet || null, offerName = (sh && sh.sections && sh.sections.offer) || null;
+  const secName = (id, name) => (id === 'offer' && offerName ? offerName : name);
   const of = (type) => v.actions.filter((a) => sectionOf(a.type) === type && a.type !== 'leave');
   const leave = v.actions.find((a) => a.type === 'leave'), last = ui.sceneLast;
   const sec = talking ? 'talk' : SECTIONS.some((s) => s[0] === ui.sceneTab) ? ui.sceneTab : 'known';
   const buys = v.actions.filter((a) => a.type === 'buy'), canBuy = buys.some((a) => a.state !== 'blocked');
   const badge = { check: v.missing.length ? v.missing.length + ' חסרים' : '✓', offer: n.ended ? 'נגמר' : v.offers.length ? String(v.offers.length) : null, decide: canBuy ? 'אפשר' : null };
   const tab = ([id, name]) => h('button', { class: 'ls-sectab', k: 'sec-' + id, 'data-sec': id, 'aria-pressed': String(sec === id), disabledWhy: talking && id !== 'talk' ? 'השיחה פתוחה. מסיימים אותה כדי לעבור.' : null, act: talking && id !== 'talk' ? null : () => ctx.sceneTab(id) },
-    name, badge[id] ? h('small', null, rich(badge[id])) : null);
+    secName(id, name), badge[id] ? h('small', null, rich(badge[id])) : null);
   const section = (id, title, ...kids) => h('section', { class: 'ls-panel ls-sec s-' + id + (sec === id ? ' on' : ''), 'aria-labelledby': 'lsSec-' + id, 'data-section': id, inert: talking && id !== 'talk' && id !== 'known' ? true : null },
     h('h2', { id: 'lsSec-' + id, tabindex: '-1' }, title), kids);
   const acts = (list) => (list.length ? h('ul', { class: 'ls-acts' }, list.map((a) => actionButton(ctx, a))) : null);
   const insultPrice = n.insultBelow, rule = n.insult;
-  return h('div', { class: 'ls-scene' + (on3d ? ' has-3d' : ''), 'data-scene': v.scene, 'data-instance': v.instance, 'data-sec': sec, 'data-view': on3d ? '3d' : 'sheet' },
+  return h('div', { class: 'ls-scene' + (on3d ? ' has-3d' : ''), 'data-scene': v.scene, 'data-instance': v.instance, 'data-sec': sec, 'data-view': on3d ? '3d' : 'sheet', 'data-sheet': sh ? 'desk' : null },
     on3d ? stageSlot(ctx, v) : null,
     // the sheet is its own scroll area: on a phone the picture stays above it and nothing ever scrolls behind the picture
     h('div', { class: 'ls-sheet', id: 'lsSheet' },
@@ -195,7 +199,8 @@ export function renderScene(ctx) {
       h('h1', { id: 'lsH', tabindex: '-1' }, rich(v.title)),
       h('p', { class: 'ls-who' }, h('span', { class: 'ls-avatar', 'aria-hidden': 'true' }, f ? '👩‍💼' : '👨‍💼'), h('span', null, h('b', null, who.name), ' — ', rich(who.role), h('br'), 'מצב רוח: ', h('b', { id: 'lsMood', class: n.ended ? 'ls-warn' : '' }, rich(who.mood)))),
       h('p', null, rich(v.intro)),
-      h('p', { class: 'ls-keyline' }, 'המחיר עכשיו: ', h('b', null, money(n.price)), ' · בחשבון שלך: ', h('b', null, money(n.cash)), ' · תוקף ההצעה: עוד ', rich(days(Math.max(0, n.daysLeft))))),
+      sh && Array.isArray(sh.keyline) ? h('p', { class: 'ls-keyline', id: 'lsKeyline' }, sh.keyline.flatMap((t, i) => (i ? [' · ', h('span', null, t)] : [h('span', null, t)])))
+      : h('p', { class: 'ls-keyline' }, 'המחיר עכשיו: ', h('b', null, money(n.price)), ' · בחשבון שלך: ', h('b', null, money(n.cash)), ' · תוקף ההצעה: עוד ', rich(days(Math.max(0, n.daysLeft))))),
     v.changes.length ? h('section', { class: 'ls-panel ls-changes', 'aria-labelledby': 'lsChgH' }, h('h2', { id: 'lsChgH' }, 'מה השתנה מאז הביקור הקודם'), lines(v.changes)) : null,
     last ? h('section', { class: 'ls-panel ls-result', 'aria-labelledby': 'lsResH', id: 'lsResult' }, h('h2', { id: 'lsResH', tabindex: '-1' }, rich(last.title)), lines(last.lines), last.time && last.time.length ? h('details', { class: 'ls-time', open: true }, h('summary', null, 'הזמן שעבר'), lines(last.time)) : null) : null,
     h('nav', { class: 'ls-secbar', 'aria-label': 'חלקי דף ההחלטה', id: 'lsSecBar' }, SECTIONS.map(tab)),
@@ -212,18 +217,18 @@ export function renderScene(ctx) {
         h('h3', null, 'להתייעץ'), acts(of('check').filter((a) => a.type === 'consult'))),
       section('talk', 'לדבר',
         talking && v.dialogue ? dialogue(ctx, v) : [h('p', { class: 'note' }, 'תשובה של ', who.name, ' היא לא בדיקה. היא נרשמת כמו שנאמרה.'), acts(of('talk'))]),
-      section('offer', 'להתמקח',
+      section('offer', secName('offer', 'להתמקח'),
         n.ended ? h('p', { class: 'ls-ended', id: 'lsTalksEnded', role: 'status' }, h('b', null, 'המשא ומתן על המחיר נגמר.'), ' ', who.name, f ? ' נעלבה' : ' נעלב', ', והמחיר נשאר ', money(n.price), '. עדיין אפשר לקנות במחיר הזה, להמשיך לבדוק, או לוותר.') : null,
         v.offers.length ? [h('h3', null, 'ההצעות שלך עד עכשיו'), h('ol', { class: 'ls-offers', id: 'lsOffers' }, v.offers.map((o) => h('li', { class: o.ended ? 'ended' : o.hardened ? 'hardened' : '', 'data-ended': o.ended ? '1' : null, 'data-hardened': o.hardened ? '1' : null }, money(o.amount), ' — ', offerLine(o, who))))] : null,
         !n.ended && rule ? h('div', { class: 'ls-rule', id: 'lsInsultRule' }, h('h3', null, 'הכלל של הצעה מעליבה'),
           h('p', null, 'הצעה מתחת ל־', h('b', null, money(insultPrice)), ' נחשבת עלבון. מה שעלול לקרות אז: ', h('b', null, rich(pct(rule.endBp))), ' שהמשא ומתן נגמר במקום, ', h('b', null, rich(pct(rule.hardenBp))), ' שהמחיר הנמוך ביותר של הבעלים עולה (ב־', rich(pct(rule.shiftBp)), ' מהמחיר המבוקש). הצעה מעליבה אף פעם לא מביאה הצעה נגדית טובה יותר מהצעה מנומסת.')) : null,
-        n.ended ? null : h('p', { class: 'note' }, 'הסיכוי שליד כל הצעה הוא הסיכוי האמיתי שהיא תתקבל, לפי מה שכבר ידוע. סירוב מביא הצעה נגדית.'),
+        n.ended ? null : h('p', { class: 'note' }, sh && sh.offerNote ? sh.offerNote : 'הסיכוי שליד כל הצעה הוא הסיכוי האמיתי שהיא תתקבל, לפי מה שכבר ידוע. סירוב מביא הצעה נגדית.'),
         acts(of('offer'))),
       section('decide', 'להחליט',
         acts(of('decide')),
         leave ? [h('h3', null, 'לצאת בלי להחליט'), h('ul', { class: 'ls-acts' }, actionButton(ctx, leave)), h('p', { class: 'note' }, rich(v.save.note))] : null)),
     h('div', { class: 'ls-decbar', id: 'lsDecBar', role: 'group', 'aria-label': 'ההחלטה' },
-      h('p', { class: 'ls-decbar-p' }, h('small', null, n.agreed ? 'המחיר שסוכם' : n.ended || n.final ? 'המחיר — סופי' : 'המחיר עכשיו'), h('b', null, money(n.price))),
+      h('p', { class: 'ls-decbar-p' }, h('small', null, sh && sh.priceLabel ? sh.priceLabel : n.agreed ? 'המחיר שסוכם' : n.ended || n.final ? 'המחיר — סופי' : 'המחיר עכשיו'), h('b', null, money(n.price))),
       h('button', { class: canBuy ? 'primary' : '', k: 'bar-decide', id: 'lsBarDecide', disabledWhy: talking ? 'השיחה פתוחה. מסיימים אותה כדי להחליט.' : null, act: talking ? null : () => ctx.sceneTab('decide', true) }, canBuy ? 'להחליט ←' : 'להחליט'),
       leave ? h('button', { k: 'bar-leave', id: 'lsBarLeave', 'data-action': 'leave-top', act: () => ctx.leave() }, '› לצאת') : null),
   ));

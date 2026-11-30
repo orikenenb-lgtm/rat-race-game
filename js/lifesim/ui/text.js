@@ -10,7 +10,7 @@ export const BG_LINE = {
 /** The player's Hebrew form for this layer's own strings: gg(st)('זכר|נקבה|ניטרלי') (lang.js; the engine's texts are already rendered). */
 export const gg = (st) => (body) => L.lang.g(st, body);
 export const GENDERS = [['n', 'בלי מגדר', 'את/ה, מוכן/ה'], ['f', 'בלשון נקבה', 'את, מוכנה'], ['m', 'בלשון זכר', 'אתה, מוכן']];
-export const SQUARE_ICON = { calm: '🏠', errand: '🧾', news: '📰', refund: '💸', people: '👋', shop: '🏪' };
+export const SQUARE_ICON = { calm: '🏠', errand: '🧾', news: '📰', refund: '💸', people: '👋', shop: '🏪', college: '🎓', realty: '🏢', bank: '🏦', career: '💼' };
 export const LIFESTYLE = { frugal: 'חסכונית', normal: 'רגילה', comfortable: 'נוחה' };
 export const HOUSING = { family: 'אצל המשפחה', rent: 'דירה בשכירות', room: 'חדר בדירת שותפים' };
 export const SOURCE = { owner: 'הבעלים אומר/ת', seen: 'ראית בעצמך', checked: 'נבדק על ידי איש מקצוע' };
@@ -61,7 +61,7 @@ export function logLine(e) {
     case 'arrangement-missed': return 'תשלום של הסדר החוב לא שולם החודש. הריבית שלו נוספה לחוב.';
     case 'debt-capped': return 'חלק מהחוב שמעל התקרה נמחק: ' + L.money.fmt(Math.abs(e.d || 0)) + '.';
     case 'advisor-grant': return '🎁 אבן דרך: קיבלת שאלה נוספת ליועץ.';
-    case 'chapter-open': return '🏁 הפרק הראשון נפתח: מספיק יעדים מתקיימים יחד.';
+    case 'chapter-open': return '🏁 הפרק הראשון הושלם: מספיק יעדים מתקיימים יחד, והפרק הבא נפתח.';
     case 'goal-lost': return 'יעד שהושג הפסיק להיספר. הוא יחזור כשהתנאי שלו יתקיים שוב.';
     case 'goal-regained': return 'יעד שאבד חזר להיספר.';
     case 'sick-days': return 'ימי מחלה: התחלת את החודש בלי אנרגיה, והשכר של החודש ירד.';
@@ -74,7 +74,7 @@ export function logLine(e) {
     case 'story-turn': return null;
     case 'story-card': return 'משהו חדש קרה — יש כרטיס שמחכה לתשובה שלך.';
     case 'business-month': return (e.d >= 0 ? 'החנות סיימה חודש ברווח של ' : 'החנות סיימה חודש בהפסד של ') + L.money.fmt(Math.abs(e.d)) + '.';
-    default: return null;
+    default: return L.worldLogLine ? L.worldLogLine(e) : null;      // study, promotion, property, the fund, a collapse (globe/model.js)
   }
 }
 export const chanceText = (bp) => 'כ־' + Math.round(bp / 500) * 5 + '%';

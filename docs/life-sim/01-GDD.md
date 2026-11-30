@@ -319,3 +319,46 @@ memory). A list view with the same cards is always one tap away and is the defau
 
 Marriage and children, military or national service, pensions, real tax law, real market data, multiplayer, ranking,
 purchases. Each is either a later chapter or needs an owner decision.
+
+## 14. Chapters 2 and 3, and the globe **[built, schema 5]** (adds to §10)
+
+- **22 chapters as data** (`content/chapters/index.js`): 1–3 built, 4–22 `planned` — a name, a country and the ONE new
+  dependency each is about (a partner, employees, a second branch, a home, a customer abroad, …). A planned chapter has no
+  goals, cannot be opened and is never shown as available or done; after chapter 3 the game says the next one is not built.
+- **Country ≠ chapter ≠ asset.** 22 chapters play in 15 countries; an asset names its country; no goal asks to own a share
+  of a country's assets.
+- **Chapter 2 "אחריות"** (5 goals, 4 open the next): a step forward at work (level 2, the certificate, or a business of 12
+  months) · six months of income that is not your own hours (a tenant who paid, a business that ran) · a reserve that grows
+  with every property · 12 clean months · net worth + 6 months of outgo. New here: a tenant who remembers how he was
+  treated, an agent who costs money and makes his own mistakes, a course that has to fit in the month.
+- **Chapter 3 "מעבר לים"** (6 goals, 5 open the next): responsibility for others (level 3, or six profitable months of
+  something run by someone else) · six months of rent from another country · six months with two sources of income · a
+  bigger reserve · 12 clean months · net worth + 9 months. New here: Portugal, the euro, an asset that can only be run by
+  an agent. **Design decision:** a salary alone reaches 4 of the 6 — from chapter 3 a second source of income is needed
+  (a rented storage unit is enough); a flat abroad is one goal, not a condition.
+- **The move to the next chapter** happens once, on the bills day the goals hold (no unpaid bill, no debt arrangement), is
+  written in `state.world.opened`, and never removes a country, an asset, a certificate or an earlier opening.
+- **The globe** (`ui/views/globe.js`): a 3D globe and a list that draw the same model (`globe/model.js`): per country — the
+  number and kinds of assets, last month's income and expenses from the ledger, debts, cash flow, the conservative value,
+  goals with what exactly counts and what is missing, opportunities, personal history; per asset — when, how financed,
+  partners, what happened along the way. Everything is read from the state; nothing is written for the screen.
+- **Board:** four of the six "יום רגיל" squares are now the college, the bank, the estate agent (level B desk scenes on the
+  scene contract — `scenes/desk.js`, drawn by the existing decision sheet) and the talk at work (level A).
+
+## 15. After the review of the globe wave **[built, schema 6, rules 4]** (adds to §10, §12, §14)
+
+- **The chapter being played is what every screen shows.** The board's "לאן הולכים", the status screen, the summary (every
+  chapter that was played), the journal (a line when a chapter is completed and when the next one opens), the advisor's
+  answer and its milestones (one question for every chapter completed) all read `game.currentChapter(state)` /
+  `game.playedChapters(state)` — the same object the globe shows.
+- **Chapter 3 can be completed by depth in one track** (rules 4): seven goals, six needed. A career to its top, a shop
+  that has run two profitable years, or two years of rent each reach `depth`; one strong source of income counts for
+  `sources`. A flat abroad and a second source are the wide way to the same six. A life on rules 3 keeps six goals and five.
+- **A collapse never forgives someone who owns things.** The fund is sold toward the debt, a mortgaged property goes to a
+  quick sale and its mortgage is paid from it, and nothing is written off while what is owned could pay. The arrangement
+  screen says so in words, and the collapse warning says it before it happens (`view(st).arrangement.assetRules /
+  assetLines`, `view(st).collapseAssets`).
+- **Study next to a full-time job is hard and possible.** The clerk and the plan screen say what it costs (`time.js
+  studyLoad`); a worn-out month is a month off — unpaid, uncounted, announced — and the course resumes by itself.
+- **The family home ends.** At 21 or 22 the life pays market rent; the status screen says when from the first month.
+- **A desk is not a shop.** The college, the estate agent and the bank carry their own sheet header (`sceneView().sheet`).

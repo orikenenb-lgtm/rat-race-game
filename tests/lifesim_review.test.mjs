@@ -428,7 +428,7 @@ const resigned = (st, edit) => { const s = clone(st); edit(s); return ST.parse(S
   eq([old.advisor.quota, old.advisor.granted], [3, []], 'A (a life on rules 2 keeps the old fixed quota)');
   const owner = inShop(7, { cash: 20000000 }); play(owner, makePilot('naive', { turns: 0 }), NOSTORY); G.advance(owner, 45, NOSTORY);
   ok(owner.advisor.granted.includes('first-business') && owner.advisor.granted.includes('first-income'), 'A buying a first business is a milestone too (' + owner.advisor.granted.join(', ') + ')');
-  const ml = A.milestoneList(st); ok(ml.length === 4 && ml.filter((m) => m.granted).length === 3 && ml.find((m) => m.id === 'year').granted === 2, 'A the list of milestones says which were reached');
+  const ml = A.milestoneList(st).filter((m) => !/^chapter-[2-9]/.test(m.id)); ok(ml.length === 4 && ml.filter((m) => m.granted).length === 3 && ml.find((m) => m.id === 'year').granted === 2, 'A the list of milestones says which were reached');
 
   // ---- a question from the board: propose → confirm → apply, exactly one question
   const b = L.generateOpening(12, { bg: 'middle' }); play(b, makePilot('decliner', { turns: 14, policy: steadyPlan }), NOSTORY);
@@ -449,7 +449,7 @@ const resigned = (st, edit) => { const s = clone(st); edit(s); return ST.parse(S
   }
   ok(G.boardView(b).advisor.answers.length === 4 && L.problems(b).length === 0, 'A the answers are in the board view, the state is healthy');
   const boardAns = Object.values(b.advisor.answered).find((x) => x.topic === 'board').answer;
-  ok(/היעד הקרוב ביותר|כל יעדי הפרק/.test(boardAns.upside) && /בתור הקרוב/.test(boardAns.risk) && /הקוביות קובעות לאן מגיעים/.test(boardAns.missing), 'A the board answer speaks about the next turn and the nearest goal: ' + boardAns.upside.slice(0, 60));
+  ok(/היעד החסר הקרוב|כל \d+ היעדים של פרק/.test(boardAns.upside) && /פרק 1/.test(boardAns.upside) && /בתור הקרוב/.test(boardAns.risk) && /הקוביות קובעות לאן מגיעים/.test(boardAns.missing), 'A the board answer speaks about the next turn and the nearest goal: ' + boardAns.upside.slice(0, 60));
   // unknown topics, an empty quota, and a reload in the middle
   for (const t of ['__proto__', 'constructor', 'shop', undefined]) eq(ask(b, t).reason, 'bad-topic', 'A topic ' + String(t) + ' is not a question');
   const z = L.generateOpening(13, { bg: 'middle' }); z.advisor.used = z.advisor.quota; const r0 = ask(z, 'loan');

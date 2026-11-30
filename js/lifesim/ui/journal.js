@@ -14,8 +14,10 @@ export function snap(st) {
   if (!st) return null;
   let card = null; try { card = L.game.storyCard(st); } catch (e) { card = null; }
   return { month: st.month, day: st.clock.day, card: card ? { id: card.id, title: card.title, tone: card.tone, choices: card.choices.map((c) => ({ id: c.id, label: c.label, later: c.later })) } : null,
-    people: peopleOf(st), quota: st.advisor.quota, chapterOpen: st.goals.completedMonth != null };
+    people: peopleOf(st), quota: st.advisor.quota, chapterOpen: st.goals.completedMonth != null, chapters: chaptersOf(st) };
 }
+/** Which chapters were opened and which were completed — the picture the chapter lines of the journal compare. */
+const chaptersOf = (st) => { const out = {}; try { for (const c of L.game.boardView(st).chapters || []) out[c.n] = { name: c.name, opened: c.opened != null, done: c.status === 'done' }; } catch (e) { /* a save without chapters */ } return out; };
 const REFUSED = { cash: 'לא היה מספיק כסף בחשבון לבחירה הזאת', time: 'לא נשאר בלוק זמן פנוי לבחירה הזאת', unknown: 'הבחירה הזאת כבר לא קיימת בכרטיס', 'not-offered': 'הבחירה הזאת לא הוצעה במצב הזה' };
 /** Title of a card that is no longer on the table: the picture taken before, or the content rendered without its variant. */
 function titleOf(st, before, id) {
@@ -85,7 +87,14 @@ export function notes(before, st) {
     else if (e.type === 'refused') out.push({ ...base, kind: 'note', title: titleOf(st, before, e.id), lines: [`התשובה לא התקבלה: ${REFUSED[e.reason] || 'היא לא אפשרית כרגע'}. הכרטיס עדיין מחכה, ואפשר לבחור אחרת.`] });
     else if (e.type === 'time-with') { const p = story.peopleView(st).find((x) => x.id === e.person); if (p) out.push({ ...base, kind: 'note', title: 'זמן עם ' + p.name, lines: withPeople([e.closer ? 'בלוק הזמן שהקדשת לאנשים הלך לפגישה הזאת.' : 'בלוק הזמן שהקדשת לאנשים הלך לפגישה הזאת. הקשר נשמר כמו שהוא.']) }); }
   }
-  if (!before.chapterOpen && st.goals.completedMonth != null) out.push({ ...base, kind: 'mile', title: 'הפרק הראשון נפתח', lines: ['מספיק יעדים התקיימו יחד ביום החיובים. פרק שנפתח נשאר פתוח.'] });
+  // a line for EVERY chapter that was completed or opened by this action, not only the first one
+  const now = chaptersOf(st), was = before.chapters || {};
+  for (const n of Object.keys(now).map(Number).sort((a, b) => a - b)) {
+    const c = now[n], b = was[n] || { opened: false, done: false };
+    if (c.done && !b.done) out.push({ ...base, kind: 'mile', chapter: n, what: 'done', title: n === 1 ? 'הפרק הראשון הושלם' : `פרק ${n} הושלם: ${c.name}`, lines: ['מספיק יעדים התקיימו יחד ביום החיובים, בלי חשבון פתוח ובלי הסדר חוב. מה שהושג נשאר.'] });
+    if (n > 1 && c.opened && !b.opened) out.push({ ...base, kind: 'mile', chapter: n, what: 'opened', title: `נפתח פרק ${n}: ${c.name}`, lines: ['היעדים החדשים נמצאים במסך "המצב שלי" ובמסך "גלובוס". מה שנבנה עד עכשיו נשאר שלך.'] });
+  }
+  if (!Object.keys(now).length && !before.chapterOpen && st.goals.completedMonth != null) out.push({ ...base, kind: 'mile', chapter: 1, what: 'done', title: 'הפרק הראשון הושלם', lines: ['מספיק יעדים התקיימו יחד ביום החיובים. פרק שנפתח נשאר פתוח.'] });
   if (st.advisor.quota > before.quota) out.push({ ...base, kind: 'mile', title: 'אבן דרך', lines: [`קיבלת ${st.advisor.quota - before.quota === 1 ? 'שאלה נוספת' : (st.advisor.quota - before.quota) + ' שאלות נוספות'} ליועץ. נשארו ${L.advisor.left(st)}.`] });
   return out;
 }

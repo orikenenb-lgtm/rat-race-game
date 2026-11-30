@@ -6,8 +6,14 @@ import { makeStreams, STREAMS, ensureStream } from './rng.js';
 import { ECON, RULES } from './content/economy.js';
 import { CAL } from './content/calendar.js';
 import { BOARD } from './content/board.js';
+import { propsRealisable, propsBook } from './sim/property.js';
+import { fundRealisable, fundBook } from './sim/invest.js';
+import { MARKET } from './content/invest/fund.js';
+import { PROPERTY } from './content/property/market.js';
+import { chapterOf, goalsFor } from './content/chapters/index.js';
+import { CHAPTER1_GOALS } from './content/chapters/ch1.js';
 
-export const SCHEMA = 4;
+export const SCHEMA = 6;
 export const FLOW_STATES = Object.freeze(['board-ready', 'rolling', 'moving', 'landing', 'scene-loading', 'scene-active', 'dialogue', 'confirm', 'applying', 'returning']);
 export const STATUSES = ['active', 'bankrupt'];
 
@@ -31,6 +37,8 @@ export function blankState(seed, rules = ECON.rules) {
     ...schema2Fields(),
     ...schema3Fields(0),
     ...schema4Fields(),
+    ...schema5Fields(0),
+    ...{ world: schema6World(schema5Fields(0).world) },
     log: [],                                   // short human-readable month notes [{m, t, d}] (capped)
     ledger: newLedger(),
   };
@@ -77,6 +85,41 @@ function schema4Fields() {
   return { chapter: { earn: 0, bizNet: 0, bizRan: 0, lost: {}, regain: 0 } };
 }
 
+/**
+ * What schema 5 added (also what the migration from schema 4 creates): the study track, and `world` — chapters 2 and up,
+ * the open countries, properties, the investment fund, the market numbers, promotions, certificates and the personal
+ * history that the globe shows. Nothing here changes a life that does not use it: the market moves in its own numbers only.
+ *   study    null | the course in progress (sim/study.js)
+ *   world    chapter / opened / goals / countries (sim/chapters.js) · props / nextProp / offerN (sim/property.js) ·
+ *            fund / market (sim/invest.js) · career / certs (sim/career.js, sim/study.js) · history (sim/history.js) ·
+ *            lastM, month, bizRan, bizProfit, bizSeen — what the last bills day saw (sim/chapters.js)
+ */
+function schema5Fields(month) {
+  const m = Math.max(0, month - 1);
+  return { study: null, world: { chapter: 1, opened: { 1: 0 }, goals: {}, countries: ['il'], lastM: m, month: null, bizRan: -1, bizProfit: -1, bizSeen: 0,
+    props: [], nextProp: 1, offerN: {},
+    fund: { units: 0, cost: 0, n: 0, since: null, feeM: m, paidIn: 0, paidOut: 0, fees: 0, tax: 0, pending: [], events: [] },
+    market: { m, fundPpm: 1000000, propPpm: 1000000, eurPpm: MARKET.eur.start, hist: [] },
+    career: { top: 1, lastAsk: null, lastJob: null, asks: 0, promos: 0 }, certs: {}, studyN: 0, history: [] } };
+}
+
+/**
+ * What schema 6 added (the review of work/life-globe; also what the migration from schema 5 creates) — all inside
+ * state.world, all counters that start at 0 for a new life:
+ *   career.senior   months in which a salary was paid at level 2 or above (chapter 3's depth goal)
+ *   bizRanN / bizProfitN   months in which a shop of the player posted a result / ended with a profit (the same goal)
+ *   rentN           months in which a tenant paid rent on a property of the player (the same goal)
+ *   goals[n].c.strong      months of the chapter in which earned income alone covered the month 1.2 times over
+ * Optional fields that appear only when they are used: a property listing's `forced` (a collapse put it up for a quick
+ * sale), a fund sale's `toDebt`, an arrangement's `seized` / `fromSales`, world.offerN['<kind>:until'] (the month from
+ * whose bills day the next offer abroad is shown), household.housing.full (the month the family-home discount ended).
+ */
+export function schema6World(w) {
+  const out = { ...w, career: { senior: 0, ...w.career }, bizRanN: w.bizRanN | 0, bizProfitN: w.bizProfitN | 0, rentN: w.rentN | 0, goals: { ...w.goals } };
+  for (const n of Object.keys(out.goals)) { const g = out.goals[n]; if (g && typeof g === 'object' && g.c && typeof g.c === 'object') out.goals[n] = { ...g, c: { strong: 0, ...g.c } }; }
+  return out;
+}
+
 export const ageMonths = (st) => ECON.startAgeMonths + st.month;
 export const ageYears = (st) => Math.floor(ageMonths(st) / 12);
 /** Game calendar: {year ≥ 1, month 1–12}. Month 0 (the opening) is year 1, month 1. Not a real date. */
@@ -97,10 +140,15 @@ export const assetsRealisable = (st) => (Array.isArray(st.assets) ? st.assets.re
  * netWorthBook() is the accountant's number (assets at what was paid): it is what the ledger balances to, and it is shown
  * next to the conservative one wherever a business is owned.
  */
-export const netWorth = (st) => st.household.cash + assetsRealisable(st) - liabilities(st);
-export const netWorthBook = (st) => st.household.cash + assetsBook(st) - liabilities(st);
+/** Properties and fund units (schema 5): what selling them today would leave, and what they cost. 0 for a life that owns none. */
+export const worldRealisable = (st) => (st.world ? propsRealisable(st) + fundRealisable(st) : 0);
+export const worldBook = (st) => (st.world ? propsBook(st) + fundBook(st) : 0);
+export const netWorth = (st) => st.household.cash + assetsRealisable(st) + worldRealisable(st) - liabilities(st);
+export const netWorthBook = (st) => st.household.cash + assetsBook(st) + worldBook(st) - liabilities(st);
 
 const isInt = Number.isSafeInteger;
+/** The bands the market numbers can be in (ppm): generous enough for any life the engine can play, tight enough to refuse an edited save. */
+export const BANDS = Object.freeze({ fundPpm: [10000, 2000000000], propPpm: [100000, 100000000], eurPpm: [MARKET.eur.min, MARKET.eur.max] });
 /**
  * Every rule a healthy state obeys. → list of problems ([] = healthy). Used by load() (a bad save goes to recovery, never to a
  * silent reset) and by the tests after every simulated month.
@@ -151,7 +199,8 @@ export function problems(st) {
   if (arr != null) {
     if (typeof arr !== 'object' || !isInt(arr.balance) || arr.balance <= 0) bad('arrangement balance');
     else if (!isInt(arr.payment) || arr.payment <= 0 || !isInt(arr.monthsLeft) || arr.monthsLeft < 1 || !isInt(arr.rateBp) || arr.rateBp < 0 || !isInt(arr.count) || arr.count < 1) bad('arrangement terms');
-    if (Array.isArray(st.loans) && st.loans.length) bad('a loan next to an arrangement');
+    // a mortgage that an owned property secures stays a loan of its own; every other loan is part of the arrangement
+    if (Array.isArray(st.loans) && st.loans.some((l) => !(l && l.kind === 'mortgage' && st.world && Array.isArray(st.world.props) && st.world.props.some((p) => p && p.status !== 'sold' && p.loanId === l.id)))) bad('an unsecured loan next to an arrangement');
     if (isInt(od.balance) && od.balance > 0) bad('an overdraft next to an arrangement');
   }
   const rec = st.record || {};
@@ -237,6 +286,80 @@ export function problems(st) {
       if (st.ledger && st.ledger.bal && balance(st, 'A:business:' + a.id) !== a.book) bad('ledger asset ' + a.id);
     }
   }
+  // ---- schema 5: study, world (chapters, countries, properties, fund, market)
+  const sd = st.study;
+  // (a study record without a course id only takes time — time.js — and is not this engine's: it is checked for its shape alone)
+  if (sd != null && (typeof sd !== 'object' || typeof sd.paused !== 'boolean')) bad('study');
+  else if (sd != null && sd.id != null && (typeof sd.id !== 'string' || !isInt(sd.left) || sd.left < 0 || !isInt(sd.progress) || sd.progress < 0 || !isInt(sd.need) || sd.progress > sd.need || typeof sd.paused !== 'boolean')) bad('study');
+  const w = st.world;
+  if (!w || typeof w !== 'object' || !Array.isArray(w.props) || !w.fund || !w.market || !w.opened || !w.goals || !Array.isArray(w.countries) || !Array.isArray(w.history) || !w.career || !w.certs) bad('world');
+  else {
+    const built = chapterOf(w.chapter);
+    if (!isInt(w.chapter) || w.chapter < 1 || !built || built.status !== 'built') bad('world chapter ' + w.chapter);
+    else for (let n = 1; n <= w.chapter; n++) { if (!isInt(w.opened[n]) || w.opened[n] > st.month) bad('chapter ' + n + ' is played but was never opened'); if (n > 1 && (!w.goals[n] || typeof w.goals[n].done !== 'object' || !w.goals[n].base)) bad('chapter ' + n + ' has no goals memory'); }
+    for (const k of Object.keys(w.opened)) if (Number(k) > w.chapter) bad('chapter ' + k + ' is opened but not played');
+    if (!w.countries.includes('il') || new Set(w.countries).size !== w.countries.length) bad('world countries');
+    const ids = new Set();
+    for (const p of w.props) {
+      if (!p || typeof p.id !== 'string' || ids.has(p.id)) { bad('property id'); continue; } ids.add(p.id);
+      if (!['active', 'listed', 'sold'].includes(p.status) || !isInt(p.book) || p.book < 0 || (p.status === 'sold') !== (p.book === 0) || (p.status === 'sold') !== (p.sold != null)) bad('property ' + p.id);
+      if ((p.status === 'listed') !== (p.listing != null)) bad('property ' + p.id + ' listing');
+      if (p.status === 'sold' && (p.lease != null || p.loanId != null)) bad('property ' + p.id + ' was sold but still has a tenant or a mortgage');
+      if (!w.countries.includes(p.country)) bad('property ' + p.id + ' in a country that is not open');
+      if (isInt(ck.day) && isInt(p.since) && p.since > ck.day) bad('property ' + p.id + ' bought after today');
+      if (st.ledger && st.ledger.bal && balance(st, 'A:property:' + p.id) !== p.book) bad('ledger property ' + p.id);
+    }
+    const f = w.fund, mk = w.market;
+    if (!isInt(f.units) || f.units < 0 || !isInt(f.cost) || f.cost < 0 || (f.units === 0) !== (f.cost === 0) || !Array.isArray(f.pending)) bad('fund');
+    else {
+      const pend = f.pending.reduce((s, x) => s + (x && isInt(x.amount) && x.amount >= 0 ? x.amount : NaN), 0);
+      if (!isInt(pend)) bad('fund pending');
+      else if (st.ledger && st.ledger.bal && (balance(st, 'A:invest:fund') !== f.cost || balance(st, 'A:invest:pending') !== pend)) bad('ledger fund');
+      if (ck.items && f.pending.some((x) => !ck.items.some((it) => it.id === 'fund:' + x.id))) bad('a fund sale on its way has no arrival date');
+    }
+    // the market numbers stay inside the bands the engine can reach (a save edited to a price of 1 or of a billion is refused)
+    for (const k of ['fundPpm', 'propPpm', 'eurPpm']) if (!isInt(mk[k]) || mk[k] < BANDS[k][0] || mk[k] > BANDS[k][1]) bad('market.' + k + ' out of its band');
+    if (!isInt(mk.m) || mk.m > st.month) bad('market month');
+    if (!Array.isArray(mk.hist) || mk.hist.some((r) => !Array.isArray(r) || r.length !== 4 || r.some((x) => !isInt(x)) || r[0] > st.month)) bad('market history');
+    if (st.ledger && st.ledger.bal) for (const k in st.ledger.bal) if (k.startsWith('A:property:') && st.ledger.bal[k] !== 0 && !w.props.some((p) => p && 'A:property:' + p.id === k)) bad('ledger has a property the state does not: ' + k);
+    // ---- schema 6 (the review): what is owned and what is owed agree with each other and with the books
+    const loans = Array.isArray(st.loans) ? st.loans : [], secures = new Set();
+    for (const p of w.props) {
+      if (!p || typeof p.id !== 'string') continue;
+      const K = PROPERTY.kinds[p.kind];
+      if (!K) { bad('property ' + p.id + ' kind'); continue; }
+      if (p.loanId != null) {
+        const l = loans.find((x) => x && x.id === p.loanId);
+        if (!l) bad('property ' + p.id + ' names a mortgage (loan ' + p.loanId + ') that does not exist');
+        else if (l.kind !== 'mortgage') bad('property ' + p.id + ' names loan ' + p.loanId + ', which is not a mortgage');
+        else if (secures.has(l.id)) bad('loan ' + l.id + ' is the mortgage of two properties'); else secures.add(l.id);
+      }
+      if (!isInt(p.priceCur) || p.priceCur <= 0 || !isInt(p.ppmAt) || p.ppmAt < BANDS.propPpm[0] || p.ppmAt > BANDS.propPpm[1] || !isInt(p.rent) || p.rent < 0 || !isInt(p.yieldBp) || p.yieldBp < K.yieldBp[0] || p.yieldBp > K.yieldBp[1]) bad('property ' + p.id + ' price, rent or yield out of its band');
+      // what was paid lies between half the cheapest and a little above the dearest offer of its kind at the price level of the day it was bought
+      else if (p.priceCur * 2000000 < K.price[0] * 100 * p.ppmAt || p.priceCur * 1000000 > K.price[1] * 105 * p.ppmAt) bad('property ' + p.id + ' price out of its band');
+      if (p.country !== K.country || p.cur !== K.cur) bad('property ' + p.id + ' country');
+      if (p.listing != null && (!isInt(p.listing.due) || !isInt(p.listing.bp) || p.listing.bp < PROPERTY.sale.quickBp || p.listing.bp > 10000)) bad('property ' + p.id + ' listing terms');
+    }
+    for (const l of loans) if (l && l.kind === 'mortgage' && !secures.has(l.id)) bad('mortgage ' + l.id + ' secures no owned property');
+    if (st.ledger && st.ledger.bal) { let led = 0; for (const k in st.ledger.bal) if (k.startsWith('L:loan:')) led += st.ledger.bal[k]; if (-led !== loans.reduce((x, l) => x + (l && isInt(l.balance) ? l.balance : 0), 0)) bad('the loans of the state do not add up to the loans of the ledger'); }
+    if (isInt(f.units) && isInt(f.cost)) {
+      for (const k of ['paidIn', 'paidOut', 'fees', 'tax', 'n']) if (!isInt(f[k]) || f[k] < 0) bad('fund.' + k);
+      // units can only come from money that was paid in: the cost of what is held is never above what was paid in, and at
+      // the lowest price the market can show the units cannot be worth less than nothing or more than every shekel paid in bought
+      if (isInt(f.paidIn) && (f.cost > f.paidIn || f.units > Math.floor(f.paidIn / BANDS.fundPpm[0] * 1000000))) bad('fund units do not agree with what was paid in');
+      if (Array.isArray(f.pending) && f.pending.some((x) => !x || typeof x.id !== 'string' || !isInt(x.due))) bad('fund pending item');
+    }
+    // goals: only chapters that are built and were opened carry a memory, and only goals those chapters have
+    for (const k of Object.keys(w.goals)) {
+      const n = Number(k), c = chapterOf(n);
+      if (!c || c.status !== 'built' || n < 2 || n > w.chapter || w.opened[n] == null) { bad('goals of chapter ' + k + ', which is not a played chapter'); continue; }
+      const ids = new Set(goalsFor(c, st.rules).map((g) => g.id)), gw = w.goals[k];
+      for (const part of ['done', 'lost']) if (gw && gw[part] && typeof gw[part] === 'object') for (const id of Object.keys(gw[part])) { if (!ids.has(id)) bad('chapter ' + k + ' has no goal ' + id); else if (!isInt(gw[part][id]) || gw[part][id] > st.month) bad('chapter ' + k + ' goal ' + id + ' in a later month'); }
+      if (!gw || !gw.c || typeof gw.c !== 'object' || Object.keys(gw.c).some((x) => !isInt(gw.c[x]) || gw.c[x] < 0)) bad('chapter ' + k + ' counters');
+    }
+    if (st.goals && st.goals.done && typeof st.goals.done === 'object') for (const id of Object.keys(st.goals.done)) if (!CHAPTER1_GOALS.some((g) => g.id === id)) bad('chapter 1 has no goal ' + id);
+    if (!isInt(w.career.senior) || w.career.senior < 0 || !isInt(w.bizRanN) || w.bizRanN < 0 || !isInt(w.bizProfitN) || w.bizProfitN < 0 || w.bizProfitN > w.bizRanN || !isInt(w.rentN) || w.rentN < 0) bad('world depth counters');
+  }
   // ---- the books agree with the state
   if (!st.ledger || !st.ledger.bal) bad('ledger'); else {
     if (trialBalance(st) !== 0) bad('ledger does not balance');
@@ -289,12 +412,50 @@ export function problems(st) {
  *               bargaining rules (scenes/shop.js) read their extra numbers from the offer's own seed — nothing is stored
  *   fixture     tests/fixtures/lifesim/golden-schema3.json → saves[] (eighteen complete schema-3 save texts, from every
  *               flow state; tests/lifesim_review.test.mjs section M loads, checks and plays each one)
+ *
+ * 4 → 5 (the first year completed and the globe: study, promotion, property, the fund, chapters 2–3, countries):
+ *   field map   nothing is renamed or removed; every schema-4 field keeps its value; `rules` stays as it was
+ *   defaults    study null · world {chapter 1, opened {1: 0}, countries ['il'], no properties, an empty fund, the market at
+ *               its opening level, career.top 1, no certificate, an empty history}
+ *   economy     unchanged for a life that uses none of it: the market numbers move inside state.world only, and the
+ *               chapters after the first write to state.world only — never to the log, the ledger or a stream
+ *               (tests: lifesim_golden, lifesim_clock section G — the schema-1 and schema-2 lives are byte-identical)
+ *   chapter 2   a life that had already opened chapter 1 enters chapter 2 on its next bills day, once
+ *   fixture     tests/fixtures/lifesim/golden-schema4.json → saves[] (complete schema-4 save texts written by the
+ *               untouched 4228039 code; tests/lifesim_chapters.test.mjs section M loads, checks and plays each one)
+ *
+ * 5 → 6 (the review of work/life-globe: a collapse and what is owned, the depth goal, stricter health checks):
+ *   field map   nothing is renamed or removed; every schema-5 field keeps its value; `rules` stays as it was — a life keeps
+ *               the economy it started with until the player accepts the new rules (sim/legacy.js upgradeRules → rules 4)
+ *   defaults    world.career.senior = the months at level ≥ 2 in the present job (0 without one) · world.bizRanN /
+ *               bizProfitN = what the shops' own records show · every chapter's counters get strong 0
+ *   repaired    a property that names a mortgage which no longer exists (paid off — or folded into a debt arrangement by
+ *               the schema-5 collapse) loses the dangling loan id; `folded` records the month when an arrangement runs
+ *   fixture     tests/fixtures/lifesim/golden-schema5.json → saves[] (ten complete schema-5 save texts written by the
+ *               untouched 9979282 code; tests/lifesim_fixes.test.mjs section G loads, checks and plays each one)
  */
 export const MIGRATIONS = {
   1: (st) => ({ ...st, schema: 2, work: { ...st.work, partMonths: 0 }, ...schema2Fields() }),
   2: (st) => ({ ...st, schema: 3, ...schema3Fields(Number.isInteger(st.month) && st.month > 0 ? st.month : 0) }),
   3: migrate3,
+  4: (st) => ({ ...st, schema: 5, ...schema5Fields(Number.isInteger(st.month) && st.month > 0 ? st.month : 0) }),
+  5: migrate5,
 };
+function migrate5(st) {
+  const out = { ...st, schema: 6 };
+  if (!out.world || typeof out.world !== 'object') return out;
+  const w = schema6World(out.world), loans = Array.isArray(out.loans) ? out.loans : [], j = out.job;
+  // months at level 2 and above so far: only the present job's are known
+  if (j && (j.level | 0) >= 2 && Number.isInteger(j.levelSince) && Number.isInteger(out.month)) w.career.senior = Math.max(0, out.month - j.levelSince);
+  if (Array.isArray(w.props)) w.rentN = w.props.reduce((s, p) => Math.max(s, p && Number.isInteger(p.months) && p.total ? Math.max(0, p.months - (p.total.vacant | 0)) : 0), 0);      // at most: the months the longest-held property was not empty
+  if (Array.isArray(out.assets)) for (const a of out.assets) if (a && a.kind === 'business') { w.bizRanN = Math.max(w.bizRanN, a.months | 0); w.bizProfitN = Math.max(w.bizProfitN, Math.min(a.months | 0, Array.isArray(a.history) ? a.history.filter((r) => Array.isArray(r) && r[2] > 0).length : 0)); }
+  // a property whose mortgage no longer exists: it was paid off, or — the fault this schema repairs — a collapse folded it
+  // into a debt arrangement. The property is free of the loan either way; what the arrangement still holds stays a debt,
+  // and from now on it is never written off while the property (or a fund) could pay it (sim/credit.js debtCover).
+  if (Array.isArray(w.props)) w.props = w.props.map((p) => (p && p.loanId != null && !loans.some((l) => l && l.id === p.loanId) ? { ...p, loanId: null, ...(out.arrangement && p.status !== 'sold' ? { folded: out.arrangement.restart == null ? out.arrangement.start : out.arrangement.restart } : {}) } : p));
+  out.world = w;
+  return out;
+}
 function migrate3(st) {
   const out = { ...st, schema: 4, ...schema4Fields() };
   if (out.person && typeof out.person === 'object') out.person = { ...out.person, gender: 'n' };

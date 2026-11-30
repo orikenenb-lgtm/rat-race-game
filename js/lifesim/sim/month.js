@@ -9,11 +9,13 @@
 //   3b THE STORY HOOK: 2 draws of `story` (always), then hooks.story(state, ctx) if one is installed
 //      — the single place the story engine is called; docs/life-sim/CONTRACT-story.md
 //   4 the player's borrowing choice                               sim/credit.js
+//   5b (schema 5) the market's month, tuition and study progress, every owned property, the fund's fee   sim/invest.js, study.js, property.js
 //   5 bills in a fixed priority: housing, living, family, interest on the overdraft and on unpaid bills, loans,
 //     the debt-arrangement payment, an unplanned expense (2 draws of `shock`, always)      sim/credit.js
 //   6 early repayment choice                                      sim/credit.js
 //   7 cash clears unpaid bills, then the overdraft                sim/credit.js
-//   8 month end: raise, rent indexation, job ending, overdraft limit, energy, chapter goals, collapse check
+//   8 month end: raise, rent indexation, job ending, overdraft limit, energy, chapter goals (chapter 1: sim/goals.js;
+//     chapters 2 and up and the one-time move to the next chapter: sim/chapters.js), collapse check
 //     (rules 1: the game ends · rules ≥ 2: a debt arrangement and the life goes on), ledger compaction
 // The streams are consumed the same number of times every month whatever the player chose, so the ECONOMY of a seed is the
 // same for every player (macro path, shock months); only "did my application succeed" depends on what was applied for.
@@ -27,11 +29,35 @@ import { planMonth, openMonth, closeMonth, takeBlocks, addStoryEnergy, BLOCKS } 
 import { note } from './util.js';
 import { stepMacro } from './macro.js';
 import { netPay, supportDue, stepWork, stepIncome, yearlyRaise } from './work.js';
-import { livingCost, loanPayments, monthlyOutgo, arrangementDue, collapseWarning, pay, stepBorrow, stepBills, stepRepay, stepSettle, monthEndCredit, stepCollapse, stepMove } from './credit.js';
+import { livingCost, loanPayments, monthlyOutgo, arrangementDue, collapseWarning, pay, stepBorrow, stepBills, stepRepay, stepSettle, monthEndCredit, stepCollapse, stepMove, arrangementAssets, lifestyleCreep, earnedNow } from './credit.js';
 import { updateGoals } from './goals.js';
 import { openStake, yieldStake, closeStake } from './business.js';
 import { milestones } from '../advisor.js';
+import { stepMarket, stepFund, draw } from './invest.js';
+import { S, indexed, fmt } from '../money.js';
+import { stepStudy } from './study.js';
+import { stepProperty } from './property.js';
+import { updateChapters, markBusiness } from './chapters.js';
 
+/** rules ≥ 4: the month (since 18) in which the contribution to the family home becomes the market rent of a room — the
+ *  21st or the 22nd birthday, fixed by the life's seed. */
+export const familyFullMonth = (st) => (ECON.v4.familyFullAge[draw(st, 'family-full') < 0.5 ? 0 : 1] * 12 - ECON.startAgeMonths);
+/** The lifestyle that grows with the income (sim/credit.js lifestyleCreep) as the status screen prints it: null when the
+ *  rule does not apply to this life. → {now (agorot this month), earned, above, bp, text} */
+export function lifestyleNote(st) {
+  if (!rulesOf(st).v4 || !st.world || st.world.chapter < 2) return null;
+  const C = ECON.v4.creep, above = indexed(S(C.above), st.macro.cpiPpm), now = lifestyleCreep(st), ls = st.household.lifestyle, pcOf = (k) => C.bp[k] / 100;
+  return { now, earned: earnedNow(st), above, bp: C.bp[ls] || 0,
+    text: `מפרק 2, רמת החיים עולה עם ההכנסה: חודש ברמה "רגילה" עולה, מעבר לטבלה, ${pcOf('normal')}% ממה שמרוויחים מעל ${fmt(above)} נטו בחודש, וחודש ברמה "נוחה" — ${pcOf('comfortable')}%. חודש "חסכוני" עולה את הטבלה בלבד.` + (now > 0 ? ` החודש זה מוסיף ${fmt(now)} למחיה.` : ls === 'frugal' ? ' ברמה החסכונית של היום אין תוספת.' : ' ההכנסה של היום מתחת לסכום הזה, ולכן אין תוספת.') };
+}
+/** What the plan and status screens say about it: null when it does not apply (not a family home, older rules, already done). */
+export function familyFull(st) {
+  const h = st.household.housing; if (!rulesOf(st).v4 || !h || h.kind !== 'family') return null;
+  const m = familyFullMonth(st), rent = indexed(S(ECON.housing.rent.rent), st.macro.cpiPpm), room = indexed(S(ECON.housing.room.rent), st.macro.cpiPpm);
+  const living = indexed(S(ECON.living.rent[st.household.lifestyle]), st.macro.cpiPpm);
+  return { month: m, inMonths: Math.max(0, m - st.month), age: Math.floor((ECON.startAgeMonths + m) / 12), rent, room, living, now: h.cost,
+    text: `בגיל ${Math.floor((ECON.startAgeMonths + m) / 12)} (בעוד ${Math.max(0, m - st.month)} חודשים) ההנחה של בית ההורים נגמרת: מאותו חודש משלמים שכר דירה של השוק — היום ${fmt(rent)} בחודש — והמחיה עולה כמו של מי ששוכר (${fmt(living)} ברמת החיים של היום). אפשר אז לעבור לחדר בדירת שותפים (${fmt(room)}).` };
+}
 /** The numbers a screen, a bot, the advisor or the story engine may read. Nothing here changes the state. */
 export function view(st) {
   const np = st.job ? netPay(st.job.gross) : 0, R = rulesOf(st), a = st.arrangement;
@@ -42,8 +68,13 @@ export function view(st) {
     energy: p ? p.energy.before : null, lowEnergy: p ? p.low : false, hours: st.job ? st.job.hours || 'full' : null,
     blocks: p ? p.blocks : null, freeBlocks: p ? p.free : null,
     // credit trouble: how close a collapse is, and the arrangement that follows one
+    // rules ≥ 4, from chapter 2: what the lifestyle costs on top of the table because of the income, and the rule in words
+    creep: lifestyleNote(st),
+    familyFull: familyFull(st),                                  // rules ≥ 4: when the family-home discount ends, and what it becomes
     collapse: collapseWarning(st),
-    arrangement: a ? { balance: a.balance, payment: arrangementDue(st), monthsLeft: a.monthsLeft, count: a.count, start: a.start } : null };
+    arrangement: a ? { balance: a.balance, payment: arrangementDue(st), monthsLeft: a.monthsLeft, count: a.count, start: a.start, ...arrangementAssets(st) } : null,
+    // what a collapse would do to what is owned (printed with the collapse warning, before it happens)
+    collapseAssets: !a && st.world ? arrangementAssets(st) : null };
 }
 
 const STORY_X = /^X:story(:[a-z0-9_-]+)*$/, STORY_I = /^I:story(:[a-z0-9_-]+)*$/, TAG = /^[a-z0-9_-]+$/;
@@ -143,8 +174,10 @@ export function tickClose(st, choice = {}) {
   if (!choice || typeof choice !== 'object') choice = {};
   const m = st.month, h = st.household, K = (s) => 'm' + m + ':' + s, rec = c.rec, netSalary = c.netSalary;
   st.cycle = null;
+  const payerLevel = netSalary > 0 && st.job ? st.job.level || 1 : 0;   // the level the month's salary was paid at (read before a job that ended is cleared)
   stepBorrow(st, choice, K);                                     // 4
   const missedNow = stepBills(st, K);                            // 5
+  if (st.world) { stepMarket(st); stepStudy(st, rec); stepProperty(st); stepFund(st); }   // 5b (schema 5) — the market's month, tuition and study progress, every property, the fund's fee
   stepRepay(st, choice, K);                                      // 6
   stepSettle(st, K);                                             // 7
 
@@ -153,10 +186,25 @@ export function tickClose(st, choice = {}) {
   if (h.housing.kind !== 'family' && m > h.housing.since && (m - h.housing.since) % ECON.rentIndexEvery === 0) {   // a year after moving in, never in the month of the move
     h.housing.cost = mulDiv(h.housing.cost, st.macro.cpiPpm, h.housing.cpiAt); h.housing.cpiAt = st.macro.cpiPpm;
   }
+  if (rulesOf(st).v4 && h.housing.kind === 'family') {            // rules ≥ 4: the family home is not free for ever
+    if (m >= familyFullMonth(st)) {                               // from here the life pays like any renter: market rent, a renter's living costs, and it may move to a room
+      const rent = indexed(S(ECON.housing.rent.rent), st.macro.cpiPpm), was = h.housing.cost;
+      h.housing = { kind: 'rent', cost: rent, cpiAt: st.macro.cpiPpm, since: m, full: m };
+      note(st, 'family-full', rent - was);
+    }
+  }
   if (st.job && st.job.ending) st.job = null;
   monthEndCredit(st);
   if (rec) for (const ev of closeMonth(st, rec)) note(st, ev, ev === 'burnout-drop' ? rec.dropped : ev === 'plan-rejected' ? rec.rejected[0].code : st.time.energy);
+  const bz = st.chapter || { bizRan: 0, bizNet: 0 }, ran0 = bz.bizRan, net0 = bz.bizNet;    // read before the goals of chapter 1 clear them
   updateGoals(st, netSalary, missedNow);
+  if (st.world) {                                                // chapters 2 and up (sim/chapters.js) — state.world only
+    const w = st.world, tracks = !!rulesOf(st).tracks, ran = tracks ? ran0 > 0 : ran0 > (w.bizSeen | 0), shop = st.assets.some((a) => a && a.kind === 'business' && a.status === 'active');
+    const season = st.assets.some((a) => a && a.status === 'active' && a.kind === 'stake' && a.season && m <= a.season.until);
+    if (!tracks) w.bizSeen = ran0;
+    markBusiness(st, ran || season, ran && shop && (tracks ? net0 > 0 : true));
+    updateChapters(st, netSalary, missedNow, { bizNet: tracks ? net0 : 0, level: payerLevel });
+  }
   if (rulesOf(st).grants) for (const ms of milestones(st)) note(st, 'advisor-grant', ms.id);      // more questions at a milestone, once each
   stepCollapse(st, K);
   compact(st);

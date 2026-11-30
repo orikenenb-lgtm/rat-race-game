@@ -119,3 +119,29 @@ The street, the shop's walls, floor, counter, shelves, goods, fridge, signs (tex
 stand-ins: `js/lifesim/view3d/kit.js` + `env-shop.js`. The stool, the phone and the sheet of paper a character uses:
 `js/lifesim/view3d/anim.js`. three.js r170 and its addons: `ATTRIBUTION.md` (`SkeletonUtils.js` was added from the same
 npm package `three@0.170.0`, MIT).
+
+## 4. The globe (`js/lifesim/globe/`, the "גלובוס" tab of `life.html`)
+
+**No external geometry, map data or image is used.** No licence-clean country outline set was available offline on this
+machine, so the globe is drawn from data written for this game:
+
+| What | Where | Source | Licence |
+|---|---|---|---|
+| Sphere, halo, marker pins | `globe/globe3d.js` | three.js primitives (`SphereGeometry`, `CylinderGeometry`) built at run time | three.js r170, MIT (`vendor/three/LICENSE`) — already vendored |
+| Land masses (12 stylised polygons) | `content/chapters/countries.js` `LAND` | hand-authored for this project: a few dozen `[lon, lat]` points per continent, typed by hand, deliberately coarse | project's own work |
+| Country outlines (15 countries the chapters use) | `content/chapters/countries.js` `COUNTRIES[].shape` | hand-authored for this project: 4–13 points each | project's own work |
+| Globe texture | painted on a `<canvas>` at run time (`globe3d.js` `paint()`), 2048 × 1024 | generated from the two lists above | — |
+| Labels, count badges | DOM elements over the canvas | the game's own fonts | as the rest of the site |
+
+**Second pass (the review of the globe wave).** Europe and the Mediterranean were drawn again by hand, in more detail:
+Iberia, France, the North Sea and Baltic coasts, Scandinavia, Italy, the Balkans, Greece, the Black Sea, Turkey, the
+Levant, Sinai and the Red Sea, the north coast of Africa, Britain and Ireland, Japan's four main islands, and six
+Mediterranean islands. A country may now carry `islands` (more outlines tinted and picked like its `shape`). It is still
+hand-authored — `LAND` is 22 outlines of 435 points in all, typed from general knowledge of the shapes, not traced from
+and not derived from any map data set — and it is still coarse: no lakes, no rivers, no borders between countries that
+are not in the game. `tests/lifesim_fixes.test.mjs` section K checks eleven land points and ten sea points.
+
+Consequences, stated on the screen ("המפה מצוירת ביד, בפירוט נמוך — היא לא מפה מדויקת"): coastlines and borders are rough,
+small countries are shown with a ring around their point so that they can be found, and nothing here should be read as a
+statement about real borders. Replacing `LAND` / `shape` with a licence-clean data set later needs no code change — record
+its source and licence in this table when that happens.

@@ -573,3 +573,147 @@ the shop is the fifth roll; seed 5 "עשיר": the first roll, and the cash to b
 rebuild a character: `LIFESIM_TOOLS=/home/claude/tools3d node tools/lifesim-hero-asset.mjs --cast /home/claude/meshy_assets/cast/<file>.glb <id>`.
 Screenshots: `/home/claude/audit/shots/life-scene3d/` (390 and 1280: street / interior / talk / confirmation / after the
 purchase / closed, the tiers with props, the three camera families).
+
+---
+
+## Worker globe — the first year completed, chapters 1–3, the globe: branch `work/life-globe`, worktree `/home/claude/wt-life-globe`
+
+Cut from `work/life-3d` `4228039`. Not pushed, no PR, no deploy. Did not touch `js/lifesim/view3d/**`, `ui/views/scene.js`,
+`scenes/shop.js`. Local server for the browser suites: `python3 -m http.server 14930 --bind 127.0.0.1` (repository root).
+
+| # | Step | Status | Evidence |
+|---|---|---|---|
+| G1 | Schema 5: `state.study`, `state.world`; migration 4 → 5; fixture of 12 schema-4 saves written by untouched `4228039` | done | `tools/lifesim-golden4.mjs`, `tests/fixtures/lifesim/golden-schema4.json` |
+| G2 | Engines: `sim/study.js`, `career.js`, `property.js`, `invest.js` (fund, market, currency), `chapters.js`, `history.js` | done | suites below |
+| G3 | Board: three desk scenes on the scene contract (`scenes/desk.js`: college, estate agent, bank), the talk-at-work square, 12 board decisions (`globe/decisions.js`) | done | `lifesim_study` I, `lifesim_property` K, `lifesim_invest` I |
+| G4 | Chapters as data: 22 (1–3 built, 4–22 planned), ch 2 and 3 authored; one-time move | done | `lifesim_chapters` |
+| G5 | Balance: `tools/lifesim-chapters.mjs`, `data/chapters-500.json` (15,000 lives × 144 months, 0 unhealthy) | done | `03-ECONOMY` §17 |
+| G6 | Globe: `globe/model.js` (pure), `globe/globe3d.js` (three.js), `ui/views/globe.js`, `css/lifesim-globe.css`, tab in `life.html` | done | `tests/lifesim_globe_e2e.py` |
+| G7 | Docs: `ASSETS` §3, `01-GDD` §14, `02-ARCHITECTURE` §14, `03-ECONOMY` §17 | done | this commit |
+
+Last full run on this branch (one after another):
+`lifesim_core` 172/0 · `lifesim_golden` 30/0 · `lifesim_time` 75/0 · `lifesim_recovery` 90/0 · `lifesim_clock` 83/0 ·
+`lifesim_flow` 68/0 · `lifesim_shop` 72/0 · `lifesim_story` 109/0 · `lifesim_board_story` 52/0 · `lifesim_review` 167/0 ·
+`lifesim_view3d` 97/0 · **`lifesim_study` 57/0 · `lifesim_property` 84/0 · `lifesim_invest` 49/0 · `lifesim_chapters` 65/0** ·
+`flags` 19/0 · `preload` 221/0 · `saves` 156/0 · `account_local` 9/0 · `guard_lint` 0 violations ·
+`node tools/build-edge.mjs --check` exit 0 · browser: **`lifesim_globe_e2e` 93/0** · `lifesim_ui_e2e` 208/0 · `lifesim_3d_e2e` 132/0.
+
+Mutation spot-checks (a line changed, the suite run, the file restored): sold property keeps its lease → `lifesim_property`
+4 failures · no minimum own share → 1 · both "once a month" guards of the property month removed → crash (duplicate ledger
+key) · sell fee 0 → `lifesim_invest` 1 · `toLocal` rounds up → 2 · market steps twice a month → 1 · a worn-out study month
+counts → `lifesim_study` 1 · skill above 3 → 1 · every promotion granted → 1 · a chapter opens with an unpaid bill →
+`lifesim_chapters` 1 (after the test was fixed: its first version did not isolate the bill) · a planned chapter can be
+opened → 3 · chapter step twice a month → 1. Not caught on its own: removing ONE of the two property-month guards (the
+other still holds).
+
+Files outside this worker's own list that were changed (review these first):
+- `js/lifesim/state.js`: `SCHEMA = 5`, `schema5Fields`, `MIGRATIONS[4]`, `worldRealisable` / `worldBook` in `netWorth` /
+  `netWorthBook`, `problems()` checks for study / world / the ledger of properties and the fund; 4 imports.
+- `js/lifesim/sim/month.js`: step 5b (market, study, properties, fund fee) after the bills; `markBusiness` + `updateChapters`
+  after `updateGoals`; 4 imports. No existing step moved.
+- `js/lifesim/sim/legacy.js`: `toSchema2` also drops `study` and `world` (the golden projections).
+- `js/lifesim/game.js`: `SCENES` + 3 desks, `HANDLERS` + `fund-settle`, `BOARD_DECISIONS` + 12 world decisions, `worldView` export.
+- `js/lifesim/index.js`: new exports (`study`, `career`, `property`, `invest`, `chapters`, `world`, `worldDecisions`,
+  `deskScenes`, `COUNTRIES`, `countryById`, `LAND`, `PROPERTY`, `FUND`, `MARKET`).
+- `js/lifesim/board.js`: the `career` short square (text only). `js/lifesim/content/board.js`: 4 new square types; four of
+  the six "יום רגיל" squares of the ring replaced (positions 5, 8, 12, 15).
+- `js/lifesim/ui/main.js`: the `globe` tab, `ui.globe`, `renderGlobe`; a board decision's own `lines` are shown, and a
+  decision made on the globe screen shows its result there (5 edits).
+- `js/lifesim/ui/text.js`: 4 icons in `SQUARE_ICON`. `life.html`: one stylesheet link. New `css/lifesim-globe.css`
+  (also sets the tab row to six columns).
+- Tests of other workers, each a minimal edit: `lifesim_board_story` (the schema-3 comparison also drops `study`, `world`);
+  `lifesim_core` (the purity scan skips the one three.js file `globe/globe3d.js`); `lifesim_ui_e2e` (3 spots: the shop
+  sections leave a desk scene that is landed on first).
+- New files outside the listed folders: `sim/career.js`, `sim/chapters.js`, `sim/history.js`, `scenes/desk.js`,
+  `content/invest/fund.js`, `tools/lifesim-chapters.mjs`, `tools/lifesim-golden4.mjs`, `tests/lib/lifesim_world.mjs`.
+
+Known gaps / honest notes:
+- The globe's map is hand-drawn and coarse (ASSETS §3); it is not an accurate map. Software rendering only was measured —
+  no frame time on a real phone.
+- The board's own "לאן הולכים" panel and the status screen (not this worker's files) still show chapter 1's goals after
+  chapter 2 opened; the current chapter and its goals are on the globe screen only.
+- The desk scenes are drawn by the shop's decision sheet (`ui/views/scene.js`, not touched): its header line says
+  "המחיר עכשיו / תוקף ההצעה" and its "להתמקח" section prints a note about counter-offers that does not apply to a desk.
+- Promotion changes pay and the recorded level only; weekly hours and the chance of losing the job stay those of the
+  track's entry job (`sim/work.js`, `time.js` were not touched).
+- "Employees and delegation" is built for property (a managing agent); a shop's employee is counted for chapter 3 through
+  the shop's monthly profit, but hiring, a second branch and a partner's agreement are planned chapters 4–6, not built.
+- A debt arrangement folds a mortgage into the arrangement like any loan; the property stays owned (no seizure rule).
+- No story cards react to study, property or promotion yet (signals `study.done` exist; nothing consumes them).
+- The base economy is generous for a careful player (03-ECONOMY §17, last paragraph): the chapter rates are high.
+- The log lines of the board for the new notes (`property-bought`, `fund-buy`, …) have no Hebrew text in `ui/text.js`
+  `logLine` (they are skipped); the history on the globe cards carries them.
+
+How to resume: `cd /home/claude/wt-life-globe && git status && git log --oneline -12`; the four new node suites;
+`node tools/lifesim-chapters.mjs --seeds=60`; start the server and run `tests/lifesim_globe_e2e.py`.
+
+---
+
+## work/life-globe-fix — the independent review of work/life-globe @ 9979282
+
+Branch `work/life-globe-fix` from `work/life-globe` (9979282). Ports 14930–14950. No push / PR / deploy. The files of the
+other worker (`js/lifesim/view3d/**`, `ui/views/scene.js`) are not touched. Schema 6, rules 4.
+
+| # | What | State | Where |
+|---|---|---|---|
+| F0 | `tools/lifesim-golden5.mjs` + `tests/fixtures/lifesim/golden-schema5.json` (10 schema-5 saves written by the untouched 9979282 code, one of them the review's seed-3 life with the folded mortgage) | done | `lifesim_fixes` G |
+| M1 | A collapse sells / redirects what is owned before any debt is spread or written off; a mortgage stays secured; the arrangement screen explains it | done | `sim/credit.js`, `sim/property.js`, `sim/invest.js`, `ui/views/status.js` · `lifesim_fixes` A |
+| M2 | Board, status, summary, journal, advisor (answer + milestones), help follow the chapter being played | done | `game.js currentChapter`, `advisor.js`, `ui/**` · `lifesim_fixes` B, `lifesim_ui_e2e` world3 |
+| S1 | Study next to a full-time job: a month off instead of a paid month that does not count; honest warning at the desk and in the rules | done | `time.js studyLoad`, `sim/study.js` · `lifesim_fixes` C |
+| S2 | A passed offer abroad is replaced on the next bills day; one fixed sale draw per property | done | `globe/decisions.js`, `sim/property.js` · D |
+| S3 | Scholarship means test: cash + fund + sales on their way | done | `sim/study.js means` · E |
+| S4 | Chapter 3: a seventh goal (depth), 6 of 7; career-only and business-only finish | done | `content/chapters/ch3.js`, `sim/chapters.js` · F, `lifesim_chapters` J |
+| S5 | Rules 4 balance; human-like styles kept in `tools/lifesim-chapters.mjs`; before/after tables | done — targets partly met, see 03-ECONOMY §18.3 | `docs/life-sim/data/chapters-200.json` |
+| S6 | Euro rate with agorot | done | `globe/model.js eurText` · K, world3 |
+| S7 | 844×390: the globe on the first screen | done | `css/lifesim-globe.css` · `lifesim_globe_e2e` landscape |
+| S8 | Save validation (loans ↔ ledger, bands, fund units, goal keys, `loanId`) | done | `state.js` · H |
+| NIT | planned chapters apart; vector dashed outlines; 11 Hebrew fixes; log lines; desk sheet header; promotion hours / stability; map second pass | done | K, world3, `lifesim_globe_e2e` render |
+
+Files outside this worker's own list that were changed (review these first):
+- `js/lifesim/ui/main.js`: `deskSheet()` + one call after the view is drawn (the desk's own sheet header; `scene.js` untouched).
+- `js/lifesim/ui/text.js`: two lines — the wording of `chapter-open`, and `logLine`'s default falls back to `L.worldLogLine`.
+- `js/lifesim/ui/views/board.js` (goal panel), `status.js` (chapter panel, arrangement / collapse lines, family home,
+  lifestyle rule), `summary.js` (every chapter), `globe.js` (3 spots), `js/lifesim/ui/journal.js` (chapter lines).
+- `js/lifesim/sim/work.js` (two additive hooks: `job.stableBp`, the merit of rules 4), `js/lifesim/time.js` (`job.hoursAdd`,
+  `studyLoad`, the month off, `rulesText`), `js/lifesim/sim/month.js` (family home, `view()` additions, `updateChapters` args),
+  `js/lifesim/sim/goals.js` (`spentIn` exported), `js/lifesim/advisor.js`, `js/lifesim/game.js`, `js/lifesim/index.js`,
+  `js/lifesim/content/help.js`, `js/lifesim/content/economy.js` (`rules: 4`, `v4`, `RULES[4]`).
+- Tests of earlier waves, each a minimal edit: `lifesim_review` (2 assertions: the milestone list, the advisor's wording),
+  `lifesim_study` (the worn-out month on rules 3 and on rules 4; a null guard), `lifesim_chapters` (A, C, H, M follow
+  schema 6 / rules 4; section J rewritten for rules 4), `lifesim_ui_e2e` (rules number after an upgrade; new section
+  `world3`), `lifesim_globe_e2e` (new section `landscape`, two checks in `render`), `tests/lib/lifesim_world.mjs` (`VERBOSE=1`).
+
+Known gaps / honest notes:
+- S5 is partly met (03-ECONOMY §18.3): the careful net worth and the rich ceiling are inside the targets; the human-like
+  completion band (40–70 %) is NOT met as a band: random 51.5–79 %, cautious 63–82 % (middle) — inside it on one or two
+  tracks, 6–12 points above on the others;
+  the greedy style is above it everywhere; the imperfect 10th percentile is ₪24–83K for the random style (target near ₪0–40K).
+  The three human-like styles are this worker's own definitions.
+- The `spender` style (always "comfortable", consumer loans) now ends near nothing and almost never completes chapter 3.
+- The desk header is put in place by `ui/main.js deskSheet()` after `scene.js` drew the shop's sheet. The owner of
+  `scene.js` should read `view.sheet` directly (CONTRACT-scene §8.6) and then delete `deskSheet()`.
+- A degenerate player who puts every shekel into the fund collapses again and again (49 times in 150 months in the
+  review's life): each time the fund pays the debt within three days and a 5 % fee is charged. Nothing is written off.
+- The map is still hand-authored and coarse (ASSETS §3). Software rendering only was measured.
+- The plan screen (`ui/views/plan.js`, not this worker's file) prints the cost of study through `time.rulesText()`; it has
+  no own line for "this month will be a month off".
+- No story card reacts to the new events (a month off, the end of the family home, a forced sale).
+
+How to resume: `cd /home/claude/wt-life-globe && git status && git log --oneline -15`; `node tests/lifesim_fixes.test.mjs`
+(`VERBOSE=1` prints every line); `node tools/lifesim-chapters.mjs --seeds=40 --styles=steady,random`; serve on 14930 and run
+`tests/lifesim_ui_e2e.py http://127.0.0.1:14930/ --only=world3` and `tests/lifesim_globe_e2e.py http://127.0.0.1:14930/`.
+
+Last full run on this branch (one after another, after the last code change):
+`lifesim_core` 172/0 · `lifesim_golden` 30/0 · `lifesim_time` 75/0 · `lifesim_recovery` 90/0 · `lifesim_clock` 83/0 ·
+`lifesim_flow` 68/0 · `lifesim_shop` 72/0 · `lifesim_story` 109/0 · `lifesim_board_story` 52/0 · `lifesim_review` 167/0 ·
+`lifesim_view3d` 97/0 · `lifesim_study` 58/0 · `lifesim_property` 84/0 · `lifesim_invest` 49/0 · `lifesim_chapters` 68/0 ·
+**`lifesim_fixes` 175/0** · `flags` 19/0 · `preload` 221/0 · `saves` 156/0 · `account_local` 9/0 · `guard_lint` 0 violations ·
+`node tools/build-edge.mjs --check` exit 0 · `tools/lifesim-golden5.mjs` 10/10 · `tools/lifesim-golden4.mjs` 12/12 ·
+browser: `lifesim_ui_e2e` 228/0 · `lifesim_globe_e2e` 102/0 · `lifesim_3d_e2e` 132/0.
+
+Mutation spot-checks (a line changed, `lifesim_fixes` run, the file restored): the write-off ignores what is owned → 3
+failures · a mortgage joins the arrangement → the suite stops (a null loan) · the fund is not sold at a collapse → 5 · a
+passed offer is replaced at once → 6 · the means test counts cash only → 4 · seven goals on every rules number → 3 · a
+worn-out study month is charged → 3 · the board shows chapter 1 for ever → 5 · a dangling loan id is healthy → 1 · the
+migration keeps the dangling loan id → the suite stops · rules-3 lives get the lifestyle creep → 2 · the family home
+never ends → 3.

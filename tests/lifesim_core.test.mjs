@@ -112,7 +112,7 @@ const worker = (st) => (!st.job ? { apply: 'service', lifestyle: 'frugal' } : { 
   ok(alive.status === 'active' && alive.month === 40 && alive.record.arrangements >= 1 && !L.problems(alive).length, 'C on the current rules a collapse does not end the life: 40 months lived, a debt arrangement instead');
   // the simulation imports nothing outside js/lifesim (no DOM, no renderer, no pinned engine file)
   const walk = (d) => readdirSync(new URL('../js/lifesim/' + d, import.meta.url), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (['ui', 'view3d', 'services'].includes(d + e.name) ? [] : walk(d + e.name + '/')) : e.name.endsWith('.js') ? [d + e.name] : []));
-  const files = walk('');   // every folder of the core (sim/, content/ and below); ui/, view3d/ and services/ are other layers
+  const files = walk('').filter((f) => f !== 'globe/globe3d.js');   // every folder of the core (sim/, content/, globe/model + decisions and below); ui/, view3d/, services/ and the one three.js file of the globe (globe/globe3d.js) are other layers
   let outside = [], dom = [];
   for (const f of files) {
     const src = readFileSync(new URL('../js/lifesim/' + f, import.meta.url), 'utf8');
