@@ -81,7 +81,7 @@ export function updateChapters(st, netSalary, missedNow, more = {}) {
   if (mo.rent || biz) gw.c.second += 1;
   if (mo.abroad) gw.c.abroad += 1;
   if ((netSalary > 0 ? 1 : 0) + (biz ? 1 : 0) + (mo.rent ? 1 : 0) >= 2) gw.c.sources += 1;
-  // one strong source: what work and business brought this month covered everything the household spent, 1.3 times over
+  // one strong source: what work and business brought this month covered everything the household spent, 1.2 times over
   const sg = ch.goals.find((g) => g.strong4); if (sg && v4(st)) { const earned = netSalary + (more.bizNet | 0), spent = spentIn(st, st.month); if (earned > 0 && earned * 10000 >= spent * sg.strong4.bp) gw.c.strong = (gw.c.strong | 0) + 1; }
   if (mo.delegated || (w.bizProfit === st.month)) gw.c.lead += 1;
   const goals = goalsOfLife(st, ch);

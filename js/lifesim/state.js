@@ -109,7 +109,7 @@ function schema5Fields(month) {
  *   career.senior   months in which a salary was paid at level 2 or above (chapter 3's depth goal)
  *   bizRanN / bizProfitN   months in which a shop of the player posted a result / ended with a profit (the same goal)
  *   rentN           months in which a tenant paid rent on a property of the player (the same goal)
- *   goals[n].c.strong      months of the chapter in which earned income alone covered the month 1.3 times over
+ *   goals[n].c.strong      months of the chapter in which earned income alone covered the month 1.2 times over
  * Optional fields that appear only when they are used: a property listing's `forced` (a collapse put it up for a quick
  * sale), a fund sale's `toDebt`, an arrangement's `seized` / `fromSales`, world.offerN['<kind>:until'] (the month from
  * whose bills day the next offer abroad is shown), household.housing.full (the month the family-home discount ended).

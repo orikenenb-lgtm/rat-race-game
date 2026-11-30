@@ -8,7 +8,7 @@
 // RULES ≥ 4 (brief §20: a chapter can be completed by DEPTH in one track): a seventh goal, `depth`, and six of seven are
 // needed. A life that goes deep in ONE track — a career to its top with a certificate or two years in a senior position,
 // a shop that has run two years and ended a year of months with a profit, or two years of rent from a tenant — reaches lead + depth + sources (by its
-// `strong` alternative: one source of income that carries the household 1.3 times over for a year) + the three held goals
+// `strong` alternative: one source of income that carries the household 1.2 times over for a year) + the three held goals
 // = 6 of 7 without ever buying a property; a life that spreads out (a flat abroad, two sources) reaches 6 without the depth.
 // A goal that carries `rules: n` exists only for a life on rules ≥ n; a field ending in `4` is read only on rules ≥ 4.
 export const CHAPTER3_GOALS = Object.freeze([
@@ -17,9 +17,9 @@ export const CHAPTER3_GOALS = Object.freeze([
   { id: 'abroad', kind: 'abroad', tracks: ['assets'], keep: 'once', months: 6,
     text: 'שישה חודשים שבהם שוכר שילם על נכס שלך במדינה שנייה' },
   { id: 'sources', kind: 'sources', tracks: ['assets', 'business', 'stability'], keep: 'once', sources: 2, months: 6,
-    strong4: { months: 12, bp: 13000 },
+    strong4: { months: 12, bp: 12000 },
     text: 'שישה חודשים שבכל אחד מהם הגיעה הכנסה משני מקורות שונים לפחות: משכורת, עסק, שכר דירה',
-    text4: 'הכנסה שלא עומדת על רגל אחת חלשה: שישה חודשים עם שני מקורות הכנסה שונים (משכורת, עסק, שכר דירה) — או 12 חודשים שבהם ההכנסה מעבודה או מעסק לבדה כיסתה את כל הוצאות החודש פי 1.3' },
+    text4: 'הכנסה שלא עומדת על רגל אחת חלשה: שישה חודשים עם שני מקורות הכנסה שונים (משכורת, עסק, שכר דירה) — או 12 חודשים שבהם ההכנסה מעבודה או מעסק לבדה כיסתה את כל הוצאות החודש פי 1.2' },
   { id: 'reserve', kind: 'reserve', tracks: ['stability'], keep: 'held', months: 4, propMonths: 3,
     text: 'רזרבה: ארבעה חודשי הוצאות בחשבון, ועוד שלושה חודשי עלויות קבועות לכל נכס — בלי מינוס' },
   { id: 'clean', kind: 'clean', tracks: ['stability'], keep: 'held', months: 12, regain: 3,

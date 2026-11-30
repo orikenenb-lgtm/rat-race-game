@@ -589,7 +589,8 @@ Files outside this worker's own list that were changed (review these first):
 
 Known gaps / honest notes:
 - S5 is partly met (03-ECONOMY §18.3): the careful net worth and the rich ceiling are inside the targets; the human-like
-  completion band (40–70 %) is met on two of five tracks for the random and the cautious styles and exceeded on the others;
+  completion band (40–70 %) is NOT met as a band: random 51.5–79 %, cautious 63–82 % (middle) — inside it on one or two
+  tracks, 6–12 points above on the others;
   the greedy style is above it everywhere; the imperfect 10th percentile is ₪24–83K for the random style (target near ₪0–40K).
   The three human-like styles are this worker's own definitions.
 - The `spender` style (always "comfortable", consumer loans) now ends near nothing and almost never completes chapter 3.
