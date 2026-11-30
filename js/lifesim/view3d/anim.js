@@ -105,6 +105,7 @@ export function createAnimator(rig, opts = {}) {
   for (const s of sides) feet[s] = { side: sgn[s], P: new THREE.Vector3(sgn[s] * STANCE_HALF, 0, 0), yaw: 0, swing: false, s: 0, dur: 0.4, from: new THREE.Vector3(), fromYaw: 0, pitch: 0, pitch0: 0, land: 0, lift: 0,
     slide: 0, prev: null, steps: [] };
   const st = { t: 0, clip: 'idle', gesture: null, gEnd: 0, gHold: false, gt: Object.fromEntries(GESTURES.map((g) => [g, 0])), w: Object.fromEntries(GESTURES.map((g) => [g, 0])), sit: 0, sitTarget: 0, sitHold: false, sitT: 0, ambient: 1, measure: false, walked: 0, queue: null, drop: 0, maxStepDeg: 0, maxStepBone: null, maxPelvisStepMm: 0, maxJumpDeg: 0, maxJumpBone: null, maxPelvisJumpMm: 0 };
+  st.blocked = 0; let bounds = null;
   const listeners = new Set();
   const emit = () => { for (const f of listeners) f(st.clip); };
   const setClip = (c) => { if (st.clip !== c) { st.clip = c; emit(); } };
@@ -147,6 +148,14 @@ export function createAnimator(rig, opts = {}) {
       if (c.type === 'wait') { c.t -= dt; if (c.t <= 0) sc.shift(); } else if (c.type === 'turn') {
         const err = wrap(c.yaw - loco.yaw); rT = Math.sign(err) * Math.min(2.3, Math.sqrt(2 * 7 * Math.abs(err)));
         if (Math.abs(err) < 0.6 * DEG && Math.abs(loco.yawRate) < 0.15) { loco.yaw = c.yaw; loco.yawRate = 0; rT = 0; if (settled()) sc.shift(); }
+      } else if (c.type === 'walk' && c.pass) {
+        // a corner of a path: steer at it without slowing to a stop, and move on to the next point when close
+        const dx = c.to[0] - loco.pos.x, dz = c.to[1] - loco.pos.z, dist = Math.hypot(dx, dz);
+        if (dist < 0.22) sc.shift(); else {
+          const err = wrap(Math.atan2(dx, dz) - loco.yaw);
+          if (Math.abs(err) > 40 * DEG && loco.v < 0.3) { rT = Math.sign(err) * Math.min(2.6, Math.sqrt(2 * 7 * Math.abs(err))); vT = 0; }
+          else { rT = clamp(err * 4.5, -2.2, 2.2); vT = V_MAX * clamp(1 - Math.abs(err) / (55 * DEG), 0.25, 1); }
+        }
       } else if (c.type === 'walk') {
         const dx = c.to[0] - loco.pos.x, dz = c.to[1] - loco.pos.z, dist = Math.hypot(dx, dz);
         if (dist < 0.02 || c.done) {
@@ -164,7 +173,13 @@ export function createAnimator(rig, opts = {}) {
     loco.v = approach(loco.v, vT, (vT > loco.v ? ACCEL : DECEL) * dt);
     loco.yawRate = approach(loco.yawRate, rT, 9 * dt);
     loco.yaw += loco.yawRate * dt; const hx = Math.sin(loco.yaw), hz = Math.cos(loco.yaw);
-    loco.pos.x += hx * loco.v * dt; loco.pos.z += hz * loco.v * dt; st.walked += loco.v * dt;
+    let nx = loco.pos.x + hx * loco.v * dt, nz = loco.pos.z + hz * loco.v * dt;
+    if (bounds && loco.v > 0 && !bounds(nx, nz)) {
+      // a scene's collision: never step into what is not floor. Slide along the obstacle when one axis is free, else stop.
+      if (bounds(nx, loco.pos.z)) nz = loco.pos.z; else if (bounds(loco.pos.x, nz)) nx = loco.pos.x; else { nx = loco.pos.x; nz = loco.pos.z; loco.v = 0; }
+      st.blocked += dt;
+    }
+    st.walked += Math.hypot(nx - loco.pos.x, nz - loco.pos.z); loco.pos.x = nx; loco.pos.z = nz;
     loco.amp = approach(loco.amp, clamp(loco.v / 0.85, 0, 1), 3.5 * dt);
   }
 
@@ -378,6 +393,26 @@ export function createAnimator(rig, opts = {}) {
       f.prev = (f.prev || new THREE.Vector3()).copy(p); f.prevKey = key;
     }
   }
+  // ---- scene use (js/lifesim/view3d/stage.js): the scene decides where the character is and where it may walk
+  /** Put the character somewhere at once, feet under it, facing `yaw` (0 = +Z). Drops whatever it was walking to. */
+  function place(x, z, yaw = 0) {
+    loco.pos.set(x, 0, z); loco.yaw = yaw; loco.v = 0; loco.yawRate = 0; loco.script = []; loco.amp = 0; st.sitTarget = 0; st.sit = 0; st.blocked = 0;
+    for (const s of sides) { const f = feet[s]; neutral(s, loco.pos, yaw, f.P); f.yaw = yaw; f.swing = false; f.lift = 0; f.pitch = 0; f.prev = null; }
+    update(0);
+  }
+  /** Walk through `points` ([[x, z], …]) and stop on the last one, then turn to `finalYaw` (when given). */
+  function walkPath(points, finalYaw = null) {
+    if (!points || !points.length) return false; st.sitTarget = 0; st.sitHold = false; st.blocked = 0;
+    loco.script = points.map((p, i) => (i < points.length - 1 ? { type: 'walk', to: [p[0], p[1]], pass: true } : { type: 'walk', to: [p[0], p[1]], final: finalYaw }));
+    setClip('walk'); return true;
+  }
+  /** Stop walking where it stands (the feet settle by themselves). */
+  function halt() { loco.script = []; st.blocked = 0; }
+  /** Turn on the spot to `yaw`. */
+  function face(yaw) { if (!loco.script.length) { loco.script = [{ type: 'turn', yaw }]; if (st.clip === 'idle') setClip('turn'); } }
+  /** End the running gesture without sending the character anywhere (play('idle') walks back to the origin of the QA scene). */
+  function rest() { st.gesture = null; st.gHold = false; }
+
   function footSlide(reset) {
     const all = [...feet.l.steps, ...feet.r.steps];
     const out = { steps: all.length, walkedM: +st.walked.toFixed(3), meanMm: all.length ? +(all.reduce((a, b) => a + b, 0) / all.length * 1000).toFixed(2) : 0, maxMm: all.length ? +(Math.max(...all) * 1000).toFixed(2) : 0, totalMm: +(all.reduce((a, b) => a + b, 0) * 1000).toFixed(1), maxDropMm: +(st.maxDrop * 1000 || 0).toFixed(1) };
@@ -387,7 +422,13 @@ export function createAnimator(rig, opts = {}) {
 
   update(0);
   return {
-    props, update, play, footSlide,
+    props, update, play, footSlide, place, walkPath, halt, face, rest,
+    /** fn(x, z) → may the character stand there? (null = no limit). Checked on every step of the locomotion. */
+    setBounds(fn) { bounds = typeof fn === 'function' ? fn : null; },
+    /** Is it still on its way (a path, a turn, or feet that have not settled)? · seconds it has been held back by the bounds */
+    get travelling() { return loco.script.length > 0 || loco.v > 0.01; },
+    get blocked() { return st.blocked; },
+    get yaw() { return loco.yaw; },
     /** Since the last reset, while measuring: the largest rotation of a main bone in one update (degrees — fast motion is fine) and
      *  the largest CHANGE of that step from one update to the next ("jump": a pop is a step unlike its neighbours); same for the pelvis (mm). */
     continuity(reset) { const o = { maxStepDeg: +st.maxStepDeg.toFixed(2), bone: st.maxStepBone, maxJumpDeg: +st.maxJumpDeg.toFixed(2), jumpBone: st.maxJumpBone, maxPelvisStepMm: +st.maxPelvisStepMm.toFixed(2), maxPelvisJumpMm: +st.maxPelvisJumpMm.toFixed(2) }; if (reset) { st.maxStepDeg = 0; st.maxStepBone = null; st.maxPelvisStepMm = 0; st.maxJumpDeg = 0; st.maxJumpBone = null; st.maxPelvisJumpMm = 0; } return o; },

@@ -8,6 +8,7 @@
 // Everything else is the flat colour of the look: polo, trousers, hair, off-white shoes.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
 export const HERO_FILES = Object.freeze({ high: 'assets/lifesim/hero/hero.glb', low: 'assets/lifesim/hero/hero-lo.glb' });
 export const LOOK = Object.freeze({
@@ -39,8 +40,8 @@ export function loadCharacter(url, o = {}) {
 
 const col = (a) => new THREE.Color().setRGB(a[0], a[1], a[2]);   // linear working-space values, like the Blender nodes
 
-function skinShader(mat) {
-  mat.userData.uSkinTint = { value: col(LOOK.skinTint) }; mat.userData.uSkinMix = { value: LOOK.skinMix };
+function skinShader(mat, look = LOOK) {
+  mat.userData.uSkinTint = { value: col(look.skinTint) }; mat.userData.uSkinMix = { value: look.skinMix };
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uSkinTint = mat.userData.uSkinTint; sh.uniforms.uSkinMix = mat.userData.uSkinMix;
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSkinTint; uniform float uSkinMix;')
@@ -48,8 +49,8 @@ function skinShader(mat) {
   };
   mat.customProgramCacheKey = () => 'ls-skin';
 }
-function eyeShader(mat) {
-  mat.userData.uIris = { value: new THREE.Vector2(LOOK.irisDark, LOOK.irisDesat) };
+function eyeShader(mat, look = LOOK) {
+  mat.userData.uIris = { value: new THREE.Vector2(look.irisDark, look.irisDesat) };
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uIris = mat.userData.uIris;
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec2 uIris;')
@@ -63,7 +64,7 @@ function eyeShader(mat) {
 }
 
 /** Make the loaded materials match the chosen look. Works on the optimised files and on the raw Blender export alike. */
-export function fixMaterials(root, tier) {
+export function fixMaterials(root, tier, look = LOOK) {
   const maxAniso = tier.anisotropy || 1; const seen = new Set(); const parts = {};
   root.traverse((o) => {
     if (!o.isMesh) return;
@@ -81,19 +82,31 @@ export function fixMaterials(root, tier) {
     if (!card) m.opacity = 1;
     if (m.map) { m.map.anisotropy = maxAniso; m.map.colorSpace = THREE.SRGBColorSpace; }
     switch (part) {
-      case 'skin': m.color.setRGB(1, 1, 1); m.roughness = 0.58; skinShader(m); break;
-      case 'eyes': m.color.setRGB(1, 1, 1); m.roughness = 0.12; m.emissiveMap = m.map; m.emissive.setRGB(LOOK.eyeLift, LOOK.eyeLift, LOOK.eyeLift); eyeShader(m); break;   // the lift stands in for light scattered inside the eye socket
-      case 'hair': m.map = null; m.color.copy(col(LOOK.hair)).multiplyScalar(LOOK.hairLift); m.roughness = 0.46; break;   // lifted: without the render's bounce light the exact albedo reads as black
-      case 'polo': m.map = null; m.color.copy(col(LOOK.polo)); m.roughness = 0.8; break;
-      case 'trousers': m.map = null; m.color.copy(col(LOOK.trousers)); m.roughness = 0.85; break;
-      case 'shoes': m.map = null; m.color.copy(col(LOOK.shoes)); m.roughness = 0.6; break;
-      case 'brows': case 'lashes': m.color.copy(col(LOOK.brows)); m.roughness = 0.7; break;
+      case 'skin': m.color.setRGB(1, 1, 1); m.roughness = 0.58; skinShader(m, look); break;
+      case 'eyes': m.color.setRGB(1, 1, 1); m.roughness = 0.12; m.emissiveMap = m.map; m.emissive.setRGB(look.eyeLift, look.eyeLift, look.eyeLift); eyeShader(m, look); break;   // the lift stands in for light scattered inside the eye socket
+      case 'hair': m.map = null; m.color.copy(col(look.hair)).multiplyScalar(look.hairLift); m.roughness = 0.46; break;   // lifted: without the render's bounce light the exact albedo reads as black
+      case 'polo': m.map = null; m.color.copy(col(look.polo)); m.roughness = 0.8; break;
+      case 'trousers': m.map = null; m.color.copy(col(look.trousers)); m.roughness = 0.85; break;
+      case 'shoes': m.map = null; m.color.copy(col(look.shoes)); m.roughness = 0.6; break;
+      case 'brows': case 'lashes': m.color.copy(col(look.brows)); m.roughness = 0.7; break;
       default: break;
     }
     m.needsUpdate = true;
   });
   return parts;
 }
+
+/**
+ * A second character from the same file: its own skeleton and its own materials (so it can wear another look), the SAME
+ * geometry and textures as the original — nothing is downloaded or decoded twice. Dress it with fixMaterials(copy, tier, look).
+ */
+export function cloneCharacter(model) {
+  const copy = cloneSkinned(model);
+  copy.traverse((o) => { if (o.isMesh) o.material = o.material.clone(); });
+  return copy;
+}
+/** A look for someone who is not the hero: the hero's values with other clothes, hair and skin tint. */
+export function lookOf(over = {}) { return Object.freeze({ ...LOOK, ...over }); }
 
 /** Free everything a loaded object owns on the GPU and in decoded-image memory. */
 export function disposeObject(root) {
@@ -122,12 +135,13 @@ const FINGERS = ['thumb', 'index', 'middle', 'ring', 'pinky'];
  * `group` is what the locomotion moves (position x/z and rotation.y); the model hangs inside it, lifted so the soles touch 0.
  * For every bone the rest pose is recorded once: local position / rotation and the rotation and position in character space.
  */
-export function createRig(model) {
+export function createRig(model, opts = {}) {
+  const scale = opts.scale || 1; model.scale.setScalar(scale);
   const group = new THREE.Group(); group.name = 'hero'; group.rotation.order = 'YXZ';
   // floor: the lowest vertex of the bind pose (positions are not quantised, so the geometry bounds are metres)
   let minY = Infinity, maxY = -Infinity;
   model.traverse((o) => { if (o.isMesh) { o.geometry.computeBoundingBox(); minY = Math.min(minY, o.geometry.boundingBox.min.y); maxY = Math.max(maxY, o.geometry.boundingBox.max.y); } });
-  model.position.set(0, -minY, 0); group.add(model); group.updateMatrixWorld(true);
+  model.position.set(0, -minY * scale, 0); group.add(model); group.updateMatrixWorld(true);
   const bone = {}, rest = {};
   model.traverse((o) => { if (o.isBone) bone[o.name] = o; });
   for (const [name, b] of Object.entries(bone)) {
@@ -139,7 +153,7 @@ export function createRig(model) {
   for (const s of ['l', 'r']) for (const f of FINGERS) for (const i of [1, 2, 3]) { const b = bone[`${f}_0${i}_${s}`]; if (b) fingers[s].push({ b, f, i, q: b.quaternion.clone() }); }
   const len = (a, b) => rest[a].wp.distanceTo(rest[b].wp);
   const rig = {
-    group, model, bone, rest, missing, fingers, height: maxY - minY,
+    group, model, bone, rest, missing, fingers, height: (maxY - minY) * scale,
     upper: { l: len('upperarm_l', 'lowerarm_l'), r: len('upperarm_r', 'lowerarm_r') }, fore: { l: len('lowerarm_l', 'hand_l'), r: len('lowerarm_r', 'hand_r') },
     thigh: { l: len('thigh_l', 'calf_l'), r: len('thigh_r', 'calf_r') }, calf: { l: len('calf_l', 'foot_l'), r: len('calf_r', 'foot_r') },
     /** Rotate a bone by `d` given in character-space axes of the rest pose, carried by whatever its parents do. */
