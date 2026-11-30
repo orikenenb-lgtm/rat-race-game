@@ -607,4 +607,17 @@ How to resume: `cd /home/claude/wt-life-globe && git status && git log --oneline
 (`VERBOSE=1` prints every line); `node tools/lifesim-chapters.mjs --seeds=40 --styles=steady,random`; serve on 14930 and run
 `tests/lifesim_ui_e2e.py http://127.0.0.1:14930/ --only=world3` and `tests/lifesim_globe_e2e.py http://127.0.0.1:14930/`.
 
-Last full run on this branch: see the table below (filled after the run).
+Last full run on this branch (one after another, after the last code change):
+`lifesim_core` 172/0 · `lifesim_golden` 30/0 · `lifesim_time` 75/0 · `lifesim_recovery` 90/0 · `lifesim_clock` 83/0 ·
+`lifesim_flow` 68/0 · `lifesim_shop` 72/0 · `lifesim_story` 109/0 · `lifesim_board_story` 52/0 · `lifesim_review` 167/0 ·
+`lifesim_view3d` 97/0 · `lifesim_study` 58/0 · `lifesim_property` 84/0 · `lifesim_invest` 49/0 · `lifesim_chapters` 68/0 ·
+**`lifesim_fixes` 175/0** · `flags` 19/0 · `preload` 221/0 · `saves` 156/0 · `account_local` 9/0 · `guard_lint` 0 violations ·
+`node tools/build-edge.mjs --check` exit 0 · `tools/lifesim-golden5.mjs` 10/10 · `tools/lifesim-golden4.mjs` 12/12 ·
+browser: `lifesim_ui_e2e` 228/0 · `lifesim_globe_e2e` 102/0 · `lifesim_3d_e2e` 132/0.
+
+Mutation spot-checks (a line changed, `lifesim_fixes` run, the file restored): the write-off ignores what is owned → 3
+failures · a mortgage joins the arrangement → the suite stops (a null loan) · the fund is not sold at a collapse → 5 · a
+passed offer is replaced at once → 6 · the means test counts cash only → 4 · seven goals on every rules number → 3 · a
+worn-out study month is charged → 3 · the board shows chapter 1 for ever → 5 · a dangling loan id is healthy → 1 · the
+migration keeps the dangling loan id → the suite stops · rules-3 lives get the lifestyle creep → 2 · the family home
+never ends → 3.
