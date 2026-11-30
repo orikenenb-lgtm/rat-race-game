@@ -351,3 +351,139 @@ A desktop with a real GPU should be measured the same way for the 60 fps goal.
    calls; add a skin normal map and a roughness map.
 7. A few seconds of **captured or hand-keyed motion** for walk and sit as baked clips; the procedural layer then becomes what
    it is good at — foot planting, look-at, gestures on top — instead of the whole performance.
+
+## 12. The reference scene in 3D — "הזדמנות עסקית — חנות ראשונה" (branch `work/life-scene3d`, 2026-11-30)
+
+This section replaces what §11 says about the animation and the rig (the hero now moves by library clips on a Meshy
+skeleton) and adds the first environment. Everything measured here was measured on **software rendering**
+(`ANGLE … llvmpipe`): it tells which tier costs more, never how a phone runs. No phone has been measured.
+
+### 12.1 What exists
+
+| Part | File | What it is |
+|---|---|---|
+| Stage | `js/lifesim/view3d/stage.js` | one canvas: the environment, the hero, the owner, a fixed camera with four frames, tap-to-move, keyboard, the interaction points, entry and exit beats, context loss, pause, dispose |
+| Environment | `env-shop.js` | `street-shop` in metres: a 6 × 5 m shop, 3 m ceiling, a 3 m pavement, a road, two neighbours; anchors, floor and furniture rectangles, camera frames and the camera box, the dressings |
+| Kit | `kit.js` | door, window frame, shelf, counter, till, chair, table, crate, street lamp, ceiling lamp, awning, bench, tree, fridge, cabinet, shutter, sign board; merged vertex-coloured geometry, instanced goods and contact blobs; `loadProp` for the generated props |
+| Navigation | `nav.js` | pure: a 0.2 m grid over floor rectangles, A* without corner cutting, string pulling, `los()` |
+| Cast | `character.js` (`CAST`, `loadCast`) | a character = model per tier + its own tracks + height + walk speed; the hero is the entry `hero` |
+| Motion | `anim.js` | nine library clips cross-faded; code-driven locomotion; procedural turn, document, nod, look |
+| On the page | `ui/views/scene.js` (+ three hooks in `ui/main.js`) | the slot, the loading / failure / leaving states, the settings, and the one dynamic import |
+
+The stage never sees the game state. It gets `game.sceneView(state)` and the flow state, and reports one thing: "the player
+chose the action with this id" — which runs through the same function as the button of that entry (`runAction`).
+One deliberate reading of the contract: the bargaining point (`pt-offer`, bound to the first offer step) opens the list of
+offers instead of proposing that first amount — a point must not pick a price for the player.
+
+### 12.2 The place tells what the player knows — and no more
+
+`dressOf(view)` is a pure function of the scene view: the shelves are filled by the monthly turnover the player KNOWS (the
+checked figure, else the middle of the band he saw, else what the owner says — four bands, 0.42 … 0.9 of the goods); the
+fridge looks worn only after he looked and the view says so; "למכירה" while the offer is open; a fresh sign with the business
+name, a fresh door and moving boxes after the purchase; shutters and "סגור" when the offer is closed without a purchase.
+Two of these read the TEXT of facts (`revenue:seen`, `equip:seen`) and the name is cut out of `cast[0].role` — a wish for the
+contract: `place.dress = {stockBand, equipLook, name}`.
+
+### 12.3 Flow, input, safety
+
+Landing → `scene-loading` (a panel with "plain view" and "back to the board" from the first moment; the 3D code was already
+requested when the dice showed a scene square) → models → first frame → a 1.3 s camera move from above into the street
+(skipped by a tap, by reduced motion, by the setting, and on every repeated visit) → `sceneReady` → the player has control.
+A tap on the floor walks there; a tap on a point walks to where one stands to use it and uses it on arrival; arrows / WASD
+walk, Enter uses the nearest point, Tab goes through the points. A point is used only within its range AND with a straight
+walkable line to it. Outside the phase `play` and the flow `scene-active` the stage refuses everything (the engine does
+too). Collision is checked on every step of the locomotion; a character that ends up off the floor is put back on it; a walk
+that makes no progress is planned again once and then stopped with a line of text. Exit: a short beat in the street with the
+place as it is now, then `returned`. Every action is also in the sheet under the picture; choosing it there never requires
+walking (the character walks over by itself, without blocking). A reload at any moment rebuilds the stage from the view; where
+the character stood is not saved — with progress in the scene it starts inside, else in the street.
+Failure: no WebGL / files missing / 40 s → `sceneFailed` and three ways on (try again · plain view · leave). A lost WebGL
+context drops to the sheet with a notice and "try again in 3D". Hidden tab, another screen of the game, or the stage scrolled
+out of view: the loop stops.
+
+### 12.4 The camera — the short experiment of brief §10
+
+Three families were put on a 390 × 844 screen (canvas 346 × 354), the character at four spots; counted: how many of the scene's
+10 points are in the picture with nothing in front of them, and how tall the character is (`--only=camera`,
+`data/camera-experiment.json`, pictures `camera_*.png`):
+
+| Family | street | door | counter | shelves |
+|---|---|---|---|---|
+| fixed | 2/10 · 66 px | 9/10 · 67 px | 9/10 · 65 px | 9/10 · 66 px |
+| iso | 1/10 · 48 px | 5/10 · 60 px | 5/10 · 59 px (hidden) | 5/10 · 57 px |
+| third | 0/10 · 0 px | 4/10 · 204 px | 4/10 · 147 px | 4/10 · 0 px (hidden) |
+
+- **fixed** (chosen): a frame per zone — the street front, the whole room seen from the south with the front wall and the roof
+  lifted away, and a closer frame for a conversation. Inside, 9 of 10 points are visible and unobstructed from every spot (the
+  tenth is the street bench, held at the edge of the picture); the character is small (about 65 px) but never hidden.
+- **isometric** (45°, near-orthographic): the east wall hides half the room (5 of 10) and the character behind the counter line;
+  it would need a second wall cut away, and reads smaller on a phone.
+- **third person**: a big character (150–200 px) and 4 of 10 points; in a 6 × 5 m room the camera is pushed into the character's
+  back, shelves hide him, and it needs a second control for the camera — on a phone that is a joystick. Rejected for this scene.
+
+The fixed camera cannot pass through a wall by construction: it is always inside `CAMERA_BOX` (south of the front wall, above
+head height) and only eases between frames. The board keeps its 2D view. Cost of the choice: the hero is seen from behind
+when he faces the counter.
+
+### 12.5 Budget per tier and what was measured (SOFTWARE RENDERING — not a phone)
+
+| Tier | Fetched for the scene (models only) | Shadow | Generated props | Budget: draw calls · triangles on screen |
+|---|---|---|---|---|
+| low | 3.07 MB — hero-lo + tracks 1.07 MB, owner + tracks 1.99 MB | contact blobs only | none (kit stand-ins) | ≤ 45 · ≤ 65,000 |
+| medium | 4.54 MB — hero + tracks 1.17 MB, owner 1.99 MB, 8 props 1.37 MB | 1024² | 8 | ≤ 70 · ≤ 90,000 (+ the shadow pass) |
+| high | 5.53 MB — the same + 2 props | 2048², self-shadow | 10 | ≤ 80 · ≤ 105,000 (+ the shadow pass) |
+
+Plus, once per visit of the site: three.js 0.66 MB and about 0.15 MB of scene code (uncompressed). **The characters are the
+budget**: the hero is 35,199 triangles and the owner 22,000, against about 6,000 for the whole environment and 22,000 / 36,000
+for the props. The triangle budget of §6 for a phone is not met by the hero on any tier (unchanged from §11).
+
+| Viewport | Tier | Zone | Canvas | Median frame ms | p95 ms | Draw calls | Triangles (with shadow pass) | Geometries / textures / programs | Shadow map | Props |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 390 | low | street | 346×354 | 33.3 | 33.4 | 39 | 61,835 | 39 / 12 / 14 | — | 0 |
+| 390 | low | interior | 346×354 | 33.3 | 50 | 30 | 61,253 | 39 / 12 / 14 | — | 0 |
+| 390 | medium | street | 346×354 | 199.9 | 416.6 | 64 | 158,227 | 46 / 21 / 21 | 1024 | 8 |
+| 390 | medium | interior | 346×354 | 166.7 | 250.1 | 49 | 152,103 | 46 / 21 / 22 | 1024 | 8 |
+| 390 | high | street | 346×354 | 266.7 | 533.4 | 70 | 190,227 | 49 / 23 / 21 | 2048 | 10 |
+| 390 | high | interior | 346×354 | 216.6 | 533.4 | 54 | 178,103 | 49 / 23 / 22 | 2048 | 10 |
+| 1280 | low | street | 1116×448 | 83.3 | 183.3 | 39 | 61,835 | 39 / 12 / 14 | — | 0 |
+| 1280 | low | interior | 1116×448 | 66.7 | 166.7 | 31 | 61,265 | 39 / 12 / 14 | — | 0 |
+| 1280 | medium | street | 1116×448 | 333.3 | 1116.6 | 64 | 158,227 | 47 / 21 / 21 | 1024 | 8 |
+| 1280 | medium | interior | 1116×448 | 333.3 | 500 | 49 | 152,103 | 47 / 21 / 22 | 1024 | 8 |
+| 1280 | high | street | 1116×448 | 450 | 916.6 | 70 | 190,227 | 49 / 23 / 21 | 2048 | 10 |
+| 1280 | high | interior | 1116×448 | 433.4 | 749.9 | 55 | 184,103 | 49 / 23 / 22 | 2048 | 10 |
+
+10 enter / exit cycles on the low tier: `renderer.info` identical on every entry (32 geometries, 18 textures, 13 programs at
+that time; the stage and canvas are removed on every exit); JS heap after GC 6.75 → 7.83 MB over the ten (about 0.1 MB per
+cycle — it has not been followed further; the UI's own journal grows with every visit). On this machine `auto` picks low.
+
+### 12.6 The Meshy rig and clips — honest comparison with the procedural animation of §11
+
+Better: the walk, the conversation, listening, the phone call and the two reactions are human motion with weight shifts —
+the procedural versions read as a puppet. The cast members (the shop owner) look like people of this world; next to them the
+MakeHuman hero looks like a different game (a Meshy-made hero is being produced; the loader takes it as another cast entry).
+Worse, measured:
+- **Feet slide.** The stance foot is no longer pinned by IK: mean ≈ 19–26 mm, worst ≈ 56–61 mm per stance at the clip's own
+  speed (was 5.7 / 21 mm). Turning on the spot borrows the walk clip, so the feet step, but they are not planted.
+- **Blends hitch.** The hips of two clips can be 0.4 m apart (standing ↔ seat): the largest change of the pelvis step between
+  two 1/60 s frames is 11–18 mm (was < 4 mm). Rotations: ≤ 8.3° (limit 9°).
+- **The library idle is unusable** (a wary half-crouch) and is not shipped; standing calmly is `listen` at half speed, so
+  "idle" and "listening" differ only by a procedural nod.
+- **The auto-rig**: 24 bones, **no fingers** (the hands are mittens in every clip — the phone and the sheet of paper sit near
+  the hand, not in a grip); shoulders ride high and wide when the arms come up (visible in `agree`); the polo's hem and the
+  hair move rigidly with the spine and head (no secondary motion, as before); eyebrow / eyelash cards came back opaque and
+  are fixed by the tool. Not inspected closely: skinning of the collar and of the trousers' crotch in the sitting clips.
+- `sit_idle` is a slouch with the chin on the hand; `agree` is a two-handed gesture, more than "restrained".
+Still impossible: blinking, mouth, expression, gaze, fingers.
+
+### 12.7 Known visual defects of the scene (looked at in `/home/claude/audit/shots/life-scene3d/`)
+
+- On a wide desktop stage (1116 × 448) the interior frame leaves the room small in the middle with the neighbours' roofs
+  around it; the street frame cuts the top of the facade.
+- The points are 44 px buttons over a room that is about 300 px wide on a phone: around the counter four of them crowd the
+  owner; the door point covers the character when he stands at the door.
+- The kit's goods are plain boxes (cones for flowers); only the kiosk dressing was looked at — `flowers`, `phones` and `toys`
+  were not opened in a browser.
+- Generated props are darker and more saturated than the flat kit even under the shared tint; the street lamp is close to
+  the camera and large; glass is flat paint on generated props, a transparent sheet on the kit's window.
+- The owner stays behind the counter after the purchase; nobody else is in the street.
+- Hebrew on the signs is drawn on a canvas with the page's font stack; it was read by its author only.

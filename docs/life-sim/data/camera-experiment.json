@@ -1,0 +1,176 @@
+{
+ "fixed": {
+  "street": {
+   "mode": "fixed",
+   "zone": "out",
+   "canvas": [
+    346,
+    354
+   ],
+   "total": 10,
+   "onScreen": 10,
+   "clear": 2,
+   "minGapPx": 154,
+   "heroPx": 66,
+   "heroClear": true
+  },
+  "door": {
+   "mode": "fixed",
+   "zone": "in",
+   "canvas": [
+    346,
+    354
+   ],
+   "total": 10,
+   "onScreen": 9,
+   "clear": 9,
+   "minGapPx": 42,
+   "heroPx": 67,
+   "heroClear": true
+  },
+  "counter": {
+   "mode": "fixed",
+   "zone": "in",
+   "canvas": [
+    346,
+    354
+   ],
+   "total": 10,
+   "onScreen": 9,
+   "clear": 9,
+   "minGapPx": 42,
+   "heroPx": 65,
+   "heroClear": true
+  },
+  "shelves": {
+   "mode": "fixed",
+   "zone": "in",
+   "canvas": [
+    346,
+    354
+   ],
+   "total": 10,
+   "onScreen": 9,
+   "clear": 9,
+   "minGapPx": 42,
+   "heroPx": 66,
+   "heroClear": true
+  }
+ },
+ "iso": {
+  "street": {
+   "mode": "iso",
+   "zone": "out",
+   "canvas": [
+    346,
+    354
+   ],
+   "total": 10,
+   "onScreen": 10,
+   "clear": 1,
+   "minGapPx": null,
+   "heroPx": 48,
+   "heroClear": true
+  },
+  "door": {
+   "mode": "iso",
+   "zone": "in",
+   "canvas": [
+    346,
+    354
+   ],
+   "total": 10,
+   "onScreen": 9,
+   "clear": 5,
+   "minGapPx": 52,
+   "heroPx": 60,
+   "heroClear": true
+  },
+  "counter": {
+   "mode": "iso",
+   "zone": "in",
+   "canvas": [
+    346,
+    354
+   ],
+   "total": 10,
+   "onScreen": 9,
+   "clear": 5,
+   "minGapPx": 52,
+   "heroPx": 59,
+   "heroClear": false
+  },
+  "shelves": {
+   "mode": "iso",
+   "zone": "in",
+   "canvas": [
+    346,
+    354
+   ],
+   "total": 10,
+   "onScreen": 9,
+   "clear": 5,
+   "minGapPx": 52,
+   "heroPx": 57,
+   "heroClear": true
+  }
+ },
+ "third": {
+  "street": {
+   "mode": "third",
+   "zone": "out",
+   "canvas": [
+    346,
+    354
+   ],
+   "total": 10,
+   "onScreen": 0,
+   "clear": 0,
+   "minGapPx": null,
+   "heroPx": 0,
+   "heroClear": true
+  },
+  "door": {
+   "mode": "third",
+   "zone": "in",
+   "canvas": [
+    346,
+    354
+   ],
+   "total": 10,
+   "onScreen": 6,
+   "clear": 4,
+   "minGapPx": 68,
+   "heroPx": 204,
+   "heroClear": true
+  },
+  "counter": {
+   "mode": "third",
+   "zone": "in",
+   "canvas": [
+    346,
+    354
+   ],
+   "total": 10,
+   "onScreen": 6,
+   "clear": 4,
+   "minGapPx": 68,
+   "heroPx": 147,
+   "heroClear": true
+  },
+  "shelves": {
+   "mode": "third",
+   "zone": "in",
+   "canvas": [
+    346,
+    354
+   ],
+   "total": 10,
+   "onScreen": 6,
+   "clear": 4,
+   "minGapPx": 68,
+   "heroPx": 0,
+   "heroClear": false
+  }
+ }
+}
