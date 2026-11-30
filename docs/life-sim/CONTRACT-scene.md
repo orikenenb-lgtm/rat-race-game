@@ -237,3 +237,22 @@ rendered in it. Tables a screen prints directly — `openings.TEMPLATES / DREAMS
 `CHAPTER1_GOALS`, `time.RULES_TEXT / REASONS / NAMES`, `BOARD.types`, `advisor.TOPICS`, `game.help()` — carry no token and no
 second-person masculine form. `time.rulesText(state)` gives the rules of *this* life (rules 3 add what wear costs).
 `lang.g(state, 'זכר|נקבה|ניטרלי')` is available for a screen's own strings. `clock.dateText(day)` now reads `"12.3, שנה 1"`.
+
+### 8.6 `SceneView.sheet` — a desk scene's own words for the decision sheet (additive, schema 6)
+
+A desk scene (`scenes/desk.js`: `college`, `realty`, `bank`) is drawn by the shop's decision sheet. The sheet's header was
+written for the shop ("המחיר עכשיו … תוקף ההצעה", a section called "להתמקח", a note about counter-offers). A desk now
+carries its own words; a scene without `sheet` (the shop) is drawn exactly as before.
+
+```
+sheet: { keyline: [Hebrew, …]   the header line, in order (joined with " · ")
+         priceLabel: Hebrew      the caption of numbers.price in the decision bar
+         sections: { offer: Hebrew }   the name of the "offer" section and of its tab
+         offerNote: Hebrew       the note of that section (instead of the one about counter-offers)
+         cash: agorot }
+```
+
+Today `ui/main.js deskSheet()` puts these in place after `ui/views/scene.js` has drawn the sheet (that file belongs to the
+scene-3D work and was not edited). **For the owner of `scene.js` / the 3D scene view:** read `view.sheet` directly when it
+exists — `.ls-keyline`, `#lsDecBar .ls-decbar-p small`, `#lsSec-offer`, the `offer` tab and the first `p.note` of the
+`offer` section — and `deskSheet()` can then be deleted. Browser test: `tests/lifesim_ui_e2e.py` section `world3`.

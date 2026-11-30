@@ -544,3 +544,76 @@ background shows: a rich life completes on the owning tracks (98–100 %), middl
 players are competent, and the base economy is still generous (median net worth ₪0.8–1.6M after 12 careful years — the
 open balance targets B2 / B5 / B6 of §11 are unchanged by this work), so these rates say "nobody is shut out and no track
 dominates", not "the chapters are hard enough".
+
+## 18. Rules 4 — what the independent review of the globe wave changed **[built, schema 6]** — `ECON.rules = 4`, constants in `ECON.v4`
+
+A life keeps the rules number it started with. A schema-5 save (rules 1, 2 or 3) is migrated to schema 6 and **keeps its
+rules** — its family home, its lifestyle table, its study months and its six chapter-3 goals — until the player accepts
+the new rules (`sim/legacy.js upgradeRules` → rules 4). Tests: `tests/lifesim_fixes.test.mjs` sections G and I.
+
+### 18.1 What applies to every life (faults, not balance)
+
+| Fix | Rule | Where |
+|---|---|---|
+| A collapse and what is owned (M1) | Before any debt is spread: every fund unit is sold and that money — like every sale already on its way — pays the arrangement first; a property with a mortgage is put on a quick sale (92 %, one month) and its mortgage **stays a secured loan** paid from the sale, the rest going to the arrangement before the account; only what a sale does not cover joins the arrangement, after the property is gone. If the debt is paid before a buyer is found the forced sale is called off. A capped arrangement is written down by at most `max(0, debt − debtCover)`, where `debtCover` = cash + the fund + every property at its conservative value less its own mortgage. | `sim/credit.js` `seizeAssets`, `securedLoan`, `debtCover`, `capArrangement`, `toArrangement`; `sim/property.js` `forceList`, `closeSale`; `sim/invest.js` `onSettle` |
+| No free re-roll (S2) | A passed offer abroad is replaced on the next bills day. The length of a sale is one fixed draw per property: unlisting and listing again cannot shorten it. | `globe/decisions.js` `offerWait`; `sim/property.js` `listQuote` |
+| Scholarship (S3) | The means test counts cash + the fund at what a sale today leaves + sales on their way. | `sim/study.js` `means` |
+| Save checks (S8) | Σ loans = −Σ `L:loan:*`; a property's `loanId` names an existing mortgage and every mortgage secures one owned property; market numbers and property prices inside bands; fund cost and units against what was paid in; goal keys only of built, opened chapters. | `state.js` `problems`, `BANDS` |
+
+### 18.2 What rules 4 switch on
+
+| Number | Value | Why |
+|---|---|---|
+| `familyFullAge` | 21 or 22 (fixed by the seed) | The family home is not free for ever: from that birthday the life pays the market rent of a place of its own and a renter's living costs, and may move to a room. Shown from the first month (`view(st).familyFull`). |
+| `creep` | above ₪6,500 net: normal 65 %, comfortable 75 %, frugal 0 — **from chapter 2** | A lifestyle grows with the income. A frugal month always costs the table alone. Chapter 1 keeps the economy of §16. |
+| `meritBp` | 5000 | The merit part of the yearly raise is halved (inflation is still added in full). |
+| `study.autoPauseMax`, `restDeep` | 12 months; +3 | A study month that starts with energy ≤ 3 is a **month off**: no tuition, no blocks, the deadline moves a month, and its rest is +3 instead of +2 — so a full-time worker (−1 a month with the course) recovers and returns. Before: the month was paid for and did not count (39 of 40 naive lives lost the course). |
+| `tenureForLevel2` | 24 months | Level 2 can be asked for without the skill or a certificate after two years in the job. |
+| `level` | 2: layoff × 0.8 · 3: layoff × 0.6, +6 hours a week | A promotion changes stability and hours (`job.stableBp`, `job.hoursAdd` — additive hooks read by `sim/work.js` and `time.js`); 48 hours and above is a "long" job (energy −3). |
+| chapter 3 | 7 goals, 6 needed | The seventh goal is **depth in one track**: level 3 with a certificate, or 24 months of pay at level ≥ 2; a shop of 24 months with 12 profitable ones; or 24 months of rent. `sources` also holds with ONE strong source: 12 months in which earned income covered the month 1.3 times over. |
+
+### 18.3 Targets and what was measured — 200 seeds × 3 backgrounds × 5 tracks × 5 styles × 144 months
+
+`node tools/lifesim-chapters.mjs --seeds=200 --write` → `docs/life-sim/data/chapters-200.json` (15,000 lives, 0 unhealthy
+checks). Styles: `steady` (careful) and `spender` of `bots.js`, and three **human-like** styles kept in the tool —
+`random` (acts on whim, a third of the months nothing is decided, changes lifestyle for no reason), `greedy` (every extra
+shift it can stand, less than half the cushion, never inspects) and `cautious` (frugal first, 1.5 × the cushion, decides
+every second month). All three read the goals screen late and then keep the reserve the goal asks for. The "before"
+column is the same tool on the untouched 9979282 code (rules 3).
+
+Median net worth at year 12, ₪ thousands (10th percentile in brackets), and chapter 3 completed, %:
+
+| style · background | | career | career+ | assets | business | mixed |
+|---|---|---|---|---|---|---|
+| steady · rich | before | 1,340 · 0 % | 1,389 · 100 % | 1,303 · 100 % | 1,419 · 97.5 % | 1,639 · 100 % |
+| | **after** | 429 (301) · 91 % | 485 (340) · 100 % | 434 (272) · 100 % | 550 (348) · 100 % | 552 (358) · 100 % |
+| steady · middle | before | 964 · 0 % | 1,008 · 100 % | 834 · 97 % | 998 · 97.5 % | 1,131 · 100 % |
+| | **after** | 283 (146) · 60.5 % | 324 (149) · 83 % | 236 (65) · 66.5 % | 325 (103) · 82 % | 362 (147) · 82.5 % |
+| steady · poor | before | 919 · 0 % | 958 · 100 % | 766 · 99.5 % | 937 · 98 % | 1,050 · 100 % |
+| | **after** | 229 (95) · 55 % | 264 (126) · 85 % | 159 (76) · 38.5 % | 266 (108) · 82.5 % | 275 (126) · 87 % |
+| random · middle | before | 427 (20) · 0 % | 439 (21) · 7.5 % | 764 (144) · 89.5 % | 863 (245) · 96 % | 512 (27) · 74.5 % |
+| | **after** | 184 (59) · 51 % | 231 (73) · 76.5 % | 198 (24) · 65 % | 260 (51) · 79 % | 244 (83) · 77.5 % |
+| greedy · middle | before | 432 (20) · 0 % | 432 (20) · 0 % | 884 (304) · 96 % | 1,061 (497) · 96.5 % | 409 (24) · 67 % |
+| | **after** | 328 (203) · 70.5 % | 375 (229) · 95.5 % | 265 (164) · 81.5 % | 416 (221) · 97.5 % | 317 (204) · 95 % |
+| cautious · middle | before | 961 (444) · 0 % | 1,004 (483) · 100 % | 820 (283) · 96.5 % | 1,005 (418) · 98.5 % | 1,096 (486) · 100 % |
+| | **after** | 287 (148) · 59 % | 324 (145) · 81 % | 236 (68) · 63 % | 330 (101) · 79.5 % | 347 (146) · 82 % |
+| spender · middle | before | 361 (17) · 0 % | 398 (17) · 67.5 % | 326 (−4) · 65.5 % | 382 (−2) · 65.5 % | 413 (17) · 68 % |
+| | **after** | 12 (−8) · 0 % | 33 (−4) · 11 % | 46 (−9) · 1 % | 26 (−5) · 14.5 % | 37 (−4) · 12.5 % |
+
+Against the review's targets:
+
+| Target | Measured | |
+|---|---|---|
+| careful median net worth at year 12 ≈ ₪250–450K (middle) | ₪236–362K on the five tracks | met (the assets track is ₪14K under the band) |
+| … ≤ ₪700K (rich) | ₪429–552K | met |
+| imperfect 10th percentile near ₪0–40K | random ₪24–83K (middle), ₪26–71K (poor); spender below zero; greedy ₪164–229K | partly: the random style is in or near the band on two tracks, the greedy style is far above it (it earns more than the careful one) |
+| family-home discount ends at 21–22, then market rent | built | met |
+| chapter 2 `step` by plain tenure | level 2 after 24 months in the job; 98–100 % of working lives reach it | met |
+| chapter 3 completed by 40–70 % of human-like lives on every track | random 51–79 %, cautious 59–82 %, greedy 70.5–97.5 % (middle) | partly: career and assets are in the band for random and cautious; career+, business and mixed sit 6–12 points above it; greedy is above it everywhere |
+| cautious not below random | +8, +4.5, −2, +0.5, +4.5 points | met within the noise of 200 seeds (±7); the assets track is 2 points behind |
+| a career alone and a business alone can finish chapter 3; no dominant track | career 55–91 %, business 82–100 % (careful); careful middle 60.5–83 % across tracks | met |
+
+Known and stated: a lifestyle that is always "comfortable" with consumer loans (`spender`) now ends near nothing and
+almost never completes chapter 3 — at 75 % of the income above the line it is affordable only from about ₪11,300 net a
+month. A poor background on the assets track completes chapter 3 in 31–39 % of careful lives. The story hook is off in
+these runs (`hooks: {}`), so the costs and gifts of story cards are not in the numbers.

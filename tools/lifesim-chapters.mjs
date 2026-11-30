@@ -1,5 +1,6 @@
 // מסלול חיים — balance of chapters 1–3: scripted lives through the real engine, by background and by track.
-//   node tools/lifesim-chapters.mjs [--seeds=500] [--months=144] [--write]     (--write: docs/life-sim/data/chapters-500.json)
+//   node tools/lifesim-chapters.mjs [--seeds=200] [--months=144] [--styles=steady,random,…] [--out=file.json] [--write]
+//   (--write: docs/life-sim/data/chapters-<seeds>.json; the rules-4 record is chapters-200.json, the rules-3 one chapters-500.json)
 // Every life moves time ONLY through game.advance() (the central clock with every handler), and takes its decisions through
 // the same functions the board decisions call (sim/study.js, career.js, property.js, invest.js, business.js). The players
 // read only what a player sees (view(st), the open jobs, the quotes) — never a random stream, never a hidden fact.
@@ -192,7 +193,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   console.log(table(out));
   for (const r of out.rows) console.log(r.style.padEnd(9) + r.track.padEnd(10) + r.bg.padEnd(8) + 'missing in ch2 (% of lives in it): ' + JSON.stringify(r.missing2) + '  ch3: ' + JSON.stringify(r.missing3));
   console.log(((Date.now() - t0) / 1000).toFixed(1) + ' s');
-  if (process.argv.includes('--quiet')) process.exit(out.unhealthy ? 1 : 0);
   if (process.argv.includes('--write')) { const dir = new URL('../docs/life-sim/data/', import.meta.url); mkdirSync(dir, { recursive: true }); writeFileSync(new URL('chapters-' + out.seeds + '.json', dir), JSON.stringify(out, null, 1) + '\n'); console.log('written'); }
+  if (process.argv.includes('--quiet')) process.exit(out.unhealthy ? 1 : 0);
   process.exit(out.unhealthy ? 1 : 0);
 }

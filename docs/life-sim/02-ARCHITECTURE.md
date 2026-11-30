@@ -271,3 +271,27 @@ Test hygiene: pure Node suites join tier 0 of `tests/run_all.sh`; browser suites
   Browser-only: `globe/globe3d.js` (three.js by relative path, dynamic import from the globe tab only), `ui/views/globe.js`.
 - Decisions about what is owned are board decisions of the flow machine (`globe/decisions.js` → `game.js`
   `BOARD_DECISIONS`): propose → confirmation sheet → apply once, on a copy.
+
+## 15. Schema 6 and rules 4 — after the independent review of the globe wave **[built]** (branch `work/life-globe-fix`)
+
+- `state.js`: `SCHEMA = 6`, `schema6World`, `MIGRATIONS[5]` (`migrate5`), `BANDS`, the new checks of `problems()`.
+  Schema 6 adds counters inside `state.world` only (`career.senior`, `bizRanN`, `bizProfitN`, `rentN`, `goals[n].c.strong`)
+  and optional fields that exist only when used (`listing.forced`, a fund sale's `toDebt`, `arrangement.seized` /
+  `fromSales`, `world.offerN['<kind>:until']`, `job.stableBp` / `job.hoursAdd`, `study.off`, `housing.full`).
+  Fixture: `tests/fixtures/lifesim/golden-schema5.json` (ten saves written by the untouched 9979282 code,
+  `tools/lifesim-golden5.mjs`). The fixtures of schemas 1–4 are byte-identical (sha-256 in `tests/lifesim_fixes.test.mjs`).
+- `content/economy.js`: `ECON.rules = 4`, `ECON.v4`, `RULES[4].v4`. Everything that changes an outcome reads
+  `rulesOf(st).v4`; the fixes of faults (18.1 of 03-ECONOMY) apply to every life.
+- `content/chapters/index.js` `goalsFor(chapter, rules)`: a goal that carries `rules: n` exists from rules n on;
+  `sim/chapters.js` reads the goals of a life through it (`goalsOfLife`).
+- `sim/credit.js` ⇄ `sim/property.js` ⇄ `sim/invest.js` import each other (a collapse sells; a sale pays the
+  arrangement). Every use is inside a function — no top-level use across the cycle.
+- `game.js`: `currentChapter(state)`, `playedChapters(state)`, `boardView().chapter` (the chapter being played) and
+  `boardView().chapters`. `globe/model.js`: `worldLogLine`, `eurText`, `chaptersPlanned`.
+- UI files changed by this branch: `ui/views/board.js` (goal panel), `ui/views/status.js` (chapter panel, arrangement
+  and collapse lines, the family home, the lifestyle rule), `ui/views/summary.js` (every chapter), `ui/views/globe.js`
+  (planned chapters apart, "לפי ספר החשבונות", the euro), `ui/journal.js` (chapter lines), `ui/main.js` (`deskSheet()` — the
+  desk's own header is put in place after the shared sheet is drawn; `ui/views/scene.js` is not touched), `ui/text.js`
+  (one line: `logLine` falls back to `L.worldLogLine`), `css/lifesim-globe.css` (landscape phones).
+- `globe/globe3d.js`: the dashed edge of a country that is not open is a vector line on the sphere
+  (`THREE.LineDashedMaterial`, its scale follows the zoom); the texture keeps the fill and a thin solid edge.

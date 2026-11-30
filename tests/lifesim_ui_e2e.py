@@ -625,6 +625,8 @@ async def sec_world3(b):
     rows = await pg.evaluate("[...document.querySelectorAll('#lsGoalRows > li')].map(e => [e.dataset.goal, e.classList.contains('done')])"); body = await full(pg, '#lsChapter')
     check(await pg.get_attribute('#stGoalH', 'data-chapter') == '3' and rows == [[r['id'], r['done']] for r in m['rows']] and (await text(pg, '#lsChRule')).strip() == m['rule'] and all(r['text'] in body and r['progress'] in body for r in m['rows']), 'world3: the status screen lists the seven goals of chapter 3 with their numbers and its rule (6 of 7)')
     check('פרק 1' in await text(pg, '#lsChEarlier') and 'פרק 2' in await text(pg, '#lsChEarlier') and 'הפרק הבא נפתח כשמתקיימים' in await text(pg, '#lsChState'), 'world3: … names the chapters already completed, and says what opens the next one')
+    creep = await text(pg, '#lsCreep') if await pg.locator('#lsCreep').count() else ''
+    check('רמת החיים עולה עם ההכנסה' in creep and '65%' in creep and '75%' in creep and 'חסכוני' in creep, 'world3: the status screen states the rule of the lifestyle that grows with the income (65 % / 75 % above the line; frugal: the table)')
     await shot(pg, 'world3_02_status')
     # the advisor
     await pg.click('[data-tab="advisor"]'); await pg.wait_for_selector('#lsTopics'); used0 = (await state(pg))['advisor']['used']

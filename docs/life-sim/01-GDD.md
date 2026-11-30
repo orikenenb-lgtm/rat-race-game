@@ -344,3 +344,21 @@ purchases. Each is either a later chapter or needs an owner decision.
   partners, what happened along the way. Everything is read from the state; nothing is written for the screen.
 - **Board:** four of the six "יום רגיל" squares are now the college, the bank, the estate agent (level B desk scenes on the
   scene contract — `scenes/desk.js`, drawn by the existing decision sheet) and the talk at work (level A).
+
+## 15. After the review of the globe wave **[built, schema 6, rules 4]** (adds to §10, §12, §14)
+
+- **The chapter being played is what every screen shows.** The board's "לאן הולכים", the status screen, the summary (every
+  chapter that was played), the journal (a line when a chapter is completed and when the next one opens), the advisor's
+  answer and its milestones (one question for every chapter completed) all read `game.currentChapter(state)` /
+  `game.playedChapters(state)` — the same object the globe shows.
+- **Chapter 3 can be completed by depth in one track** (rules 4): seven goals, six needed. A career to its top, a shop
+  that has run two profitable years, or two years of rent each reach `depth`; one strong source of income counts for
+  `sources`. A flat abroad and a second source are the wide way to the same six. A life on rules 3 keeps six goals and five.
+- **A collapse never forgives someone who owns things.** The fund is sold toward the debt, a mortgaged property goes to a
+  quick sale and its mortgage is paid from it, and nothing is written off while what is owned could pay. The arrangement
+  screen says so in words, and the collapse warning says it before it happens (`view(st).arrangement.assetRules /
+  assetLines`, `view(st).collapseAssets`).
+- **Study next to a full-time job is hard and possible.** The clerk and the plan screen say what it costs (`time.js
+  studyLoad`); a worn-out month is a month off — unpaid, uncounted, announced — and the course resumes by itself.
+- **The family home ends.** At 21 or 22 the life pays market rent; the status screen says when from the first month.
+- **A desk is not a shop.** The college, the estate agent and the bank carry their own sheet header (`sceneView().sheet`).

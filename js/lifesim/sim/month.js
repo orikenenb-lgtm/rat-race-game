@@ -29,7 +29,7 @@ import { planMonth, openMonth, closeMonth, takeBlocks, addStoryEnergy, BLOCKS } 
 import { note } from './util.js';
 import { stepMacro } from './macro.js';
 import { netPay, supportDue, stepWork, stepIncome, yearlyRaise } from './work.js';
-import { livingCost, loanPayments, monthlyOutgo, arrangementDue, collapseWarning, pay, stepBorrow, stepBills, stepRepay, stepSettle, monthEndCredit, stepCollapse, stepMove, arrangementAssets } from './credit.js';
+import { livingCost, loanPayments, monthlyOutgo, arrangementDue, collapseWarning, pay, stepBorrow, stepBills, stepRepay, stepSettle, monthEndCredit, stepCollapse, stepMove, arrangementAssets, lifestyleCreep, earnedNow } from './credit.js';
 import { updateGoals } from './goals.js';
 import { openStake, yieldStake, closeStake } from './business.js';
 import { milestones } from '../advisor.js';
@@ -42,6 +42,14 @@ import { updateChapters, markBusiness } from './chapters.js';
 /** rules ≥ 4: the month (since 18) in which the contribution to the family home becomes the market rent of a room — the
  *  21st or the 22nd birthday, fixed by the life's seed. */
 export const familyFullMonth = (st) => (ECON.v4.familyFullAge[draw(st, 'family-full') < 0.5 ? 0 : 1] * 12 - ECON.startAgeMonths);
+/** The lifestyle that grows with the income (sim/credit.js lifestyleCreep) as the status screen prints it: null when the
+ *  rule does not apply to this life. → {now (agorot this month), earned, above, bp, text} */
+export function lifestyleNote(st) {
+  if (!rulesOf(st).v4 || !st.world || st.world.chapter < 2) return null;
+  const C = ECON.v4.creep, above = indexed(S(C.above), st.macro.cpiPpm), now = lifestyleCreep(st), ls = st.household.lifestyle, pcOf = (k) => C.bp[k] / 100;
+  return { now, earned: earnedNow(st), above, bp: C.bp[ls] || 0,
+    text: `מפרק 2, רמת החיים עולה עם ההכנסה: חודש ברמה "רגילה" עולה, מעבר לטבלה, ${pcOf('normal')}% ממה שמרוויחים מעל ${fmt(above)} נטו בחודש, וחודש ברמה "נוחה" — ${pcOf('comfortable')}%. חודש "חסכוני" עולה את הטבלה בלבד.` + (now > 0 ? ` החודש זה מוסיף ${fmt(now)} למחיה.` : ls === 'frugal' ? ' ברמה החסכונית של היום אין תוספת.' : ' ההכנסה של היום מתחת לסכום הזה, ולכן אין תוספת.') };
+}
 /** What the plan and status screens say about it: null when it does not apply (not a family home, older rules, already done). */
 export function familyFull(st) {
   const h = st.household.housing; if (!rulesOf(st).v4 || !h || h.kind !== 'family') return null;
@@ -60,6 +68,8 @@ export function view(st) {
     energy: p ? p.energy.before : null, lowEnergy: p ? p.low : false, hours: st.job ? st.job.hours || 'full' : null,
     blocks: p ? p.blocks : null, freeBlocks: p ? p.free : null,
     // credit trouble: how close a collapse is, and the arrangement that follows one
+    // rules ≥ 4, from chapter 2: what the lifestyle costs on top of the table because of the income, and the rule in words
+    creep: lifestyleNote(st),
     familyFull: familyFull(st),                                  // rules ≥ 4: when the family-home discount ends, and what it becomes
     collapse: collapseWarning(st),
     arrangement: a ? { balance: a.balance, payment: arrangementDue(st), monthsLeft: a.monthsLeft, count: a.count, start: a.start, ...arrangementAssets(st) } : null,

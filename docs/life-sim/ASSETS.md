@@ -144,6 +144,14 @@ machine, so the globe is drawn from data written for this game:
 | Globe texture | painted on a `<canvas>` at run time (`globe3d.js` `paint()`), 2048 × 1024 | generated from the two lists above | — |
 | Labels, count badges | DOM elements over the canvas | the game's own fonts | as the rest of the site |
 
+**Second pass (the review of the globe wave).** Europe and the Mediterranean were drawn again by hand, in more detail:
+Iberia, France, the North Sea and Baltic coasts, Scandinavia, Italy, the Balkans, Greece, the Black Sea, Turkey, the
+Levant, Sinai and the Red Sea, the north coast of Africa, Britain and Ireland, Japan's four main islands, and six
+Mediterranean islands. A country may now carry `islands` (more outlines tinted and picked like its `shape`). It is still
+hand-authored — `LAND` is 22 outlines of 435 points in all, typed from general knowledge of the shapes, not traced from
+and not derived from any map data set — and it is still coarse: no lakes, no rivers, no borders between countries that
+are not in the game. `tests/lifesim_fixes.test.mjs` section K checks eleven land points and ten sea points.
+
 Consequences, stated on the screen ("המפה מצוירת ביד, בפירוט נמוך — היא לא מפה מדויקת"): coastlines and borders are rough,
 small countries are shown with a ring around their point so that they can be found, and nothing here should be read as a
 statement about real borders. Replacing `LAND` / `shape` with a licence-clean data set later needs no code change — record
