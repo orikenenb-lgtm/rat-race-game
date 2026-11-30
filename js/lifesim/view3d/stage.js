@@ -20,7 +20,7 @@
 // used through a wall or across the counter.
 import * as THREE from 'three';
 import { TIERS, autoTier, probeWebGL, stepDown, envOf } from './quality.js';
-import { loadCast, ownerCast, WORLD_TINT, fixMaterials, disposeObject, createRig, cloneCharacter, lookOf } from './character.js';
+import { loadCast, heroCast, ownerCast, CAST, WORLD_TINT, disposeObject, createRig, cloneCharacter } from './character.js';
 import { createAnimator } from './anim.js';
 import { createNav } from './nav.js';
 import { createMaterials, disposeKit, loadProp } from './kit.js';
@@ -33,25 +33,16 @@ export const STAGE_LIGHTS = Object.freeze({
 export const CAMERA_MODES = Object.freeze(['fixed', 'iso', 'third']);
 const ICON = { talk: '💬', inspect: '🔍', paper: '📄', offer: '🤝', consult: '📞', exit: '🚪', way: '➜' };
 const LOAD_TIMEOUT_MS = 25000, INTRO_S = 1.3, EXIT_S = 1.5, CAM_S = 0.7, ADAPT_AFTER_MS = 3000, ADAPT_BAD_MS = 50;
-const OWNER_LOOKS = [
-  { polo: [0.10, 0.34, 0.30], trousers: [0.10, 0.10, 0.11], hair: [0.30, 0.29, 0.28], hairLift: 1.5, skinTint: [0.58, 0.36, 0.26] },
-  { polo: [0.34, 0.12, 0.30], trousers: [0.16, 0.13, 0.10], hair: [0.10, 0.045, 0.02], hairLift: 1.7, skinTint: [0.66, 0.40, 0.28] },
-  { polo: [0.12, 0.22, 0.46], trousers: [0.20, 0.17, 0.13], hair: [0.015, 0.012, 0.01], hairLift: 1.6, skinTint: [0.50, 0.30, 0.20] },
-  { polo: [0.52, 0.42, 0.20], trousers: [0.07, 0.10, 0.09], hair: [0.20, 0.10, 0.04], hairLift: 1.6, skinTint: [0.62, 0.38, 0.26] },
-];
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const hash = (s) => { let h = 2166136261; for (const c of String(s)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 const el = (tag, cls, attrs) => { const e = document.createElement(tag); if (cls) e.className = cls; if (attrs) for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 
-/** How the owner looks: fixed by the name (the same owner always looks the same), a little shorter or taller than the hero. */
-export function ownerLook(cast) {
-  const h = hash((cast && cast.name) || 'owner'), f = cast && cast.g === 'f';
-  return { look: lookOf(OWNER_LOOKS[h % OWNER_LOOKS.length]), scale: (f ? 0.93 : 0.98) + ((h >>> 8) % 5) * 0.012, label: (cast && cast.name ? cast.name + ' · ' : '') + (f ? 'בעלת החנות' : 'בעל החנות') };
-}
+/** The line over the owner's head: the name the scene view gives, in the form it gives. */
+export function ownerLabel(cast) { return (cast && cast.name ? cast.name + ' · ' : '') + (cast && cast.g === 'f' ? 'בעלת החנות' : 'בעל החנות'); }
 
 export function createStage(host, opts = {}) {
-  const O = { base: '', quality: 'auto', reducedMotion: 'auto', intro: true, start: null, camera: 'fixed', env: ENV_ID, shop: 'kiosk', cast: null, onAction: null, onSay: null, onLost: null, onTier: null, ...opts };
+  const O = { base: '', quality: 'auto', reducedMotion: 'auto', intro: true, start: null, camera: 'fixed', env: ENV_ID, shop: 'kiosk', cast: null, hero: 'hero-n', onAction: null, onSay: null, onLost: null, onTier: null, ...opts };
   const S = { status: 'loading', reason: null, phase: 'loading', tier: null, gl: null, disposed: false, paused: false, hidden: false, off: false, reduced: false, zone: 'out', cam: 'street', mode: CAMERA_MODES.includes(O.camera) ? O.camera : 'fixed',
     flow: null, view: null, pending: null, goal: null, keys: new Set(), recoveries: 0, replans: 0, fired: 0, refused: 0, renders: 0, lost: false, lightK: 0, frontK: 0, load: { ms: 0, bytes: 0, firstFrameMs: 0 }, autoStepped: 0 };
   let renderer = null, canvas = null, scene = null, camera = null, lights = null, mats = null, env = null, nav = null, floor = null, model = null;
@@ -155,20 +146,18 @@ export function createStage(host, opts = {}) {
       const o = { signal: token, timeoutMs: LOAD_TIMEOUT_MS, onProgress: (p) => { if (!token.aborted) setLoad(p.total ? `טוענים את הדמויות… ${Math.round(p.loaded / p.total * 100)}%` : 'טוענים את הדמויות…', p.total ? p.loaded / p.total : null); } };
       const who0 = O.cast || (S.view && S.view.cast && S.view.cast[0]), castId = ownerCast(who0);
       // the hero must arrive; the owner's own model may fail (then the owner is a re-dressed copy of the hero — never a missing person)
-      const [res, other] = await Promise.all([loadCast('hero', tier, O.base, o), loadCast(castId, tier, O.base, { signal: token, timeoutMs: LOAD_TIMEOUT_MS }).catch((e) => { console.warn('stage: the owner\'s model did not load, using a copy of the hero', e && e.reason); return null; })]);
+      const [res, other] = await Promise.all([loadCast(CAST[O.hero] && CAST[O.hero].role === 'player' ? O.hero : heroCast(null), tier, O.base, o), loadCast(castId, tier, O.base, { signal: token, timeoutMs: LOAD_TIMEOUT_MS }).catch((e) => { console.warn('stage: the owner\'s model did not load, using a copy of the hero', e && e.reason); return null; })]);
       if (token.aborted || S.disposed) { disposeObject(res.model); if (other) disposeObject(other.model); throw Object.assign(new Error('aborted'), { reason: 'aborted' }); }
-      S.load.bytes = res.bytes + (other ? other.bytes : 0); S.load.ms = Math.round(performance.now() - t0); clips = res.clips; S.ownerCast = other ? castId : 'hero-copy';
+      S.load.bytes = res.bytes + (other ? other.bytes : 0); S.load.ms = Math.round(performance.now() - t0); clips = res.clips; S.ownerCast = other ? castId : 'hero-copy'; S.heroCast = res.id;
       setLoad('מסדרים את החנות…', null);
       model = res.model; mats = createMaterials();
       env = buildShopEnv(mats, tier, O.shop); scene.add(env.group); for (const m of [mats.matte, mats.satin]) m.shadowSide = THREE.FrontSide;
       env.group.traverse((o) => { if (o.isMesh && !tier.shadow) { o.castShadow = false; } });
       buildNav([]);
       // the hero and the second character (a clone: own skeleton and materials, shared geometry and textures)
-      const who = ownerLook(who0);
-      hero = makeActor(model, 1, clips, res.entry.walkSpeed, res.entry.height);
-      if (other) owner = makeActor(other.model, 1, other.clips, other.entry.walkSpeed, other.entry.height);
-      else { const copy = cloneCharacter(model); fixMaterials(copy, tier, who.look); owner = makeActor(copy, who.scale, clips, res.entry.walkSpeed, res.entry.height); }
-      owner.label = who.label;
+      hero = makeActor(model, 1, clips, res.walkSpeed, res.height);
+      owner = other ? makeActor(other.model, 1, other.clips, other.walkSpeed, other.height) : makeActor(cloneCharacter(model, tier), 0.96, clips, res.walkSpeed, res.height);
+      owner.label = ownerLabel(who0);
       hero.anim.setBounds((x, z) => floor.walkable(x, z));
       const st0 = O.start || ENTRY.street; hero.anim.place(st0.pos[0], st0.pos[1], st0.yaw); owner.anim.place(OWNER_SPOT.pos[0], OWNER_SPOT.pos[1], OWNER_SPOT.yaw);
       S.zone = hero.anim.position.z < 0.1 ? 'in' : 'out'; S.frontK = S.zone === 'in' ? 1 : 0; env.setFront(S.frontK); applyLight(S.frontK);
@@ -198,7 +187,7 @@ export function createStage(host, opts = {}) {
     const d = env.dress(dressOf(view)); host.dataset.variant = d.variant; host.dataset.closed = d.closed ? '1' : '0'; host.dataset.fill = String(d.fill);
     const boxes = d.boxes ? [[-0.1, -1.5, 0.95, -0.82]] : [];
     if (!nav || nav.extra !== boxes.length) { buildNav(boxes); if (!floor.walkable(hero.anim.position.x, hero.anim.position.z)) recover('place'); }
-    const cast = view.cast && view.cast[0]; if (cast) { owner.label = ownerLook(cast).label; nameEl.textContent = owner.label + (cast.mood ? ' — ' + cast.mood : ''); }
+    const cast = view.cast && view.cast[0]; if (cast) { owner.label = ownerLabel(cast); nameEl.textContent = owner.label + (cast.mood ? ' — ' + cast.mood : ''); }
     buildPoints(view);
     // small reactions to what just happened (pictures of results the engine already applied)
     const n = view.numbers || {}, now = { offers: (view.offers || []).length, inspected: (n.inspected || []).length, advice: view.advice ? JSON.stringify(view.advice).length : 0, bought: d.fresh, lines: view.dialogue ? view.dialogue.lines.length : -1 };
@@ -470,7 +459,7 @@ export function createStage(host, opts = {}) {
       get counters() { return { fired: S.fired, refused: S.refused, recoveries: S.recoveries, replans: S.replans, renders: S.renders, lastRecover: S.lastRecover || null }; },
       get lastDisposeInfo() { return S.lastDisposeInfo || null; },
       hero() { return hero ? { x: +hero.anim.position.x.toFixed(3), z: +hero.anim.position.z.toFixed(3), yaw: +hero.anim.yaw.toFixed(3), zone: S.zone, travelling: hero.anim.travelling, clip: hero.anim.clip, onFloor: floor.walkable(hero.anim.position.x, hero.anim.position.z), pending: S.pending } : null; },
-      owner() { return owner ? { x: owner.anim.position.x, z: owner.anim.position.z, clip: owner.anim.clip, label: owner.label, cast: S.ownerCast, height: +owner.rig.height.toFixed(3), heroHeight: +hero.rig.height.toFixed(3) } : null; },
+      owner() { return owner ? { x: owner.anim.position.x, z: owner.anim.position.z, clip: owner.anim.clip, label: owner.label, cast: S.ownerCast, height: +owner.rig.height.toFixed(3), heroHeight: +hero.rig.height.toFixed(3), hero: S.heroCast } : null; },
       points() { layoutPoints(); return [...points.values()].map((p) => ({ id: p.id, action: p.action, kind: p.kind, anchor: p.anchor, state: p.a ? p.a.state : 'available', shown: p.shown, x: Math.round(p.x), y: Math.round(p.y), off: !!p.off, inRange: !!p.inRange, label: p.label })); },
       /** Canvas-relative CSS pixels of a spot on the floor (to aim a real tap). */
       screenOf(x, z, y = 0) { _v.set(x, y, z).project(camera); return { x: (_v.x + 1) / 2 * stageEl.clientWidth, y: (1 - _v.y) / 2 * stageEl.clientHeight, visible: _v.z < 1 && Math.abs(_v.x) <= 1 && Math.abs(_v.y) <= 1 }; },

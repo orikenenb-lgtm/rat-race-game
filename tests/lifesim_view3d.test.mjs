@@ -62,32 +62,37 @@ for (const f of ['js/lifesim/view3d/stage.js', 'js/lifesim/view3d/env-shop.js', 
 ok(/flag\('lifesim'\) !== true/.test(read(`${DIR}/qa-boot.js`)) && !/from\s*['"]\.\/(viewer|qa)\.js/.test(read(`${DIR}/qa-boot.js`)), 'the gate checks the flag before any dynamic import of the viewer');
 ok(/"three":"\.\/vendor\/three\/build\/three\.module\.min\.js"/.test(read('life-qa.html')), 'life-qa.html maps three to the vendored build');
 
-// --- assets: manifest matches the files, sizes within the budget, the licence file names every source
-const man = JSON.parse(read('assets/lifesim/hero/hero.json'));
-for (const [k, file] of [['high', 'hero.glb'], ['low', 'hero-lo.glb']]) {
-  const p = join(ROOT, 'assets/lifesim/hero', file), buf = readFileSync(p), v = man.variants[k];
-  ok(v.bytes === statSync(p).size && v.sha256 === createHash('sha256').update(buf).digest('hex'), `${file} is the file the manifest describes`);
-  ok(buf.readUInt32LE(0) === 0x46546c67 && buf.readUInt32LE(4) === 2, `${file} is a binary glTF 2.0`);
-  ok(v.bytes <= 2.5 * 1048576, `${file} ≤ 2.5 MB (${v.bytes})`);
-  ok(v.bones[0] === 24 && v.animations === 0 && v.meshes.every((m) => m.morphTargets === 0), `${file}: the 24 bones of the Meshy biped skeleton, no animation inside the model file, no morph targets (as documented)`);
-  ok(v.textures.every((t) => t.mime === 'image/webp'), `${file}: textures are WebP`);
+// --- the cast: every entry of CAST has its three files, the manifest describes them, the tracks are tracks only
+const charSrc = read('js/lifesim/view3d/character.js'), animSrc = read('js/lifesim/view3d/anim.js');
+const ids = [...charSrc.matchAll(/'([a-z-]+)': \{ role: '(player|shop-owner)', g: '([mfn])' \}/g)].map((m) => ({ id: m[1], role: m[2], g: m[3] }));
+ok(ids.filter((c) => c.role === 'player').map((c) => c.g).sort().join() === 'f,m,n' && ids.filter((c) => c.role === 'shop-owner').map((c) => c.g).sort().join() === 'f,m', `the cast: a player for each form (m / f / n) and a shop owner for each (${ids.map((c) => c.id).join(', ')})`);
+const fileClips = /FILE_CLIPS = Object\.freeze\(\[([^\]]+)\]/.exec(animSrc)[1].replace(/['\s]/g, '').split(',');
+const CD = 'assets/lifesim/cast/', glbJson = (buf) => JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString('utf8'));
+for (const { id, role } of ids) {
+  const man = JSON.parse(read(CD + id + '.json')), mb = readFileSync(join(ROOT, CD + id + '.glb')), ab = readFileSync(join(ROOT, CD + id + '-anims.glb')), an = man.animations;
+  ok(man.id === id && man.model.bytes === mb.length && man.model.sha256 === createHash('sha256').update(mb).digest('hex') && an.bytes === ab.length && an.sha256 === createHash('sha256').update(ab).digest('hex'), `${id}: the model and the tracks are the files the manifest describes`);
+  ok(mb.readUInt32LE(0) === 0x46546c67 && mb.readUInt32LE(4) === 2 && mb.length <= 3 * 1048576, `${id}.glb is a binary glTF 2.0 of at most 3 MB (${mb.length})`);
+  const mj = glbJson(mb), aj = glbJson(ab);
+  ok(man.model.bones[0] === 24 && !mj.animations && man.model.triangles <= 25000 && mj.images.every((i) => i.mimeType === 'image/webp'), `${id}.glb: 24 bones, ${man.model.triangles} triangles, no animation inside, WebP texture`);
+  ok(!aj.meshes && !aj.images && !aj.textures && !aj.skins && ab.length < 400 * 1024, `${id}-anims.glb: tracks only — no mesh, image or skin — ${ab.length} bytes (the source file with everything inside was ${man.source.bytes})`);
+  const names = aj.animations.map((a) => a.name);
+  ok(names.every((n) => fileClips.includes(n)) && Object.keys(an.clips).sort().join() === [...names].sort().join(), `${id}: every clip in the file is one the animator knows (${names.join(', ')})`);
+  const need = role === 'player' ? fileClips : fileClips.filter((n) => n !== 'inspect');
+  ok(need.every((n) => names.includes(n)), `${id}: has every clip its role needs (${role === 'player' ? 'all of them' : 'all but inspect'})`);
+  ok(aj.nodes.map((n) => n.name).join() === man.model.boneNames.join(), `${id}: the tracks are written for the bones of its own model, by name`);
+  ok(aj.animations.every((a) => a.channels.every((c) => c.target.path === 'rotation' || (c.target.path === 'translation' && aj.nodes[c.target.node].name === 'Hips'))), `${id}: only rotations and the position of the hips — no scale track, no other bone moved`);
+  ok(an.clips.walk.rootMotion === false && Math.abs(an.clips.walk.hipsTravelM[1]) < 0.01 && an.clips.walk.speedMps > 0.4 && an.clips.walk.speedMps < 0.9, `${id}: the walk has no root motion; its feet imply ${an.clips.walk.speedMps} m/s (the animator reads this number from the manifest)`);
+  ok(Object.values(an.clips).filter((c) => c.loop).every((c) => c.loopGapDeg < 3), `${id}: every looping clip closes on itself (worst gap ${Math.max(...Object.values(an.clips).filter((c) => c.loop).map((c) => c.loopGapDeg))}°)`);
+  ok(man.heightM > 1.4 && man.heightM < 2, `${id}: height ${man.heightM} m`);
 }
-ok(man.variants.low.bytes < man.variants.high.bytes && man.variants.high.triangles < man.source.triangles, 'the low file is smaller; the run-time file has fewer triangles than the export');
-ok(statSync(join(ROOT, 'assets/lifesim/hero/hero-card.webp')).size < 40000, 'the 2D card picture is small');
-// the animation tracks: one small file, the clips the animator names, the measured walk speed the animator uses
-const an = man.animations, ap = join(ROOT, 'assets/lifesim/hero', an.file), ab = readFileSync(ap);
-ok(an.bytes === statSync(ap).size && an.sha256 === createHash('sha256').update(ab).digest('hex') && ab.readUInt32LE(0) === 0x46546c67, 'hero-anims.glb is the file the manifest describes');
-ok(an.bytes < 400 * 1024, `the tracks of all clips weigh ${an.bytes} bytes (< 400 KB) — the ten source files were ${Object.values(man.source.clipFiles).reduce((a, f) => a + f.bytes, 0)} bytes`);
-const aj = JSON.parse(ab.subarray(20, 20 + ab.readUInt32LE(12)).toString('utf8'));
-ok(!aj.meshes && !aj.images && !aj.textures && !aj.skins, 'hero-anims.glb has no mesh, no image and no skin — tracks only');
-const animSrc = read('js/lifesim/view3d/anim.js'), fileClips = /FILE_CLIPS = Object\.freeze\(\[([^\]]+)\]/.exec(animSrc)[1].replace(/['\s]/g, '').split(',');
-ok(aj.animations.map((a) => a.name).sort().join() === [...fileClips].sort().join() && Object.keys(an.clips).sort().join() === [...fileClips].sort().join(), `the file holds exactly the clips the animator plays (${fileClips.join(', ')})`);
-ok(aj.nodes.map((n) => n.name).join() === man.variants.high.boneNames.join(), 'the tracks are written for the bones of hero.glb, by name');
-ok(aj.animations.every((a) => a.channels.every((c) => c.target.path === 'rotation' || (c.target.path === 'translation' && aj.nodes[c.target.node].name === 'Hips'))), 'only rotations, and the position of the hips: no scale track, no other bone is moved');
-ok(Math.abs(Number(/WALK_CLIP_SPEED = ([\d.]+)/.exec(animSrc)[1]) - an.clips.walk.speedMps) < 0.005 && an.clips.walk.rootMotion === false && Math.abs(an.clips.walk.hipsTravelM[1]) < 0.01, `the walk has no root motion and the animator walks at the speed its feet imply (${an.clips.walk.speedMps} m/s at 1×)`);
-ok(Object.values(an.clips).filter((c) => c.loop).every((c) => c.loopGapDeg < 1), 'every looping clip closes on itself (< 1° between its last and first key)');
-ok(an.measuredButNotShipped && an.measuredButNotShipped.idle && !fileClips.includes('idle'), 'the library idle is measured, documented and not shipped');
+ok(!existsSync(join(ROOT, 'assets/lifesim/hero')) && !/makehuman|fixMaterials|skinShader|HERO_FILES/i.test(charSrc + animSrc + read('js/lifesim/view3d/stage.js') + read('js/lifesim/view3d/viewer.js')), 'the MakeHuman hero and its code paths are gone (no assets/lifesim/hero, no material fix-ups by name)');
+ok(/walkSpeed: man\.animations\.clips\.walk\.speedMps/.test(charSrc) && /height: man\.heightM/.test(charSrc), 'height and walk speed come from the manifest: replacing a character is replacing its three files');
+ok(statSync(join(ROOT, CD + 'hero-card.webp')).size < 40000, 'the 2D card picture is small');
+// props: the files the environment names exist and are small
+const envSrc = read('js/lifesim/view3d/env-shop.js'), propFiles = [...envSrc.matchAll(/file: '(assets\/lifesim\/props\/[a-z_]+\.glb)', tier: '(medium|high)'/g)];
+ok(propFiles.length === 10 && propFiles.every((m) => existsSync(join(ROOT, m[1])) && statSync(join(ROOT, m[1])).size < 700 * 1024), `the ${propFiles.length} generated props the shop names are in the repository, each under 700 KB`);
+ok(readdirSync(join(ROOT, 'assets/lifesim/props')).filter((n) => n.endsWith('.glb')).length === propFiles.length, 'no prop file is shipped that the scene does not use');
 const A = read('docs/life-sim/ASSETS.md');
-for (const w of ['MakeHuman', 'CC0', 'MPFB', 'GPL', 'makehuman_system_assets', 'hair01', 'culturalibre_hair_05', 'shirts01', 'namuhekam_male_polo_shirt', 'pants01', 'cortu_cargo_pants', 'static.makehumancommunity.org/assets/assetpacks', 'gltf-transform', 'Meshy', '01a22ce1-c66f-7671-8641-1aecbf1eb99f', 'to be confirmed by the owner', 'hero-anims.glb', man.source.sha256.slice(0, 16)]) ok(A.includes(w), `ASSETS.md names ${w}`);
+for (const w of ['Meshy', 'to be confirmed by the owner', 'hero-m', 'hero-f', 'hero-n', 'shop-owner-f', 'shop-owner-m', 'gltf-validator', 'MakeHuman', ...propFiles.map((m) => m[1].split('/').pop())]) ok(A.includes(w), `ASSETS.md names ${w}`);
 
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

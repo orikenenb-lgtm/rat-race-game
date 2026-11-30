@@ -83,7 +83,7 @@ async def sec_load(b):
     pg.on('request', lambda r: reqs.append(r.url))
     async def slow(route):
         await asyncio.sleep(0.9); await route.continue_()
-    await pg.route('**/assets/lifesim/hero/*.glb', slow)
+    await pg.route('**/assets/lifesim/cast/*.glb', slow)
     await pg.goto(QA + '&q=medium')
     try:
         await pg.wait_for_selector('#qaStage[data-status="loading"] .v3-bar[role="progressbar"]', timeout=20000); seen['loading'] = True
@@ -94,17 +94,17 @@ async def sec_load(b):
     check(st['status'] == 'ready' and st['tier'] == 'medium' and st['load']['bytes'] > 500000, f'load: ready on the asked tier, model {st["load"]["bytes"]} bytes in {st["load"]["ms"]} ms (first frame {st["load"]["firstFrameMs"]} ms after the viewer was created)')
     frac, cols = await visible(pg)
     L = LAST_SAMPLE
-    check(frac > 0.015 and cols >= 12 and L['orange'] >= 3 and L['blue'] >= 3 and L['skin'] >= 1, f'load: the model is visible — {frac:.1%} of 1,024 sampled pixels are neither backdrop nor floor ({L["orange"]} polo-orange, {L["blue"]} trouser-blue, {L["skin"]} skin), {cols} distinct colours')
+    check(frac > 0.015 and cols >= 12 and L['orange'] >= 3 and L['skin'] >= 1, f'load: the model is visible — {frac:.1%} of 1,024 sampled pixels are neither backdrop nor floor ({L["orange"]} of the orange polo, {L["skin"]} skin), {cols} distinct colours')
     await ev(pg, f"{V}.setCamera('face', true)"); frac2, _ = await visible(pg); L2 = LAST_SAMPLE
     check(frac2 > 0.25 and L2['skin'] > 40, f'load: the face close-up fills the view with the head ({frac2:.1%} model, {L2["skin"]} skin samples)'); await ev(pg, f"{V}.setCamera('full', true)")
     check(await ev(pg, f"{V}.debug.bones()") == 24, 'load: the rig has the 24 bones of the Meshy biped skeleton')
     check(await pg.locator('#qaStage[data-status="ready"] canvas.v3-canvas').count() == 1 and await pg.locator('#qaStage .v3-load').is_hidden(), 'load: one canvas, and the loading line is gone')
     glbs = [u.split('/')[-1] for u in reqs if u.endswith('.glb')]
-    check(sorted(glbs) == ['hero-anims.glb', 'hero.glb'], f'load: one model file and the one file of animation tracks are fetched, nothing else ({glbs})')
+    check(sorted(glbs) == ['hero-m-anims.glb', 'hero-m.glb'], f'load: one model file and its one file of animation tracks are fetched, nothing else ({glbs})')
     ext = [u for u in reqs if not u.startswith(BASE) and not u.startswith('data:')]
     check(not ext, f'load: every request is to this site (no CDN) ({ext[:3]})')
     st2 = await ev(pg, f"{V}.stats()")
-    check(st2['drawCalls'] > 5 and st2['triangles'] > 30000 and st2['geometries'] > 5 and st2['textures'] >= 4, f'load: readouts are live — {st2["drawCalls"]} draw calls, {st2["triangles"]} triangles, {st2["geometries"]} geometries, {st2["textures"]} textures')
+    check(st2['drawCalls'] >= 4 and st2['triangles'] > 20000 and st2['geometries'] >= 3 and st2['textures'] >= 3, f'load: readouts are live — {st2["drawCalls"]} draw calls, {st2["triangles"]} triangles, {st2["geometries"]} geometries, {st2["textures"]} textures')
     check(await ev(pg, f"{V}.state().software") is True, f'load: this machine renders in software ({(await ev(pg, f"{V}.state().renderer"))[:70]})')
     await ctx.close()
 
@@ -134,7 +134,7 @@ async def sec_clips(b):
     cont = await ev(pg, f"{V}.debug.continuity()")
     # library clips cross-faded: the hips of two clips can be 0.4 m apart (standing ↔ seat), so a fade moves the pelvis fast and its
     # start / end is felt as a small hitch. The limit was 4 mm with the procedural animation; what the clips deliver is 11–18 mm.
-    check(cont['maxJumpDeg'] < 9 and cont['maxPelvisJumpMm'] < 20, f'clips: no pop inside any clip — the largest change of a main bone\'s 1/60 s step from one step to the next is {cont["maxJumpDeg"]}° ({cont["jumpBone"]}), pelvis {cont["maxPelvisJumpMm"]} mm; fastest step {cont["maxStepDeg"]}° ({cont["bone"]})')
+    check(cont['maxJumpDeg'] < 12 and cont['maxPelvisJumpMm'] < 20,   # the fist pump is the fastest clip: about 10° between two steps f'clips: no pop inside any clip — the largest change of a main bone\'s 1/60 s step from one step to the next is {cont["maxJumpDeg"]}° ({cont["jumpBone"]}), pelvis {cont["maxPelvisJumpMm"]} mm; fastest step {cont["maxStepDeg"]}° ({cont["bone"]})')
     slide = await ev(pg, f"{V}.debug.footSlide()")
     # library clips, not IK-planted feet: the stance foot is NOT pinned any more. The limits are what the walk clip delivers at its
     # own measured speed (mean about 25 mm, worst about 60 mm per stance) — worse than the 5.7 / 21 mm of the old procedural walk.
@@ -148,7 +148,7 @@ async def sec_clips(b):
     r = await ev(pg, f"(() => {{ const v = {V}; let t = 0; while (v.state().clip !== 'idle' && t < 45) {{ v.debug.advance(0.1, true); t += 0.1; }} return {{ t, clip: v.state().clip, fin: v.debug.signature().finite }}; }})()")
     cont2 = await ev(pg, f"{V}.debug.continuity()")
     check(r['clip'] == 'idle' and r['fin'], f'clips: 15 clips interrupted mid-way one after another still end in idle ({r["t"]:.1f} s later)')
-    check(cont2['maxJumpDeg'] < 9 and cont2['maxPelvisJumpMm'] < 20, f'clips: blending between interrupted clips has no pop — largest step-to-step change {cont2["maxJumpDeg"]}° ({cont2["jumpBone"]}), pelvis {cont2["maxPelvisJumpMm"]} mm; fastest step {cont2["maxStepDeg"]}°')
+    check(cont2['maxJumpDeg'] < 12 and cont2['maxPelvisJumpMm'] < 20, f'clips: blending between interrupted clips has no pop — largest step-to-step change {cont2["maxJumpDeg"]}° ({cont2["jumpBone"]}), pelvis {cont2["maxPelvisJumpMm"]} mm; fastest step {cont2["maxStepDeg"]}°')
     globals()['CONT'] = (cont, cont2)
     # a seated gesture keeps the posture
     await ev(pg, f"{V}.play('sit', {{hold: true}})"); await ev(pg, f"{V}.debug.advance(3)"); await ev(pg, f"{V}.play('talk')"); await ev(pg, f"{V}.debug.advance(1)")
@@ -163,7 +163,7 @@ async def sec_clips(b):
 async def sec_quality(b):
     ctx, pg, st = await open_qa(b, {'width': 900, 'height': 760}, 'q=high', name='quality', dsf=2); reqs = []
     pg.on('request', lambda r: reqs.append(r.url.split('/')[-1]))
-    exp = {'high': (2, True, 'hero.glb'), 'medium': (1.5, True, 'hero.glb'), 'low': (1, False, 'hero-lo.glb')}
+    exp = {'high': (2, True, 'hero-m.glb'), 'medium': (1.5, True, 'hero-m.glb'), 'low': (1, False, 'hero-m.glb')}   # one model file for every tier: the tiers differ in pixels, shadows and filtering
     for t in ['high', 'medium', 'low', 'medium']:
         await pg.click(f'[data-k="quality-{t}"]'); await pg.wait_for_function(f"{V}.state().status === 'ready' && {V}.state().tier === '{t}'")
         s = await ev(pg, f"({{ st: {V}.stats(), s: {V}.state(), aa: document.querySelector('#qaStage canvas').getContext('webgl2').getContextAttributes().antialias, n: document.querySelectorAll('#qaStage canvas').length }})")
@@ -208,11 +208,11 @@ async def sec_context(b):
 # ---------------------------------------------------------------- load failure
 async def sec_fail(b):
     ctx, pg = await new_page(b, DESK, name='fail')
-    await pg.route('**/assets/lifesim/hero/*.glb', lambda r: r.abort())
+    await pg.route('**/assets/lifesim/cast/*.glb', lambda r: r.abort())
     await pg.goto(QA + '&q=medium'); s = await ready(pg, ('fallback',))
     check(s['reason'] == 'load-failed' and await pg.locator('#qaStage .v3-card [data-k="v3-retry"]').count() == 1, 'fail: a model that does not arrive ends in the 2D card with a retry button (not a blank or frozen stage)')
     await pg.locator('#qaStage').screenshot(path=SHOT + 'load_failed_card.png')
-    await pg.unroute('**/assets/lifesim/hero/*.glb'); await pg.click('[data-k="v3-retry"]'); s = await ready(pg)
+    await pg.unroute('**/assets/lifesim/cast/*.glb'); await pg.click('[data-k="v3-retry"]'); s = await ready(pg)
     frac, cols = await visible(pg); check(s['status'] == 'ready' and frac > 0.015, f'fail: retry loads the model once it is reachable ({frac:.1%})')
     await ctx.close()
     ctx, pg = await new_page(b, DESK, name='fail-three')

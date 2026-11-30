@@ -1,7 +1,7 @@
 // מסלול חיים · view3d — the light alternative: a 2D card of the same character, shown when there is no WebGL, when the
 // context is lost, when the model did not arrive, or when the player picks "תצוגה קלה". No three.js, no canvas.
-// The picture (assets/lifesim/hero/hero-card.webp) is a still of the 3D model itself, so both modes show one character.
-export const CARD_IMAGE = 'assets/lifesim/hero/hero-card.webp';
+// The picture (assets/lifesim/cast/hero-card.webp) is a still of the 3D model itself, so both modes show one character.
+export const CARD_IMAGE = 'assets/lifesim/cast/hero-card.webp';
 export const REASON_TEXT = Object.freeze({
   '2d': 'בחרת בתצוגה הקלה: תמונה במקום תלת־ממד. היא חוסכת סוללה ועובדת בכל מכשיר.',
   'no-webgl': 'הדפדפן או המכשיר הזה לא מפעילים תלת־ממד (WebGL 2), ולכן מוצגת תמונה. שום דבר במשחק לא נחסם.',

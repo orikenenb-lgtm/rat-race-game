@@ -1,35 +1,36 @@
-// מסלול חיים · view3d — the character's motion: ten library clips on the Meshy biped skeleton, cross-faded, plus a thin
-// procedural layer for what no clip covers.
+// מסלול חיים · view3d — a character's motion: its own library clips (assets/lifesim/cast/<id>-anims.glb), cross-faded, plus
+// a thin procedural layer for what no clip covers. Nothing here knows which character it moves.
 //
-// One method of locomotion only (brief v2 §7): the CODE moves the character (group position / yaw). No clip carries root
-// motion — the walk is "in place" and its forward travel was checked and stripped by the asset tool, which also measured
-// the speed its feet imply (WALK_CLIP_SPEED, kept equal to hero.json by a test). The walk clip is played at
-// timeScale = speed / WALK_CLIP_SPEED, so a foot on the ground moves back exactly as fast as the body moves forward. What
-// still slides is measured (`footSlide()`), not assumed.
+// One method of locomotion only (brief v2 §7): the CODE moves the character (group position / yaw). No shipped clip carries
+// root motion — the walk is in place; the asset tool measured the speed its feet imply (the manifest's walk.speedMps, passed
+// in as `walkClipSpeed`). The walk clip is played at timeScale = speed / that, so a foot on the ground moves back as fast as
+// the body moves forward. What still slides is measured (`footSlide()`), not assumed.
 //
 // Layers, blended by weight every frame (the weights always sum to 1, so the pose never falls back to the bind pose):
 //   base      idle ↔ walk (by speed; turning on the spot borrows a little of the walk so the feet step instead of pivoting)
 //   seated    sit_down → sit_idle → stand_up
-//   gesture   talk · listen · phone · agree (the restrained success) · confused (the restrained disappointment); seated, a
-//             gesture drives the spine, arms and head only
+//   gesture   talk · listen · phone · document (the `inspect` clip — heroes only) · success (`agree` in the file: the short
+//             fist pump of a hero, a beat of the agree gesture of an NPC) · disappointment (`confused`: a shrug / a head
+//             scratch). Seated, a gesture drives the spine, arms and head only. A gesture the character has no clip for
+//             is accepted and changes nothing.
 // Procedural, on top of the clips (rotations added in the character's own space):
-//   turn      in place — code turns the body, the walk clip supplies the steps
-//   document  no clip: both forearms come up to hold a sheet of paper, the head tilts down to read
-//   look      a small turn of neck and head towards a point (setLook) and the stop of all idle motion (setAmbient(0))
-// What this still cannot do: blink, open the mouth, change expression, move the eyes or the fingers (the skeleton has 24
-// bones: no jaw, no eye and no finger bones; the mesh has no morph targets).
+//   turn      in place — code turns the body, the walk clip supplies the steps (the library turn clips bake ~110° of yaw
+//             into the hips and are not shipped)
+//   listen    a slow nod; look — a small turn of neck and head towards a point (setLook); setAmbient(0) stops all idle motion
+// What this cannot do: blink, open the mouth, change expression, move the eyes or the fingers (24 bones: no jaw, eye or
+// finger bones; no morph targets).
 import * as THREE from 'three';
 
 export const CLIPS = Object.freeze(['idle', 'walk', 'turn', 'sit', 'stand', 'talk', 'listen', 'phone', 'document', 'success', 'disappointment']);
-/** The clip names inside assets/lifesim/hero/hero-anims.glb. */
-export const FILE_CLIPS = Object.freeze(['walk', 'sit_idle', 'sit_down', 'stand_up', 'talk', 'listen', 'phone', 'agree', 'confused']);
+/** The clip names a tracks file (assets/lifesim/cast/<id>-anims.glb) may hold. `idle` and `inspect` are optional (an NPC has no inspect). */
+export const FILE_CLIPS = Object.freeze(['idle', 'inspect', 'walk', 'sit_idle', 'sit_down', 'stand_up', 'talk', 'listen', 'phone', 'agree', 'confused']);
 const GESTURES = ['talk', 'listen', 'phone', 'document', 'success', 'disappointment'];
-const GESTURE_CLIP = { talk: 'talk', listen: 'listen', phone: 'phone', success: 'agree', disappointment: 'confused' };
+const GESTURE_CLIP = { talk: 'talk', listen: 'listen', phone: 'phone', success: 'agree', disappointment: 'confused', document: 'inspect' };
 /** [first second, last second] of the library clip that is used, and whether the gesture loops while it is held. */
 const GESTURE_USE = { talk: [0, 5.1], listen: [0, 9.3], phone: [0, 10], success: [0, 4.0], disappointment: [0, 3.6], document: [0, 5.5] };
 const FADE_IN = 0.35, FADE_OUT = 0.45;
 const DEG = Math.PI / 180, TAU = Math.PI * 2;
-export const WALK_CLIP_SPEED = 0.66;    // m/s the feet of the walk clip imply at timeScale 1 (hero.json → animations.clips.walk.speedMps)
+export const WALK_CLIP_SPEED = 0.66;   // only the default when no manifest value is passed   // m/s the feet of the walk clip imply at timeScale 1 (hero.json → animations.clips.walk.speedMps)
 const V_MAX = 1.0;                      // m/s — the clip at 1.5×: an unhurried walk
 const ACCEL = 1.6, DECEL = 1.9;
 const SIT_DOWN_RATE = 1.5, STAND_UP_RATE = 1.7, IDLE_RATE = 0.5;
@@ -50,9 +51,10 @@ export function createAnimator(rig, opts = {}) {
   const { bone, group } = rig, clips = opts.clips || new Map();
   const mixer = new THREE.AnimationMixer(rig.model), act = {};
   const make = (key, clip, loop) => { const a = mixer.clipAction(clip); a.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity); a.clampWhenFinished = !loop; a.enabled = true; a.setEffectiveWeight(0); a.play(); act[key] = a; return a; };
-  // idle: the library "Idle" is a wary half-crouch (not shipped). Standing calmly is the upright `listen` clip, played slowly.
-  if (clips.get('listen')) { const c = clips.get('listen').clone(); c.name = 'idle'; make('idle', c, true); }
-  for (const n of FILE_CLIPS) { const c = clips.get(n); if (c) make(n, c, !['sit_down', 'stand_up', 'agree', 'confused'].includes(n)); }
+  for (const n of FILE_CLIPS) { const c = clips.get(n); if (c) make(n, c, !['sit_down', 'stand_up', 'agree', 'confused', 'inspect'].includes(n)); }
+  // a file without its own calm idle stands on the upright `listen` clip, played slowly
+  const ownIdle = !!act.idle; if (!ownIdle && clips.get('listen')) { const c = clips.get('listen').clone(); c.name = 'idle'; make('idle', c, true); }
+  const use = { ...GESTURE_USE }; for (const [g, k] of [['success', 'agree'], ['disappointment', 'confused'], ['document', 'inspect']]) if (act[k]) use[g] = [0, act[k].getClip().duration - 0.04];
   // seated gestures: the same clips, upper body only
   for (const g of Object.keys(GESTURE_CLIP)) { const c = clips.get(GESTURE_CLIP[g]); if (c) make(g + ':upper', new THREE.AnimationClip(c.name + ':upper', c.duration, c.tracks.filter((t) => UPPER.test(t.name))), true); }
   const missing = FILE_CLIPS.filter((n) => !act[n]);
@@ -60,7 +62,7 @@ export function createAnimator(rig, opts = {}) {
   // ---- props (the animator owns their motion; the viewer owns their disposal through `props`)
   const props = new THREE.Group(); props.name = 'hero-props';
   const phone = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.146, 0.009), new THREE.MeshStandardMaterial({ color: 0x15171c, roughness: 0.5 }));
-  const sheet = new THREE.Mesh(new THREE.PlaneGeometry(0.21, 0.297), new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.9, side: THREE.DoubleSide }));
+  const sheet = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.22), new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.9, side: THREE.DoubleSide }));
   const stool = new THREE.Group(), SEAT_H = 0.47;
   const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.045, 24), new THREE.MeshStandardMaterial({ color: 0x8a6a4a, roughness: 0.75 })); seat.position.y = SEAT_H - 0.0225; stool.add(seat);
   const legGeo = new THREE.CylinderGeometry(0.014, 0.014, SEAT_H - 0.04, 8), legMat = new THREE.MeshStandardMaterial({ color: 0x3c3f45, roughness: 0.6 });
@@ -85,7 +87,7 @@ export function createAnimator(rig, opts = {}) {
     if (!CLIPS.includes(name)) return false;
     if (name === 'idle') { st.gesture = null; st.gHold = false; if (st.sitPhase !== 'none') standUp(); st.sitHold = false; loco.script = [{ type: 'walk', to: [0, 0], final: 0 }]; setClip(st.sit > 0.01 || loco.pos.length() > 0.05 || Math.abs(wrap(loco.yaw)) > 0.02 ? 'idle-return' : 'idle'); return true; }
     if (GESTURES.includes(name)) {
-      if (st.gesture !== name) { st.gT = 0; const c = GESTURE_CLIP[name]; if (c && st.w[name] < 0.02) for (const k of [c, name + ':upper']) if (act[k]) act[k].time = name === 'listen' ? 4.5 : GESTURE_USE[name][0]; }
+      if (st.gesture !== name) { st.gT = 0; const c = GESTURE_CLIP[name]; if (c && st.w[name] < 0.02) for (const k of [c, name + ':upper']) if (act[k]) act[k].time = name === 'listen' && !ownIdle ? 4.5 : use[name][0]; }
       st.gesture = name; st.gHold = !!o.hold; setClip(name); return true;
     }
     st.gesture = null;
@@ -155,13 +157,11 @@ export function createAnimator(rig, opts = {}) {
     _q3.copy(ID).slerp(d, w); _q3.premultiply(_g).multiply(_g.invert());                       // the delta in world space
     b.quaternion.copy(_q2.invert()).multiply(_q3).multiply(_q); b.updateWorldMatrix(false, true);
   }
-  const rot = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x * DEG, y * DEG, z * DEG, 'YXZ'));
-  const DOC = { LeftArm: rot(-28, 0, 14), RightArm: rot(-28, 0, -14), LeftForeArm: rot(-78, 0, -22), RightForeArm: rot(-78, 0, 22), neck: rot(14, 0, 0), Head: rot(12, 0, 0) };
 
   function update(dt) {
     dt = clamp(dt, 0, 0.1); st.t += dt;
     // -- gestures and sitting: bookkeeping
-    if (st.gesture) { st.gT += dt; const use = GESTURE_USE[st.gesture]; if (!st.gHold && st.gT > use[1] - use[0] - FADE_OUT) st.gesture = null; }
+    if (st.gesture) { st.gT += dt; const u = use[st.gesture]; if (!st.gHold && st.gT > u[1] - u[0] - FADE_OUT) st.gesture = null; }
     for (const g of GESTURES) st.w[g] = approach(st.w[g], st.gesture === g ? 1 : 0, dt / (st.gesture === g ? FADE_IN : FADE_OUT));
     steer(dt);
     const still = loco.script.length === 0 && loco.v < 0.01;
@@ -178,7 +178,7 @@ export function createAnimator(rig, opts = {}) {
     // -- weights: seated (down / idle / up) + gesture + base (idle / walk) = 1
     const seated = st.sitPhase !== 'none', sitW = seated ? smooth(st.sit) : 0, W = {};   // every weight is eased in and out: a linear fade starts and stops with a kink
     for (const k of Object.keys(act)) W[k] = 0;
-    let gSum = 0; for (const g of Object.keys(GESTURE_CLIP)) gSum += st.w[g];
+    let gSum = 0; for (const g of Object.keys(GESTURE_CLIP)) if (act[GESTURE_CLIP[g]]) gSum += st.w[g];   // a gesture this character has no clip for changes nothing
     const gK = gSum > 1 ? 1 / gSum : 1;
     if (seated) {
       // the lower body sits; a gesture replaces the upper body of the sitting clip (its upper-only copy has no leg tracks, so
@@ -189,7 +189,7 @@ export function createAnimator(rig, opts = {}) {
       for (const g of Object.keys(GESTURE_CLIP)) if (act[g + ':upper']) W[g + ':upper'] = smooth(st.w[g]) * gK * sitW * 3;     // ×3: dominate the sitting clip's upper body
       W.idle = (1 - sitW);
     } else {
-      let used = 0; for (const g of Object.keys(GESTURE_CLIP)) { W[GESTURE_CLIP[g]] = smooth(st.w[g]) * gK; used += W[GESTURE_CLIP[g]]; }
+      let used = 0; for (const g of Object.keys(GESTURE_CLIP)) { if (!act[GESTURE_CLIP[g]]) continue; W[GESTURE_CLIP[g]] = smooth(st.w[g]) * gK; used += W[GESTURE_CLIP[g]]; }
       const base = 1 - Math.min(1, used); W.walk = base * loco.amp; W.idle = base * (1 - loco.amp);
     }
     // a last short follower on every weight: whatever switches above (a gesture's full-body clip ↔ its upper-body copy when
@@ -197,15 +197,14 @@ export function createAnimator(rig, opts = {}) {
     const kf = st.snap ? 1 : 1 - Math.exp(-dt * 16); st.snap = false;
     for (const k of Object.keys(act)) { const a = st.aw[k] = (st.aw[k] || 0) + ((W[k] || 0) - (st.aw[k] || 0)) * kf; act[k].setEffectiveWeight(a < 0.0005 ? 0 : a); }
     if (act.walk) act.walk.timeScale = clamp(Math.max(loco.v, Math.abs(loco.yawRate) * 0.35) / clipSpeed, 0.5, 1.8);
-    if (act.idle) act.idle.timeScale = st.ambient * IDLE_RATE;
-    for (const k of ['sit_idle', 'talk', 'listen', 'phone', 'talk:upper', 'listen:upper', 'phone:upper', 'success:upper', 'disappointment:upper']) if (act[k]) act[k].timeScale = k === 'sit_idle' ? st.ambient : 1;
+    if (act.idle) act.idle.timeScale = st.ambient * (ownIdle ? 1 : IDLE_RATE);
+    for (const k of ['sit_idle', 'talk', 'listen', 'phone', 'talk:upper', 'listen:upper', 'phone:upper', 'success:upper', 'disappointment:upper', 'document:upper']) if (act[k]) act[k].timeScale = k === 'sit_idle' ? st.ambient : 1;
     // one-shot gestures run once through their window and hold its last pose while they fade
-    for (const g of ['success', 'disappointment']) { const a = act[GESTURE_CLIP[g]], use = GESTURE_USE[g]; if (a) { if (st.w[g] > 0 && a.time >= use[1]) { a.time = use[1]; a.timeScale = 0; } else a.timeScale = st.w[g] > 0 ? 1 : 0; } }
+    for (const g of ['success', 'disappointment', 'document']) { const a = act[GESTURE_CLIP[g]], u2 = use[g]; if (a) { if (st.w[g] > 0 && a.time >= u2[1]) { a.time = u2[1]; a.timeScale = 0; } else a.timeScale = st.w[g] > 0 ? 1 : 0; } }
     mixer.update(dt);
 
     // -- the procedural layer
     const wDoc = smooth(st.w.document);
-    if (wDoc > 0.001) for (const n of ['LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'neck', 'Head']) addDelta(bone[n], DOC[n], wDoc);
     if (st.w.listen > 0.001) { _q.setFromAxisAngle(_a.set(1, 0, 0), (0.05 + 0.045 * Math.sin(st.t * 2.1)) * st.ambient); addDelta(bone.Head, _q, st.w.listen); }   // listening: a slow nod
     st.look = approach(st.look, st.lookTarget, 1.6 * dt);
     if (Math.abs(st.look) > 0.002) { _q.setFromAxisAngle(_a.set(0, 1, 0), st.look * 0.45); addDelta(bone.neck, _q, 1); addDelta(bone.Head, _q, 1); }
@@ -214,7 +213,7 @@ export function createAnimator(rig, opts = {}) {
     // -- props
     const hand = bone.RightHand, lh = bone.LeftHand;
     phone.visible = st.w.phone > 0.35; if (phone.visible && hand) { hand.getWorldPosition(phone.position); hand.getWorldQuaternion(phone.quaternion); phone.translateY(0.07); phone.translateZ(0.03); }
-    sheet.visible = wDoc > 0.4; if (sheet.visible && hand && lh) { hand.getWorldPosition(_a); lh.getWorldPosition(_b); sheet.position.copy(_a).add(_b).multiplyScalar(0.5); sheet.position.y += 0.05; _e.set(-0.9, loco.yaw, 0); sheet.quaternion.setFromEuler(_e); sheet.translateZ(0.07); }
+    sheet.visible = wDoc > 0.4; if (sheet.visible && hand) { hand.getWorldPosition(sheet.position); hand.getWorldQuaternion(sheet.quaternion); sheet.translateY(0.1); sheet.translateZ(0.035); }   // in the hand that lifts it (no finger bones: it rests against the palm)
     stool.visible = seated && st.sit > 0.02; if (stool.visible) { if (st.sitPhase !== 'up' && bone.Hips) { bone.Hips.getWorldPosition(_a); if (st.sitPhase === 'idle' || !stool.userData.set) { stool.position.set(_a.x - Math.sin(loco.yaw) * 0.05, 0, _a.z - Math.cos(loco.yaw) * 0.05); stool.userData.set = st.sitPhase === 'idle'; } } const k = smooth(st.sit); stool.scale.set(k, k, k); } else stool.userData.set = false;
 
     // -- measurements: stance-foot travel on the floor, and pose continuity

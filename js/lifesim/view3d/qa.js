@@ -80,7 +80,7 @@ export function startQA({ main, app, live }) {
   }
   function open() {
     if (viewer) return;
-    viewer = createViewer(stageEl, { quality: cfg.quality, light: cfg.light, camera: cfg.camera, reducedMotion: cfg.reduced, onState: () => sync() });
+    viewer = createViewer(stageEl, { who: q.get('who') || 'hero-m', quality: cfg.quality, light: cfg.light, camera: cfg.camera, reducedMotion: cfg.reduced, onState: () => sync() });
     globalThis.__qa = { viewer, open, close, preset, cfg }; sync();
     timer = setInterval(read, 500); return viewer.ready.then(() => { sync(); read(); });
   }

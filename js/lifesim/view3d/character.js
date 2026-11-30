@@ -1,24 +1,36 @@
-// מסלול חיים · view3d — the hero: loading, material fix-ups, and the rig helper the animator works on.
-// Self-contained (three + GLTFLoader only). The files come from tools/lifesim-hero-asset.mjs (docs/life-sim/ASSETS.md).
+// מסלול חיים · view3d — the cast: which characters exist, how one is loaded, and the rig helper the animator works on.
+// Self-contained (three + GLTFLoader + SkeletonUtils). The files come from tools/lifesim-hero-asset.mjs (docs/life-sim/ASSETS.md).
 //
-// Material fix-ups. glTF carries base colour, roughness and textures; it does NOT carry the two Blender shader-node tweaks of
-// the chosen look, so they are redone here in the standard material's fragment shader (one extra mix each, no extra pass):
-//   skin  — mix 60 % of the warm tint (0.62, 0.36, 0.24 linear) over the skin texture
-//   eyes  — the iris (the saturated part of the eye texture) is darkened and partly desaturated; the sclera is left alone
-// Everything else is the flat colour of the look: polo, trousers, hair, off-white shoes.
+// A character is DATA: three files with one stem under assets/lifesim/cast/ —
+//   <id>.glb        the model: one skinned mesh on the 24-joint Meshy skeleton, one baked base-colour texture
+//   <id>-anims.glb  ONLY its animation tracks (clips are not shareable between characters: each has its own rest pose)
+//   <id>.json       the manifest the tool wrote: height, the speed its walk clip implies, what every clip is
+// so replacing a character is replacing those files; nothing here knows what a particular character looks like.
+// The player is one of three entries, picked by the life's form (m / f / n); an NPC role maps to an entry by the form the
+// scene view gives. Materials are used as baked, matte, under one shared tint (WORLD_TINT) — the same tint the generated
+// props get, so cast and props sit in one light.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
-export const HERO_FILES = Object.freeze({ high: 'assets/lifesim/hero/hero.glb', low: 'assets/lifesim/hero/hero-lo.glb' });
-export const LOOK = Object.freeze({
-  polo: [0.80, 0.22, 0.08], trousers: [0.05, 0.09, 0.19], hair: [0.045, 0.025, 0.012], shoes: [0.82, 0.80, 0.76], brows: [0.05, 0.03, 0.015],
-  skinTint: [0.62, 0.36, 0.24], skinMix: 0.6, irisDark: 0.85, irisDesat: 0.75, eyeLift: 0.16, hairLift: 1.6,
+const DIR = 'assets/lifesim/cast/', LOAD_TIMEOUT_MS = 30000;
+export const WORLD_TINT = Object.freeze([0.93, 0.89, 0.85]);
+/** The cast. `role`: who may play it. Height and walk speed are read from the manifest at load time. */
+export const CAST = Object.freeze({
+  'hero-m': { role: 'player', g: 'm' }, 'hero-f': { role: 'player', g: 'f' }, 'hero-n': { role: 'player', g: 'n' },
+  'shop-owner-f': { role: 'shop-owner', g: 'f' }, 'shop-owner-m': { role: 'shop-owner', g: 'm' },
 });
-const LOAD_TIMEOUT_MS = 30000;
+export const castFiles = (id) => ({ model: DIR + id + '.glb', anims: DIR + id + '-anims.glb', manifest: DIR + id + '.json' });
+/** The player's character for a life's form ('m' | 'f' | 'n'; anything else is the neutral one). */
+export const heroCast = (gender) => 'hero-' + (gender === 'm' || gender === 'f' ? gender : 'n');
+/** Which cast entry plays a shop owner: by the grammatical form the scene view gives; an unknown form picks by the name. */
+export function ownerCast(cast) {
+  const g = cast && (cast.g === 'f' || cast.g === 'm') ? cast.g : null; let h = 0; for (const c of String((cast && cast.name) || '')) h = (h * 31 + c.codePointAt(0)) >>> 0;
+  return 'shop-owner-' + (g || (h % 2 ? 'f' : 'm'));
+}
 
 /**
- * Fetch and parse the character. Rejects with an Error whose .reason is 'timeout' | 'network' | 'parse' | 'aborted'.
+ * Fetch and parse a model. Rejects with an Error whose .reason is 'timeout' | 'network' | 'parse' | 'aborted'.
  * @param {string} url
  * @param {{onProgress?:(f:{loaded:number,total:number})=>void, signal?:{aborted:boolean}, timeoutMs?:number}} o
  */
@@ -38,75 +50,54 @@ export function loadCharacter(url, o = {}) {
   });
 }
 
-const col = (a) => new THREE.Color().setRGB(a[0], a[1], a[2]);   // linear working-space values, like the Blender nodes
-
-function skinShader(mat, look = LOOK) {
-  mat.userData.uSkinTint = { value: col(look.skinTint) }; mat.userData.uSkinMix = { value: look.skinMix };
-  mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uSkinTint = mat.userData.uSkinTint; sh.uniforms.uSkinMix = mat.userData.uSkinMix;
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSkinTint; uniform float uSkinMix;')
-      .replace('#include <map_fragment>', '#include <map_fragment>\n\tdiffuseColor.rgb = mix( diffuseColor.rgb, uSkinTint, uSkinMix );');
-  };
-  mat.customProgramCacheKey = () => 'ls-skin';
-}
-function eyeShader(mat, look = LOOK) {
-  mat.userData.uIris = { value: new THREE.Vector2(look.irisDark, look.irisDesat) };
-  mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uIris = mat.userData.uIris;
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec2 uIris;')
-      .replace('#include <map_fragment>', `#include <map_fragment>
-	{ float mx = max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ), mn = min( diffuseColor.r, min( diffuseColor.g, diffuseColor.b ) );
-	  float iris = smoothstep( 0.10, 0.32, ( mx - mn ) / max( mx, 1e-3 ) );
-	  float l = dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
-	  diffuseColor.rgb = mix( diffuseColor.rgb, mix( diffuseColor.rgb, vec3( l ), uIris.y ) * uIris.x, iris ); }`);
-  };
-  mat.customProgramCacheKey = () => 'ls-eye';
-}
-
-/** Make the loaded materials match the chosen look. Works on the optimised files and on the raw Blender export alike. */
-export function fixMaterials(root, tier, look = LOOK) {
-  const maxAniso = tier.anisotropy || 1; const seen = new Set(); const parts = {};
-  root.traverse((o) => {
-    if (!o.isMesh) return;
-    o.frustumCulled = false;                       // one character, always in view; the bind-pose bounds do not follow the pose
-    const m = o.material; const n = (m.name || '').toLowerCase();
-    const part = /body/.test(n) ? 'skin' : /high-poly|eye(?!brow|lash)/.test(n) ? 'eyes' : /eyebrow/.test(n) ? 'brows' : /eyelash/.test(n) ? 'lashes' : /hair/.test(n) ? 'hair'
-      : /polo|shirt/.test(n) ? 'polo' : /pants|trouser/.test(n) ? 'trousers' : /shoe/.test(n) ? 'shoes' : /teeth|tongue/.test(n) ? 'mouth' : 'other';
-    parts[part] = o; o.userData.part = part;
-    const card = part === 'brows' || part === 'lashes';
-    o.castShadow = !card; o.receiveShadow = !!tier.selfShadow && !card && part !== 'eyes';
-    o.renderOrder = card ? 2 : 0;
-    if (seen.has(m)) return; seen.add(m);
-    m.metalness = 0; m.envMapIntensity = 0; m.normalMap = null; m.clearcoat = 0;
-    m.transparent = card; m.forceSinglePass = true; m.depthWrite = !card; m.alphaTest = card ? 0.02 : 0; m.side = card || part === 'hair' || part === 'polo' || part === 'trousers' ? THREE.DoubleSide : THREE.FrontSide;   // collar, hem and cuffs are single sheets
-    if (!card) m.opacity = 1;
-    if (m.map) { m.map.anisotropy = maxAniso; m.map.colorSpace = THREE.SRGBColorSpace; }
-    switch (part) {
-      case 'skin': m.color.setRGB(1, 1, 1); m.roughness = 0.58; skinShader(m, look); break;
-      case 'eyes': m.color.setRGB(1, 1, 1); m.roughness = 0.12; m.emissiveMap = m.map; m.emissive.setRGB(look.eyeLift, look.eyeLift, look.eyeLift); eyeShader(m, look); break;   // the lift stands in for light scattered inside the eye socket
-      case 'hair': m.map = null; m.color.copy(col(look.hair)).multiplyScalar(look.hairLift); m.roughness = 0.46; break;   // lifted: without the render's bounce light the exact albedo reads as black
-      case 'polo': m.map = null; m.color.copy(col(look.polo)); m.roughness = 0.8; break;
-      case 'trousers': m.map = null; m.color.copy(col(look.trousers)); m.roughness = 0.85; break;
-      case 'shoes': m.map = null; m.color.copy(col(look.shoes)); m.roughness = 0.6; break;
-      case 'brows': case 'lashes': m.color.copy(col(look.brows)); m.roughness = 0.7; break;
-      default: break;
-    }
-    m.needsUpdate = true;
-  });
-  return parts;
-}
-
 /**
- * A second character from the same file: its own skeleton and its own materials (so it can wear another look), the SAME
- * geometry and textures as the original — nothing is downloaded or decoded twice. Dress it with fixMaterials(copy, tier, look).
+ * The animation tracks of a character (bone rotations and the position of the hips; no mesh, no texture).
+ * → { clips: Map<name, THREE.AnimationClip>, bytes }
  */
-export function cloneCharacter(model) {
-  const copy = cloneSkinned(model);
-  copy.traverse((o) => { if (o.isMesh) o.material = o.material.clone(); });
-  return copy;
+export function loadAnimations(url, o = {}) {
+  return new Promise((resolve, reject) => {
+    let done = false, bytes = 0;
+    const fail = (reason, e) => { if (done) return; done = true; clearTimeout(timer); const err = new Error('animations: ' + reason + (e && e.message ? ' — ' + e.message : '')); err.reason = reason; reject(err); };
+    const timer = setTimeout(() => fail('timeout'), o.timeoutMs || LOAD_TIMEOUT_MS);
+    new GLTFLoader().load(url, (gltf) => { if (done) return; done = true; clearTimeout(timer); resolve({ clips: new Map(gltf.animations.map((c) => [c.name, c])), bytes }); },
+      (ev) => { bytes = ev.loaded || bytes; }, (e) => fail(/JSON|parse|glTF|Unexpected/i.test(String(e && e.message)) ? 'parse' : 'network', e));
+  });
 }
-/** A look for someone who is not the hero: the hero's values with other clothes, hair and skin tint. */
-export function lookOf(over = {}) { return Object.freeze({ ...LOOK, ...over }); }
+
+/** The manifest of a cast member (small JSON, through three's own loader). */
+function loadManifest(url, o = {}) {
+  return new Promise((resolve, reject) => {
+    let done = false; const fail = (reason) => { if (done) return; done = true; clearTimeout(t); reject(Object.assign(new Error('manifest: ' + reason), { reason })); };
+    const t = setTimeout(() => fail('timeout'), o.timeoutMs || LOAD_TIMEOUT_MS), l = new THREE.FileLoader(); l.setResponseType('json');
+    l.load(url, (j) => { if (done) return; done = true; clearTimeout(t); if (j && j.animations && j.animations.clips) resolve(j); else reject(Object.assign(new Error('manifest: parse'), { reason: 'parse' })); }, undefined, () => fail('network'));
+  });
+}
+/** Prepare a character for a tier: matte, no metal, the shared tint, shadows. */
+export function fixBaked(root, tier, tint = WORLD_TINT) {
+  root.traverse((o) => {
+    if (!o.isMesh) return; o.frustumCulled = false;      // always in view; the bind-pose bounds do not follow the pose
+    o.castShadow = true; o.receiveShadow = !!tier.selfShadow;
+    const m = o.material; m.metalness = 0; m.roughness = 0.82; m.envMapIntensity = 0; m.color.setRGB(tint[0], tint[1], tint[2]);
+    if (m.map) { m.map.anisotropy = tier.anisotropy || 1; m.map.colorSpace = THREE.SRGBColorSpace; } m.needsUpdate = true;
+  });
+}
+/**
+ * Load one cast member: its model, its tracks and its manifest, together.
+ * → { id, model, clips: Map<name, AnimationClip>, height, walkSpeed, bytes, manifest }
+ */
+export async function loadCast(id, tier, base = '', o = {}) {
+  if (!CAST[id]) throw Object.assign(new Error('cast: unknown ' + id), { reason: 'parse' });
+  const f = castFiles(id), [res, tracks, man] = await Promise.all([loadCharacter(base + f.model, o), loadAnimations(base + f.anims, o), loadManifest(base + f.manifest, o)]);
+  fixBaked(res.gltf.scene, tier);
+  return { id, model: res.gltf.scene, clips: tracks.clips, height: man.heightM, walkSpeed: man.animations.clips.walk.speedMps, bytes: res.bytes + tracks.bytes, manifest: man };
+}
+/**
+ * A second body from an already loaded character (own skeleton and materials, the SAME geometry and textures): what stands in
+ * for a cast member whose own files did not arrive. `tint` makes it read as someone else.
+ */
+export function cloneCharacter(model, tier, tint = [0.62, 0.74, 0.8]) {
+  const copy = cloneSkinned(model); copy.traverse((o) => { if (o.isMesh) o.material = o.material.clone(); }); fixBaked(copy, tier, tint); return copy;
+}
 
 /** Free everything a loaded object owns on the GPU and in decoded-image memory. */
 export function disposeObject(root) {
@@ -123,56 +114,7 @@ export function disposeObject(root) {
   for (const s of skels) s.dispose();
 }
 
-/**
- * The animation tracks of the library clips (assets/lifesim/hero/hero-anims.glb: bones' rotations and the hips' position, no
- * mesh, no texture). One download serves every character: an AnimationClip is bound to a skeleton only by an animator.
- * → { clips: Map<name, THREE.AnimationClip>, bytes }
- */
-export function loadAnimations(url, o = {}) {
-  return new Promise((resolve, reject) => {
-    let done = false, bytes = 0;
-    const fail = (reason, e) => { if (done) return; done = true; clearTimeout(timer); const err = new Error('animations: ' + reason + (e && e.message ? ' — ' + e.message : '')); err.reason = reason; reject(err); };
-    const timer = setTimeout(() => fail('timeout'), o.timeoutMs || LOAD_TIMEOUT_MS);
-    new GLTFLoader().load(url, (gltf) => { if (done) return; done = true; clearTimeout(timer); resolve({ clips: new Map(gltf.animations.map((c) => [c.name, c])), bytes }); },
-      (ev) => { bytes = ev.loaded || bytes; }, (e) => fail(/JSON|parse|glTF|Unexpected/i.test(String(e && e.message)) ? 'parse' : 'network', e));
-  });
-}
-
-/* ------------------------------------------------------------ the cast
-   A character is an entry here: a model file per tier, its own file of animation tracks (clips are NOT shareable between
-   characters — each has its own rest pose), the speed its walk clip implies, and how its materials are prepared:
-     'makehuman'  the first hero: flat colours and shader fix-ups by material name (fixMaterials)
-     'baked'      a Meshy character: one baked base-colour texture, used as it is, under the shared world tint (fixBaked)
-   The hero is just the entry `hero`; replacing it with a Meshy-made hero is a change of this table (and of the asset files). */
-export const WORLD_TINT = Object.freeze([0.93, 0.89, 0.85]);   // what generated props and cast are multiplied by, so their toy-bright textures sit in the same light as the hero
-export const CAST = Object.freeze({
-  hero: { files: HERO_FILES, anims: 'assets/lifesim/hero/hero-anims.glb', look: 'makehuman', walkSpeed: 0.66, height: 1.72 },
-  'shop-owner-f': { files: { high: 'assets/lifesim/cast/shop-owner-f.glb', low: 'assets/lifesim/cast/shop-owner-f.glb' }, anims: 'assets/lifesim/cast/shop-owner-f-anims.glb', look: 'baked', walkSpeed: 0.572, height: 1.58 },
-  'shop-owner-m': { files: { high: 'assets/lifesim/cast/shop-owner-m.glb', low: 'assets/lifesim/cast/shop-owner-m.glb' }, anims: 'assets/lifesim/cast/shop-owner-m-anims.glb', look: 'baked', walkSpeed: 0.675, height: 1.74 },
-});
-/** Which cast entry plays a shop owner: by the grammatical form the scene view gives; an unknown form picks by the name. */
-export function ownerCast(cast) {
-  const g = cast && (cast.g === 'f' || cast.g === 'm') ? cast.g : null; let h = 0; for (const c of String((cast && cast.name) || '')) h = (h * 31 + c.codePointAt(0)) >>> 0;
-  return 'shop-owner-' + (g || (h % 2 ? 'f' : 'm'));
-}
-/** Prepare a character whose look is baked into one texture. */
-export function fixBaked(root, tier) {
-  root.traverse((o) => {
-    if (!o.isMesh) return; o.frustumCulled = false; o.castShadow = true; o.receiveShadow = !!tier.selfShadow;
-    const m = o.material; m.metalness = 0; m.roughness = 0.82; m.envMapIntensity = 0; m.color.setRGB(WORLD_TINT[0], WORLD_TINT[1], WORLD_TINT[2]);
-    if (m.map) { m.map.anisotropy = tier.anisotropy || 1; m.map.colorSpace = THREE.SRGBColorSpace; } m.needsUpdate = true;
-  });
-}
-/** Load one cast member for a tier: its model and its tracks, together. → { id, entry, model, clips, bytes } */
-export async function loadCast(id, tier, base = '', o = {}) {
-  const entry = CAST[id]; if (!entry) throw Object.assign(new Error('cast: unknown ' + id), { reason: 'parse' });
-  const [res, tracks] = await Promise.all([loadCharacter(base + entry.files[tier.asset] , o), loadAnimations(base + entry.anims, o)]);
-  if (entry.look === 'baked') fixBaked(res.gltf.scene, tier); else fixMaterials(res.gltf.scene, tier);
-  return { id, entry, model: res.gltf.scene, clips: tracks.clips, bytes: res.bytes + tracks.bytes };
-}
-
 /* ------------------------------------------------------------ the rig */
-export const ANIM_FILE = 'assets/lifesim/hero/hero-anims.glb';
 /** The 24 bones of the Meshy biped skeleton (head_end and headfront are end markers). */
 export const BONES = ['Hips', 'Spine02', 'Spine01', 'Spine', 'neck', 'Head', 'head_end', 'headfront',
   'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand',

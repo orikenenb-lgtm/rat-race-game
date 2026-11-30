@@ -8,7 +8,7 @@ repository: no CDN, no hotlinked fonts or models. (The only network calls are to
 | What | Version | Where | Licence | Source |
 |---|---|---|---|---|
 | three.js (core, minified ES module build) | 0.170.0 | `vendor/three/build/three.module.min.js` | MIT, `vendor/three/LICENSE` | npm `three@0.170.0` |
-| three.js addons: `controls/OrbitControls.js`, `loaders/GLTFLoader.js`, `environments/RoomEnvironment.js`, `utils/BufferGeometryUtils.js` | 0.170.0 | `vendor/three/examples/jsm/` | MIT (same file) | npm `three@0.170.0` |
+| three.js addons: `controls/OrbitControls.js`, `loaders/GLTFLoader.js`, `environments/RoomEnvironment.js`, `utils/BufferGeometryUtils.js`, `utils/SkeletonUtils.js` | 0.170.0 | `vendor/three/examples/jsm/` | MIT (same file) | npm `three@0.170.0` |
 | Rubik (variable, weights 300–900; Hebrew and Latin subsets) | Fontsource 5.3.0 | `vendor/fonts/rubik-*-wght-normal.woff2` | SIL Open Font License 1.1, `vendor/fonts/OFL-Rubik.txt` | npm `@fontsource-variable/rubik@5.3.0` (Copyright 2015 The Rubik Project Authors) |
 | Secular One (400; Hebrew and Latin subsets) | Fontsource 5.3.0 | `vendor/fonts/secular-one-*-400-normal.woff2` | SIL Open Font License 1.1, `vendor/fonts/OFL-SecularOne.txt` | npm `@fontsource/secular-one@5.3.0` (Copyright 2016 The Secular One Project Authors) |
 

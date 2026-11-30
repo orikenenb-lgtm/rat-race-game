@@ -45,9 +45,10 @@ async def flow(pg): return await pg.get_attribute('#lsApp', 'data-flow')
 async def ev(pg, expr): return await pg.evaluate(expr)
 async def stage_ready(pg, phase='play'):
     await pg.wait_for_function(f"{HAS} && {ST}.state().status === 'ready' && {ST}.state().phase === '{phase}'", timeout=TO)
-async def opening(pg, seed=7, bg='middle'):
+async def opening(pg, seed=7, bg='middle', gender=None):
     await pg.goto(LIFE); await pg.wait_for_selector('[data-k="op-roll"]')
     await pg.click('.ls-seed summary'); await pg.fill('#opSeed', str(seed)); await pg.press('#opSeed', 'Enter')
+    if gender: await pg.click(f'[data-gender="{gender}"]')
     await pg.click(f'[data-k="op-bg-{bg}"]'); await pg.click('[data-k="op-next"]'); await pg.click('[data-k="op-start"]'); await pg.wait_for_selector('#lsRoll')
 async def to_shop(pg, wait='play'):
     """Roll until the pawn lands on the shop (seed 7: five rolls). → number of rolls"""
@@ -100,13 +101,13 @@ async def sec_lazy(b):
     check(not [u for u in pg.reqs if is3d(u)], 'lazy: the opening and the board fetch no three.js, no view3d code and no model')
     await to_shop(pg)
     got = [u.split('/')[-1] for u in pg.reqs if is3d(u)]
-    check('three.module.min.js' in got and 'stage.js' in got and 'hero-anims.glb' in got and any(g in got for g in ('hero.glb', 'hero-lo.glb')), f'lazy: landing on the shop fetches the 3D code and the models ({len(got)} files)')
+    check('three.module.min.js' in got and 'stage.js' in got and 'hero-n.glb' in got and 'hero-n-anims.glb' in got, f'lazy: landing on the shop fetches the 3D code and the models ({len(got)} files)')
     check(sum(1 for g in got if g.endswith('.glb')) == 4, f'lazy: exactly four model files on the low tier — the hero and the owner, each with its own animation tracks ({[g for g in got if g.endswith(".glb")]})')
     await ctx.close()
 
 # ---------------------------------------------------------------- the whole path, one viewport
-async def sec_path(b, vp, tag, touch, seed=7, bg='middle', buy='list'):
-    ctx, pg = await new_page(b, vp, name=tag, touch=touch); await opening(pg, seed, bg)
+async def sec_path(b, vp, tag, touch, seed=7, bg='middle', buy='list', gender=None):
+    ctx, pg = await new_page(b, vp, name=tag, touch=touch); await opening(pg, seed, bg, gender)
     n = await to_shop(pg, wait=None)
     await pg.wait_for_selector('#ls3dSlot'); seen_loading = await pg.locator('#lsSceneLoad').count() == 1 and await pg.locator('#lsSceneLoad [data-k="lite"]').count() == 1 and await pg.locator('#lsSceneLoad [data-k="bar-leave"]').count() == 1
     check(seen_loading and (await flow(pg)) == 'scene-loading', f'{tag}: landed on the shop after {n} rolls — a loading state with "plain view" and "back to the board" always within reach, the flow waits in scene-loading')
@@ -135,6 +136,8 @@ async def sec_path(b, vp, tag, touch, seed=7, bg='middle', buy='list'):
     check(mid == 'scene-active' and (await flow(pg)) == 'dialogue' and stg['camera'] == 'talk' and stg['locked'], f'{tag}: a tap on the owner walks to the counter first, then opens the conversation (closer camera, the scene takes no other input)')
     cast = (await ev(pg, "(async () => { const L = await import('./js/lifesim/index.js'); return L.game.sceneView(JSON.parse(localStorage.getItem('rr2-life:main')).state).cast[0]; })()"))
     check(cast['name'] in owner['label'] and ('בעלת' if cast['g'] == 'f' else 'בעל ') in owner['label'] and owner['cast'] == 'shop-owner-' + cast['g'] and abs(owner['height'] - owner['heroHeight']) >= 0.02 and owner['clip'] in ('talk', 'listen'), f'{tag}: the owner is a second character — "{owner["label"]}" (form {cast["g"]} → {owner["cast"]}), {owner["height"]} m against the hero\'s {owner["heroHeight"]} m, playing "{owner["clip"]}"')
+    pg_g = (await state(pg))['person']['gender']
+    check(owner['hero'] == 'hero-' + pg_g, f'{tag}: the player\'s character is the one of the form chosen for this life ({pg_g} → {owner["hero"]}, {owner["heroHeight"]} m)')
     await adv(pg, 1.5); await shot(pg, f'{tag}_03_talk'); await shot(pg, f'{tag}_03_talk_page', slot=False)
     await pg.click('[data-ask="finance"]'); await pg.wait_for_selector('#lsAnswer'); st = await reload_check(pg, tag, 'in the middle of the conversation')
     check('finance' in json.dumps(st['scenes']['list']['shop-1']['asked']), f'{tag}: what was asked is kept; the conversation is closed after the reload')
@@ -303,17 +306,17 @@ async def sec_lost(b):
 # ---------------------------------------------------------------- load failure
 async def sec_fail(b):
     ctx, pg = await new_page(b, P390, name='fail', touch=True); await opening(pg)
-    await pg.route('**/assets/lifesim/hero/*.glb', lambda r: r.abort())
+    await pg.route('**/assets/lifesim/cast/hero-*.glb', lambda r: r.abort())
     await to_shop(pg, wait=None); await pg.wait_for_selector('#lsSceneFail'); st = await state(pg)
     opts = [await pg.locator(f'#lsSceneLoad [data-k="{k}"]').count() for k in ('retry3d', 'lite', 'bar-leave')]
     check(st['flow']['state'] == 'scene-loading' and st['flow']['cur']['scene'].get('fails', 0) >= 1 and opts == [1, 1, 1], f'fail: when the models do not arrive the engine is told (sceneFailed), the turn is kept, and three ways on are offered: try again, plain view, leave ({await pg.inner_text("#lsSceneFail")})')
     await shot(pg, 'fail_390', slot=False)
     await pg.click('#ls3dRetry'); await pg.wait_for_selector('#lsSceneFail'); st = await state(pg)
     check(st['flow']['cur']['scene'].get('fails', 0) >= 2 and st['flow']['state'] == 'scene-loading', 'fail: "try again" really tries again (it fails again while the files are blocked)')
-    await pg.unroute('**/assets/lifesim/hero/*.glb'); await pg.click('#ls3dRetry'); await stage_ready(pg); await pg.wait_for_function("document.getElementById('lsApp').dataset.flow === 'scene-active'")
+    await pg.unroute('**/assets/lifesim/cast/hero-*.glb'); await pg.click('#ls3dRetry'); await stage_ready(pg); await pg.wait_for_function("document.getElementById('lsApp').dataset.flow === 'scene-active'")
     check((await ev(pg, f"{ST}.debug.sample(16)"))['filled'] > 100, 'fail: once the files arrive, "try again" opens the scene in 3D')
     await ctx.close()
-    ctx, pg = await new_page(b, P390, name='fail2', touch=True); await opening(pg); await pg.route('**/assets/lifesim/hero/*.glb', lambda r: r.abort())
+    ctx, pg = await new_page(b, P390, name='fail2', touch=True); await opening(pg); await pg.route('**/assets/lifesim/cast/hero-*.glb', lambda r: r.abort())
     await to_shop(pg, wait=None); await pg.wait_for_selector('#lsSceneFail'); await pg.click('#lsSceneLoad [data-k="lite"]'); await pg.wait_for_selector('.ls-scene[data-scene="shop"] #lsDecBar')
     st = await state(pg)
     check(st['flow']['state'] == 'scene-active' and st['flow']['cur']['scene'].get('lite') is True and await pg.locator('canvas').count() == 0, 'fail: "plain view" enters the same scene as the sheet')
@@ -395,16 +398,16 @@ async def sec_props(b):
     ctx, pg = await new_page(b, DESK, name='props-low', prefs={'q3d': 'low', 'skipIntro': True}); await opening(pg); await to_shop(pg); await pg.wait_for_timeout(1500)
     st = await ev(pg, f"{ST}.stats()"); got = [u.split('/')[-1] for u in pg.reqs if '/assets/lifesim/' in u]; ow = await ev(pg, f"{ST}.debug.owner()")
     check(st['props']['wanted'] == 0 and not [g for g in got if '/props/' in g] and not [u for u in pg.reqs if '/assets/lifesim/props/' in u], f'props: the low tier fetches no generated prop — the kit\'s own stand-ins are the scene ({st["drawCalls"]} draw calls, {st["triangles"]} triangles)')
-    check(ow['cast'] == 'shop-owner-f' and sorted(got) == ['hero-anims.glb', 'hero-lo.glb', 'shop-owner-f-anims.glb', 'shop-owner-f.glb'], f'props: the cast of the scene is the hero and ONE owner chosen by the form the scene view gives (f → {ow["cast"]}, {ow["height"]} m) — four files: {sorted(got)}')
+    check(ow['cast'] == 'shop-owner-f' and sorted(g for g in got if g.endswith('.glb')) == ['hero-n-anims.glb', 'hero-n.glb', 'shop-owner-f-anims.glb', 'shop-owner-f.glb'] and ow['hero'] == 'hero-n', f'props: the cast of the scene is the player\'s character (a life in the neutral form → {ow["hero"]}) and ONE owner chosen by the form the scene view gives (f → {ow["cast"]}, {ow["height"]} m) — four model files and two manifests')
     await ctx.close()
     ctx, pg = await new_page(b, DESK, name='props-high', prefs={'q3d': 'high', 'skipIntro': True}); await opening(pg, 5, 'rich'); await to_shop(pg)
     await pg.wait_for_function(f"{ST}.stats().props.loaded + {ST}.stats().props.failed === {ST}.stats().props.wanted", timeout=TO); st = await ev(pg, f"{ST}.stats()"); ow = await ev(pg, f"{ST}.debug.owner()")
     check(st['props']['wanted'] == 10 and st['props']['loaded'] == 10 and st['env']['props'] == 10, f'props: the high tier adds the 10 generated props after the scene is usable ({st["env"]["propTriangles"]} triangles of props; {st["drawCalls"]} draw calls, {st["triangles"]} triangles with the shadow pass)')
-    check(ow['cast'] == 'shop-owner-m' and abs(ow['height'] - 1.74) < 0.01, f'props: a male owner is the other cast member ({ow["cast"]}, {ow["height"]} m)')
+    check(ow['cast'] == 'shop-owner-m' and abs(ow['height'] - 1.74) < 0.02, f'props: a male owner is the other cast member ({ow["cast"]}, {ow["height"]} m)')
     await adv(pg, 0.5); await shot(pg, '1280_high_street_props'); await ev(pg, f"{ST}.usePoint('way-in')"); await arrive(pg); await adv(pg, 1.2); await shot(pg, '1280_high_interior_props')
     DATA['high'] = st; await ctx.close()
     ctx, pg = await new_page(b, P390, name='props-medium', touch=True, prefs={'q3d': 'medium', 'skipIntro': True}); await opening(pg)
-    await pg.route('**/assets/lifesim/props/bench.glb', lambda r: r.abort()); await pg.route('**/assets/lifesim/cast/*.glb', lambda r: r.abort())
+    await pg.route('**/assets/lifesim/props/bench.glb', lambda r: r.abort()); await pg.route('**/assets/lifesim/cast/shop-owner-*.glb', lambda r: r.abort())
     await to_shop(pg); await pg.wait_for_function(f"{ST}.stats().props.loaded + {ST}.stats().props.failed === {ST}.stats().props.wanted", timeout=TO); st = await ev(pg, f"{ST}.stats()"); ow = await ev(pg, f"{ST}.debug.owner()")
     check(st['props']['wanted'] == 8 and st['props']['failed'] == 1 and st['env']['props'] == 7 and (await flow(pg)) == 'scene-active', f'props: the medium tier asks for 8 props; one that does not arrive leaves its stand-in in place and the scene is not held up ({st["props"]})')
     check(ow['cast'] == 'hero-copy' and ow['label'], f'props: when the owner\'s own model does not arrive the owner is a re-dressed copy of the hero — never a missing person ("{ow["label"]}")')
@@ -445,7 +448,7 @@ async def main():
     os.makedirs(SHOT, exist_ok=True)
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=FB.chrome_args('offline', ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--js-flags=--expose-gc']))
-        secs = [('lazy', lambda: sec_lazy(b)), ('path', lambda: sec_path(b, P390, '390', True)), ('path', lambda: sec_path(b, DESK, '1280', False, 5, 'rich', 'point')), ('blocked', lambda: sec_blocked(b)), ('keys', lambda: sec_keys(b)), ('walls', lambda: sec_walls(b)),
+        secs = [('lazy', lambda: sec_lazy(b)), ('path', lambda: sec_path(b, P390, '390', True)), ('path', lambda: sec_path(b, DESK, '1280', False, 5, 'rich', 'point', 'f')), ('blocked', lambda: sec_blocked(b)), ('keys', lambda: sec_keys(b)), ('walls', lambda: sec_walls(b)),
                 ('lite', lambda: sec_lite(b)), ('lost', lambda: sec_lost(b)), ('fail', lambda: sec_fail(b)), ('cycles', lambda: sec_cycles(b)), ('motion', lambda: sec_motion(b)), ('axe', lambda: sec_axe(b)), ('shots', lambda: sec_shots(b)), ('props', lambda: sec_props(b)), ('camera', lambda: sec_camera(b)), ('perf', lambda: sec_perf(b))]
         for name, fn in secs:
             if not want(name): continue

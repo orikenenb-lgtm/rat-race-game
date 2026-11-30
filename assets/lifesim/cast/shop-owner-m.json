@@ -7,27 +7,42 @@
  },
  "source": {
   "file": "char_man_mid.glb (not in the repository)",
-  "bytes": 2255668,
-  "sha256": "928a17dbdaf730a88a6322fb53ed8e183cf831cba473f50d73b5116e41fd5573",
+  "bytes": 2375868,
+  "sha256": "84e3757555faad8395ec192b944d46c1e847748ac9d28a971bbd1d983c86606e",
   "triangles": 22000,
-  "animations": 10
+  "animations": 13,
+  "clipNames": [
+   "idle",
+   "walk",
+   "sit_idle",
+   "stand_to_sit",
+   "sit_to_stand",
+   "chat",
+   "listen",
+   "phone",
+   "agree",
+   "confused",
+   "idle_neutral",
+   "open_door",
+   "wave"
+  ]
  },
  "heightM": 1.74,
  "model": {
   "file": "shop-owner-m.glb",
-  "bytes": 1836572,
-  "sha256": "c076f21bb792c7ee1398f766676955018319d3fed4708e5e8d71ccb971cb90e7",
+  "bytes": 2285224,
+  "sha256": "c11bcacade5be2d3226be62044b504d3adaed6971d1826bfed478a0103010d80",
   "meshes": [
    {
     "name": "char_man_mid",
     "triangles": 22000,
-    "vertices": 17081,
+    "vertices": 17094,
     "material": "char_man_mid",
     "morphTargets": 0
    }
   ],
   "triangles": 22000,
-  "vertices": 17081,
+  "vertices": 17094,
   "materials": [
    {
     "name": "char_man_mid",
@@ -88,13 +103,36 @@
  },
  "animations": {
   "file": "shop-owner-m-anims.glb",
-  "bytes": 240364,
-  "sha256": "503606b251925ebce64aad055c5965bccefae32143eb0a55d5a99097d8a739f6",
+  "bytes": 262924,
+  "sha256": "2ecdb61a2b759f1f03a9415f73072a0b5ece9b4b3d9b04c29a1ec88ab25fdd42",
   "keysPerSecond": 15,
   "unitM": 0.01,
   "clips": {
+   "idle": {
+    "source": "idle_neutral",
+    "loop": true,
+    "seconds": 6.033,
+    "sourceKeys": 182,
+    "hipsRangeM": [
+     0.009,
+     0.001,
+     0.008
+    ],
+    "hipsTravelM": [
+     0,
+     0
+    ],
+    "headingTurnedDeg": -2.4,
+    "droppedScaleMax": 0.0000031,
+    "droppedTranslationMaxM": 1.9e-8,
+    "restOffsetMaxM": 0.0078,
+    "restOffsetBone": "RightUpLeg",
+    "keysPerSecond": 15,
+    "loopGapDeg": 0.09,
+    "keys": 92,
+    "tracks": 23
+   },
    "walk": {
-    "file": "walk.glb",
     "source": "walk",
     "loop": true,
     "seconds": 4.2,
@@ -133,7 +171,6 @@
     "tracks": 23
    },
    "sit_down": {
-    "file": "stand_to_sit.glb",
     "source": "stand_to_sit",
     "loop": false,
     "seconds": 4.767,
@@ -157,7 +194,6 @@
     "tracks": 23
    },
    "sit_idle": {
-    "file": "sit_idle.glb",
     "source": "sit_idle",
     "loop": true,
     "seconds": 10.7,
@@ -182,7 +218,6 @@
     "tracks": 23
    },
    "stand_up": {
-    "file": "sit_to_stand.glb",
     "source": "sit_to_stand",
     "loop": false,
     "seconds": 6.2,
@@ -206,7 +241,6 @@
     "tracks": 23
    },
    "talk": {
-    "file": "chat.glb",
     "source": "chat",
     "loop": true,
     "seconds": 5.2,
@@ -231,7 +265,6 @@
     "tracks": 23
    },
    "listen": {
-    "file": "listen.glb",
     "source": "listen",
     "loop": true,
     "seconds": 9.367,
@@ -256,7 +289,6 @@
     "tracks": 23
    },
    "phone": {
-    "file": "phone.glb",
     "source": "phone",
     "loop": true,
     "seconds": 10.067,
@@ -281,7 +313,6 @@
     "tracks": 23
    },
    "agree": {
-    "file": "agree.glb",
     "source": "agree",
     "loop": false,
     "seconds": 4.067,
@@ -309,7 +340,6 @@
     "tracks": 23
    },
    "confused": {
-    "file": "confused.glb",
     "source": "confused",
     "loop": false,
     "seconds": 3.7,
@@ -335,33 +365,6 @@
     "keysPerSecond": 30,
     "keys": 112,
     "tracks": 23
-   }
-  },
-  "measuredButNotShipped": {
-   "idle": {
-    "file": "idle.glb",
-    "source": "idle",
-    "loop": true,
-    "seconds": 4.033,
-    "sourceKeys": 122,
-    "hipsRangeM": [
-     0.019,
-     0.03,
-     0.021
-    ],
-    "hipsTravelM": [
-     0,
-     0
-    ],
-    "headingTurnedDeg": -5.9,
-    "droppedScaleMax": 0.0000031,
-    "droppedTranslationMaxM": 1.9e-8,
-    "restOffsetMaxM": 0.0078,
-    "restOffsetBone": "RightUpLeg",
-    "keysPerSecond": 15,
-    "loopGapDeg": 0.01,
-    "shipped": false,
-    "why": "not a calm standing pose (hips turned away from the head, knees bent); the idle is built from listen"
    }
   }
  }
