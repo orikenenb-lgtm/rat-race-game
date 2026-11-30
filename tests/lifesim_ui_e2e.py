@@ -117,7 +117,7 @@ async def sec_flag(b):
 async def sec_path(b, vp, tag):
     ctx, pg = await new_page(b, vp, name=tag)
     person, first = await opening(pg, 7, 'middle', tag)
-    check('מעמד ביניים' in person and 'החלום' in person and 'ידיים טובות' in person and 'השכלה' in person, f'{tag}: the opening shows the background, the rolled home, skills and the dream')
+    check('בית ממעמד הביניים' in person and 'החלום' in person and 'ידיים טובות' in person and 'השכלה' in person, f'{tag}: the opening shows the background, the rolled home, skills and the dream')
     check('להגיש מועמדות' in first and 'סיכוי להתקבל' in first, f'{tag}: the first decision is a real choice with its odds')
     st = await state(pg)
     check(st and st['seed'] == 7 and st['person']['bg'] == 'middle' and st['flow']['state'] == 'board-ready' and st['plan'].get('apply') == 'service', f'{tag}: the life is saved at once (seed 7, the chosen background, the application in the plan)')
@@ -314,7 +314,8 @@ async def sec_keys(b):
     ok = await tab_to(pg, '#lsRoll'); ring = await pg.evaluate(RING)
     for n in range(80):
         if (await flow(pg)) != 'board-ready':
-            if in_scene(await state(pg)): break
+            # merged tree: the shop is first "scene-loading" (its 3D view) and only then "scene-active" — it is recognised by the scene's id, not by the flow
+            if (((await state(pg))['flow'].get('cur') or {}).get('scene') or {}).get('id') == 'shop': break
             await pg.click('[data-k="bar-leave"]'); await pg.wait_for_selector('#lsRoll'); continue   # a desk scene (schema 5): not what this path is about
         if not await pg.evaluate("document.activeElement && document.activeElement.id === 'lsRoll'"): await tab_to(pg, '#lsRoll')
         await pg.keyboard.press('Enter')
@@ -575,7 +576,7 @@ async def sec_chapter(b):
     ctx, pg = await new_page(b, P390, name='chapter'); await opening(pg, 7, 'middle')
     ch = await pg.evaluate("async () => { const L = await import('./js/lifesim/index.js'); return L.chapterStatus(L.storage.parse(localStorage.getItem('rr2-life:main')).state); }")
     line = await text(pg, '#lsChLine'); near = await text(pg, '#lsGoal')
-    check(f'{len(ch["done"])} מתוך 5' in line and 'נפתח ב־4' in line and ch['rows'][0]['text'] in near and ch['rows'][0]['progress'] in near, f'chapter: the board says how many goals hold, that 4 open the chapter, and the nearest goal with its numbers ({line.strip()!r})')
+    check(f'{len(ch["done"])} מתוך 5' in line and 'מושלם ב־4' in line and ch['rows'][0]['text'] in near and ch['rows'][0]['progress'] in near, f'chapter: the board says how many goals hold, that 4 open the chapter, and the nearest goal with its numbers ({line.strip()!r})')
     await pg.click('#lsToGoals'); await pg.wait_for_selector('#lsGoalRows')
     check(await pg.evaluate("document.activeElement && document.activeElement.id === 'stGoalH'") and 'מה נספר ומה חסר' in await text(pg, '#stGoalH'), 'chapter: "מה נספר ומה חסר" opens the chapter panel with the focus on its heading')
     rows = await pg.locator('#lsGoalRows > li').count(); tracks = await pg.evaluate("[...document.querySelectorAll('#lsTracks li')].map(e => e.dataset.track)")
@@ -628,7 +629,7 @@ async def sec_world3(b):
     check(await pg.get_attribute('#stGoalH', 'data-chapter') == '3' and rows == [[r['id'], r['done']] for r in m['rows']] and (await text(pg, '#lsChRule')).strip() == m['rule'] and all(r['text'] in body and r['progress'] in body for r in m['rows']), 'world3: the status screen lists the seven goals of chapter 3 with their numbers and its rule (6 of 7)')
     check('פרק 1' in await text(pg, '#lsChEarlier') and 'פרק 2' in await text(pg, '#lsChEarlier') and 'הפרק הבא נפתח כשמתקיימים' in await text(pg, '#lsChState'), 'world3: … names the chapters already completed, and says what opens the next one')
     creep = await text(pg, '#lsCreep') if await pg.locator('#lsCreep').count() else ''
-    check('רמת החיים עולה עם ההכנסה' in creep and '65%' in creep and '75%' in creep and 'חסכוני' in creep, 'world3: the status screen states the rule of the lifestyle that grows with the income (65 % / 75 % above the line; frugal: the table)')
+    check('המחיה מתייקרת עם ההכנסה' in creep and '65%' in creep and '75%' in creep and 'חסכונית' in creep, 'world3: the status screen states the rule of the lifestyle that grows with the income (65 % / 75 % above the line; frugal: the table)')
     await shot(pg, 'world3_02_status')
     # the advisor
     await pg.click('[data-tab="advisor"]'); await pg.wait_for_selector('#lsTopics'); used0 = (await state(pg))['advisor']['used']
@@ -728,7 +729,7 @@ async def sec_advisor(b):
     check(st['advisor']['used'] == 1 and st['flow']['state'] == 'board-ready' and all(x in ans for x in ('המצב', 'היתרון', 'הסיכון', 'מה חסר', 'חלופות')) and 'נשארו 2' in await text(pg, '#lsQuota') and await pg.evaluate("document.activeElement && document.activeElement.id === 'advAnsH'"), 'advisor: a double click on the confirmation uses exactly one question; the answer is shown with the focus on it')
     await shot(pg, 'advisor_04_answer')
     await pg.click('[data-topic="cushion"]'); await pg.wait_for_selector('#lsDlg[open]')
-    free = 'לא עולה שאלה' in await text(pg, '#lsDlgQ'); await confirm(pg); await pg.wait_for_selector('#lsBoardAnswer')
+    free = 'לא נספר כשאלה' in await text(pg, '#lsDlgQ'); await confirm(pg); await pg.wait_for_selector('#lsBoardAnswer')
     check(free and (await state(pg))['advisor']['used'] == 1 and 'כבר הייתה שמורה' in await text(pg, '#lsBoardAnswer') and await pg.locator('#lsAnswers details').count() == 1, 'advisor: the same question in the same situation opens the stored answer for free')
     await ctx.close()
     ctx, pg = await new_page(b, P390, name='advisor-ms'); fx = await fixture(pg, kind='job')
