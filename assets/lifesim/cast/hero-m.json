@@ -39,19 +39,20 @@
  "heightM": 1.76,
  "model": {
   "file": "hero-m.glb",
-  "bytes": 2533156,
-  "sha256": "4ba564811a3a70b4bb858897345a26202f7651dfdd755cdb2759af4d0ba9e3f4",
+  "bytes": 1065204,
+  "sha256": "bdc1914d863e4f85c0c0f5d05ba7a660f0375ae7e1ddfa6380f68035aeee0a62",
+  "accessors": 7,
   "meshes": [
    {
     "name": "char_hero_m",
     "triangles": 22000,
-    "vertices": 16032,
+    "vertices": 16007,
     "material": "char_hero_m",
     "morphTargets": 0
    }
   ],
   "triangles": 22000,
-  "vertices": 16032,
+  "vertices": 16007,
   "materials": [
    {
     "name": "char_hero_m",
@@ -109,6 +110,230 @@
    "RightToeBase"
   ],
   "animations": 0
+ },
+ "tiers": {
+  "high": {
+   "file": "hero-m.glb",
+   "bytes": 1065204,
+   "sha256": "bdc1914d863e4f85c0c0f5d05ba7a660f0375ae7e1ddfa6380f68035aeee0a62",
+   "accessors": 7,
+   "meshes": [
+    {
+     "name": "char_hero_m",
+     "triangles": 22000,
+     "vertices": 16007,
+     "material": "char_hero_m",
+     "morphTargets": 0
+    }
+   ],
+   "triangles": 22000,
+   "vertices": 16007,
+   "materials": [
+    {
+     "name": "char_hero_m",
+     "alphaMode": "OPAQUE",
+     "doubleSided": true,
+     "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "roughness": 0.9,
+     "baseColorTexture": "1024×1024"
+    }
+   ],
+   "textures": [
+    {
+     "name": "Image_0",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 220696
+    }
+   ],
+   "textureBytes": 220696,
+   "bones": [
+    24
+   ],
+   "boneNames": [
+    "Hips",
+    "Spine02",
+    "Spine01",
+    "Spine",
+    "neck",
+    "Head",
+    "head_end",
+    "headfront",
+    "LeftShoulder",
+    "LeftArm",
+    "LeftForeArm",
+    "LeftHand",
+    "RightShoulder",
+    "RightArm",
+    "RightForeArm",
+    "RightHand",
+    "LeftUpLeg",
+    "LeftLeg",
+    "LeftFoot",
+    "LeftToeBase",
+    "RightUpLeg",
+    "RightLeg",
+    "RightFoot",
+    "RightToeBase"
+   ],
+   "animations": 0
+  },
+  "medium": {
+   "file": "hero-m-md.glb",
+   "bytes": 797968,
+   "sha256": "5a34d97d8295ff67093764e73bbadea04fb12d2774528f34b0a41558f4d9fc27",
+   "accessors": 7,
+   "meshes": [
+    {
+     "name": "char_hero_m",
+     "triangles": 14000,
+     "vertices": 11024,
+     "material": "char_hero_m",
+     "morphTargets": 0
+    }
+   ],
+   "triangles": 14000,
+   "vertices": 11024,
+   "materials": [
+    {
+     "name": "char_hero_m",
+     "alphaMode": "OPAQUE",
+     "doubleSided": true,
+     "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "roughness": 0.9,
+     "baseColorTexture": "1024×1024"
+    }
+   ],
+   "textures": [
+    {
+     "name": "Image_0",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 220696
+    }
+   ],
+   "textureBytes": 220696,
+   "bones": [
+    24
+   ],
+   "boneNames": [
+    "Hips",
+    "Spine02",
+    "Spine01",
+    "Spine",
+    "neck",
+    "Head",
+    "head_end",
+    "headfront",
+    "LeftShoulder",
+    "LeftArm",
+    "LeftForeArm",
+    "LeftHand",
+    "RightShoulder",
+    "RightArm",
+    "RightForeArm",
+    "RightHand",
+    "LeftUpLeg",
+    "LeftLeg",
+    "LeftFoot",
+    "LeftToeBase",
+    "RightUpLeg",
+    "RightLeg",
+    "RightFoot",
+    "RightToeBase"
+   ],
+   "animations": 0
+  },
+  "low": {
+   "file": "hero-m-lo.glb",
+   "bytes": 426204,
+   "sha256": "1bb1409e7ca132d09a7f657a298caa6538f651ad9223a10d9e643e8de92c9473",
+   "accessors": 7,
+   "meshes": [
+    {
+     "name": "char_hero_m",
+     "triangles": 8000,
+     "vertices": 7181,
+     "material": "char_hero_m",
+     "morphTargets": 0
+    }
+   ],
+   "triangles": 8000,
+   "vertices": 7181,
+   "materials": [
+    {
+     "name": "char_hero_m",
+     "alphaMode": "OPAQUE",
+     "doubleSided": true,
+     "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "roughness": 0.9,
+     "baseColorTexture": "512×512"
+    }
+   ],
+   "textures": [
+    {
+     "name": "Image_0",
+     "mime": "image/webp",
+     "size": [
+      512,
+      512
+     ],
+     "bytes": 54022
+    }
+   ],
+   "textureBytes": 54022,
+   "bones": [
+    24
+   ],
+   "boneNames": [
+    "Hips",
+    "Spine02",
+    "Spine01",
+    "Spine",
+    "neck",
+    "Head",
+    "head_end",
+    "headfront",
+    "LeftShoulder",
+    "LeftArm",
+    "LeftForeArm",
+    "LeftHand",
+    "RightShoulder",
+    "RightArm",
+    "RightForeArm",
+    "RightHand",
+    "LeftUpLeg",
+    "LeftLeg",
+    "LeftFoot",
+    "LeftToeBase",
+    "RightUpLeg",
+    "RightLeg",
+    "RightFoot",
+    "RightToeBase"
+   ],
+   "animations": 0
+  }
  },
  "animations": {
   "file": "hero-m-anims.glb",

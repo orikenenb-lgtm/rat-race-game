@@ -31,7 +31,7 @@ const GESTURE_USE = { talk: [0, 5.1], listen: [0, 9.3], phone: [0, 10], success:
 const FADE_IN = 0.35, FADE_OUT = 0.45;
 const DEG = Math.PI / 180, TAU = Math.PI * 2;
 export const WALK_CLIP_SPEED = 0.66;   // only the default when no manifest value is passed   // m/s the feet of the walk clip imply at timeScale 1 (hero.json → animations.clips.walk.speedMps)
-const V_MAX = 1.0;                      // m/s — the clip at 1.5×: an unhurried walk
+const V_MAX = 1.25;                     // m/s — the casual-walk clip at about 1.9×: a brisk walk (faster than that the clip reads as a scurry)
 const ACCEL = 1.6, DECEL = 1.9;
 const SIT_DOWN_RATE = 1.5, STAND_UP_RATE = 1.7, IDLE_RATE = 0.5;
 const UPPER = /^(Spine|Spine01|Spine02|neck|Head|LeftShoulder|LeftArm|LeftForeArm|LeftHand|RightShoulder|RightArm|RightForeArm|RightHand)\./;
@@ -98,7 +98,7 @@ export function createAnimator(rig, opts = {}) {
         : [{ type: 'turn', yaw: 140 * DEG }, { type: 'wait', t: 0.5 }, { type: 'turn', yaw: 0 }];
       setClip(name); return true;
     }
-    if (name === 'sit') { loco.script = [{ type: 'walk', to: [loco.pos.x, loco.pos.z] }]; st.sitWant = true; st.sitHold = !!o.hold; st.sitT = 0; setClip('sit'); return true; }
+    if (name === 'sit') { loco.script = [{ type: 'walk', to: [loco.pos.x, loco.pos.z] }]; st.noSeat = o.seat === false; st.sitWant = true; st.sitHold = !!o.hold; st.sitT = 0; setClip('sit'); return true; }
     if (name === 'stand') { if (st.sitPhase === 'none') { st.sitWant = true; st.sitHold = false; st.sitT = 0; st.standAfter = true; } else standUp(); setClip('stand'); return true; }
     return false;
   }
@@ -196,7 +196,7 @@ export function createAnimator(rig, opts = {}) {
     // sitting starts, an interrupted clip) reaches the pose over a few frames instead of in one
     const kf = st.snap ? 1 : 1 - Math.exp(-dt * 16); st.snap = false;
     for (const k of Object.keys(act)) { const a = st.aw[k] = (st.aw[k] || 0) + ((W[k] || 0) - (st.aw[k] || 0)) * kf; act[k].setEffectiveWeight(a < 0.0005 ? 0 : a); }
-    if (act.walk) act.walk.timeScale = clamp(Math.max(loco.v, Math.abs(loco.yawRate) * 0.35) / clipSpeed, 0.5, 1.8);
+    if (act.walk) act.walk.timeScale = clamp(Math.max(loco.v, Math.abs(loco.yawRate) * 0.35) / clipSpeed, 0.5, 2.2);
     if (act.idle) act.idle.timeScale = st.ambient * (ownIdle ? 1 : IDLE_RATE);
     for (const k of ['sit_idle', 'talk', 'listen', 'phone', 'talk:upper', 'listen:upper', 'phone:upper', 'success:upper', 'disappointment:upper', 'document:upper']) if (act[k]) act[k].timeScale = k === 'sit_idle' ? st.ambient : 1;
     // one-shot gestures run once through their window and hold its last pose while they fade
@@ -214,7 +214,7 @@ export function createAnimator(rig, opts = {}) {
     const hand = bone.RightHand, lh = bone.LeftHand;
     phone.visible = st.w.phone > 0.35; if (phone.visible && hand) { hand.getWorldPosition(phone.position); hand.getWorldQuaternion(phone.quaternion); phone.translateY(0.07); phone.translateZ(0.03); }
     sheet.visible = wDoc > 0.4; if (sheet.visible && hand) { hand.getWorldPosition(sheet.position); hand.getWorldQuaternion(sheet.quaternion); sheet.translateY(0.1); sheet.translateZ(0.035); }   // in the hand that lifts it (no finger bones: it rests against the palm)
-    stool.visible = seated && st.sit > 0.02; if (stool.visible) { if (st.sitPhase !== 'up' && bone.Hips) { bone.Hips.getWorldPosition(_a); if (st.sitPhase === 'idle' || !stool.userData.set) { stool.position.set(_a.x - Math.sin(loco.yaw) * 0.05, 0, _a.z - Math.cos(loco.yaw) * 0.05); stool.userData.set = st.sitPhase === 'idle'; } } const k = smooth(st.sit); stool.scale.set(k, k, k); } else stool.userData.set = false;
+    stool.visible = seated && st.sit > 0.02 && !st.noSeat;   // no stool when the scene has its own seat (a bench) if (stool.visible) { if (st.sitPhase !== 'up' && bone.Hips) { bone.Hips.getWorldPosition(_a); if (st.sitPhase === 'idle' || !stool.userData.set) { stool.position.set(_a.x - Math.sin(loco.yaw) * 0.05, 0, _a.z - Math.cos(loco.yaw) * 0.05); stool.userData.set = st.sitPhase === 'idle'; } } const k = smooth(st.sit); stool.scale.set(k, k, k); } else stool.userData.set = false;
 
     // -- measurements: stance-foot travel on the floor, and pose continuity
     const lf = feet.l, rf = feet.r; if (lf.b && rf.b) {
@@ -266,6 +266,7 @@ export function createAnimator(rig, opts = {}) {
     /** Turn neck and head by up to ±0.7 rad towards something (0 = straight ahead). Eased. */
     setLook(yaw) { st.lookTarget = clamp(yaw || 0, -0.7, 0.7); },
     get travelling() { return loco.script.length > 0 || loco.v > 0.01; },
+    get turning() { return Math.abs(loco.yawRate) > 0.15; },
     get blocked() { return st.blocked; },
     get yaw() { return loco.yaw; },
     /** Since the last reset, while measuring: the largest rotation of a main bone in one update (degrees — fast motion is fine) and

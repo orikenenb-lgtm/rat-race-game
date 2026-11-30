@@ -2,7 +2,8 @@
 // Self-contained (three + GLTFLoader + SkeletonUtils). The files come from tools/lifesim-hero-asset.mjs (docs/life-sim/ASSETS.md).
 //
 // A character is DATA: three files with one stem under assets/lifesim/cast/ —
-//   <id>.glb        the model: one skinned mesh on the 24-joint Meshy skeleton, one baked base-colour texture
+//   <id>.glb        the model (high tier; <id>-md.glb and <id>-lo.glb are the lighter ones): one skinned mesh on the 24-joint
+//                   Meshy skeleton, one baked base-colour texture
 //   <id>-anims.glb  ONLY its animation tracks (clips are not shareable between characters: each has its own rest pose)
 //   <id>.json       the manifest the tool wrote: height, the speed its walk clip implies, what every clip is
 // so replacing a character is replacing those files; nothing here knows what a particular character looks like.
@@ -20,7 +21,9 @@ export const CAST = Object.freeze({
   'hero-m': { role: 'player', g: 'm' }, 'hero-f': { role: 'player', g: 'f' }, 'hero-n': { role: 'player', g: 'n' },
   'shop-owner-f': { role: 'shop-owner', g: 'f' }, 'shop-owner-m': { role: 'shop-owner', g: 'm' },
 });
-export const castFiles = (id) => ({ model: DIR + id + '.glb', anims: DIR + id + '-anims.glb', manifest: DIR + id + '.json' });
+const TIER_SUFFIX = { high: '', medium: '-md', low: '-lo' };
+/** The files of a character for a tier's `asset` ('high' | 'medium' | 'low'): the model differs per tier, tracks and manifest do not. */
+export const castFiles = (id, asset = 'high') => ({ model: DIR + id + (TIER_SUFFIX[asset] || '') + '.glb', anims: DIR + id + '-anims.glb', manifest: DIR + id + '.json' });
 /** The player's character for a life's form ('m' | 'f' | 'n'; anything else is the neutral one). */
 export const heroCast = (gender) => 'hero-' + (gender === 'm' || gender === 'f' ? gender : 'n');
 /** Which cast entry plays a shop owner: by the grammatical form the scene view gives; an unknown form picks by the name. */
@@ -87,7 +90,7 @@ export function fixBaked(root, tier, tint = WORLD_TINT) {
  */
 export async function loadCast(id, tier, base = '', o = {}) {
   if (!CAST[id]) throw Object.assign(new Error('cast: unknown ' + id), { reason: 'parse' });
-  const f = castFiles(id), [res, tracks, man] = await Promise.all([loadCharacter(base + f.model, o), loadAnimations(base + f.anims, o), loadManifest(base + f.manifest, o)]);
+  const f = castFiles(id, tier.asset), [res, tracks, man] = await Promise.all([loadCharacter(base + f.model, o), loadAnimations(base + f.anims, o), loadManifest(base + f.manifest, o)]);
   fixBaked(res.gltf.scene, tier);
   return { id, model: res.gltf.scene, clips: tracks.clips, height: man.heightM, walkSpeed: man.animations.clips.walk.speedMps, bytes: res.bytes + tracks.bytes, manifest: man };
 }

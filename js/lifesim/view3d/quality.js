@@ -6,11 +6,12 @@
 //   antialias   MSAA of the default framebuffer (needs a new WebGL context to change)
 //   shadow      size of the one real-time shadow map (0 = none; the two blob shadows under the feet are always drawn)
 //   selfShadow  the character also receives the shadow map (needs the larger map to look clean)
-//   asset       which file is fetched: 'high' = 1024² skin, 'low' = 512² skin
+//   asset       which model file of a character is fetched: 'high' = 22k triangles + 1024² texture, 'medium' ≈ 14k + 1024²,
+//               'low' ≈ 8k + 512² (assets/lifesim/cast/<id>.glb · <id>-md.glb · <id>-lo.glb)
 //   anisotropy  cap of anisotropic filtering of the character textures
 export const TIERS = Object.freeze({
   high: Object.freeze({ id: 'high', pixelRatio: 2, antialias: true, shadow: 2048, selfShadow: true, asset: 'high', anisotropy: 8 }),
-  medium: Object.freeze({ id: 'medium', pixelRatio: 1.5, antialias: true, shadow: 1024, selfShadow: false, asset: 'high', anisotropy: 4 }),
+  medium: Object.freeze({ id: 'medium', pixelRatio: 1.5, antialias: true, shadow: 1024, selfShadow: false, asset: 'medium', anisotropy: 4 }),
   low: Object.freeze({ id: 'low', pixelRatio: 1, antialias: false, shadow: 0, selfShadow: false, asset: 'low', anisotropy: 1 }),
 });
 export const TIER_IDS = Object.freeze(['high', 'medium', 'low']);

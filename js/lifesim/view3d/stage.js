@@ -59,7 +59,10 @@ export function createStage(host, opts = {}) {
   const nameEl = el('p', 's3-name'); nameEl.hidden = true;
   const capEl = el('p', 's3-caption', { role: 'status', 'aria-live': 'polite' });
   const loadEl = el('div', 's3-load', { role: 'status' }); loadEl.innerHTML = '<p class="s3-load-text"></p><div class="v3-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="טעינת הסצנה"><i></i></div>';
-  host.append(stageEl, pointsEl, nameEl, capEl, loadEl);
+  const moreEl = el('button', 's3-more', { type: 'button', 'aria-expanded': 'false', 'aria-controls': 's3Menu' }); moreEl.hidden = true;
+  const menuEl = el('div', 's3-menu', { id: 's3Menu', role: 'group', 'aria-label': 'פעולות נוספות בסצנה' }); menuEl.hidden = true; let menuSig = '';
+  moreEl.addEventListener('click', (e) => { e.preventDefault(); const open = menuEl.hidden; menuEl.hidden = !open; moreEl.setAttribute('aria-expanded', String(open)); if (open && menuEl.firstChild) menuEl.firstChild.focus({ preventScroll: true }); });
+  host.append(stageEl, pointsEl, moreEl, menuEl, nameEl, capEl, loadEl);
   const setLoad = (text, f) => { loadEl.querySelector('.s3-load-text').textContent = text; const bar = loadEl.querySelector('.v3-bar'); if (f == null) bar.removeAttribute('aria-valuenow'); else { bar.setAttribute('aria-valuenow', String(Math.round(f * 100))); bar.firstChild.style.width = Math.round(f * 100) + '%'; } bar.classList.toggle('v3-bar-busy', f == null); };
   let capT = null;
   /** One line under the picture (and for a screen reader): the name of the nearest point, a blocked reason, a hint. */
@@ -68,7 +71,7 @@ export function createStage(host, opts = {}) {
   function setStatus(status, reason = null) { S.status = status; S.reason = reason; host.dataset.status = status; host.dataset.reason = reason || ''; loadEl.hidden = status !== 'loading'; }
   function setPhase(p) { S.phase = p; host.dataset.phase = p; refreshLock(); }
   const locked = () => S.phase !== 'play' || S.flow !== 'scene-active';
-  function refreshLock() { const l = locked(); host.dataset.locked = l ? '1' : '0'; pointsEl.inert = l; if (l) { S.keys.clear(); } }
+  function refreshLock() { const l = locked(); host.dataset.locked = l ? '1' : '0'; pointsEl.inert = l; if (l) { S.keys.clear(); moreEl.hidden = true; menuEl.hidden = true; menuSig = '~'; } }
   const reducedNow = () => (O.reducedMotion === 'auto' ? !!(mql && mql.matches) : !!O.reducedMotion);
   function applyReduced() { S.reduced = reducedNow(); host.dataset.motion = S.reduced ? 'reduce' : 'full'; for (const c of [hero, owner]) if (c) c.anim.setAmbient(S.reduced ? 0 : 1); S.dirty = true; }
 
@@ -145,10 +148,10 @@ export function createStage(host, opts = {}) {
       const tier = TIERS[S.tier], token = loadToken = { aborted: false };
       const o = { signal: token, timeoutMs: LOAD_TIMEOUT_MS, onProgress: (p) => { if (!token.aborted) setLoad(p.total ? `טוענים את הדמויות… ${Math.round(p.loaded / p.total * 100)}%` : 'טוענים את הדמויות…', p.total ? p.loaded / p.total : null); } };
       const who0 = O.cast || (S.view && S.view.cast && S.view.cast[0]), castId = ownerCast(who0);
-      // the hero must arrive; the owner's own model may fail (then the owner is a re-dressed copy of the hero — never a missing person)
-      const [res, other] = await Promise.all([loadCast(CAST[O.hero] && CAST[O.hero].role === 'player' ? O.hero : heroCast(null), tier, O.base, o), loadCast(castId, tier, O.base, { signal: token, timeoutMs: LOAD_TIMEOUT_MS }).catch((e) => { console.warn('stage: the owner\'s model did not load, using a copy of the hero', e && e.reason); return null; })]);
-      if (token.aborted || S.disposed) { disposeObject(res.model); if (other) disposeObject(other.model); throw Object.assign(new Error('aborted'), { reason: 'aborted' }); }
-      S.load.bytes = res.bytes + (other ? other.bytes : 0); S.load.ms = Math.round(performance.now() - t0); clips = res.clips; S.ownerCast = other ? castId : 'hero-copy'; S.heroCast = res.id;
+      // only the player's character is waited for: the street is usable without the owner, who arrives a moment later
+      const res = await loadCast(CAST[O.hero] && CAST[O.hero].role === 'player' ? O.hero : heroCast(null), tier, O.base, o);
+      if (token.aborted || S.disposed) { disposeObject(res.model); throw Object.assign(new Error('aborted'), { reason: 'aborted' }); }
+      S.load.bytes = res.bytes; S.load.ms = Math.round(performance.now() - t0); clips = res.clips; S.heroCast = res.id; S.ownerCast = null;
       setLoad('מסדרים את החנות…', null);
       model = res.model; mats = createMaterials();
       env = buildShopEnv(mats, tier, O.shop); scene.add(env.group); for (const m of [mats.matte, mats.satin]) m.shadowSide = THREE.FrontSide;
@@ -156,10 +159,12 @@ export function createStage(host, opts = {}) {
       buildNav([]);
       // the hero and the second character (a clone: own skeleton and materials, shared geometry and textures)
       hero = makeActor(model, 1, clips, res.walkSpeed, res.height);
-      owner = other ? makeActor(other.model, 1, other.clips, other.walkSpeed, other.height) : makeActor(cloneCharacter(model, tier), 0.96, clips, res.walkSpeed, res.height);
-      owner.label = ownerLabel(who0);
+      // the owner: her own model when it arrives; if it does not, a re-tinted copy of the player's — never a missing person
+      const addOwner = (a, cast) => { if (S.disposed || token.aborted || !scene) { if (a.root) disposeObject(a.root); return; } owner = a; S.ownerCast = cast; owner.label = ownerLabel(who0 || (S.view && S.view.cast && S.view.cast[0])); owner.anim.setAmbient(S.reduced ? 0 : 1); owner.anim.place(OWNER_SPOT.pos[0], OWNER_SPOT.pos[1], OWNER_SPOT.yaw); if (S.flow === 'dialogue') owner.anim.play('talk', { hold: true }); S.dirty = true; start(); };
+      loadCast(castId, tier, O.base, { signal: token, timeoutMs: LOAD_TIMEOUT_MS }).then((other) => { if (S.disposed || token.aborted || !scene) return disposeObject(other.model); S.load.bytes += other.bytes; addOwner(makeActor(other.model, 1, other.clips, other.walkSpeed, other.height), castId); },
+        (e) => { if (S.disposed || token.aborted || !scene || !model) return; console.warn('stage: the owner\'s model did not load, using a copy of the player\'s', e && e.reason); addOwner(makeActor(cloneCharacter(model, tier), 0.96, clips, res.walkSpeed, res.height), 'hero-copy'); });
       hero.anim.setBounds((x, z) => floor.walkable(x, z));
-      const st0 = O.start || ENTRY.street; hero.anim.place(st0.pos[0], st0.pos[1], st0.yaw); owner.anim.place(OWNER_SPOT.pos[0], OWNER_SPOT.pos[1], OWNER_SPOT.yaw);
+      const st0 = O.start || ENTRY.street; hero.anim.place(st0.pos[0], st0.pos[1], st0.yaw);
       S.zone = hero.anim.position.z < 0.1 ? 'in' : 'out'; S.frontK = S.zone === 'in' ? 1 : 0; env.setFront(S.frontK); applyLight(S.frontK);
       ring = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.22, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.012; ring.renderOrder = 3; scene.add(ring);
       applyReduced(); resize();
@@ -187,21 +192,27 @@ export function createStage(host, opts = {}) {
     const d = env.dress(dressOf(view)); host.dataset.variant = d.variant; host.dataset.closed = d.closed ? '1' : '0'; host.dataset.fill = String(d.fill);
     const boxes = d.boxes ? [[-0.1, -1.5, 0.95, -0.82]] : [];
     if (!nav || nav.extra !== boxes.length) { buildNav(boxes); if (!floor.walkable(hero.anim.position.x, hero.anim.position.z)) recover('place'); }
-    const cast = view.cast && view.cast[0]; if (cast) { owner.label = ownerLabel(cast); nameEl.textContent = owner.label + (cast.mood ? ' — ' + cast.mood : ''); }
+    const cast = view.cast && view.cast[0]; if (cast) { const lb = ownerLabel(cast); if (owner) owner.label = lb; nameEl.textContent = lb + (cast.mood ? ' — ' + cast.mood : ''); }
     buildPoints(view);
     // small reactions to what just happened (pictures of results the engine already applied)
     const n = view.numbers || {}, now = { offers: (view.offers || []).length, inspected: (n.inspected || []).length, advice: view.advice ? JSON.stringify(view.advice).length : 0, bought: d.fresh, lines: view.dialogue ? view.dialogue.lines.length : -1 };
     if (prev && !first) {
       if (now.bought && !prev.bought) hero.anim.play('success');
-      else if (now.offers > prev.offers) { const o = view.offers[view.offers.length - 1]; hero.anim.play(o.accepted ? 'success' : 'disappointment'); }
+      else if (now.offers > prev.offers) {
+        // both react to the answer the engine already gave: an accepted offer, a refusal, an insult
+        const o = view.offers[view.offers.length - 1]; hero.anim.play(o.accepted ? 'success' : 'disappointment');
+        if (owner) owner.anim.play(o.accepted ? 'success' : o.ended || o.hardened ? 'disappointment' : 'talk');
+      }
       else if (now.advice !== prev.advice && now.advice) hero.anim.play('phone');
-      else if (now.inspected > prev.inspected) { const what = n.inspected[n.inspected.length - 1]; if (what === 'books' || what === 'lease') hero.anim.play('document'); }
+      else if (now.inspected > prev.inspected) { const what = n.inspected[n.inspected.length - 1]; if (what === 'books' || what === 'lease') hero.anim.play('document'); else if (what === 'watch' && S.zone === 'out' && !S.reduced) sitOnBench(); }
       if (now.lines > prev.lines && prev.lines >= 0) speak();
     }
     prev = now; S.dirty = true;
   }
+  /** "A day of counting customers": the character sits down on the bench it stands in front of, for a moment, and gets up. */
+  function sitOnBench() { const b = ANCHORS.street; if (Math.hypot(heroXZ()[0] - b.stand[0], heroXZ()[1] - b.stand[1]) > 0.5) return; hero.anim.place(b.stand[0], b.stand[1], b.face); hero.anim.play('sit', { seat: false }); S.dirty = true; start(); }
   /** A question was asked: the hero speaks for a moment, then the owner answers. */
-  function speak() { clearTimeout(sayT); hero.anim.play('talk'); owner.anim.play('listen', { hold: true }); sayT = setTimeout(() => { if (S.disposed || S.flow !== 'dialogue') return; owner.anim.play('talk', { hold: true }); hero.anim.play('listen', { hold: true }); }, S.reduced ? 0 : 1100); }
+  function speak() { clearTimeout(sayT); hero.anim.play('talk'); if (owner) owner.anim.play('listen', { hold: true }); sayT = setTimeout(() => { if (S.disposed || S.flow !== 'dialogue') return; if (owner) owner.anim.play('talk', { hold: true }); hero.anim.play('listen', { hold: true }); }, S.reduced ? 0 : 1100); }
   function buildPoints(view) {
     const acts = new Map((view.actions || []).map((a) => [a.id, a]));
     const list = (view.points || []).filter((p) => ANCHORS[p.anchor] && acts.has(p.action)).map((p) => ({ ...p, a: acts.get(p.action), spot: ANCHORS[p.anchor] }));
@@ -209,7 +220,7 @@ export function createStage(host, opts = {}) {
     const sig = list.map((p) => [p.id, p.action, p.a ? p.a.state : '', p.a ? p.a.reason || '' : '', p.label].join('~')).join('|');
     if (sig === pointSig) return; pointSig = sig;
     const focusId = document.activeElement && pointsEl.contains(document.activeElement) ? document.activeElement.dataset.point : null;
-    pointsEl.replaceChildren(); points.clear();
+    pointsEl.replaceChildren(); points.clear(); menuSig = '~';
     for (const p of list) {
       const st = p.a ? p.a.state : 'available', b = el('button', 's3-pt', { type: 'button', 'data-point': p.id, 'data-kind': p.kind, 'data-state': st });
       if (p.action) b.dataset.does = p.action;   // not data-action: that name belongs to the buttons of the sheet
@@ -220,7 +231,7 @@ export function createStage(host, opts = {}) {
       if (st === 'done') { const ok = el('span', 's3-ok', { 'aria-hidden': 'true' }); ok.textContent = '✓'; b.append(ok); }
       b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); usePoint(p.id, 'tap'); });
       b.addEventListener('focus', () => { if (!locked()) caption(p.label + why, st === 'blocked' ? 'blocked' : 'near'); });
-      b.hidden = true; pointsEl.append(b); points.set(p.id, { ...p, el: b, x: 0, y: 0, shown: false, inRange: false });
+      const ld = el('i', 's3-ld', { 'aria-hidden': 'true' }); ld.hidden = true; b.hidden = true; pointsEl.append(ld, b); points.set(p.id, { ...p, el: b, ld, x: 0, y: 0, ax: 0, ay: 0, shown: false, inRange: false, inMenu: false, offered: false });
     }
     if (focusId && points.has(focusId)) points.get(focusId).el.focus({ preventScroll: true });
   }
@@ -274,7 +285,7 @@ export function createStage(host, opts = {}) {
     g.t += dt; const moved = Math.hypot(p[0] - g.from[0], p[1] - g.from[1]);
     if (g.t > 1.2) {
       // no progress for 1.2 s, or held back by an obstacle: plan again from here; the second time, stop and say so
-      if (moved < 0.12) {
+      if (moved < 0.12 && hero.anim.turning) { g.t = 0.6; } else if (moved < 0.12) {
         if (g.tries < 1) { const path = nav.path(p, g.to); S.replans++; g.tries++; g.t = 0; g.from = p; if (path) hero.anim.walkPath(path, g.face); else { hero.anim.halt(); S.goal = null; S.pending = null; } }
         else { hero.anim.halt(); S.goal = null; S.pending = null; caption('לא הצלחנו להגיע לשם. אפשר לנסות שוב, או לבחור מרשימת הפעולות.', 'blocked', 5000); }
       } else { g.t = 0; g.from = p; }
@@ -284,7 +295,8 @@ export function createStage(host, opts = {}) {
   function onDown(e) { if (e.button != null && e.button !== 0) return; down = { x: e.clientX, y: e.clientY, t: performance.now() }; }
   function onUp(e) {
     const d = down; down = null; if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10) return;
-    if (beat && beat.skippable) { beat.t = beat.dur; return; }                     // a tap skips the entry move / the exit beat
+    if (beat && beat.skippable) { beat.t = beat.dur; S.quietUntil = performance.now() + 600; return; }   // a tap skips the entry move / the exit beat — and the taps that follow it at once are part of that skip, not a walk
+    if (performance.now() < (S.quietUntil || 0)) return;
     if (locked()) { S.refused++; return; }
     const r = canvas.getBoundingClientRect(); _v.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1, 0.5);
     ray.setFromCamera(_v, camera); const hit = ray.ray.intersectPlane(ground, _w); if (!hit) return;
@@ -314,27 +326,27 @@ export function createStage(host, opts = {}) {
     for (const t of [[p[0] + Math.sign(dx) * 0.3, p[1]], [p[0], p[1] + Math.sign(dz) * 0.3]]) if ((t[0] !== p[0] || t[1] !== p[1]) && floor.los(p, t)) { S.goal = null; hero.anim.walkPath([t]); return; }
   }
   /** The usable point the character is standing next to (the nearest one in range), or the way in. */
-  function nearestPoint() { let best = null, bd = Infinity; const p = heroXZ(); for (const pt of points.values()) { if (!pt.shown) continue; const s = pt.spot.stand, d = Math.hypot(p[0] - s[0], p[1] - s[1]); const ok = pt.action ? inRange(pt) : d < 2.6 && S.zone === 'out'; if (ok && d < bd) { bd = d; best = pt; } } return best; }
+  function nearestPoint() { let best = null, bd = Infinity; const p = heroXZ(); for (const pt of points.values()) { if (!pt.offered && !(pt.spot.zone === S.zone && !(pt.id === 'way-in' && S.zone === 'in'))) continue; const s = pt.spot.stand, d = Math.hypot(p[0] - s[0], p[1] - s[1]); const ok = pt.action ? inRange(pt) : d < 2.6 && S.zone === 'out'; if (ok && d < bd) { bd = d; best = pt; } } return best; }
 
   /* ---------------------------------------------------------------- one frame */
   function sim(dt) {
     keyWalk();
-    hero.anim.update(dt); owner.anim.update(dt); travel(dt);
+    hero.anim.update(dt); if (owner) owner.anim.update(dt); travel(dt);
     const p = hero.anim.position; if (!floor.walkable(p.x, p.z)) recover('off-floor');
     const zone = p.z < 0.12 ? 'in' : 'out';
     if (zone !== S.zone) { S.zone = zone; host.dataset.zone = zone; if (S.phase === 'play') setCam(wantCam()); hint(); }
     const fk = S.zone === 'in' || S.mode === 'third' && false ? 1 : 0, want = S.mode === 'third' ? 0 : fk;
     if (S.frontK !== want) { S.frontK = S.reduced ? want : clamp(S.frontK + Math.sign(want - S.frontK) * dt / 0.45, 0, 1); env.setFront(S.frontK); applyLight(smooth(S.frontK)); }
     if (camAnim) { camAnim.t = Math.min(1, camAnim.t + dt / camAnim.dur); const e = smooth(camAnim.t), f = frameOf(camAnim.name); camera.position.lerpVectors(camAnim.p0, f.pos, e); const tg = camAnim.t0.clone().lerp(f.target, e); camera.fov = camAnim.f0 + (f.fov - camAnim.f0) * e; camera.updateProjectionMatrix(); camera.lookAt(tg); camera.userData.target = tg; if (camAnim.t >= 1) camAnim = null; S.dirty = true; }
-    else if ((S.cam === 'street' || S.mode === 'third') && hero.anim.travelling) placeCamera(frameOf(S.cam));
+    else if (((CAMERAS[S.cam] && CAMERAS[S.cam].follow) || S.mode === 'third') && hero.anim.travelling) placeCamera(frameOf(S.cam));
     if (beat) { beat.t += dt; if (beat.t >= beat.dur) { const b = beat; beat = null; b.done(); } }
     if (ring.material.opacity > 0) { ring.userData.t += dt; ring.material.opacity = Math.max(0, 0.9 - ring.userData.t * 1.3); const k = 1 + ring.userData.t * 0.9; ring.scale.set(k, k, 1); S.dirty = true; }
   }
   function tick(dt, now, force) {
     if (!hero) return;
     for (let rem = Math.min(dt, 0.5); rem > 1e-5;) { const step = Math.min(rem, 1 / 30); sim(step); rem -= step; }
-    for (const c of [hero, owner]) { const q = c.anim.position; c.blob.position.set(q.x, 0.01, q.z + 0.04); }
-    const moving = hero.anim.moving || owner.anim.moving || camAnim || beat || S.keys.size;
+    for (const c of [hero, owner]) if (c) { const q = c.anim.position; c.blob.position.set(q.x, 0.01, q.z + 0.04); }
+    const moving = hero.anim.moving || (owner && owner.anim.moving) || camAnim || beat || S.keys.size;
     if (!(force || S.dirty || moving)) return;
     if (renderer.getContext().isContextLost()) { onLost(); return; }
     renderer.info.reset(); renderer.render(scene, camera); S.dirty = false; S.renders++;
@@ -354,26 +366,56 @@ export function createStage(host, opts = {}) {
   document.addEventListener('visibilitychange', onVis);
   const onMql = () => applyReduced(); if (mql && mql.addEventListener) mql.addEventListener('change', onMql);
 
-  /** Put every point's button over its anchor. Off-screen points are held at the edge; overlapping ones are pushed apart. */
-  function layoutPoints() {
-    const w = stageEl.clientWidth, h = stageEl.clientHeight, lock = locked(), near = lock ? null : nearestPoint(), placed = [];
-    for (const pt of points.values()) {
-      const show = !lock && (pt.spot.zone === S.zone || (S.zone === 'in' && pt.action) || (S.mode === 'third' && pt.action)) && !(pt.id === 'way-in' && S.zone === 'in');
-      if (pt.shown !== show) { pt.shown = show; pt.el.hidden = !show; }
-      if (!show) continue;
-      _v.set(pt.spot.pos[0], pt.spot.pos[1], pt.spot.pos[2]).project(camera);
-      let x = (_v.x + 1) / 2 * w, y = (1 - _v.y) / 2 * h; const behind = _v.z > 1;
-      const off = behind || x < 26 || x > w - 26 || y < 26 || y > h - 64; if (behind) { x = w / 2; y = h - 64; }
-      x = clamp(x, 26, w - 26); y = clamp(y, 26, h - 64);
-      for (let k = 0; k < 6; k++) { let hitP = null; for (const q of placed) if (Math.abs(q.x - x) < 46 && Math.abs(q.y - y) < 46) { hitP = q; break; } if (!hitP) break; if (Math.abs(hitP.x - x) >= Math.abs(hitP.y - y) || y <= 30) x = clamp(x + (x >= hitP.x ? 1 : -1) * (48 - Math.abs(hitP.x - x)), 26, w - 26); else y = clamp(y + (y >= hitP.y ? 1 : -1) * (48 - Math.abs(hitP.y - y)), 26, h - 64); }
-      placed.push({ x, y }); pt.x = x; pt.y = y; pt.off = off; pt.inRange = !!pt.action && inRange(pt);
-      pt.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`; pt.el.dataset.off = off ? '1' : '0'; pt.el.dataset.near = near && near.id === pt.id ? '1' : '0'; pt.el.dataset.side = x > w / 2 ? 'r' : 'l';
+  /* Where the points go. A point is NEVER drawn on a person: it stands beside its anchor, joined to it by a thin leader.
+     Candidates around the anchor are tried in order; a spot is taken only if it is on the canvas, at least 50 px (centre to
+     centre) from every point already placed, and does not touch the screen box of the hero or the owner. A point with no
+     free spot goes into the one chip "פעולות נוספות", which opens a list — nothing is ever hidden without a way to it.
+     Only the points of the zone the character is in are offered (the rest are in the action list under the scene). */
+  const OFFS = [[0, -58], [52, -40], [-52, -40], [64, -2], [-64, -2], [0, -108], [88, -58], [-88, -58], [52, 46], [-52, 46], [0, 62], [108, -2], [-108, -2], [0, -158], [120, -90], [-120, -90]];
+  const MIN_GAP = 50, HALF = 24;
+  const proj = (x, y, z) => { _v.set(x, y, z).project(camera); return _v.z > 1 ? null : { x: (_v.x + 1) / 2 * stageEl.clientWidth, y: (1 - _v.y) / 2 * stageEl.clientHeight }; };
+  /** Screen boxes of the people in the picture: [{id, head: [x0, y0, x1, y1], body: […]}] (CSS pixels of the canvas). */
+  function peopleBoxes() {
+    const out = [];
+    for (const [id, c] of [['hero', hero], ['owner', owner]]) {
+      if (!c || (id === 'owner' && S.zone !== 'in' && S.mode === 'fixed')) continue;
+      const p = c.anim.position, H = c.rig.height, top = proj(p.x, H + 0.04, p.z), foot = proj(p.x, 0, p.z), chin = proj(p.x, H * 0.82, p.z); if (!top || !foot || !chin) continue;
+      const tall = Math.abs(foot.y - top.y), half = Math.max(9, tall * 0.2), cx = (top.x + foot.x) / 2;
+      out.push({ id, head: [top.x - half * 0.8, Math.min(top.y, chin.y), top.x + half * 0.8, Math.max(top.y, chin.y)], body: [cx - half, Math.min(top.y, foot.y), cx + half, Math.max(top.y, foot.y)] });
     }
-    // the owner's name over the owner's head, while it is in the picture
-    _v.set(owner.anim.position.x, owner.rig.height + 0.12, owner.anim.position.z).project(camera);
-    const hp = heroXZ(), nearOwner = Math.hypot(hp[0] - ANCHORS.counter.stand[0], hp[1] - ANCHORS.counter.stand[1]) < 1.6;
-    const showName = S.zone === 'in' && _v.z < 1 && Math.abs(_v.x) < 0.9 && Math.abs(_v.y) < 0.9 && (S.flow === 'dialogue' || (!lock && nearOwner));
-    nameEl.hidden = !showName; if (showName) nameEl.style.transform = `translate(${Math.round(clamp((_v.x + 1) / 2 * w, 135, w - 135))}px, ${Math.round(clamp((1 - _v.y) / 2 * h - 30, 4, h - 40))}px)`;
+    return out;
+  }
+  const hits = (x, y, r) => x + HALF > r[0] - 3 && x - HALF < r[2] + 3 && y + HALF > r[1] - 3 && y - HALF < r[3] + 3;
+  function layoutPoints() {
+    const w = stageEl.clientWidth, h = stageEl.clientHeight, lock = locked(), near = lock ? null : nearestPoint(), placed = [], people = peopleBoxes(), menu = [];
+    const hp = heroXZ(), list = [...points.values()].sort((a, b) => (near && a.id === near.id ? -1 : near && b.id === near.id ? 1 : Math.hypot(hp[0] - a.spot.stand[0], hp[1] - a.spot.stand[1]) - Math.hypot(hp[0] - b.spot.stand[0], hp[1] - b.spot.stand[1])));
+    for (const pt of list) {
+      const offered = !lock && (S.mode === 'fixed' ? pt.spot.zone === S.zone : !!pt.action || S.zone === 'out') && !(pt.id === 'way-in' && S.zone === 'in');
+      let spot = null; const a = offered ? proj(pt.spot.pos[0], pt.spot.pos[1], pt.spot.pos[2]) : null;
+      if (a && a.x > -20 && a.x < w + 20 && a.y > -20 && a.y < h + 20) for (const o of OFFS) {
+        const x = a.x + o[0], y = a.y + o[1]; if (x < 30 || x > w - 30 || y < 30 || y > h - 72) continue;
+        if (placed.some((q) => Math.hypot(q.x - x, q.y - y) < MIN_GAP) || people.some((b) => hits(x, y, b.body))) continue;
+        spot = { x, y }; break;
+      }
+      const show = !!spot; pt.offered = offered; pt.inMenu = offered && !spot; if (pt.inMenu) menu.push(pt);
+      if (pt.shown !== show) { pt.shown = show; pt.el.hidden = !show; pt.ld.hidden = !show; if (!show && document.activeElement === pt.el && canvas) canvas.focus({ preventScroll: true }); }   // a point that leaves never takes the focus with it
+      pt.inRange = offered && !!pt.action && inRange(pt);
+      if (!show) continue;
+      placed.push(spot); pt.x = spot.x; pt.y = spot.y; pt.ax = a.x; pt.ay = a.y;
+      pt.el.style.transform = `translate(${Math.round(spot.x)}px, ${Math.round(spot.y)}px)`; pt.el.dataset.near = near && near.id === pt.id ? '1' : '0'; pt.el.dataset.side = spot.x > w / 2 ? 'r' : 'l';
+      const dx = a.x - spot.x, dy = a.y - spot.y, len = Math.max(0, Math.hypot(dx, dy) - HALF);
+      pt.ld.style.width = Math.round(len) + 'px'; pt.ld.style.transform = `translate(${Math.round(spot.x)}px, ${Math.round(spot.y)}px) rotate(${Math.atan2(dy, dx).toFixed(3)}rad) translateX(${HALF}px)`;
+    }
+    // the chip of the points that found no free spot
+    const sig = menu.map((p) => p.id + (p.a ? p.a.state : '')).join('|');
+    if (sig !== menuSig) {
+      menuSig = sig; moreEl.hidden = !menu.length; moreEl.textContent = 'פעולות נוספות · ' + menu.length; if (!menu.length) { menuEl.hidden = true; moreEl.setAttribute('aria-expanded', 'false'); }
+      menuEl.replaceChildren(...menu.map((p) => { const st = p.a ? p.a.state : 'available', b = el('button', 's3-mi', { type: 'button', 'data-menu-point': p.id, 'data-state': st }); b.textContent = (st === 'blocked' ? '🔒 ' : st === 'done' ? '✓ ' : '') + p.label; if (st === 'blocked') b.setAttribute('aria-disabled', 'true'); b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); menuEl.hidden = true; moreEl.setAttribute('aria-expanded', 'false'); usePoint(p.id, 'menu'); }); return b; }));
+    }
+    S.people = people;
+    // the owner's name: a line at the top of the picture (never over a face), while talking or standing at the counter
+    const nearOwner = Math.hypot(hp[0] - ANCHORS.counter.stand[0], hp[1] - ANCHORS.counter.stand[1]) < 1.6;
+    nameEl.hidden = !(owner && S.zone === 'in' && (S.flow === 'dialogue' || (!lock && nearOwner)));
     if (!lock && near && capEl.dataset.kind !== 'blocked' && !S.goal) { const t = near.label; if (capEl.textContent !== t) caption(t, 'near'); }
   }
 
@@ -407,8 +449,8 @@ export function createStage(host, opts = {}) {
         if (flow === 'dialogue') {
           const c = points.get('pt-talk'), spot = (c && c.spot) || ANCHORS.counter; S.pending = null;
           if (S.reduced) { hero.anim.place(spot.stand[0], spot.stand[1], spot.face); } else if (Math.hypot(heroXZ()[0] - spot.stand[0], heroXZ()[1] - spot.stand[1]) > 0.4) { const path = nav.path(heroXZ(), spot.stand); if (path) { hero.anim.walkPath(path, spot.face); S.goal = null; } }
-          owner.anim.play('talk', { hold: true }); hero.anim.play('listen', { hold: true }); caption('');
-        } else if (was === 'dialogue') { clearTimeout(sayT); owner.anim.rest(); hero.anim.rest(); }
+          if (owner) owner.anim.play('talk', { hold: true }); hero.anim.play('listen', { hold: true }); caption('');
+        } else if (was === 'dialogue') { clearTimeout(sayT); if (owner) owner.anim.rest(); hero.anim.rest(); }
         if (S.phase === 'play') { setCam(wantCam()); if (!locked()) hint(); else if (flow !== 'dialogue') caption(''); }
       }
       S.dirty = true; start();
@@ -450,7 +492,7 @@ export function createStage(host, opts = {}) {
     dispose() {
       if (S.disposed) return; S.disposed = true; teardown();
       document.removeEventListener('visibilitychange', onVis); if (mql && mql.removeEventListener) mql.removeEventListener('change', onMql); if (ro) ro.disconnect(); if (io) io.disconnect();
-      stageEl.remove(); pointsEl.remove(); nameEl.remove(); capEl.remove(); loadEl.remove(); host.classList.remove('s3');
+      stageEl.remove(); pointsEl.remove(); moreEl.remove(); menuEl.remove(); nameEl.remove(); capEl.remove(); loadEl.remove(); host.classList.remove('s3');
       for (const k of ['status', 'reason', 'phase', 'tier', 'light', 'camera', 'motion', 'zone', 'flow', 'locked', 'variant', 'closed', 'fill']) delete host.dataset[k];
       S.status = 'disposed';
     },
@@ -459,8 +501,10 @@ export function createStage(host, opts = {}) {
       get counters() { return { fired: S.fired, refused: S.refused, recoveries: S.recoveries, replans: S.replans, renders: S.renders, lastRecover: S.lastRecover || null }; },
       get lastDisposeInfo() { return S.lastDisposeInfo || null; },
       hero() { return hero ? { x: +hero.anim.position.x.toFixed(3), z: +hero.anim.position.z.toFixed(3), yaw: +hero.anim.yaw.toFixed(3), zone: S.zone, travelling: hero.anim.travelling, clip: hero.anim.clip, onFloor: floor.walkable(hero.anim.position.x, hero.anim.position.z), pending: S.pending } : null; },
-      owner() { return owner ? { x: owner.anim.position.x, z: owner.anim.position.z, clip: owner.anim.clip, label: owner.label, cast: S.ownerCast, height: +owner.rig.height.toFixed(3), heroHeight: +hero.rig.height.toFixed(3), hero: S.heroCast } : null; },
-      points() { layoutPoints(); return [...points.values()].map((p) => ({ id: p.id, action: p.action, kind: p.kind, anchor: p.anchor, state: p.a ? p.a.state : 'available', shown: p.shown, x: Math.round(p.x), y: Math.round(p.y), off: !!p.off, inRange: !!p.inRange, label: p.label })); },
+      owner() { return owner ? { ready: true, x: owner.anim.position.x, z: owner.anim.position.z, clip: owner.anim.clip, label: owner.label, cast: S.ownerCast, height: +owner.rig.height.toFixed(3), heroHeight: +hero.rig.height.toFixed(3), hero: S.heroCast } : null; },
+      points() { layoutPoints(); return [...points.values()].map((p) => ({ id: p.id, action: p.action, kind: p.kind, anchor: p.anchor, state: p.a ? p.a.state : 'available', shown: p.shown, inMenu: !!p.inMenu, offered: !!p.offered, x: Math.round(p.x), y: Math.round(p.y), ax: Math.round(p.ax), ay: Math.round(p.ay), inRange: !!p.inRange, label: p.label })); },
+      /** The screen boxes of the people, as the layout of the points used them. */
+      people() { layoutPoints(); return (S.people || []).map((b) => ({ id: b.id, head: b.head.map(Math.round), body: b.body.map(Math.round) })); },
       /** Canvas-relative CSS pixels of a spot on the floor (to aim a real tap). */
       screenOf(x, z, y = 0) { _v.set(x, y, z).project(camera); return { x: (_v.x + 1) / 2 * stageEl.clientWidth, y: (1 - _v.y) / 2 * stageEl.clientHeight, visible: _v.z < 1 && Math.abs(_v.x) <= 1 && Math.abs(_v.y) <= 1 }; },
       /** Run the scene `seconds` forward in 1/30 s steps without waiting for frames, then draw once. */

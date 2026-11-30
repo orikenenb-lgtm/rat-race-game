@@ -70,9 +70,31 @@ async def arrive(pg, limit=45):
         if not h['travelling'] and not h['pending']: break
     return trail
 async def tap_point(pg, pid, touch=False):
-    loc = pg.locator(f'#lsStage [data-point="{pid}"]'); await ev(pg, f"{ST}.debug.points()")
+    """A real tap on a point: on its button beside the anchor, or — when it found no free spot — through the chip of further actions."""
+    pts = {p['id']: p for p in await ev(pg, f"{ST}.debug.points()")}
+    if pts[pid]['shown']: loc = pg.locator(f'#lsStage [data-point="{pid}"]')
+    else:
+        more = pg.locator('#lsStage .s3-more')
+        if touch: await more.tap()
+        else: await more.click()
+        loc = pg.locator(f'#lsStage [data-menu-point="{pid}"]')
     if touch: await loc.tap()
     else: await loc.click()
+async def owner_ready(pg): await pg.wait_for_function(f"{HAS} && !!{ST}.debug.owner()", timeout=TO)
+def layout_faults(pts, people, box):
+    """What the layout of the points must never do: two closer than 48 px, one on a person's head, one off the canvas, one lost."""
+    shown = [p for p in pts if p['shown']]; out = []
+    for i, a in enumerate(shown):
+        for c in shown[i + 1:]:
+            d = ((a['x'] - c['x']) ** 2 + (a['y'] - c['y']) ** 2) ** 0.5
+            if d < 48: out.append(f'{a["id"]}–{c["id"]} {d:.0f}px')
+        if not (22 <= a['x'] <= box['width'] - 22 and 22 <= a['y'] <= box['height'] - 22): out.append(f'{a["id"]} off the canvas')
+        for b in people:
+            hd = b['head']
+            if a['x'] + 22 > hd[0] and a['x'] - 22 < hd[2] and a['y'] + 22 > hd[1] and a['y'] - 22 < hd[3]: out.append(f'{a["id"]} on the head of the {b["id"]}')
+    for p in pts:
+        if p['offered'] and not p['shown'] and not p['inMenu']: out.append(f'{p["id"]} offered but nowhere')
+    return out
 async def confirm(pg, twice=False):
     await pg.wait_for_selector('#lsDlg[open] #lsYes')
     if twice: await pg.evaluate("() => { const b = document.getElementById('lsYes'); b.click(); b.click(); }")
@@ -99,9 +121,9 @@ async def sec_lazy(b):
     ctx, pg = await new_page(b, DESK, name='lazy'); is3d = lambda u: 'vendor/three' in u or '/view3d/' in u or '.glb' in u
     await opening(pg); await pg.wait_for_timeout(800)
     check(not [u for u in pg.reqs if is3d(u)], 'lazy: the opening and the board fetch no three.js, no view3d code and no model')
-    await to_shop(pg)
+    await to_shop(pg); await owner_ready(pg)
     got = [u.split('/')[-1] for u in pg.reqs if is3d(u)]
-    check('three.module.min.js' in got and 'stage.js' in got and 'hero-n.glb' in got and 'hero-n-anims.glb' in got, f'lazy: landing on the shop fetches the 3D code and the models ({len(got)} files)')
+    check('three.module.min.js' in got and 'stage.js' in got and 'hero-n-lo.glb' in got and 'hero-n-anims.glb' in got, f'lazy: landing on the shop fetches the 3D code and the models ({len(got)} files)')
     check(sum(1 for g in got if g.endswith('.glb')) == 4, f'lazy: exactly four model files on the low tier — the hero and the owner, each with its own animation tracks ({[g for g in got if g.endswith(".glb")]})')
     await ctx.close()
 
@@ -126,12 +148,10 @@ async def sec_path(b, vp, tag, touch, seed=7, bg='middle', buy='list', gender=No
     await tap_point(pg, 'way-in', touch); trail = await arrive(pg); h = trail[-1]
     check(h['zone'] == 'in' and all(t['onFloor'] for t in trail) and all(1.3 <= t['x'] <= 1.9 for t in trail if -0.3 < t['z'] < 0.45), f'{tag}: a tap on the door walks the character in through the doorway ({len(trail)} samples, all on the floor, none through the wall)')
     cam = await ev(pg, f"{ST}.state().camera"); await adv(pg, 1.2); await shot(pg, f'{tag}_02_interior_for_sale')
-    pts = await ev(pg, f"{ST}.debug.points()"); inside = [p for p in pts if p['shown']]
-    box = await pg.locator('#ls3dSlot').bounding_box()
-    check(cam == 'interior' and len(inside) >= 9 and all(22 <= p['x'] <= box['width'] - 22 and 22 <= p['y'] <= box['height'] - 22 for p in inside), f'{tag}: inside, the camera frames the room and all {len(inside)} points are on the canvas')
-    gaps = [((a['x'] - c['x']) ** 2 + (a['y'] - c['y']) ** 2) ** 0.5 for i, a in enumerate(inside) for c in inside[i + 1:]]
-    check(min(gaps) >= 40, f'{tag}: no two points overlap (the nearest pair is {min(gaps):.0f} px apart; each is a 44 px button)')
-    await tap_point(pg, 'pt-talk', touch); mid = await flow(pg); await arrive(pg); await pg.wait_for_selector('#lsDialogue')
+    await owner_ready(pg); pts = await ev(pg, f"{ST}.debug.points()"); people = await ev(pg, f"{ST}.debug.people()"); box = await pg.locator('#ls3dSlot').bounding_box()
+    offered = [p for p in pts if p['offered']]; faults = layout_faults(pts, people, box)
+    check(cam == 'interior' and len(offered) == 9 and len(people) == 2 and not faults, f'{tag}: inside, the camera looks into the room; the {len(offered)} points of the shop are offered ({sum(1 for p in offered if p["shown"])} beside their anchors, {sum(1 for p in offered if p["inMenu"])} in the chip), none on a face, none closer than 48 px ({faults})')
+    await tap_point(pg, 'pt-talk', touch); mid = await flow(pg); await arrive(pg); await pg.wait_for_selector('#lsDialogue'); await owner_ready(pg); await adv(pg, 0.3)
     owner = await ev(pg, f"{ST}.debug.owner()"); stg = await ev(pg, f"{ST}.state()")
     check(mid == 'scene-active' and (await flow(pg)) == 'dialogue' and stg['camera'] == 'talk' and stg['locked'], f'{tag}: a tap on the owner walks to the counter first, then opens the conversation (closer camera, the scene takes no other input)')
     cast = (await ev(pg, "(async () => { const L = await import('./js/lifesim/index.js'); return L.game.sceneView(JSON.parse(localStorage.getItem('rr2-life:main')).state).cast[0]; })()"))
@@ -196,11 +216,14 @@ async def sec_blocked(b):
     ctx, pg = await enter_shop(b, P390, name='blocked', touch=True)
     await tap_point(pg, 'way-in', True); await arrive(pg); before = await state(pg)
     a = await ev(pg, "(async () => { const L = await import('./js/lifesim/index.js'); return L.game.sceneView(JSON.parse(localStorage.getItem('rr2-life:main')).state).actions.find((x) => x.id === 'buy-cash'); })()")
-    el = pg.locator('#lsStage [data-point="pt-buy-cash"]'); await ev(pg, f"{ST}.debug.points()")
-    aria = [await el.get_attribute('aria-disabled'), await el.get_attribute('aria-label'), await el.get_attribute('data-state')]
+    pts = {p['id']: p for p in await ev(pg, f"{ST}.debug.points()")}; shown = pts['pt-buy-cash']['shown']
+    if not shown: await pg.locator('#lsStage .s3-more').tap()
+    el = pg.locator('#lsStage [data-point="pt-buy-cash"]' if shown else '#lsStage [data-menu-point="pt-buy-cash"]')
+    aria = [await el.get_attribute('aria-disabled'), (await el.get_attribute('aria-label')) or await el.inner_text(), await el.get_attribute('data-state')]
+    mark = await pg.locator('#lsStage [data-point="pt-buy-cash"]').get_attribute('aria-label')
     await el.tap(force=True); await adv(pg, 0.5); cap = await pg.inner_text('#lsStage .s3-caption'); h = await ev(pg, f"{ST}.debug.hero()")
-    check(a['state'] == 'blocked' and aria[0] == 'true' and aria[2] == 'blocked' and a['reason'] in aria[1], f'blocked: the point of a blocked action is visible, marked, and named with its reason ("{aria[1]}")')
-    check(a['reason'] in cap.replace('⁨', '').replace('⁩', '') and not h['travelling'] and core(before) == core(await state(pg)) and (await flow(pg)) == 'scene-active', f'blocked: a tap on it shows the Hebrew reason from the scene view ("{cap}"), walks nowhere and changes nothing')
+    check(a['state'] == 'blocked' and aria[0] == 'true' and aria[2] == 'blocked' and a['reason'] in mark, f'blocked: the point of a blocked action is offered ({"beside its anchor" if shown else "in the chip"}), marked, and named with its reason ("{mark}")')
+    check(a['reason'] in cap.replace('\u2068', '').replace('\u2069', '') and not h['travelling'] and core(before) == core(await state(pg)) and (await flow(pg)) == 'scene-active', f'blocked: a tap on it shows the Hebrew reason from the scene view ("{cap}"), walks nowhere and changes nothing')
     await shot(pg, 'blocked_390'); await ctx.close()
 
 # ---------------------------------------------------------------- keyboard only
@@ -301,6 +324,12 @@ async def sec_lost(b):
     await shot(pg, 'lost_390_sheet', slot=False)
     await pg.click('#ls3dRetry'); await stage_ready(pg); h = await ev(pg, f"{ST}.debug.hero()")
     check(h['onFloor'] and h['zone'] == 'in' and await pg.locator('#ls3dGone').count() == 0, '"try again in 3D" rebuilds the stage; with progress in the scene the character is inside')
+    # the context is lost on the way out: the return to the board is completed anyway
+    await ev(pg, f"window.__keep = {ST}; {ST}.debug.freeze(true)"); await pg.click('[data-k="bar-leave"]')
+    await pg.wait_for_function("document.getElementById('lsApp').dataset.flow === 'returning'"); await ev(pg, "window.__keep.debug.loseContext()")
+    try: await pg.wait_for_selector('#lsRoll', timeout=6000); back = True
+    except Exception: back = False
+    check(back and (await flow(pg)) == 'board-ready' and await pg.locator('canvas').count() == 0, 'lost: a context lost during the way out does not strand the player — the board is back within seconds')
     await ctx.close()
 
 # ---------------------------------------------------------------- load failure
@@ -315,6 +344,13 @@ async def sec_fail(b):
     check(st['flow']['cur']['scene'].get('fails', 0) >= 2 and st['flow']['state'] == 'scene-loading', 'fail: "try again" really tries again (it fails again while the files are blocked)')
     await pg.unroute('**/assets/lifesim/cast/hero-*.glb'); await pg.click('#ls3dRetry'); await stage_ready(pg); await pg.wait_for_function("document.getElementById('lsApp').dataset.flow === 'scene-active'")
     check((await ev(pg, f"{ST}.debug.sample(16)"))['filled'] > 100, 'fail: once the files arrive, "try again" opens the scene in 3D')
+    await ctx.close()
+    ctx, pg = await new_page(b, P390, name='fail-code', touch=True); await opening(pg); await pg.route('**/vendor/three/build/*.js', lambda r: r.abort())
+    await to_shop(pg, wait=None); await pg.wait_for_selector('#lsSceneFail'); st = await state(pg)
+    check(st['flow']['state'] == 'scene-loading' and await pg.locator('#ls3dRetry').count() == 1, 'fail: when three.js itself does not arrive the same three ways on are offered')
+    await pg.unroute('**/vendor/three/build/*.js'); await pg.evaluate("window.__same = 1"); await pg.click('#ls3dRetry'); await stage_ready(pg); await pg.wait_for_function("document.getElementById('lsApp').dataset.flow === 'scene-active'")
+    reloaded = await pg.evaluate("window.__same === undefined"); st2 = await state(pg)
+    check(reloaded and core(st) == core(st2) and (await ev(pg, f"{ST}.debug.sample(16)"))['filled'] > 100, 'fail: "try again" after the code failed to load reloads the page (a failed module stays failed) — the same turn, the same scene, now in 3D')
     await ctx.close()
     ctx, pg = await new_page(b, P390, name='fail2', touch=True); await opening(pg); await pg.route('**/assets/lifesim/cast/hero-*.glb', lambda r: r.abort())
     await to_shop(pg, wait=None); await pg.wait_for_selector('#lsSceneFail'); await pg.click('#lsSceneLoad [data-k="lite"]'); await pg.wait_for_selector('.ls-scene[data-scene="shop"] #lsDecBar')
@@ -393,22 +429,69 @@ async def sec_shots(b):
         await pg.click('#lsSkipExit'); await pg.wait_for_selector('#lsRoll')
         await ctx.close()
 
+# ---------------------------------------------------------------- a phone: the scene is the screen, no point on a face
+async def sec_phone(b):
+    for name, vp in (('360', {'width': 360, 'height': 640}), ('390', P390)):
+        ctx, pg = await enter_shop(b, vp, name='phone-' + name, touch=True); worst = []; n = 0; menus = 0
+        box = await pg.locator('#ls3dSlot').bounding_box()
+        check(box['height'] >= 0.55 * vp['height'] and box['width'] >= vp['width'] - 24, f'phone {name}: the picture is most of the screen ({box["width"]:.0f}×{box["height"]:.0f} of {vp["width"]}×{vp["height"]})')
+        spots = [(0.5, 1.75, 3.14), (-1.3, 2.06, 3.14), (1.6, -1.1, 3.14), (0.9, -2.5, 3.14), (1.7, -2.5, 3.14), (0.05, -2.5, 3.14), (-2.2, -2.6, -1.57), (-1.75, -1.5, 0), (2.18, -1.0, 1.57), (1.9, -2.2, 1.57), (-0.2, -1.2, 2.0)]
+        await owner_ready(pg)
+        for x, z, yaw in spots:
+            await ev(pg, f"{ST}.debug.place({x}, {z}, {yaw})"); await adv(pg, 1.2)
+            pts = await ev(pg, f"{ST}.debug.points()"); people = await ev(pg, f"{ST}.debug.people()"); f = layout_faults(pts, people, box); n += sum(1 for q in pts if q['shown']); menus += sum(1 for q in pts if q['inMenu'])
+            if f: worst.append(((x, z), f))
+        check(not worst, f'phone {name}: from {len(spots)} places in the street and the shop — {n} points placed beside their anchors, {menus} sent to the chip — no point touches a head, no two are closer than 48 px, none is lost ({worst[:2]})')
+        await shot(pg, f'{name}_phone_interior_door'); await ev(pg, f"{ST}.debug.place(1.6, -1.1, 3.14)"); await adv(pg, 1.2)
+        pts = await ev(pg, f"{ST}.debug.points()"); inm = [q['id'] for q in pts if q['inMenu']]
+        if inm:
+            await pg.locator('#lsStage .s3-more').tap(); items = await pg.locator('#lsStage .s3-mi').count(); small = await pg.evaluate("() => [...document.querySelectorAll('#lsStage .s3-mi, #lsStage .s3-more')].map((e) => e.getBoundingClientRect()).filter((r) => r.height < 43.5).length")
+            await shot(pg, f'{name}_phone_chip_open'); await pg.locator(f'#lsStage [data-menu-point="{inm[0]}"]').tap(); h = await adv(pg, 0.4)
+            check(items == len(inm) and small == 0 and (h['travelling'] or h['pending'] or (await flow(pg)) != 'scene-active' or await pg.locator('#lsResult').count()), f'phone {name}: the chip lists the {items} points that found no free spot (44 px rows); choosing one does what its point does')
+        else: check(True, f'phone {name}: every point found a free spot at the door (no chip needed)')
+        await ctx.close()
+    # a reaction is seen: the picture stays on screen while the list of offers is used
+    ctx, pg = await enter_shop(b, P390, name='phone-sticky', touch=True); await tap_point(pg, 'way-in', True); await arrive(pg); await owner_ready(pg)
+    await pg.click('[data-sec="offer"]'); await pg.locator('[data-action="offer-500"]').scroll_into_view_if_needed(); r = await pg.evaluate("() => { const r = document.getElementById('ls3dSlot').getBoundingClientRect(), b = document.querySelector('[data-action=\"offer-500\"]').getBoundingClientRect(); return [r.top, r.bottom, b.top, innerHeight]; }")
+    check(r[0] >= -1 and r[1] > 300 and r[2] >= r[1] - 1, f'phone 390: with the list of offers in use the picture is still on screen (it spans {r[0]:.0f}…{r[1]:.0f} px, the offer button starts at {r[2]:.0f})')
+    await pg.click('[data-action="offer-500"]'); await confirm(pg); await adv(pg, 0.6); ow = await ev(pg, f"{ST}.debug.owner()"); h = await ev(pg, f"{ST}.debug.hero()"); o = (await state(pg))['scenes']['list']['shop-1']['offers'][0]
+    check(ow['clip'] in ('success', 'disappointment', 'talk') and h['clip'] in ('success', 'disappointment'), f'phone 390: both react to the answer to the offer (accepted: {o["accepted"]} → the owner plays "{ow["clip"]}", the player "{h["clip"]}")')
+    await adv(pg, 0.6); await shot(pg, '390_phone_offer_reaction_page', slot=False); await ctx.close()
+
+# ---------------------------------------------------------------- what the scene downloads, per tier (asserted)
+async def sec_budget(b):
+    out = {}
+    for q, limit in (('low', 2.5), ('medium', 4.0), ('high', 99)):
+        ctx, pg = await new_page(b, P390, name='budget-' + q, touch=True, prefs={'q3d': q, 'skipIntro': True}); sizes = {}
+        async def on_resp(r, sizes=sizes):
+            u = r.url
+            if '/vendor/three/' in u or '/view3d/' in u or '/assets/lifesim/' in u:
+                try: sizes[u.split('/')[-1]] = len(await r.body())
+                except Exception: pass
+        pg.on('response', lambda r: asyncio.ensure_future(on_resp(r)))
+        await opening(pg); await to_shop(pg); await pg.wait_for_timeout(300); entry = dict(sizes)
+        await owner_ready(pg); await pg.wait_for_function(f"{ST}.stats().props.loaded + {ST}.stats().props.failed === {ST}.stats().props.wanted", timeout=TO); await pg.wait_for_timeout(500)
+        e = sum(entry.values()) / 1048576; t = sum(sizes.values()) / 1048576; out[q] = {'entryMB': round(e, 2), 'entryFiles': len(entry), 'totalMB': round(t, 2), 'totalFiles': len(sizes), 'models': {k: v for k, v in sizes.items() if k.endswith('.glb')}}
+        check(e <= limit and any(k.endswith({'low': '-lo.glb', 'medium': '-md.glb', 'high': 'hero-n.glb'}[q]) for k in entry), f'budget {q}: until the street can be walked the scene downloads {e:.2f} MB in {len(entry)} files (three.js, the scene code, the player — uncompressed){"" if limit > 50 else f"; limit {limit} MB"}; with the owner and the props {t:.2f} MB in {len(sizes)} files')
+        await ctx.close()
+    DATA['budget'] = out; json.dump(out, open(os.path.join(ROOT, 'docs', 'life-sim', 'data', 'download-scene3d.json'), 'w'), indent=1)
+
 # ---------------------------------------------------------------- generated props and the cast, per tier
 async def sec_props(b):
-    ctx, pg = await new_page(b, DESK, name='props-low', prefs={'q3d': 'low', 'skipIntro': True}); await opening(pg); await to_shop(pg); await pg.wait_for_timeout(1500)
+    ctx, pg = await new_page(b, DESK, name='props-low', prefs={'q3d': 'low', 'skipIntro': True}); await opening(pg); await to_shop(pg); await owner_ready(pg); await pg.wait_for_timeout(800)
     st = await ev(pg, f"{ST}.stats()"); got = [u.split('/')[-1] for u in pg.reqs if '/assets/lifesim/' in u]; ow = await ev(pg, f"{ST}.debug.owner()")
     check(st['props']['wanted'] == 0 and not [g for g in got if '/props/' in g] and not [u for u in pg.reqs if '/assets/lifesim/props/' in u], f'props: the low tier fetches no generated prop — the kit\'s own stand-ins are the scene ({st["drawCalls"]} draw calls, {st["triangles"]} triangles)')
-    check(ow['cast'] == 'shop-owner-f' and sorted(g for g in got if g.endswith('.glb')) == ['hero-n-anims.glb', 'hero-n.glb', 'shop-owner-f-anims.glb', 'shop-owner-f.glb'] and ow['hero'] == 'hero-n', f'props: the cast of the scene is the player\'s character (a life in the neutral form → {ow["hero"]}) and ONE owner chosen by the form the scene view gives (f → {ow["cast"]}, {ow["height"]} m) — four model files and two manifests')
+    check(ow['cast'] == 'shop-owner-f' and sorted(g for g in got if g.endswith('.glb')) == ['hero-n-anims.glb', 'hero-n-lo.glb', 'shop-owner-f-anims.glb', 'shop-owner-f-lo.glb'] and ow['hero'] == 'hero-n', f'props: the cast of the scene is the player\'s character (a life in the neutral form → {ow["hero"]}) and ONE owner chosen by the form the scene view gives (f → {ow["cast"]}, {ow["height"]} m) — four model files and two manifests')
     await ctx.close()
     ctx, pg = await new_page(b, DESK, name='props-high', prefs={'q3d': 'high', 'skipIntro': True}); await opening(pg, 5, 'rich'); await to_shop(pg)
-    await pg.wait_for_function(f"{ST}.stats().props.loaded + {ST}.stats().props.failed === {ST}.stats().props.wanted", timeout=TO); st = await ev(pg, f"{ST}.stats()"); ow = await ev(pg, f"{ST}.debug.owner()")
+    await pg.wait_for_function(f"{ST}.stats().props.loaded + {ST}.stats().props.failed === {ST}.stats().props.wanted", timeout=TO); await owner_ready(pg); st = await ev(pg, f"{ST}.stats()"); ow = await ev(pg, f"{ST}.debug.owner()")
     check(st['props']['wanted'] == 10 and st['props']['loaded'] == 10 and st['env']['props'] == 10, f'props: the high tier adds the 10 generated props after the scene is usable ({st["env"]["propTriangles"]} triangles of props; {st["drawCalls"]} draw calls, {st["triangles"]} triangles with the shadow pass)')
     check(ow['cast'] == 'shop-owner-m' and abs(ow['height'] - 1.74) < 0.02, f'props: a male owner is the other cast member ({ow["cast"]}, {ow["height"]} m)')
     await adv(pg, 0.5); await shot(pg, '1280_high_street_props'); await ev(pg, f"{ST}.usePoint('way-in')"); await arrive(pg); await adv(pg, 1.2); await shot(pg, '1280_high_interior_props')
     DATA['high'] = st; await ctx.close()
     ctx, pg = await new_page(b, P390, name='props-medium', touch=True, prefs={'q3d': 'medium', 'skipIntro': True}); await opening(pg)
     await pg.route('**/assets/lifesim/props/bench.glb', lambda r: r.abort()); await pg.route('**/assets/lifesim/cast/shop-owner-*.glb', lambda r: r.abort())
-    await to_shop(pg); await pg.wait_for_function(f"{ST}.stats().props.loaded + {ST}.stats().props.failed === {ST}.stats().props.wanted", timeout=TO); st = await ev(pg, f"{ST}.stats()"); ow = await ev(pg, f"{ST}.debug.owner()")
+    await to_shop(pg); await pg.wait_for_function(f"{ST}.stats().props.loaded + {ST}.stats().props.failed === {ST}.stats().props.wanted", timeout=TO); await owner_ready(pg); st = await ev(pg, f"{ST}.stats()"); ow = await ev(pg, f"{ST}.debug.owner()")
     check(st['props']['wanted'] == 8 and st['props']['failed'] == 1 and st['env']['props'] == 7 and (await flow(pg)) == 'scene-active', f'props: the medium tier asks for 8 props; one that does not arrive leaves its stand-in in place and the scene is not held up ({st["props"]})')
     check(ow['cast'] == 'hero-copy' and ow['label'], f'props: when the owner\'s own model does not arrive the owner is a re-dressed copy of the hero — never a missing person ("{ow["label"]}")')
     await adv(pg, 0.5); await shot(pg, '390_medium_street_props'); await ev(pg, f"{ST}.usePoint('way-in')"); await arrive(pg); await adv(pg, 1.2); await shot(pg, '390_medium_interior_props')
@@ -449,7 +532,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=FB.chrome_args('offline', ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--js-flags=--expose-gc']))
         secs = [('lazy', lambda: sec_lazy(b)), ('path', lambda: sec_path(b, P390, '390', True)), ('path', lambda: sec_path(b, DESK, '1280', False, 5, 'rich', 'point', 'f')), ('blocked', lambda: sec_blocked(b)), ('keys', lambda: sec_keys(b)), ('walls', lambda: sec_walls(b)),
-                ('lite', lambda: sec_lite(b)), ('lost', lambda: sec_lost(b)), ('fail', lambda: sec_fail(b)), ('cycles', lambda: sec_cycles(b)), ('motion', lambda: sec_motion(b)), ('axe', lambda: sec_axe(b)), ('shots', lambda: sec_shots(b)), ('props', lambda: sec_props(b)), ('camera', lambda: sec_camera(b)), ('perf', lambda: sec_perf(b))]
+                ('lite', lambda: sec_lite(b)), ('lost', lambda: sec_lost(b)), ('fail', lambda: sec_fail(b)), ('cycles', lambda: sec_cycles(b)), ('motion', lambda: sec_motion(b)), ('axe', lambda: sec_axe(b)), ('shots', lambda: sec_shots(b)), ('props', lambda: sec_props(b)), ('phone', lambda: sec_phone(b)), ('budget', lambda: sec_budget(b)), ('camera', lambda: sec_camera(b)), ('perf', lambda: sec_perf(b))]
         for name, fn in secs:
             if not want(name): continue
             log('--- ' + name)

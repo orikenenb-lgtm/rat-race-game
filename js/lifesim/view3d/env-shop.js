@@ -38,8 +38,8 @@ export const ANCHORS = Object.freeze({
   equipment: { pos: [2.62, 2.2, -2.25], stand: [1.9, -2.2], face: PI / 2, zone: 'in', range: 1.0 },
   shelves: { pos: [-2.74, 2.15, -2.5], stand: [-2.2, -2.6], face: -PI / 2, zone: 'in', range: 1.1 },
   phone: { pos: [-1.75, 1.2, -0.75], stand: [-1.75, -1.5], face: 0, zone: 'in', range: 1.0 },
-  door: { pos: [1.6, 2.35, -0.05], stand: [1.6, -0.62], face: 0, zone: 'in', range: 1.0 },
-  street: { pos: [-1.3, 1.25, 2.6], stand: [-1.3, 1.9], face: PI, zone: 'out', range: 1.1 },
+  door: { pos: [1.6, 1.1, -0.05], stand: [1.6, -0.62], face: 0, zone: 'in', range: 1.0 },
+  street: { pos: [-1.3, 1.25, 2.6], stand: [-1.3, 2.06], face: PI, zone: 'out', range: 1.1 },   // right in front of the bench: sitting down lands on its seat
 });
 /** A way in that is not an action: outside, the door walks the character into the shop. */
 export const WAY_IN = Object.freeze({ pos: [1.6, 2.35, 0.3], stand: [1.6, -1.05], face: PI, zone: 'out' });
@@ -54,7 +54,7 @@ export const NAV = Object.freeze({
     [-3.0, -5.0, -0.8, -4.62],      // shelves on the back wall
     [-3.0, -4.3, -2.62, -0.7],      // shelves on the west wall
     [-1.4, -2.2, -0.4, -1.6],       // the display table
-    [-2.14, -1.14, -1.36, -0.36],   // the small table by the window
+    [-2.72, -1.14, -1.36, -0.32],   // the small table by the window, and the dead corner between it, the shelves and the front wall
     [-1.26, -0.96, -0.84, -0.54],   // its chair
     [2.3, -2.62, 3.0, -1.88],       // the fridge
     [2.56, -1.46, 3.0, -0.54],      // the cabinet with the lease folder
@@ -72,9 +72,12 @@ export const NAV = Object.freeze({
  * `follow` = how much of the character's X the target follows (0 = a fixed frame).
  */
 export const CAMERAS = Object.freeze({
-  street: { target: [0.2, 1.3, 0.7], dir: [0.1, 0.34, 1], w: 4.3, h: 2.5, fov: 30, follow: 0.55, followMax: 2.4 },
-  interior: { target: [0, 0.6, -2.25], dir: [0, 0.86, 1], w: 3.45, h: 3.5, fov: 32, follow: 0, followMax: 0 },
-  talk: { target: [0.75, 1.15, -3.25], dir: [-0.42, 0.5, 1], w: 1.75, h: 1.45, fov: 30, follow: 0, followMax: 0 },
+  street: { target: [0.2, 1.45, 0.7], dir: [0.1, 0.3, 1], w: 3.5, h: 2.5, fov: 30, follow: 0.55, followMax: 2.4 },
+  // a look INTO the room from the doorway side, not down onto it: the back wall stands up, people are seen from the front /
+  // side. Narrower than the room, so it follows the character a little; on a tall phone canvas the height decides.
+  interior: { target: [0, 1.0, -2.7], dir: [0, 0.5, 1], w: 2.75, h: 2.5, fov: 34, follow: 0.55, followMax: 0.75 },
+  // a conversation is seen from the side of the counter: both faces, nobody's back
+  talk: { target: [0.9, 1.12, -3.2], dir: [-0.8, 0.36, 1], w: 1.55, h: 1.3, fov: 30, follow: 0, followMax: 0 },
   // far and high: where the short move into the street starts
   arrive: { target: [0, 1.0, 0.2], dir: [0.25, 1.15, 1], w: 7.5, h: 5.2, fov: 30, follow: 0, followMax: 0 },
 });

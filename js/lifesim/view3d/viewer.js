@@ -192,7 +192,7 @@ export function createViewer(container, opts = {}) {
 
   // ---- loading
   async function loadModel() {
-    const tier = TIERS[S.tier], who = CAST[O.who] ? O.who : 'hero-m', url = O.base + castFiles(who).model; const token = loadToken = { aborted: false };
+    const tier = TIERS[S.tier], who = CAST[O.who] ? O.who : 'hero-m', url = O.base + castFiles(who, tier.asset).model; const token = loadToken = { aborted: false };
     if (model && S.load.url === url) return;
     setStatus('loading'); setLoad(O.labels.loading || 'טוען את הדמות…', 0);
     const res = await loadCast(who, tier, O.base, { signal: token, onProgress: (p) => { if (!token.aborted) setLoad(p.total ? `טוען את הדמות… ${Math.round(p.loaded / p.total * 100)}%` : `טוען את הדמות… ${(p.loaded / 1048576).toFixed(1)} מ״ב`, p.total ? p.loaded / p.total : null); } });

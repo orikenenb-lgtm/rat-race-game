@@ -100,7 +100,7 @@ async def sec_load(b):
     check(await ev(pg, f"{V}.debug.bones()") == 24, 'load: the rig has the 24 bones of the Meshy biped skeleton')
     check(await pg.locator('#qaStage[data-status="ready"] canvas.v3-canvas').count() == 1 and await pg.locator('#qaStage .v3-load').is_hidden(), 'load: one canvas, and the loading line is gone')
     glbs = [u.split('/')[-1] for u in reqs if u.endswith('.glb')]
-    check(sorted(glbs) == ['hero-m-anims.glb', 'hero-m.glb'], f'load: one model file and its one file of animation tracks are fetched, nothing else ({glbs})')
+    check(len(glbs) == 2 and 'hero-m-anims.glb' in glbs and any(g in glbs for g in ('hero-m.glb', 'hero-m-md.glb', 'hero-m-lo.glb')), f'load: one model file and its one file of animation tracks are fetched, nothing else ({glbs})')
     ext = [u for u in reqs if not u.startswith(BASE) and not u.startswith('data:')]
     check(not ext, f'load: every request is to this site (no CDN) ({ext[:3]})')
     st2 = await ev(pg, f"{V}.stats()")
@@ -164,7 +164,7 @@ async def sec_clips(b):
 async def sec_quality(b):
     ctx, pg, st = await open_qa(b, {'width': 900, 'height': 760}, 'q=high', name='quality', dsf=2); reqs = []
     pg.on('request', lambda r: reqs.append(r.url.split('/')[-1]))
-    exp = {'high': (2, True, 'hero-m.glb'), 'medium': (1.5, True, 'hero-m.glb'), 'low': (1, False, 'hero-m.glb')}   # one model file for every tier: the tiers differ in pixels, shadows and filtering
+    exp = {'high': (2, True, 'hero-m.glb'), 'medium': (1.5, True, 'hero-m-md.glb'), 'low': (1, False, 'hero-m-lo.glb')}
     for t in ['high', 'medium', 'low', 'medium']:
         await pg.click(f'[data-k="quality-{t}"]'); await pg.wait_for_function(f"{V}.state().status === 'ready' && {V}.state().tier === '{t}'")
         s = await ev(pg, f"({{ st: {V}.stats(), s: {V}.state(), aa: document.querySelector('#qaStage canvas').getContext('webgl2').getContextAttributes().antialias, n: document.querySelectorAll('#qaStage canvas').length }})")
@@ -181,8 +181,8 @@ async def sec_quality(b):
     await pg.locator('#qaStage').screenshot(path=SHOT + 'fallback_2d_card.png')
     await pg.click('[data-k="quality-auto"]'); s = await ready(pg)
     check(s['status'] == 'ready' and s['tier'] == 'low' and s['quality'] == 'auto', f'quality: automatic pick on this machine (software renderer) is "low" — got {s["tier"]}')
-    # there is no smaller file for the low tier any more (the Meshy cast ships one model per character) — a known cost, see 04-VISUAL-3D §13
-    check(sorted(set(r for r in reqs if r.endswith('.glb'))) == ['hero-m-anims.glb', 'hero-m.glb'], f'quality: every tier uses the one model file of the character and its tracks ({sorted(set(r for r in reqs if r.endswith(".glb")))})')
+    got = sorted(set(r for r in reqs if r.endswith('.glb')))
+    check('hero-m-md.glb' in got and 'hero-m-lo.glb' in got, f'quality: the medium and the low tier each fetch their own lighter model ({got})')
     await ctx.close()
     # automatic step-down: on a software renderer a forced high start in auto mode is not possible (auto picks low), so the rule is checked in Node (quality.js)
 

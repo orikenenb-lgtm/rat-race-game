@@ -29,7 +29,7 @@ ok(stepDown('high') === 'medium' && stepDown('medium') === 'low' && stepDown('lo
 ok(TIER_IDS.join() === 'high,medium,low' && QUALITY_IDS.join() === 'auto,high,medium,low,2d', 'three tiers + auto + the light alternative');
 ok(TIERS.high.pixelRatio > TIERS.medium.pixelRatio && TIERS.medium.pixelRatio > TIERS.low.pixelRatio, 'pixel-ratio cap falls with the tier');
 ok(TIERS.high.shadow > TIERS.medium.shadow && TIERS.low.shadow === 0 && TIERS.low.antialias === false, 'shadow map shrinks, low has none and no MSAA');
-ok(TIERS.low.asset === 'low' && TIERS.medium.asset === 'high', 'low fetches the smaller file');
+ok(TIERS.low.asset === 'low' && TIERS.medium.asset === 'medium' && TIERS.high.asset === 'high', 'every tier names its own model file');
 ok(Object.isFrozen(TIERS) && Object.isFrozen(TIERS.low), 'tiers are frozen');
 
 // --- labels: Hebrew for every clip and every choice
@@ -71,7 +71,7 @@ const CD = 'assets/lifesim/cast/', glbJson = (buf) => JSON.parse(buf.subarray(20
 for (const { id, role } of ids) {
   const man = JSON.parse(read(CD + id + '.json')), mb = readFileSync(join(ROOT, CD + id + '.glb')), ab = readFileSync(join(ROOT, CD + id + '-anims.glb')), an = man.animations;
   ok(man.id === id && man.model.bytes === mb.length && man.model.sha256 === createHash('sha256').update(mb).digest('hex') && an.bytes === ab.length && an.sha256 === createHash('sha256').update(ab).digest('hex'), `${id}: the model and the tracks are the files the manifest describes`);
-  ok(mb.readUInt32LE(0) === 0x46546c67 && mb.readUInt32LE(4) === 2 && mb.length <= 3 * 1048576, `${id}.glb is a binary glTF 2.0 of at most 3 MB (${mb.length})`);
+  ok(mb.readUInt32LE(0) === 0x46546c67 && mb.readUInt32LE(4) === 2 && mb.length <= 1.3 * 1048576, `${id}.glb is a binary glTF 2.0 of at most 1.3 MB (${mb.length})`);
   const mj = glbJson(mb), aj = glbJson(ab);
   ok(man.model.bones[0] === 24 && !mj.animations && man.model.triangles <= 25000 && mj.images.every((i) => i.mimeType === 'image/webp'), `${id}.glb: 24 bones, ${man.model.triangles} triangles, no animation inside, WebP texture`);
   ok(!aj.meshes && !aj.images && !aj.textures && !aj.skins && ab.length < 400 * 1024, `${id}-anims.glb: tracks only — no mesh, image or skin — ${ab.length} bytes (the source file with everything inside was ${man.source.bytes})`);
@@ -84,13 +84,23 @@ for (const { id, role } of ids) {
   ok(an.clips.walk.rootMotion === false && Math.abs(an.clips.walk.hipsTravelM[1]) < 0.01 && an.clips.walk.speedMps > 0.4 && an.clips.walk.speedMps < 0.9, `${id}: the walk has no root motion; its feet imply ${an.clips.walk.speedMps} m/s (the animator reads this number from the manifest)`);
   ok(Object.values(an.clips).filter((c) => c.loop).every((c) => c.loopGapDeg < 3), `${id}: every looping clip closes on itself (worst gap ${Math.max(...Object.values(an.clips).filter((c) => c.loop).map((c) => c.loopGapDeg))}°)`);
   ok(man.heightM > 1.4 && man.heightM < 2, `${id}: height ${man.heightM} m`);
+  // a model per tier, each really lighter, and nothing dead inside any of them
+  const want = { high: ['', 22000, 1024, 1.3], medium: ['-md', 14000, 1024, 1.0], low: ['-lo', 8000, 512, 0.55] };
+  for (const [tier, [suffix, tris, tex, mbMax]] of Object.entries(want)) {
+    const tb = readFileSync(join(ROOT, CD + id + suffix + '.glb')), tj = glbJson(tb), t = man.tiers[tier];
+    ok(t.bytes === tb.length && t.sha256 === createHash('sha256').update(tb).digest('hex') && Math.abs(t.triangles - tris) <= 60 && t.textures.every((x) => x.size[0] === tex) && tb.length <= mbMax * 1048576, `${id} ${tier}: ${t.triangles} triangles, ${tex}² texture, ${tb.length} bytes (≤ ${mbMax} MB)`);
+    const used = new Set(); for (const m of tj.meshes) for (const pr of m.primitives) { used.add(pr.indices); for (const a of Object.values(pr.attributes)) used.add(a); } for (const sk of tj.skins || []) used.add(sk.inverseBindMatrices);
+    const views = new Set(tj.accessors.map((a) => a.bufferView)); for (const im of tj.images || []) views.add(im.bufferView);
+    ok(!tj.animations && tj.accessors.every((_, i) => used.has(i)) && tj.bufferViews.every((_, i) => views.has(i)), `${id} ${tier}: no animation, no accessor and no buffer view that nothing refers to (${tj.accessors.length} accessors)`);
+    ok((tj.extensionsRequired || []).includes('KHR_mesh_quantization') && !(tj.extensionsUsed || []).some((e) => /draco|meshopt/i.test(e)), `${id} ${tier}: quantised with KHR_mesh_quantization (declared as required), no compression that needs a decoder`);
+  }
 }
 ok(!existsSync(join(ROOT, 'assets/lifesim/hero')) && !/makehuman|fixMaterials|skinShader|HERO_FILES/i.test(charSrc + animSrc + read('js/lifesim/view3d/stage.js') + read('js/lifesim/view3d/viewer.js')), 'the MakeHuman hero and its code paths are gone (no assets/lifesim/hero, no material fix-ups by name)');
 ok(/walkSpeed: man\.animations\.clips\.walk\.speedMps/.test(charSrc) && /height: man\.heightM/.test(charSrc), 'height and walk speed come from the manifest: replacing a character is replacing its three files');
 ok(statSync(join(ROOT, CD + 'hero-card.webp')).size < 40000, 'the 2D card picture is small');
 // props: the files the environment names exist and are small
 const envSrc = read('js/lifesim/view3d/env-shop.js'), propFiles = [...envSrc.matchAll(/file: '(assets\/lifesim\/props\/[a-z_]+\.glb)', tier: '(medium|high)'/g)];
-ok(propFiles.length === 10 && propFiles.every((m) => existsSync(join(ROOT, m[1])) && statSync(join(ROOT, m[1])).size < 700 * 1024), `the ${propFiles.length} generated props the shop names are in the repository, each under 700 KB`);
+ok(propFiles.length === 10 && propFiles.every((m) => existsSync(join(ROOT, m[1])) && statSync(join(ROOT, m[1])).size < 350 * 1024 && glbJson(readFileSync(join(ROOT, m[1]))).images.length === 1), `the ${propFiles.length} generated props the shop names are in the repository, each under 350 KB with one 512² texture`);
 ok(readdirSync(join(ROOT, 'assets/lifesim/props')).filter((n) => n.endsWith('.glb')).length === propFiles.length, 'no prop file is shipped that the scene does not use');
 const A = read('docs/life-sim/ASSETS.md');
 for (const w of ['Meshy', 'to be confirmed by the owner', 'hero-m', 'hero-f', 'hero-n', 'shop-owner-f', 'shop-owner-m', 'gltf-validator', 'MakeHuman', ...propFiles.map((m) => m[1].split('/').pop())]) ok(A.includes(w), `ASSETS.md names ${w}`);

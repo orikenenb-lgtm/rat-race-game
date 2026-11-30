@@ -360,6 +360,7 @@ root.addEventListener('click', (e) => {
 });
 root.addEventListener('change', (e) => { const el = e.target.closest('[data-chg]'); if (!el) return; const fn = handlerOf(el.dataset.chg); if (fn) try { fn(e, el); } catch (err) { fatal(err); } });
 dlg.addEventListener('cancel', (e) => { e.preventDefault(); confirmNo(); });
+document.addEventListener('keydown', (e) => { if (ui.screen === 'game' && store && store.state && scene3d.key(ctx, e)) e.preventDefault(); });
 window.addEventListener('online', () => { ui.online = true; render(); });
 window.addEventListener('offline', () => { ui.online = false; render(); });
 window.addEventListener('storage', (e) => { if (store && store.state && e.key === store.saveKey && e.newValue !== null) { store.foreign = true; clearTimeout(timer); render(); } });

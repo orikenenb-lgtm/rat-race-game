@@ -36,19 +36,20 @@
  "heightM": 1.74,
  "model": {
   "file": "shop-owner-m.glb",
-  "bytes": 2478224,
-  "sha256": "334be3ab95d04cc147ad9c4dd085da24ef677146493819f91c8b1b852f8d93cd",
+  "bytes": 1126080,
+  "sha256": "88d51f0e6b748f31c7e28f0887f6f915d4085f74e6461ab746fc67f5d744d96d",
+  "accessors": 7,
   "meshes": [
    {
     "name": "char_man_mid",
     "triangles": 22000,
-    "vertices": 17094,
+    "vertices": 17081,
     "material": "char_man_mid",
     "morphTargets": 0
    }
   ],
   "triangles": 22000,
-  "vertices": 17094,
+  "vertices": 17081,
   "materials": [
    {
     "name": "char_man_mid",
@@ -106,6 +107,230 @@
    "RightToeBase"
   ],
   "animations": 0
+ },
+ "tiers": {
+  "high": {
+   "file": "shop-owner-m.glb",
+   "bytes": 1126080,
+   "sha256": "88d51f0e6b748f31c7e28f0887f6f915d4085f74e6461ab746fc67f5d744d96d",
+   "accessors": 7,
+   "meshes": [
+    {
+     "name": "char_man_mid",
+     "triangles": 22000,
+     "vertices": 17081,
+     "material": "char_man_mid",
+     "morphTargets": 0
+    }
+   ],
+   "triangles": 22000,
+   "vertices": 17081,
+   "materials": [
+    {
+     "name": "char_man_mid",
+     "alphaMode": "OPAQUE",
+     "doubleSided": true,
+     "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "roughness": 0.9,
+     "baseColorTexture": "1024×1024"
+    }
+   ],
+   "textures": [
+    {
+     "name": "Image_0",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 234522
+    }
+   ],
+   "textureBytes": 234522,
+   "bones": [
+    24
+   ],
+   "boneNames": [
+    "Hips",
+    "Spine02",
+    "Spine01",
+    "Spine",
+    "neck",
+    "Head",
+    "head_end",
+    "headfront",
+    "LeftShoulder",
+    "LeftArm",
+    "LeftForeArm",
+    "LeftHand",
+    "RightShoulder",
+    "RightArm",
+    "RightForeArm",
+    "RightHand",
+    "LeftUpLeg",
+    "LeftLeg",
+    "LeftFoot",
+    "LeftToeBase",
+    "RightUpLeg",
+    "RightLeg",
+    "RightFoot",
+    "RightToeBase"
+   ],
+   "animations": 0
+  },
+  "medium": {
+   "file": "shop-owner-m-md.glb",
+   "bytes": 832428,
+   "sha256": "3e2f3ea135e43fcf25b980332430b256da9e7dae64e302e472aef51ba00df285",
+   "accessors": 7,
+   "meshes": [
+    {
+     "name": "char_man_mid",
+     "triangles": 14000,
+     "vertices": 11498,
+     "material": "char_man_mid",
+     "morphTargets": 0
+    }
+   ],
+   "triangles": 14000,
+   "vertices": 11498,
+   "materials": [
+    {
+     "name": "char_man_mid",
+     "alphaMode": "OPAQUE",
+     "doubleSided": true,
+     "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "roughness": 0.9,
+     "baseColorTexture": "1024×1024"
+    }
+   ],
+   "textures": [
+    {
+     "name": "Image_0",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 234522
+    }
+   ],
+   "textureBytes": 234522,
+   "bones": [
+    24
+   ],
+   "boneNames": [
+    "Hips",
+    "Spine02",
+    "Spine01",
+    "Spine",
+    "neck",
+    "Head",
+    "head_end",
+    "headfront",
+    "LeftShoulder",
+    "LeftArm",
+    "LeftForeArm",
+    "LeftHand",
+    "RightShoulder",
+    "RightArm",
+    "RightForeArm",
+    "RightHand",
+    "LeftUpLeg",
+    "LeftLeg",
+    "LeftFoot",
+    "LeftToeBase",
+    "RightUpLeg",
+    "RightLeg",
+    "RightFoot",
+    "RightToeBase"
+   ],
+   "animations": 0
+  },
+  "low": {
+   "file": "shop-owner-m-lo.glb",
+   "bytes": 447948,
+   "sha256": "4bdd369b1c1952a026658906989e6344128f6ea2634ef802cef6341e28fc37d2",
+   "accessors": 7,
+   "meshes": [
+    {
+     "name": "char_man_mid",
+     "triangles": 8000,
+     "vertices": 7523,
+     "material": "char_man_mid",
+     "morphTargets": 0
+    }
+   ],
+   "triangles": 8000,
+   "vertices": 7523,
+   "materials": [
+    {
+     "name": "char_man_mid",
+     "alphaMode": "OPAQUE",
+     "doubleSided": true,
+     "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "roughness": 0.9,
+     "baseColorTexture": "512×512"
+    }
+   ],
+   "textures": [
+    {
+     "name": "Image_0",
+     "mime": "image/webp",
+     "size": [
+      512,
+      512
+     ],
+     "bytes": 60932
+    }
+   ],
+   "textureBytes": 60932,
+   "bones": [
+    24
+   ],
+   "boneNames": [
+    "Hips",
+    "Spine02",
+    "Spine01",
+    "Spine",
+    "neck",
+    "Head",
+    "head_end",
+    "headfront",
+    "LeftShoulder",
+    "LeftArm",
+    "LeftForeArm",
+    "LeftHand",
+    "RightShoulder",
+    "RightArm",
+    "RightForeArm",
+    "RightHand",
+    "LeftUpLeg",
+    "LeftLeg",
+    "LeftFoot",
+    "LeftToeBase",
+    "RightUpLeg",
+    "RightLeg",
+    "RightFoot",
+    "RightToeBase"
+   ],
+   "animations": 0
+  }
  },
  "animations": {
   "file": "shop-owner-m-anims.glb",

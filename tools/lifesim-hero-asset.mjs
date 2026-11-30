@@ -10,7 +10,9 @@
 // character is data (js/lifesim/view3d/character.js `CAST`), so replacing one is replacing its three files.
 // Needs (never installed by this script): @gltf-transform/core, /extensions, /functions 4.x in $LIFESIM_TOOLS.
 //
-// The model: the animations are taken out. Nothing else (geometry and texture are the producer's, byte for byte).
+// The model, once per quality tier (<id>.glb 22k triangles + 1024² · <id>-md.glb ≈14k + 1024² · <id>-lo.glb ≈8k + 512²):
+// the animations are taken out WITH their key data, the mesh is welded and (md / lo) simplified with meshoptimizer, normals
+// and UVs are quantised (KHR_mesh_quantization, declared as required), everything unreferenced is pruned.
 // The clips — which ones are shipped is the table GAME_CLIPS below (game name ← the first source clip that exists):
 //   a. every animated node must be a joint of the skin (a mismatch stops the build);
 //   b. scale tracks, and translation tracks of every bone but the hips, are dropped after checking that they never move;
@@ -38,7 +40,7 @@ const F = await load('@gltf-transform/functions');
 const pkgv = (n) => JSON.parse(readFileSync(join(dirname(req.resolve(n)), '..', 'package.json'), 'utf8')).version;
 
 const args = process.argv.slice(2);
-if (!args.includes('--cast') || args.filter((a) => !a.startsWith('--')).length !== 2) { console.error('usage: node tools/lifesim-hero-asset.mjs --cast <character.glb> <id>'); process.exit(2); }
+if (!(args.includes('--cast') || args.includes('--prop')) || args.filter((a) => !a.startsWith('--')).length !== 2) { console.error('usage: node tools/lifesim-hero-asset.mjs --cast <character.glb> <id>   |   --prop <prop.glb> <name>'); process.exit(2); }
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
 /**
  * [game clip, source clips in order of preference, loop, {from, to (seconds of the source), step (1 = keep 30 keys / s)}, optional]
@@ -169,23 +171,50 @@ async function buildClips(rigDoc, source, outFile) {
   return { file: outFile.split('/').pop(), bytes: glb.byteLength, sha256: sha(glb), keysPerSecond: 30 / KEY_STEP, unitM: unit, clips: report };
 }
 
+/* ------------------------------------------------------------------ a prop: the producer's file with a 512² texture
+   node tools/lifesim-hero-asset.mjs --prop <prop.glb> <name>  →  assets/lifesim/props/<name>.glb */
+if (args.includes('--prop')) {
+  const [file, name] = args.filter((a) => !a.startsWith('--')); const OUTP = join(ROOT, 'assets', 'lifesim', 'props'); mkdirSync(OUTP, { recursive: true });
+  const sharp = (await load('sharp')).default, { KHRMeshQuantization } = await load('@gltf-transform/extensions'), d = await io.read(file);
+  for (const t of d.getRoot().listTextures()) { const [w] = t.getSize(); if (w > 512) t.setImage(new Uint8Array(await sharp(t.getImage()).resize(512, 512, { kernel: 'lanczos3' }).webp({ quality: 86, effort: 6 }).toBuffer())).setMimeType('image/webp'); }
+  await d.transform(F.weld(), F.quantize({ pattern: /^(NORMAL|TEXCOORD_\d+)$/, quantizeNormal: 10, quantizeTexcoord: 12 }), F.prune(), F.dedup()); d.createExtension(KHRMeshQuantization).setRequired(true);
+  const out = await io.writeBinary(d); writeFileSync(join(OUTP, name + '.glb'), out); console.log(`${name}.glb: ${out.byteLength} bytes (source ${statSync(file).size})`); process.exit(0);
+}
+
 /* ------------------------------------------------------------------ a cast member: one GLB with its ten clips inside
    node tools/lifesim-hero-asset.mjs --cast <char.glb> <id>  →  assets/lifesim/cast/<id>.glb + <id>-anims.glb + <id>.json
    The clips are NOT shareable between characters (every character has its own rest pose), so each gets its own tracks file,
    put through exactly the same steps as the hero's (a–f above). */
 if (args.includes('--cast')) {
   const [file, id] = args.filter((a) => !a.startsWith('--')); const CAST_OUT = join(ROOT, 'assets', 'lifesim', 'cast'); mkdirSync(CAST_OUT, { recursive: true });
-  const buf = readFileSync(file), doc = await io.read(file), before = summary(doc), clipDoc = await io.read(file);
-  for (const a of doc.getRoot().listAnimations()) a.dispose();
-  await doc.transform(F.prune({ keepLeaves: true }));      // nothing else: quantising this mesh made the Khronos validator reject an accessor
-  const glb = await io.writeBinary(doc); writeFileSync(join(CAST_OUT, id + '.glb'), glb);
+  const buf = readFileSync(file), before = summary(await io.read(file)), clipDoc = await io.read(file);
+  const { MeshoptSimplifier } = await load('meshoptimizer'); await MeshoptSimplifier.ready;
+  const { KHRMeshQuantization } = await load('@gltf-transform/extensions'); const sharp = (await load('sharp')).default;
+  /** One model per quality tier: [suffix, target triangles (null = as produced), texture size]. */
+  const TIER_FILES = [['', null, 1024], ['-md', 14000, 1024], ['-lo', 8000, 512]], models = {};
+  let doc = null, glb = null;
+  for (const [suffix, tris, tex] of TIER_FILES) {
+    const d = await io.read(file), r = d.getRoot();
+    // the animations leave the model WITH their samplers and accessors (disposing only the animation left 1.1–1.2 MB of dead key data in the file)
+    for (const a of r.listAnimations()) { for (const c of a.listChannels()) c.dispose(); for (const sm of a.listSamplers()) sm.dispose(); a.dispose(); }
+    await d.transform(F.prune({ keepLeaves: true }), F.weld());
+    if (tris) await d.transform(F.simplify({ simplifier: MeshoptSimplifier, ratio: tris / before.triangles, error: 0.02 }));
+    for (const t of r.listTextures()) { const [w] = t.getSize(); if (w > tex) t.setImage(new Uint8Array(await sharp(t.getImage()).resize(tex, tex, { kernel: 'lanczos3' }).webp({ quality: 88, effort: 6 }).toBuffer())).setMimeType('image/webp'); }
+    // KHR_mesh_quantization (read natively by three's GLTFLoader, no decoder): normals 10 bit, UVs 12 bit. The extension must be
+    // declared as required — without it the Khronos validator rightly rejects a non-float NORMAL accessor.
+    await d.transform(F.quantize({ pattern: /^(NORMAL|TEXCOORD_\d+)$/, quantizeNormal: 10, quantizeTexcoord: 12 }), F.prune({ keepLeaves: true }), F.dedup());
+    d.createExtension(KHRMeshQuantization).setRequired(true);
+    const out = await io.writeBinary(d); writeFileSync(join(CAST_OUT, id + suffix + '.glb'), out);
+    models[suffix ? suffix.slice(1) : 'high'] = { file: id + suffix + '.glb', bytes: out.byteLength, sha256: sha(out), accessors: r.listAccessors().length, ...summary(d) };
+    if (!suffix) { doc = d; glb = out; }
+  }
   const byName = Object.fromEntries(clipDoc.getRoot().listAnimations().map((a) => [a.getName(), a]));
   const anims = await buildClips(await io.read(file), async (f) => ({ root: clipDoc.getRoot(), an: byName[f] }), join(CAST_OUT, id + '-anims.glb'));
   let minY = Infinity, maxY = -Infinity; for (const m of doc.getRoot().listMeshes()) for (const p of m.listPrimitives()) { const pos = p.getAttribute('POSITION'), v = []; for (let i = 0; i < pos.getCount(); i++) { pos.getElement(i, v); minY = Math.min(minY, v[1]); maxY = Math.max(maxY, v[1]); } }
   const man = { note: 'Written by tools/lifesim-hero-asset.mjs --cast — do not edit by hand. Licences and sources: docs/life-sim/ASSETS.md', id, tools: { '@gltf-transform/core': pkgv('@gltf-transform/core'), node: process.version },
     source: { file: file.split('/').pop() + ' (not in the repository)', bytes: buf.length, sha256: sha(buf), triangles: before.triangles, animations: before.animations, clipNames: clipDoc.getRoot().listAnimations().map((a) => a.getName()) }, heightM: +(maxY - minY).toFixed(3),
-    model: { file: id + '.glb', bytes: glb.byteLength, sha256: sha(glb), ...summary(doc) }, animations: anims };
+    model: models.high, tiers: { high: models.high, medium: models.md, low: models.lo }, animations: anims };
   writeFileSync(join(CAST_OUT, id + '.json'), JSON.stringify(man, null, 1) + '\n');
-  console.log(`${id}.glb: ${glb.byteLength} bytes, ${man.model.triangles} triangles, height ${man.heightM} m · ${id}-anims.glb: ${anims.bytes} bytes · walk ${anims.clips.walk.speedMps} m/s`);
+  console.log(`${id}: high ${models.high.bytes} B / ${models.high.triangles} tris · md ${models.md.bytes} B / ${models.md.triangles} · lo ${models.lo.bytes} B / ${models.lo.triangles} · height ${man.heightM} m · ${id}-anims.glb: ${anims.bytes} bytes · walk ${anims.clips.walk.speedMps} m/s`);
   process.exit(0);
 }

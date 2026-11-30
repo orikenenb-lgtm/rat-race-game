@@ -44,7 +44,7 @@ export function startQA({ main, app, live }) {
   main.textContent = '';
   main.append(
     h('header', { class: 'qa-head' }, h('p', { class: 'ls-kicker', text: 'מסלול חיים · ניסיוני' }), h('h1', { id: 'qaH', tabindex: '-1', text: 'בדיקת הדמות בתלת־ממד' }),
-      h('p', { class: 'ls-lead', text: 'דמות אחת, תאורה, מצלמה ותנועה. כל מה שרואים כאן נבנה בקוד על השלד של הדמות, בלי הקלטת תנועה.' })),
+      h('p', { class: 'ls-lead', text: 'דמות אחת, תאורה, מצלמה ותנועה. התנועה היא קליפים מוכנים של הדמות; הקוד מזיז אותה במרחב, מסובב אותה במקום ומחבר בין הקליפים.' })),
     h('div', { class: 'qa-layout' },
       h('div', { class: 'qa-view' }, stageEl, orbitBar, statusEl),
       h('div', { class: 'qa-side' }, presetGroup, clipGroup, camGroup, lightGroup, qualGroup,

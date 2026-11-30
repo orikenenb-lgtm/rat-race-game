@@ -16,7 +16,7 @@ import { reducedMotion } from '../../../motion.js';
      skipIntro  no camera move on the way in
    three.js and the models are fetched only when a scene is really shown in 3D (dynamic import). */
 const STAGE_MOD = '../../view3d/stage.js', EXIT_GUARD_MS = 8000, LOAD_GUARD_MS = 40000;
-const S3 = { stage: null, host: null, status: 'none', reason: null, instance: null, exiting: false, token: 0, mod: null, start: null, tier: null, focus: null, force: false, guard: null, tierNote: null };
+const S3 = { importFailed: false, stage: null, host: null, status: 'none', reason: null, instance: null, exiting: false, token: 0, mod: null, start: null, tier: null, focus: null, force: false, guard: null, tierNote: null };
 const QUALITY = [['auto', 'אוטומטי'], ['high', 'גבוהה'], ['medium', 'בינונית'], ['low', 'נמוכה']];
 const FAIL_TEXT = { 'no-webgl': 'הדפדפן הזה לא מציג תלת־ממד.', 'load-failed': 'קובצי הסצנה לא הגיעו (אולי אין חיבור).', 'load-timeout': 'טעינת הסצנה נמשכה יותר מדי.', 'context-lost': 'התצוגה התלת־ממדית נעצרה (הדפדפן שחרר את הזיכרון הגרפי).', timeout: 'טעינת הסצנה נמשכה יותר מדי.' };
 /** What the button of an action does — the one place both the sheet and the 3D points go through. */
@@ -32,7 +32,11 @@ function drop() {
 function start(ctx, v, flow) {
   const token = ++S3.token, p = prefsOf(ctx), progressed = v.numbers && ((v.numbers.asked || []).length || (v.numbers.inspected || []).length || v.numbers.offers);
   S3.status = 'loading'; S3.reason = null; S3.instance = v.instance; S3.exiting = false;
-  const fail = (reason) => { if (token !== S3.token) return; drop(); S3.status = reason === 'context-lost' ? 'lost' : 'failed'; S3.reason = reason; if (ctx.st && ctx.st.flow.state === 'scene-loading') ctx.send({ type: 'sceneFailed', error: reason }); else { ctx.toast((FAIL_TEXT[reason] || 'התצוגה התלת־ממדית לא נפתחה.') + ' ממשיכים בדף ההחלטה — שום דבר לא אבד.'); ctx.redraw(); } };
+  const fail = (reason) => {
+    if (token !== S3.token) return; drop(); S3.status = reason === 'context-lost' ? 'lost' : 'failed'; S3.reason = reason;
+    const fl = ctx.st ? ctx.st.flow.state : null;
+    if (fl === 'returning') return void ctx.send({ type: 'returned' });        // the stage died on the way out: the way out is completed without it
+    if (fl === 'scene-loading') ctx.send({ type: 'sceneFailed', error: reason }); else { ctx.toast((FAIL_TEXT[reason] || 'התצוגה התלת־ממדית לא נפתחה.') + ' ממשיכים בדף ההחלטה — שום דבר לא אבד.'); ctx.redraw(); } };
   S3.guard = setTimeout(() => fail('load-timeout'), LOAD_GUARD_MS);
   (S3.mod = S3.mod || import(STAGE_MOD)).then((m) => {
     if (token !== S3.token || !S3.host || !S3.host.isConnected) { if (token === S3.token) { S3.status = 'none'; clearTimeout(S3.guard); } return; }
@@ -50,7 +54,7 @@ function start(ctx, v, flow) {
     S3.start = null; S3.host.__stage = stage; stage.sync(v, flow);
     return stage.ready.then(() => { if (token !== S3.token) return null; clearTimeout(S3.guard); S3.status = 'ready'; ctx.redraw(); return stage.enter(); })
       .then(() => { if (token === S3.token && ctx.st && ctx.st.flow.state === 'scene-loading') ctx.send({ type: 'sceneReady' }); });
-  }).catch((e) => { if (e && e.reason === 'aborted') return; console.warn('scene3d: not shown', e); fail(e && e.reason ? e.reason : 'load-failed'); });
+  }).catch((e) => { if (e && e.reason === 'aborted') return; console.warn('scene3d: not shown', e); if (!e || !e.reason) { S3.mod = null; S3.importFailed = true; } fail(e && e.reason ? e.reason : 'load-failed'); });   // no .reason = the code itself did not load
 }
 export const scene3d = {
   /** main.js → what `scene-loading` answers by itself: the plain view when the player chose it, else nothing (the stage answers). */
@@ -62,7 +66,7 @@ export const scene3d = {
   /** main.js, after the page was rebuilt: put the stage into its slot, tell it what the view is now, or let it go. */
   after(ctx) {
     const st = ctx.ui.screen === 'game' ? ctx.st : null, cur = st && st.flow.cur, flow = st ? st.flow.state : null;
-    if (st && (flow === 'rolling' || flow === 'moving' || flow === 'landing') && cur && cur.level && cur.level !== 'A' && !prefsOf(ctx).lite3d && !S3.mod) S3.mod = import(STAGE_MOD).catch(() => { S3.mod = null; });   // the square is known from the roll: fetch the 3D code while the pawn walks
+    if (st && (flow === 'rolling' || flow === 'moving' || flow === 'landing') && cur && cur.level && cur.level !== 'A' && !prefsOf(ctx).lite3d && !S3.mod && !S3.importFailed) { const pm = S3.mod = import(STAGE_MOD); pm.catch(() => { if (S3.mod === pm) { S3.mod = null; S3.importFailed = true; } }); }   // the square is known from the roll: fetch the 3D code while the pawn walks
     const v = cur && cur.scene ? ctx.view : null;
     if (!v) { if (S3.stage || S3.status !== 'none') { drop(); S3.status = 'none'; S3.reason = null; S3.force = false; S3.tier = null; S3.tierNote = null; } return; }
     if (S3.instance && S3.instance !== v.instance) { drop(); S3.status = 'none'; }
@@ -82,7 +86,11 @@ export const scene3d = {
   },
   /** For the page's own notices. */
   get status() { return S3.status; }, get reason() { return S3.reason; },
-  retry(ctx) { drop(); S3.status = 'none'; S3.reason = null; ctx.redraw(); },
+  /** Try again. A module that failed to load stays failed for the life of the page, so then "again" is a reload: every state is
+   *  a save point, and a reload in `scene-loading` starts the load again (CONTRACT-scene §5). */
+  retry(ctx) { if (S3.importFailed) { location.reload(); return; } drop(); S3.status = 'none'; S3.reason = null; ctx.redraw(); },
+  /** Escape closes the conversation (the confirmation sheet has its own Escape). */
+  key(ctx, e) { if (e.key !== 'Escape' || e.defaultPrevented || !ctx.st || ctx.st.flow.state !== 'dialogue' || document.querySelector('dialog[open]')) return false; ctx.send({ type: 'closeDialogue' }, 'act-talk'); return true; },
   walkTo(id) { if (S3.stage && S3.status === 'ready') S3.stage.goTo(id); },
 };
 function stageSlot(ctx, v) {
