@@ -557,12 +557,13 @@ export function createStage(host, opts = {}) {
       npcPose(sit, instant) { poseNpc(!!sit, !!instant); return npc ? npc.pose : null; },
       dressed() { return env ? env.dressed() : null; },
       memory() { return renderer ? { geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures, programs: renderer.info.programs ? renderer.info.programs.length : 0 } : null; },
-      /** Draw now and read a grid of pixels: how many distinct colours, how much of the picture is not the backdrop, how much is loud. */
+      /** Draw now and read a grid of pixels: how many distinct colours, how much of the picture is not the backdrop, how much is loud
+       *  (bright AND strongly saturated — a brown piece of wood in shade is neither). */
       sample(n = 20) {
         if (!renderer || S.status !== 'ready' || renderer.getContext().isContextLost()) return null; tick(0, null, true);
         const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(4), seen = new Set(); renderer.info.reset(); renderer.render(scene, camera);
         const bg = scene.background.clone().convertLinearToSRGB(), b = [bg.r * 255, bg.g * 255, bg.b * 255]; let filled = 0, loud = 0;
-        for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { gl.readPixels(Math.floor((i + 0.5) * w / n), Math.floor((j + 0.5) * h / n), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); seen.add((px[0] >> 4) << 8 | (px[1] >> 4) << 4 | (px[2] >> 4)); if (Math.abs(px[0] - b[0]) + Math.abs(px[1] - b[1]) + Math.abs(px[2] - b[2]) > 40) filled++; const mx = Math.max(px[0], px[1], px[2]), mn = Math.min(px[0], px[1], px[2]); if (mx > 150 && (mx - mn) / mx > 0.72) loud++; }
+        for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { gl.readPixels(Math.floor((i + 0.5) * w / n), Math.floor((j + 0.5) * h / n), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); seen.add((px[0] >> 4) << 8 | (px[1] >> 4) << 4 | (px[2] >> 4)); if (Math.abs(px[0] - b[0]) + Math.abs(px[1] - b[1]) + Math.abs(px[2] - b[2]) > 40) filled++; const mx = Math.max(px[0], px[1], px[2]), mn = Math.min(px[0], px[1], px[2]); if (mx > 185 && (mx - mn) / mx > 0.72) loud++; }
         return { total: n * n, filled, colours: seen.size, loud, size: [w, h] };
       },
       loseContext() { const e = renderer && renderer.getContext().getExtension('WEBGL_lose_context'); if (!e) return false; e.loseContext(); return true; },
