@@ -54,7 +54,12 @@ async def to_shop(pg, wait='play'):
     """Roll until the pawn lands on the shop (seed 7: five rolls). → number of rolls"""
     for n in range(80):
         f = await flow(pg)
-        if f in ('scene-loading', 'scene-active'): break
+        if f in ('scene-loading', 'scene-active'):
+            # merged tree: the board also has desk scenes (college / realty / bank). They are plain decision sheets with no stage —
+            # the walk to the shop leaves them and rolls on. The shop is recognised by the scene's id in the saved state.
+            if (((await state(pg)).get('flow') or {}).get('cur') or {}).get('scene', {}).get('id') == 'shop': break
+            if await pg.locator('[data-k="bar-leave"]').count(): await pg.click('[data-k="bar-leave"]')
+            await pg.wait_for_timeout(150); continue
         if f == 'board-ready' and await pg.locator('#lsRoll').count(): await pg.click('#lsRoll')
         await pg.wait_for_timeout(150)
     if wait: await stage_ready(pg, wait); await pg.wait_for_function("document.getElementById('lsApp').dataset.flow === 'scene-active'")
