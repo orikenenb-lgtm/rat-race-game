@@ -1,6 +1,10 @@
 // מסלול חיים — balance of chapters 1–3: scripted lives through the real engine, by background and by track.
-//   node tools/lifesim-chapters.mjs [--seeds=200] [--months=144] [--styles=steady,random,…] [--out=file.json] [--write]
-//   (--write: docs/life-sim/data/chapters-<seeds>.json; the rules-4 record is chapters-200.json, the rules-3 one chapters-500.json)
+//   node tools/lifesim-chapters.mjs [--seeds=200] [--months=144] [--styles=steady,random,…] [--tracks=…] [--bgs=…]
+//        [--story=on|off] [--rules=4] [--out=file.json] [--write]
+//   STORY ON IS THE DEFAULT MEASUREMENT (since rules 5): the story hook of the game runs every pay day and every style
+//   answers the cards (answerCard below); --story=off is the economy alone, kept as the comparison column.
+//   (--write: docs/life-sim/data/chapters-<seeds>[-r<rules>][-storyoff].json; chapters-200.json is the rules-4 record made
+//    with the story off, chapters-500.json the rules-3 one)
 // Every life moves time ONLY through game.advance() (the central clock with every handler), and takes its decisions through
 // the same functions the board decisions call (sim/study.js, career.js, property.js, invest.js, business.js). The players
 // read only what a player sees (view(st), the open jobs, the quotes) — never a random stream, never a hidden fact.
@@ -147,14 +151,41 @@ function decide(st, track, mem, style = 'steady') {
     else if (w.fund.units > 0 && cash() < cushion(st, 1)) L.invest.sellFund(st, w.fund.units);
   }
 }
-/** One life. → {opened:{2: month|null, 3: month|null}, done3: month|null, healthy, end:{…}} */
-export function life(seed, bg, track, months, style = 'steady') {
-  const st = L.generateOpening(seed, { bg }), mem = {};
-  let bad = 0;
+/**
+ * THE STORY CARD ON THE TABLE (story on): every style answers it from what the card itself shows — the choices on offer,
+ * whether each can be paid for, and what it costs now (game.storyCard: `enabled`, `now.cash`, `kind`). Nothing hidden is read.
+ *   steady    checks first (a `check` choice when there is one), otherwise the card's own default
+ *   cautious  whatever costs the least money now; on a tie the card's default
+ *   greedy    whatever brings the most money now; an opportunity is joined with the largest sum it offers
+ *   spender   whatever costs the most (treats, gifts, lending)
+ *   random    any choice on offer, by whim
+ * An unanswered card answers itself with its default after its waiting time (story.js) — `random` leaves a third of them.
+ */
+function answerCard(st, style, stats) {
+  const c = G.storyCard(st); if (!c) return;
+  const on = c.choices.filter((x) => x.enabled); if (!on.length) return;
+  const cash = (x) => (x.now ? x.now.cash : 0), def = on.find((x) => x.id === c.default) || null;
+  const least = () => on.slice().sort((a, b) => cash(b) - cash(a) || (a === def ? -1 : b === def ? 1 : 0))[0], most = () => on.slice().sort((a, b) => cash(a) - cash(b))[0];
+  let pick;
+  if (style === 'steady') pick = on.find((x) => x.kind === 'check') || def || least();
+  else if (style === 'cautious') pick = least();
+  else if (style === 'greedy') pick = c.kind === 'opportunity' ? most() : least();
+  else if (style === 'spender') pick = most();
+  else { if (whim(st, 'card') < 0.33) return; pick = on[Math.floor(whim(st, 'card-pick') * on.length)]; }
+  st.plan.event = { id: c.id, choice: pick.id };
+  if (stats) stats.cards = (stats.cards || 0) + 1;
+}
+/** One life. → {opened:{2: month|null, 3: month|null}, done3: month|null, healthy, end:{…}}. opt.story: the story hook of the
+ *  game runs every pay day (the default since rules 5); false: the economy alone (`hooks: {}`), the comparison column. */
+export function life(seed, bg, track, months, style = 'steady', opt = {}) {
+  const st = L.generateOpening(seed, { bg, ...(opt.rules ? { rules: opt.rules } : {}) }), mem = {}, story = opt.story !== false, env = story ? undefined : { hooks: {} };
+  let bad = 0, low = st.household.cash;
   for (let m = 0; m < months && st.status === 'active'; m++) {
     Object.assign(st.plan, monthlyPlan(st, track, mem, style));
+    if (story) answerCard(st, style, mem);
     decide(st, track, mem, style);
-    G.advance(st, L.CAL.monthDays, { hooks: {} });
+    G.advance(st, L.CAL.monthDays, env);
+    if (st.household.cash < low) low = st.household.cash;
     if (m % 12 === 11 && L.problems(st).length) bad++;
   }
   const w = st.world, g3 = w.goals[3];
@@ -165,13 +196,13 @@ export function life(seed, bg, track, months, style = 'steady') {
 const median = (a) => { if (!a.length) return null; const s = a.slice().sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
 const pctl = (a, q) => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * q))] : null; };
 export const STYLES = ['steady', 'spender', ...HUMAN];
-export function run({ seeds = 500, months = 144, from = 1, styles = STYLES } = {}) {
-  const out = { note: 'chapters 1–3, scripted lives through the real engine (tools/lifesim-chapters.mjs)', seeds, months, rows: [], unhealthy: 0, lives: 0 };
-  for (const style of styles) for (const track of TRACKS) for (const bg of BGS) {
-    const r = []; for (let s = from; s < from + seeds; s++) r.push(life(s, bg, track, months, style));
+export function run({ seeds = 500, months = 144, from = 1, styles = STYLES, tracks = TRACKS, bgs = BGS, story = true, rules = 0 } = {}) {
+  const out = { note: 'chapters 1–3, scripted lives through the real engine (tools/lifesim-chapters.mjs)', seeds, months, story: story ? 'on' : 'off', rules: rules || L.ECON.rules, rows: [], unhealthy: 0, lives: 0 };
+  for (const style of styles) for (const track of tracks) for (const bg of bgs) {
+    const r = []; for (let s = from; s < from + seeds; s++) r.push(life(s, bg, track, months, style, { story, rules }));
     const pct = (f) => Math.round(r.filter(f).length * 1000 / r.length) / 10, miss = (key, ids) => Object.fromEntries(ids.map((id) => [id, Math.round(r.filter((x) => x.opened2 != null && (key === 'g2' || x.opened3 != null) && !x[key].includes(id)).length * 1000 / Math.max(1, r.filter((x) => x.opened2 != null && (key === 'g2' || x.opened3 != null)).length)) / 10]));
     out.unhealthy += r.reduce((s, x) => s + x.bad, 0); out.lives += r.length;
-    out.rows.push({ style, track, bg, ch2: pct((x) => x.opened2 != null), ch3: pct((x) => x.opened3 != null), done3: pct((x) => x.done3 != null),
+    out.rows.push({ style, track, bg, story: out.story, ch2: pct((x) => x.opened2 != null), ch3: pct((x) => x.opened3 != null), done3: pct((x) => x.done3 != null),
       m2: median(r.filter((x) => x.opened2 != null).map((x) => x.opened2)), m3: median(r.filter((x) => x.opened3 != null).map((x) => x.opened3)), mDone3: median(r.filter((x) => x.done3 != null).map((x) => x.done3)),
       nw: Math.round(median(r.map((x) => x.nw)) / 100), nwP10: Math.round(pctl(r.map((x) => x.nw), 0.1) / 100), nwP90: Math.round(pctl(r.map((x) => x.nw), 0.9) / 100), written: pct((x) => x.written > 0), cert: pct((x) => x.cert), lvl2: pct((x) => x.top >= 2), lvl3: pct((x) => x.top >= 3), prop: pct((x) => x.props > 0), arr: pct((x) => x.arr > 0),
       missing2: miss('g2', ['step', 'second', 'reserve', 'clean', 'grow']), missing3: miss('g3', ['lead', 'abroad', 'sources', 'reserve', 'clean', 'grow', 'depth']) });
@@ -180,7 +211,7 @@ export function run({ seeds = 500, months = 144, from = 1, styles = STYLES } = {
 }
 export function table(out) {
   const pad = (s, n) => String(s == null ? '—' : s).padEnd(n), lines = [];
-  lines.push(`${out.seeds} seeds × ${BGS.length} backgrounds × ${TRACKS.length} tracks × ${out.rows.length / (BGS.length * TRACKS.length)} styles × ${out.months} months = ${out.lives} lives; unhealthy checks: ${out.unhealthy}`);
+  lines.push(`${out.seeds} seeds × ${out.months} months, ${out.rows.length} cells = ${out.lives} lives; rules ${out.rules}; story ${out.story}; unhealthy checks: ${out.unhealthy}`);
   lines.push(pad('style', 9) + pad('track', 10) + pad('bg', 8) + pad('ch2 %', 8) + pad('ch3 %', 8) + pad('ch3 done %', 12) + pad('m→2', 6) + pad('m→3', 6) + pad('m done3', 9) + pad('NW ₪', 10) + pad('p10', 9) + pad('p90', 10) + pad('cert%', 7) + pad('L2%', 6) + pad('L3%', 6) + pad('prop%', 7) + 'arr%');
   for (const r of out.rows) lines.push(pad(r.style, 9) + pad(r.track, 10) + pad(r.bg, 8) + pad(r.ch2, 8) + pad(r.ch3, 8) + pad(r.done3, 12) + pad(r.m2, 6) + pad(r.m3, 6) + pad(r.mDone3, 9) + pad(r.nw, 10) + pad(r.nwP10, 9) + pad(r.nwP90, 10) + pad(r.cert, 7) + pad(r.lvl2, 6) + pad(r.lvl3, 6) + pad(r.prop, 7) + r.arr);
   return lines.join('\n');
@@ -188,12 +219,14 @@ export function table(out) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const arg = (k, d) => { const a = process.argv.find((x) => x.startsWith('--' + k + '=')); return a ? Number(a.split('=')[1]) : d; };
   const sa = process.argv.find((x) => x.startsWith('--styles=')), ta = process.argv.find((x) => x.startsWith('--out='));
-  const t0 = Date.now(), out = run({ seeds: arg('seeds', 500), months: arg('months', 144), styles: sa ? sa.split('=')[1].split(',') : STYLES });
+  const list = (k, d) => { const a = process.argv.find((x) => x.startsWith('--' + k + '=')); return a ? a.split('=')[1].split(',') : d; };
+  const sm = (process.argv.find((x) => x.startsWith('--story=')) || '--story=on').split('=')[1];      // on (the default measurement) | off (the economy alone)
+  const t0 = Date.now(), out = run({ seeds: arg('seeds', 500), months: arg('months', 144), from: arg('from', 1), styles: sa ? sa.split('=')[1].split(',') : STYLES, tracks: list('tracks', TRACKS), bgs: list('bgs', BGS), story: sm !== 'off', rules: arg('rules', 0) });
   if (ta) writeFileSync(ta.split('=')[1], JSON.stringify(out) + '\n');
   console.log(table(out));
   for (const r of out.rows) console.log(r.style.padEnd(9) + r.track.padEnd(10) + r.bg.padEnd(8) + 'missing in ch2 (% of lives in it): ' + JSON.stringify(r.missing2) + '  ch3: ' + JSON.stringify(r.missing3));
   console.log(((Date.now() - t0) / 1000).toFixed(1) + ' s');
-  if (process.argv.includes('--write')) { const dir = new URL('../docs/life-sim/data/', import.meta.url); mkdirSync(dir, { recursive: true }); writeFileSync(new URL('chapters-' + out.seeds + '.json', dir), JSON.stringify(out, null, 1) + '\n'); console.log('written'); }
+  if (process.argv.includes('--write')) { const dir = new URL('../docs/life-sim/data/', import.meta.url); mkdirSync(dir, { recursive: true }); writeFileSync(new URL('chapters-' + out.seeds + '-r' + out.rules + (out.story === 'off' ? '-storyoff' : '') + '.json', dir), JSON.stringify(out, null, 1) + '\n'); console.log('written'); }
   if (process.argv.includes('--quiet')) process.exit(out.unhealthy ? 1 : 0);
   process.exit(out.unhealthy ? 1 : 0);
 }
