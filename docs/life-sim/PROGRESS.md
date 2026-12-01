@@ -717,3 +717,29 @@ passed offer is replaced at once → 6 · the means test counts cash only → 4 
 worn-out study month is charged → 3 · the board shows chapter 1 for ever → 5 · a dangling loan id is healthy → 1 · the
 migration keeps the dangling loan id → the suite stops · rules-3 lives get the lifestyle creep → 2 · the family home
 never ends → 3.
+
+---
+
+## Integration — `work/life-merge` = `work/life-scene3d` + `work/life-globe-fix`, and the Hebrew pass
+
+Worktree `/home/claude/wt-life-merge`. Not pushed, no PR, not deployed. The `lifesim` flag is still off by default.
+
+**Merge** (`6aab3bc`, a normal merge commit). Conflicts: `ASSETS.md` (both kept; the globe is §4), this file (both sections
+kept), `life.html` (both stylesheets: `lifesim-3d.css`, `lifesim-globe.css`), `ui/main.js` (`scene3d.before()` kept).
+`ui/main.js deskSheet()` is deleted: `ui/views/scene.js` reads `sceneView().sheet` itself (CONTRACT-scene §8.6). A desk
+scene (`place.env = desk-<id>`) has no 3D environment, answers `useLite` and is the plain decision sheet.
+One test conflict that git did not see: `lifesim_ui_e2e` section `keys` left the shop while it was still `scene-loading`
+(the globe side's "leave a desk scene" step met the 3D side's loading state); the shop is now recognised by the scene's id.
+
+**Hebrew pass** (the editor's report, 59 findings). Text only; the golden suites are byte-identical. Wording now fixed:
+"קוד החיים" (the seed), "פריים ועוד X%", "הפרק הושלם / מושלם" for completion and "הפרק הבא נפתח" for what follows,
+"כרית ביטחון", "חשבון שלא שולם", "תשלום הלוואה שלא שולם", "הכלי", backgrounds "בית מבוסס / בית ממעמד הביניים / בית שמתקשה
+כלכלית". The shop owner is "בעל החנות / בעלת החנות" by `owner.g` everywhere; the two regular expressions that read display
+text are gone (CONTRACT-scene §8.7: `place.name`, `numbers.equipWorn`; the owner's spoken words are kept apart in
+`scenes/shop.js`). A job may carry `title: 'זכר|נקבה'`; screens show it in the player's form (`ui/text.js jobName`), the
+ledger keeps `name`.
+
+Not changed, and why: the job's `name` "עוזר טכנאי" (it is the salary memo in the ledger — renaming it changes 596 golden
+lives), the tab names and four long button labels of finding H29 (measured at 360 px: they wrap, nothing is cut; the layout
+section passes), "בלוק זמן" (K1, optional), "אחד … שניים" (K5), swapping the forms of the clerk / agent / banker (K15 —
+content, not wording; the three inspection labels were made neutral).
