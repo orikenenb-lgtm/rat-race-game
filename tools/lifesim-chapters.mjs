@@ -26,7 +26,13 @@
 //             the cushion it keeps before buying is anything between none and three months; half the time nothing is
 //             inspected; money goes into the fund in arbitrary parts and is pulled out again in a bad month
 //   greedy    wants the most, now: every extra shift the body stands and no block for people (until it is worn out),
-//             less than half the careful cushion, never inspects, everything above it into the fund
+//             less than half the careful cushion, never inspects, everything above it into the fund — AND LEVERAGE, with
+//             what the game already offers: the biggest property the bank will finance at the smallest own share (a
+//             studio on a 20-year mortgage, else a storage unit on an 8-year one), a shop on the seller's instalments
+//             at the smallest down payment, and a bank loan that goes into the fund. Its risks are the model's own:
+//             the payment moves with prime, an empty month, a repair, a layoff, a fund that falls while the loan stays.
+//   hustler   the greedy style as it was measured on rules 4 (extra shifts, a small cushion, no inspection, NO debt) —
+//             not in the default grid; kept so the two definitions can be compared (--styles=hustler)
 //   cautious  afraid of every mistake: frugal until three months are in hand, a cushion one and a half times the careful
 //             one, never borrows, decides only every second month, studies only when rested, always inspects
 import { writeFileSync, mkdirSync } from 'node:fs';
@@ -42,7 +48,8 @@ const KNOBS = {
   steady: { cushion: () => 1, inspect: () => true, acts: () => true, fund: () => 1, lag: 3 },
   spender: { cushion: () => 1, inspect: () => true, acts: () => true, fund: () => 1, lag: 0 },
   random: { cushion: (st) => whim(st, 'cushion', Math.floor(st.month / 6)) * 1.5, inspect: (st) => whim(st, 'inspect') < 0.5, acts: (st) => whim(st, 'acts') >= 0.33, fund: (st) => whim(st, 'fund'), lag: 18 },
-  greedy: { cushion: () => 0.4, inspect: () => false, acts: () => true, fund: () => 1, lag: 12 },
+  greedy: { cushion: () => 0.4, inspect: () => false, acts: () => true, fund: () => 1, lag: 12, lever: true },
+  hustler: { cushion: () => 0.4, inspect: () => false, acts: () => true, fund: () => 1, lag: 12 },
   cautious: { cushion: () => 1.5, inspect: () => true, acts: (st) => st.month % 2 === 0, fund: () => 0.5, lag: 6 },
 };
 /**
@@ -70,6 +77,7 @@ const HUMAN_POLICY = {
     c.lifestyle = st.arrears.balance > 0 || st.arrangement || st.overdraft.balance > 0 ? 'frugal' : 'normal'; void v;      // never comfortable: every spare shekel is put to work
     return c;
   },
+  hustler(st) { return HUMAN_POLICY.greedy(st); },
   cautious(st) {
     const c = L.POLICIES.steady(st), v = L.view(st); delete c.borrow;
     c.lifestyle = st.household.cash >= v.outgo * 3 && !st.arrangement && st.arrears.balance === 0 ? 'normal' : 'frugal';
@@ -89,10 +97,16 @@ function monthlyPlan(st, track, mem, style) {
   let want = { extra: 0, study: studying && !low ? 2 : 0, side, people: studying && !low ? (st.job ? 0 : 1) : 1 };
   // greedy: works every hour it can stand (a course counts as such) and keeps no block for people — until it is worn out
   // (energy ≤ 3: the promotion screen says so), then it stops the extra shifts and sees people until the energy is back at 6
-  if (style === 'greedy') { const e = st.time.energy; if (e <= 3) mem.tired = true; else if (e >= 6) mem.tired = false;
+  if (style === 'greedy' || style === 'hustler') { const e = st.time.energy; if (e <= 3) mem.tired = true; else if (e >= 6) mem.tired = false;
     const x = st.job && (st.job.hours || 'full') === 'full' && st.job.since < st.month && !mem.tired ? (e >= 7 ? 2 : e >= 5 ? 1 : 0) : 0; want = { extra: studying ? 0 : x, study: studying ? 2 : 0, side, people: mem.tired && !studying ? 1 : 0 }; }
   if (style === 'random') { const r = whim(st, 'plan', Math.floor(st.month / 3)); want = { extra: st.job && (st.job.hours || 'full') === 'full' && st.job.since < st.month && r < 0.25 ? 1 : 0, study: studying ? 2 : 0, side, people: r > 0.6 ? 1 : 0 }; if (want.extra + want.study + want.side + want.people + (st.job ? 5 : 0) > 8) want.people = 0; if (want.extra + want.study + want.side + (st.job ? 5 : 0) > 8) want.extra = 0; }
   if (JSON.stringify(want) !== JSON.stringify(st.time.plan)) out.plan = want;
+  // greedy leverage: a bank loan for the fund — the largest the bank agrees to, when no consumer loan is open, once a property is owned
+  if (KNOBS[style] && KNOBS[style].lever && (track === 'assets' || track === 'mixed') && st.job && !st.arrangement && st.arrears.balance === 0 && st.overdraft.balance === 0
+    && !st.loans.some((l) => !l.kind) && L.property.ownedProps(st).length && st.month - (mem.lastLoan || -99) >= 12) {
+    const amt = [40000, 30000, 20000, 10000].map(S).find((a) => L.loanOffer(st, a, 48).ok);
+    if (amt) { out.borrow = { amount: amt, months: 48, label: 'הלוואה להשקעה' }; mem.lastLoan = st.month; }
+  }
   return out;
 }
 let KNOB = KNOBS.steady;
@@ -113,12 +127,13 @@ function decide(st, track, mem, style = 'steady') {
   if (track === 'business' && !L.business.activeBusiness(st) && !mem.hadShop && st.month - (mem.lastShop || -99) >= 4) {
     mem.lastShop = st.month; mem.shopN = (mem.shopN || 0) + 1;
     const inst = L.shopScene.generate(st.seed, mem.shopN, st.macro.cpiPpm, st.clock.day), price = inst.price;
-    if (cash() >= price + cushion(st, 2) && inst.stated.profit * 30 >= price) {
+    const fin = KNOB.lever && inst.finance.ok ? inst.finance : null, down = fin ? L.money.pctBp(price, fin.minDownBp) : price;      // greedy: the seller's instalments at the smallest down payment
+    if (cash() >= down + cushion(st, 2) && inst.stated.profit * 30 >= price) {
       const h = inst.hidden, events = [{ key: 'lease', type: 'lease', due: inst.created + h.lease.monthsLeft * L.CAL.monthDays, riseBp: h.lease.riseBp, label: 'lease' }];
       if (h.equip.cost > 0) events.push({ key: 'equip', type: 'equip', due: inst.created + h.equip.inDays, amount: h.equip.cost, label: 'equip' });
       if (h.area.kind !== 'none') events.push({ key: 'area', type: h.area.kind, due: inst.created + h.area.inDays, bp: h.area.bp, label: 'area' });
       if (h.debt > 0) events.push({ key: 'debt', type: 'debt', due: st.clock.day + L.SHOP.debtAfterDays, amount: h.debt, label: 'debt' });
-      L.business.openBusiness(st, { id: 'biz' + mem.shopN, name: inst.name, type: inst.type, sub: inst.sub, offer: 'sim', price, down: price, finance: null, payment: 0,
+      L.business.openBusiness(st, { id: 'biz' + mem.shopN, name: inst.name, type: inst.type, sub: inst.sub, offer: 'sim', price, down, finance: fin ? { months: fin.months, spreadBp: fin.spreadBp } : null, payment: fin ? L.money.annuity(price - down, st.macro.primeBp + fin.spreadBp, fin.months) : 0,
         model: { rev: inst.truth.rev, cogsBp: inst.truth.cogsBp, rent: inst.truth.rent, wages: inst.truth.wages, other: inst.truth.other }, liquidation: inst.liquidation, events });
       mem.hadShop = true;
     }
@@ -127,8 +142,17 @@ function decide(st, track, mem, style = 'steady') {
   const biz = L.business.activeBusiness(st);
   if (biz && biz.history.length >= 3 && biz.history.slice(-3).every((r) => r[2] < 0)) L.business.closeBusiness(st, biz.id);
   // a storage unit, checked first (the engineer's fee), bought in cash with a cushion left
-  const owned = P.ownedProps(st);
-  if (wantsAsset && !owned.some((p) => p.kind === 'storage') && st.month - (mem.lastOffer || -99) >= 3) {
+  const owned = P.ownedProps(st), agentRun = track === 'assets' || track === 'mixed' || (w.chapter >= 3 && w.career.top < 3) ? 'agent' : 'self';
+  // greedy: the biggest property the bank will finance, at the smallest own share — the studio (even numbers at the
+  // agent's desk) on 240 months, else the storage unit on 96 — bought unchecked
+  if (KNOB.lever && wantsAsset && !owned.some((p) => p.country === 'il') && st.month - (mem.lastOffer || -99) >= 3) {
+    mem.lastOffer = st.month; mem.offerN = (mem.offerN || 0) + 2;
+    for (const [kind, n] of [['studio', mem.offerN], ['storage', mem.offerN - 1]]) {
+      const o = P.genOffer(st, kind, n), K = L.PROPERTY.kinds[kind], q = P.buyQuote(st, o, { down: L.money.pctBp(o.price, K.minDownBp), months: K.maxMonths, manage: agentRun });
+      if (q.ok && cash() >= q.cash + cushion(st, 2)) { P.buy(st, o, { down: q.down, months: q.months, manage: agentRun }); break; }
+    }
+  }
+  if (!KNOB.lever && wantsAsset && !owned.some((p) => p.kind === 'storage') && st.month - (mem.lastOffer || -99) >= 3) {
     mem.lastOffer = st.month; mem.offerN = (mem.offerN || 0) + 2; const n = mem.offerN - 1;      // odd numbers are storage units at the agent's desk
     const o = P.genOffer(st, 'storage', n), fee = P.inspectFee(st, o), price = o.defect > 0 ? o.price - Math.floor(o.defect * 0.8) : o.price, q = P.buyQuote(st, o, { price });
     const look = KNOB.inspect(st), q2 = look ? q : P.buyQuote(st, o, {});
@@ -142,11 +166,11 @@ function decide(st, track, mem, style = 'steady') {
   }
   // the fund: once a storage unit is owned, what is above five months of outgo goes in, in steps; it is sold when the
   // cushion is gone, and in chapter 3 when it would pay for the flat abroad (the money arrives three days later)
-  if ((track === 'assets' || track === 'mixed') && P.ownedProps(st).some((p) => p.kind === 'storage')) {
+  if ((track === 'assets' || track === 'mixed') && P.ownedProps(st).some((p) => p.kind === 'storage' || (KNOB.lever && p.country === 'il'))) {
     const spare = cash() - cushion(st, 5), o = w.chapter >= 3 && !P.ownedProps(st).some((p) => p.country !== 'il') ? L.worldDecisions.offerOf(st, 'flat_pt') : null;
     const need = o ? L.invest.payCost(o.price, w.market.eurPpm).total + Math.floor(L.invest.payCost(o.price, w.market.eurPpm).base * 0.04) + cushion(st, 5) : 0;
     if (o && w.fund.units > 0 && cash() + L.invest.fundRealisable(st) >= need) L.invest.sellFund(st, w.fund.units);
-    else if (!(o && cash() >= need) && spare >= S(3000) && L.invest.buyQuote(st, S(3000)).ok) L.invest.buyFund(st, Math.max(S(1000), Math.floor(Math.min(style === 'greedy' ? spare : S(10000), spare) * KNOB.fund(st) / S(1000)) * S(1000)));
+    else if (!(o && cash() >= need) && spare >= S(3000) && L.invest.buyQuote(st, S(3000)).ok) L.invest.buyFund(st, Math.max(S(1000), Math.floor(Math.min(style === 'greedy' || style === 'hustler' ? spare : S(10000), spare) * KNOB.fund(st) / S(1000)) * S(1000)));
     else if (style === 'random' && w.fund.units > 0 && whim(st, 'panic') < 0.04) L.invest.sellFund(st, w.fund.units);
     else if (w.fund.units > 0 && cash() < cushion(st, 1)) L.invest.sellFund(st, w.fund.units);
   }
