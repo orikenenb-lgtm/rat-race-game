@@ -17,6 +17,7 @@ import { post } from '../ledger.js';
 import { mix32, hashStr } from '../rng.js';
 import { schedule } from '../clock.js';
 import { FUND, MARKET } from '../content/invest/fund.js';
+import { ECON, rulesOf } from '../content/economy.js';
 import { clamp, note } from './util.js';
 import { toArrangement, settleArrangement } from './credit.js';   // (a cycle: used inside onSettle only)
 
@@ -42,9 +43,9 @@ const swing = (st, what, amp) => Math.round((draw(st, 'mkt:' + what + ':a:' + st
 export function stepMarket(st) {
   const k = st.world.market; if (k.m >= st.month) return false;
   k.m = st.month;
-  const reg = st.macro.regime, P = MARKET.prop, E = MARKET.eur;
-  k.fundPpm = signed(k.fundPpm, FUND.driftBp[reg] + swing(st, 'fund', FUND.noiseBp));
-  k.propPpm = signed(k.propPpm, P.driftBp[reg] + swing(st, 'prop', P.noiseBp) - Math.round((st.macro.primeBp - P.primeMidBp) * P.primePullBp / 100));
+  const reg = st.macro.regime, P = MARKET.prop, E = MARKET.eur, V5 = rulesOf(st).v5 ? ECON.v5 : null;      // rules ≥ 5: the swing of the fund and the path of property prices are ECON.v5's
+  k.fundPpm = signed(k.fundPpm, FUND.driftBp[reg] + swing(st, 'fund', V5 ? V5.fundNoiseBp : FUND.noiseBp));
+  k.propPpm = signed(k.propPpm, (V5 ? V5.prop.driftBp : P.driftBp)[reg] + swing(st, 'prop', V5 ? V5.prop.noiseBp : P.noiseBp) - Math.round((st.macro.primeBp - P.primeMidBp) * P.primePullBp / 100));
   k.eurPpm = clamp(signed(k.eurPpm, Math.round((E.mid - k.eurPpm) * E.pullBp / E.mid) + swing(st, 'eur', E.noiseBp)), E.min, E.max);
   k.hist.push([st.month, k.fundPpm, k.propPpm, k.eurPpm]); if (k.hist.length > 36) k.hist.shift();
   return true;

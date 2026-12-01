@@ -13,7 +13,8 @@ import { propRealisable, forceList, releaseForced } from './property.js';
 const C = ECON.credit;
 
 /** What the player earns in an ordinary month now: the net pay of the job, and what a shop left after tax last month. */
-export const earnedNow = (st) => (st.job ? netPay(st.job.gross) : 0) + (Array.isArray(st.assets) ? st.assets.reduce((s, a) => s + (a && a.kind === 'business' && a.status === 'active' && a.last && a.last.net > 0 ? a.last.net : 0), 0) : 0);
+const extraGross = (st) => (rulesOf(st).v5 && ECON.v5.creepExtraBp > 0 && st.job && (st.job.hours || 'full') === 'full' && st.time && st.time.plan ? pctBp((st.time.plan.extra | 0) * Math.floor((st.job.base || st.job.gross) / ECON.time.extra.payDivisor), ECON.v5.creepExtraBp) : 0);   // rules ≥ 5: the planned extra shifts are income too
+export const earnedNow = (st) => (st.job ? netPay(st.job.gross + extraGross(st)) : 0) + (Array.isArray(st.assets) ? st.assets.reduce((s, a) => s + (a && a.kind === 'business' && a.status === 'active' && a.last && a.last.net > 0 ? a.last.net : 0), 0) : 0);
 /**
  * rules ≥ 4 — A LIFESTYLE GROWS WITH THE INCOME: on top of the table, a "normal" or a "comfortable" month costs a share
  * (ECON.v4.creep.bp) of what is earned above ECON.v4.creep.above (at this month's prices). A frugal month costs the table
@@ -21,7 +22,9 @@ export const earnedNow = (st) => (st.job ? netPay(st.job.gross) : 0) + (Array.is
  * first year (chapter 1) keeps the economy it was tuned to (03-ECONOMY §16). The status screen prints it.
  */
 export const lifestyleCreep = (st, lifestyle = st.household.lifestyle) => (rulesOf(st).v4 && st.world && st.world.chapter >= 2 ? pctBp(Math.max(0, earnedNow(st) - indexed(S(ECON.v4.creep.above), st.macro.cpiPpm)), ECON.v4.creep.bp[lifestyle] || 0) : 0);
-export const livingCost = (st, lifestyle = st.household.lifestyle) => indexed(S(ECON.living[st.household.housing.kind][lifestyle]), st.macro.cpiPpm) + lifestyleCreep(st, lifestyle);
+/** The living table of where the life lives: on rules ≥ 5 a room in a shared flat has its own (ECON.v5.roomLiving). */
+export const livingTable = (st) => (rulesOf(st).v5 && st.household.housing.kind === 'room' ? ECON.v5.roomLiving : ECON.living[st.household.housing.kind]);
+export const livingCost = (st, lifestyle = st.household.lifestyle) => indexed(S(livingTable(st)[lifestyle]), st.macro.cpiPpm) + lifestyleCreep(st, lifestyle);
 export const loanPayments = (st) => st.loans.reduce((s, l) => s + Math.min(l.payment, l.balance + monthInterest(l.balance, l.rateBp)), 0);
 /** This month's payment of a running debt arrangement (0 when there is none). */
 export const arrangementDue = (st) => { const a = st.arrangement; if (!a) return 0; const i = monthInterest(a.balance, a.rateBp); return Math.min(Math.max(a.payment, i + 1), a.balance + i); };
@@ -187,7 +190,7 @@ export function stepSettle(st, K) {
 /** Step 8 (part) — the overdraft limit follows the pay; the unpaid-bills streak. */
 export function monthEndCredit(st) {
   const m = st.month;
-  st.overdraft.limit = st.arrangement ? 0 : Math.max(S(C.overdraftBase), st.job && st.job.since < m ? pctBp(netPay(st.job.gross), C.overdraftSalaryBp) : 0);
+  st.overdraft.limit = st.arrangement ? 0 : Math.max(S(rulesOf(st).v5 ? ECON.v5.overdraftBase : C.overdraftBase), st.job && st.job.since < m ? pctBp(netPay(st.job.gross), C.overdraftSalaryBp) : 0);
   st.arrears.streak = st.arrears.balance > 0 ? st.arrears.streak + 1 : 0;
 }
 /** Collapse: unpaid bills worth three ordinary months, or one loan missed three months in a row. */

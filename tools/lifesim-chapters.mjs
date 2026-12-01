@@ -88,7 +88,7 @@ const policyOf = (style) => HUMAN_POLICY[style] || L.POLICIES[style];
 export const TRACKS = ['career', 'career+', 'assets', 'business', 'mixed'];
 export const BGS = ['rich', 'middle', 'poor'];
 
-function monthlyPlan(st, track, mem, style) {
+function monthlyPlan(st, track, mem, style, opt = {}) {
   const c = policyOf(style)(st), out = {};
   if (c.apply) out.apply = c.apply;
   if (c.lifestyle && c.lifestyle !== st.household.lifestyle) out.lifestyle = c.lifestyle;
@@ -101,6 +101,15 @@ function monthlyPlan(st, track, mem, style) {
     const x = st.job && (st.job.hours || 'full') === 'full' && st.job.since < st.month && !mem.tired ? (e >= 7 ? 2 : e >= 5 ? 1 : 0) : 0; want = { extra: studying ? 0 : x, study: studying ? 2 : 0, side, people: mem.tired && !studying ? 1 : 0 }; }
   if (style === 'random') { const r = whim(st, 'plan', Math.floor(st.month / 3)); want = { extra: st.job && (st.job.hours || 'full') === 'full' && st.job.since < st.month && r < 0.25 ? 1 : 0, study: studying ? 2 : 0, side, people: r > 0.6 ? 1 : 0 }; if (want.extra + want.study + want.side + want.people + (st.job ? 5 : 0) > 8) want.people = 0; if (want.extra + want.study + want.side + (st.job ? 5 : 0) > 8) want.extra = 0; }
   if (JSON.stringify(want) !== JSON.stringify(st.time.plan)) out.plan = want;
+  // A SMALLER HOME (the route the game offers a budget that does not close — sim/credit.js stepMove): someone who pays the
+  // rent of a place of their own moves to a room in a shared flat when the month's pay does not cover the month's ordinary
+  // outgo, or when less than one month of outgo is left in the account. --room=always: whenever the pay leaves less than
+  // a tenth (measured once: with the lifestyle that grows with the income that is almost everybody, for life).
+  // steady / cautious / greedy do it as soon as they see it; random gets round to it in half of the half-years; spender never.
+  if (opt.room !== false && st.household.housing.kind === 'rent' && !st.arrangement && st.job && style !== 'spender') {
+    const v = L.view(st), thin = opt.room === 'always' ? v.netPay - v.outgo < v.netPay / 10 : v.netPay + v.support < v.outgo || st.household.cash < v.outgo;
+    if (thin && (style !== 'random' || whim(st, 'room', Math.floor(st.month / 6)) < 0.5)) out.move = 'room';
+  }
   // greedy leverage: a bank loan for the fund — the largest the bank agrees to, when no consumer loan is open, once a property is owned
   if (KNOBS[style] && KNOBS[style].lever && (track === 'assets' || track === 'mixed') && st.job && !st.arrangement && st.arrears.balance === 0 && st.overdraft.balance === 0
     && !st.loans.some((l) => !l.kind) && L.property.ownedProps(st).length && st.month - (mem.lastLoan || -99) >= 12) {
@@ -205,7 +214,7 @@ export function life(seed, bg, track, months, style = 'steady', opt = {}) {
   const st = L.generateOpening(seed, { bg, ...(opt.rules ? { rules: opt.rules } : {}) }), mem = {}, story = opt.story !== false, env = story ? undefined : { hooks: {} };
   let bad = 0, low = st.household.cash;
   for (let m = 0; m < months && st.status === 'active'; m++) {
-    Object.assign(st.plan, monthlyPlan(st, track, mem, style));
+    delete st.plan.move; Object.assign(st.plan, monthlyPlan(st, track, mem, style, opt));
     if (story) answerCard(st, style, mem);
     decide(st, track, mem, style);
     G.advance(st, L.CAL.monthDays, env);
@@ -220,10 +229,10 @@ export function life(seed, bg, track, months, style = 'steady', opt = {}) {
 const median = (a) => { if (!a.length) return null; const s = a.slice().sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
 const pctl = (a, q) => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * q))] : null; };
 export const STYLES = ['steady', 'spender', ...HUMAN];
-export function run({ seeds = 500, months = 144, from = 1, styles = STYLES, tracks = TRACKS, bgs = BGS, story = true, rules = 0 } = {}) {
+export function run({ seeds = 500, months = 144, from = 1, styles = STYLES, tracks = TRACKS, bgs = BGS, story = true, rules = 0, room = true } = {}) {
   const out = { note: 'chapters 1–3, scripted lives through the real engine (tools/lifesim-chapters.mjs)', seeds, months, story: story ? 'on' : 'off', rules: rules || L.ECON.rules, rows: [], unhealthy: 0, lives: 0 };
   for (const style of styles) for (const track of tracks) for (const bg of bgs) {
-    const r = []; for (let s = from; s < from + seeds; s++) r.push(life(s, bg, track, months, style, { story, rules }));
+    const r = []; for (let s = from; s < from + seeds; s++) r.push(life(s, bg, track, months, style, { story, rules, room }));
     const pct = (f) => Math.round(r.filter(f).length * 1000 / r.length) / 10, miss = (key, ids) => Object.fromEntries(ids.map((id) => [id, Math.round(r.filter((x) => x.opened2 != null && (key === 'g2' || x.opened3 != null) && !x[key].includes(id)).length * 1000 / Math.max(1, r.filter((x) => x.opened2 != null && (key === 'g2' || x.opened3 != null)).length)) / 10]));
     out.unhealthy += r.reduce((s, x) => s + x.bad, 0); out.lives += r.length;
     out.rows.push({ style, track, bg, story: out.story, ch2: pct((x) => x.opened2 != null), ch3: pct((x) => x.opened3 != null), done3: pct((x) => x.done3 != null),
@@ -245,7 +254,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const sa = process.argv.find((x) => x.startsWith('--styles=')), ta = process.argv.find((x) => x.startsWith('--out='));
   const list = (k, d) => { const a = process.argv.find((x) => x.startsWith('--' + k + '=')); return a ? a.split('=')[1].split(',') : d; };
   const sm = (process.argv.find((x) => x.startsWith('--story=')) || '--story=on').split('=')[1];      // on (the default measurement) | off (the economy alone)
-  const t0 = Date.now(), out = run({ seeds: arg('seeds', 500), months: arg('months', 144), from: arg('from', 1), styles: sa ? sa.split('=')[1].split(',') : STYLES, tracks: list('tracks', TRACKS), bgs: list('bgs', BGS), story: sm !== 'off', rules: arg('rules', 0) });
+  const t0 = Date.now(), out = run({ seeds: arg('seeds', 500), months: arg('months', 144), from: arg('from', 1), styles: sa ? sa.split('=')[1].split(',') : STYLES, tracks: list('tracks', TRACKS), bgs: list('bgs', BGS), story: sm !== 'off', rules: arg('rules', 0), room: process.argv.includes('--room=off') ? false : process.argv.includes('--room=always') ? 'always' : true });
   if (ta) writeFileSync(ta.split('=')[1], JSON.stringify(out) + '\n');
   console.log(table(out));
   for (const r of out.rows) console.log(r.style.padEnd(9) + r.track.padEnd(10) + r.bg.padEnd(8) + 'missing in ch2 (% of lives in it): ' + JSON.stringify(r.missing2) + '  ch3: ' + JSON.stringify(r.missing3));
