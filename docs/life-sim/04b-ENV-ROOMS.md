@@ -61,8 +61,8 @@ Everything the QA page downloads for the room — three.js, the code, the player
 
 | Environment / dressing | low | medium | high | props (medium / high) | draw calls · triangles a frame (low / medium / high) |
 |---|---|---|---|---|---|
-| `home-room` / `rich` | 2.43 MB (24 files) | 3.97 MB (30) | 5.28 MB (35) | 6 / 11 | 12 · 18,302 / 28 · 104,950 / 38 · 171,124 |
-| `home-room` / `middle` | 2.43 MB (24 files) | 3.97 MB (30) | 4.88 MB (33) | 6 / 9 | 12 · 17,988 / 28 · 104,326 / 34 · 147,678 |
+| `home-room` / `rich` | 2.43 MB (24 files) | 3.87 MB (29) | 5.28 MB (35) | 5 / 11 | 12 · 18,302 / 26 · 99,302 / 38 · 171,124 |
+| `home-room` / `middle` | 2.43 MB (24 files) | 3.87 MB (29) | 4.88 MB (33) | 5 / 9 | 12 · 17,988 / 26 · 98,678 / 34 · 147,678 |
 | `home-room` / `poor` | 2.43 MB (24 files) | 3.72 MB (28) | 4.55 MB (30) | 4 / 6 | 12 · 17,730 / 24 · 92,568 / 28 · 134,340 |
 | `flat-first` / `moving-in` | 2.39 MB (24 files) | 3.88 MB (32) | 4.71 MB (35) | 8 / 11 | 13 · 18,052 / 35 · 107,646 / 41 · 155,892 |
 | `flat-first` / `settled` | 2.39 MB (24 files) | 3.88 MB (32) | 4.81 MB (35) | 8 / 11 | 12 · 18,376 / 34 · 108,300 / 40 · 159,146 |
