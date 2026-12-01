@@ -149,24 +149,24 @@ One mesh, one material, pivot at the base centre, metres; the 1024² base-colour
 
 | File | Bytes | Source bytes | Triangles | Size as produced (m) | Tier that downloads it | In the scene (placement, scale and tint: `env-home.js` / `env-flat.js`) |
 |---|---|---|---|---|---|---|
-| `armchair.glb` | 118,844 | 270,200 | 4,000 | 0.946 × 0.9 × 0.928 | high, high | home: the armchair (well-off); red-orange taken down — saturation 40 %, tint 0.80 / 0.78 / 0.76 |
-| `backpack.glb` | 160,444 | 186,420 | 3,000 | 0.38 × 0.459 × 0.352 | high, high | home: the school backpack |
-| `bookshelf.glb` | 303,420 | 566,500 | 7,999 | 1.595 × 1.8 × 0.816 | high, high | home: the bookshelf (well-off; scaled to 0.96 × 0.37 m) |
-| `coffee_table.glb` | 67,408 | 176,204 | 2,000 | 1 × 0.201 × 0.638 | high, high | flat: the low table by the mattress; saturation 60 % |
+| `armchair.glb` | 118,844 | 270,200 | 4,000 | 0.946 × 0.9 × 0.928 | high | home: the armchair (well-off); red-orange taken down — saturation 40 %, tint 0.80 / 0.78 / 0.76 |
+| `backpack.glb` | 160,444 | 186,420 | 3,000 | 0.38 × 0.459 × 0.352 | high | home: the school backpack |
+| `bookshelf.glb` | 303,420 | 566,500 | 7,999 | 1.595 × 1.8 × 0.816 | high | home: the bookshelf (well-off; scaled to 0.96 × 0.37 m) |
+| `coffee_table.glb` | 67,408 | 176,204 | 2,000 | 1 × 0.201 × 0.638 | high | flat: the low table by the mattress; saturation 60 % |
 | `desk_chair.glb` | 108,376 | 299,328 | 3,000 | 0.507 × 0.85 × 0.582 | medium, high | home: the desk chair — a seat |
 | `dining_table_two.glb` | 74,160 | 243,588 | 2,000 | 1.11 × 0.75 × 0.858 | medium, high | flat: the table for two |
 | `floor_lamp.glb` | 95,608 | 238,084 | 2,500 | 0.495 × 1.599 × 0.495 | medium, high | flat: the standing lamp |
 | `folding_chair.glb` | 106,556 | 168,616 | 3,000 | 0.45 × 0.8 × 0.392 | medium, high | flat: two folding chairs — seats; red taken down — saturation 34 %, tint 0.8 |
-| `gas_hob.glb` | 119,896 | 200,500 | 3,000 | 0.601 × 0.134 × 0.443 | high, high | flat: the two-burner hob on the kit's unit |
+| `gas_hob.glb` | 119,896 | 200,500 | 3,000 | 0.601 × 0.134 × 0.443 | high | flat: the two-burner hob on the kit's unit |
 | `guitar.glb` | 149,424 | 343,864 | 3,000 | 0.369 × 1 × 0.111 | medium, high | home: the guitar in the corner (well-off and middle) |
 | `kitchenette.glb` | 162,016 | 282,172 | 5,000 | 0.862 × 1.2 × 0.614 | medium, high | flat: the kitchen unit with the sink |
 | `mattress_floor.glb` | 130,972 | 320,468 | 2,500 | 1.908 × 0.514 × 1.157 | medium, high | flat: the mattress on the floor |
 | `mini_fridge.glb` | 50,612 | 60,184 | 1,500 | 0.572 × 0.849 × 0.638 | medium, high | flat: the small fridge |
-| `nightstand_lamp.glb` | 112,768 | 274,480 | 3,000 | 0.597 × 0.95 × 0.571 | medium, high | home: bedside table with lamp (well-off and middle) |
-| `old_laptop.glb` | 111,716 | 126,676 | 2,000 | 0.358 × 0.275 × 0.322 | high, high | home: the laptop on the desk |
-| `rug.glb` | 86,564 | 357,168 | 800 | 1.799 × 0.021 × 1.207 | high, high | home: the rug (well-off and middle); colour taken down to 70 % |
+| `nightstand_lamp.glb` | 112,768 | 274,480 | 3,000 | 0.597 × 0.95 × 0.571 | high | home: bedside table with lamp (well-off and middle) |
+| `old_laptop.glb` | 111,716 | 126,676 | 2,000 | 0.358 × 0.275 × 0.322 | high | home: the laptop on the desk |
+| `rug.glb` | 86,564 | 357,168 | 800 | 1.799 × 0.021 × 1.207 | high | home: the rug (well-off and middle); colour taken down to 70 % |
 | `single_bed.glb` | 209,420 | 387,552 | 5,000 | 1.619 × 0.956 × 2 | medium, high | home: the bed (scaled to 1.0 m wide) |
-| `suitcase.glb` | 121,752 | 146,316 | 3,500 | 0.322 × 0.701 × 0.279 | high, high | flat: the suitcase of the first days; saturation 80 % |
+| `suitcase.glb` | 121,752 | 146,316 | 3,500 | 0.322 × 0.701 × 0.279 | high | flat: the suitcase of the first days; saturation 80 % |
 | `teen_desk.glb` | 108,788 | 186,272 | 4,000 | 0.897 × 0.76 × 0.599 | medium, high | home: the desk under the window |
 | `wardrobe.glb` | 151,724 | 251,828 | 4,999 | 1.638 × 2 × 1.086 | medium, high | home: the wardrobe (scaled to 1.2 × 0.6 × 1.95 m) |
 | `washing_machine.glb` | 125,288 | 188,856 | 4,000 | 0.575 × 0.852 × 0.627 | medium, high | flat: the washing machine |

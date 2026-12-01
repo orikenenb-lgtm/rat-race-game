@@ -49,7 +49,7 @@ export const HOME = Object.freeze({
   /** Generated props (assets/lifesim/rooms/, docs/life-sim/ASSETS.md §4): the lowest tier that downloads each. */
   FILES: Object.freeze({
     single_bed: { file: R + 'single_bed.glb', tier: 'medium' }, teen_desk: { file: R + 'teen_desk.glb', tier: 'medium' }, desk_chair: { file: R + 'desk_chair.glb', tier: 'medium' },
-    wardrobe: { file: R + 'wardrobe.glb', tier: 'medium' }, nightstand_lamp: { file: R + 'nightstand_lamp.glb', tier: 'medium' }, guitar: { file: R + 'guitar.glb', tier: 'medium' },
+    wardrobe: { file: R + 'wardrobe.glb', tier: 'medium' }, nightstand_lamp: { file: R + 'nightstand_lamp.glb', tier: 'high' }, guitar: { file: R + 'guitar.glb', tier: 'medium' },
     backpack: { file: R + 'backpack.glb', tier: 'high' }, old_laptop: { file: R + 'old_laptop.glb', tier: 'high' }, rug: { file: R + 'rug.glb', tier: 'high', tint: [0.9, 0.9, 0.92], sat: 0.7 },
     bookshelf: { file: R + 'bookshelf.glb', tier: 'high' }, armchair: { file: R + 'armchair.glb', tier: 'high', tint: [0.8, 0.78, 0.76], sat: 0.4 },
   }),

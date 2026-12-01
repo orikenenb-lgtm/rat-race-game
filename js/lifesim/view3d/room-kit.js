@@ -7,8 +7,8 @@
 import { PAL, crate } from './kit.js';
 
 export const RPAL = Object.freeze({
-  linen: 0xe8e0d2, blanket: 0x5f8f8c, blanketWarm: 0xb9785a, blanketGrey: 0x8c8f96, pillow: 0xf3eee4, mattress: 0xdcd6c8,
-  rugA: 0xa46b55, rugB: 0xe3d3b4, rugC: 0x4f7f86, denim: 0x4a5f7d, cloth: 0xa7b0a0, clothWarm: 0xc98f6a, book1: 0x8a4b3c, book2: 0x3f6f7a, book3: 0xc9a44c, book4: 0x5b6e4a,
+  linen: 0xe8e0d2, blanket: 0x5f8f8c, blanketWarm: 0xa98470, blanketGrey: 0x8c8f96, pillow: 0xf3eee4, mattress: 0xdcd6c8,
+  rugA: 0xa3735f, rugB: 0xe3d3b4, rugC: 0x4f7f86, denim: 0x4a5f7d, cloth: 0xa7b0a0, clothWarm: 0xc98f6a, book1: 0x8a4b3c, book2: 0x3f6f7a, book3: 0xc9a44c, book4: 0x5b6e4a,
   appliance: 0xe9e8e3, applianceDark: 0x3c4046, hob: 0x26282c, laptop: 0x4a4f58, screen: 0x9fc4d6, guitar: 0xae7b42, guitarDark: 0x5a3a1e, strap: 0x2b3340, shade: 0xe9d7b0,
   sky: 0xcfe6f2, skyWarm: 0xf6e2c0, stain: 0xb7a888, patch: 0xdacfb9, curtain: 0xc9b79a, curtainRich: 0x7f9a9c, hall: 0x9c8468, hallDark: 0x6e5a44,
 });
@@ -54,7 +54,7 @@ export function tableTwoKit(b, o = {}) {
 /** A low coffee table: a slab on two short feet. 1.0 × 0.64, 0.2 high. */
 export function coffeeTableKit(b, o = {}) {
   const w = o.w || 1.0, d = o.d || 0.64;
-  b.box('satin', [0, 0.17, 0], [w, 0.06, d], o.colour || PAL.wood, { ao: 1 });
+  b.box('satin', [0, 0.17, 0], [w, 0.06, d], o.colour || 0x9a7a5e, { ao: 1 });
   for (const x of [-1, 1]) b.box('matte', [x * (w / 2 - 0.12), 0.07, 0], [0.12, 0.14, d - 0.1], PAL.woodDark, { ao: 0.75 });
   b.blob([0, 0.006, 0], [w + 0.4, d + 0.4], 0.45);
 }
@@ -122,14 +122,14 @@ export function laptopKit(b) {
 }
 /** A folding chair: thin metal legs, a seat at 0.45 and a back. Faces +Z. */
 export function foldingChairKit(b, o = {}) {
-  const col = o.colour || 0xa9604a, m = PAL.steel;
+  const col = o.colour || 0x9a6c5e, m = PAL.steel;
   for (const x of [-1, 1]) { b.box('satin', [x * 0.19, 0.4, -0.04], [0.02, 0.84, 0.02], m, { ao: 0.9, rotX: 0.2 }); b.box('satin', [x * 0.19, 0.22, 0.03], [0.02, 0.5, 0.02], m, { ao: 0.9, rotX: -0.42 }); }
   b.box('matte', [0, 0.45, 0.02], [0.38, 0.03, 0.34], col, { ao: 1 }); b.box('matte', [0, 0.7, -0.115], [0.38, 0.16, 0.025], col, { ao: 1, rotX: 0.2 });
   b.blob([0, 0.006, 0], [0.7, 0.65], 0.38);
 }
 /** An upholstered armchair: 0.9 wide, seat at 0.42. Faces +Z. */
 export function armchairKit(b, o = {}) {
-  const col = o.colour || 0xa8684f;
+  const col = o.colour || 0x98766a;
   b.box('matte', [0, 0.24, 0.02], [0.86, 0.3, 0.8], col, { ao: 0.76 }); b.box('matte', [0, 0.42, 0.06], [0.6, 0.1, 0.62], col, { ao: 1, lift: 1.06 });
   b.box('matte', [0, 0.6, -0.34], [0.86, 0.6, 0.18], col, { ao: 0.85 }); for (const x of [-1, 1]) b.box('matte', [x * 0.38, 0.45, 0.04], [0.14, 0.3, 0.76], col, { ao: 0.9 });
   for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.box('matte', [x * 0.36, 0.045, z * 0.32], [0.05, 0.09, 0.05], PAL.woodDark, { ao: 0.7 });
