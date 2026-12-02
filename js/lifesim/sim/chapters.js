@@ -34,12 +34,14 @@ export { CHAPTERS, chapterOf, TRACKS, remember, goalsFor };
 export const goalsOfLife = (st, ch) => goalsFor(ch, st.rules);
 const v4 = (st) => !!rulesOf(st).v4;
 /** The wording of a goal for this life: `text4` on rules ≥ 4 where the goal has one. */
-const textOf = (st, g) => (v4(st) && g.text4 ? g.text4 : g.text);
+const textOf = (st, g) => { const t = v4(st) && g.text4 ? g.text4 : g.text; return t.includes('{months}') ? t.replace('{months}', monthsWord(g, numOf(st, g, 'months'))) : t; };
+/** The number of a goal as it is written in its sentence: the goal's own Hebrew word for it, else digits ("ב־15"). */
+const monthsWord = (g, n) => (g.words && g.words[n] != null ? g.words[n] : '־' + n);
 const newGoals = (st) => ({ done: {}, lost: {}, c: { second: 0, abroad: 0, sources: 0, lead: 0, clean: 0, biz: 0, strong: 0 }, base: { nw: netWorth(st), m: st.month }, completed: null });
 const bizActive = (st) => st.assets.some((a) => a && a.status === 'active');
 const bizMonths = (st) => st.assets.reduce((mx, a) => Math.max(mx, a && a.kind === 'business' ? a.months | 0 : 0), 0);
-/** A number of a goal for this life: `<key>4` on rules ≥ 4 where the goal has one. */
-const numOf = (st, g, key) => (v4(st) && g[key + '4'] != null ? g[key + '4'] : g[key]);
+/** A number of a goal for this life: `<key>5` on rules ≥ 5, `<key>4` on rules ≥ 4, where the goal has one. */
+const numOf = (st, g, key) => (rulesOf(st).v5 && g[key + '5'] != null ? g[key + '5'] : v4(st) && g[key + '4'] != null ? g[key + '4'] : g[key]);
 const reserveNeed = (st, g) => monthlyOutgo(st) * numOf(st, g, 'months') + st.world.props.reduce((s, p) => s + (p.status === 'sold' ? 0 : carryCost(st, p) * g.propMonths), 0);
 
 /** Does a goal hold now? `gw` is the chapter's working memory, `now` what this bills day saw. */

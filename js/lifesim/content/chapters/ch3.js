@@ -10,7 +10,8 @@
 // a shop that has run two years and ended a year of months with a profit, or two years of rent from a tenant — reaches lead + depth + sources (by its
 // `strong` alternative: one source of income that carries the household 1.2 times over for a year) + the three held goals
 // = 6 of 7 without ever buying a property; a life that spreads out (a flat abroad, two sources) reaches 6 without the depth.
-// A goal that carries `rules: n` exists only for a life on rules ≥ n; a field ending in `4` is read only on rules ≥ 4.
+// A goal that carries `rules: n` exists only for a life on rules ≥ n; a field ending in `4` is read only on rules ≥ 4,
+// one ending in `5` only on rules ≥ 5.
 export const CHAPTER3_GOALS = Object.freeze([
   { id: 'lead', kind: 'lead', tracks: ['career', 'business'], keep: 'once', level: 3, months: 6,
     text: 'אחריות על אחרים: דרגה 3 בעבודה, או שישה חודשים שבהם נכס או עסק שלך נוהל בידי מישהו אחר והשאיר רווח' },
@@ -24,8 +25,11 @@ export const CHAPTER3_GOALS = Object.freeze([
     text: 'כרית ביטחון: ארבעה חודשי הוצאות בחשבון, ועוד שלושה חודשי עלויות קבועות לכל נכס — בלי מינוס' },
   { id: 'clean', kind: 'clean', tracks: ['stability'], keep: 'held', months: 12, regain: 3,
     text: '12 חודשים רצופים בפרק הזה בלי חשבון שלא שולם ובלי פיגור בהלוואה' },
-  { id: 'grow', kind: 'grow', tracks: ['assets', 'career'], keep: 'held', months: 9,
-    text: 'השווי הנקי גדל בתשעה חודשי הוצאות מאז שהפרק נפתח' },
+  // RULES ≥ 5 (03-ECONOMY §19.3, §20): fifteen months of outgo instead of nine — nine was passed by almost every life that
+  // was not in trouble. ONE source of truth: the number (`months` / `months5`) is also the number in the sentence —
+  // `{months}` is written from it by sim/chapters.js (`words` gives the Hebrew spelling where there is one).
+  { id: 'grow', kind: 'grow', tracks: ['assets', 'career'], keep: 'held', months: 9, months5: 15, words: { 9: 'תשעה', 15: '־15' },
+    text: 'השווי הנקי גדל ב{months} חודשי הוצאות מאז שהפרק נפתח' },
   { id: 'depth', kind: 'depth', rules: 4, tracks: ['career', 'business', 'assets'], keep: 'once', level: 3, cert: true, seniorMonths: 24, bizMonths: 24, bizProfitMonths: 12, rentMonths: 24,
     text: 'עומק במסלול אחד: דרגה 3 בעבודה יחד עם תעודה מקצועית, או 24 חודשי משכורת בדרגה 2 ומעלה; עסק שפעל 24 חודשים ו־12 מהם הסתיימו ברווח; או 24 חודשים שבהם שוכר שילם לך שכר דירה' },
 ]);
