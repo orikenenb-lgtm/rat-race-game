@@ -475,7 +475,7 @@ async def sec_extra(b):
         await ctx.close()
 
 # ---------------------------------------------------------------- per tier: what is downloaded, props, shadow, draw calls
-LIMIT = {'low': 2.5, 'medium': 4.0, 'high': 99}
+LIMIT = {'low': 2.5, 'medium': 4.0, 'high': 99}   # MiB (2^20 bytes), the one unit of every lifesim download budget; the `totalMB` keys of download-env.json are MiB too
 PERF = {'low': (24, 30000), 'medium': (60, 140000), 'high': (75, 215000)}   # draw calls · triangles per frame, the shadow pass included
 PERF2 = {'lisbon-street': {'low': (24, 34000), 'medium': (60, 190000), 'high': (95, 330000)}}   # [life-env2] the street: four house fronts and a tram
 async def sec_budget(b):
@@ -495,7 +495,7 @@ async def sec_budget(b):
                 hero = [k for k in glb if k.startswith('hero-n') and 'anims' not in k]; other = [k for k in glb if k.startswith(('parent-', 'friend-', 'manager-', 'mentor-', 'colleague-', 'local-')) and 'anims' not in k]
                 rightfiles = len(hero) == 1 and len(other) == 1 and all(k.endswith(suffix[q]) and (q != 'high' or not k.endswith(('-lo.glb', '-md.glb'))) for k in hero + other)
                 out[f'{env}/{dress}/{q}'] = {'totalMB': round(t, 2), 'bytes': sum(sizes.values()), 'files': len(sizes), 'models': glb, 'props': st['props'], 'shadowMap': st['shadowMap'], 'drawCalls': st['drawCalls'], 'triangles': st['triangles'], 'geometries': st['geometries'], 'textures': st['textures'], 'programs': st['programs']}
-                check(t <= LIMIT[q] and rightfiles, f'budget {env} / {dress} / {q}: {t:.2f} MB in {len(sizes)} files in all — three.js, the code, the player, the other person, {st["props"]["wanted"]} props; uncompressed, as this server sends them{"" if LIMIT[q] > 50 else f" (limit {LIMIT[q]} MB)"}; models: {", ".join(sorted(hero + other))}')
+                check(t <= LIMIT[q] and rightfiles, f'budget {env} / {dress} / {q}: {t:.2f} MiB in {len(sizes)} files in all — three.js, the code, the player, the other person, {st["props"]["wanted"]} props; uncompressed, as this server sends them{"" if LIMIT[q] > 50 else f" (limit {LIMIT[q]} MiB)"}; models: {", ".join(sorted(hero + other))}')
                 wanted = {'low': 0}.get(q); pr = st['props']
                 check(pr['failed'] == 0 and pr['loaded'] == pr['wanted'] and (pr['wanted'] == 0) == (q == 'low') and st['shadowMap'] == {'low': 0, 'medium': 1024, 'high': 2048}[q] and st['env']['props'] == pr['wanted'], f'budget {env} / {dress} / {q}: {pr["loaded"]} generated props in place (low: kit stand-ins only), shadow map {st["shadowMap"] or "none — contact blobs"}')
                 lim = PERF2.get(env, PERF)[q]
@@ -506,7 +506,7 @@ async def sec_budget(b):
     json.dump({**old, **out}, open(path, 'w'), indent=1, ensure_ascii=False)
     for env, E in ENVS.items():
         m = {q: max(out[f'{env}/{d}/{q}']['totalMB'] for d in E['dress']) for q in ('low', 'medium', 'high')}; p = {q: max(out[f'{env}/{d}/{q}']['props']['wanted'] for d in E['dress']) for q in ('medium', 'high')}
-        check(m['low'] < m['medium'] < m['high'] and p['medium'] < p['high'], f'budget {env}: each tier is really lighter — worst dressing {m["low"]} / {m["medium"]} / {m["high"]} MB (low / medium / high)')
+        check(m['low'] < m['medium'] < m['high'] and p['medium'] < p['high'], f'budget {env}: each tier is really lighter — worst dressing {m["low"]} / {m["medium"]} / {m["high"]} MiB (low / medium / high)')
 
 # ---------------------------------------------------------------- WebGL context loss
 async def sec_lost(b):

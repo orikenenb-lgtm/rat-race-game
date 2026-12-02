@@ -21,8 +21,8 @@ ONLY = set(OPT['only'].split(',')) if OPT.get('only') else None
 SHOT = os.environ.get('RR_SHOTS', '/home/claude/audit/shots/life-int2') + '/'
 LIFE = BASE + 'life.html?ff=lifesim'
 TO = 120000
-MB = 1048576
-BUDGET = {'low': 2.5 * MB, 'medium': 4.0 * MB, 'high': 99 * MB}   # the limits of tests/lifesim_env_e2e.py (`budget`, LIMIT), in its unit: MB = 2^20 bytes, as docs/life-sim/data/download-env.json; high has no limit there
+MiB = 1048576   # every lifesim download budget is in MiB (2^20 bytes): the env, scene3d and int suites, download-*.json and the docs
+BUDGET = {'low': 2.5 * MiB, 'medium': 4.0 * MiB, 'high': 99 * MiB}   # the limits of tests/lifesim_env_e2e.py (`budget`, LIMIT); high has no limit there
 results = []; SINKS = []; ERRS = []
 def log(*a): print(*a, flush=True)
 def check(cond, msg):
@@ -98,7 +98,7 @@ async def sec_places(b):
             aria = await pg.get_attribute('#lsStoryStage canvas', 'aria-label'); check(aria and 'ברשימה' in aria, f'{tag}: the canvas says that every action is also in the list')
             await pg.wait_for_timeout(700); total = sum(v for u, v in pg.sizes.items() if '/vendor/three/' in u or '/view3d/' in u or '/assets/lifesim/' in u)
             TIERS[save] = (s['tier'], total)
-            check(s['tier'] in BUDGET and 5e5 < total <= BUDGET[s['tier']], f'{tag}: the picture downloaded {total / MB:.3f} MB ({total} bytes) on tier {s["tier"]} (limit {BUDGET.get(s["tier"], 0) / MB:.1f} MB)')
+            check(s['tier'] in BUDGET and 0.5 * MiB < total <= BUDGET[s['tier']], f'{tag}: the picture downloaded {total / MiB:.3f} MiB ({total} bytes) on tier {s["tier"]} (limit {BUDGET.get(s["tier"], 0) / MiB:.1f} MiB)')
             over = await pg.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth + 1"); check(not over, f'{tag}: no horizontal scroll')
             await shot(pg, f'{save}_{vp["width"]}')
             vis = await pg.evaluate("(() => { const s = document.getElementById('lsStorySlot').getBoundingClientRect(), h = document.getElementById('lsStoryH').getBoundingClientRect(), c = document.querySelector('#lsStory .ls-choice').getBoundingClientRect(); return { slotBottom: Math.round(s.bottom), head: Math.round(h.top), choice: Math.round(c.top), h: innerHeight }; })()")
@@ -165,7 +165,9 @@ async def main():
             try: await fn(b)
             except Exception as e: check(False, f'{name}: the section stopped — {type(e).__name__}: {str(e)[:300]}')
         await b.close()
-    if TIERS: log('downloads in the game: ' + json.dumps({k: [t, round(v / MB, 3), v] for k, (t, v) in TIERS.items()}, ensure_ascii=False))
+    if TIERS:
+        log('downloads in the game (MiB = 2^20 bytes): ' + json.dumps({k: [t, round(v / MiB, 3), v] for k, (t, v) in TIERS.items()}, ensure_ascii=False))
+        check(all(t == 'low' and v <= 2.5 * MiB for t, v in TIERS.values()), f'downloads: every place of this suite is on the low tier in the game and within 2.5 MiB ({ {k: round(v / MiB, 3) for k, (t, v) in TIERS.items()} })')
     for s in SINKS:
         if getattr(s, 'violations', None): check(False, f'the Supabase guard recorded a request: {s.violations[:2]}')
     check(not ERRS, f'no page error and no console error in any section ({ERRS[:3]})')

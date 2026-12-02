@@ -22,7 +22,9 @@ SHOT = os.environ.get('RR_SHOTS', '/home/claude/audit/shots/life-int') + '/'
 AXE = os.path.join(HERE, 'vendor', 'axe-core', 'axe.min.js')
 LIFE = BASE + 'life.html?ff=lifesim'
 TO = 90000
-BUDGET = {'low': 2.5e6, 'medium': 4.0e6, 'high': 5.6e6}          # the limits of tests/lifesim_env_e2e.py (`budget`); high is not asserted there
+MiB = 1048576   # [life-int2] every lifesim download budget is in MiB (2^20 bytes): the env and scene3d suites, int2_e2e, download-*.json and the docs
+BUDGET = {'low': 2.5 * MiB, 'medium': 4.0 * MiB, 'high': 5.6 * MiB}   # the limits of tests/lifesim_env_e2e.py (`budget`, LIMIT); high is not asserted there
+PLACES = {}      # [life-int2] place → (tier, bytes) as downloaded in the game; reported and asserted at the end
 results = []; SINKS = []; ERRS = []
 def log(*a): print(*a, flush=True)
 def check(cond, msg):
@@ -133,7 +135,8 @@ async def sec_home(b):
         check(sorted(p['id'] for p in pts) == ['pt-exit', 'pt-talk'] and all(p['action'] in acts for p in pts), f'home {tag}: the picture has two points, and each is also a button of the card ({acts})')
         aria = await pg.get_attribute('#lsStoryStage canvas', 'aria-label'); check(aria and 'ברשימה' in aria, f'home {tag}: the canvas says that every action is also in the list')
         await pg.wait_for_timeout(600); total = sum(v for u, v in pg.sizes.items() if '/vendor/three/' in u or '/view3d/' in u or '/assets/lifesim/' in u)
-        check(s['tier'] in BUDGET and total <= BUDGET[s['tier']] and total > 5e5, f'home {tag}: the picture downloaded {total / 1e6:.2f} MB on tier {s["tier"]} (limit {BUDGET.get(s["tier"], 0) / 1e6:.1f} MB)')
+        PLACES[f'home-room {tag}'] = (s['tier'], total)
+        check(s['tier'] in BUDGET and total <= BUDGET[s['tier']] and total > 0.5 * MiB, f'home {tag}: the picture downloaded {total / MiB:.3f} MiB ({total} bytes) on tier {s["tier"]} (limit {BUDGET.get(s["tier"], 0) / MiB:.1f} MiB)')
         await pg.locator('#lsStory').scroll_into_view_if_needed(); await shot(pg, f'home_room_story_{tag}')
         if vp is P390:
             # the point on the parent → the choices get the focus; then answer from the list
@@ -182,7 +185,8 @@ async def sec_flat(b):
     check(s['env'] == 'flat-first' and s['dress'] in ('moving-in', 'settled') and npc['cast'] == 'friend-m' and not any('parent-' in u for u in pg.reqs), f'flat: "דפיקה בדלת" opens in flat-first ({s["dress"]}) with the friend')
     pts = await ev(pg, f"{ST}.debug.points()"); check(sorted(p['id'] for p in pts) == ['pt-exit', 'pt-talk'], 'flat: the same two points')
     await pg.wait_for_timeout(600); total = sum(v for u, v in pg.sizes.items() if '/vendor/three/' in u or '/view3d/' in u or '/assets/lifesim/' in u)
-    check(s['tier'] in BUDGET and total <= BUDGET[s['tier']], f'flat: {total / 1e6:.2f} MB on tier {s["tier"]} (limit {BUDGET.get(s["tier"], 0) / 1e6:.1f} MB)')
+    PLACES['flat-first'] = (s['tier'], total)
+    check(s['tier'] in BUDGET and total <= BUDGET[s['tier']] and total > 0.5 * MiB, f'flat: {total / MiB:.3f} MiB ({total} bytes) on tier {s["tier"]} (limit {BUDGET.get(s["tier"], 0) / MiB:.1f} MiB)')
     await pg.locator('#lsStory').scroll_into_view_if_needed(); await shot(pg, 'flat_first_story_390'); await ctx.close()
 
 async def sec_status3(b):
@@ -277,6 +281,9 @@ async def main():
             try: await fn(b)
             except Exception as e: check(False, f'{name}: the section stopped — {type(e).__name__}: {str(e)[:300]}')
         await b.close()
+    if PLACES:   # [life-int2] the places of this suite as the game downloads them, in MiB; every one on the low tier and inside 2.5 MiB
+        log('downloads in the game (MiB = 2^20 bytes): ' + json.dumps({k: [t, round(v / MiB, 3), v] for k, (t, v) in PLACES.items()}, ensure_ascii=False))
+        check(all(t == 'low' and v <= 2.5 * MiB for t, v in PLACES.values()), f'downloads: every place of this suite is on the low tier in the game and within 2.5 MiB ({ {k: round(v / MiB, 3) for k, (t, v) in PLACES.items()} })')
     for s in SINKS:
         if getattr(s, 'violations', None): check(False, f'the Supabase guard recorded a request: {s.violations[:2]}')
     check(not ERRS, f'no page error and no console error in any section ({ERRS[:3]})')

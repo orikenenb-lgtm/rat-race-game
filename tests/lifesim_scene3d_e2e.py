@@ -482,14 +482,19 @@ async def sec_phone(b):
     ctx, pg = await enter_shop(b, P390, name='phone-sticky', touch=True); await tap_point(pg, 'way-in', True); await arrive(pg); await owner_ready(pg)
     await pg.click('[data-sec="offer"]'); await pg.locator('[data-action="offer-500"]').scroll_into_view_if_needed(); r = await pg.evaluate("() => { const r = document.getElementById('ls3dSlot').getBoundingClientRect(), b = document.querySelector('[data-action=\"offer-500\"]').getBoundingClientRect(); return [r.top, r.bottom, b.top, innerHeight]; }")
     check(r[0] >= -1 and r[1] > 260 and r[2] >= r[1] - 1, f'phone 390: with the list of offers in use the picture is still on screen (it spans {r[0]:.0f}…{r[1]:.0f} px, the offer button starts at {r[2]:.0f})')
-    await pg.click('[data-action="offer-500"]'); await confirm(pg); await adv(pg, 0.6); ow = await ev(pg, f"{ST}.debug.owner()"); h = await ev(pg, f"{ST}.debug.hero()"); o = (await state(pg))['scenes']['list']['shop-1']['offers'][0]
+    # [life-int2] the stage's clock is frozen from the offer to the read: the reaction starts when the answer reaches the picture and is
+    # then 0.6 s old by the scene's own clock — not by however long the confirm dialog and a busy machine took (the player's clip had ended once)
+    await ev(pg, f"{ST}.debug.freeze(true)")
+    try:
+        await pg.click('[data-action="offer-500"]'); await confirm(pg); await adv(pg, 0.6); ow = await ev(pg, f"{ST}.debug.owner()"); h = await ev(pg, f"{ST}.debug.hero()"); o = (await state(pg))['scenes']['list']['shop-1']['offers'][0]
+    finally: await ev(pg, f"{HAS} && {ST}.debug.freeze(false)")
     check(ow['clip'] in ('success', 'disappointment', 'talk') and h['clip'] in ('success', 'disappointment'), f'phone 390: both react to the answer to the offer (accepted: {o["accepted"]} → the owner plays "{ow["clip"]}", the player "{h["clip"]}")')
     await adv(pg, 0.6); await shot(pg, '390_phone_offer_reaction_page', slot=False); await ctx.close()
 
 # ---------------------------------------------------------------- what the scene downloads, per tier (asserted)
 async def sec_budget(b):
     out = {}
-    for q, limit in (('low', 2.5), ('medium', 4.0), ('high', 99)):
+    for q, limit in (('low', 2.5), ('medium', 4.0), ('high', 99)):   # MiB (2^20 bytes), the one unit of every lifesim download budget; the `…MB` keys of download-scene3d.json are MiB too
         ctx, pg = await new_page(b, P390, name='budget-' + q, touch=True, prefs={'q3d': q, 'skipIntro': True}); sizes = {}
         async def on_resp(r, sizes=sizes):
             u = r.url
@@ -500,7 +505,7 @@ async def sec_budget(b):
         await opening(pg); await to_shop(pg); await pg.wait_for_timeout(300); entry = dict(sizes)
         await owner_ready(pg); await pg.wait_for_function(f"{ST}.stats().props.loaded + {ST}.stats().props.failed === {ST}.stats().props.wanted", timeout=TO); await pg.wait_for_timeout(500)
         e = sum(entry.values()) / 1048576; t = sum(sizes.values()) / 1048576; out[q] = {'entryMB': round(e, 2), 'entryFiles': len(entry), 'totalMB': round(t, 2), 'totalFiles': len(sizes), 'models': {k: v for k, v in sizes.items() if k.endswith('.glb')}}
-        check(t <= limit and any(k.endswith({'low': '-lo.glb', 'medium': '-md.glb', 'high': 'hero-n.glb'}[q]) for k in entry), f'budget {q}: the scene downloads {t:.2f} MB in {len(sizes)} files in all — three.js, the scene code, the player, the owner, the props; uncompressed, as this server sends them{"" if limit > 50 else f" (limit {limit} MB)"}; {e:.2f} MB of it had arrived a moment after the street could be walked')
+        check(t <= limit and any(k.endswith({'low': '-lo.glb', 'medium': '-md.glb', 'high': 'hero-n.glb'}[q]) for k in entry), f'budget {q}: the scene downloads {t:.2f} MiB in {len(sizes)} files in all — three.js, the scene code, the player, the owner, the props; uncompressed, as this server sends them{"" if limit > 50 else f" (limit {limit} MiB)"}; {e:.2f} MiB of it had arrived a moment after the street could be walked')
         await ctx.close()
     DATA['budget'] = out; json.dump(out, open(os.path.join(ROOT, 'docs', 'life-sim', 'data', 'download-scene3d.json'), 'w'), indent=1)
 
