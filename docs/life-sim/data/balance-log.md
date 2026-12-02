@@ -149,3 +149,20 @@ Why 2a and 2d are not met, in one paragraph each: 03-ECONOMY §19.3.
 7. `story.js` reads `ECON.living` for its estimate of the monthly outgo; for a life in a shared flat on rules 5 it is
    ₪900–1,000 low (normal / comfortable).
 
+## 8. The last full run (on the tree of this commit; every suite run, none skipped)
+
+| Suite | Result |
+|---|---|
+| `lifesim_balance` (new) | 37 passed, 0 failed |
+| `lifesim_chapters` (section J: 15,000 lives on rules 5, story on) | 72 passed, 0 failed |
+| `lifesim_core` · `clock` · `flow` · `golden` · `invest` · `property` · `recovery` | 172 · 83 · 68 · 30 · 49 · 84 · 90 passed, 0 failed |
+| `lifesim_review` · `scene_nav` · `shop` · `story` · `study` · `time` · `view3d` | 167 · 68 · 72 · 109 · 58 · 75 · 221 passed, 0 failed |
+| `lifesim_fixes` · `lifesim_board_story` | 175 · 52 passed, 0 failed |
+| `flags` · `saves` · `preload` | 19 · 156 · 221 passed, 0 failed |
+| `guard_lint.py` | 0 violations |
+| `node tools/build-edge.mjs --check` | exit 0 |
+| `tools/lifesim-golden6.mjs` | rules 3, 4 and 5: 720 / 720 hashes identical each |
+| `lifesim_ui_e2e.py` (once, port 15310 — the numbers a new life shows changed, and the suite names the rules number) | 228 passed, 0 failed |
+
+Not run: `lifesim_3d_e2e.py`, `lifesim_globe_e2e.py`, `lifesim_scene3d_e2e.py` (nothing they read was touched).
+
