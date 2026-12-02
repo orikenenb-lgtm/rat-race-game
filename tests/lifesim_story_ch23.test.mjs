@@ -1,0 +1,514 @@
+// מסלול חיים — the story of chapters 2 and 3, the second parent, the arc turns and the dream thread.
+// Run: node tests/lifesim_story_ch23.test.mjs      Pure Node: no browser, no network.
+// Sections: A schema and wording of every new event and turn · B every string rendered for 3 forms × 3 backgrounds × both
+// forms of every character · C every choice through the real month (ledger balanced, a healthy life stays healthy) ·
+// D follow-ups fire in their window, take the other branch when the chance fails, and are dropped when they no longer hold ·
+// E the gates: rules number, chapter, dream, background, determinism · F pitches are never a strategy · G the arcs fire
+// from memory · H 90 lives × 60 months.
+//
+// The later chapters exist only for a life on rules >= LATER_RULES (5). On a tree whose economy has no RULES[5] yet, a
+// test life is given `rules = 5` by hand: the simulation then reads the newest rules it has (rulesOf falls back), and the
+// one thing problems() says about such a state — "rules 5" — is set aside here, and ONLY while RULES[5] does not exist.
+import * as L from '../js/lifesim/index.js';
+import * as Story from '../js/lifesim/story.js';
+import { EVENTS, SIGNAL_EVENTS, LATER_EVENTS } from '../js/lifesim/content/events/index.js';
+import { CH2_BASE, CH2_FOLLOWUPS, CH3_BASE, CH3_FOLLOWUPS, DREAM_THREAD } from '../js/lifesim/content/events/later.js';
+import { ROLES, TURNS } from '../js/lifesim/content/people.js';
+import { LATER_RULES, LATER_ROLES, LATER_TURNS } from '../js/lifesim/content/people_later.js';
+import { DREAMS, TEMPLATES } from '../js/lifesim/content/openings.js';
+import { RULES } from '../js/lifesim/content/economy.js';
+
+let pass = 0, fail = 0;
+const ok = (c, msg) => { if (c) pass++; else { fail++; console.log('FAIL ' + msg); } };
+const eq = (a, b, msg) => { const x = JSON.stringify(a), y = JSON.stringify(b); ok(x === y, msg + (x === y ? '' : `\n     got      ${x.slice(0, 700)}\n     expected ${y.slice(0, 300)}`)); };
+const clone = (x) => JSON.parse(JSON.stringify(x));
+const { ledger: LG } = L;
+const byId = Object.fromEntries(LATER_EVENTS.map((e) => [e.id, e]));
+const BASE2 = CH2_BASE, BASE3 = CH3_BASE, FOL = [...CH2_FOLLOWUPS, ...CH3_FOLLOWUPS, ...DREAM_THREAD.filter((e) => !e.base)];
+const BASES = LATER_EVENTS.filter((e) => e.base);
+const HAS5 = !!RULES[LATER_RULES];
+const sick = (st) => [...L.problems(st).filter((p) => HAS5 || !/rules 5/.test(p)), ...Story.problems(st)];
+const FORMS = ['m', 'f', 'n'], BGS = ['rich', 'middle', 'poor'];
+const U = (o = {}) => ({ card: 0.99, followUp: 0, variant: 0.5, delay: 0, ...o });
+
+/** A chapter opened by hand, the way sim/chapters.js openChapter leaves it. */
+function openCh(st, n) {
+  const w = st.world;
+  for (let k = 2; k <= n; k++) { if (w.opened[k] != null) continue; w.chapter = k; w.opened[k] = st.month;
+    w.goals[k] = { done: {}, lost: {}, c: { second: 0, abroad: 0, sources: 0, lead: 0, clean: 0, biz: 0, strong: 0 }, base: { nw: L.netWorth(st), m: st.month }, completed: null };
+    if (k === 3 && !w.countries.includes('pt')) w.countries.push('pt'); }
+  return st;
+}
+/** A life on the later rules, with the story created and the second parent in the cast. No card is on the table. */
+function life(seed, opts = {}, ch = 2) {
+  const st = L.generateOpening(seed, opts); st.rules = LATER_RULES; openCh(st, ch);
+  Story.step(st, { u: U() });
+  const S = st.story; S.current = null; S.pending = []; S.opp.started = 0; S.opp.ended = 0; S.opp.outcome = 'lapsed';
+  for (const k of Object.keys(S.seen)) { delete S.seen[k]; delete S.count[k]; }
+  return st;
+}
+function force(st, id, variant = null) {
+  const S = st.story; S.current = { id, shown: st.month, variant, from: null, choice: null }; S.seen[id] = st.month; S.count[id] = (S.count[id] || 0) + 1;
+}
+const tokens = (s) => [...String(s).matchAll(/\{([a-z.]+):([^{}]*)\}/g)].map((m) => [m[1], m[2]]);
+const memosOf = (ch) => ch.effects.flatMap((e) => Object.values(e).filter(Array.isArray).map((x) => x[2]).filter((x) => typeof x === 'string'));
+const textsOf = (ev) => [ev.title, ev.context, ...(ev.variants || []).map((v) => v.context), ...ev.choices.flatMap((c) => [c.label, c.later, ...memosOf(c)])].filter(Boolean);
+const follows = (ch) => ch.effects.filter((e) => e.follow).flatMap((e) => [e.follow, e.follow.else].filter(Boolean));
+const needsOf = (ev) => [...((ev.when && ev.when.need) || []), ...ev.choices.flatMap((c) => [...(c.need || []), ...c.effects.flatMap((e) => e.if || [])]), ...(ev.variants || []).flatMap((v) => v.need || [])];
+
+/* ------------------------------------------------------------------ A. schema and wording */
+{
+  const ids = LATER_EVENTS.map((e) => e.id), old = new Set([...EVENTS, ...SIGNAL_EVENTS].map((e) => e.id));
+  ok(new Set(ids).size === ids.length && ids.every((id) => !old.has(id)), 'A the new event ids are unique and collide with no existing event');
+  ok(!EVENTS.some((e) => byId[e.id]) && LATER_EVENTS.every((e) => !EVENTS.includes(e)), 'A the new events are kept apart from EVENTS (an older life never sees them in its pool)');
+  eq([BASE2.length >= 14 && BASE2.length <= 18, BASE3.length >= 14 && BASE3.length <= 18], [true, true], `A 14–18 base events per chapter (chapter 2: ${BASE2.length}, chapter 3: ${BASE3.length})`);
+  const withFollow = (list) => list.filter((e) => e.choices.some((c) => follows(c).length)).length;
+  ok(withFollow(BASE2) * 3 >= BASE2.length && withFollow(BASE3) * 3 >= BASE3.length, `A at least a third of the base events of each chapter have a delayed follow-up (${withFollow(BASE2)}/${BASE2.length}, ${withFollow(BASE3)}/${BASE3.length})`);
+  const roleIds = [...ROLES, ...LATER_ROLES].map((r) => r.id);
+  const VOCAB = ['if', 'rel', 'trust', 'mem', 'flag', 'unflag', 'time', 'energy', 'out', 'in', 'lend', 'repay', 'writeoff', 'invest', 'grant', 'payout', 'dividend', 'meet', 'leave', 'back', 'oppEnd', 'follow'];
+  const USED = new Set();
+  const sample = life(11, { bg: 'middle', tpl: 'm2' }, 3);
+  sample.job = { id: 'service', gross: 720000, since: 0, raises: 0, ending: false }; sample.story.people.partner.met = true; sample.story.people.employer.present = true;
+  sample.story.shop = { instance: 'x', asset: null, state: 'declined', since: 0 };
+  const shape = [], cond = [], links = [], gate = [], moneyOnly = [], noFree = [], count = [], vocab = [];
+  const scheduled = new Set();
+  for (const ev of LATER_EVENTS) {
+    if (!ev.title || !ev.context || !['story', 'follow-up'].includes(ev.kind) || !['good', 'neutral', 'hard'].includes(ev.tone) || !ev.feel || !Array.isArray(ev.cast)) shape.push(ev.id + ' fields');
+    if (ev.choices.length < 2 || ev.choices.length > 5) count.push(ev.id + ' ' + ev.choices.length);
+    for (const v of ev.variants || [null]) {                                  // what a player can actually be offered at once: 2–4
+      const shown = ev.choices.filter((c) => !(c.need || []).some((n) => n.startsWith('variant:') && !n.slice(8).split(',').includes(v && v.id)));
+      const flagPairs = shown.filter((c) => (c.need || []).some((n) => /^!?flag:/.test(n))).length;      // "raise" / "start": one of the two is offered
+      if (shown.length - (flagPairs > 1 ? 1 : 0) < 2 || shown.length - (flagPairs > 1 ? 1 : 0) > 4) count.push(ev.id + '/' + (v && v.id) + ' offers ' + shown.length);
+    }
+    if (new Set(ev.choices.map((c) => c.id)).size !== ev.choices.length) shape.push(ev.id + ' choice ids');
+    if (!ev.default || !ev.choices.some((c) => c.id === ev.default)) shape.push(ev.id + ' default');
+    if (ev.kind === 'follow-up' && ev.base) shape.push(ev.id + ' follow-up in the pool');
+    if (ev.kind === 'story' && !ev.base) shape.push(ev.id + ' story event outside the pool');
+    if (ev.must || ev.opp) shape.push(ev.id + ' must / opp is not for the later chapters');
+    for (const pid of [...ev.cast, ...(ev.about || [])]) if (!roleIds.includes(pid)) shape.push(ev.id + ' cast ' + pid);
+    const inCast = (pid) => ev.cast.includes(pid) || (ev.about || []).includes(pid);
+    const shopOk = needsOf(ev).some((n) => /^shop:/.test(n)) || (ev.assets || []).includes('@shop');
+    const check = (strs, extra) => { for (const [k, body] of strs.filter(Boolean).flatMap(tokens)) {
+      if (k === 'name' || k === 'title') { if (!inCast(body) && !extra.includes(body)) shape.push(ev.id + ' names ' + body + ' who is not in its cast'); }
+      else if (k === 'shop' || k === 'g.owner') { if (!shopOk) shape.push(ev.id + ' speaks of a shop it does not require'); }
+      else if (k.startsWith('g.')) { if (!inCast(k.slice(2)) && !extra.includes(k.slice(2))) shape.push(ev.id + ' uses the form of ' + k.slice(2) + ' who is not in its cast'); }
+      else if (k === 'amt') { /* resolved in section B, per variant */ }
+      else if (k !== 'g') shape.push(ev.id + ' unknown token ' + k);
+    } };
+    check([ev.title, ev.context, ...(ev.variants || []).map((v) => v.context)], []);
+    for (const ch of ev.choices) {
+      check([ch.label, ch.later, ...memosOf(ch)], (ch.need || []).filter((n) => n.startsWith('present:')).map((n) => n.slice(8)));
+      if (!ch.label || !Array.isArray(ch.effects) || !['money', 'time', 'check', 'postpone', 'decline', 'other'].includes(ch.kind)) shape.push(ev.id + '.' + ch.id + ' label / effects / kind');
+      for (const m of memosOf(ch)) if (/\{g[.:]/.test(m)) shape.push(ev.id + '.' + ch.id + ' a ledger memo carries a form token');
+      for (const e of ch.effects) { const keys = Object.keys(e); for (const k of keys) { USED.add(k); if (!VOCAB.includes(k)) vocab.push(ev.id + '.' + ch.id + ' ' + k); }
+        if (keys.filter((k) => k !== 'if').length !== 1) vocab.push(ev.id + '.' + ch.id + ' an effect does exactly one thing'); }
+      for (const t of follows(ch)) {
+        if (!byId[t.id]) links.push(ev.id + '.' + ch.id + ' → unknown ' + t.id); else if (byId[t.id].base) links.push(ev.id + ' schedules a pool event ' + t.id);
+        if (!(t.after[0] >= 1 && t.after[1] >= t.after[0])) links.push(ev.id + ' after');
+        scheduled.add(t.id);
+      }
+    }
+    for (const c of needsOf(ev)) { try { Story.test(c, sample, sample.story, { variant: 'x' }); } catch (e) { cond.push(ev.id + ': ' + c); } if (/^!?bg:/.test(c)) cond.push(ev.id + ' tests bg: ' + c); }
+    if (ev.base) { const want = BASE2.includes(ev) ? 2 : BASE3.includes(ev) ? 3 : null, g = ((ev.when && ev.when.need) || []).find((n) => /^chapter>=\d$/.test(n));
+      if (!g || (want && g !== 'chapter>=' + want)) gate.push(ev.id + ' ' + g); }
+    // an effect that carries `if: ['variant:…']` counts only in the variants it names
+    const live = (e, v) => !e.if || e.if.every((c) => { const m = /^(!?)variant:(.+)$/.exec(c); return !m || (m[2].split(',').includes(v && v.id) !== (m[1] === '!')); });
+    const pays = (c, v) => c.effects.some((e) => (e.out || e.lend || e.invest) && live(e, v));
+    for (const v of ev.variants || [null]) { const shown = ev.choices.filter((c) => !(c.need || []).some((n) => n.startsWith('variant:') && !n.slice(8).split(',').includes(v && v.id)));
+      if (ev.cast.length && shown.some((c) => pays(c, v)) && !shown.some((c) => !pays(c, v))) moneyOnly.push(ev.id + (v ? '/' + v.id : ''));
+      if (!shown.some((c) => !pays(c, v)) && !ev.bill) noFree.push(ev.id + (v ? '/' + v.id : '')); }
+    if (ev.bill && (ev.cast.length || ev.choices.every((c) => !pays(c, null)))) shape.push(ev.id + ' bill');
+  }
+  eq(shape, [], 'A every new event: title, context, kind, tone, feel, cast, a valid default, unique choice ids, only people it casts, memos without form tokens');
+  eq(count, [], 'A 2–4 choices on every card, in every variant');
+  eq(vocab, [], 'A effects use the EXISTING vocabulary only, one thing per effect');
+  eq(['invest', 'grant', 'payout', 'dividend', 'meet', 'leave', 'oppEnd'].filter((k) => USED.has(k)), [], 'A no later card opens a stake, pays a dividend, or makes a person leave');
+  eq(cond, [], 'A every condition parses, and none looks at the economic background as such');
+  eq(links, [], 'A every scheduled follow-up exists, is not a pool event, and has a valid window');
+  eq(LATER_EVENTS.filter((e) => !e.base && !scheduled.has(e.id)).map((e) => e.id), [], 'A every follow-up is scheduled by some choice (reachable)');
+  eq(gate, [], 'A every base card is gated by its chapter (chapter>=2 in ch2_base, chapter>=3 in ch3_base, one of them in the dream thread)');
+  eq(moneyOnly, [], 'A where a person asks for something there is always a choice that is not money');
+  eq(noFree, [], 'A every card that is not a bill has, in every variant, a choice that costs no money');
+  eq(LATER_EVENTS.filter((e) => e.bill).map((e) => e.id).sort(), ['c2_machine_last', 'c2_machine_rest', 'c2_phone_rest'], 'A the bills are exactly the three debts a player chose to take');
+  const hard = LATER_EVENTS.filter((e) => e.tone === 'hard').length, good = LATER_EVENTS.filter((e) => e.tone === 'good').length;
+  ok(hard * 3 <= LATER_EVENTS.length && good >= hard, `A tone budget: ${hard} hard, ${good} good, of ${LATER_EVENTS.length}`);
+  ok(BASES.filter((e) => e.tone === 'hard').length <= 3, 'A at most three hard cards can be drawn from the pool');
+
+  // ---- wording (the editor's rules) and sensitive handling
+  const all = [...LATER_EVENTS.flatMap(textsOf), ...LATER_TURNS.map((t) => t.text), ...LATER_ROLES.flatMap((r) => [r.wants, r.limit, r.helps, r.remembers])];
+  const txt = all.join('\n');
+  const bad = (re) => all.filter((t) => re.test(t)).map((t) => t.slice(0, 60));
+  eq(bad(/זרע/), [], 'A wording: never "זרע"');
+  eq(bad(/צמוד[הת]? לפריים/), [], 'A wording: never "צמודה לפריים"');
+  eq(bad(/כרית(?! ה?ביטחון)/), [], 'A wording: the one term is "כרית ביטחון"');
+  eq(bad(/חשבונות? פתוח|חוב חשבונות|חשבון בפיגור/), [], 'A wording: an unpaid bill is "חשבון שלא שולם"');
+  eq(bad(/תשואה/), [], 'A wording: no card speaks of a yield (interest is the price of debt; a yield is never promised)');
+  eq(all.filter((t) => /ריבית/.test(t) && !/במינוס|בלי ריבית|נושא ריבית|ההלוואה הראשונה/.test(t)).map((t) => t.slice(0, 60)), [], 'A wording: "ריבית" appears only as the price of a debt');
+  eq([...new Set(LATER_EVENTS.filter((e) => textsOf(e).some((t) => /מובטח/.test(t))).map((e) => e.id))], ['c3_rival_shortcut'], 'A "מובטח" is said only by the one who sells the fund, and answered in the same card');
+  ok(!/מחלה|חולה|בית חולים|מוות|נפטר|לוויה|תאונה|סרטן/.test(txt), 'A no illness, death or accident');
+  ok(!/(^|[^א-ת])(עני|ענייה|עניים|מסכן|מסכנה|נזקק|נזקקים|קבצן|עלוב)($|[^א-ת])/.test(txt), 'A nothing names a family by its poverty');
+  ok(!/(^|[^א-ת])(מזרחי|אשכנזי|רוסי|אתיופי|ערבי|חרדי|תימני|מרוקאי|מזרחית|אשכנזייה|רוסייה|אתיופית|ערבייה|חרדית)[םת]?($|[^א-ת])/.test(txt.replace(/ערבים/g, 'ערֵבים')), 'A no origin is named anywhere ("ערבים" in these cards are guarantors)');
+  eq(LATER_EVENTS.flatMap((e) => e.choices.map((c) => c.label)).filter((l) => /הבחירה הנכונה|התשובה הנכונה|הדבר הנכון|\(נכון\)|\(טעות\)|מומלץ|כדאי לך|לא כדאי/.test(l)), [], 'A no choice is labelled right or wrong');
+  // background variants: the same choices in every home, and the words of the struggling home ask nothing of pity
+  const tplVar = LATER_EVENTS.filter((e) => (e.variants || []).some((v) => (v.need || []).some((n) => /tpl:/.test(n))));
+  eq(tplVar.map((e) => e.id).sort(), ['c2_home_share', 'c2_parent_car', 'c3_family_needs_help', 'c3_family_papers'], 'A four cards vary by family background, as data');
+  ok(tplVar.every((e) => e.choices.every((c) => !(c.need || []).some((n) => /tpl:|variant:[rmp](,|$)/.test(n)))), 'A a background changes what is said in the home, never which choices are offered');
+  for (const ev of tplVar) for (const t of TEMPLATES) {
+    const st = life(5, { bg: t.bg, tpl: t.id }, 3); const fit = ev.variants.filter((v) => v.need.every((n) => Story.test(n, st, st.story, {})));
+    if (fit.length !== 1) ok(false, `A ${ev.id}: template ${t.id} fits ${fit.length} variants`);
+  }
+  ok(true, 'A every opening template fits exactly one variant of a background card');
+  // the second parent mirrors the first: no trait hangs on which of them is the father
+  eq(LATER_ROLES.map((r) => [r.id, r.mirror, r.call]), [['parentb', 'family', 'אבא|אמא']], 'A one new person: the other parent');
+  ok(!/(^|[^א-ת])(אבא|אמא|אבי|אמי)($|[^א-ת])/.test(txt), 'A no card names "אבא" or "אמא" itself: the two parents are {name:family} and {name:parentb}, and the seed decides which is which');
+}
+
+/* ------------------------------------------------------------------ B. every string, 3 forms × 3 backgrounds × both forms of every character */
+{
+  const leftover = [], masc = [], fem = [], slash = []; let strings = 0, cards = 0;
+  const seen = { family: new Set(), friend: new Set(), mentor: new Set(), rival: new Set(), employer: new Set(), parentb: new Set() };
+  const CAST = Object.keys(seen);
+  const lives = [];
+  for (const bg of BGS) for (let seed = 1; seed <= 4; seed++) lives.push(life(seed * 31 + BGS.indexOf(bg), { bg }, 3));
+  for (const g of ['m', 'f']) { const st = life(77, { bg: 'middle' }, 3); for (const pid of CAST) st.story.people[pid].g = g; st.story.people.family.name = g === 'm' ? 'אבא' : 'אמא'; st.story.people.parentb.name = g === 'm' ? 'אבא' : 'אמא'; lives.push(st); }
+  for (const st of lives) {
+    for (const pid of CAST) seen[pid].add(st.story.people[pid].g);
+    st.story.shop = { instance: 'shop-t', asset: null, state: 'declined', since: 0 };
+    st.scenes.list['shop-t'] = { name: 'המכולת של השכונה', owner: { name: 'רוני', g: st.story.people.friend.g } };
+    st.story.people.employer.present = true; if (!st.job) st.job = { id: 'service', gross: 720000, since: 0, raises: 0, ending: false };
+    st.household.cash = 5000000;
+    for (const form of FORMS) for (const ev of LATER_EVENTS) for (const v of ev.variants || [null]) {
+      force(st, ev.id, v ? v.id : null);
+      // every choice is rendered, whatever its conditions: the same life is given what the choice asks for
+      const S = st.story, keep = clone(S.flags); for (const n of needsOf(ev)) { const m = /^flag:(.+)$/.exec(n); if (m) S.flags[m[1]] = 0; }
+      let c1, c2;
+      try { c1 = Story.card(st, { form }); for (const n of needsOf(ev)) { const m = /^!flag:(.+)$/.exec(n); if (m) delete S.flags[m[1]]; } c2 = Story.card(st, { form }); }
+      catch (e) { leftover.push(ev.id + '/' + (v && v.id) + ' ' + e.message); S.flags = keep; continue; }
+      S.flags = keep; cards++;
+      const memos = ev.choices.filter((c) => !(c.need || []).some((n) => n.startsWith('variant:') && !n.slice(8).split(',').includes(v && v.id))).flatMap(memosOf).map((m) => Story.renderText(m, st, ev, v, form));
+      for (const s of [c1.title, c1.context, ...[...c1.choices, ...c2.choices].flatMap((c) => [c.label, c.later]), ...memos].filter(Boolean)) {
+        strings++;
+        if (/[{}|]/.test(s)) leftover.push(ev.id + ': ' + s.slice(0, 70));
+        if (form === 'f' && /(^|[\s"(])(אתה|עצמך לבד)([\s,.?!":]|$)/.test(s)) masc.push(ev.id + ': ' + s.slice(0, 60));
+        if (form === 'm' && /(^|[\s"(])את (יודעת|חושבת|יכולה|צריכה|רוצה|הראשונה)/.test(s)) fem.push(ev.id + ': ' + s.slice(0, 60));
+        if (form !== 'n' && /[א-ת]\/[א-ת]/.test(s)) slash.push(ev.id + ': ' + s.slice(0, 60));
+      }
+      if (c1.choices.length + c2.choices.length === 0) leftover.push(ev.id + ' no choices');
+    }
+    for (const form of FORMS) for (const t of LATER_TURNS) { const s = Story.turnText(st, t.id, { form }); strings++; if (!s || /[{}|]/.test(s)) leftover.push('turn ' + t.id); if (form !== 'n' && /[א-ת]\/[א-ת]/.test(s)) slash.push('turn ' + t.id); }
+    for (const form of FORMS) for (const p of Story.peopleView(st, { form })) for (const s of [p.role, p.name, p.wants, p.limit, p.helps, p.remembers]) { strings++; if (/[{}|]/.test(s)) leftover.push('people ' + p.id); }
+    st.story.current = null;
+  }
+  eq(leftover, [], `B no unresolved token in ${strings} rendered strings (${cards} cards × forms × lives; every variant, every choice, every ledger memo, every turn)`);
+  eq(masc, [], 'B the feminine form never says "אתה"');
+  eq(fem, [], 'B the masculine form never carries a feminine second person');
+  eq(slash, [], 'B a chosen form (m / f) never shows a double "x/y" form: only the neutral wording does');
+  ok(CAST.every((pid) => seen[pid].size === 2), 'B every character was rendered as a man and as a woman');
+  // the source itself: nothing addressed to the player outside a form token
+  const VERBS = ['תקבל', 'תוותר', 'תחפש', 'תדאג', 'תוכל', 'תרצה', 'תצטרך', 'תשלם', 'תבחר', 'תחליט', 'תדע', 'תלמד', 'תעבוד', 'תקנה', 'תמכור', 'תשאל', 'תבדוק', 'תנסה', 'תזכור', 'תשכח', 'תחשוב', 'תגיד', 'תבוא', 'תקבע', 'תמצא', 'תיקח', 'תיתן', 'תשים', 'תחכה', 'תתחיל', 'תפסיק', 'תסגור', 'תפתח', 'תחזיר', 'תישאר', 'תצא', 'תלך', 'תעשה', 'תאמר', 'תספר', 'תבקש', 'תענה', 'תשמור', 'תחסוך', 'תרוויח', 'תפסיד', 'תשקיע', 'תחתום', 'תראה', 'תשקול', 'תמשיך', 'תחזירי', 'תגידי', 'תבואי', 'תדעי', 'תרצי', 'תוכלי', 'תחתמי', 'תראי'];
+  const FORBID = new RegExp('(^|[^א-ת])(אתה|את יודעת|את חושבת|מוזמן|מוזמנת|רשאי|זכאי|שים לב|שימי לב|' + VERBS.join('|') + ')($|[^א-ת])');
+  const bare = (t) => t.replace(/\{g(?:\.[a-z]+)?:[^{}]*\}/g, ' ');
+  const raw = [...LATER_EVENTS.flatMap(textsOf), ...LATER_TURNS.map((t) => t.text)];
+  eq(raw.filter((t) => FORBID.test(bare(t))).map((t) => bare(t).slice(0, 70)), [], 'B no second-person form (masculine or feminine) is hard-coded outside a {g:…} token in ' + raw.length + ' source strings');
+  ok(FORBID.test(bare('אם תרצה, {g:בוא|בואי}')) && FORBID.test(bare('אתה יודע')) && !FORBID.test(bare('{g:אתה יודע|את יודעת}')), 'B the lint is alive');
+  // a character's form token always belongs to a character the card casts; the player's token is never used for a character
+  const npcWords = raw.flatMap((t) => tokens(t).filter(([k, body]) => k === 'g' && /^(הוא|היא) /.test(body)).map(() => t.slice(0, 50)));
+  eq(npcWords, [], 'B "הוא …|היא …" is never written with the player\'s token');
+}
+
+/* ------------------------------------------------------------------ C. every choice through the real month */
+const HEALTHY = [];
+{
+  // a healthy life: employed, no loan, nothing unpaid, and four months of its ordinary outgo in the account
+  const healthy = (bg, tpl) => {
+    for (let seed = 3; seed < 400; seed++) {
+      const st = L.generateOpening(seed, { bg, tpl }); st.rules = LATER_RULES;
+      for (let i = 0; i < 8; i++) L.tick(st, L.POLICIES.steady(st), {});
+      if (!st.job || st.job.ending || st.loans.length || st.arrears.balance || st.overdraft.balance || st.arrangement || st.month - st.job.since < 2) continue;
+      openCh(st, 3); L.tick(st, L.POLICIES.steady(st), { story: Story.hook });
+      const S = st.story; S.current = null; S.pending = []; S.opp.started = 0; S.opp.ended = 0; S.opp.outcome = 'lapsed';
+      const want = 4 * L.monthlyOutgo(st), d = want - st.household.cash;
+      if (d > 0) { LG.post(st, 'm' + st.month + ':test:topup', 'opening', 'בדיקה', [['A:cash', d], ['Q:test', -d]]); st.household.cash += d; }
+      if (st.household.cash < want || !st.job || st.job.ending || sick(st).length) continue;
+      return st;
+    }
+    throw new Error('no healthy life for ' + bg);
+  };
+  const covered = new Set(), bads = []; let clicks = 0, maxShare = 0, maxWho = '', entries = 0;
+  for (const [bg, tpl] of [['rich', 'r1'], ['middle', 'm2'], ['poor', 'p1']]) {
+    const base = healthy(bg, tpl); HEALTHY.push(base);
+    const outgo = L.monthlyOutgo(base);
+    for (const ev of LATER_EVENTS) for (const v of ev.variants || [null]) for (const setup of ['plain', 'set']) {
+      const st0 = clone(base), S0 = st0.story;
+      if (setup === 'set') { for (const n of needsOf(ev)) { const m = /^flag:(.+)$/.exec(n); if (m) S0.flags[m[1]] = st0.month; }
+        for (const c of ev.choices) for (const e of c.effects) if (e.repay) S0.lent[e.repay[0]] = 200000; }
+      // a card about the player's shop: a shop that is running (an inert stand-in — nothing is scheduled for it, so the month does not touch it)
+      if ((ev.assets || []).includes('@shop')) st0.assets.push({ id: 'shop-t', kind: 'business', status: 'active', name: 'חנות', book: 0, months: 3, price: 0, total: { rev: 0, net: 0, oneOff: 0 }, last: null, history: [], model: {}, loanId: null, since: 0 });
+      force(st0, ev.id, v ? v.id : null);
+      const card = Story.card(st0, { freeBlocks: L.time.planMonth(st0, L.POLICIES.steady(st0)).free });
+      for (const ch of card.choices) {
+        if (!ch.enabled) { bads.push(`${bg} ${ev.id}.${ch.id}: not affordable for a healthy life (${ch.why})`); continue; }
+        const st = clone(st0), cash0 = st.household.cash; let res = null, paid = 0;
+        const hook = (s, ctx) => { res = Story.hook(s, { ...ctx, pay: (tag, memo, amount, account) => { if (/[{}|]/.test(memo)) bads.push(ev.id + ' memo ' + memo); paid += amount; return ctx.pay(tag, memo, amount, account); },
+          receive: (tag, memo, amount, account) => { if (/[{}|]/.test(memo)) bads.push(ev.id + ' memo ' + memo); return ctx.receive(tag, memo, amount, account); } }); };
+        L.tick(st, { ...L.POLICIES.steady(st), event: { id: ev.id, choice: ch.id } }, { story: hook });
+        const answered = res && res.events.find((e) => e.type === 'answered' && e.id === ev.id);
+        if (!answered) { if (!(res && res.events.some((e) => e.type === 'withdrawn'))) bads.push(`${bg} ${ev.id}.${ch.id}: not answered`); continue; }
+        if (answered.choice !== ch.id || answered.auto) bads.push(`${bg} ${ev.id}.${ch.id}: answered ${answered.choice}`);
+        covered.add(ev.id + '.' + ch.id); clicks++;
+        // the ledger: every story entry of the month is balanced, the books close, the account is what the ledger says
+        const mine = LG.entriesOf(st, st.month).filter((e) => e.kind === 'story'); entries += mine.length;
+        if (mine.some((e) => e.lines.reduce((s, l) => s + l[1], 0) !== 0)) bads.push(ev.id + '.' + ch.id + ' unbalanced entry');
+        if (LG.trialBalance(st) !== 0 || LG.balance(st, 'A:cash') !== st.household.cash) bads.push(ev.id + '.' + ch.id + ' books');
+        const p = sick(st); if (p.length) bads.push(ev.id + '.' + ch.id + ' ' + p[0]);
+        // one click never breaks a healthy life: at most half of what was in the account, and three ordinary months later nothing is unpaid
+        if (paid * 2 > cash0) bads.push(`${bg} ${ev.id}.${ch.id}: one click takes ${paid} of ${cash0}`);
+        if (paid / cash0 > maxShare) { maxShare = paid / cash0; maxWho = bg + ' ' + ev.id + '.' + ch.id; }
+        for (let i = 0; i < 3 && st.status === 'active'; i++) L.tick(st, L.POLICIES.steady(st), { story: Story.hook });
+        if (st.status !== 'active' || st.arrangement || st.arrears.balance > 0 || st.household.cash < outgo) bads.push(`${bg} ${ev.id}.${ch.id}: three months later — arrangement ${!!st.arrangement}, unpaid ${st.arrears.balance}, cash ${st.household.cash} (< one month ${outgo})`);
+        const q = sick(st); if (q.length) bads.push(ev.id + '.' + ch.id + ' later: ' + q[0]);
+      }
+    }
+  }
+  eq(bads.slice(0, 12), [], `C ${clicks} clicks on three healthy lives (rich, middle, poor): answered, ${entries} balanced ledger entries, the books close, the state stays healthy, nothing unpaid three months later`);
+  const allChoices = LATER_EVENTS.flatMap((e) => e.choices.map((c) => e.id + '.' + c.id));
+  eq(allChoices.filter((c) => !covered.has(c)), [], `C every choice of every new event was clicked through the real month (${allChoices.length} choices)`);
+  ok(maxShare <= 0.5, `C the most one click takes from a healthy life: ${(maxShare * 100).toFixed(1)} % of the account (${maxWho})`);
+  console.log(`   healthy lives: outgo ${HEALTHY.map((s) => L.money.fmt(L.monthlyOutgo(s))).join(' / ')} a month · the dearest click ${(maxShare * 100).toFixed(1)} % of four months of outgo (${maxWho})`);
+  // a player with an empty account is never pushed into a debt by a card that is not a bill: its default costs nothing
+  const broke = clone(HEALTHY[1]); { const d = broke.household.cash; LG.post(broke, 'm' + broke.month + ':test:empty', 'opening', 'בדיקה', [['A:cash', -d], ['Q:test', d]]); broke.household.cash = 0; }
+  const forced = [];
+  for (const ev of LATER_EVENTS.filter((e) => !e.bill)) for (const v of ev.variants || [null]) {
+    const st = clone(broke); force(st, ev.id, v ? v.id : null); st.story.current.shown = st.month - 5; let paid = 0;
+    L.tick(st, L.POLICIES.steady(st), { story: (s, ctx) => Story.hook(s, { ...ctx, pay: (t, m, a, acc) => { paid += a; return ctx.pay(t, m, a, acc); } }) });
+    if (paid > 0) forced.push(ev.id + '/' + (v && v.id) + ' ' + paid);
+  }
+  eq(forced, [], 'C an unanswered card never spends money by default (bills apart)');
+  const st = clone(broke); force(st, 'c2_phone_rest'); st.story.flags.owes_phone = st.month; st.story.current.shown = st.month - 5;
+  L.tick(st, L.POLICIES.steady(st), { story: Story.hook });
+  ok(st.story.history.some((h) => h.id === 'c2_phone_rest' && h.auto) && sick(st).length === 0, 'C a bill that is left unanswered is paid by the simulation\'s own rule (account, overdraft, then an unpaid bill), and the state stays consistent');
+}
+
+/* ------------------------------------------------------------------ D. follow-ups: fire, branch, expire */
+{
+  const renter = () => { const st = life(19, { bg: 'middle', tpl: 'm2' }, 3); st.job = { id: 'service', gross: 720000, since: 0, raises: 0, ending: false };
+    st.assets.push({ id: 'shop-1', kind: 'business', status: 'active', name: 'חנות', months: 3 }); st.story.shop = { instance: 'x', asset: 'shop-1', state: 'bought', since: 0 }; st.household.cash = 6000000; return st; };
+  /** Answer `ch` of `ev`, then let months pass with the given chance draw. → the months after which each card appeared, and what was dropped. */
+  function play(ev, ch, uChance, prep) {
+    const st = renter(), S = st.story; force(st, ev.id, pickFor(ev, ch));
+    for (const n of [...(ch.need || []), ...((ev.when && ev.when.need) || [])]) { const m = /^flag:(.+)$/.exec(n); if (m) S.flags[m[1]] = st.month; }
+    for (const e of ch.effects) if (e.repay) S.lent[e.repay[0]] = 200000;
+    const m0 = st.month, r = Story.step(st, { u: U({ followUp: uChance }), answer: { id: ev.id, choice: ch.id } });
+    if (!r.events.some((e) => e.type === 'answered' && e.choice === ch.id && !e.auto)) return { answered: false };
+    if (prep) prep(st);
+    const shown = {}, dropped = [];
+    for (let i = 1; i <= 16; i++) { st.month = m0 + i; const x = Story.step(st, { u: U({ followUp: uChance }) });
+      for (const e of x.events) { if (e.type === 'card') { shown[e.id] = { at: i, from: e.from, choice: e.choice }; S.current = null; } if (e.type === 'dropped') dropped.push(e.id); } }
+    return { answered: true, shown, dropped, pending: S.pending.map((p) => p.id), st };
+  }
+  const pickFor = (ev, ch) => { const n = (ch.need || []).find((x) => x.startsWith('variant:')); return n ? n.slice(8).split(',')[0] : ev.variants ? ev.variants[0].id : null; };
+  const bad = []; let fired = 0, alt = 0, none = 0;
+  for (const ev of LATER_EVENTS) for (const ch of ev.choices) for (const eff of ch.effects.filter((e) => e.follow)) {
+    const f = eff.follow, tag = `${ev.id}.${ch.id} → ${f.id}`;
+    if (eff.if && !eff.if.some((c) => c.includes(pickFor(ev, ch)))) continue;                     // scheduled only in another variant: covered by that variant's choice below
+    const a = play(ev, ch, 0);
+    if (!a.answered) { bad.push(tag + ': the choice could not be answered'); continue; }
+    const s = a.shown[f.id];
+    if (!s) bad.push(tag + ': never shown (dropped: ' + a.dropped.join(',') + ')');
+    else { fired++; if (s.at < f.after[0] || s.at > f.after[1]) bad.push(`${tag}: shown after ${s.at} months, window ${f.after}`); if (s.from !== ev.id || s.choice !== ch.id) bad.push(tag + ': does not name the choice that created it'); }
+    if (a.pending.includes(f.id)) bad.push(tag + ': still pending after it was shown');
+    if (f.chanceBp != null) {
+      const b = play(ev, ch, 0.9999);
+      if (b.shown[f.id]) bad.push(tag + ': shown although the chance failed');
+      if (f.else) { const e = b.shown[f.else.id]; alt++; if (!e) bad.push(tag + ': the other branch ' + f.else.id + ' never came'); else if (e.at < f.else.after[0] || e.at > f.else.after[1] + 1) bad.push(`${tag}: other branch after ${e.at} months, window ${f.else.after}`); }
+      else { none++; if (Object.keys(b.shown).some((id) => byId[id] && !byId[id].base) || b.pending.length) bad.push(tag + ': something came although the chance failed and there is no other branch'); }
+    }
+    // the person of the follow-up left meanwhile: it is dropped and never shown
+    const who = (byId[f.id].cast || []).find((p) => p !== 'employer');
+    if (who) { const c = play(ev, ch, 0, (st) => { const p = st.story.people[who]; p.present = false; p.left = st.month; });
+      if (c.shown[f.id] || !c.dropped.includes(f.id) || c.pending.includes(f.id)) bad.push(tag + ': not dropped when ' + who + ' has left'); }
+  }
+  eq(bad.slice(0, 12), [], `D ${fired} follow-up links: each fires inside its window and names the event and the choice that created it; ${alt} take the other branch when the chance fails, ${none} leave nothing behind; a follow-up whose person has left is dropped`);
+  // a condition that no longer holds: the follow-up waits DROP_GRACE months and is dropped (the debt to the friend was settled another way)
+  const c = play(byId.c2_trip_on_card, byId.c2_trip_on_card.choices.find((x) => x.id === 'card'), 0, (st) => { delete st.story.flags.owes_friend; });
+  ok(!c.shown.c2_trip_owed && c.dropped.includes('c2_trip_owed') && !c.pending.length, 'D a follow-up whose own condition stopped holding is dropped after the grace months, never shown');
+  // the job ended: a follow-up of that employer is dropped
+  const d = play(byId.c2_team_trial, byId.c2_team_trial.choices[0], 0, (st) => { st.job = null; });
+  ok(!d.shown.c2_trial_result && d.dropped.includes('c2_trial_result'), 'D a follow-up of an employer is dropped when that job has ended');
+  // a shop that was closed: its follow-up is dropped
+  const e = play(byId.c3_bulk_deal, byId.c3_bulk_deal.choices[0], 0, (st) => { st.assets[st.assets.length - 1].status = 'closed'; });
+  ok(!e.shown.c3_bulk_result && e.dropped.includes('c3_bulk_result'), 'D a follow-up about the shop is dropped when the shop was closed');
+  // chains end: no follow-up can schedule itself, directly or through others
+  const next = (id) => byId[id].choices.flatMap((ch) => follows(ch).map((t) => t.id));
+  const loops = []; const walk = (id, path) => { if (path.includes(id)) { loops.push([...path, id].join('>')); return; } for (const n of next(id)) walk(n, [...path, id]); };
+  for (const ev of BASES) walk(ev.id, []);
+  eq(loops, [], 'D no chain of follow-ups returns to a card it already showed');
+  // money that was lent comes back only through a card that exists: every lend key has a repay or a write-off downstream
+  const keys = new Set(LATER_EVENTS.flatMap((ev) => ev.choices.flatMap((ch) => ch.effects.filter((x) => x.lend).map((x) => x.lend[0]))));
+  const closes = new Set(LATER_EVENTS.flatMap((ev) => ev.choices.flatMap((ch) => ch.effects.flatMap((x) => (x.repay ? [x.repay[0]] : x.writeoff ? [x.writeoff] : [])))));
+  eq([...keys].filter((k) => !closes.has(k)), [], 'D every loan a card gives can be repaid or written off by a later card (' + [...keys].join(', ') + ')');
+}
+
+/* ------------------------------------------------------------------ E. the gates and determinism */
+{
+  const lcg = (seed) => { let s = (seed >>> 0) || 1; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; };
+  const run = (seed, { rules = LATER_RULES, ch = 1, months = 48, bg, gender } = {}) => {
+    const st = L.generateOpening(seed, { bg, gender }); st.rules = rules; if (ch > 1) openCh(st, ch);
+    const rnd = lcg(seed * 7919 + 13), cards = [];
+    for (let i = 0; i < months && st.status === 'active'; i++) {
+      const c = L.POLICIES.steady(st), card = Story.card(st, { freeBlocks: L.time.planMonth(st, c).free });
+      if (card && rnd() < 0.85) { const en = card.choices.filter((x) => x.enabled); if (en.length) c.event = { id: card.id, choice: en[Math.floor(rnd() * en.length)].id }; }
+      L.tick(st, c, { story: (s, ctx) => { const r = Story.hook(s, ctx); for (const e of r.events) if (e.type === 'card' || e.type === 'turn') cards.push({ id: e.id, type: e.type, ch: s.world.chapter, m: s.month }); } });
+    }
+    return { st, cards };
+  };
+  // determinism: the same seed, the same answers → the same life, byte for byte
+  for (const seed of [2, 77, 4242]) { const a = run(seed, { ch: 2, months: 60 }), b = run(seed, { ch: 2, months: 60 }); ok(JSON.stringify(a.st) === JSON.stringify(b.st) && JSON.stringify(a.cards) === JSON.stringify(b.cards), `E seed ${seed}: two runs give the same state and the same cards`); }
+  ok(JSON.stringify(run(5, { ch: 2 }).cards) !== JSON.stringify(run(6, { ch: 2 }).cards), 'E another seed tells another story');
+  // the rules gate: a life on older rules, even in chapter 3, never sees a later card, a later turn or the second parent
+  const laterTurn = new Set(LATER_TURNS.map((t) => t.id)); let oldBad = 0, oldCards = 0;
+  for (let seed = 1; seed <= 40; seed++) { const r = run(seed, { rules: Math.min(4, LATER_RULES - 1), ch: 3 }); oldCards += r.cards.length;
+    if (r.cards.some((c) => byId[c.id] || laterTurn.has(c.id)) || r.st.story.people.parentb || Object.keys(r.st.story.seen).some((id) => byId[id]) || Story.peopleView(r.st).length !== ROLES.length) oldBad++; }
+  ok(oldBad === 0 && oldCards > 200, `E 40 lives on rules ${Math.min(4, LATER_RULES - 1)} played in chapter 3: no later card, no later turn, six people (${oldCards} cards and turns, all from the old lists)`);
+  ok(Story.laterOn({ rules: LATER_RULES }) && !Story.laterOn({ rules: LATER_RULES - 1 }) && !Story.laterOn({}), 'E the gate is the rules number of the life');
+  // the same older life is byte-identical whether the later lists exist or not: its pool is EVENTS, in the same order
+  { const a = run(9, { rules: 4, ch: 3 }); const ids = new Set(EVENTS.map((e) => e.id)), sig = new Set(SIGNAL_EVENTS.map((e) => e.id)), turns = new Set(TURNS.map((t) => t.id));
+    ok(a.cards.every((c) => ids.has(c.id) || sig.has(c.id) || turns.has(c.id)), 'E every card of an older life comes from EVENTS / SIGNAL_EVENTS / TURNS'); }
+  // the chapter gate
+  let wrong = 0, n1 = 0, n2 = 0, n3 = 0; const shownIds = new Set();
+  const gateOf = (id) => Number(/chapter>=(\d)/.exec(byId[id].when.need.join(' '))[1]);
+  for (let seed = 1; seed <= 36; seed++) {
+    const ch = 1 + (seed % 3), r = run(seed, { ch, months: 54, bg: BGS[seed % 3], gender: FORMS[seed % 3] });
+    for (const c of r.cards) { if (!byId[c.id]) continue; shownIds.add(c.id); if (byId[c.id].base && c.ch < gateOf(c.id)) wrong++; if (byId[c.id].base) { if (c.ch === 1) n1++; else if (c.ch === 2) n2++; else n3++; } }
+  }
+  ok(wrong === 0 && n1 === 0 && n2 > 20 && n3 > 20, `E no base card before its chapter: ${n1} in chapter 1, ${n2} in chapter 2, ${n3} in chapter 3 (36 lives × 54 months)`);
+  { const st = life(8, {}, 1); const S = st.story;
+    ok(BASES.every((ev) => !ev.when.need.every((c) => Story.test(c, st, S, {}))), 'E in chapter 1 no later base card is eligible, whatever else is true');
+    openCh(st, 2); ok(BASE3.every((ev) => !Story.test(ev.when.need[0], st, S, {})) && BASE2.every((ev) => Story.test(ev.when.need[0], st, S, {})), 'E chapter 2 opens the chapter-2 cards and none of chapter 3'); }
+  console.log(`   later cards met in those lives: ${shownIds.size} of ${LATER_EVENTS.length} different cards`);
+  // the dream gate: each beat has exactly one variant for every dream
+  const beats = DREAM_THREAD.filter((e) => (e.variants || []).some((v) => (v.need || []).some((n) => n.startsWith('dream:'))));
+  eq([DREAM_THREAD.length, beats.length], [5, 4], 'E the dream thread: five beats, four of them told per dream');
+  const miss = [];
+  for (const d of DREAMS) { const st = life(4, { dream: d.id }, 3); for (const ev of beats) { const fit = ev.variants.filter((v) => v.need.every((n) => Story.test(n, st, st.story, {}))); if (fit.length !== 1 || fit[0].id !== d.id) miss.push(ev.id + '/' + d.id); } }
+  eq(miss, [], 'E every dream has its own variant in every dream beat, and only that one fits');
+  ok(DREAM_THREAD.some((e) => e.when && e.when.need.includes('chapter>=2')) && DREAM_THREAD.some((e) => e.when && e.when.need.includes('chapter>=3')), 'E the dream comes back in chapter 2 and again in chapter 3');
+  ok(!DREAM_THREAD.some((e) => e.choices.some((c) => c.effects.some((x) => x.rel && x.rel[1] < 0 || x.trust && x.trust[1] < 0))), 'E keeping a dream or changing it costs nobody\'s trust');
+}
+
+/* ------------------------------------------------------------------ F. a pitch is never a strategy */
+{
+  const pitches = LATER_EVENTS.filter((e) => e.pitch), rows = [];
+  eq(pitches.map((e) => e.id).sort(), ['c2_signals_result', 'c3_shortcut_result'], 'F two pitch results: the signals group and the fund');
+  for (const res of pitches) for (const ev of LATER_EVENTS) for (const ch of ev.choices) {
+    if (!follows(ch).some((t) => t.id === res.id)) continue;
+    const put = ch.effects.find((e) => e.out && e.out[0] === 'risk'); if (!put) { ok(false, 'F ' + ev.id + '.' + ch.id + ' leads to a pitch result without putting money at risk'); continue; }
+    const stake = ev.amounts[put.out[1]];
+    const st = life(3, {}, 3); st.story.chose[ev.id] = ch.id; st.story.flags.in_fund = 0;
+    const fit = res.variants.filter((v) => (v.need || []).every((n) => Story.test(n, st, st.story, {})));
+    const W = fit.reduce((s, v) => s + (v.w || 1), 0), ev1 = fit.reduce((s, v) => s + (v.w || 1) * v.amounts.back, 0) / W, lose = fit.filter((v) => v.amounts.back < stake).reduce((s, v) => s + (v.w || 1), 0) / W;
+    const best = Math.max(...fit.map((v) => v.amounts.back));
+    rows.push(`${ev.id}.${ch.id}: ₪${stake} → expected ₪${Math.round(ev1)} (${Math.round(100 * ev1 / stake)} %), loses in ${Math.round(100 * lose)} % of lives, best ₪${best}`);
+    ok(fit.length >= 3 && ev1 <= stake * 0.4 && lose >= 0.8 && best <= stake * 1.3, `F ${ev.id}.${ch.id}: the expected return is at most 40 % of what was put in, at least four lives in five lose, and the best case is small`);
+    ok(/להפסיד|להיעלם|מפסידים/.test(ch.later || ''), `F ${ev.id}.${ch.id}: the card says before the click that the money can be lost`);
+    ok(fit.some((v) => v.amounts.back === 0), `F ${ev.id}.${ch.id}: losing everything is one of the results`);
+  }
+  for (const r of rows) console.log('   ' + r);
+  // every way in to a pitch has a way to ask first, and a way to say no that costs nothing
+  for (const id of ['c2_rival_signals', 'c3_rival_shortcut']) ok(byId[id].choices.some((c) => c.kind === 'check') && byId[id].choices.some((c) => c.kind === 'decline' && !c.effects.some((e) => e.out || e.rel || e.trust)), `F ${id}: a way to check first, and a "no" that costs nothing — not even closeness`);
+  ok(!LATER_EVENTS.some((e) => e.choices.some((c) => c.effects.some((x) => x.in && x.in[0] === 'risk') && !e.pitch)), 'F money comes back from a pitch only through its result card');
+  ok(byId.c2_signals_again.choices.every((c) => !c.effects.some((e) => e.in)), 'F staying for a second round returns nothing');
+}
+
+/* ------------------------------------------------------------------ G. the arcs */
+{
+  const PEOPLE = ['family', 'parentb', 'friend', 'mentor', 'rival'];
+  eq(PEOPLE.map((p) => LATER_TURNS.filter((t) => t.person === p).length), [3, 3, 3, 3, 3], 'G three more developments for each of family, the other parent, friend, mentor, rival');
+  const allT = [...TURNS, ...LATER_TURNS];
+  ok(new Set(allT.map((t) => t.id)).size === allT.length && LATER_TURNS.every((t) => !byId[t.id]), 'G turn ids are unique and are not event ids');
+  const MONEY = ['out', 'in', 'lend', 'repay', 'invest', 'payout', 'dividend', 'writeoff', 'time', 'energy', 'follow', 'leave'];
+  ok(LATER_TURNS.every((t) => t.effects.every((e) => !MONEY.some((k) => k in e))), 'G a turn never moves money, time or energy, and nobody leaves');
+  ok(LATER_TURNS.every((t) => t.need.some((c) => /(^|\|)!?(mem|memCount|trust|rel):/.test(c))), 'G every turn depends on what the player did with that person');
+  const warm = (t) => t.effects.some((e) => (e.rel && e.rel[1] > 0) || (e.trust && e.trust[1] > 0)), cost = (t) => t.effects.some((e) => (e.rel && e.rel[1] < 0) || (e.trust && e.trust[1] < 0)) || /quiet|cold|wary|distant/.test(JSON.stringify(t.effects));
+  eq(PEOPLE.map((p) => [LATER_TURNS.some((t) => t.person === p && warm(t)), LATER_TURNS.some((t) => t.person === p && cost(t))]), PEOPLE.map(() => [true, true]), 'G every arc has a warm payoff and a cost');
+  // every memory tag a turn waits for is written by some choice (old or new): no beat is unreachable
+  const written = new Set([...EVENTS, ...SIGNAL_EVENTS, ...LATER_EVENTS].flatMap((ev) => ev.choices.flatMap((c) => c.effects.filter((e) => e.mem).map((e) => e.mem.join(':')))));
+  const waits = LATER_TURNS.flatMap((t) => t.need.flatMap((c) => c.split('|')).map((a) => /^!?(?:mem|memCount):([a-z]+):([a-z_]+)/.exec(a)).filter(Boolean).map((m) => [t.id, m[1] + ':' + m[2]]));
+  eq(waits.filter(([, tag]) => !written.has(tag)), [], 'G every memory a turn waits for is written by some choice');
+  // each turn fires from its memory, once, and not without it
+  const fire = [];
+  for (const t of LATER_TURNS) {
+    const st = life(21, {}, 3), S = st.story; for (const id of allT.map((x) => x.id)) if (id !== t.id) S.turns[id] = 0;
+    const before = Story.step(st, { u: U() }); if (before.events.some((e) => e.type === 'turn')) fire.push(t.id + ' fires with no memory');
+    for (const c of t.need) { const a = c.split('|')[0]; let m;
+      if ((m = /^mem:([a-z]+):([a-z_]+)$/.exec(a))) S.people[m[1]].memory.push({ m: 0, tag: m[2] });
+      else if ((m = /^memCount:([a-z]+):([a-z_]+)>=(\d+)$/.exec(a))) for (let i = 0; i < Number(m[3]); i++) S.people[m[1]].memory.push({ m: 0, tag: m[2] });
+      else if ((m = /^(trust|rel):([a-z]+)>=(\d)$/.exec(a))) S.people[m[2]][m[1] === 'rel' ? 'closeness' : 'trust'] = Number(m[3]);
+      else if (!/^chapter>=/.test(a)) fire.push(t.id + ' unknown need ' + a); }
+    const p = S.people[t.person], t0 = p.trust, c0 = p.closeness; st.month += 1;
+    const r = Story.step(st, { u: U() });
+    if (!r.events.some((e) => e.type === 'turn' && e.id === t.id)) fire.push(t.id + ' does not fire');
+    for (const e of t.effects) { if (e.trust && p.trust !== Math.max(0, Math.min(5, t0 + e.trust[1]))) fire.push(t.id + ' trust'); if (e.rel && p.closeness !== Math.max(0, Math.min(5, c0 + e.rel[1]))) fire.push(t.id + ' closeness'); if (e.flag && S.flags[e.flag] == null) fire.push(t.id + ' flag'); }
+    st.month += 1; if (Story.step(st, { u: U() }).events.some((e) => e.type === 'turn' && e.id === t.id)) fire.push(t.id + ' fires twice');
+    const old = clone(st); old.rules = LATER_RULES - 1; delete old.story.turns[t.id]; old.month += 1;
+    if (Story.step(old, { u: U() }).events.some((e) => e.type === 'turn' && e.id === t.id)) fire.push(t.id + ' fires on older rules');
+  }
+  eq(fire, [], 'G each of the 15 turns fires once from its own memory, changes what it says it changes, and never on older rules');
+  // an arc end to end, through the engine: the loan to the other parent comes back, and the parent tells their own story
+  { const st = life(23, {}, 2), S = st.story, steps = [];
+    const turn = (answer) => { st.month += 1; const r = Story.step(st, { u: U(), answer }); steps.push(...r.events.map((e) => e.type + ':' + e.id)); return r; };
+    force(st, 'c2_parent_car', 'm'); st.household.cash = 3000000; turn({ id: 'c2_parent_car', choice: 'lend' });
+    ok(S.lent.parentb === 140000 && S.people.parentb.memory.some((x) => x.tag === 'lent'), 'G arc: the loan to the other parent is remembered as owed');
+    for (let i = 0; i < 6 && !S.current; i++) turn();
+    ok(S.current && S.current.id === 'c2_parent_repays' && S.current.from === 'c2_parent_car', 'G arc: months later the same parent comes with the envelope');
+    const r = turn({ id: 'c2_parent_repays', choice: 'note' });
+    ok(r.effects.some((e) => e.type === 'receive' && e.amount === 140000 && e.account === 'I:story:repaid') && S.lent.parentb === 0 && S.flags.kept_note != null, 'G arc: the whole sum returns as a ledger receipt, and nothing is owed');
+    for (let i = 0; i < 3; i++) turn();
+    ok(steps.includes('turn:parentb_first_loan') && S.flags.parentb_story != null, 'G arc: and then the parent tells, for the first time, about a first loan — the warm payoff of a loan that was given');
+    ok(/יום לפני/.test(Story.turnText(st, 'parentb_first_loan')), 'G arc: the turn\'s words answer the note that came a day early'); }
+  // the cost side: an unpaid debt to the friend is not money any more, it is trust
+  { const st = life(29, {}, 2), S = st.story, t0 = S.people.friend.trust; const turn = (answer) => { st.month += 1; return Story.step(st, { u: U(), answer }); };
+    force(st, 'c2_trip_on_card'); turn({ id: 'c2_trip_on_card', choice: 'card' }); while (!S.current) turn();
+    turn({ id: 'c2_trip_owed', choice: 'wait' }); while (!S.current) turn(); const r = turn({ id: 'c2_trip_rest', choice: 'cant' });
+    let fired = false; for (let i = 0; i < 10; i++) if (turn().events.some((e) => e.id === 'friend_keeps_score')) fired = true;
+    ok(r.effects.every((e) => e.type !== 'pay') && fired && S.people.friend.trust <= t0 - 2 && S.flags.owes_friend != null, 'G cost: a trip left unpaid costs no money and three steps of the friend\'s trust — and the friend stops fronting'); }
+}
+
+/* ------------------------------------------------------------------ H. 90 lives × 60 months */
+{
+  const lcg = (seed) => { let s = (seed >>> 0) || 1; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; };
+  const N = Number(process.env.STORY23_SEEDS) || 90, MONTHS = 60;
+  let problems = [], cardsN = 0, laterN = 0, hardN = 0, quiet = 0, months = 0, rngDiff = 0, turnsN = 0; const seen = new Set(), tones = { good: 0, neutral: 0, hard: 0 };
+  for (let seed = 1; seed <= N; seed++) {
+    const opts = { bg: BGS[seed % 3], gender: FORMS[seed % 3] };
+    const st = L.generateOpening(seed, opts); st.rules = LATER_RULES; const rnd = lcg(seed * 104729 + 7);
+    const twin = seed % 6 === 0 ? (() => { const t = L.generateOpening(seed, opts); t.rules = LATER_RULES; return t; })() : null;
+    for (let i = 0; i < MONTHS && st.status === 'active'; i++) {
+      if (i === 10 && st.world.chapter < 2) openCh(st, 2); if (i === 30 && st.world.chapter < 3) openCh(st, 3);
+      if (twin) { if (i === 10 && twin.world.chapter < 2) openCh(twin, 2); if (i === 30 && twin.world.chapter < 3) openCh(twin, 3); }
+      const c = L.POLICIES.steady(st), card = Story.card(st, { freeBlocks: L.time.planMonth(st, c).free });
+      if (card && rnd() < 0.85) { const en = card.choices.filter((x) => x.enabled); if (en.length) c.event = { id: card.id, choice: en[Math.floor(rnd() * en.length)].id }; }
+      let res = null; L.tick(st, c, { story: (s, ctx) => { res = Story.hook(s, { ...ctx, pay: (t, memo, a, acc) => { if (/[{}|]/.test(memo)) problems.push('memo ' + memo); return ctx.pay(t, memo, a, acc); } }); } });
+      months++;
+      if (res) { const cd = res.events.find((e) => e.type === 'card'); if (cd) { cardsN++; const ev = Story.eventById(cd.id); tones[ev.tone]++; if (byId[cd.id]) { laterN++; seen.add(cd.id); } } else if (!res.events.some((e) => e.type === 'waiting')) quiet++;
+        turnsN += res.events.filter((e) => e.type === 'turn' && LATER_TURNS.some((t) => t.id === e.id)).length; }
+      const p = sick(st); if (p.length) { problems.push(seed + '@' + st.month + ' ' + p[0]); break; }
+      if (st.story.current) { const k = Story.card(st, { form: opts.gender }); if (/[{}|]/.test(k.context + k.title + k.choices.map((x) => x.label + (x.later || '')).join(''))) problems.push('token ' + k.id); if (opts.gender !== 'n' && /[א-ת]\/[א-ת]/.test(k.context)) problems.push('slash ' + k.id); }
+      if (twin) { L.tick(twin, L.POLICIES.steady(twin), {}); }
+    }
+    if (twin && JSON.stringify(st.rng) !== JSON.stringify(twin.rng) && st.month === twin.month) {
+      // the story may change what the player has (and so what the simulation does with it), never the economy's own draws
+      for (const k of ['macro', 'story']) if (st.rng[k] !== twin.rng[k]) rngDiff++;
+    }
+  }
+  eq(problems.slice(0, 8), [], `H ${N} lives × ${MONTHS} months on the later rules, three backgrounds, three forms, random answers: healthy every month, every memo and every card rendered`);
+  ok(rngDiff === 0, 'H the economy stream and the story stream stand where they stand in the same life without the story');
+  ok(laterN > N && seen.size >= LATER_EVENTS.length * 0.75, `H the later cards are met: ${laterN} showings, ${seen.size} of ${LATER_EVENTS.length} different cards (the rest need a shop, low energy or an overdraft)`);
+  ok(tones.hard * 3 <= cardsN, `H tone as lived: ${tones.good} good, ${tones.neutral} neutral, ${tones.hard} hard cards`);
+  ok(quiet * 100 >= months * 25, `H quiet months: ${Math.round(100 * quiet / months)} % of ${months}`);
+  console.log(`   ${cardsN} cards in ${months} months (${laterN} from the later chapters, ${turnsN} later turns) · never met: ${LATER_EVENTS.map((e) => e.id).filter((id) => !seen.has(id)).join(' ') || '—'}`);
+}
+
+console.log(`rules gate ${LATER_RULES} (RULES[${LATER_RULES}] ${HAS5 ? 'exists' : 'does not exist on this tree: test lives carry the number by hand'}) · ${BASE2.length} + ${BASE3.length} base events, ${FOL.length} follow-ups, ${DREAM_THREAD.length} dream beats, ${LATER_TURNS.length} turns`);
+console.log(`${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

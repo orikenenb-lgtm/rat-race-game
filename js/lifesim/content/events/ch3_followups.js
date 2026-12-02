@@ -147,6 +147,8 @@ export const CH3_FOLLOWUPS = Object.freeze([
       { id: 'take', kind: 'other', label: 'לקבל את מה שהוחזר', need: ['variant:works_lent,slow_lent,closed_lent'],
         effects: [{ repay: ['friend', 'part', 'החזר מ{name:friend} על ההלוואה לעגלה'] }, { trust: ['friend', 1] }, { mem: ['friend', 'repaid'] },
           { if: ['variant:slow_lent,closed_lent'], follow: { id: 'c3_cart_rest', after: [5, 7], chanceBp: 6000 } }] },
+      { id: 'cup', kind: 'other', label: 'לקבל, ולהשאיר את הכוס עם השם שלך על המדף בעגלה', need: ['variant:works_lent'],
+        effects: [{ repay: ['friend', 'part', 'החזר מ{name:friend} על ההלוואה לעגלה'] }, { rel: ['friend', 1] }, { mem: ['friend', 'repaid'] }] },
       { id: 'forgive', kind: 'other', label: 'לקבל, ולוותר על השאר', need: ['variant:slow_lent,closed_lent'], later: 'הכסף שנשאר לא יחזור. זו החלטה שלך, לא חובה.',
         effects: [{ repay: ['friend', 'part', 'החזר מ{name:friend} על ההלוואה לעגלה'] }, { writeoff: 'friend' }, { rel: ['friend', 1] }, { mem: ['friend', 'forgave'] }] },
       { id: 'coffee', kind: 'other', label: 'לשבת {g.friend:איתו|איתה} על קפה, כמו פעם', need: ['variant:works_free,closed_free'], effects: [{ rel: ['friend', 1] }, { mem: ['friend', 'showed_up'] }] },
