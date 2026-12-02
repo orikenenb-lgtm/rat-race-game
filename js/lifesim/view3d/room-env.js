@@ -26,7 +26,7 @@ export function footRect(it) {
 /** The walking area of a dressing: the floor pulled in from the walls, and everything with a footprint as an obstacle. */
 export function roomNav(DEF, dress, extra = []) {
   const { w, d } = DEF.SIZE, m = DEF.NAV.margin;
-  return { radius: DEF.NAV.radius, cell: DEF.NAV.cell, walk: [[-w / 2 + m, -d + m, w / 2 - m, -DEF.NAV.front]], block: [...roomItems(DEF, dress).filter((it) => it.foot).map(footRect), ...extra] };
+  return { radius: DEF.NAV.radius, cell: DEF.NAV.cell, walk: DEF.NAV.walk || [[-w / 2 + m, -d + m, w / 2 - m, -DEF.NAV.front]], block: [...roomItems(DEF, dress).filter((it) => it.foot).map(footRect), ...extra] };
 }
 /** The prop files a tier downloads for a dressing. → [[fileKey, url], …] (each file once, however many items use it) */
 export function roomProps(DEF, dress, tierId) {
@@ -83,7 +83,9 @@ export function buildRoom(DEF, mats, tier, dress) {
   const wanted = new Set(roomProps(DEF, dress, tier.id).map((p) => p[0]));
 
   /* ---- the shell: floor, back wall with its openings, side walls, skirting, the cut line at the front */
-  const b = createBuilder();
+  const b = createBuilder(), softMarks = [], glassPanes = [];
+  // [life-env2] DEF.SHELL(ctx): an environment that is not a room (the Lisbon street, street-env.js) builds its own ground and fronts; furniture, props, labels and the walking area stay this file's
+  if (DEF.SHELL) DEF.SHELL({ b, root, own, mats, tier, dress, DEF }); else {
   b.floor('matte', [0, 0.001, -D / 2], [W, D], L.floor);
   if (L.planks) for (let x = -W / 2 + L.planks; x < W / 2 - 0.05; x += L.planks) b.floor('matte', [x, 0.004, -D / 2], [0.018, D], L.floorLine);
   if (L.tiles) { for (let x = -W / 2 + L.tiles; x < W / 2 - 0.05; x += L.tiles) b.floor('matte', [x, 0.004, -D / 2], [0.018, D], L.floorLine); for (let z = -D + L.tiles; z < -0.05; z += L.tiles) b.floor('matte', [0, 0.004, z], [W, 0.018], L.floorLine); }
@@ -101,7 +103,6 @@ export function buildRoom(DEF, mats, tier, dress) {
   b.floor('matte', [0, -0.02, -D / 2 + 1], [W + 9, D + 9], L.ground || 0x6f665a);                          // what is around the room: dark ground, so the room does not hang in the air
   // wall marks: patches, posters, framed pictures — thin boxes a few millimetres off a wall; a stain is a soft texture.
   // [wall, along, y, w, h, colour, frame?, kind?]  kind: 'soft' (a stain) · 'poster' / 'view' (something on the sheet) · 'mat' (a framed picture with a mount)
-  const softMarks = [];
   for (const mk of dress.marks || []) {
     const [wl, a, y, mw, mh, col, frame, kind] = mk, t = 0.008;
     if (kind === 'soft') { softMarks.push(stainPatch(wl, a, y, mw, mh, col, W, D)); continue; }
@@ -113,7 +114,6 @@ export function buildRoom(DEF, mats, tier, dress) {
     if (kind === 'mat') { put(mw, mh, 0xf6f0e4, base); put(mw * 0.62, mh * 0.62, col, base + 0.002); put(mw * 0.62, mh * 0.22, sh(0.8), base + 0.004, 0, -mh * 0.2); }
   }
   /* ---- openings: a door with what is behind it, a window with the sky behind it and a patch of daylight in front */
-  const glassPanes = [];
   for (const o of ops) {
     if (o.kind === 'door') {
       b.at(o.x, 0, -D - 0.1, 0, () => roomDoor(b, { w: o.w, h: o.h, open: o.open || 0, colour: o.colour || L.door, chain: !!o.chain }));
@@ -132,6 +132,7 @@ export function buildRoom(DEF, mats, tier, dress) {
       const patch = lightPatch(o.x, -D + 0.06 + (o.patch ? o.patch[2] || 0 : 0), o.w * 0.92, o.patch ? o.patch[0] : 1.5, o.patch ? o.patch[1] : 0.5); root.add(patch); own.push(patch);
     }
   }
+  }   // [life-env2] end of the room's own shell
   /* ---- furniture: the kit stand-in of every item. One that a prop of this tier will replace is built on its own, so it can go. */
   const standIn = {}, places = {};
   const place = (q, it) => q.at(it.at[0], it.y || 0, it.at[1], it.yaw || 0, () => it.kit(q, dress));
@@ -148,6 +149,9 @@ export function buildRoom(DEF, mats, tier, dress) {
   /* ---- Hebrew labels drawn here (never baked into a texture): [text, w, h, [x, y, z], yaw, style] */
   for (const s of dress.signs || []) { const m = signBoard(s[0], s[1], s[2], s[5] || {}); m.position.set(s[3][0], s[3][1], s[3][2]); m.rotation.y = s[4] || 0; root.add(m); own.push(m); tris += 2; }
 
+  // [life-env2] decals: meshes the environment's data makes itself (a menu written on a board, a chart on a whiteboard, a wall clock): { make(), at: [x, y, z], yaw? }
+  for (const d of dress.decals || []) { const m = d.make(); m.position.set(d.at[0], d.at[1], d.at[2]); m.rotation.y = d.yaw || 0; root.add(m); own.push(m); tris += 2; }
+
   const placed = {};
   const api = {
     group: root, id: DEF.id,
@@ -156,12 +160,14 @@ export function buildRoom(DEF, mats, tier, dress) {
       const list = places[fileKey]; if (!list || placed[fileKey]) return false; const g = new THREE.Group(); g.name = 'prop:' + fileKey;
       list.forEach((it, i) => {
         const o = i ? object.clone() : object, s = it.scale == null ? 1 : it.scale; o.position.set(it.at[0], it.y || 0, it.at[1]); o.rotation.y = (it.yaw || 0) + (it.propYaw || 0);
-        if (Array.isArray(s)) o.scale.set(s[0], s[1], s[2]); else o.scale.setScalar(s); g.add(o); standIn[it.key].visible = false;
+        if (Array.isArray(s)) o.scale.set(s[0], s[1], s[2]); else o.scale.setScalar(s);
+        if (it.tint) o.traverse((q) => { if (q.isMesh) { q.material = q.material.clone(); q.material.color.multiply(new THREE.Color(it.tint[0], it.tint[1], it.tint[2])); } });   // [life-env2] a copy of a prop may have its own tone (the row of house fronts)
+        g.add(o); standIn[it.key].visible = false;
       });
       propTris += (object.userData.triangles || 0) * list.length; placed[fileKey] = g; root.add(g); return true;
     },
     props: () => Object.keys(placed),
-    dressed: () => ({ id: dress.id, key: dress.id, items: roomItems(DEF, dress).map((it) => it.key), signs: (dress.signs || []).map((s) => s[0]) }),
+    dressed: () => ({ id: dress.id, key: dress.id, items: roomItems(DEF, dress).map((it) => it.key), signs: [...(dress.signs || []).map((s) => s[0]), ...(dress.decals || []).filter((d) => d.text).map((d) => d.text)] }),
     stats: () => ({ triangles: Math.round(tris), propTriangles: Math.round(propTris), props: Object.keys(placed).length, items: roomItems(DEF, dress).length, blobs: blobs.length }),
     dispose() { disposeGroup(root, mats); },
   };

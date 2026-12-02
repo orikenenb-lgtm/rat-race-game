@@ -23,6 +23,9 @@ export const CAST = Object.freeze({
   'shop-owner-f': { role: 'shop-owner', g: 'f', arms: 10 }, 'shop-owner-m': { role: 'shop-owner', g: 'm', arms: 8 },
   // [life-env] the people of the home scenes (env-home.js, env-flat.js): a parent of each form, a friend
   'parent-f': { role: 'parent', g: 'f', arms: 10 }, 'parent-m': { role: 'parent', g: 'm', arms: 8 }, 'friend-m': { role: 'friend', g: 'm', arms: 8 },
+  // [life-env2] the people of the work and Lisbon environments, and the player ten years on (chapter 3)
+  'manager-f': { role: 'manager', g: 'f', arms: 10 }, 'mentor-m': { role: 'mentor', g: 'm', arms: 8 }, 'rival-m': { role: 'rival', g: 'm', arms: 8 }, 'colleague-m': { role: 'colleague', g: 'm', arms: 8 }, 'local-m': { role: 'local', g: 'm', arms: 8 },
+  'hero-m-30': { role: 'player', g: 'm', arms: 13 }, 'hero-f-30': { role: 'player', g: 'f', arms: 8 }, 'hero-n-30': { role: 'player', g: 'n', arms: 10 },
 });
 const TIER_SUFFIX = { high: '', medium: '-md', low: '-lo' };
 /** The files of a character for a tier's `asset` ('high' | 'medium' | 'low'): the model differs per tier, tracks and manifest do not. */

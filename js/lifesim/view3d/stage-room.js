@@ -38,7 +38,7 @@ const el = (tag, cls, attrs) => { const e = document.createElement(tag); if (cls
 
 export function createStage(host, opts = {}) {
   const O = { base: '', quality: 'auto', reducedMotion: 'auto', intro: true, start: null, env: HOME.id, background: null, variant: null, cast: null, hero: 'hero-n', onAction: null, onSay: null, onLost: null, onTier: null, ...opts };
-  const DEF = ROOM_ENVS[O.env] || HOME;
+  const DEF = O.def || ROOM_ENVS[O.env] || HOME;   // [life-env2] an environment that is not one of the two above arrives as data (opts.def: env-cafe.js, env-meet.js, env-office.js, env-lisbon.js) — its module is fetched by the caller, never by this file
   const S = { status: 'loading', reason: null, phase: 'loading', tier: null, gl: null, disposed: false, paused: false, hidden: false, off: false, reduced: false, zone: 'in', cam: 'room',
     flow: null, view: null, pending: null, goal: null, seat: null, keys: new Set(), recoveries: 0, replans: 0, fired: 0, refused: 0, renders: 0, lost: false, load: { ms: 0, bytes: 0, firstFrameMs: 0 }, autoStepped: 0, waved: false, top: false };
   let renderer = null, canvas = null, scene = null, camera = null, lights = null, mats = null, env = null, nav = null, floor = null, model = null, dress = null;
@@ -82,15 +82,15 @@ export function createStage(host, opts = {}) {
     canvas.addEventListener('webglcontextlost', onLost, false);
     canvas.addEventListener('pointerdown', onDown); canvas.addEventListener('pointerup', onUp); canvas.addEventListener('pointercancel', () => { down = null; });
     canvas.addEventListener('keydown', onKeyDown); canvas.addEventListener('keyup', onKeyUp); canvas.addEventListener('blur', () => S.keys.clear());
-    scene = new THREE.Scene(); scene.background = new THREE.Color(A.bg); scene.fog = new THREE.Fog(A.bg, 22, 46);
+    scene = new THREE.Scene(); scene.background = new THREE.Color(A.bg); scene.fog = new THREE.Fog(A.fog == null ? A.bg : A.fog, A.fogNear || 22, A.fogFar || 46);   // [life-env2] LIGHT.fog / fogNear / fogFar
     camera = new THREE.PerspectiveCamera(30, 1, 0.3, 80);
     const hemi = new THREE.HemisphereLight(A.hemi[0], A.hemi[1], A.hemi[2]), key = new THREE.DirectionalLight(A.key[0], A.key[1]), fill = new THREE.DirectionalLight(A.fill[0], A.fill[1]);
     key.castShadow = tier.shadow > 0; if (tier.shadow) key.shadow.mapSize.set(tier.shadow, tier.shadow);
     key.shadow.bias = -0.0005; key.shadow.normalBias = 0.04; key.shadow.radius = 4;
-    const sc = key.shadow.camera, c = [0, 0, -DEF.SIZE.d / 2]; sc.left = -5; sc.right = 5; sc.top = 5; sc.bottom = -5; sc.near = 1; sc.far = 26;
+    const sc = key.shadow.camera, c = [0, 0, -DEF.SIZE.d / 2], sh = A.shadow || 5; sc.left = -sh; sc.right = sh; sc.top = sh; sc.bottom = -sh;   // [life-env2] LIGHT.shadow: half the side of the shadow box (a street is wider than a room) sc.near = 1; sc.far = 26;
     for (const [l, p] of [[key, A.key[2]], [fill, A.fill[2]]]) { l.target.position.set(c[0], c[1], c[2]); l.position.set(p[0] + c[0], p[1], p[2] + c[2]); }
     scene.add(hemi, key, key.target, fill, fill.target); key.target.updateMatrixWorld(); fill.target.updateMatrixWorld(); lights = { hemi, key, fill };
-    host.dataset.light = 'interior';
+    host.dataset.light = A.name || 'interior';   // [life-env2] LIGHT.name
   }
   function resize() {
     if (!renderer) return; const w = Math.max(1, stageEl.clientWidth), h = Math.max(1, stageEl.clientHeight);
@@ -103,7 +103,7 @@ export function createStage(host, opts = {}) {
   /* ---------------------------------------------------------------- camera: fixed frames, always inside CAMERA_BOX (south of the room) */
   function frameOf(name) {
     const B = DEF.CAMERA_BOX, a = camera.aspect;
-    if (S.top) { const c = new THREE.Vector3(0, 0, -DEF.SIZE.d / 2); return { pos: new THREE.Vector3(0, 13, -DEF.SIZE.d / 2 + 0.01), target: c, fov: 30 }; }   // QA only: the plan of the room
+    if (S.top) { const c = new THREE.Vector3(0, 0, -DEF.SIZE.d / 2); return { pos: new THREE.Vector3(0, Math.max(13, DEF.SIZE.w * 2.2), -DEF.SIZE.d / 2 + 0.01), target: c, fov: 30 }; }   // QA only: the plan of the room
     let C = DEF.CAMERAS[name] || DEF.CAMERAS.room, target;
     if (name === 'talk' && hero && npc) {
       // the two people seen across the line between them (both faces, nobody's back), from the south: when one stands north

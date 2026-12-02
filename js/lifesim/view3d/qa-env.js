@@ -8,6 +8,7 @@
 //   &motion=reduce&lite=1&intro=1
 import { ENV_IDS, ENV_TITLE, BACKGROUND_IDS, VARIANT_IDS, homeView, flatView } from './env-views.js';
 import { QUALITY_LABEL } from './labels.js';
+import { ENV2_IDS, ENV2, ENV2_TITLE } from './env-views2.js';   // [life-env2] the work and Lisbon environments: views and the table of what each needs
 
 const h = (tag, attrs, ...kids) => {
   const e = document.createElement(tag);
@@ -15,7 +16,7 @@ const h = (tag, attrs, ...kids) => {
   for (const k of kids.flat()) if (k != null) e.append(k);
   return e;
 };
-const ENV_LABEL = ENV_TITLE, STAGE_MOD = './stage-room.js';   // three.js and the stage are requested only when the room is really shown in 3D
+const ENV_LABEL = { ...ENV_TITLE, ...ENV2_TITLE }, ALL_IDS = [...ENV_IDS, ...ENV2_IDS], STAGE_MOD = './stage-room.js';   // three.js and the stage are requested only when the room is really shown in 3D
 const BG_LABEL = { rich: 'משפחה מבוססת', middle: 'מעמד ביניים', poor: 'משפחה מתקשה' };
 const VARIANT_LABEL = { 'moving-in': 'ימים ראשונים', settled: 'אחרי כמה חודשים' };
 const WHO = { 'home-room': [['f', 'אמא בדלת'], ['m', 'אבא בדלת'], ['none', 'אף אחד']], 'flat-first': [['none', 'לבד'], ['friend', 'חבר בא לבקר']] };
@@ -26,13 +27,14 @@ const nf = new Intl.NumberFormat('he-IL');
 export function startEnvQA({ main, app, live }) {
   const q = new URLSearchParams(location.search), pick = (v, list, d) => (list.includes(v) ? v : d);
   const cfg = {
-    env: pick(q.get('env'), ENV_IDS, 'home-room'), quality: pick(q.get('q'), QUALITY, 'auto'), bg: pick(q.get('bg'), BACKGROUND_IDS, 'middle'), variant: pick(q.get('variant'), VARIANT_IDS, 'moving-in'),
+    env: pick(q.get('env'), ALL_IDS, 'home-room'), quality: pick(q.get('q'), QUALITY, 'auto'), bg: pick(q.get('bg'), BACKGROUND_IDS, 'middle'), variant: pick(q.get('variant'), VARIANT_IDS, 'moving-in'),
     who: q.get('who'), pose: q.get('pose') === 'sit' ? 'sit' : 'stand', hero: pick(q.get('hero'), ['m', 'f', 'n'], 'n'), reduced: q.get('motion') === 'reduce' ? true : q.get('motion') === 'full' ? false : 'auto', lite: q.get('lite') === '1', intro: q.get('intro') === '1',
   };
-  cfg.who = pick(cfg.who, WHO[cfg.env].map((w) => w[0]), cfg.env === 'home-room' ? 'f' : 'none');
+  const E2 = ENV2[cfg.env] || null, whoList = E2 ? E2.who : WHO[cfg.env];   // [life-env2]
+  cfg.who = pick(cfg.who, whoList.map((w) => w[0]), E2 ? E2.whoDefault : cfg.env === 'home-room' ? 'f' : 'none');
   const T = { mod: null, importFailed: false, stage: null, status: 'none', reason: null, flow: 'scene-active', done: new Set(), dialogue: false, token: 0, out: false, timer: 0 };
   const say = (t) => { live.textContent = ''; setTimeout(() => { live.textContent = t; }, 30); };
-  const view = () => (cfg.env === 'home-room'
+  const view = () => (E2 ? E2.view({ who: cfg.who, pose: cfg.pose, done: [...T.done], dialogue: T.dialogue }) : cfg.env === 'home-room'
     ? homeView({ background: cfg.bg, parent: cfg.who === 'none' ? null : cfg.who, pose: cfg.pose, done: [...T.done], dialogue: T.dialogue })
     : flatView({ variant: cfg.variant, friend: cfg.who === 'friend', pose: cfg.pose, done: [...T.done], dialogue: T.dialogue }));
 
@@ -49,7 +51,7 @@ export function startEnvQA({ main, app, live }) {
   const liteBox = h('input', { type: 'checkbox', id: 'qeLite', 'data-k': 'qe-lite', onchange: (e) => { cfg.lite = !!e.target.checked; reopen(); } }); liteBox.checked = cfg.lite;
   const poseBox = h('input', { type: 'checkbox', id: 'qePose', 'data-k': 'qe-pose', onchange: (e) => { cfg.pose = e.target.checked ? 'sit' : 'stand'; url(); render(); } }); poseBox.checked = cfg.pose === 'sit';
   const set = (key, v) => { cfg[key] = v; reopen(); };
-  const envLinks = h('p', { class: 'qe-links' }, ENV_IDS.map((id) => h('a', { class: 'ls-btn' + (id === cfg.env ? ' primary' : ''), href: './life-qa.html?ff=lifesim&env=' + id, 'data-k': 'env-' + id, 'aria-current': id === cfg.env ? 'page' : null, text: ENV_LABEL[id] })),
+  const envLinks = h('p', { class: 'qe-links' }, ALL_IDS.map((id) => h('a', { class: 'ls-btn' + (id === cfg.env ? ' primary' : ''), href: './life-qa.html?ff=lifesim&env=' + id, 'data-k': 'env-' + id, 'aria-current': id === cfg.env ? 'page' : null, text: ENV_LABEL[id] })),
     h('a', { class: 'ls-btn', href: './life-qa.html?ff=lifesim', text: 'בדיקת הדמות' }));
   main.textContent = '';
   main.append(
@@ -61,10 +63,10 @@ export function startEnvQA({ main, app, live }) {
         h('section', { class: 'ls-panel qa-group', 'aria-labelledby': 'qeActH' }, h('h2', { id: 'qeActH', text: 'פעולות בסצנה' }),
           h('p', { class: 'note', text: 'זו הרשימה המלאה. כל נקודה שבתמונה היא אחת מהשורות כאן.' }), actsEl, dlgEl),
         group('איכות', 'qeQual', QUALITY.map((c) => [c, QUALITY_LABEL[c]]), 'quality', () => cfg.quality, (v) => set('quality', v)),
-        cfg.env === 'home-room' ? group('רקע המשפחה', 'qeBg', BACKGROUND_IDS.map((c) => [c, BG_LABEL[c]]), 'bg', () => cfg.bg, (v) => set('bg', v)) : group('מצב הדירה', 'qeVar', VARIANT_IDS.map((c) => [c, VARIANT_LABEL[c]]), 'variant', () => cfg.variant, (v) => set('variant', v)),
-        group('מי עוד בחדר', 'qeWho', WHO[cfg.env], 'who', () => cfg.who, (v) => { cfg.who = v; url(); press(); render(); }),
+        E2 ? null : cfg.env === 'home-room' ? group('רקע המשפחה', 'qeBg', BACKGROUND_IDS.map((c) => [c, BG_LABEL[c]]), 'bg', () => cfg.bg, (v) => set('bg', v)) : group('מצב הדירה', 'qeVar', VARIANT_IDS.map((c) => [c, VARIANT_LABEL[c]]), 'variant', () => cfg.variant, (v) => set('variant', v)),
+        group('מי עוד בחדר', 'qeWho', whoList, 'who', () => cfg.who, (v) => { cfg.who = v; url(); press(); render(); }),
         h('section', { class: 'ls-panel qa-group' }, h('h2', { text: 'הגדרות' }),
-          h('label', { class: 'ls-check', for: 'qePose' }, poseBox, h('span', { text: cfg.env === 'home-room' ? 'ההורה יושב על קצה המיטה' : 'החבר יושב ליד השולחן' })),
+          h('label', { class: 'ls-check', for: 'qePose' }, poseBox, h('span', { text: E2 ? E2.poseLabel : cfg.env === 'home-room' ? 'ההורה יושב על קצה המיטה' : 'החבר יושב ליד השולחן' })),
           h('label', { class: 'ls-check', for: 'qeMotion' }, motionBox, h('span', { text: 'הפחתת תנועה' })),
           h('label', { class: 'ls-check', for: 'qeLite' }, liteBox, h('span', { text: 'תצוגה קלה (בלי תלת־ממד): רשימת הפעולות בלבד' }))),
         h('section', { class: 'ls-panel qa-group', 'aria-labelledby': 'qeReadH' }, h('h2', { id: 'qeReadH', text: 'מדדים' }), readEl,
@@ -73,7 +75,7 @@ export function startEnvQA({ main, app, live }) {
 
   function url() {
     const p = new URLSearchParams(location.search); p.set('env', cfg.env); p.set('q', cfg.quality); p.set('who', cfg.who);
-    if (cfg.env === 'home-room') p.set('bg', cfg.bg); else p.set('variant', cfg.variant);
+    if (cfg.env === 'home-room') p.set('bg', cfg.bg); else if (!E2) p.set('variant', cfg.variant);
     if (cfg.pose === 'sit') p.set('pose', 'sit'); else p.delete('pose'); if (cfg.lite) p.set('lite', '1'); else p.delete('lite');
     history.replaceState(null, '', location.pathname + '?' + p.toString());
   }
@@ -127,10 +129,11 @@ export function startEnvQA({ main, app, live }) {
     drop(); notice(''); url(); press();
     if (cfg.lite) { T.status = 'none'; render(); return Promise.resolve(null); }
     const token = T.token, v = view(); T.status = 'loading'; T.reason = null; stageBox.hidden = false; render();
-    return (T.mod = T.mod || import(STAGE_MOD)).then((m) => {
+    // [life-env2] an environment of ENV2 is data in its own module: fetched here, next to the stage, and handed over as opts.def
+    return (T.mod = T.mod || Promise.all([import(STAGE_MOD), E2 ? import(E2.mod) : null]).then(([m, e]) => ({ createStage: m.createStage, def: e ? e.DEF : null }))).then((m) => {
       if (token !== T.token) return null;
       const stage = T.stage = m.createStage(hostEl, {
-        env: cfg.env, background: cfg.bg, variant: cfg.variant, hero: 'hero-' + cfg.hero, cast: v.cast[0] || null, quality: cfg.quality, reducedMotion: cfg.reduced, intro: cfg.intro, start: T.start || null,
+        env: cfg.env, def: m.def, background: cfg.bg, variant: cfg.variant, hero: E2 ? E2.hero(cfg.hero) : 'hero-' + cfg.hero, cast: v.cast[0] || null, quality: cfg.quality, reducedMotion: cfg.reduced, intro: cfg.intro, start: T.start || null,
         onAction: (id) => run(id, 'point'), onSay: (text) => say(text), onLost: (reason) => fail(reason, token),
         onTier: (tier) => { if (token !== T.token || cfg.quality !== 'auto') return; T.start = stage.where(); cfg.quality = tier; open(); },
       });
