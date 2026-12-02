@@ -2910,6 +2910,14 @@ export function pickRects() {
 }
 export function itemPose(key) { const it = city.get(key); if (!it) return null; const o = it.obj; return { y: +o.position.y.toFixed(3), s: +o.scale.x.toFixed(3), rest: +sOf(it).toFixed(3), restY: CITY_Y, fallback: !!o.userData.fallbackOf, inScene: o.parent === cityGroup }; }
 export function projectTile(i) { const p = tilePos(i); p.project(camera); const r = renderer.domElement.getBoundingClientRect(); return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height }; }
+/** debug / tests (outside SCENE_API): the pawn on screen now — its foot, its head and its pixel height (auto camera e2e) */
+export function pawnScreen() {
+  if (!pawn || !renderer) return null;
+  const r = renderer.domElement.getBoundingClientRect(); const v = new THREE.Vector3(); camera.updateMatrixWorld();
+  const at = (y) => { v.set(pawn.position.x, y, pawn.position.z).project(camera); return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height, front: v.z < 1 }; };
+  const foot = at(0.26), head = at(AUTO_CAM.tokenTop), mid = at(1.3);
+  return { foot, head, mid, px: Math.hypot(head.x - foot.x, head.y - foot.y) };
+}
 /** debug (outside SCENE_API): approximate draw calls per group — visible renderables inside the camera frustum */
 export function perfBreakdown() {
   const fr = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));

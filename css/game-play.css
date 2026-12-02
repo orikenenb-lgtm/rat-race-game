@@ -933,8 +933,9 @@ body:has(#evm:not([hidden])) #boardTools{display:none}
   box-shadow:var(--shadow-s);pointer-events:none;white-space:nowrap;opacity:0;transition:opacity var(--dur-2,200ms),transform var(--dur-2,200ms)}
 #turnChip.on{opacity:1;transform:translate(-50%,0)}
 #turnChip:empty{visibility:hidden}
-/* a phone: the three tools reach the middle of the free rect — the turn chip sits one row above them */
-@media (max-width:520px){ #turnChip{top:calc(var(--fr-y1, 100vh) - 98px)} }
+/* a phone: the three board tools take the bottom row of the free rect up to its middle and the pawn stands in the middle of the
+   rect — the turn chip goes to the top edge of the free rect (under the HUD), clear of both */
+@media (max-width:520px){ #turnChip{top:calc(var(--fr-y0, 0px) + 8px)} }
 @media (prefers-reduced-motion:reduce){ :root:not([data-motion=full]) #turnChip{transition:none;transform:translate(-50%,0)} }
 :root[data-motion=reduce] #turnChip{transition:none;transform:translate(-50%,0)}
 /* tile sheet */
