@@ -77,7 +77,7 @@ export const story3d = {
     return [
       on && !failed ? h('div', { class: 'ls-stage3d ls-story-stage', id: 'lsStorySlot', 'data-status': P.status, 'data-env': v.place.env }) : null,
       h('div', { class: 'ls-story-place', id: 'lsStoryPlace', 'data-env': v.place.env, 'data-view': on && !failed ? '3d' : 'plain', 'data-why': failed ? 'failed' : why || '' },
-        on && !failed ? [h('button', { class: 'ls-link', k: 'story-answer', id: 'lsStoryAnswer', 'data-action': 'answer', act: () => toChoices(ctx) }, v.actions[0].label, ' ↓'), ' · ',
+        on && !failed ? [h('button', { class: 'ls-link', k: 'story-answer', id: 'lsStoryAnswer', 'data-action': 'answer', act: () => toChoices(ctx) }, v.actions[0].label, ' ↓'), ' ',
           h('button', { class: 'ls-link', k: 'story-plain', id: 'lsStoryPlain', 'data-action': 'plain', act: () => story3d.close(ctx) }, v.actions[v.actions.length - 1].label)]
           : failed ? h('p', { class: 'note', id: 'lsStoryFail', role: 'status' }, FAIL[P.reason] || 'התמונה של המקום לא נפתחה.', ' הכרטיס עצמו כאן, אותן אפשרויות, ושום דבר לא אבד. ', h('button', { class: 'ls-link', k: 'story-reopen', id: 'lsStoryReopen', act: () => story3d.reopen(ctx) }, 'לנסות שוב'))
             : why === 'closed' ? h('button', { class: 'ls-link', k: 'story-reopen', id: 'lsStoryReopen', act: () => story3d.reopen(ctx) }, 'להציג שוב את המקום בתלת־ממד') : null),

@@ -92,7 +92,7 @@ export const HOME = Object.freeze({
   NPC: Object.freeze({
     spot: { pos: [0.8, -3.1], yaw: 0.2 }, seat: { stand: [-1.0, -2.85], at: [-1.04, -2.85], face: PI / 2 }, centre: [0, -1.9], greet: false,
     castOf: (c) => (c && c.g === 'm' ? 'parent-m' : 'parent-f'),
-    label: (c) => (c && c.name ? c.name + ' · ' : '') + (c && c.g === 'm' ? 'אבא' : 'אמא'),
+    label: (c) => { const role = c && c.g === 'm' ? 'אבא' : 'אמא'; return c && c.name && c.name !== role ? c.name + ' · ' + role : role; },      // (in the game the parent's name IS "אבא" / "אמא": said once)
   }),
   ENTRY: Object.freeze({ door: { pos: [1.35, -2.55], yaw: -0.3 }, inside: { pos: [0.3, -1.5], yaw: 0 } }),
   CAMERAS: Object.freeze({
