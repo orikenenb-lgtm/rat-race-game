@@ -178,7 +178,7 @@ async def run_frame(b, size):
     for k in range(1, ROLLS + 1):
         await to_roll(pg); await settle(pg)
         samples, s = await roll_and_watch(pg, f'{size}_{k}a_move' if SHOTS and k <= 3 else None)
-        chip = await pg.evaluate(CHIP); pc = await pg.evaluate(PROBE)
+        await settle(pg); chip = await pg.evaluate(CHIP); pc = await pg.evaluate(PROBE)
         if chip and pc['pawn']:
             hit = [n for n in ('foot', 'mid', 'head') if chip['x0'] - 2 <= pc['pawn'][n]['x'] <= chip['x1'] + 2 and chip['y0'] - 2 <= pc['pawn'][n]['y'] <= chip['y1'] + 2]
             check(sc, f'roll {k}: the turn chip ("{chip["text"]}") is not on top of the pawn', not hit, (chip, pc['pawn']))
@@ -234,9 +234,8 @@ async def run_toggle(b, size):
     await drag(pg, 150, 30); c6 = await pg.evaluate(CAM)
     await shot(pg, f'{size}_t2_off_dragged')
     samples, s = await roll_and_watch(pg); await pg.wait_for_timeout(1500); c7 = await pg.evaluate(CAM)
-    # "unchanged": the look-at target exactly, the position within 0.12 world units of ~20 (≈ 0.3°): OrbitControls' own damping
-    # leaves a sub-pixel tail of the user's last drag that plays out on later frames (it is the gesture, not the auto camera)
-    still = lambda a, b2: max(abs(x - y) for x, y in zip(a['target'], b2['target'])) < 0.011 and max(abs(x - y) for x, y in zip(a['pos'], b2['pos'])) < 0.12
+    # "unchanged": to the 2 decimals cameraState reports (the drag's own inertia was flushed 1.2 s after the gesture: scene.js)
+    still = lambda a, b2: max(abs(x - y) for x, y in zip(a['target'], b2['target'])) < 0.011 and max(abs(x - y) for x, y in zip(a['pos'], b2['pos'])) < 0.021
     mv = [x for x in samples if x['cam']['moving']]
     check(sc, 'OFF: a roll does not move the camera at all (position and target unchanged through the whole turn)', still(c6, c7) and all(still(x['cam'], c6) for x in samples) and not mv, (c6['pos'], c7['pos'], c6['target'], c7['target'], len(mv)))
     await shot(pg, f'{size}_t3_off_after_roll')

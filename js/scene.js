@@ -87,6 +87,7 @@ export async function init(canvas) {
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(42, 1, 0.1, 500);
   camera.position.set(3, 20, 22);
+  camInit = false; lastW = lastH = 0; move.on = false; camForce = false;   // a fresh camera (first init, or back from the 2D board): the first resize places it
   controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true; controls.enablePan = false;
   controls.minDistance = 9; controls.maxDistance = 60; controls.maxPolarAngle = 1.36;
@@ -125,7 +126,7 @@ export async function init(canvas) {
   offBus.push(bus.on('quality:change', onQ));
   resize();
   controls.addEventListener('start', () => { interacting = true; orbitMoved = false; homing = false; wake(); });
-  controls.addEventListener('end', () => { interacting = false; if (orbitMoved) keepUserOrbit(); wake(1500); });
+  controls.addEventListener('end', () => { interacting = false; if (orbitMoved) keepUserOrbit(); wake(1500); armInertiaFlush(); });
   controls.addEventListener('change', () => { if (interacting) orbitMoved = true; else if (userDir && !camMoving && !celebrating && !homing) keepUserOrbit(); wake(600); }); // damping inertia after a drag
   let last = performance.now();
   loopFn = (now) => {
@@ -288,6 +289,21 @@ function applyCamGoal(transition) {
  * `interacting`) and is kept until the next roll. OFF: nothing here moves the camera; only "מרכז עליי" (recenter / homeView)
  * and the overview button do, once, on demand. Reduced motion: every move is a cut, one per roll and one at the landing. */
 let autoCam = true, camForce = false, camT0 = 0, camInit = false, forceSnap = false;
+/* OrbitControls' damping decays per rendered frame, and rendering stops ~1.5 s after a gesture (render on demand): at a low
+ * frame rate a tail of the user's own inertia was left over and crept in during the next animation — a camera that "moves by
+ * itself". INERTIA_MS after the gesture ends the rest of it is applied in one step (at 60 fps: under 3 % of the release speed). */
+const INERTIA_MS = 1200; let inertiaT = 0;
+function armInertiaFlush() {
+  clearTimeout(inertiaT);
+  inertiaT = setTimeout(() => {
+    try {
+      if (!controls || interacting || !controls.enableDamping) return;
+      controls.enableDamping = false; controls.update(); controls.enableDamping = !reduced;   // one undamped update = the whole remaining delta
+      if (userDir && !camMoving && !celebrating && !homing) keepUserOrbit();
+      invalidate();
+    } catch (e) { /* ignore */ }
+  }, INERTIA_MS);
+}
 const move = { on: false, from: [0, 0], dest: [0, 0], path: [], at: 0 };
 const fgIn = { centre: [0, 0], token: [0, 0], dest: null, path: null, pathFrom: 0, W: 1, H: 1, safe: null, fovDeg: 42, dir: [0, 1, 0], sz: 2.25, restDist: 20, maxDist: 60, ty: 0.3, bias: AUTO_CAM.bias };
 const fgOut = { tx: 0, tz: 0, dist: 20, fits: true, k: 1 };
@@ -526,6 +542,7 @@ export function failedModels() { return [...failed]; }
 export function dispose() {
   try { if (renderer) renderer.setAnimationLoop(null); } catch (e) { /* ignore */ }
   try { for (const tw of tweens) clearTimeout(tw.wd); } catch (e) { /* ignore */ }
+  try { clearTimeout(inertiaT); } catch (e) { /* ignore */ }
   try { if (onResize) removeEventListener('resize', onResize); onResize = null; } catch (e) { /* ignore */ }
   try { if (onVis) document.removeEventListener('visibilitychange', onVis); onVis = null; } catch (e) { /* ignore */ }
   try { for (const [el, ev, f] of onPtr) el.removeEventListener(ev, f); onPtr = []; } catch (e) { /* ignore */ }

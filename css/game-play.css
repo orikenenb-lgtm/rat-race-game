@@ -934,10 +934,15 @@ body:has(#evm:not([hidden])) #boardTools{display:none}
 #turnChip.on{opacity:1;transform:translate(-50%,0)}
 #turnChip:empty{visibility:hidden}
 /* a phone: the three board tools take the bottom row of the free rect up to its middle and the pawn stands in the middle of the
-   rect — the turn chip goes to the top edge of the free rect (under the HUD), clear of both */
-@media (max-width:520px){ #turnChip{top:calc(var(--fr-y0, 0px) + 8px)} }
+   rect — the turn chip goes to the top corner of the free rect (under the HUD, inline-start), clear of both */
+@media (max-width:520px){
+  #turnChip{top:calc(var(--fr-y0, 0px) + 8px);left:auto;right:calc(100vw - var(--fr-x1, 100vw) + 10px);transform:translate(0,6px)}
+  #turnChip.on{transform:none}
+}
 @media (prefers-reduced-motion:reduce){ :root:not([data-motion=full]) #turnChip{transition:none;transform:translate(-50%,0)} }
 :root[data-motion=reduce] #turnChip{transition:none;transform:translate(-50%,0)}
+@media (max-width:520px){ :root[data-motion=reduce] #turnChip{transform:none} }
+@media (max-width:520px) and (prefers-reduced-motion:reduce){ :root:not([data-motion=full]) #turnChip{transform:none} }
 /* tile sheet */
 #gmCard.tinfo{max-width:min(420px,calc(100vw - 32px))}
 .tsheet{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;align-items:start}
