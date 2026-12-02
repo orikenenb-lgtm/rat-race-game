@@ -2,6 +2,8 @@
 // `event` (CONTRACT-story §5, §7): it reaches the story engine on the next pay day, once. Until then it can be changed.
 import { h, rich, money, num } from '../dom.js';
 import { L } from '../store.js';
+import { story3d, setCardReader } from './story3d.js';
+setCardReader((st) => L.game.storyCard(st));
 
 const TONE = { good: 'הזדמנות', neutral: 'משהו קרה', hard: 'רגע לא פשוט' };
 const WHY = { cash: 'אין מספיק כסף בחשבון לבחירה הזאת.', time: 'אין בלוק זמן פנוי החודש. אפשר לפנות זמן במסך "תוכנית".' };
@@ -11,13 +13,14 @@ export function renderStoryCard(ctx) {
   const st = ctx.st, c = L.game.storyCard(st); if (!c) return null;
   const chosen = st.plan.event && st.plan.event.id === c.id ? st.plan.event.choice : null, canPlan = st.flow.state === 'board-ready' && st.status === 'active';
   const next = L.clock.cycleNext(st), payDay = !st.cycle && next ? L.clock.dateText(next.due) : L.clock.dateText((st.month + 1) * L.CAL.monthDays);
-  const dflt = c.choices.find((x) => x.id === c.default);
+  const dflt = c.choices.find((x) => x.id === c.default), place = story3d.view(ctx, c);      // a card that happens in a 3D room (views/story3d.js); null = the plain card
   // a BILL with nothing affordable on it (later chapters): nothing can be chosen, so the card says what will happen
   const owed = c.bill && c.unpaid ? c.choices.find((x) => x.id === c.unpaid) : null;
   const answer = (id) => () => { const r = ctx.send({ type: 'plan', choice: { event: id == null ? null : { id: c.id, choice: id } } }); if (r.ok) ctx.toast(id == null ? 'התשובה בוטלה.' : 'התשובה נרשמה. היא תיכנס לתוקף ביום המשכורת, ואז ייכתב כאן מה קרה.'); };
   return h('section', { class: 'ls-panel ls-story tone-' + c.tone, 'aria-labelledby': 'lsStoryH', id: 'lsStory' },
     h('p', { class: 'ls-kicker' }, TONE[c.tone] || 'משהו קרה', c.cast.length ? [' · עם ', c.cast.map((p) => p.name).join(', ')] : null),
-    h('h2', { id: 'lsStoryH' }, rich(c.title)),
+    h('h2', { id: 'lsStoryH', tabindex: '-1' }, rich(c.title)),
+    place ? story3d.slot(ctx, place) : null,
     h('p', { class: 'ls-story-text' }, rich(c.context)),
     h('ul', { class: 'ls-story-choices' }, c.choices.map((ch) => {
       const cost = nowCost(ch.now), on = chosen === ch.id;

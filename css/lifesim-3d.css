@@ -106,3 +106,8 @@
   .ls-scene.has-3d .ls-stage3d{height:calc(100dvh - 104px);min-height:230px;max-width:none}   /* the decision bar floats in the strip that is left under it */
   .ls-app:has(.ls-scene.has-3d) .ls-stats{display:none}
 }
+
+/* [life-int] a story card that happens in a room (ui/views/story3d.js): the picture sits inside the card, above its text and choices */
+.ls-story-stage{height:min(40vh,360px);min-height:230px;margin:var(--sp-2) 0;max-width:none}
+.ls-story-place{margin:0 0 var(--sp-2);font-size:var(--fs-sm)}
+.ls-story-place:empty{display:none}

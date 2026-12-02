@@ -13,6 +13,7 @@ import { snap, notes } from './journal.js';
 import { renderOpening, newSeed } from './views/opening.js';
 import { renderBoard } from './views/board.js';
 import { renderScene, scene3d } from './views/scene.js';
+import { story3d } from './views/story3d.js';
 import { renderStatus, renderLedger } from './views/status.js';
 import { renderPlan } from './views/plan.js';
 import { renderAdvisor } from './views/advisor.js';
@@ -338,6 +339,7 @@ function render() {
     wantFocus = null;
   }
   try { scene3d.after(ctx); } catch (e) { console.warn('scene3d', e); }
+  try { story3d.after(ctx); } catch (e) { console.warn('story3d', e); }
 }
 function fatal(e) {
   clearTimeout(timer); ui.fatal = String(e && e.stack || e).slice(0, 600); console.error(e);
