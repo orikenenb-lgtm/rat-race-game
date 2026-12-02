@@ -10,7 +10,7 @@
 // the story is off), builds the ctx of the contract and calls Story.hook. The first line of the output says which one ran.
 import * as L from '../js/lifesim/index.js';
 import * as Story from '../js/lifesim/story.js';
-import { EVENTS, OPPORTUNITIES, CH1_BASE, CH1_FOLLOWUPS, OPP_STAND, OPP_COURSE } from '../js/lifesim/content/events/index.js';
+import { EVENTS, SIGNAL_EVENTS, LATER_EVENTS, OPPORTUNITIES, CH1_BASE, CH1_FOLLOWUPS, OPP_STAND, OPP_COURSE } from '../js/lifesim/content/events/index.js';
 import { ROLES, TURNS, NAMES, MENTOR_TITLES } from '../js/lifesim/content/people.js';
 import { TEMPLATES } from '../js/lifesim/content/openings.js';
 
@@ -19,7 +19,9 @@ const ok = (c, msg) => { if (c) pass++; else { fail++; console.log('FAIL ' + msg
 const eq = (a, b, msg) => { const x = JSON.stringify(a), y = JSON.stringify(b); ok(x === y, msg + (x === y ? '' : `\n     got      ${x.slice(0, 500)}\n     expected ${y.slice(0, 500)}`)); };
 const { rng: R, ledger: LG, storage: ST } = L;
 const clone = (x) => JSON.parse(JSON.stringify(x));
-const byId = Object.fromEntries(EVENTS.map((e) => [e.id, e]));
+// every card a life can meet: a new life is on rules 5 and also draws the later chapters' cards (LATER_EVENTS); the checks
+// that are about the chapter-1 catalogue itself keep reading EVENTS
+const byId = Object.fromEntries([...EVENTS, ...SIGNAL_EVENTS, ...LATER_EVENTS].map((e) => [e.id, e]));
 const SEEDS = Number(process.env.STORY_SEEDS) || 500, MONTHS = Number(process.env.STORY_MONTHS) || 36;   // section D; e.g. STORY_SEEDS=2000 STORY_MONTHS=60
 const FREE_BLOCKS = 3;                       // the stand-in for time.js: three free blocks a month
 
@@ -179,6 +181,9 @@ function forceCard(st, id, variant = null) {
   const allText = [...EVENTS.flatMap(textsOf), ...TURNS.map((t) => t.text)].join('\n');
   ok(!/מחלה|חולה|בית חולים|מוות|נפטר|לוויה|תאונה|סרטן/.test(allText), 'A no illness, death or accident anywhere in chapter 1');
   eq(OPPORTUNITIES.map((o) => [o.id, !!byId[o.first], byId[o.first] && byId[o.first].must === true]), [['opp_stand', true, true], ['opp_course', true, true]], 'A two central opportunities, each with an opening stage');
+  // section D plays new lives, which are on rules 5 and also meet the later chapters' cards: their follow-ups are declared
+  // in LATER_EVENTS (the catalogue checks of those cards are tests/lifesim_story_ch23.test.mjs section A)
+  for (const ev of LATER_EVENTS) for (const ch of ev.choices) for (const e of ch.effects) if (e.follow) for (const t of [e.follow, e.follow.else].filter(Boolean)) (followMap[t.id] ||= new Set()).add(ev.id + ':' + ch.id);
   globalThis.__followMap = followMap;
 }
 
@@ -238,7 +243,7 @@ const STATS = { bytes: 0, withdrawn: 0, blocksRefused: 0, lives: 0, months: 0, q
       // checked on the state the story saw when it drew the card: who is around, what is held, the card's own conditions
       const atHook = (s, r) => { const S0 = s.story, m0 = s.month; for (const e of r.events) if (e.type === 'card') { const ev = byId[e.id];
         for (const pid of ev.cast) { const q2 = S0.people[pid]; if (!q2.present || !q2.met || q2.left != null || (pid === 'employer' && (!s.job || s.job.ending))) push('cast', `${seed}@${m0} ${e.id} casts ${pid}`); }
-        for (const id of ev.assets || []) if (!S0.assets[id] || S0.assets[id].status !== 'active') push('asset', `${seed}@${m0} ${e.id} needs ${id}`);
+        for (const id of ev.assets || []) if (id === '@shop' ? !s.assets.some((a) => a.kind === 'business' && a.status === 'active') : !S0.assets[id] || S0.assets[id].status !== 'active') push('asset', `${seed}@${m0} ${e.id} needs ${id}`);   // '@shop' = a shop the player runs (the simulation's asset), any other id = a share the story opened
         for (const c of (ev.when && ev.when.need) || []) if (!Story.test(c, s, S0, {})) push('need', `${seed}@${m0} ${e.id} shown although ${c} is false`);
         if (ev.opp && S0.opp.id !== ev.opp) push('need', `${seed}@${m0} ${e.id} belongs to another opportunity`);
       } if (r.events.some((e) => e.type === 'withdrawn')) STATS.withdrawn++; };
@@ -276,7 +281,10 @@ const STATS = { bytes: 0, withdrawn: 0, blocksRefused: 0, lives: 0, months: 0, q
         const c = Story.card(st, { freeBlocks: FREE_BLOCKS });
         if (!c || c.id !== e.id) { push('choices', `${seed}@${m} ${e.id} is not the card on the table`); continue; }
         if (c.choices.length < 2 || c.choices.length > 4) push('choices', `${seed}@${m} ${e.id} offers ${c.choices.length} choices`);
-        if (!c.choices.some((x) => x.enabled && x.now.cash >= 0)) push('choices', `${seed}@${m} ${e.id} has no free choice that is possible`);
+        // a BILL card (`bill: true`, later chapters) is a debt falling due: by design none of its choices is free, and it may be
+        // on the table with nothing affordable (the simulation's rule for an unpaid bill then applies) — the rule is for every other card
+        if (ev.bill) { if (c.choices.some((x) => x.now.cash >= 0)) push('choices', `${seed}@${m} ${e.id} is a bill with a free choice`); }
+        else if (!c.choices.some((x) => x.enabled && x.now.cash >= 0)) push('choices', `${seed}@${m} ${e.id} has no free choice that is possible`);
         const txt = [c.title, c.context, ...c.choices.flatMap((x) => [x.label, x.later || ''])].join(' ');
         if (/[{}|]/.test(txt)) push('names', `${seed}@${m} ${e.id} has an unrendered token`);
       }

@@ -49,7 +49,9 @@ function live(st, days, { answer = true, seen = [] } = {}) {
   play(b, makePilot('decliner', { turns: 24, policy: steadyPlan }), { hooks: {} });                   // the economy alone
   play(c, makePilot('decliner', { turns: 24, policy: steadyPlan }), { hooks: G.HOOKS });
   eq([a.story.v, a.story.months, b.story.v == null, JSON.stringify(a) === JSON.stringify(c)], [1, a.month, true, true], 'A dispatch() with no hooks runs the story every month; {hooks: {}} switches it off; passing game.HOOKS is the same as passing nothing');
-  ok(Object.keys(a.story.people).length === 6 && a.log.some((e) => e.t === 'story-card'), 'A after 24 turns the cast exists and a card was shown');
+  eq([Object.keys(a.story.people).length, Story.laterOn(a), a.log.some((e) => e.t === 'story-card')], [7, true, true], 'A after 24 turns the cast exists — seven people on a later-rules life: the six of chapter 1 and the other parent — and a card was shown');
+  { const o = L.generateOpening(7, { bg: 'middle', rules: 4 }); play(o, makePilot('decliner', { turns: 24, policy: steadyPlan }));
+    eq([Object.keys(o.story.people).length, Story.laterOn(o), Story.peopleView(o).length, Story.peopleView(a).length], [6, false, 6, 7], 'A a life on rules 4 keeps its six people; the people list shows six and seven'); }
   eq([health(a), health(b)], [[], []], 'A both lives are healthy');
   // the streams of the economy do not depend on the story
   eq([a.rng.macro, a.rng.job, a.rng.shock, a.rng.story, a.rng.board], [b.rng.macro, b.rng.job, b.rng.shock, b.rng.story, b.rng.board], 'A with and without the story every random stream is at the same position');

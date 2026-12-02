@@ -8,9 +8,10 @@
 // says after the fund, the home that asked for help, instalments that are instalments, a fee that is gone, a debt that is
 // not erased, the pattern behind a parent's silence, follow-ups that answer the choice, stock that has no dominated order.
 //
-// The later chapters exist only for a life on rules >= LATER_RULES (5). On a tree whose economy has no RULES[5] yet, a
-// test life is given `rules = 5` by hand: the simulation then reads the newest rules it has (rulesOf falls back), and the
-// one thing problems() says about such a state — "rules 5" — is set aside here, and ONLY while RULES[5] does not exist.
+// The later chapters exist only for a life on rules >= LATER_RULES (5). RULES[5] exists and is the rules number of a new
+// life, so a test life is simply a new life (section E checks exactly that). An OLDER life is made with
+// generateOpening(seed, {rules}) — the opening that rules number really gives — and, in one place (G, a clone made old), by
+// lowering the number of a copy to prove that the gate reads it.
 import * as L from '../js/lifesim/index.js';
 import * as Story from '../js/lifesim/story.js';
 import { EVENTS, SIGNAL_EVENTS, LATER_EVENTS } from '../js/lifesim/content/events/index.js';
@@ -18,7 +19,7 @@ import { CH2_BASE, CH2_FOLLOWUPS, CH3_BASE, CH3_FOLLOWUPS, DREAM_THREAD } from '
 import { ROLES, TURNS, NAMES } from '../js/lifesim/content/people.js';
 import { LATER_RULES, LATER_ROLES, LATER_TURNS } from '../js/lifesim/content/people_later.js';
 import { DREAMS, TEMPLATES } from '../js/lifesim/content/openings.js';
-import { RULES } from '../js/lifesim/content/economy.js';
+import { RULES, ECON } from '../js/lifesim/content/economy.js';
 
 let pass = 0, fail = 0;
 const ok = (c, msg) => { if (c) pass++; else { fail++; console.log('FAIL ' + msg); } };
@@ -28,8 +29,7 @@ const { ledger: LG } = L;
 const byId = Object.fromEntries(LATER_EVENTS.map((e) => [e.id, e]));
 const BASE2 = CH2_BASE, BASE3 = CH3_BASE, FOL = [...CH2_FOLLOWUPS, ...CH3_FOLLOWUPS, ...DREAM_THREAD.filter((e) => !e.base)];
 const BASES = LATER_EVENTS.filter((e) => e.base);
-const HAS5 = !!RULES[LATER_RULES];
-const sick = (st) => [...L.problems(st).filter((p) => HAS5 || !/rules 5/.test(p)), ...Story.problems(st)];
+const sick = (st) => [...L.problems(st), ...Story.problems(st)];
 const FORMS = ['m', 'f', 'n'], BGS = ['rich', 'middle', 'poor'];
 const U = (o = {}) => ({ card: 0.99, followUp: 0, variant: 0.5, delay: 0, ...o });
 
@@ -43,7 +43,7 @@ function openCh(st, n) {
 }
 /** A life on the later rules, with the story created and the second parent in the cast. No card is on the table. */
 function life(seed, opts = {}, ch = 2) {
-  const st = L.generateOpening(seed, opts); st.rules = LATER_RULES; openCh(st, ch);
+  const st = L.generateOpening(seed, opts); openCh(st, ch);
   Story.step(st, { u: U() });
   const S = st.story; S.current = null; S.pending = []; S.opp.started = 0; S.opp.ended = 0; S.opp.outcome = 'lapsed';
   for (const k of Object.keys(S.seen)) { delete S.seen[k]; delete S.count[k]; }
@@ -286,7 +286,7 @@ const HEALTHY = [];
   // a healthy life: employed, no loan, nothing unpaid, and four months of its ordinary outgo in the account
   const healthy = (bg, tpl) => {
     for (let seed = 3; seed < 400; seed++) {
-      const st = L.generateOpening(seed, { bg, tpl }); st.rules = LATER_RULES;
+      const st = L.generateOpening(seed, { bg, tpl });
       for (let i = 0; i < 8; i++) L.tick(st, L.POLICIES.steady(st), {});
       if (!st.job || st.job.ending || st.loans.length || st.arrears.balance || st.overdraft.balance || st.arrangement || st.month - st.job.since < 2) continue;
       openCh(st, 3); L.tick(st, L.POLICIES.steady(st), { story: Story.hook });
@@ -418,7 +418,7 @@ const HEALTHY = [];
 {
   const lcg = (seed) => { let s = (seed >>> 0) || 1; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; };
   const run = (seed, { rules = LATER_RULES, ch = 1, months = 48, bg, gender } = {}) => {
-    const st = L.generateOpening(seed, { bg, gender }); st.rules = rules; if (ch > 1) openCh(st, ch);
+    const st = L.generateOpening(seed, { bg, gender, rules }); if (ch > 1) openCh(st, ch);
     const rnd = lcg(seed * 7919 + 13), cards = [];
     for (let i = 0; i < months && st.status === 'active'; i++) {
       const c = L.POLICIES.steady(st), card = Story.card(st, { freeBlocks: L.time.planMonth(st, c).free });
@@ -436,6 +436,7 @@ const HEALTHY = [];
     if (r.cards.some((c) => byId[c.id] || laterTurn.has(c.id)) || r.st.story.people.parentb || Object.keys(r.st.story.seen).some((id) => byId[id]) || Story.peopleView(r.st).length !== ROLES.length) oldBad++; }
   ok(oldBad === 0 && oldCards > 200, `E 40 lives on rules ${Math.min(4, LATER_RULES - 1)} played in chapter 3: no later card, no later turn, six people (${oldCards} cards and turns, all from the old lists)`);
   ok(Story.laterOn({ rules: LATER_RULES }) && !Story.laterOn({ rules: LATER_RULES - 1 }) && !Story.laterOn({}), 'E the gate is the rules number of the life');
+  { const fresh = L.generateOpening(11); eq([!!RULES[LATER_RULES], fresh.rules >= LATER_RULES, Story.laterOn(fresh), L.problems(fresh)], [true, true, true, []], 'E the story is live: RULES[' + LATER_RULES + '] exists, a new life is on it with nothing set by hand, and it is a healthy state'); }
   // the same older life is byte-identical whether the later lists exist or not: its pool is EVENTS, in the same order
   { const a = run(9, { rules: 4, ch: 3 }); const ids = new Set(EVENTS.map((e) => e.id)), sig = new Set(SIGNAL_EVENTS.map((e) => e.id)), turns = new Set(TURNS.map((t) => t.id));
     ok(a.cards.every((c) => ids.has(c.id) || sig.has(c.id) || turns.has(c.id)), 'E every card of an older life comes from EVENTS / SIGNAL_EVENTS / TURNS'); }
@@ -555,8 +556,8 @@ const HEALTHY = [];
   let problems = [], cardsN = 0, laterN = 0, hardN = 0, quiet = 0, months = 0, rngDiff = 0, turnsN = 0; const seen = new Set(), tones = { good: 0, neutral: 0, hard: 0 };
   for (let seed = 1; seed <= N; seed++) {
     const opts = { bg: BGS[seed % 3], gender: FORMS[seed % 3] };
-    const st = L.generateOpening(seed, opts); st.rules = LATER_RULES; const rnd = lcg(seed * 104729 + 7);
-    const twin = seed % 6 === 0 ? (() => { const t = L.generateOpening(seed, opts); t.rules = LATER_RULES; return t; })() : null;
+    const st = L.generateOpening(seed, opts); const rnd = lcg(seed * 104729 + 7);
+    const twin = seed % 6 === 0 ? (() => { return L.generateOpening(seed, opts); })() : null;
     for (let i = 0; i < MONTHS && st.status === 'active'; i++) {
       if (i === 10 && st.world.chapter < 2) openCh(st, 2); if (i === 30 && st.world.chapter < 3) openCh(st, 3);
       if (twin) { if (i === 10 && twin.world.chapter < 2) openCh(twin, 2); if (i === 30 && twin.world.chapter < 3) openCh(twin, 3); }
@@ -760,6 +761,6 @@ const HEALTHY = [];
     ok(/ומי מפקח עליהם/.test(byId.c3_shortcut_papers.context) && byId.c3_shortcut_papers.title === 'ארבע שאלות', 'I fund: the mentor\'s questions include who supervises, and where that can be checked'); }
 }
 
-console.log(`rules gate ${LATER_RULES} (RULES[${LATER_RULES}] ${HAS5 ? 'exists' : 'does not exist on this tree: test lives carry the number by hand'}) · ${BASE2.length} + ${BASE3.length} base events, ${FOL.length} follow-ups, ${DREAM_THREAD.length} dream beats, ${LATER_TURNS.length} turns`);
+console.log(`rules gate ${LATER_RULES} (a new life is on rules ${ECON.rules}) · ${BASE2.length} + ${BASE3.length} base events, ${FOL.length} follow-ups, ${DREAM_THREAD.length} dream beats, ${LATER_TURNS.length} turns`);
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
