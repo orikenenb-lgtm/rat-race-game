@@ -31,7 +31,9 @@ const pack = (st, note, extra = {}) => { const bad = [...L.problems(st), ...Stor
 export function saves() {
   const out = {};
   // 1. chapter 2, a base card of chapter 2 with a parent at home (rules 5)
-  { const st = openCh(life(11, { bg: 'middle', tpl: 'm1', gender: 'f' }, 14), 2); capital(st, 2000000); table(st, 'c2_home_share', 'm'); out.ch2_card = pack(st, 'chapter 2: the card "מי שגר בבית" is on the table'); }
+  for (let seed = 11; seed < 40 && !out.ch2_card; seed++) { const st = openCh(life(seed, { bg: 'middle', tpl: 'm1', gender: 'f' }, 14), 2); if (!st.job || st.job.ending) continue;      // a life that has a job now: the employer is among the people
+    capital(st, 2000000); st.story.people.partner.met = true;      // (the partner is met through the stand's card; here by hand, so that the list shows all seven)
+    table(st, 'c2_home_share', 'm'); out.ch2_card = pack(st, 'chapter 2: the card "מי שגר בבית" is on the table'); }
   // 2. a follow-up card (it names the card and the choice that created it)
   { const st = openCh(life(12, { bg: 'middle', tpl: 'm1', gender: 'm' }, 14), 2); capital(st, 2000000); st.story.chose.c2_home_share = 'bill'; st.story.people.family.memory.push({ m: st.month - 3, tag: 'took_bill' }); table(st, 'c2_bill_switched', null, ['c2_home_share', 'bill']); out.followup = pack(st, 'chapter 2: the follow-up "חשבון על המקרר"'); }
   // 3. a bill card with an empty account
