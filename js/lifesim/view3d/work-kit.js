@@ -58,9 +58,9 @@ export function cafeChairKit(b, o = {}) {
 }
 /** A standing menu board: a chalkboard in a wooden frame on two feet. 1.1 × 1.0 × 0.28. The writing is a decal in front of it. */
 export function menuBoardKit(b) {
-  for (const x of [-1, 1]) { b.box('matte', [x * 0.5, 0.5, 0], [0.07, 1.0, 0.08], WPAL.chalkFrame, { ao: 0.8 }); b.box('matte', [x * 0.5, 0.03, 0], [0.09, 0.06, 0.28], WPAL.chalkFrame, { ao: 1 }); }
-  b.box('matte', [0, 0.92, 0], [1.0, 0.07, 0.07], WPAL.chalkFrame, { ao: 1 }); b.box('matte', [0, 0.28, 0], [1.0, 0.07, 0.07], WPAL.chalkFrame, { ao: 1 });
-  b.box('matte', [0, 0.6, 0], [0.94, 0.6, 0.03], WPAL.chalk, { ao: 1 }); b.blob([0, 0.006, 0], [1.4, 0.7], 0.4);
+  for (const x of [-1, 1]) { b.box('matte', [x * 0.5, 0.5, 0.02], [0.07, 1.0, 0.2], WPAL.chalkFrame, { ao: 0.8 }); b.box('matte', [x * 0.5, 0.03, 0], [0.09, 0.06, 0.28], WPAL.chalkFrame, { ao: 1 }); }
+  b.box('matte', [0, 0.92, 0.02], [1.0, 0.07, 0.2], WPAL.chalkFrame, { ao: 1 }); b.box('matte', [0, 0.28, 0.02], [1.0, 0.07, 0.2], WPAL.chalkFrame, { ao: 1 });
+  b.box('matte', [0, 0.6, 0.09], [0.94, 0.6, 0.03], WPAL.chalk, { ao: 1 }); b.blob([0, 0.006, 0], [1.4, 0.7], 0.4);
 }
 /** Staff lockers: `n` doors (0.53 wide each), 1.8 high, 0.46 deep, on short legs; vents and a small lock on every door. */
 export function lockerKit(b, o = {}) {
@@ -127,7 +127,7 @@ export function meetChairKit(b, o = {}) {
 /** A whiteboard on a wheeled stand: 1.7 wide, 1.9 high; the board from 0.75 to 1.85. What is on it is a decal. */
 export function whiteboardKit(b) {
   for (const x of [-1, 1]) { b.box('satin', [x * 0.78, 0.95, 0], [0.04, 1.8, 0.04], WPAL.boardFrame, { ao: 0.85 }); b.box('satin', [x * 0.78, 0.07, 0], [0.05, 0.05, 0.6], WPAL.boardFrame, { ao: 1 }); for (const z of [-1, 1]) b.cyl('matte', [x * 0.78, 0.03, z * 0.27], 0.03, 0.03, PAL.black, { seg: 8, rotZ: PI / 2 }); }
-  b.box('satin', [0, 1.3, 0], [1.6, 1.12, 0.03], WPAL.boardFrame, { ao: 1 }); b.box('matte', [0, 1.3, 0.017], [1.52, 1.04, 0.004], WPAL.board, { ao: 1 }); b.box('satin', [0, 0.73, 0.06], [1.2, 0.02, 0.1], WPAL.boardFrame, { ao: 1 });
+  b.box('satin', [0, 1.3, 0.035], [1.6, 1.12, 0.04], WPAL.boardFrame, { ao: 1 }); b.box('matte', [0, 1.3, 0.057], [1.52, 1.04, 0.004], WPAL.board, { ao: 1 }); b.box('satin', [0, 0.73, 0.06], [1.2, 0.02, 0.1], WPAL.boardFrame, { ao: 1 });
   b.box('satin', [0, 0.3, 0], [1.56, 0.03, 0.03], WPAL.boardFrame, { ao: 1 }); b.blob([0, 0.006, 0], [2.0, 0.9], 0.38);
 }
 /** A water cooler: a white column with a blue bottle on top. 0.49 × 1.35. */
@@ -217,7 +217,7 @@ export function timeClockKit(b) {
 export function binKit(b) { b.cyl('matte', [0, 0.16, 0], 0.11, 0.32, 0x59626b, { seg: 10, rTop: 0.14, ao: 0.8 }); b.blob([0, 0.006, 0], [0.5, 0.5], 0.4); }
 export function coatStandKit(b) {
   b.cyl('matte', [0, 0.02, 0], 0.2, 0.04, PAL.black, { seg: 12 }); b.cyl('matte', [0, 0.87, 0], 0.018, 1.7, PAL.black, { seg: 6, ao: 0.85 }); for (let i = 0; i < 4; i++) b.box('matte', [Math.sin(i * PI / 2) * 0.08, 1.66, Math.cos(i * PI / 2) * 0.08], [0.02, 0.02, 0.18], PAL.black, { ao: 1, rotY: i * PI / 2, rotX: -0.5 });
-  b.box('matte', [0.07, 1.25, 0.05], [0.26, 0.7, 0.12], 0x59626b, { ao: 0.85, rotZ: 0.05 }); b.blob([0, 0.006, 0], [0.7, 0.7], 0.42);
+  b.box('matte', [0.08, 1.36, 0.05], [0.13, 0.46, 0.07], 0x8a7a66, { ao: 0.9, rotZ: 0.06 }); b.ball('matte', [-0.07, 1.7, -0.06], 0.1, 0x59626b, { squash: 0.5, seg: 8, rows: 5 }); b.blob([0, 0.006, 0], [0.7, 0.7], 0.42);
 }
 
 /* ------------------------------------------------------------------ drawn things: one canvas, one plane */

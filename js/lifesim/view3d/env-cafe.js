@@ -19,7 +19,7 @@ export const DRESSINGS = Object.freeze({
     marks: [],
     signs: [['לעובדים בלבד', 0.5, 0.16, [0.45, 1.72, -4.768], 0, { bg: 0xf7f3e8, fg: 0x3a3f4a, border: 0x7a5a40 }]],
     decals: [
-      { text: 'התפריט שלנו', make: () => decal(0.92, 0.58, menuDraw('התפריט שלנו', MENU)), at: [-1.0, 1.5, -4.47] },
+      { text: 'התפריט שלנו', make: () => decal(0.92, 0.58, menuDraw('התפריט שלנו', MENU)), at: [-1.0, 1.5, -4.395] },
       { make: () => decal(0.8, 0.58, printDraw({ colours: ['#e9dcc0', '#b98f66', '#7a5a40', '#f3ead9'], caption: 'קפה של בוקר' })), at: [-2.393, 1.62, -1.75], yaw: PI / 2 },
       { text: 'מבצע היום', make: () => decal(0.5, 0.62, noticeDraw('מבצע היום', ['קפה + מאפה', '19 ₪'], { bg: '#2f4a3f', head: '#f0d58a', border: '#b5713c' })), at: [-2.393, 1.5, -3.3], yaw: PI / 2 },
       { text: 'סידור משמרות', make: () => decal(0.62, 0.46, noticeDraw('סידור משמרות', ['א׳–ג׳ · בוקר', 'ד׳–ה׳ · ערב'], { border: '#6f879c', head: '#2b3f5c' })), at: [2.393, 1.72, -3.3], yaw: -PI / 2 },
@@ -78,14 +78,14 @@ export const DEF = Object.freeze({
   }),
   ENTRY: Object.freeze({ door: { pos: [0.45, -3.75], yaw: 0 }, inside: { pos: [0.5, -2.2], yaw: 0 } }),
   CAMERAS: Object.freeze({
-    room: { target: [0, 1.05, -2.5], dir: [0, 0.5, 1], w: 2.5, h: 2.25, fov: 34, follow: 0.5, followMax: 0.5 },
+    room: { target: [0, 0.95, -2.35], dir: [0, 0.5, 1], w: 2.55, h: 2.45, fov: 34, follow: 0.5, followMax: 0.5 },
     talk: { dir: [-0.5, 0.34, 1], w: 1.5, h: 1.3, fov: 30 },
     arrive: { target: [0, 0.9, -2.3], dir: [0.12, 1.0, 1], w: 3.4, h: 3.2, fov: 34, follow: 0, followMax: 0 },
   }),
   CAMERA_BOX: Object.freeze([-6, 1.6, 0.5, 6, 20, 30]),
   /** The shop's inside light (stage.js STAGE_LIGHTS.interior). */
   LIGHT: Object.freeze({ bg: 0x80776a, exposure: 1.04, hemi: [0xffecd6, 0x9a8870, 1.3], key: [0xffe4c0, 1.9, [1.6, 8, 5.5]], fill: [0xffe2c4, 0.5, [-4, 3, 3]] }),
-  HINT: 'הקשה על הרצפה — ללכת. הקשה על נקודה — לגשת אליה.',
+  HINT: 'הקישו על הרצפה כדי ללכת, או על נקודה.',
   DRESSINGS,
   dressOf() { return DRESSINGS.shift; },
 });

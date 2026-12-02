@@ -41,6 +41,8 @@ export function lisbonShell({ b, root, own, DEF }) {
   for (const x of S.rails) { b.box('satin', [x, 0.012, S.far + rl / 2], [0.07, 0.024, rl], LPAL.rail, { ao: 1 }); b.box('matte', [x + 0.06, 0.008, S.far + rl / 2], [0.04, 0.016, rl], LPAL.stoneDark, { ao: 1 }); }
   // the houses are fronts (0.9 m deep): their bodies behind them, a roof on each, and the wall that closes the side street
   for (const [x, col] of S.houses) { b.box('matte', [x, 3.0, S.front - 0.5 - 4.5], [3.96, 6.0, 9.0], col, { ao: 0.82 }); b.box('matte', [x, 6.2, S.front - 0.5 - 4.5], [4.1, 0.3, 9.2], LPAL.roof, { ao: 1 }); }
+  // the two walls of the side street: shuttered windows and a stone band, so they are houses and not slabs
+  for (const [x, sgn] of [[sx0, 1], [sx1, -1]]) for (let i = 0; i < 4; i++) { const zz = S.front - 1.6 - i * 2.2; b.box('matte', [x + sgn * 0.012, 2.46, zz], [0.03, 0.14, 2.3], LPAL.trim, { ao: 1 }); for (const y of [0.9, 3.0]) { b.box('matte', [x + sgn * 0.02, y + 0.75, zz], [0.04, 1.5, 0.9], LPAL.trim, { ao: 1 }); b.box('matte', [x + sgn * 0.045, y + 0.75, zz], [0.03, 1.3, 0.7], LPAL.shutter, { ao: 0.9 }); } }
   b.box('matte', [mid, 3.5, S.far - 0.2], [sx1 - sx0 + 8, 7, 0.4], LPAL.plasterRose, { ao: 0.8 });
   for (const [x, y] of [[-1.1, 1.3], [1.1, 1.3], [-1.1, 4.0], [1.1, 4.0]]) { b.box('matte', [mid + x, y + 0.8, S.far + 0.01], [0.9, 1.6, 0.04], LPAL.trim, { ao: 1 }); b.box('matte', [mid + x, y + 0.8, S.far + 0.03], [0.7, 1.4, 0.04], LPAL.shutter, { ao: 1 }); }
   // evening haze low on the horizon (flat, bright, unlit): the sky is the backdrop colour, this band warms where it meets the roofs

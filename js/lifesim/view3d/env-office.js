@@ -9,13 +9,13 @@
 // A workstation's footprint is its long top only; the short wing is a second footprint (`…-wing`), so the seat in the corner
 // of the L is reached by the one step a seat allows.
 import { acKit } from './room-kit.js';
-import { workDeskKit, officeChairKit, partitionKit, filingKit, binderKit, printerKit, timeClockKit, plantKit, binKit, decal, chartDraw, clockDraw, noticeDraw, printDraw } from './work-kit.js';
+import { workDeskKit, officeChairKit, partitionKit, filingKit, binderKit, printerKit, plantKit, binKit, decal, chartDraw, clockDraw, noticeDraw, printDraw } from './work-kit.js';
 
 const PI = Math.PI, W = 'assets/lifesim/work/';
 const LOOK = { wall: 0xebe9e2, wallSide: 0xe1dfd7, floor: 0x7f8992, floorLine: 0x747e87, tiles: 0.5, skirt: 0xcfcdc7, door: 0x9a8468, frame: 0xf4f1ea };
 export const DRESSINGS = Object.freeze({
   workday: { id: 'workday', label: 'יום עבודה', look: LOOK, marks: [],
-    signs: [['שעון נוכחות', 0.5, 0.15, [0.42, 2.02, -4.386], 0, { bg: 0xf7f3e8, fg: 0x2b3f5c, border: 0x8f98a0 }]],
+    signs: [['שעון נוכחות', 0.5, 0.15, [0.62, 1.98, -4.386], 0, { bg: 0xf7f3e8, fg: 0x2b3f5c, border: 0x8f98a0 }]],
     decals: [
       { text: 'לוח מודעות', make: () => decal(0.8, 0.6, noticeDraw('לוח מודעות', ['ישיבת צוות · יום ג׳', 'יום הולדת לדנה'], { bg: '#e9dcc0', border: '#8a6a50', head: '#2b3f5c' })), at: [-2.393, 1.85, -1.75], yaw: PI / 2 },
       { text: 'יעדי הרבעון', make: () => decal(0.9, 0.62, chartDraw('יעדי הרבעון', { values: [0.3, 0.42, 0.5, 0.62, 0.7] })), at: [2.393, 1.85, -2.0], yaw: -PI / 2 },
@@ -49,35 +49,35 @@ export const DEF = Object.freeze({
     { key: 'filing', kit: (b) => filingKit(b), at: [0.92, -4.14], foot: [0.4, 0.52], prop: 'filing_cabinet' },
     { key: 'binders', kit: (b) => binderKit(b), at: [1.78, -4.09], foot: [1.11, 0.62], prop: 'binder_cabinet' },
     { key: 'printer', kit: (b) => printerKit(b), at: [2.1, -0.72], yaw: -PI / 2, foot: [0.49, 0.57], prop: 'printer' },
-    { key: 'time-clock', kit: (b) => b.at(0, 0.3, -0.1, 0, () => timeClockKit(b)), at: [0.42, -4.295], y: 1.3, prop: 'time_clock' },
+    { key: 'time-clock', kit: (b) => b.at(0, 0.21, -0.07, 0, () => { b.box('matte', [0, 0, 0.014], [0.53, 0.42, 0.028], 0xb5713c, { ao: 1 }); b.box('satin', [-0.1, -0.014, 0.07], [0.24, 0.3, 0.1], 0x2f3640, { ao: 0.92 }); b.cyl('matte', [-0.1, 0.03, 0.123], 0.077, 0.008, 0xf7f3e8, { seg: 16, rotX: PI / 2, ao: 1 }); for (const y of [0.07, -0.056]) b.box('satin', [0.154, y, 0.05], [0.154, 0.02, 0.056], 0x2f3640, { ao: 1 }); }), at: [0.62, -4.326], y: 1.42, prop: 'time_clock', scale: 0.7 },
     { key: 'ac', kit: (b) => b.at(0, 0.13, -0.17, 0, () => acKit(b)), at: [-1.55, -4.23], y: 2.28, prop: 'ac_unit' },
-    { key: 'plant', kit: (b) => plantKit(b, { s: 0.72 }), at: [-2.0, -0.62], foot: [0.44, 0.44], prop: 'rubber_plant', scale: 0.72 },
-    { key: 'bin', kit: (b) => binKit(b), at: [-0.62, -2.62], foot: [0.26, 0.26] },
+    { key: 'plant', kit: (b) => plantKit(b, { s: 0.72 }), at: [2.12, -3.32], foot: [0.44, 0.44], prop: 'rubber_plant', scale: 0.72 },
+    { key: 'bin', kit: (b) => binKit(b), at: [-0.72, -3.12], foot: [0.26, 0.26] },
   ]),
   ANCHORS: Object.freeze({
     desk: { pos: [-1.8, 1.55, -1.75], stand: [-0.75, -1.0], face: -PI / 2, range: 0.9, seat: { at: [-1.35, -1.7], face: -PI / 2 } },
-    colleague: { npc: true, pos: [0.35, 2.0, -3.05], stand: [-0.45, -2.9], face: 1.76, range: 1.3 },
+    colleague: { npc: true, pos: [0.35, 2.0, -2.85], stand: [-0.45, -2.6], face: 1.87, range: 1.3 },
     printer: { pos: [2.1, 1.45, -0.72], stand: [1.5, -0.72], face: PI / 2, range: 0.9 },
     files: { pos: [0.92, 1.62, -4.14], stand: [0.95, -3.55], face: PI, range: 0.9 },
-    binders: { pos: [1.78, 2.2, -4.1], stand: [1.6, -3.3], face: PI, range: 0.9 },
-    clock: { pos: [0.3, 1.5, -4.4], stand: [0.3, -3.78], face: PI, range: 0.9 },
+    binders: { pos: [1.78, 2.2, -4.1], stand: [1.45, -3.3], face: PI, range: 0.9 },
+    clock: { pos: [0.38, 1.3, -4.4], stand: [0.3, -3.78], face: PI, range: 0.9 },
     door: { pos: [-0.25, 2.24, -4.4], stand: [-0.3, -3.78], face: PI, range: 1.0 },
   }),
   NPC: Object.freeze({
-    spot: { pos: [0.35, -3.05], yaw: 0.2 }, seat: { stand: [0.75, -1.1], at: [1.35, -1.8], face: PI / 2 }, centre: [0.2, -1.2], greet: true,
+    spot: { pos: [0.35, -2.85], yaw: 0.2 }, seat: { stand: [0.75, -1.1], at: [1.35, -1.8], face: PI / 2 }, centre: [0.2, -1.2], greet: true,
     castOf: () => 'colleague-m',
     label: (c) => (c && c.name ? c.name + ' · ' : '') + 'עמית לעבודה',
   }),
   ENTRY: Object.freeze({ door: { pos: [-0.3, -3.6], yaw: 0 }, inside: { pos: [0, -0.8], yaw: 0 } }),
   CAMERAS: Object.freeze({
-    room: { target: [0, 1.05, -2.3], dir: [0, 0.5, 1], w: 2.5, h: 2.2, fov: 34, follow: 0.5, followMax: 0.5 },
+    room: { target: [0, 0.95, -2.2], dir: [0, 0.5, 1], w: 2.55, h: 2.35, fov: 34, follow: 0.5, followMax: 0.5 },
     talk: { dir: [0.5, 0.34, 1], w: 1.5, h: 1.3, fov: 30 },
     arrive: { target: [0, 0.9, -2.2], dir: [0.12, 1.0, 1], w: 3.4, h: 3.1, fov: 34, follow: 0, followMax: 0 },
   }),
   CAMERA_BOX: Object.freeze([-6, 1.6, 0.5, 6, 20, 30]),
   /** The shop's inside light (stage.js STAGE_LIGHTS.interior). */
   LIGHT: Object.freeze({ bg: 0x80776a, exposure: 1.04, hemi: [0xffecd6, 0x9a8870, 1.3], key: [0xffe4c0, 1.9, [1.6, 8, 5.5]], fill: [0xffe2c4, 0.5, [-4, 3, 3]] }),
-  HINT: 'הקשה על הרצפה — ללכת. הקשה על נקודה — לגשת אליה.',
+  HINT: 'הקישו על הרצפה כדי ללכת, או על נקודה.',
   DRESSINGS,
   dressOf() { return DRESSINGS.workday; },
 });
