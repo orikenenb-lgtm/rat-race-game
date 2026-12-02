@@ -146,7 +146,7 @@ for (const f of files) {
 }
 const CD = 'assets/lifesim/cast/', want = { high: ['', 22000, 1024, 1.3], medium: ['-md', 14000, 1024, 1.0], low: ['-lo', 8000, 512, 0.55] };
 const charSrc = read('js/lifesim/view3d/character.js');
-for (const id of ['parent-f', 'parent-m', 'friend-m']) {
+for (const id of ['parent-f', 'parent-m', 'friend-m', 'friend-f']) {
   ok(new RegExp(`'${id}': \\{ role: '(parent|friend)'`).test(charSrc), `${id} is in CAST`);
   const man = JSON.parse(read(CD + id + '.json')), ab = readFileSync(join(ROOT, CD + id + '-anims.glb')), aj = integrity(CD + id + '-anims.glb', ab, 400 * 1024, 0);
   ok(man.id === id && man.animations.bytes === ab.length && man.animations.sha256 === createHash('sha256').update(ab).digest('hex'), `${id}: the tracks are the file the manifest describes`);
@@ -165,10 +165,10 @@ for (const id of ['parent-f', 'parent-m', 'friend-m']) {
     ...['stage-room', 'room-env', 'room-kit', 'env-home', 'env-flat', 'env-views', 'kit', 'nav', 'anim', 'character', 'quality', 'qa-env', 'qa-boot', 'labels'].map((n) => `js/lifesim/view3d/${n}.js`)].reduce((a, f) => a + size(f), 0);
   const suffix = { low: '-lo', medium: '-md', high: '' };
   for (const [DEF, DRESS] of ENVS) for (const dress of Object.values(DRESS)) for (const [tier, limit] of [['low', 2.5], ['medium', 4.0]]) {
-    const other = DEF === HOME ? 'parent-f' : 'friend-m', cast = ['hero-n', other].reduce((a, id) => a + size(CD + id + suffix[tier] + '.glb') + size(CD + id + '-anims.glb') + size(CD + id + '.json'), 0);
+    for (const other of DEF === HOME ? ['parent-f', 'parent-m'] : ['friend-m', 'friend-f']) { const cast = ['hero-n', other].reduce((a, id) => a + size(CD + id + suffix[tier] + '.glb') + size(CD + id + '-anims.glb') + size(CD + id + '.json'), 0);
     const props = roomProps(DEF, dress, tier).reduce((a, p) => a + size(p[1]), 0), total = (code + cast + props) / 1048576;
-    ok(total <= limit, `${DEF.id} / ${dress.id} ${tier}: ${total.toFixed(2)} MB of files (code ${(code / 1048576).toFixed(2)}, cast ${(cast / 1048576).toFixed(2)}, props ${(props / 1048576).toFixed(2)}) ≤ ${limit} MB`);
-  } }
+    ok(total <= limit, `${DEF.id} / ${dress.id} ${tier} with ${other}: ${total.toFixed(2)} MB of files (code ${(code / 1048576).toFixed(2)}, cast ${(cast / 1048576).toFixed(2)}, props ${(props / 1048576).toFixed(2)}) ≤ ${limit} MB`);
+  } } }
 
 // --- the code keeps the rules of the view (as tests/lifesim_view3d.test.mjs checks them for the shop's files)
 for (const f of ['stage-room', 'room-env', 'room-kit', 'env-home', 'env-flat', 'env-views', 'qa-env']) {

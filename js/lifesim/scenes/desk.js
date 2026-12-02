@@ -7,6 +7,7 @@
 // occupies state.scenes.open (the one long-running offer, which belongs to the shop). What a desk offers is fixed by the
 // life's seed and a running number, never by the dice and never by the day of landing; a reload shows the same offer.
 import { fmt, indexed, S, pctBp } from '../money.js';
+import * as nonbank from '../sim/nonbank.js';
 import { preview, dateText, cycleNext } from '../clock.js';
 import { defineScene } from './contract.js';
 import { rulesOf } from '../content/economy.js';
@@ -61,11 +62,12 @@ function desk(def) {
       const row = { id: a.id, type: a.type, label: a.label, state: a.done ? 'done' : a.block ? 'blocked' : 'available', reason: a.done || !a.block ? null : a.block.text,
         cost: { money: a.money || 0, days: a.days || 0 }, confirm: !!a.confirm, essential: !!a.essential, exit: !!a.exit, args: a.args || {} };
       if (a.oddsBp != null) { row.oddsBp = a.oddsBp; row.odds = a.oddsBp >= 9750 ? 'כמעט בטוח' : a.oddsBp < 250 ? 'כמעט אין סיכוי' : 'כ־' + Math.round(a.oddsBp / 500) * 5 + '%'; }
+      if (a.risk) row.risk = a.risk;                               // a plain-Hebrew risk line printed under the button, before the click
       actions.push(row); if (kind) points.push({ id: 'pt-' + a.id, kind, label: a.label, anchor, action: a.id });
     };
     if (open) {
       add({ id: 'talk-desk', type: 'talk', label: 'לדבר עם ' + who.name, essential: true }, 'talk', 'desk');
-      for (const a of actsOf(st, inst)) add(a, a.type === 'inspect' ? 'inspect' : a.type === 'buy' || a.type === 'offer' ? 'offer' : null, a.type === 'inspect' ? 'site' : 'papers');
+      for (const a of actsOf(st, inst)) add(a, a.type === 'inspect' ? 'inspect' : (a.type === 'buy' && a.id !== 'buy-second') || a.type === 'offer' ? 'offer' : null, a.type === 'inspect' ? 'site' : 'papers');      // the second mortgage is in the list only, not a point in the room
       add({ id: 'decline', type: 'decline', label: 'לוותר להיום', confirm: true, essential: true, exit: true });
     }
     add({ id: 'leave', type: 'leave', label: open ? 'לצאת בלי להחליט' : 'לחזור ללוח', essential: true, exit: true }, 'exit', 'door');
@@ -221,12 +223,17 @@ export const realty = desk({
       if (how === 'half' && opt.down <= pctBp(opt.price, property.minDownOf(st, o.kind))) continue;
       out.push({ id: 'buy-' + how, type: 'buy', label: `לקנות עם משכנתה: ${fmt(opt.down)} הון עצמי, השאר ב־${opt.months} חודשים`, money: q.ok ? q.cash : 0, confirm: true, essential: true, exit: true, args: { how }, block: block(q) });
     }
+    // rules ≥ 5: the bank would not finance this purchase — a lender outside the bank offers a second mortgage for the own share (sim/nonbank.js)
+    if (K.maxMonths) { const t = nonbank.topUpQuote(st, o, { price: priceNow(inst), checked: !!inst.data.checked.eng });
+      if (t.ok) out.push({ id: 'buy-second', type: 'buy', label: `משכנתה שנייה: ${fmt(t.own)} הון עצמי במקום ${fmt(t.bank.down)}`, money: t.cash, confirm: true, essential: false, exit: true, args: { how: 'second' }, block: t.cash > st.household.cash ? { reason: 'no-cash', text: `צריך ${fmt(t.cash)} בחשבון.` } : null, risk: 'סיכון: אחרי שני תשלומים שלא שולמו הנכס נמכר במכירה כפויה, וההון העצמי יכול להימחק.' }); }
     return out;
   },
   lines(st, inst, a) {
     const o = inst.data.offer;
     if (a.id === 'inspect-eng') return [`עלות: ${fmt(a.money)}, מהחשבון. זמן: 2 ימים — עד ${dateText(st.clock.day + 2)}.`, ...preview(st, 2).due.map((d) => `בזמן הזה: ${d.text} (${dateText(d.day)}).`), 'הבדיקה מגלה אם יש ליקוי וכמה יעלה התיקון. היא לא משנה את הנכס.'];
     if (a.id === 'ask-cut') return [`המוכר מוריד ${pc(8000)} מעלות התיקון שנמצאה: ${fmt(pctBp(o.defect, 8000))}.`, 'הליקוי עצמו נשאר, והתיקון יהיה עליך.'];
+    if (a.args.how === 'second') { const t = nonbank.topUpQuote(st, o, { price: priceNow(inst), checked: !!inst.data.checked.eng }); if (!t.ok) return [t.text];
+      return [`המחיר: ${fmt(priceNow(inst))}. מהחשבון יוצאים היום ${fmt(t.cash)} (הון עצמי, מס רכישה ועורך דין, אחרי ההשלמה).`, ...t.lines, inst.data.checked.eng == null ? 'הנכס לא נבדק. ליקוי שיתגלה אחרי הקנייה יהיה עליך.' : null, 'אי אפשר לבטל את הקנייה.'].filter(Boolean); }
     const q = property.buyQuote(st, o, buyOpt(st, inst, a.args.how)), lines = [`המחיר: ${fmt(q.priceLocal)}. מס רכישה ${fmt(q.tax)} ועורך דין ${fmt(q.lawyer)}.`, `מהחשבון יוצאים היום ${fmt(q.cash)}.`];
     if (q.owed > 0) lines.push(`משכנתה של ${fmt(q.owed)} ל־${q.months} חודשים, בריבית ${pc(q.rateBp)} (פריים ועוד ${pc(R.mortgage.spreadBp)}): ${fmt(q.payment)} בכל יום חיובים. ההחזר משתנה כשהפריים משתנה.`);
     lines.push(o.tenantMonths > 0 ? `השוכר נשאר, ושכר הדירה (${fmt(o.rent)}) מגיע ביום החיובים.` : 'הנכס ריק: עד שיימצא שוכר אין הכנסה.');
@@ -242,6 +249,9 @@ export const realty = desk({
       return { lines: [o.defect > 0 ? `המהנדס מצא ליקוי. התיקון יעלה כ־${fmt(o.defect)}.` : 'המהנדס לא מצא ליקוי.'], time, exit: false };
     }
     if (a.id === 'ask-cut') { inst.data.discount = pctBp(o.defect, 8000); return { lines: [`המוכר הסכים: המחיר ירד ב־${fmt(inst.data.discount)} ל־${fmt(priceNow(inst))}.`], exit: false }; }
+    if (a.args.how === 'second') { const t = nonbank.topUpQuote(st, o, { price: priceNow(inst), checked: !!inst.data.checked.eng }); if (!t.ok) return t;
+      const r2 = property.buy(st, o, t.buy); if (!r2.ok) return r2;
+      return { lines: [`הנכס שלך: ${o.name}. יצאו מהחשבון ${fmt(r2.cash)}.`, `שתי משכנתאות: ${fmt(t.bank.payment)} לבנק ו־${fmt(t.second.payment)} למלווה החוץ־בנקאי, בכל יום חיובים מהחודש הבא.`, 'את הנכס רואים ומנהלים במסך "גלובוס".'], asset: r2.id, exit: true, status: 'bought' }; }
     const r = property.buy(st, o, buyOpt(st, inst, a.args.how)); if (!r.ok) return r;
     return { lines: [`הנכס שלך: ${o.name}. יצאו מהחשבון ${fmt(r.cash)}.`, r.owed > 0 ? `המשכנתה: ${fmt(r.payment)} בכל יום חיובים.` : 'בלי משכנתה.', 'את הנכס רואים ומנהלים במסך "גלובוס".'], asset: r.id, exit: true, status: 'bought' };
   },

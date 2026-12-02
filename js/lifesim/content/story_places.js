@@ -16,6 +16,6 @@ export const STORY_PLACES = Object.freeze({
   c2_guarantee_quiet: { env: 'flat-first', who: 'friend', pose: 'stand' },
 });
 /** The 3D models that exist for the other person of a room, by form. A form with no model → the plain card. */
-export const PLACE_CAST = Object.freeze({ 'home-room': Object.freeze({ m: 'parent-m', f: 'parent-f' }), 'flat-first': Object.freeze({ m: 'friend-m' }) });
+export const PLACE_CAST = Object.freeze({ 'home-room': Object.freeze({ m: 'parent-m', f: 'parent-f' }), 'flat-first': Object.freeze({ m: 'friend-m', f: 'friend-f' }) });
 /** A flat is "moving in" for this many months after the move, then "settled". */
 export const SETTLED_AFTER = 6;

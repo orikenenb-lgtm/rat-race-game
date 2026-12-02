@@ -129,13 +129,13 @@ export const ECON = Object.freeze({
     bizDemandBp: { boom: 10500, normal: 10000, slow: 8500 },
     // CREDIT OUTSIDE THE BANK ("אשראי חוץ־בנקאי", sim/nonbank.js; 03-ECONOMY §21) — offered only when the bank's own limit
     // is reached. Prime plus a wide margin, an opening fee that never comes back, a looser payment limit (dtiBp of the pay,
-    // the rent and what the shop leaves — the bank: 35 % of the pay and 70 % of the rent). After `callMissed` payments in a
-    // row that were not made the whole loan is due with `callFeeBp` collection costs; a property that secures a second
+    // the rent and what the shop leaves — the bank: 35 % of the pay and 70 % of the rent). After `callMissed` payments that were
+    // not made (in a row or not) the whole loan is due with `callFeeBp` collection costs; a property that secures a second
     // mortgage is sold at `forcedBp` of its value.
-    nonbank: { feeBp: 250, dtiBp: 6000, callMissed: 2, callFeeBp: 500, forcedBp: 8500, maxLoans: 2,
+    nonbank: { feeBp: 250, dtiBp: 6000, callMissed: 2, callFeeBp: 1000, forcedBp: 8000, maxLoans: 2,
       card: { spreadBp: 1000, minMonths: 12, maxMonths: 60, maxNetPays: 6 },
       guarantee: { spreadBp: 800, minMonths: 12, maxMonths: 60, maxPriceBp: 6000, minBizMonths: 3 },
-      second: { spreadBp: 650, maxMonths: 120, maxShareBp: 3000, maxLtvBp: 9000, emptyRentBp: 5000 } },
+      second: { spreadBp: 650, maxMonths: 120, maxShareBp: 4500, maxLtvBp: 9500, emptyRentBp: 5000 } },
     // THE ENFORCED ARRANGEMENT ("הסדר כפוי", sim/credit.js; 03-ECONOMY §22): what a debt becomes once the write-off
     // ceiling of a life is used up. The balance is frozen (no interest); `garnishBp` of the net pay above `protect` ₪ (at
     // the month's prices) goes to it on every pay day; nothing new is lent, and a bill that cannot be paid is not lent

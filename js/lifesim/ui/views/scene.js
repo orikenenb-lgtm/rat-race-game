@@ -134,7 +134,7 @@ function actionButton(ctx, a, extraClass = '') {
     h('button', { class: (a.type === 'buy' ? 'primary ' : '') + 'ls-actbtn ' + extraClass, k: 'act-' + a.id, 'data-action': a.id, 'data-insult': a.insult ? '1' : null, disabledWhy: blocked ? a.reason : null, act: blocked ? null : go },
       h('span', { class: 'ls-act-label' }, done ? '✓ ' : '', rich(a.label), a.insult && !blocked ? h('span', { class: 'b warn ls-insult-tag' }, 'הצעה מעליבה') : null),
       h('span', { class: 'ls-act-meta' }, blocked ? 'חסום' : done ? 'כבר נעשה — אפשר לראות שוב' : cost ? ['עולה: ', cost] : 'בלי עלות, בלי זמן', a.odds && !blocked ? [' · סיכוי שיסכימו: ', rich(a.odds)] : null, a.confirm && !blocked && !done ? ' · עם חלון אישור' : null)),
-    a.insult && !blocked && a.risk ? h('p', { class: 'ls-risk', id: 'risk-' + a.id }, '⚠ ', rich(a.risk)) : null,
+    !blocked && a.risk ? h('p', { class: 'ls-risk', id: 'risk-' + a.id }, '⚠ ', rich(a.risk)) : null,
     blocked ? h('p', { class: 'ls-why', id: 'why-' + a.id }, '✖ ', rich(a.reason)) : null);
 }
 

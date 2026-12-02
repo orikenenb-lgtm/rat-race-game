@@ -11,6 +11,7 @@ import * as career from '../sim/career.js';
 import * as study from '../sim/study.js';
 import * as property from '../sim/property.js';
 import * as invest from '../sim/invest.js';
+import * as nonbank from '../sim/nonbank.js';
 import { remember } from '../sim/history.js';
 
 const pc = (bp) => (bp / 100).toFixed(1).replace(/\.0$/, '') + '%';
@@ -46,6 +47,12 @@ export function offerWait(st, kind) {
 const priceOf = (o) => (o.checked && o.defect > 0 ? o.price - pctBp(o.defect, 8000) : o.price);
 
 export const DECISIONS = Object.freeze({
+  // ---- credit outside the bank (rules ≥ 5; sim/nonbank.js): only when the bank's limit is reached; every term and the risk on the sheet before the click
+  'nonbank-take': decision('nonbank-take',
+    (st, a) => { const q = nonbank.quote(st, { sub: a.sub, amount: a.amount, months: a.months }); if (!q.ok) return q;
+      return { ok: true, id: a.sub + ':' + a.amount + ':' + a.months + ':' + st.month, instance: 'credit', label: 'לחתום: ' + nonbank.LABEL[q.sub] + ' של ' + fmt(q.amount), lines: q.lines }; },
+    (st, a) => { const r = nonbank.take(st, { sub: a.sub, amount: a.amount, months: a.months }); if (!r.ok) return r;
+      return { ok: true, lines: [`נכנסו לחשבון ${fmt(r.net)}. ההחזר הראשון, ${fmt(r.payment)}, ביום החיובים של החודש הבא.`] }; }),
   'promo-ask': decision('promo-ask',
     (st) => { const q = career.promoQuote(st); if (!q.ok) return { ok: false, reason: q.reason, text: q.text + (q.missing && q.missing.length ? ' חסר: ' + q.missing.join('; ') + '.' : '') };
       return { ok: true, id: st.month + ':' + st.job.id, instance: 'job', label: 'לבקש קידום ל' + q.title, lines: [`התפקיד: ${q.title}. ${q.duty}`, `תוספת לשכר ברוטו: ${fmt(q.raise)} בחודש.`,

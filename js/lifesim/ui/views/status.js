@@ -6,6 +6,41 @@ import { HOUSING, LIFESTYLE, gg, jobNameOf } from '../text.js';
 import { storyNote } from './board.js';
 import { kindLabel } from '../../content/ledger_kinds.js';
 
+const LOAN_KIND = { bank: 'בנק', mortgage: 'משכנתה', seller: 'למוכר', nonbank: 'חוץ־בנקאי', family: 'משפחה' };
+/** rules ≥ 5 — loans from lenders outside the bank: the terms, how close a call is, what the last call did (sim/nonbank.js nonbankView). */
+function nonbankPanel(ctx, v) {
+  const nb = v.nonbank; if (!nb) return null;
+  const hot = nb.warn.length > 0;
+  return h('section', { class: 'ls-panel ls-arr' + (hot ? ' warn' : ''), 'aria-labelledby': 'stNbH', id: 'lsNonbank' },
+    h('h2', { id: 'stNbH', tabindex: '-1' }, 'אשראי חוץ־בנקאי'),
+    nb.warn.length ? h('ul', { class: 'ls-lines ls-warn', id: 'lsNbWarn' }, nb.warn.map((x) => h('li', null, '⚠ ', rich(x)))) : null,
+    nb.last.length ? h('ul', { class: 'ls-lines', id: 'lsNbLast' }, nb.last.map((x) => h('li', null, rich(x)))) : null,
+    nb.loans.length ? h('ul', { class: 'ls-lines', id: 'lsNbLoans' }, nb.loans.map((l) => h('li', null, rich(l.text)))) : null,
+    h('p', { class: 'note' }, 'החזר שלא שולם מתווסף לחוב. אחרי ', num(L.ECON.v5.nonbank.callMissed), ' תשלומים שלא שולמו המלווה דורש את כל היתרה. פירעון מוקדם — במסך "תוכנית".'));
+}
+/** rules ≥ 5 — the enforced arrangement (sim/credit.js enforcedView): the frozen debt, the share of the pay, the way out. */
+function enforcedPanel(ctx, v) {
+  const e = v.arrangement && v.arrangement.enforced; if (!e) return null;
+  const paidBp = e.exitMonths > 0 ? Math.min(10000, Math.floor(e.months * 10000 / e.exitMonths)) : 0;
+  return h('section', { class: 'ls-panel ls-arr on', 'aria-labelledby': 'stArrH', id: 'lsRecovery' },
+    h('h2', { id: 'stArrH', tabindex: '-1' }, 'הסדר כפוי — ואיך יוצאים ממנו'),
+    h('p', { class: 'ls-lead', id: 'lsEnforcedLead' }, 'התקרה של מחיקת חוב לאורך החיים נוצלה, והחוב עדיין גדול ממה שאפשר לשאת. לכן הוא הוקפא, וחלק קבוע מהשכר הולך אליו. ', h('b', null, 'המשחק לא נגמר'), '.'),
+    h('div', { class: 'grid' },
+      row('חוב קפוא', money(e.balance), 'big-row'),
+      row('יורד ביום המשכורת', e.next > 0 ? money(e.next) : 'כלום — אין כרגע שכר'),
+      row('מוגן למחיה מכל משכורת', money(e.protect)),
+      row('חודשי תשלום שנספרו', [num(e.months), ' מתוך ', num(e.exitMonths)]),
+      e.taken ? row('ירד מהשכר עד עכשיו', money(e.taken)) : null,
+      e.covered ? row('כוסה כמינימום בלי להוסיף לחוב', money(e.covered)) : null),
+    h('div', { class: 'ls-bar', role: 'img', 'aria-label': 'נספרו ' + e.months + ' מתוך ' + e.exitMonths + ' חודשים' }, h('i', { style: 'width:' + (paidBp / 100) + '%' })),
+    h('h3', null, 'הכללים'),
+    h('ul', { class: 'ls-lines', id: 'lsEnforcedRules' }, e.rules.map((x) => h('li', null, rich(x)))),
+    h('h3', null, 'הדרך חזרה'),
+    h('ol', { class: 'ls-way', id: 'lsWayBack' },
+      h('li', null, h('b', null, 'משכורת.'), ' ', ctx.st.job ? 'יש לך עבודה: כל חודש עם משכורת נספר.' : ['בלי משכורת החודשים לא נספרים. ', h('button', { class: 'ls-link', k: 'arr-plan', act: () => ctx.go('plan', 'plJobH') }, 'להגיש מועמדות ←')]),
+      h('li', null, h('b', null, 'לשלם מוקדם כשאפשר.'), ' כל שקל שמשלמים מקטין את החוב הקפוא. ', h('button', { class: 'ls-link', k: 'arr-repay', act: () => ctx.go('plan', 'plDebtH') }, 'פירעון מוקדם ←')),
+      h('li', null, h('b', null, 'ואז:'), ' כשהחוב נפרע, או אחרי ', num(e.exitMonths), ' חודשי תשלום, ההסדר נסגר.')));
+}
 const row = (a, b, cls = '') => h('div', { class: 'row ' + cls }, h('span', null, a), h('b', null, b));
 
 /** The chapter: what is counted and what is missing — chapterStatus().rows / tracks / rule / holding (CONTRACT-scene §8.4). */
@@ -82,7 +117,7 @@ export function renderStatus(ctx) {
   const job = st.job ? L.jobById(st.job.id) : null, income = v.netPay + v.support, biz = bv.business;
   const pv = L.clock.preview(st, 60), e = L.time.energyOf(st), plan = L.time.planMonth(st, st.plan.plan ? { plan: st.plan.plan } : {});
   const approx = (d) => (d.kind === 'payday' ? (income > 0 ? ['בערך ', money(income, { sign: true })] : 'אין הכנסה קבועה כרגע') : d.kind === 'bills' ? ['בערך ', money(-v.outgo, { sign: true })] : null);
-  const debts = st.loans.filter((l) => l.balance > 0);
+  const debts = st.loans.filter((l) => l.balance > 0), inst = story.obligations ? story.obligations(st) : [];
   const people = story.peopleView(st).filter((p) => p.present && p.met);
   const notes = ctx.journal().items.slice().reverse(), hasAssets = bv.assets.length > 0;
   return h('div', { class: 'ls-status' },
@@ -112,17 +147,20 @@ export function renderStatus(ctx) {
           v.creep && v.creep.now > 0 ? row('מתוכה: בגלל רמת החיים שעולה עם ההכנסה', money(-v.creep.now, { sign: true }), 'sub-row') : null,
           hh.obligation ? row(hh.obligation.label, money(-hh.obligation.amount, { sign: true })) : null,
           v.payments ? row('החזרי הלוואות', money(-v.payments, { sign: true })) : null,
-          v.arrangement ? row('הסדר חוב', money(-v.arrangement.payment, { sign: true })) : null,
+          v.arrangement ? (v.arrangement.enforced ? row('הסדר כפוי — חלק מהשכר', money(-v.arrangement.enforced.next, { sign: true })) : row('הסדר חוב', money(-v.arrangement.payment, { sign: true }))) : null,
           row('נשאר בחודש רגיל', money(income - v.outgo, { sign: true }), 'big-row')),
         v.creep ? h('p', { class: 'note', id: 'lsCreep' }, rich(v.creep.text)) : null,
         biz ? h('p', { class: 'note' }, 'החנות (', rich(biz.name), ') מוסיפה או מורידה לפי התוצאה שלה בכל חודש', biz.last ? [' — בחודש האחרון ', money(biz.last.net, { sign: true }), '.'] : '.') : null,
         income < v.outgo ? h('p', { class: 'ls-warn' }, 'ההוצאות גבוהות מההכנסות. עם מה שיש בחשבון זה מחזיק בערך ', num(v.outgo - income > 0 ? Math.max(0, Math.floor(hh.cash / (v.outgo - income))) : 0), ' חודשים.') : null),
       v.familyFull ? h('section', { class: 'ls-panel', 'aria-labelledby': 'stFamH', id: 'lsFamilyFull' }, h('h2', { id: 'stFamH' }, 'בית ההורים: עד מתי'), h('p', null, rich(v.familyFull.text))) : null,
-      recoveryPanel(ctx, v),
+      enforcedPanel(ctx, v) || recoveryPanel(ctx, v),
+      nonbankPanel(ctx, v),
       h('section', { class: 'ls-panel', 'aria-labelledby': 'stDueH' },
         h('h2', { id: 'stDueH' }, 'מה מגיע בקרוב'),
         pv.due.length ? h('ul', { class: 'ls-due', id: 'lsDue' }, pv.due.map((d) => h('li', null, h('span', { class: 'ls-due-when' }, 'בעוד ', rich(days(d.day - pv.from)), ' · ', rich(L.clock.dateText(d.day))), h('b', null, rich(d.text)), approx(d) ? h('span', { class: 'ls-due-amt' }, approx(d)) : null))) : h('p', { class: 'empty' }, 'שום דבר לא מתוכנן לחודשיים הקרובים.'),
-        debts.length ? [h('h3', null, 'הלוואות'), h('ul', { class: 'ls-lines' }, debts.map((l) => h('li', null, rich(l.label || 'הלוואה'), ': נשארו ', money(l.balance), ' · ', money(l.payment), ' לחודש · עוד ', num(l.monthsLeft), ' חודשים')))] : null,
+        debts.length || inst.length ? [h('h3', { id: 'stOblH' }, 'התחייבויות'), h('ul', { class: 'ls-lines', id: 'lsObligations' },
+          debts.map((l) => h('li', null, h('span', { class: 'b' }, LOAN_KIND[l.kind === 'nonbank' ? 'nonbank' : l.kind] || 'הלוואה'), ' ', rich(l.label || 'הלוואה'), ': נשארו ', money(l.balance), ' · ', l.called != null ? 'הועמדה לפירעון מיידי' : [money(l.payment), ' לחודש · עוד ', num(l.monthsLeft), ' חודשים'], l.kind === 'nonbank' ? [' · פריים ועוד ', rich(pct(l.spreadBp))] : null)),
+          inst.map((x) => h('li', null, h('span', { class: 'b' }, 'קנייה בתשלומים'), ' ', rich(x.title), ': ', money(x.amount), ' · ', x.month <= st.month + 1 ? 'ביום המשכורת הקרוב' : ['בעוד ', num(x.month - st.month), ' חודשים'])))] : null,
         h('p', { class: 'note' }, 'יום משכורת: ', num(1), ' בכל חודש. יום חיובים: ', num(10), ' בכל חודש. תור בלוח: ', rich(days(bv.turnDays)), '.')),
       chapterPanel(ctx, ch),
       h('section', { class: 'ls-panel', 'aria-labelledby': 'stEnH' },

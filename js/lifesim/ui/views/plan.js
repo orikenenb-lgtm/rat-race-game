@@ -86,6 +86,24 @@ function housing(ctx, lock, plan) {
 }
 
 const AMOUNTS = [2000, 5000, 10000, 20000], MONTHS = [12, 24, 36], REPAY = [500, 1000, 2500];
+/** rules ≥ 5 — the bank refused because of ITS limit: a lender outside the bank offers the same sum (sim/nonbank.js). The
+ *  terms and the risk are on the screen before the button; the sheet that the button opens repeats every term. */
+function nonbankOffer(ctx, lock, offer, d) {
+  const st = ctx.st, ui = ctx.ui;
+  if (!L.rulesOf(st).v5 || offer.ok || !['dti', 'too-large', 'too-many-loans'].includes(offer.reason)) return null;
+  const subs = L.business.activeBusiness(st) ? ['card', 'guarantee'] : ['card'], sub = subs.includes(ui.nbSub) ? ui.nbSub : 'card';
+  const q = L.nonbank.quote(st, { sub, amount: d.amount, months: Math.max(12, d.months) });
+  if (!q.ok && (q.reason === 'bank-no' || q.reason === 'rules')) return null;
+  return h('div', { class: 'ls-nb', id: 'lsNb' },
+    h('h3', { id: 'plNbH' }, 'אשראי חוץ־בנקאי'),
+    h('p', { class: 'note' }, 'הבנק הגיע לגבול שלו. מלווים אחרים מוכנים לתת יותר — ביוקר. ההלוואה מהבנק נשארת הדרך הזולה והבטוחה.'),
+    subs.length > 1 ? h('div', { class: 'ls-radio', role: 'group', 'aria-label': 'איזה מלווה' }, subs.map((x) => h('button', { class: 'chip', 'aria-pressed': String(sub === x), k: 'pl-nb-' + x, act: () => { ui.nbSub = x; ctx.redraw(); } }, L.nonbank.LABEL[x]))) : null,
+    q.ok ? [h('p', { id: 'lsNbOffer' }, rich(L.nonbank.LABEL[sub]), ': החזר של ', h('b', null, money(q.payment)), ' בחודש, ריבית שנתית ', rich(pct(q.rateBp)), ' (פריים ועוד ', rich(pct(q.spreadBp)), '), עמלת פתיחה ', money(q.fee), '. עלות כוללת בריבית של היום: ', h('b', null, money(q.total)), '.'),
+      h('p', { class: 'ls-risk', id: 'lsNbRisk' }, '⚠ ', rich(`הסיכון: אחרי ${L.ECON.v5.nonbank.callMissed} תשלומים שלא שולמו המלווה דורש את כל היתרה בבת אחת, ועוד הוצאות גבייה.`)),
+      h('button', { k: 'pl-nb-take', id: 'lsNbTake', disabledWhy: lock, act: lock ? null : () => ctx.propose('nonbank-take', { sub, amount: d.amount, months: Math.max(12, d.months) }) }, 'לראות את כל התנאים לפני חתימה')]
+      : h('p', { class: 'ls-why', id: 'lsNbNo' }, '✖ ', rich(q.text)));
+}
+
 /** A loan request and an early repayment (choice.borrow / choice.repay): both are carried out once, on bills day. */
 function credit(ctx, lock, plan, payText) {
   const st = ctx.st, ui = ctx.ui, S = L.money.S, cash = st.household.cash;
@@ -104,7 +122,8 @@ function credit(ctx, lock, plan, payText) {
         offer.ok ? h('p', { id: 'lsLoanOffer' }, 'לפי המצב היום הבנק היה מאשר: החזר של ', h('b', null, money(offer.payment)), ' בחודש, ריבית שנתית ', rich(pct(offer.rateBp)), ' (פריים ועוד ', rich(pct(offer.rateBp - st.macro.primeBp)), '), עמלה חד־פעמית ', money(offer.fee), '. סך הכול יוחזרו בערך ', money(offer.payment * d.months), '.')
           : h('p', { class: 'ls-why', id: 'lsLoanNo' }, '✖ לפי המצב היום הבנק היה מסרב: ', rich(LOAN_NO[offer.reason] || offer.reason), offer.reason === 'dti' && offer.maxPayment > 0 ? [' ההחזר הגבוה ביותר שאפשר: ', money(offer.maxPayment), '.'] : null),
         h('button', { k: 'pl-loan', id: 'lsLoanAsk', disabledWhy: lock || (!offer.ok ? 'הבנק היה מסרב לבקשה הזאת היום.' : null), act: lock || !offer.ok ? null : plan({ borrow: { amount: d.amount, months: d.months } }, 'הבקשה נרשמה. הבנק מחליט ביום החיובים.', 'pl-loan-undo') }, 'לבקש את ההלוואה'),
-        h('p', { class: 'note' }, 'הלוואה היא התחייבות קבועה גם אם ההכנסה נפסקת. שאלה ליועץ על זה: במסך "יועץ ועזרה".')],
+        h('p', { class: 'note' }, 'הלוואה היא התחייבות קבועה גם אם ההכנסה נפסקת. שאלה ליועץ על זה: במסך "יועץ ועזרה".'),
+        nonbankOffer(ctx, lock, offer, d)],
     h('h3', null, 'פירעון מוקדם'),
     !debts.length ? h('p', { class: 'empty', id: 'lsRepayNone' }, 'אין כרגע הלוואה או הסדר חוב לפרוע.')
       : askedRp && askedDebt ? h('p', { class: 'ls-ok', id: 'lsRepayAsked' }, '✔ ביום החיובים הקרוב יירדו עד ', money(askedRp.amount), ' על חשבון ', rich(askedDebt.name), ' — מהמזומן בלבד, ולא יותר ממה שיהיה בחשבון. ', h('button', { class: 'ls-link', k: 'pl-repay-undo', disabledWhy: lock, act: lock ? null : plan({ repay: null }, 'הפירעון בוטל.', 'pl-repay') }, 'לבטל'))

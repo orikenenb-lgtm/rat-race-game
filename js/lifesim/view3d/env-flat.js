@@ -72,7 +72,7 @@ export const FLAT = Object.freeze({
   }),
   NPC: Object.freeze({
     spot: { pos: [2.0, -3.1], yaw: -0.6 }, seat: { stand: [1.0, -2.6], at: [1.55, -1.98], face: 0 }, centre: [0.4, -2.0], greet: true,
-    castOf: () => 'friend-m',
+    castOf: (c) => (c && c.g === 'f' ? 'friend-f' : 'friend-m'),      // [life-int] the friend's own form
     label: (c) => (c && c.name ? c.name + ' · ' : '') + (c && c.g === 'f' ? 'חברה' : 'חבר'),
   }),
   ENTRY: Object.freeze({ door: { pos: [1.25, -3.2], yaw: 0 }, inside: { pos: [-0.1, -0.6], yaw: 0 } }),

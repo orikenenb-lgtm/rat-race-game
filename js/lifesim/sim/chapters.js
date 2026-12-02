@@ -20,12 +20,12 @@
 //   reserve  held  no overdraft, and cash ≥ months × the ordinary outgo + propMonths × the fixed costs of every property
 //   clean    held  `months` clean months in a row inside the chapter; lost by an unpaid bill, regained after `regain`
 //   grow     held  conservative net worth ≥ the net worth when the chapter opened + months × the ordinary outgo
-import { fmt } from '../money.js';
+import { fmt, S, indexed } from '../money.js';
 import { netWorth } from '../state.js';
 import { CHAPTERS, chapterOf, TRACKS, goalsFor } from '../content/chapters/index.js';
-import { rulesOf } from '../content/economy.js';
+import { ECON, rulesOf } from '../content/economy.js';
 import { goalsNeeded, chapterStatus, spentIn } from './goals.js';
-import { monthlyOutgo } from './credit.js';
+import { monthlyOutgo, livingCost } from './credit.js';
 import { remember } from './history.js';
 import { carryCost } from './property.js';
 
@@ -34,10 +34,27 @@ export { CHAPTERS, chapterOf, TRACKS, remember, goalsFor };
 export const goalsOfLife = (st, ch) => goalsFor(ch, st.rules);
 const v4 = (st) => !!rulesOf(st).v4;
 /** The wording of a goal for this life: `text4` on rules ≥ 4 where the goal has one. */
-const textOf = (st, g) => { const t = v4(st) && g.text4 ? g.text4 : g.text; return t.includes('{months}') ? t.replace('{months}', monthsWord(g, numOf(st, g, 'months'))) : t; };
+const textOf = (st, g) => { const t = rulesOf(st).v5 && g.text5 ? g.text5 : v4(st) && g.text4 ? g.text4 : g.text; return t.includes('{months}') ? t.replace('{months}', monthsWord(g, numOf(st, g, 'months'))) : t; };
 /** The number of a goal as it is written in its sentence: the goal's own Hebrew word for it, else digits ("ב־15"). */
 const monthsWord = (g, n) => (g.words && g.words[n] != null ? g.words[n] : '־' + n);
-const newGoals = (st) => ({ done: {}, lost: {}, c: { second: 0, abroad: 0, sources: 0, lead: 0, clean: 0, biz: 0, strong: 0 }, base: { nw: netWorth(st), m: st.month }, completed: null });
+const newGoals = (st) => ({ done: {}, lost: {}, c: { second: 0, abroad: 0, sources: 0, lead: 0, clean: 0, biz: 0, strong: 0 }, base: { nw: netWorth(st), m: st.month, ...(rulesOf(st).v5 ? { sup: supportTotal(st) } : {}) }, completed: null });
+/** Everything the family has paid in support since the life began (the ledger keeps it; rules ≥ 5, the growth goal). */
+const supportTotal = (st) => -((st.ledger && st.ledger.bal && st.ledger.bal['I:support']) | 0);
+/**
+ * rules ≥ 5 — THE GROWTH GOAL COUNTS WHAT THE PLAYER GREW (03-ECONOMY §23): (1) a month of the goal is the household's
+ * ordinary outgo, but never less than living on one's own in the cheapest way the game knows — a room in a shared flat at
+ * the frugal level (`floor5`): a life still in the family home is measured in the months it will have to pay for later;
+ * (2) money the family gave during the chapter does not count as growth (`ownOnly5`). → the unit, in agorot
+ */
+export const growUnit = (st, g) => {
+  if (!(rulesOf(st).v5 && g.floor5)) return monthlyOutgo(st);
+  const own = g.unit5 === 'own' ? st.household.housing.cost + livingCost(st) : monthlyOutgo(st);       // 'own': what the household itself costs — housing and living, not the family's help or the payments of debts
+  return Math.max(own, indexed(S(ECON.housing.room.rent), st.macro.cpiPpm) + indexed(S(ECON.v5.roomLiving.frugal), st.macro.cpiPpm));
+};
+const supportSince = (st, g, gw) => (rulesOf(st).v5 && g.ownOnly5 && gw.base && gw.base.sup != null ? Math.max(0, supportTotal(st) - gw.base.sup) : 0);
+/** rules ≥ 5 (`baseBp5`): the growth is also relative to the starting point — at least this share of the net worth the chapter opened with. */
+export const growBy = (st, g, gw) => Math.max(growUnit(st, g) * numOf(st, g, 'months'), rulesOf(st).v5 && g.baseBp5 && gw.base.nw > 0 ? Math.floor(gw.base.nw * g.baseBp5 / 10000) : 0);
+export const growNeed = (st, g, gw) => gw.base.nw + growBy(st, g, gw) + supportSince(st, g, gw);
 const bizActive = (st) => st.assets.some((a) => a && a.status === 'active');
 const bizMonths = (st) => st.assets.reduce((mx, a) => Math.max(mx, a && a.kind === 'business' ? a.months | 0 : 0), 0);
 /** A number of a goal for this life: `<key>5` on rules ≥ 5, `<key>4` on rules ≥ 4, where the goal has one. */
@@ -54,7 +71,7 @@ const HOLDS = {
   depth: (st, g) => (st.world.career.top >= g.level && (!g.cert || Object.keys(st.world.certs).length > 0)) || (st.world.career.senior | 0) >= g.seniorMonths || ((st.world.bizRanN | 0) >= g.bizMonths && (st.world.bizProfitN | 0) >= g.bizProfitMonths) || (g.rentMonths != null && (st.world.rentN | 0) >= g.rentMonths),
   reserve: (st, g) => st.overdraft.balance === 0 && st.household.cash >= reserveNeed(st, g),
   clean: (st, g, gw, now) => (gw.done.clean != null ? now.clean : gw.c.clean >= (gw.lost.clean != null ? g.regain : g.months)),
-  grow: (st, g, gw) => netWorth(st) >= gw.base.nw + monthlyOutgo(st) * numOf(st, g, 'months'),
+  grow: (st, g, gw) => netWorth(st) >= growNeed(st, g, gw),
 };
 function openChapter(st, n) {
   const w = st.world, c = chapterOf(n);
@@ -126,8 +143,8 @@ const PROGRESS = {
     counts: `נספר רק כל עוד זה נכון: אין מינוס, ובחשבון יש ${numOf(st, g, 'months')} חודשי הוצאות רגילות (${fmt(monthlyOutgo(st))} לחודש)` + (props ? `, ועוד ${g.propMonths} חודשים של העלויות הקבועות של ${props === 1 ? 'הנכס' : props + ' הנכסים'} (ביטוח, חודש ריק, החזר משכנתה)` : '') + '. כל נכס שנוסף מגדיל את הסכום.' }; },
   clean: (st, g, gw) => { const want = gw.lost.clean != null ? g.regain : g.months; return { have: gw.c.clean, need: want, unit: 'months', progress: `${Math.min(gw.c.clean, want)} מתוך ${want} חודשים רצופים` + (gw.lost.clean != null ? ' (כדי לחזור)' : ''),
     counts: `נספר חודש בלי חשבון שלא שולם ובלי תשלום הלוואה שלא שולם, מאז פתיחת הפרק. אחרי ${g.months} כאלה ברצף היעד נספר — כל עוד אין חשבון שלא שולם. חשבון שלא שולם מפסיק את הספירה, ו־${g.regain} חודשים נקיים מחזירים אותה.` }; },
-  grow: (st, g, gw) => { const want = gw.base.nw + monthlyOutgo(st) * numOf(st, g, 'months'), nw = netWorth(st); return { have: nw, need: want, unit: 'agorot', progress: `שווי נקי ${fmt(nw)}; היעד ${fmt(want)}`,
-    counts: `נספר רק כל עוד זה נכון: השווי הנקי — מזומן, ועוד מה שאפשר לקבל היום על נכסים, עסקים ויחידות בקרן אחרי עלויות המכירה, פחות כל החובות — גבוה ממה שהיה כשהפרק נפתח (${fmt(gw.base.nw)}) ב־${numOf(st, g, 'months')} חודשי הוצאות לפחות.` }; },
+  grow: (st, g, gw) => { const want = growNeed(st, g, gw), nw = netWorth(st), sup = supportSince(st, g, gw), floor = rulesOf(st).v5 && g.floor5; return { have: nw, need: want, unit: 'agorot', progress: `שווי נקי ${fmt(nw)}; היעד ${fmt(want)}`,
+    counts: `נספר רק כל עוד זה נכון: השווי הנקי — מזומן, ועוד מה שאפשר לקבל היום על נכסים, עסקים ויחידות בקרן אחרי עלויות המכירה, פחות כל החובות — גבוה ממה שהיה כשהפרק נפתח (${fmt(gw.base.nw)}) ב־${numOf(st, g, 'months')} חודשי הוצאות לפחות` + (rulesOf(st).v5 && g.baseBp5 ? `, ולא פחות מ${g.baseBp5 === 10000 ? 'השווי שהיה אז' : ' ' + g.baseBp5 / 100 + '% מהשווי שהיה אז'} (${fmt(growBy(st, g, gw))} בסך הכול)` : '') + '.' + (floor ? ` חודש נספר לפי ההוצאות הרגילות, ולא פחות מחדר בדירת שותפים ברמה חסכונית (${fmt(growUnit(st, g))}).` : '') + (sup > 0 ? ` כסף שהגיע מהמשפחה מאז שהפרק נפתח (${fmt(sup)}) לא נספר כגדילה.` : '') }; },
 };
 /**
  * The goals of one chapter with exactly what counts and what is missing. For chapter 1 this is chapterStatus() of

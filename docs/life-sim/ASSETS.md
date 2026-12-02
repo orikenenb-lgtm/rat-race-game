@@ -162,8 +162,9 @@ The same steps as §1 (three models per character, tracks, manifest). `--also=wa
 | `parent-f` | 1,128,736 / 819,460 / 453,692 | 283,956 | 1.62 m · 0.647 m/s | `char_mother.glb` 2,693,372 B, SHA-256 `fa23ad116948eff5…`, 20 clips | the parent at the door of `home-room` when `cast[].g` is f (or unknown) |
 | `parent-m` | 1,067,968 / 805,336 / 411,272 | 286,340 | 1.76 m · 0.682 m/s | `char_father.glb` 2,623,740 B, SHA-256 `2898ab005eedd453…`, 20 clips | the parent, form m |
 | `friend-m` | 1,049,360 / 771,864 / 412,236 | 286,020 | 1.72 m · 0.663 m/s | `char_friend.glb` 2,607,364 B, SHA-256 `22a1468b57f64cc4…`, 20 clips | the friend visiting `flat-first` |
+| `friend-f` | 1,077,984 / 808,348 / 435,424 | 283,764 | 1.65 m · 0.659 m/s | `char_young_woman.glb` 2,644,648 B, SHA-256 `85670a31ac88345f…`, 20 clips | the friend visiting `flat-first` when the friend's form is f — `[life-int]`, built 2026-12-02 with the same command (`--cast … friend-f --also=wave`); before it those lives got the plain card |
 
-Files per entry, as in §1: `<id>.glb`, `<id>-md.glb`, `<id>-lo.glb`, `<id>-anims.glb`, `<id>.json` (15 files, 7,811,585 bytes).
+Files per entry, as in §1: `<id>.glb`, `<id>-md.glb`, `<id>-lo.glb`, `<id>-anims.glb`, `<id>.json` (15 files, 7,811,585 bytes; with `friend-f` 20 files, 10,428,953 bytes).
 Clips in each tracks file: idle, walk, sit_down, sit_idle, stand_up, talk, listen, phone, inspect, agree, confused, wave. Not shipped: `sit_talk` — a seated
 conversation is the sitting clip with the upper body of `talk` / `listen` (the animator's seated gestures), `open_door`, `thinking`, `texting`, the turn clips.
 

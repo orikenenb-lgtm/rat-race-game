@@ -28,8 +28,13 @@ export const CHAPTER3_GOALS = Object.freeze([
   // RULES ≥ 5 (03-ECONOMY §19.3, §20): fifteen months of outgo instead of nine — nine was passed by almost every life that
   // was not in trouble. ONE source of truth: the number (`months` / `months5`) is also the number in the sentence —
   // `{months}` is written from it by sim/chapters.js (`words` gives the Hebrew spelling where there is one).
-  { id: 'grow', kind: 'grow', tracks: ['assets', 'career'], keep: 'held', months: 9, months5: 15, words: { 9: 'תשעה', 15: '־15' },
-    text: 'השווי הנקי גדל ב{months} חודשי הוצאות מאז שהפרק נפתח' },
+  // RULES ≥ 5 after the integration (03-ECONOMY §23): a month is what the household itself costs (housing and living — not
+  // the family's help or debt payments), never less than a room in a shared flat; the growth is also at least the net worth
+  // the chapter opened with (`baseBp5`: the goal is relative to the player's own starting point); family money that arrived
+  // during the chapter is not growth.
+  { id: 'grow', kind: 'grow', tracks: ['assets', 'career'], keep: 'held', months: 9, months5: 14, words: { 9: 'תשעה', 14: '־14', 15: '־15' }, floor5: true, ownOnly5: true, unit5: 'own', baseBp5: 10000,
+    text: 'השווי הנקי גדל ב{months} חודשי הוצאות מאז שהפרק נפתח',
+    text5: 'השווי הנקי גדל מאז שהפרק נפתח ב{months} חודשי הוצאות, ולא פחות ממה שהיה כשהפרק נפתח' },
   { id: 'depth', kind: 'depth', rules: 4, tracks: ['career', 'business', 'assets'], keep: 'once', level: 3, cert: true, seniorMonths: 24, bizMonths: 24, bizProfitMonths: 12, rentMonths: 24,
     text: 'עומק במסלול אחד: דרגה 3 בעבודה יחד עם תעודה מקצועית, או 24 חודשי משכורת בדרגה 2 ומעלה; עסק שפעל 24 חודשים ו־12 מהם הסתיימו ברווח; או 24 חודשים שבהם שוכר שילם לך שכר דירה' },
 ]);

@@ -517,6 +517,17 @@ export function turnText(st, id, ctx = {}) {
   return renderText(t.text, st, { id }, null, ctx.form || formOf(st));
 }
 /** The people as the screens show them (no meters: GDD §4 — relationships are shown as people). */
+/**
+ * INSTALMENTS THAT ARE STILL TO COME (07-STORY §8 item 3; the status screen lists them with the loans): every waiting
+ * follow-up that is a bill with a payment of its own — the second and third payment of the washing machine, the phone's
+ * next ones. Read only. → [{id, title, amount (agorot), month (the pay day it is due on)}]
+ */
+export function obligations(st) {
+  const S = st.story; if (!S || !Array.isArray(S.pending)) return [];
+  return S.pending.filter((p) => BY_ID[p.id] && BY_ID[p.id].bill && BY_ID[p.id].amounts && BY_ID[p.id].amounts.pay != null)
+    .map((p) => { const ev = BY_ID[p.id]; let amount = 0; try { amount = amountOf(S, ev, null, 'pay'); } catch (e) { amount = 0; } return { id: p.id, title: ev.title, amount, month: p.due }; })
+    .filter((x) => x.amount > 0).sort((a, b) => a.month - b.month);
+}
 export function peopleView(st, ctx = {}) {
   const S = st.story; if (!S || !S.people) return [];
   const form = ctx.form || formOf(st), T = (x) => renderText(x, st, { id: 'people' }, null, form);
