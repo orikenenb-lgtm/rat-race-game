@@ -214,3 +214,91 @@ What the generated props look like next to the kit, and what does not look good:
 
 Both rooms' walls, floor, door, window, curtain, daylight patch, wall marks and the Hebrew labels (`signBoard`: מטבח, שביר, לוח שנה, מערכת שעות, תעודת הצטיינות — drawn on a
 canvas at run time, never baked into a texture), and a kit stand-in for every prop above: `js/lifesim/view3d/room-kit.js`, `room-env.js`, `env-home.js`, `env-flat.js`.
+
+## 5. The work and Lisbon environments — `work-cafe`, `meet-room`, `office-open`, `lisbon-street` (branch `work/life-env2`, 2026-12-02)
+
+Licence line of every file in this section, as for everything under `assets/lifesim/`: *generated with the owner's Meshy account; usage rights per his plan
+terms — to be confirmed by the owner before public release.* Sources: `/home/claude/meshy_assets/` (`MANIFEST.json`, `CLIPS.md`; not in the repository).
+Nothing was edited by hand: every file below is the output of `tools/lifesim-hero-asset.mjs` (unchanged) on the producer's file — exactly the treatment of §4.
+
+### 5.1 Cast (`assets/lifesim/cast/`) — `--cast <file> <id> --also=wave`
+
+| Entry | Model bytes: high (22k tris, 1024²) / medium (≈14k, 1024²) / low (≈8k, 512²) | Tracks | Height · walk | Source (not in the repository) | Clips |
+|---|---|---|---|---|---|
+| `manager-f` | 1,077,984 / 808,348 / 435,424 | 283,764 | 1.65 m · 0.659 m/s | `char_young_woman.glb` 2,644,648 B, SHA-256 `85670a31ac88345f…` | 12 clips |
+| `mentor-m` | 1,053,220 / 783,192 / 414,772 | 286,184 | 1.7 m · 0.68 m/s | `char_mentor.glb` 2,622,808 B, SHA-256 `f188798d1c0a8e59…` | 12 clips |
+| `colleague-m` | 974,748 / 715,368 / 389,408 | 286,316 | 1.8 m · 0.701 m/s | `char_young_man.glb` 2,534,420 B, SHA-256 `11637e2021b045f6…` | 12 clips |
+| `local-m` | 1,022,156 / 750,244 / 396,192 | 286,272 | 1.74 m · 0.669 m/s | `char_man_mid.glb` 2,583,140 B, SHA-256 `82179e4f737f286e…` | 12 clips |
+| `hero-m-30` | 1,021,324 / 765,004 / 404,792 | 286,156 | 1.76 m · 0.702 m/s | `char_hero_m_30.glb` 2,645,660 B, SHA-256 `62d52fb26349dbc6…` | 12 clips |
+| `hero-f-30` | 997,956 / 737,872 / 416,812 | 283,944 | 1.66 m · 0.69 m/s | `char_hero_f_30.glb` 2,627,972 B, SHA-256 `237f72e45b0100eb…` | 12 clips |
+| `hero-n-30` | 1,076,636 / 781,756 / 459,624 | 286,356 | 1.7 m · 0.65 m/s | `char_hero_n_30.glb` 2,719,604 B, SHA-256 `8c6f272fe306cfd1…` | 12 clips |
+
+Used for: `manager-f` the shift manager of `work-cafe` · `mentor-m` the mentor of `meet-room` · `colleague-m` the colleague of `office-open` · `local-m` the neighbour at the café
+table of `lisbon-street` (the same source as `shop-owner-m`, in the producer's regenerated version, with `wave`) · `hero-m-30` / `hero-f-30` / `hero-n-30` the player ten years
+on, by the life's form — the player's model on the Lisbon street (`ENV2[…].hero(form)`, `js/lifesim/view3d/env-views-more.js`).
+Files per entry, as in §1: `<id>.glb`, `<id>-md.glb`, `<id>-lo.glb`, `<id>-anims.glb`, `<id>.json` (35 files, 17,564,574 bytes). Clips in each tracks file: idle, walk, sit_down,
+sit_idle, stand_up, talk, listen, phone, inspect, agree, confused, wave. Not shipped: `char_rival` (a second person in the meeting room is not built — the stage plays
+one other person), `sit_talk`, `open_door`, `thinking`, `texting`, the turn clips.
+
+### 5.2 Props of the workplaces (`assets/lifesim/work/`) — `--prop <file> ../work/<name>`
+
+| File | Bytes | Source bytes | Triangles | Size as produced (m) | Tier that downloads it | In the scene |
+|---|---|---|---|---|---|---|
+| `ac_unit.glb` | 57,276 | 67,344 | 1,200 | 0.898 × 0.204 × 0.34 | medium, high | office: above the window |
+| `binder_cabinet.glb` | 239,072 | 372,164 | 6,000 | 1.109 × 1.915 × 0.622 | high | office: back wall |
+| `cafe_chair.glb` | 133,912 | 358,508 | 3,000 | 0.451 × 0.862 × 0.447 | medium, high (café) · high (street) | café: three bentwood chairs — two are seats; Lisbon: the two chairs of the terrace — seats |
+| `cafe_table_round.glb` | 78,040 | 170,496 | 2,000 | 0.665 × 0.74 × 0.665 | medium, high | café: two tables |
+| `cash_register.glb` | 103,280 | 123,176 | 2,499 | 0.361 × 0.446 × 0.441 | medium, high | café: the till, on the kit's counter |
+| `espresso_machine.glb` | 180,892 | 288,472 | 5,000 | 0.321 × 0.52 × 0.455 | medium, high | café: on the back counter; saturation 82 % |
+| `filing_cabinet.glb` | 68,852 | 109,488 | 2,000 | 0.401 × 1.32 × 0.516 | medium, high | office: back wall |
+| `meeting_chair.glb` | 87,972 | 175,388 | 3,000 | 0.582 × 0.851 × 0.638 | medium, high | meeting room: four chairs — two are seats; saturation 80 % |
+| `meeting_table.glb` | 97,004 | 250,792 | 3,000 | 2.2 × 0.705 × 1.363 | medium, high | meeting room: the table, at its own size (uniform scale 1) |
+| `mop_bucket.glb` | 285,544 | 461,924 | 6,000 | 1.113 × 1.304 × 0.841 | high | café: at the end of the staff aisle (scale 0.6; saturation 70 %) |
+| `office_chair.glb` | 151,020 | 221,192 | 5,000 | 0.776 × 1.1 × 0.763 | medium, high | office: two chairs — both are seats (scale 0.82) |
+| `office_partition.glb` | 65,764 | 187,832 | 1,500 | 0.925 × 1.501 × 0.601 | medium, high | office: the screen behind the player's desk; saturation 80 % |
+| `pastry_display.glb` | 215,000 | 384,216 | 6,000 | 1.7 × 1.302 × 0.757 | medium, high | café: the pastry display of the service counter |
+| `printer.glb` | 126,736 | 206,540 | 3,000 | 0.491 × 1.103 × 0.568 | medium, high | office: south-east corner |
+| `rubber_plant.glb` | 219,504 | 438,824 | 5,000 | 1.085 × 1.501 × 1.11 | high | meeting room (scale 0.8) and office (scale 0.72) |
+| `staff_locker.glb` | 288,572 | 397,920 | 9,000 | 1.591 × 1.798 × 0.459 | high | café: the back nook (scaled to 1.35 × 1.62 m) |
+| `stock_shelf.glb` | 224,284 | 405,552 | 5,000 | 3.366 × 2.001 × 0.872 | high | café: the back nook (scale 0.42) |
+| `time_clock.glb` | 132,600 | 150,304 | 1,998 | 0.762 × 0.601 × 0.208 | high | office: by the door (scale 0.7) |
+| `water_cooler.glb` | 104,388 | 156,288 | 3,000 | 0.485 × 1.35 × 0.566 | medium, high | meeting room: the corner by the window |
+| `whiteboard.glb` | 97,288 | 151,736 | 2,500 | 1.696 × 1.902 × 0.682 | medium, high | meeting room: the chart is drawn in the engine in front of it |
+| `workstation_desk.glb` | 242,624 | 333,820 | 6,998 | 1.597 × 1.252 × 1.4 | medium, high | office: two workstations (the second mirrored) |
+
+21 files. The LOW tier downloads none of them (kit stand-ins: `js/lifesim/view3d/work-kit.js`). Removed on `work/life-env2` in the polish round (2026-12-02): `menu_board.glb` — the café's menu is a framed board drawn on the wall (`menuDraw`), no easel stands on the counter.
+
+### 5.3 Props of the Lisbon street (`assets/lifesim/lisbon/`) — `--prop <file> ../lisbon/<name>`
+
+| File | Bytes | Source bytes | Triangles | Size as produced (m) | Tier that downloads it | In the scene |
+|---|---|---|---|---|---|---|
+| `balcony_railing.glb` | 396,460 | 667,228 | 8,000 | 1.6 × 1.337 × 0.494 | high | Lisbon: on the first floor of the third house (scale 0.8) |
+| `cobble_planter.glb` | 215,100 | 582,404 | 4,000 | 1.398 × 0.673 × 1.4 | high | Lisbon: the stone planter |
+| `laundry_line.glb` | 209,836 | 407,868 | 5,000 | 3.002 × 1.357 × 0.2 | high | Lisbon: across the side street (1.2 of its length) |
+| `lemon_tree.glb` | 244,576 | 428,848 | 6,000 | 1.429 × 1.6 × 0.821 | high | Lisbon: by the house door |
+| `lisbon_lamp.glb` | 120,304 | 263,492 | 3,000 | 0.782 × 3.407 × 0.716 | medium, high | Lisbon: three lamps |
+| `street_kiosk.glb` | 280,708 | 443,612 | 6,000 | 2.532 × 3.099 × 2.217 | medium, high | Lisbon: the kiosk (scale 0.72) |
+| `tiled_cafe_table.glb` | 140,952 | 379,884 | 2,500 | 0.894 × 0.72 × 0.896 | high | Lisbon: the terrace table |
+| `townhouse_facade_a.glb` | 382,628 | 733,716 | 8,000 | 3.996 × 6.185 × 0.886 | medium, high | Lisbon: four house fronts from one file — two mirrored, three with their own tone |
+| `tram_stop_shelter.glb` | 182,056 | 308,792 | 5,000 | 3.573 × 2.501 × 1.933 | high | Lisbon: the tram stop (scale 0.8) |
+| `tram_yellow.glb` | 555,364 | 903,548 | 11,998 | 8.385 × 4.797 × 2.914 | high | Lisbon: far up the side street, standing |
+
+10 files; with §5.2: 31 files, 5,927,608 bytes. Removed in the polish round: `cafe_parasol.glb` (blotchy texture) — the terrace parasol is the kit's pole with a striped canopy drawn in code (`parasolTop`, `street-env.js`) on every tier. Also used by the street, unchanged: `work/cafe_chair.glb` (high) and
+`rooms/suitcase.glb` (high; the player's suitcase by the tram stop). The LOW tier downloads none (kit stand-ins: `js/lifesim/view3d/street-env.js`).
+Not used, and why: `ficus_tree` (grade B — `rubber_plant` stands in), `townhouse_facade_b` (a wide front with an open back; the row is `townhouse_facade_a` four times),
+`cafe_counter` (the café's service line is the pastry display and the kit's counter with the till), `pastel_de_nata`, `delivery_scooter`, `sack_truck`, `balcony_chair`,
+`balcony_table`, `office_desk`, `warehouse_shelf` (no place for them in these four scenes).
+
+### 5.4 Checked
+
+`tests/lifesim_env.test.mjs` checks every file of §5.2–§5.3 (binary glTF 2.0, no accessor and no buffer view that nothing refers to, no Draco / Meshopt, one 512² WebP
+texture, pivot at the base centre, named by an environment and by this file) and every cast entry of §5.1 (manifest hashes, tier sizes and triangle counts, the clips
+the stage plays, height and walk speed). `gltf-validator` on the 33 props and the 28 new cast files (21 models, 7 tracks files): **0 errors**; 21 warnings, all `NODE_SKINNED_MESH_NON_ROOT` on the 21 character models (the same
+warning as §1); output kept in `/home/claude/audit/env2-runs/gltf-validator.txt`.
+
+### 5.5 Made in code (no file)
+
+The four places' walls, floors, doors, windows and daylight (`room-env.js`, as for the rooms); the Lisbon square's patterned pavement (a canvas: cream stone with dark
+waves), rails, house bodies, side street and haze (`street-env.js` `lisbonShell`); a kit stand-in for every prop above (`work-kit.js`, `street-env.js`); and everything
+written or drawn: the café's menu (התפריט שלנו — four rows with prices), מבצע היום, סידור משמרות, לעובדים בלבד, חדר ישיבות, the chart תוכנית צמיחה on the whiteboard, יעדי הרבעון,
+לוח מודעות, שעון נוכחות, קיוסק, תחנת החשמלית, the wall clocks and the framed prints — canvases drawn at run time (`work-kit.js` `decal`), never baked into a texture.
