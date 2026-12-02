@@ -74,7 +74,7 @@ export const DEF = Object.freeze({
   NPC: Object.freeze({
     spot: { pos: [-0.2, -1.1], yaw: 0.4 }, seat: { stand: [-0.8, -1.2], at: [-1.05, -2.0], face: -PI / 2, table: { h: 0.72, edge: -0.1, in: 0.05 } }, centre: [-0.5, -0.7], greet: true,
     castOf: () => 'local-m',
-    label: (c) => (c && c.name ? c.name + ' · ' : '') + 'שכן מהרחוב',
+    label: (c) => (c && c.name ? c.name + ' · ' : '') + ((c && c.role) || 'שכן מהרחוב'),   // [life-int2] a story card names the person's role (the manager, the agent)
   }),
   /** [life-env3] A passer-by (extras.js) walks up and down the far pavement of the side street — a lane the player cannot enter. A second body of the neighbour's model in other clothes, grey hair, shorter. */
   EXTRAS: Object.freeze([{ id: 'passer', of: 'npc', scale: 0.95, look: { hue: 200, cloth: [0.95, 0.8, 0.7], hair: [1.5, 1.5, 1.55] }, walk: { path: [[3.3, -5.6], [3.3, -10.2]], pause: 2.2 } }]),

@@ -68,7 +68,7 @@ export const DEF = Object.freeze({
   NPC: Object.freeze({
     spot: { pos: [1.7, -0.8], yaw: -1.2 }, seat: { stand: [-0.3, -2.8], at: [-0.72, -2.0], face: -PI / 2, table: { h: 0.75, edge: -0.02, in: 0.06 } }, centre: [0.4, -1.4], greet: true,
     castOf: () => 'colleague-m',
-    label: (c) => (c && c.name ? c.name + ' · ' : '') + 'עמית לעבודה',
+    label: (c) => (c && c.name ? c.name + ' · ' : '') + ((c && c.role) || 'עמית לעבודה'),   // [life-int2] a story card names the person's role (the manager, the agent)
   }),
   ENTRY: Object.freeze({ door: { pos: [-0.3, -3.6], yaw: 0 }, inside: { pos: [0, -0.8], yaw: 0 } }),
   CAMERAS: Object.freeze({

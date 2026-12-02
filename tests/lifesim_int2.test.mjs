@@ -1,0 +1,59 @@
+// מסלול חיים — [life-int2] the four work / Lisbon places wired to story cards (content/story_places_work.js, story_place_work.js):
+// which card opens where, with whom, for which life; parity of the picture with the card's list; the plain card otherwise.
+// Run: node tests/lifesim_int2.test.mjs      Pure Node, a few seconds.
+import { L, G, harness, clone } from './lib/lifesim_world.mjs';
+import * as Story from '../js/lifesim/story.js';
+import { WORK_PLACES, WORK_CAST, WORK_DRESS } from '../js/lifesim/content/story_places_work.js';
+import { STORY_PLACES } from '../js/lifesim/content/story_places.js';
+import { storyPlace } from '../js/lifesim/story_place.js';
+import { readFileSync } from 'node:fs';
+import { saves } from '../tools/lifesim-int2-saves.mjs';
+
+const { ok, eq, done } = harness();
+const SV = saves(), state = (k) => L.storage.parse(SV[k].text).state, viewOf = (st) => { const c = G.storyCard(st); return c ? storyPlace(st, c) : null; };
+const CAST_SRC = readFileSync(new URL('../js/lifesim/view3d/character.js', import.meta.url), 'utf8'), inCast = (id) => CAST_SRC.includes("'" + id + "': { role:");   // (character.js imports three)
+const ENVS = ['work-cafe', 'office-open', 'meet-room', 'lisbon-street'];
+
+/* ------------------------------------------------------------------ W1. the data */
+{
+  const ids = Object.keys(WORK_PLACES);
+  ok(ids.length >= 9 && ids.every((id) => !!Story.eventById(id)), `W1 ${ids.length} cards have a work / Lisbon place, and every one is a card of the story`);
+  ok(ids.every((id) => !Object.prototype.hasOwnProperty.call(STORY_PLACES, id)), 'W1 no card has both a room and a work place');
+  ok(ids.every((id) => WORK_PLACES[id].every((P) => ENVS.includes(P.env) && (P.who ? Story.eventById(id).cast.includes(P.who) : P.npc && P.npc.name && P.npc.role && P.npc.g))), 'W1 each place is one of the four, and shows a person the card casts (or names someone the card speaks of)');
+  ok(ids.every((id) => WORK_PLACES[id].every((P) => !P.variant || (Story.eventById(id).variants || []).some((v) => v.id === P.variant))), 'W1 a place bound to a variant names a variant of that card');
+  ok(Object.values(WORK_CAST).every((m) => Object.values(m).every(inCast)) && ENVS.every((e) => WORK_DRESS[e]), 'W1 every model the places ask for is in the cast of view3d/character.js');
+  const per = (env) => ids.filter((id) => WORK_PLACES[id].some((P) => P.env === env)).length;
+  eq(ENVS.map(per), [4, 4, 3, 1], 'W1 four café cards, four office cards, three with the mentor, one in Lisbon');
+}
+
+/* ------------------------------------------------------------------ W2. the saved lives open where they should */
+{
+  const want = { cafe_trial: ['work-cafe', 'shift', 'manager-f', 'employer'], cafe_contract: ['work-cafe', 'shift', 'manager-f', 'employer'], office_team: ['office-open', 'workday', 'colleague-m', 'employer'], office_crisis: ['office-open', 'workday', 'colleague-m', null],
+    meet_lisbon: ['meet-room', 'meeting', 'mentor-m', 'mentor'], meet_dream: ['meet-room', 'meeting', 'mentor-m', 'mentor'], lisbon_m: ['lisbon-street', 'evening', 'local-m', null], lisbon_f: ['lisbon-street', 'evening', 'local-m', null], lisbon_n: ['lisbon-street', 'evening', 'local-m', null] };
+  for (const [k, w] of Object.entries(want)) {
+    const st = state(k), card = G.storyCard(st), v = viewOf(st), ids = v ? v.actions.map((x) => x.id) : [];
+    eq(v && [v.place.env, v.place.variant, WORK_CAST[v.place.env][v.cast[0].g], v.cast[0].person], w, `W2 ${k}: "${card.title}" opens in ${w[0]} with ${w[2]}`);
+    eq(L.sceneContract.checkView(v), [], `W2 ${k}: the view obeys the scene contract`);
+    ok(v.points.length === 2 && v.points.every((p) => ids.includes(p.action)) && card.choices.every((c) => ids.includes('choice-' + c.id)) && v.actions.filter((x) => x.type === 'decide').length === card.choices.length, `W2 ${k}: two points, each an entry of the list; every choice of the card is in the list`);
+    ok(v.actions.every((x) => x.cost.money === 0 && x.cost.days === 0) && v.actions.some((x) => x.exit), `W2 ${k}: nothing in the picture costs money or time, and it can be closed`);
+    ok(!/[{}|]/.test(v.actions.map((a) => a.label).join(' ') + v.cast[0].name + v.cast[0].role), `W2 ${k}: no unrendered token in the labels`);
+  }
+  eq(['lisbon_m', 'lisbon_f', 'lisbon_n'].map((k) => state(k).person.gender), ['m', 'f', 'n'], 'W2 the three Lisbon lives are one of each form of the player (the UI asks for hero-<form>-30)');
+  const before = SV.cafe_trial.text, st = state('cafe_trial'); viewOf(st); eq(L.storage.serialize(st), before, 'W2 reading the view changes nothing in the state');
+}
+
+/* ------------------------------------------------------------------ W3. the plain card */
+{
+  eq(SV.rules4_cafe.view, null, 'W3 a life on rules 4 with the café card on the table gets the plain card');
+  { const st = state('cafe_trial'); st.rules = 4; eq(viewOf(st), null, 'W3 … and so does the same rules-5 life read on rules 4'); }
+  { const st = state('cafe_trial'); st.story.people.employer.g = 'm'; eq(viewOf(st), null, 'W3 a café card whose employer is a man: no model for him (the café has one manager, manager-f)'); }
+  { const st = state('cafe_trial'); st.job.ending = true; eq(viewOf(st), null, 'W3 in the notice month the work place is not shown'); }
+  { const st = state('cafe_trial'); st.job.id = 'trade'; eq(viewOf(st), null, 'W3 a life whose job is not a shift job gets the plain café card'); }
+  { const st = state('cafe_contract'); st.job.id = 'office'; st.story.people.employer.g = 'm'; const v = viewOf(st); eq(v && v.place.env, 'office-open', 'W3 the first contract of an office job opens in the office instead'); }
+  { const st = state('office_team'); st.story.people.employer.g = 'f'; eq(viewOf(st), null, 'W3 an office card whose employer is a woman: no model (the office has colleague-m)'); }
+  { const st = state('office_crisis'); st.job.id = 'service'; eq(viewOf(st), null, 'W3 the newcomer\'s request outside an office job is the plain card'); }
+  { const st = state('meet_lisbon'); st.story.people.mentor.g = 'f'; eq(viewOf(st), null, 'W3 a mentor who is a woman: no model (the meeting room has mentor-m)'); }
+  { const st = state('lisbon_m'); st.story.current.variant = 'calls'; eq(viewOf(st), null, 'W3 the Lisbon card of a life that only had video calls is the plain card'); }
+  { const st = state('lisbon_m'); delete st.story.flags.saw_lisbon; eq(viewOf(st), null, 'W3 … and so is one without the flag of the trip'); }
+}
+done();

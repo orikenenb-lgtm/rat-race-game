@@ -1,0 +1,39 @@
+// מסלול חיים — [life-int2] the story cards that happen at WORK, in a MEETING with the mentor, or on the LISBON street: the four
+// places of docs/life-sim/04c-ENV-WORK-LISBON.md, wired the way the two rooms were (04b §8: content/story_places.js).
+// DATA ONLY. A card that is not listed, or whose conditions do not hold for the life, is the plain card — nothing is lost.
+// Each card lists the places it may happen in; the first whose conditions hold is used:
+//   env      'work-cafe' | 'office-open' | 'meet-room' | 'lisbon-street'
+//   job      the life works now (not in its notice month) in a job of this id (content/jobs.js): `service` is the shift job the
+//            café shows, `office` the office job
+//   who      the story person the place shows (a cast id of the card) — or null with `npc`: someone the card speaks of who is
+//            not a story person (the newcomer at work, the agent in Lisbon), { name, role, g }
+//   role     the person's role as the name line of the picture says it (default: the place's own wording)
+//   variant  the card's variant that happens there; flag: a story flag the life must have
+//   answer   the label of the point on the person (default "לענות ל<name>")
+//   pose     'sit' | 'stand'
+// Every place is for lives on the later rules only (LATER_RULES): a life on rules 4 never gets one of these pictures.
+const CAFE = 'work-cafe', OFFICE = 'office-open', MEET = 'meet-room', LISBON = 'lisbon-street';
+export const WORK_PLACES = Object.freeze({
+  // the first job, when it is a shift job: the employer is the shift manager of the café (chapter 2)
+  c2_first_contract: Object.freeze([{ env: CAFE, job: 'service', who: 'employer', pose: 'sit' }, { env: OFFICE, job: 'office', who: 'employer', role: 'המנהל', pose: 'sit' }]),
+  c2_team_trial: Object.freeze([{ env: CAFE, job: 'service', who: 'employer', pose: 'stand' }]),
+  c2_trial_result: Object.freeze([{ env: CAFE, job: 'service', who: 'employer', pose: 'stand' }]),
+  c2_raise_talk: Object.freeze([{ env: CAFE, job: 'service', who: 'employer', pose: 'stand' }]),
+  // the office (chapters 2–3): the employer behind a closed door, the newcomer who asks for a loan, the talk the day after the offer
+  c3_first_team: Object.freeze([{ env: OFFICE, job: 'office', who: 'employer', role: 'המנהל', pose: 'stand' }]),
+  c3_team_crisis: Object.freeze([{ env: OFFICE, job: 'office', who: null, npc: { name: 'העובד החדש', role: 'עמית לעבודה', g: 'm' }, answer: 'לענות לבקשה', pose: 'stand' }]),
+  c3_counter_answer: Object.freeze([{ env: OFFICE, job: 'office', who: 'employer', role: 'המנהל', pose: 'sit' }]),
+  // an hour with the mentor at a table: the dream in a number, the offer from Lisbon, the four questions about the fund's contract
+  dream_price: Object.freeze([{ env: MEET, who: 'mentor', pose: 'sit' }]),
+  c3_lisbon_offer: Object.freeze([{ env: MEET, who: 'mentor', pose: 'sit' }]),
+  c3_shortcut_papers: Object.freeze([{ env: MEET, who: 'mentor', pose: 'sit' }]),
+  // the written offer from Lisbon, for a life that flew there to see it (variant `saw`): the street, the agent who showed the flats
+  c3_lisbon_after: Object.freeze([{ env: LISBON, variant: 'saw', flag: 'saw_lisbon', who: null, npc: { name: 'הסוכן', role: 'סוכן הדירות בליסבון', g: 'm' }, answer: 'לענות להצעה', pose: 'stand' }]),
+});
+/** The 3D models that exist for the other person of each place, by form (view3d/character.js CAST). A form with no model → the plain card. */
+export const WORK_CAST = Object.freeze({ [CAFE]: Object.freeze({ f: 'manager-f' }), [OFFICE]: Object.freeze({ m: 'colleague-m' }), [MEET]: Object.freeze({ m: 'mentor-m' }), [LISBON]: Object.freeze({ m: 'local-m' }) });
+/** The dressing of each place (`place.variant`) and the anchor of its other person. */
+export const WORK_DRESS = Object.freeze({ [CAFE]: 'shift', [OFFICE]: 'workday', [MEET]: 'meeting', [LISBON]: 'evening' });
+export const WORK_ANCHOR = Object.freeze({ [CAFE]: 'manager', [OFFICE]: 'colleague', [MEET]: 'mentor', [LISBON]: 'local' });
+/** The player's model on the Lisbon street is the aged one (chapter 3): `hero-<form>-30`. */
+export const WORK_AGED = Object.freeze([LISBON]);

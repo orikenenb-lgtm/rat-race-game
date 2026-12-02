@@ -1,0 +1,42 @@
+// מסלול חיים — [life-int2] the story card on the table as a SCENE VIEW for one of the four work / Lisbon places
+// (content/story_places_work.js). The same shape and the same parity as story_place.js (the rooms): two points — the person
+// ("לענות ל…": the focus goes to the card's choices) and the door ("לסגור את התמונה") — each also a button of the card; the
+// choices exist only in the list; nothing is decided, charged or timed in 3D. Pure: reads the state, changes nothing.
+//   workPlace(st, card) → null (the plain card) | the view
+import { WORK_PLACES, WORK_CAST, WORK_DRESS, WORK_ANCHOR } from './content/story_places_work.js';
+import { LATER_RULES } from './content/people_later.js';
+
+const ROLE = { 'work-cafe': 'מנהלת המשמרת', 'office-open': 'עמית לעבודה', 'meet-room': 'המנטור', 'lisbon-street': 'שכן מהרחוב' };
+const working = (st, id) => !!st.job && !st.job.ending && st.job.id === id;
+/** The first place of the card whose conditions hold for this life, with the person it shows, or null. */
+function pick(st, card) {
+  for (const P of WORK_PLACES[card.id] || []) {
+    if (P.job && !working(st, P.job)) continue;
+    if (P.variant && card.variant !== P.variant) continue;
+    if (P.flag && st.story.flags[P.flag] == null) continue;
+    let p;
+    if (P.who) { p = st.story.people[P.who]; if (!p || !card.cast.some((c) => c.id === P.who)) continue; p = { name: p.name, g: p.g, person: P.who }; }
+    else p = { ...P.npc, person: null };
+    if (!WORK_CAST[P.env][p.g]) continue;                                  // no model for this person's form
+    return { P, p };
+  }
+  return null;
+}
+export const hasWorkPlace = (id) => Object.prototype.hasOwnProperty.call(WORK_PLACES, id);
+export function workPlace(st, card) {
+  if (!card || !hasWorkPlace(card.id) || !st || !st.story || !st.story.people || (st.rules | 0) < LATER_RULES) return null;
+  const hit = pick(st, card); if (!hit) return null;
+  const { P, p } = hit, anchor = WORK_ANCHOR[P.env];
+  const act = (id, type, label, extra = {}) => ({ id, type, label, state: 'available', reason: null, cost: { money: 0, days: 0 }, confirm: false, essential: false, exit: false, args: {}, ...extra });
+  const answer = P.answer || 'לענות ל' + p.name, plain = 'לסגור את התמונה ולהישאר עם הכרטיס';
+  return {
+    scene: 'story', instance: 'story:' + card.id + '@' + card.shown, level: 'B', title: card.title, status: 'open', intro: card.context, visits: 1,
+    place: { env: P.env, entry: 'door', exit: 'door', variant: WORK_DRESS[P.env] },
+    cast: [{ id: anchor, person: p.person, name: p.name, role: P.role || p.role || ROLE[P.env], g: p.g, mood: card.tone === 'hard' ? 'רציני' : 'רגוע', pose: P.pose }],
+    actions: [act('answer', 'talk', answer),
+      ...card.choices.map((c) => act('choice-' + c.id, 'decide', c.label, { state: c.enabled ? 'available' : 'blocked', reason: c.enabled ? null : c.why === 'time' ? 'אין בלוק זמן פנוי החודש.' : 'אין מספיק כסף בחשבון לבחירה הזאת.', args: { choice: c.id } })),
+      act('plain', 'leave', plain, { exit: true, essential: true })],
+    points: [{ id: 'pt-talk', kind: 'talk', label: answer, anchor, action: 'answer' }, { id: 'pt-exit', kind: 'exit', label: plain, anchor: 'door', action: 'plain' }],
+    facts: [], missing: [], numbers: {}, changes: [], offers: [], advice: null, result: null, dialogue: null, save: { safe: true, note: 'הכרטיס מחכה לתשובה שלך. התמונה לא משנה דבר.' },
+  };
+}
