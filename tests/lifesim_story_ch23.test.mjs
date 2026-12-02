@@ -4,7 +4,9 @@
 // forms of every character · C every choice through the real month (ledger balanced, a healthy life stays healthy) ·
 // D follow-ups fire in their window, take the other branch when the chance fails, and are dropped when they no longer hold ·
 // E the gates: rules number, chapter, dream, background, determinism · F pitches are never a strategy · G the arcs fire
-// from memory · H 90 lives × 60 months.
+// from memory · H 90 lives × 60 months · I the review of the layer (docs/life-sim/07-STORY-CH2-3.md §10): what the rival
+// says after the fund, the home that asked for help, instalments that are instalments, a fee that is gone, a debt that is
+// not erased, the pattern behind a parent's silence, follow-ups that answer the choice, stock that has no dominated order.
 //
 // The later chapters exist only for a life on rules >= LATER_RULES (5). On a tree whose economy has no RULES[5] yet, a
 // test life is given `rules = 5` by hand: the simulation then reads the newest rules it has (rulesOf falls back), and the
@@ -13,7 +15,7 @@ import * as L from '../js/lifesim/index.js';
 import * as Story from '../js/lifesim/story.js';
 import { EVENTS, SIGNAL_EVENTS, LATER_EVENTS } from '../js/lifesim/content/events/index.js';
 import { CH2_BASE, CH2_FOLLOWUPS, CH3_BASE, CH3_FOLLOWUPS, DREAM_THREAD } from '../js/lifesim/content/events/later.js';
-import { ROLES, TURNS } from '../js/lifesim/content/people.js';
+import { ROLES, TURNS, NAMES } from '../js/lifesim/content/people.js';
 import { LATER_RULES, LATER_ROLES, LATER_TURNS } from '../js/lifesim/content/people_later.js';
 import { DREAMS, TEMPLATES } from '../js/lifesim/content/openings.js';
 import { RULES } from '../js/lifesim/content/economy.js';
@@ -54,6 +56,8 @@ const tokens = (s) => [...String(s).matchAll(/\{([a-z.]+):([^{}]*)\}/g)].map((m)
 const memosOf = (ch) => ch.effects.flatMap((e) => Object.values(e).filter(Array.isArray).map((x) => x[2]).filter((x) => typeof x === 'string'));
 const textsOf = (ev) => [ev.title, ev.context, ...(ev.variants || []).map((v) => v.context), ...ev.choices.flatMap((c) => [c.label, c.later, ...memosOf(c)])].filter(Boolean);
 const follows = (ch) => ch.effects.filter((e) => e.follow).flatMap((e) => [e.follow, e.follow.else].filter(Boolean));
+/** The pasts a card's CHOICES ask for (`chose:<card>=<a,b>` in a choice's need) → [[card, a], …], each once. */
+const choseNeeds = (ev) => [...new Set(ev.choices.flatMap((c) => (c.need || []).flatMap((n) => n.split('|')).map((n) => /^chose:([a-z0-9_]+)=([a-z0-9_]+)/.exec(n)).filter(Boolean).map((m) => m[1] + '=' + m[2])))].map((x) => x.split('='));
 const needsOf = (ev) => [...((ev.when && ev.when.need) || []), ...ev.choices.flatMap((c) => [...(c.need || []), ...c.effects.flatMap((e) => e.if || [])]), ...(ev.variants || []).flatMap((v) => v.need || [])];
 
 /* ------------------------------------------------------------------ A. schema and wording */
@@ -74,7 +78,7 @@ const needsOf = (ev) => [...((ev.when && ev.when.need) || []), ...ev.choices.fla
   const scheduled = new Set();
   for (const ev of LATER_EVENTS) {
     if (!ev.title || !ev.context || !['story', 'follow-up'].includes(ev.kind) || !['good', 'neutral', 'hard'].includes(ev.tone) || !ev.feel || !Array.isArray(ev.cast)) shape.push(ev.id + ' fields');
-    if (ev.choices.length < 2 || ev.choices.length > 5) count.push(ev.id + ' ' + ev.choices.length);
+    if (ev.choices.length < 2) count.push(ev.id + ' ' + ev.choices.length);                // what is OFFERED at once is 2–4 (below); a card told per variant may hold more in its data
     for (const v of ev.variants || [null]) {                                  // what a player can actually be offered at once: 2–4
       const shown = ev.choices.filter((c) => !(c.need || []).some((n) => n.startsWith('variant:') && !n.slice(8).split(',').includes(v && v.id)));
       const flagPairs = shown.filter((c) => (c.need || []).some((n) => /^!?flag:/.test(n))).length;      // "raise" / "start": one of the two is offered
@@ -129,7 +133,9 @@ const needsOf = (ev) => [...((ev.when && ev.when.need) || []), ...ev.choices.fla
   eq(gate, [], 'A every base card is gated by its chapter (chapter>=2 in ch2_base, chapter>=3 in ch3_base, one of them in the dream thread)');
   eq(moneyOnly, [], 'A where a person asks for something there is always a choice that is not money');
   eq(noFree, [], 'A every card that is not a bill has, in every variant, a choice that costs no money');
-  eq(LATER_EVENTS.filter((e) => e.bill).map((e) => e.id).sort(), ['c2_machine_last', 'c2_machine_rest', 'c2_phone_rest'], 'A the bills are exactly the three debts a player chose to take');
+  eq(LATER_EVENTS.filter((e) => e.bill).map((e) => e.id).sort(), ['c2_frame_fee', 'c2_machine_last', 'c2_machine_rest', 'c2_phone_rest'], 'A the bills are exactly the debts a player chose to take: the machine\'s two further payments, the phone\'s three, the fee of a bigger overdraft');
+  eq(LATER_EVENTS.filter((e) => e.bill && e.choices.some((c) => !c.effects.some((x) => x.out))).map((e) => e.id), [], 'A no choice of a bill is free: a debt is paid, or sold and the difference paid — never erased');
+  eq(LATER_EVENTS.filter((e) => e.bill && (e.choices[0].need || e.choices[0].id !== 'pay')).map((e) => e.id), [], 'A the first choice of every bill is the plain payment, offered in every variant (the engine\'s last resort)');
   const hard = LATER_EVENTS.filter((e) => e.tone === 'hard').length, good = LATER_EVENTS.filter((e) => e.tone === 'good').length;
   ok(hard * 3 <= LATER_EVENTS.length && good >= hard, `A tone budget: ${hard} hard, ${good} good, of ${LATER_EVENTS.length}`);
   ok(BASES.filter((e) => e.tone === 'hard').length <= 3, 'A at most three hard cards can be drawn from the pool');
@@ -165,12 +171,24 @@ const needsOf = (ev) => [...((ev.when && ev.when.need) || []), ...ev.choices.fla
 
 /* ------------------------------------------------------------------ B. every string, 3 forms × 3 backgrounds × both forms of every character */
 {
-  const leftover = [], masc = [], fem = [], slash = []; let strings = 0, cards = 0;
+  const leftover = [], masc = [], fem = [], slash = [], roles = [], plural = []; let strings = 0, cards = 0;
+  const labelLen = {};                                      // event.choice → the longest rendering of its label
+  // A role word or a verb form that exists only in the masculine and is said OF THE PLAYER must come from a {g:…} token:
+  // none of these may reach a player who chose the feminine or the neutral form (and the feminine ones never the masculine).
+  const ROLE_M = /(^|[^א-ת])(שר האוצר|איש ה?קשר|ה?לקוח ה?ראשון|כעד|כערב|להישאר ערב|להיות ערב|אחד מאיתנו|בגילו|בן גילו|עבר את זה|להיות מנהל|למנהל|שותף אחר|אתה ראשון|מוזמן|רשאי|זכאי|כעצמאי|יצאת בזמן, אתה)($|[^א-ת])/;
+  const ROLE_F = /(^|[^א-ת])(שרת האוצר|אשת ה?קשר|ה?לקוחה ה?ראשונה|כעדה|כערבה|להישאר ערבה|אחת מאיתנו|בגילה|בת גילה|עברה את זה|למנהלת|שותפה אחרת|את ראשונה|מוזמנת|רשאית|זכאית|כעצמאית)($|[^א-ת])/;
+  // "you" in the plural has no neutral form in lang.js, and the masculine plural is wrong for two women (the player and a
+  // friend, the player and a parent): the cards do not use it at all.
+  const PLURAL = /(^|[^א-ת])(ו?ש?(?:אתם|אתן|לכם|לכן|שלכם|שלכן|ביניכם|ביניכן|שניכם|שתיכן|איתכם|אצלכם|[א-ת]{2,}תם|[א-ת]{3,}תן))($|[^א-ת])/g;
+  const NOT_PLURAL = new Set(['אותם', 'איתם', 'נחתם', 'שנחתם', 'חותם', 'סתם', 'כתם', 'אותן', 'איתן', 'ניתן', 'שניתן', 'מותן', 'ממתן', 'יינתן', 'נותן', 'חתן', 'מתחתן', 'קטן', ...NAMES]);
+  const notPlural = (w) => NOT_PLURAL.has(w) || NOT_PLURAL.has(w.replace(/^(כש|ו|ש|ל|מ|ב)/, '')) || NOT_PLURAL.has(w.replace(/^(וש|ול|ומ|וב|של|שמ)/, ''));
   const seen = { family: new Set(), friend: new Set(), mentor: new Set(), rival: new Set(), employer: new Set(), parentb: new Set() };
   const CAST = Object.keys(seen);
-  const lives = [];
+  const lives = [], LONGEST = NAMES.reduce((a, b) => (b.length > a.length ? b : a));
   for (const bg of BGS) for (let seed = 1; seed <= 4; seed++) lives.push(life(seed * 31 + BGS.indexOf(bg), { bg }, 3));
-  for (const g of ['m', 'f']) { const st = life(77, { bg: 'middle' }, 3); for (const pid of CAST) st.story.people[pid].g = g; st.story.people.family.name = g === 'm' ? 'אבא' : 'אמא'; st.story.people.parentb.name = g === 'm' ? 'אבא' : 'אמא'; lives.push(st); }
+  for (const g of ['m', 'f']) { const st = life(77, { bg: 'middle' }, 3); for (const pid of CAST) st.story.people[pid].g = g; st.story.people.family.name = g === 'm' ? 'אבא' : 'אמא'; st.story.people.parentb.name = g === 'm' ? 'אבא' : 'אמא'; 
+    for (const pid of ['friend', 'mentor', 'rival', 'employer']) st.story.people[pid].name = LONGEST;        // the labels are measured with the longest name a life can give
+    lives.push(st); }
   for (const st of lives) {
     for (const pid of CAST) seen[pid].add(st.story.people[pid].g);
     st.story.shop = { instance: 'shop-t', asset: null, state: 'declined', since: 0 };
@@ -181,10 +199,12 @@ const needsOf = (ev) => [...((ev.when && ev.when.need) || []), ...ev.choices.fla
       force(st, ev.id, v ? v.id : null);
       // every choice is rendered, whatever its conditions: the same life is given what the choice asks for
       const S = st.story, keep = clone(S.flags); for (const n of needsOf(ev)) { const m = /^flag:(.+)$/.exec(n); if (m) S.flags[m[1]] = 0; }
-      let c1, c2;
-      try { c1 = Story.card(st, { form }); for (const n of needsOf(ev)) { const m = /^!flag:(.+)$/.exec(n); if (m) delete S.flags[m[1]]; } c2 = Story.card(st, { form }); }
-      catch (e) { leftover.push(ev.id + '/' + (v && v.id) + ' ' + e.message); S.flags = keep; continue; }
-      S.flags = keep; cards++;
+      let c1, c2; const keepChose = clone(S.chose);
+      try { c1 = Story.card(st, { form }); for (const n of needsOf(ev)) { const m = /^!flag:(.+)$/.exec(n); if (m) delete S.flags[m[1]]; } c2 = Story.card(st, { form });
+        // a choice that is offered only after an earlier choice (`chose:<card>=<choice>`): the life is given that past, one at a time
+        for (const [id, val] of choseNeeds(ev)) { S.chose[id] = val; c2 = { ...c2, choices: [...c2.choices, ...Story.card(st, { form }).choices] }; } }
+      catch (e) { leftover.push(ev.id + '/' + (v && v.id) + ' ' + e.message); S.flags = keep; S.chose = keepChose; continue; }
+      S.flags = keep; S.chose = keepChose; cards++;
       const memos = ev.choices.filter((c) => !(c.need || []).some((n) => n.startsWith('variant:') && !n.slice(8).split(',').includes(v && v.id))).flatMap(memosOf).map((m) => Story.renderText(m, st, ev, v, form));
       for (const s of [c1.title, c1.context, ...[...c1.choices, ...c2.choices].flatMap((c) => [c.label, c.later]), ...memos].filter(Boolean)) {
         strings++;
@@ -192,10 +212,15 @@ const needsOf = (ev) => [...((ev.when && ev.when.need) || []), ...ev.choices.fla
         if (form === 'f' && /(^|[\s"(])(אתה|עצמך לבד)([\s,.?!":]|$)/.test(s)) masc.push(ev.id + ': ' + s.slice(0, 60));
         if (form === 'm' && /(^|[\s"(])את (יודעת|חושבת|יכולה|צריכה|רוצה|הראשונה)/.test(s)) fem.push(ev.id + ': ' + s.slice(0, 60));
         if (form !== 'n' && /[א-ת]\/[א-ת]/.test(s)) slash.push(ev.id + ': ' + s.slice(0, 60));
+        if (form !== 'm' && ROLE_M.test(s)) roles.push(ev.id + ' (' + form + '): ' + s.slice(0, 60));
+        if (form === 'm' && ROLE_F.test(s)) roles.push(ev.id + ' (m): ' + s.slice(0, 60));
+        for (const m of s.matchAll(PLURAL)) if (!notPlural(m[2])) plural.push(ev.id + ': ' + m[2]);
       }
+      for (const c of [...c1.choices, ...c2.choices]) { const k = ev.id + '.' + c.id; labelLen[k] = Math.max(labelLen[k] || 0, c.label.length); }
       if (c1.choices.length + c2.choices.length === 0) leftover.push(ev.id + ' no choices');
     }
-    for (const form of FORMS) for (const t of LATER_TURNS) { const s = Story.turnText(st, t.id, { form }); strings++; if (!s || /[{}|]/.test(s)) leftover.push('turn ' + t.id); if (form !== 'n' && /[א-ת]\/[א-ת]/.test(s)) slash.push('turn ' + t.id); }
+    for (const form of FORMS) for (const t of LATER_TURNS) { const s = Story.turnText(st, t.id, { form }); strings++; if (!s || /[{}|]/.test(s)) leftover.push('turn ' + t.id); if (form !== 'n' && /[א-ת]\/[א-ת]/.test(s)) slash.push('turn ' + t.id);
+      if ((form !== 'm' && ROLE_M.test(s)) || (form === 'm' && ROLE_F.test(s))) roles.push('turn ' + t.id + ' (' + form + ')'); for (const m of s.matchAll(PLURAL)) if (!notPlural(m[2])) plural.push('turn ' + t.id + ': ' + m[2]); }
     for (const form of FORMS) for (const p of Story.peopleView(st, { form })) for (const s of [p.role, p.name, p.wants, p.limit, p.helps, p.remembers]) { strings++; if (/[{}|]/.test(s)) leftover.push('people ' + p.id); }
     st.story.current = null;
   }
@@ -204,6 +229,19 @@ const needsOf = (ev) => [...((ev.when && ev.when.need) || []), ...ev.choices.fla
   eq(fem, [], 'B the masculine form never carries a feminine second person');
   eq(slash, [], 'B a chosen form (m / f) never shows a double "x/y" form: only the neutral wording does');
   ok(CAST.every((pid) => seen[pid].size === 2), 'B every character was rendered as a man and as a woman');
+  eq([...new Set(roles)], [], 'B a role word that exists only in one form (שר, איש קשר, הלקוח הראשון, כעד, אחד מאיתנו …) never reaches a player of the other form or of the neutral form');
+  eq([...new Set(plural)], [], 'B no card addresses the player in the plural ("אתם", "שניכם", "חזרתם" …): two women would be addressed as men');
+  ok(ROLE_M.test('לקבל את התואר "שר האוצר של הבית"') && ROLE_M.test('לחתום כעד על משהו') && ROLE_M.test('להבטיח להיות הלקוח הראשון') && !ROLE_M.test('שר/ת האוצר') && [...'מאז שהכרתם'.matchAll(PLURAL)].length === 1 && [...'ושניכם רואים'.matchAll(PLURAL)].length === 1, 'B the role-word and plural lints are alive');
+  // ---- button length: at most 55 characters in every rendering (3 forms, both forms of every character, every variant)
+  { const lens = Object.entries(labelLen), over55 = lens.filter(([, n]) => n > 55), over40 = lens.filter(([, n]) => n > 40);
+    eq(over55.map(([k, n]) => k + ' ' + n), [], 'B no choice label is longer than 55 characters in any rendering');
+    eq(lens.length, LATER_EVENTS.reduce((n, e) => n + e.choices.length, 0), 'B every choice label was measured');
+    const sorted = lens.map(([, n]) => n).sort((a, b) => a - b);
+    console.log(`   choice labels: ${lens.length} · longer than 40 characters: ${over40.length}${over40.length ? ' (' + over40.map(([k, n]) => k + ' ' + n).join(', ') + ')' : ''} · longer than 55: ${over55.length} · longest ${sorted[sorted.length - 1]} · median ${sorted[Math.floor(sorted.length / 2)]}`);
+    ok(over40.length <= 5, `B at most a handful of labels pass 40 characters (${over40.length})`); }
+  // the price is not repeated in a label that the screen already tags with it (card().now): no "(בלוק זמן)", no "תוספת של"
+  eq(LATER_EVENTS.flatMap((e) => e.choices.filter((c) => /בלוק זמן|בלוקי זמן|תוספת של/.test(c.label)).map((c) => e.id + '.' + c.id)), [], 'B no label spells out a time block or a pay rise: the card returns them as `now`');
+  eq(LATER_EVENTS.flatMap((e) => e.choices.filter((c) => c.later && /^(ו|של |כולל |בתנאי |לאף )/.test(c.later)).map((c) => e.id + '.' + c.id)), [], 'B a "later" note stands on its own: it never continues the sentence of its label');
   // the source itself: nothing addressed to the player outside a form token
   const VERBS = ['תקבל', 'תוותר', 'תחפש', 'תדאג', 'תוכל', 'תרצה', 'תצטרך', 'תשלם', 'תבחר', 'תחליט', 'תדע', 'תלמד', 'תעבוד', 'תקנה', 'תמכור', 'תשאל', 'תבדוק', 'תנסה', 'תזכור', 'תשכח', 'תחשוב', 'תגיד', 'תבוא', 'תקבע', 'תמצא', 'תיקח', 'תיתן', 'תשים', 'תחכה', 'תתחיל', 'תפסיק', 'תסגור', 'תפתח', 'תחזיר', 'תישאר', 'תצא', 'תלך', 'תעשה', 'תאמר', 'תספר', 'תבקש', 'תענה', 'תשמור', 'תחסוך', 'תרוויח', 'תפסיד', 'תשקיע', 'תחתום', 'תראה', 'תשקול', 'תמשיך', 'תחזירי', 'תגידי', 'תבואי', 'תדעי', 'תרצי', 'תוכלי', 'תחתמי', 'תראי'];
   const FORBID = new RegExp('(^|[^א-ת])(אתה|את יודעת|את חושבת|מוזמן|מוזמנת|רשאי|זכאי|שים לב|שימי לב|' + VERBS.join('|') + ')($|[^א-ת])');
@@ -212,6 +250,32 @@ const needsOf = (ev) => [...((ev.when && ev.when.need) || []), ...ev.choices.fla
   eq(raw.filter((t) => FORBID.test(bare(t))).map((t) => bare(t).slice(0, 70)), [], 'B no second-person form (masculine or feminine) is hard-coded outside a {g:…} token in ' + raw.length + ' source strings');
   ok(FORBID.test(bare('אם תרצה, {g:בוא|בואי}')) && FORBID.test(bare('אתה יודע')) && !FORBID.test(bare('{g:אתה יודע|את יודעת}')), 'B the lint is alive');
   // a character's form token always belongs to a character the card casts; the player's token is never used for a character
+  // ---- agreement of the CHARACTERS, automated. The only way a card can agree with a character's form is a {g.<who>:…}
+  // token, so a gendered word that stands bare beside a character is a mistake. The lexicon is every word that some token
+  // of the game (chapter 1 included) writes differently for a man and a woman, plus the lists below.
+  const lex = new Set();
+  { const every = [...[...EVENTS, ...SIGNAL_EVENTS, ...LATER_EVENTS].flatMap(textsOf), ...[...TURNS, ...LATER_TURNS].map((t) => t.text), ...[...ROLES, ...LATER_ROLES].flatMap((r) => [r.wants, r.limit, r.helps, r.remembers])];
+    const split = (x) => x.split(/[^א-ת]+/).filter(Boolean);
+    for (const t of every) for (const [k, body] of tokens(t)) { if (k !== 'g' && !k.startsWith('g.')) continue; const [a, b] = body.split('|'); if (b == null || a === b) continue;
+      const wa = split(a), wb = split(b);
+      if (wa.length === wb.length) wa.forEach((w, i) => { if (w !== wb[i]) { lex.add(w); lex.add(wb[i]); } }); else { for (const w of wa) if (!wb.includes(w)) lex.add(w); for (const w of wb) if (!wa.includes(w)) lex.add(w); } }
+    for (const w of 'אמר אמרה הלך הלכה בא באה ישב ישבה לקח לקחה נתן נתנה ענה ענתה חיכה חיכתה הסכים הסכימה סירב סירבה שילם שילמה החזיר החזירה הגיע הגיעה יצא יצאה נשאר נשארה עזב עזבה התקשר התקשרה שתק שתקה חייך חייכה צחק צחקה כעס כעסה ידע ידעה רצה רצתה יכל יכלה חשב חשבה שמח שמחה עייף עייפה בטוח בטוחה מוכן מוכנה עובד עובדת גר גרה מחכה מרגיש מרגישה מקווה שוכח שוכחת מודה לוקח לוקחת הולך הולכת בא רוצה עונה מסרב מסרבת מסכים מסכימה צוחק צוחקת מחייך מחייכת נשאר נשארת'.split(' ')) lex.add(w);
+    for (const w of ['שם', 'ל', 'ה', 'את', 'לית', 'מספר', 'מכר', 'מכרה', 'עבר', 'ישן', 'ישנה', 'שר', 'שרת', 'רץ', 'רצה', 'מוכר', 'מוכרת', 'בא', 'באה', 'מודה', 'מחכה', 'מקווה', 'רוצה', 'עונה']) lex.delete(w); }     // homographs and words that are the same in both forms
+  const SKIP = '(?:לא|כן|כבר|עדיין|עוד|שוב|גם|אולי|תמיד|כמעט|רק|בכלל)';
+  const mask = (t) => t.replace(/\{g(?:\.[a-z]+)?:[^{}]*\}/g, ' ◦ ').replace(/\{name:[a-z]+\}/g, ' ■ ').replace(/\{[a-z.]+:[^{}]*\}/g, ' ◦ ');
+  const AFTER_NAME = new RegExp('■ +(?:' + SKIP + ' +)*([א-ת]+)', 'g'), AFTER_I = new RegExp('(?:^|[^א-ת])ו?ש?אני +(?:' + SKIP + ' +)*([א-ת]+)', 'g'), AFTER_HE = new RegExp('(?:^|[^א-ת])ו?ש?(?:הוא|היא) +(?:' + SKIP + ' +)*([א-ת]+)', 'g');
+  const agree = (id, t) => { const s = mask(t), out = [];
+    for (const [re, why] of [[AFTER_NAME, 'after a name'], [AFTER_I, 'after "אני"'], [AFTER_HE, 'after "הוא/היא"']]) for (const m of s.matchAll(re)) if (lex.has(m[1])) out.push(id + '::' + m[1] + ' (' + why + ')');
+    return out; };
+  // REVIEWED, one by one: the speaker or the subject is not a character of the cast and not the player — a landlord, the
+  // little sister, the man from the locksmith's, the newcomer at work, or a thing (a page, a workshop, a number, a refund).
+  const THIRD = new Set(['c2_guarantee_called::מעדיף', 'c2_guarantee_called::מבקש', 'c2_guarantee_after::אמר', 'c3_sister_payslip::מבינה', 'c3_sister_payslip::מניחה', 'c2_mentor_intro::משלם', 'c3_lisbon_offer::מחפש', 'c3_crew_repays::מחזיר',
+    'c2_raise_talk::מבטיח', 'c2_guarantor::משלם', 'c2_washing_machine::נשארה', 'c3_hold_result::יצא', 'c2_parent_car::יכולה', 'c3_first_team::נותנת', 'c3_friend_business::יכול', 'c3_tax_letter::מגיע', 'c3_hold_result::מגיע', 'dream_price::צריך']);
+  const srcById = [...LATER_EVENTS.flatMap((ev) => textsOf(ev).map((t) => [ev.id, t])), ...LATER_TURNS.map((t) => [t.id, t.text]), ...LATER_ROLES.flatMap((r) => [r.wants, r.limit, r.helps, r.remembers].map((t) => [r.id, t]))];
+  const found = [...new Set(srcById.flatMap(([id, t]) => agree(id, t)))];
+  eq(found.filter((x) => !THIRD.has(x.split(' (')[0])), [], `B no gendered word stands bare after a character's name, after "אני" in a character's mouth or after "הוא / היא" (${lex.size} words that the game writes in two forms; ${srcById.length} source strings)`);
+  eq([...THIRD].filter((x) => !found.some((f) => f.split(' (')[0] === x)), [], 'B the reviewed list of third parties has no stale entry');
+  eq([agree('x', '{name:friend} חתם על הדירה').length, agree('x', '{name:friend} לא שילמה').length, agree('x', '"אני לא יודע איך לתקן"').length, agree('x', 'ואז היא אומרת').length, agree('x', '{name:friend} {g.friend:חתם|חתמה}, ואני {g.friend:יודע|יודעת}').length], [1, 1, 1, 1, 0], 'B the agreement lint is alive: a bare verb after a name, after "אני" and after "היא" is caught, a token is not');
   const npcWords = raw.flatMap((t) => tokens(t).filter(([k, body]) => k === 'g' && /^(הוא|היא) /.test(body)).map(() => t.slice(0, 50)));
   eq(npcWords, [], 'B "הוא …|היא …" is never written with the player\'s token');
 }
@@ -238,8 +302,9 @@ const HEALTHY = [];
   for (const [bg, tpl] of [['rich', 'r1'], ['middle', 'm2'], ['poor', 'p1']]) {
     const base = healthy(bg, tpl); HEALTHY.push(base);
     const outgo = L.monthlyOutgo(base);
-    for (const ev of LATER_EVENTS) for (const v of ev.variants || [null]) for (const setup of ['plain', 'set']) {
+    for (const ev of LATER_EVENTS) for (const v of ev.variants || [null]) for (const setup of ['plain', 'set', ...choseNeeds(ev)]) {
       const st0 = clone(base), S0 = st0.story;
+      if (Array.isArray(setup)) S0.chose[setup[0]] = setup[1];                                   // a choice offered only after an earlier choice
       if (setup === 'set') { for (const n of needsOf(ev)) { const m = /^flag:(.+)$/.exec(n); if (m) S0.flags[m[1]] = st0.month; }
         for (const c of ev.choices) for (const e of c.effects) if (e.repay) S0.lent[e.repay[0]] = 200000; }
       // a card about the player's shop: a shop that is running (an inert stand-in — nothing is scheduled for it, so the month does not touch it)
@@ -301,10 +366,10 @@ const HEALTHY = [];
     const m0 = st.month, r = Story.step(st, { u: U({ followUp: uChance }), answer: { id: ev.id, choice: ch.id } });
     if (!r.events.some((e) => e.type === 'answered' && e.choice === ch.id && !e.auto)) return { answered: false };
     if (prep) prep(st);
-    const shown = {}, dropped = [];
+    const shown = {}, dropped = [], times = {};               // times: a card with `max` > 1 (the phone's payments) comes more than once
     for (let i = 1; i <= 16; i++) { st.month = m0 + i; const x = Story.step(st, { u: U({ followUp: uChance }) });
-      for (const e of x.events) { if (e.type === 'card') { shown[e.id] = { at: i, from: e.from, choice: e.choice }; S.current = null; } if (e.type === 'dropped') dropped.push(e.id); } }
-    return { answered: true, shown, dropped, pending: S.pending.map((p) => p.id), st };
+      for (const e of x.events) { if (e.type === 'card') { shown[e.id] = { at: i, from: e.from, choice: e.choice }; (times[e.id] = times[e.id] || []).push(i); S.current = null; } if (e.type === 'dropped') dropped.push(e.id); } }
+    return { answered: true, shown, dropped, times, pending: S.pending.map((p) => p.id), st };
   }
   const pickFor = (ev, ch) => { const n = (ch.need || []).find((x) => x.startsWith('variant:')); return n ? n.slice(8).split(',')[0] : ev.variants ? ev.variants[0].id : null; };
   const bad = []; let fired = 0, alt = 0, none = 0;
@@ -315,7 +380,7 @@ const HEALTHY = [];
     if (!a.answered) { bad.push(tag + ': the choice could not be answered'); continue; }
     const s = a.shown[f.id];
     if (!s) bad.push(tag + ': never shown (dropped: ' + a.dropped.join(',') + ')');
-    else { fired++; if (s.at < f.after[0] || s.at > f.after[1]) bad.push(`${tag}: shown after ${s.at} months, window ${f.after}`); if (s.from !== ev.id || s.choice !== ch.id) bad.push(tag + ': does not name the choice that created it'); }
+    else { fired++; if (!a.times[f.id].some((at) => at >= f.after[0] && at <= f.after[1])) bad.push(`${tag}: shown after ${a.times[f.id]} months, window ${f.after}`); if (s.from !== ev.id || s.choice !== ch.id) bad.push(tag + ': does not name the choice that created it'); }
     if (a.pending.includes(f.id)) bad.push(tag + ': still pending after it was shown');
     if (f.chanceBp != null) {
       const b = play(ev, ch, 0.9999);
@@ -387,11 +452,17 @@ const HEALTHY = [];
     openCh(st, 2); ok(BASE3.every((ev) => !Story.test(ev.when.need[0], st, S, {})) && BASE2.every((ev) => Story.test(ev.when.need[0], st, S, {})), 'E chapter 2 opens the chapter-2 cards and none of chapter 3'); }
   console.log(`   later cards met in those lives: ${shownIds.size} of ${LATER_EVENTS.length} different cards`);
   // the dream gate: each beat has exactly one variant for every dream
-  const beats = DREAM_THREAD.filter((e) => (e.variants || []).some((v) => (v.need || []).some((n) => n.startsWith('dream:'))));
+  const beats = DREAM_THREAD.filter((e) => (e.variants || []).length && e.variants.every((v) => (v.need || []).length === 1 && v.need[0] === 'dream:' + v.id));
   eq([DREAM_THREAD.length, beats.length], [5, 4], 'E the dream thread: five beats, four of them told per dream');
   const miss = [];
   for (const d of DREAMS) { const st = life(4, { dream: d.id }, 3); for (const ev of beats) { const fit = ev.variants.filter((v) => v.need.every((n) => Story.test(n, st, st.story, {}))); if (fit.length !== 1 || fit[0].id !== d.id) miss.push(ev.id + '/' + d.id); } }
   eq(miss, [], 'E every dream has its own variant in every dream beat, and only that one fits');
+  // the fifth beat (the first step, half a year later) is told by the cushion the player has: for every dream, with and without it, exactly one variant
+  { const one = [];
+    for (const d of DREAMS) for (const rich of [true, false]) { const st = life(4, { dream: d.id }, 3); st.household.cash = rich ? 9000000 : 0;
+      const fit = byId.dream_first_step.variants.filter((v) => v.need.every((n) => Story.test(n, st, st.story, {}))).map((v) => v.id);
+      const want = (d.id === 'home' || d.id === 'parents' ? d.id + '_' : '') + (rich ? 'ahead' : 'behind'); if (fit.length !== 1 || fit[0] !== want) one.push(d.id + '/' + rich + ': ' + fit.join(',')); }
+    eq(one, [], 'E dream_first_step: one variant for every dream, with a cushion and without (the home dream and the parents dream have their own words)'); }
   ok(DREAM_THREAD.some((e) => e.when && e.when.need.includes('chapter>=2')) && DREAM_THREAD.some((e) => e.when && e.when.need.includes('chapter>=3')), 'E the dream comes back in chapter 2 and again in chapter 3');
   ok(!DREAM_THREAD.some((e) => e.choices.some((c) => c.effects.some((x) => x.rel && x.rel[1] < 0 || x.trust && x.trust[1] < 0))), 'E keeping a dream or changing it costs nobody\'s trust');
 }
@@ -400,20 +471,23 @@ const HEALTHY = [];
 {
   const pitches = LATER_EVENTS.filter((e) => e.pitch), rows = [];
   eq(pitches.map((e) => e.id).sort(), ['c2_signals_result', 'c3_shortcut_result'], 'F two pitch results: the signals group and the fund');
+  const expect = {};
   for (const res of pitches) for (const ev of LATER_EVENTS) for (const ch of ev.choices) {
     if (!follows(ch).some((t) => t.id === res.id)) continue;
     const put = ch.effects.find((e) => e.out && e.out[0] === 'risk'); if (!put) { ok(false, 'F ' + ev.id + '.' + ch.id + ' leads to a pitch result without putting money at risk'); continue; }
-    const stake = ev.amounts[put.out[1]];
+    const stake = ch.effects.filter((e) => e.out && e.out[0] === 'risk').reduce((n, e) => n + ev.amounts[e.out[1]], 0);   // a fee AND a deposit both count
     const st = life(3, {}, 3); st.story.chose[ev.id] = ch.id; st.story.flags.in_fund = 0;
     const fit = res.variants.filter((v) => (v.need || []).every((n) => Story.test(n, st, st.story, {})));
     const W = fit.reduce((s, v) => s + (v.w || 1), 0), ev1 = fit.reduce((s, v) => s + (v.w || 1) * v.amounts.back, 0) / W, lose = fit.filter((v) => v.amounts.back < stake).reduce((s, v) => s + (v.w || 1), 0) / W;
     const best = Math.max(...fit.map((v) => v.amounts.back));
+    expect[ev.id + '.' + ch.id] = [stake, Math.round(ev1)];
     rows.push(`${ev.id}.${ch.id}: ₪${stake} → expected ₪${Math.round(ev1)} (${Math.round(100 * ev1 / stake)} %), loses in ${Math.round(100 * lose)} % of lives, best ₪${best}`);
     ok(fit.length >= 3 && ev1 <= stake * 0.4 && lose >= 0.8 && best <= stake * 1.3, `F ${ev.id}.${ch.id}: the expected return is at most 40 % of what was put in, at least four lives in five lose, and the best case is small`);
     ok(/להפסיד|להיעלם|מפסידים/.test(ch.later || ''), `F ${ev.id}.${ch.id}: the card says before the click that the money can be lost`);
     ok(fit.some((v) => v.amounts.back === 0), `F ${ev.id}.${ch.id}: losing everything is one of the results`);
   }
   for (const r of rows) console.log('   ' + r);
+  eq(expect, { 'c2_rival_signals.join': [1200, 267], 'c3_rival_shortcut.big': [5000, 1410], 'c3_rival_shortcut.small': [1000, 282], 'c3_shortcut_papers.small': [1000, 282] }, 'F the expected values of the four ways into a pitch are what the documentation says');
   // every way in to a pitch has a way to ask first, and a way to say no that costs nothing
   for (const id of ['c2_rival_signals', 'c3_rival_shortcut']) ok(byId[id].choices.some((c) => c.kind === 'check') && byId[id].choices.some((c) => c.kind === 'decline' && !c.effects.some((e) => e.out || e.rel || e.trust)), `F ${id}: a way to check first, and a "no" that costs nothing — not even closeness`);
   ok(!LATER_EVENTS.some((e) => e.choices.some((c) => c.effects.some((x) => x.in && x.in[0] === 'risk') && !e.pitch)), 'F money comes back from a pitch only through its result card');

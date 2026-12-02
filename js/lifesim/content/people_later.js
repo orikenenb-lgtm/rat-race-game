@@ -34,27 +34,31 @@ export const LATER_TURNS = Object.freeze([
     text: '{name:parentb} {g.parentb:התחיל|התחילה} להתקשר בלי סיבה. שתי דקות, שאלה אחת על העבודה, ו"טוב, לא {g.parentb:מפריע|מפריעה}". אצל {name:parentb} זו שיחה ארוכה.' },
   { id: 'parentb_first_loan', person: 'parentb', need: ['mem:parentb:repaid'], effects: [{ trust: ['parentb', 1] }, { flag: 'parentb_story' }],
     text: '{name:parentb} {g.parentb:מספר|מספרת} לך, בפעם הראשונה, על ההלוואה הראשונה {g.parentb:שלו|שלה}: בגיל עשרים ושתיים, לרכב, בריבית שאף אחד לא הסביר. "שלוש שנים שילמתי עליה. בגלל זה החזרתי לך יום לפני."' },
-  { id: 'parentb_withdraws', person: 'parentb', need: ['mem:parentb:stayed_out|mem:parentb:declined', 'mem:parentb:shrugged|mem:parentb:declined'], effects: [{ trust: ['parentb', -1] }, { flag: 'parentb_quiet' }],
+  // a PATTERN, never one refusal: stepped back at least once AND (shrugged at the savings question OR stepped back twice).
+  // `stepped_back` is written by the two cards in which this parent could have been met half way and was not
+  // (c2_parent_car.stay, c3_parent_pension.no); each of them comes once in a life.
+  { id: 'parentb_withdraws', person: 'parentb', need: ['mem:parentb:stepped_back', 'mem:parentb:shrugged|memCount:parentb:stepped_back>=2'], effects: [{ trust: ['parentb', -1] }, { flag: 'parentb_quiet' }],
     text: '{name:parentb} כבר לא {g.parentb:שואל|שואלת} כמה נשאר לך בסוף חודש. בהתחלה זו הקלה. אחר כך מתברר שזו הייתה הדרך {g.parentb:שלו|שלה} לשאול מה שלומך.' },
   // ---- the friend: even · keeps score · chooses a witness
   { id: 'friend_even', person: 'friend', need: ['mem:friend:settled|mem:friend:paid_on_time', 'mem:friend:guaranteed|mem:friend:helped_time|mem:friend:showed_up'], effects: [{ trust: ['friend', 1] }, { flag: 'friend_even' }],
-    text: '{name:friend}: "עשיתי חשבון. לא של כסף: של מי הופיע כשהיה צריך. יצא שאנחנו פיטים, וזה הכי טוב שיש." {g.friend:הוא מרים|היא מרימה} כוס של מיץ ענבים, כי זה מה שהיה במקרר.' },
+    text: '{name:friend}: "עשיתי חשבון. לא של כסף, של מי הופיע כשהיה צריך. יצא שאנחנו פיט, וזה הכי טוב שיש." {g.friend:הוא מרים|היא מרימה} כוס של מיץ ענבים, כי זה מה שהיה במקרר.' },
   { id: 'friend_keeps_score', person: 'friend', need: ['mem:friend:unpaid'], effects: [{ trust: ['friend', -1] }, { flag: 'friend_wary' }],
     text: '{name:friend} עדיין {g.friend:מזמין|מזמינה} אותך לכל דבר. רק שעכשיו, כשמגיע החשבון, {g.friend:הוא מחלק|היא מחלקת} אותו מיד, עד השקל. ועל הכרטיס {g.friend:שלו|שלה} לא עולה יותר שום דבר בשבילך.' },
   { id: 'friend_witness', person: 'friend', need: ['chapter>=3', 'rel:friend>=4', 'trust:friend>=4'], effects: [{ flag: 'friend_family' }],
-    text: '{name:friend} {g.friend:מבקש|מבקשת} ממך לחתום כעד על משהו חשוב באמת. לא כערב: כעד. "ערבים מחפשים לפי תלוש. עדים בוחרים לפי מי שהיה שם."' },
-  // ---- the mentor: the notebook · less time · the question goes the other way
+    text: '{name:friend} {g.friend:מבקש|מבקשת} ממך לחתום עדות על משהו חשוב באמת. לא ערבות, עדות. "לערבות מחפשים תלוש. לעדות בוחרים את מי שהיה שם."' },
+  // ---- the mentor: the notebook · less time · the question goes the other way. The mentor has no clients and no business
+  // here: the title comes from the opening (a teacher, a lawyer, a neighbour …) and every line has to fit all of them.
   { id: 'mentor_notebook', person: 'mentor', need: ['chapter>=2', 'memCount:mentor:came>=3'], effects: [{ trust: ['mentor', 1] }, { flag: 'mentor_notebook' }],
-    text: '{name:mentor} {g.mentor:נותן|נותנת} לך מחברת ישנה, עם כריכה מתפוררת: תזרים המזומנים של השנה הראשונה בעסק {g.mentor:שלו|שלה}, בכתב יד. "אין שם אף עצה. יש שם כל טעות שעשיתי, עם תאריך."' },
+    text: '{name:mentor} {g.mentor:נותן|נותנת} לך מחברת ישנה, עם כריכה מתפוררת: תזרים המזומנים של השנה הראשונה {g.mentor:שלו|שלה} מחוץ לבית ההורים, בכתב יד. "אין שם אף עצה. יש שם כל טעות שעשיתי, עם תאריך."' },
   { id: 'mentor_less_time', person: 'mentor', need: ['mem:mentor:ignored_advice|memCount:mentor:passed_intro>=2'], effects: [{ trust: ['mentor', -1] }, { flag: 'mentor_distant' }],
     text: '{name:mentor} עדיין עונה לך, רק לאט יותר. "שעה בחודש יש לי למי ששואל כדי לשמוע. למי ששואל כדי לקבל אישור יש לי פחות." זה לא נאמר בכעס.' },
   { id: 'mentor_asks_you', person: 'mentor', need: ['chapter>=3', 'trust:mentor>=4', 'memCount:mentor:asked_advice>=2'], effects: [{ rel: ['mentor', 1] }, { flag: 'mentor_peer' }],
-    text: '{name:mentor} {g.mentor:שולח|שולחת} לך הודעה: "לקוח צעיר שלי מתלבט על דירה ראשונה. אפשר לתת לו את הטלפון שלך? את זה הוא צריך לשמוע ממישהו בגילו, לא ממני." פעם ראשונה שהשאלה הולכת בכיוון ההפוך.' },
+    text: '{name:mentor} {g.mentor:שולח|שולחת} לך הודעה: "מישהו צעיר שאני {g.mentor:מכיר|מכירה} מתלבט על דירה ראשונה. אפשר לתת לו את הטלפון שלך? את זה שומעים אחרת כשזה בא מהגיל שלו, לא ממני." פעם ראשונה שהשאלה הולכת בכיוון ההפוך.' },
   // ---- the rival: shows the red months · thanks · silence
   { id: 'rival_red_months', person: 'rival', need: ['chapter>=2', 'mem:rival:asked_real|mem:rival:kept_door'], effects: [{ rel: ['rival', 1] }, { flag: 'rival_showed' }],
     text: '{name:rival} {g.rival:שולח|שולחת} לך, בלי שביקשת שוב, צילום מסך אחר: שלושה חודשים מלאים של החשבון. שניים מהם אדומים. "זה מה שביקשת לראות. זה נשאר בינינו."' },
   { id: 'rival_thanks', person: 'rival', need: ['mem:rival:stood_by'], effects: [{ trust: ['rival', 1] }, { flag: 'rival_honest' }],
-    text: 'אחרי חודשים, הודעה מ{name:rival}: "מצאתי עבודה. רגילה, עם תלוש. את החוב הראשון סגרתי אתמול." ואחריה, בפעם הראשונה מאז שהכרתם: "תודה שלא צחקת."' },
-  { id: 'rival_silence', person: 'rival', need: ['mem:rival:joined', 'mem:rival:kept_distance'], effects: [{ flag: 'rival_cold' }],
-    text: 'אתם כבר לא מדברים. בקבוצה של המחזור {name:rival} {g.rival:כותב|כותבת} לפעמים, ואף פעם לא אליך. כמה עלה הכסף ההוא, אפשר לספור. את זה, פחות.' },
+    text: 'אחרי חודשים, הודעה מ{name:rival}: "מצאתי עבודה. רגילה, עם תלוש. את החוב הראשון סגרתי אתמול." ואחריה, משפט ש{name:rival} לא {g.rival:כתב|כתבה} אף פעם קודם: "תודה שלא צחקת."' },
+  { id: 'rival_silence', person: 'rival', need: ['mem:rival:joined_signals|mem:rival:joined_fund', 'mem:rival:kept_distance'], effects: [{ flag: 'rival_cold' }],
+    text: 'השיחות עם {name:rival} נגמרו. בקבוצה של המחזור {name:rival} {g.rival:כותב|כותבת} לפעמים, ואף פעם לא אליך. כמה עלה הכסף ההוא, אפשר לספור. את זה, פחות.' },
 ]);
