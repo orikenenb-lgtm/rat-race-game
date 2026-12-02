@@ -1516,9 +1516,10 @@ details.shsec .shb{padding-bottom:12px}
 @media (orientation:landscape) and (max-height:500px){
   :root{--rw:clamp(226px,29vw,262px);--rx:calc(6px + var(--safe-r));--rt:calc(6px + env(safe-area-inset-top,0px));--rb:calc(6px + var(--safe-b));
     --rboard:calc(100vw - var(--rw) - 64px - var(--safe-r))}   /* the board's width: viewport − rail − the tools column */
-  /* the rail's glass backdrop (under both halves; #bar sits below #hud, so the backdrop is the bar's) */
-  #bar::before{content:"";position:fixed;top:0;bottom:0;right:0;width:calc(var(--rw) + 12px + var(--safe-r));z-index:-1;pointer-events:none;
+  /* the rail's glass backdrop: above the board (z 1), under both halves of the rail (the bar may rise over the HUD: mentor text) */
+  body::after{content:"";position:fixed;top:0;bottom:0;right:0;width:calc(var(--rw) + 12px + var(--safe-r));z-index:1;pointer-events:none;
     background:color-mix(in srgb,var(--paper) 46%,transparent);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:-1px 0 0 color-mix(in srgb,var(--ink) 10%,transparent)}
+  body:has(#start:not([hidden]))::after,body:has(#loading:not([hidden]))::after{content:none}
   /* --- the rail's top half: the HUD */
   .hud{display:grid;grid-template-columns:44px minmax(0,1fr) 52px;grid-template-areas:"home world more" "stats stats stats" "goal goal goal";gap:6px;
     top:var(--rt);inset-inline-start:var(--rx);inset-inline-end:auto;width:var(--rw);margin:0}
@@ -1559,9 +1560,9 @@ details.shsec .shb{padding-bottom:12px}
   .hm-body{display:flex;flex-wrap:wrap;align-items:center;gap:12px 8px}
   .hm-body>:is(.hnext,.hlife){flex:1 1 100%}
   .hm-body>.hnext{order:1;min-height:var(--tap);border:1px solid var(--line)}
-  .hm-body>.hlife{order:2;flex-wrap:wrap;justify-content:flex-start;gap:12px 6px;margin:5px 0;flex-basis:auto}
-  .hm-body>.hen{order:3;align-self:flex-start;border:1px solid var(--line)}
-  .hm-body>.htools{order:4;margin:0;flex-wrap:wrap;gap:8px;justify-content:flex-start}
+  body .hm-body>.hlife{order:4;flex-wrap:wrap;justify-content:flex-start;gap:12px 6px;margin:5px 0}
+  .hm-body>.hen{order:2;border:1px solid var(--line)}
+  .hm-body>.htools{order:3;margin:0;flex-wrap:wrap;gap:8px;justify-content:flex-start}
   .hm-body .hlife .hlmore{inset-inline-end:auto;inset-inline-start:0}
   body.dlg-open #hudMore{visibility:hidden}
   /* --- the rail's bottom half: mentor, dice + roll, report + money hub */
