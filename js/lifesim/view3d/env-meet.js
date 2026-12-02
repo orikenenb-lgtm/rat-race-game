@@ -50,7 +50,7 @@ export const DEF = Object.freeze({
     mentor: { npc: true, pos: [1.0, 2.0, -3.72], stand: [0.1, -3.2], face: 2.09, range: 1.3 },
     chair: { pos: [-0.8, 1.1, -2.3], stand: [-0.55, -3.2], face: PI / 2, range: 0.9, seat: { at: [-0.55, -2.3], face: PI / 2 } },
     papers: { pos: [0.08, 0.95, -1.5], stand: [0, -0.7], face: PI, range: 0.9 },
-    whiteboard: { pos: [-0.65, 2.05, -4.0], stand: [-0.5, -3.25], face: PI, range: 0.9 },
+    whiteboard: { pos: [-0.65, 2.05, -4.0], stand: [-1.0, -3.25], face: PI, range: 0.9 },
     cooler: { pos: [2.1, 1.6, -4.1], stand: [2.0, -3.4], face: PI, range: 0.9 },
     window: { pos: [1.45, 2.3, -4.4], stand: [1.5, -3.6], face: PI, range: 0.9 },
     door: { pos: [-1.75, 2.2, -4.4], stand: [-1.75, -3.78], face: PI, range: 1.0 },
