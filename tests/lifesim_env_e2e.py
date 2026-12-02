@@ -42,7 +42,7 @@ ENVS = {'home-room': {'dress': ['rich', 'middle', 'poor'], 'key': 'bg', 'who': '
                       'main': [(-1.55, -2.82, 0.9), (-0.32, -2.82, 1.1), (-1.98, -4.4, 1.2), (-1.0, -4.5, 1.5), (-1.35, -1.3, 0.74), (1.0, -1.3, 0.74), (1.72, -4.47, 1.0)], 'signs': ['לעובדים בלבד', 'התפריט שלנו', 'מבצע היום', 'סידור משמרות'], 'items': ['pastry', 'register', 'espresso', 'menu-board', 'table-a', 'table-b', 'chair-a', 'locker', 'mop', 'stock']},
         'meet-room': {'dress': ['meeting'], 'key': 'variant', 'who': 'mentor', 'seats': ['pt-chair'], 'mid': (-0.9, -0.6), 'far': (-1.9, -1.0), 'other': 'whiteboard', 'acts': 7, 'npc0': True, 'at': (-0.2, -0.7), 'cast': 'mentor-m', 'label': 'המנטור', 'height': 1.7,
                       'main': [(0, -1.9, 0.7), (-0.97, -2.3, 0.6), (0.97, -2.3, 0.6), (-0.97, -1.5, 0.6), (0.97, -1.5, 0.6), (-0.2, -4.04, 1.3), (2.1, -4.1, 1.0)], 'signs': ['חדר ישיבות', 'תוכנית צמיחה'], 'items': ['table', 'chair-nw', 'chair-sw', 'chair-ne', 'chair-se', 'whiteboard', 'cooler', 'plant']},
-        'office-open': {'dress': ['workday'], 'key': 'variant', 'who': 'colleague', 'seats': ['pt-desk'], 'mid': (0.6, -0.7), 'far': (0.9, -0.6), 'other': 'printer', 'acts': 7, 'npc0': True, 'at': (0, -1.2), 'cast': 'colleague-m', 'label': 'עמית לעבודה', 'height': 1.8,
+        'office-open': {'dress': ['workday'], 'key': 'variant', 'who': 'colleague', 'seats': ['pt-desk'], 'mid': (0.9, -0.7), 'far': (0.9, -0.6), 'other': 'printer', 'acts': 7, 'npc0': True, 'at': (0, -1.2), 'cast': 'colleague-m', 'label': 'עמית לעבודה', 'height': 1.8,
                         'main': [(-1.0, -1.8, 0.75), (1.0, -2.2, 0.75), (-2.07, -2.0, 0.6), (2.07, -2.0, 0.6), (-1.6, -3.72, 1.0), (0.92, -4.14, 1.0), (1.78, -4.09, 1.2)], 'signs': ['שעון נוכחות', 'לוח מודעות', 'יעדי הרבעון'], 'items': ['desk-a', 'desk-b', 'chair-a', 'chair-b', 'partition', 'filing', 'binders', 'printer', 'ac', 'time-clock']},
         'lisbon-street': {'dress': ['evening'], 'key': 'variant', 'who': 'local', 'seats': ['pt-table'], 'mid': (1.0, -0.9), 'far': (-3.5, -0.8), 'other': 'kiosk', 'acts': 7, 'npc0': True, 'at': (0.9, -1.6), 'cast': 'local-m', 'label': 'שכן מהרחוב', 'height': 1.74,
                           'main': [(-1.4, -2.0, 0.72), (-0.49, -2.0, 0.5), (0.76, -3.76, 0.4), (-0.45, -4.5, 1.0), (2.2, -5.0, 0.1), (1.95, -2.05, 0.4)], 'signs': ['קיוסק', 'תחנת החשמלית'], 'items': ['house-a', 'house-b', 'house-c', 'kiosk', 'table', 'chair-w', 'chair-e', 'parasol', 'planter', 'lemon', 'lamp-a', 'lamp-b', 'shelter', 'suitcase', 'laundry', 'railing', 'tram']}}
@@ -80,6 +80,10 @@ async def arrive(pg, limit=40):
     return trail
 async def tap_point(pg, pid, touch=False):
     """A real tap on a point: on its button beside the anchor, or — when it found no free spot — through the chip of further actions."""
+    await ev(pg, f"{ST}.debug.freeze(true)")      # [life-env2] the picture stands still while the finger comes down: a marker that changes its spot between the hit test and the tap would send the tap to the floor
+    try: await _tap_point(pg, pid, touch)
+    finally: await ev(pg, f"{HAS} && {ST}.debug.freeze(false)")
+async def _tap_point(pg, pid, touch):
     pts = {p['id']: p for p in await ev(pg, f"{ST}.debug.points()")}
     if pts[pid]['shown']: loc = pg.locator(f'#qeStage [data-point="{pid}"]')
     else:
@@ -438,7 +442,7 @@ async def sec_motion(b):
         ctx, pg = await open_env(b, P390, env, name='motion-' + env, touch=True, reduced='reduce', extra='&intro=1'); st = await ev(pg, f"{ST}.state()")
         await adv(pg, 1.0); await pg.wait_for_timeout(700); r0 = (await ev(pg, f"{ST}.debug.counters"))['renders']; await pg.wait_for_timeout(1500); r1 = (await ev(pg, f"{ST}.debug.counters"))['renders']
         seat = ENVS[env]['seats'][0]; stand = next(p['stand'] for p in await ev(pg, f"{ST}.debug.points()") if p['id'] == seat)
-        await ev(pg, f"{ST}.debug.place({stand[0]}, {stand[1]}, 0)"); await ev(pg, f"{ST}.usePoint('{seat}')"); h = await ev(pg, f"{ST}.debug.hero()")
+        await ev(pg, f"{ST}.debug.place({stand[0]}, {stand[1]}, 0)"); await ev(pg, f"{ST}.usePoint('{seat}')"); h = await adv(pg, 0.3)
         check(st['reducedMotion'] and st['phase'] == 'play' and r1 == r0 and h['seat'] == 'sat' and not h['travelling'], f'motion ({env}): under reduced motion nothing moves by itself ({r1 - r0} frames in 1.5 s) and a seat is taken at once, without a walk')
         await ctx.close()
     if not OLD_ON: return
