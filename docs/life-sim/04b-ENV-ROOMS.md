@@ -68,11 +68,11 @@ Everything the QA page downloads for the room — three.js, the code, the player
 
 | Environment / dressing | low | medium | high | props (medium / high) | draw calls · triangles a frame (low / medium / high) |
 |---|---|---|---|---|---|
-| `home-room` / `rich` | 2.43 MB (24 files) | 3.87 MB (29) | 5.29 MB (35) | 3 / 3 | 12 · 18,446 / 26 · 99,590 / 38 · 171,412 |
-| `home-room` / `middle` | 2.43 MB (24 files) | 3.87 MB (29) | 4.88 MB (33) | 3 / 3 | 12 · 18,144 / 26 · 98,990 / 34 · 147,990 |
-| `home-room` / `poor` | 2.43 MB (24 files) | 3.73 MB (28) | 4.55 MB (30) | 3 / 3 | 13 · 17,660 / 25 · 92,426 / 29 · 134,198 |
-| `flat-first` / `moving-in` | 2.39 MB (24 files) | 3.89 MB (32) | 4.72 MB (35) | 3 / 3 | 14 · 18,018 / 36 · 107,576 / 42 · 155,822 |
-| `flat-first` / `settled` | 2.39 MB (24 files) | 3.89 MB (32) | 4.82 MB (35) | 3 / 3 | 13 · 18,414 / 35 · 108,374 / 41 · 159,220 |
+| `home-room` / `rich` | 2.43 MB (24 files) | 3.87 MB (29) | 5.29 MB (35) | 5 / 11 | 12 · 18,446 / 26 · 99,590 / 38 · 171,412 |
+| `home-room` / `middle` | 2.43 MB (24 files) | 3.87 MB (29) | 4.88 MB (33) | 5 / 9 | 12 · 18,144 / 26 · 98,990 / 34 · 147,990 |
+| `home-room` / `poor` | 2.43 MB (24 files) | 3.73 MB (28) | 4.55 MB (30) | 4 / 6 | 13 · 17,660 / 25 · 92,426 / 29 · 134,198 |
+| `flat-first` / `moving-in` | 2.39 MB (24 files) | 3.89 MB (32) | 4.72 MB (35) | 8 / 11 | 14 · 18,018 / 36 · 107,576 / 42 · 155,822 |
+| `flat-first` / `settled` | 2.39 MB (24 files) | 3.89 MB (32) | 4.82 MB (35) | 8 / 11 | 13 · 18,414 / 35 · 108,374 / 41 · 159,220 |
 
 (The table is rewritten from `download-env.json` after the last full run — 2026-12-02, commit `0b287d0`; triangles include the shadow pass on medium and high.)
 
