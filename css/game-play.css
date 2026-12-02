@@ -926,6 +926,15 @@ body:has(#evm:not([hidden])) #boardTools{display:none}
 #boardTools .acam .acam-s::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
 #boardTools .acam[aria-pressed="false"] .acam-s{color:var(--mut)}
 #boardTools .acam[aria-pressed="false"] .acam-s::before{background:none;box-shadow:inset 0 0 0 2px currentColor}
+#boardTools .acam .acam-i{display:none}
+/* a landscape phone: the only free spot for the tools is a 184 px gap in the HUD — the toggle folds to an icon + its state dot
+   (the accessible name and the title stay) */
+@media (max-height:480px) and (orientation:landscape){
+  #boardTools .acam{width:44px;min-width:44px;padding:0}
+  #boardTools .acam .acam-l{display:none}
+  #boardTools .acam .acam-i{display:block;font-size:18px;line-height:1}
+  #boardTools .acam .acam-s{font-size:0;gap:0}
+}
 #liteBtn:disabled{opacity:.45;cursor:default}
 /* the turn state chip: bottom centre of the free board rect (the toasts live at the top) */
 #turnChip{position:fixed;z-index:var(--z-panel);margin:0;top:calc(var(--fr-y1, 100vh) - 46px);left:calc((var(--fr-x0, 0px) + var(--fr-x1, 100vw)) / 2);transform:translate(-50%,6px);

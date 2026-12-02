@@ -170,8 +170,9 @@ async def run_frame(b, size):
       return a && h ? { a: { ...r(a), tag: a.tagName, name: a.getAttribute('aria-label'), pressed: a.getAttribute('aria-pressed'), text: a.innerText.replace(/\\s+/g, ' ').trim(), tab: a.tabIndex, top: (e => e && (e === a || a.contains(e)))(document.elementFromPoint(r(a).x + r(a).w / 2, r(a).y + r(a).h / 2)) },
         h: { ...r(h), name: h.getAttribute('aria-label'), tab: h.tabIndex } } : null; }""")
     check(sc, 'the toggle is a <button> named "מצלמה אוטומטית", pressed (on by default), labelled in Hebrew, ≥ 44 px, in the tab order, not covered',
-          btn and btn['a']['tag'] == 'BUTTON' and btn['a']['name'] == 'מצלמה אוטומטית' and btn['a']['pressed'] == 'true' and 'מצלמה אוטומטית' in btn['a']['text'] and 'פועלת' in btn['a']['text']
+          btn and btn['a']['tag'] == 'BUTTON' and btn['a']['name'] == 'מצלמה אוטומטית' and btn['a']['pressed'] == 'true' and (('מצלמה אוטומטית' in btn['a']['text'] and 'פועלת' in btn['a']['text']) or size == 'land')
           and btn['a']['vis'] and btn['a']['h'] >= 44 and btn['a']['w'] >= 44 and btn['a']['tab'] >= 0 and btn['a']['top'], btn)
+    if size == 'land': info(sc, 'landscape phone: the toggle is folded to an icon + state dot (visible text: %r); the accessible name stays' % btn['a']['text'])
     check(sc, 'the recenter button is named "מרכז עליי…", visible, ≥ 44 px', btn and btn['h']['name'].startswith('מרכז עליי') and btn['h']['vis'] and btn['h']['w'] >= 44 and btn['h']['h'] >= 44, btn)
     p0 = await pg.evaluate(PROBE)
     check(sc, 'before the first roll: the pawn (foot and head) is inside the safe rect', inside(p0['pawn']['foot'], p0['safe']) and inside(p0['pawn']['head'], p0['safe']), p0)

@@ -3178,7 +3178,7 @@ export function boardTools({ onHome, onList, onAuto } = {}) {
     box = document.createElement('div'); box.id = 'boardTools'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', 'כלי הלוח');
     box.innerHTML = `<button id="homeViewBtn" class="ibtn" type="button" aria-label="מרכז עליי: המצלמה חוזרת למבט טוב על החייל" title="מרכז עליי"><span aria-hidden="true">🎯</span></button>
       <button id="tilesBtn" class="ibtn" type="button" aria-label="רשימת המשבצות בלוח" title="המשבצות בלוח"><span aria-hidden="true">📋</span></button>
-      <button id="autoCamBtn" class="ibtn acam" type="button" aria-pressed="true" aria-label="מצלמה אוטומטית" title="מצלמה אוטומטית: פועלת"><span class="acam-l" aria-hidden="true">מצלמה אוטומטית</span><span class="acam-s" aria-hidden="true">פועלת</span></button>`;
+      <button id="autoCamBtn" class="ibtn acam" type="button" aria-pressed="true" aria-label="מצלמה אוטומטית" title="מצלמה אוטומטית: פועלת"><span class="acam-i" aria-hidden="true">🎥</span><span class="acam-l" aria-hidden="true">מצלמה אוטומטית</span><span class="acam-s" aria-hidden="true">פועלת</span></button>`;
     document.body.appendChild(box);
   }
   const h = $('#homeViewBtn'), l = $('#tilesBtn'), a = $('#autoCamBtn');
