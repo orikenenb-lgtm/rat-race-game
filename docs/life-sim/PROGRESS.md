@@ -801,3 +801,39 @@ Known, not fixed:
   reorder…"), none committed.
 - The job's ledger name "עוזר טכנאי", the tab names and long labels of H29, "בלוק זמן", K5 and K15 — as listed above.
 - `js/rooms.js` (the rooms mode, not this mode) still says "הזרע של החדר".
+
+## Integration 2 — `work/life-int` = `work/life-merge` + `work/life-balance` + `work/life-story` + `work/life-env`, and rules 5 finished
+
+Worktree `/home/claude/wt-life-int`, cut from `work/life-merge` 38923ed. No push, no PR, no deploy. Three merge commits; one
+conflict (`ASSETS.md`: both sides had added a section 4 — the globe stays §4, the home scenes are §5). Rules 5 had not
+shipped, so they were changed in place and `golden-rules5.json` was recorded again; rules 3 and 4: 720 of 720 hashes each.
+
+What was done (details and tables: 03-ECONOMY §20, data/balance-log.md §8, 04b-ENV-ROOMS §8, 07-STORY-CH2-3 §2):
+- The story of chapters 2–3 is live on rules 5; `card()` names a default that is on the card and marks a bill that cannot
+  be paid, and the card explains it; `story.js` reads `credit.livingTable`.
+- Chapter 3's growth goal is 15 months of outgo on rules 5, number and sentence from one field.
+- A new worker's advance (half of the first net pay on the bills day of the hiring month).
+- The first six board turns are scheduled; a want is a pay-or-skip choice; an errand is never a debt.
+- Chapter 1 has a sixth goal, own decisions of two kinds, that cannot be the one skipped.
+- A shop counts against a write-off and is closed before one; a life is forgiven at most ₪40,000; the first instalment of
+  a loan is due the month after the payout.
+- Four leverage levers measured one at a time; none makes greed risky; none is switched on.
+- Eight story cards open in a 3D room (home-room with the father or the mother, flat-first with the friend).
+- The second review (`/home/claude/audit/rev2-report.md`): M1, M2, S1, S2, S3, S4, S6, S9, S10, S13 fixed; M3, M4, S8,
+  S16 partly; S5, S7, S11, S12, S14, S15 and most NITs not.
+
+Suites on the final tree (0175782 for the code; the logs are in `/home/claude/audit/int-runs/verify/` and `verify2/`):
+node — balance 37, board_story 53, chapters 73, clock 83, core 173, env 567, fixes 176, flow 68, golden 30, int 55,
+invest 49, property 84, recovery 90, review 167, scene_nav 68, shop 73, story 109, story_ch23 200, study 58, time 75,
+view3d 250, flags 19, preload 221, saves 156, account_local 9, contrast 847, fallback_reasons 152 — all passed, 0 failed;
+guard_lint 0 violations; `build-edge --check` exit 0. Browser, one at a time: ui_e2e 228, globe_e2e 102, 3d_e2e 132,
+scene3d_e2e 121, env_e2e 185, int_e2e 56 — all passed, 0 failed.
+
+Known and not fixed:
+- An idle life's debt is no longer bounded on rules 5 (the write-off ceiling of a life) — about ₪240K after five years.
+- A rich background completes chapter 3 in 90–100 % of careful lives; a struggling-family one in 32.5–61 %.
+- Greed has no ruin (03-ECONOMY §20.5).
+- A friend whose form is feminine has no 3D model: those lives get the plain card in the flat.
+- Turns 4 and 6 of a new life offer only the small choice. News, refund, calm and street-meeting squares are still one line.
+- `lifesim_scene3d_e2e` and `lifesim_env_e2e` rewrite `docs/life-sim/data/download-*.json`; the scene file's rewrite is a
+  key reorder and was not committed, the env file's is +122 bytes of room code and was.
