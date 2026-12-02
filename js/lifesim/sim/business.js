@@ -8,7 +8,7 @@
 import { pctBp, mulDiv, fmt } from '../money.js';
 import { post } from '../ledger.js';
 import { mix32 } from '../rng.js';
-import { rulesOf } from '../content/economy.js';
+import { ECON, rulesOf } from '../content/economy.js';
 import { CAL } from '../content/calendar.js';
 import { SHOP } from '../content/scenes/shop.js';
 import { schedule, cancel, signal } from '../clock.js';
@@ -31,7 +31,8 @@ export function effortBp(st, a) {
 /** The result of month `k` as it would be posted now. Changes nothing. */
 export function monthResult(st, a, k = a.months + 1) {
   const idx = (x) => mulDiv(x, st.macro.cpiPpm, a.cpiAt), season = seasonBp(a.sub, k), effort = effortBp(st, a);
-  const rev = pctBp(pctBp(idx(a.model.rev), season), effort);
+  const demand = rulesOf(st).v5 ? ECON.v5.bizDemandBp[st.macro.regime] || 10000 : 10000;      // rules ≥ 5: a shop sells with the economy
+  const rev = pctBp(pctBp(pctBp(idx(a.model.rev), season), effort), demand);
   const goods = pctBp(rev, a.model.cogsBp), rent = a.model.rent, wages = idx(a.model.wages), other = idx(a.model.other);
   const profit = rev - goods - rent - wages - other, tax = profit > 0 ? taxOn(profit) : 0;
   return { k, rev, goods, rent, wages, other, profit, tax, net: profit - tax, seasonBp: season, effortBp: effort };

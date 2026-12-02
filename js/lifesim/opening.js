@@ -56,7 +56,7 @@ export function generateOpening(seed, opts = {}) {
   h.support = tpl.support ? { amount: supAmt, monthsLeft: tpl.support.months, condition: tpl.support.condition } : null;
   h.obligation = tpl.obligation ? { amount: oblAmt, label: tpl.obligation.label } : null;
   h.guarantor = !!tpl.guarantor;
-  st.overdraft.limit = S(ECON.credit.overdraftBase);
+  st.overdraft.limit = S(RULES[rules].v5 ? ECON.v5.overdraftBase : ECON.credit.overdraftBase);
   const lines = [['A:cash', cash]]; let equity = -cash;
   if (tpl.debt) {
     const id = st.nextLoanId++; const rateBp = st.macro.primeBp + tpl.debt.spreadBp;

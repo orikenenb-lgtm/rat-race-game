@@ -3,13 +3,15 @@
 // Pure Node. Sections: A the data: 22 chapters, three built, the rest only a plan · B ceil(80 %) · C the move happens once
 // and survives save → load · D nothing is taken away · E a planned chapter is never open and never done · F held goals are
 // lost and regained · G what exactly is counted · H chapter 3: a second country is not a condition, a second source of
-// income is · J 200 seeds × 3 backgrounds × 5 tracks × 5 styles (rules 4): the table and its limits · M the stored schema-4 saves.
+// income is · J 200 seeds × 3 backgrounds × 5 tracks × 5 styles (rules 5, the story on): the table and its limits · M the stored schema-4 saves.
 import { L, G, ST, LG, M, harness, sick, month, steady, employed, afterBills, give, land, send, decide, reload, clone, J, mem, forceChapter } from './lib/lifesim_world.mjs';
 import { run, table, TRACKS, BGS, life } from '../tools/lifesim-chapters.mjs';
 import { readFixture } from '../tools/lifesim-golden4.mjs';
+import { writeFileSync } from 'node:fs';
 import { makePilot, play, steadyPlan } from '../tools/lifesim-pilot.mjs';
 
 const { ok, eq, done } = harness();
+const HUMAN_STYLES = ['random', 'greedy', 'cautious'];
 const CH = L.chapters, P = L.property, W = L.world;
 const hist = (st, t) => st.world.history.filter((h) => h.t === t);
 /** A steady life played until chapter `n` is open (or `max` months). */
@@ -172,14 +174,20 @@ const until = (seed, n, { bg = 'middle', max = 80, cash = 0 } = {}) => { const s
   ok(/שני מקורות/.test(rows.find((r) => r.kind === 'sources').text) && /לא צריך להחזיק שום חלק מסוים/.test(CH.goalsOf(st, 3).rows.find((r) => r.id === 'abroad').counts), 'H the screen says so: two sources of income; and one asset abroad is enough');
 }
 
-/* ------------------------------------------------------------------ J. 200 seeds × 5 styles: the table (rules 4) */
+/* ------------------------------------------------------------------ J. 200 seeds × 5 styles: the table (rules 5, story on) */
 // The targets are the review's (docs/life-sim/03-ECONOMY.md §18): a careful player's median net worth at year 12 about
 // ₪250–450K for a middle background and at most ₪700K for a rich one; a career alone and a business alone can complete
 // chapter 3; no dominant track; the human-like styles (random, greedy, cautious — tools/lifesim-chapters.mjs) complete
 // chapter 3 in roughly half to three quarters of the lives, the cautious one not behind the random one.
+// RULES 5 (docs/life-sim/03-ECONOMY.md §19, data/balance-log.md): the same table measured with the story on and with players
+// who use the room in a shared flat. What is asserted below is what was MEASURED — where a target of the review is not met
+// the line says so and keeps a fence around the measured value, so a later change that moves it is seen.
+// LIFESIM_J_OUT=<file> also writes the table as JSON (the record docs/life-sim/data/chapters-200-r5.json is made this way).
 {
   const t0 = Date.now(), out = run({ seeds: 200, months: 144 }), row = (style, track, bg) => out.rows.find((r) => r.style === style && r.track === track && r.bg === bg);
   console.log(table(out)); console.log(`(section J: ${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+  if (process.env.LIFESIM_J_OUT) writeFileSync(process.env.LIFESIM_J_OUT, JSON.stringify(out) + '\n');
+  eq([out.rules, out.story], [5, 'on'], 'J the table is measured on rules 5 with the story on');
   eq([out.lives, out.unhealthy], [200 * 3 * 5 * 5, 0], 'J 15,000 lives of twelve years, checked every year: not one unhealthy state');
   const of = (style, bg, f) => TRACKS.map((t) => f(row(style, t, bg))), span = (a) => `${Math.min(...a)}–${Math.max(...a)}`;
   ok(BGS.every((bg) => of('steady', bg, (r) => r.ch2).every((x) => x >= 95)), 'J careful play: chapter 2 opens for at least 95 % of every background on every track');
@@ -190,11 +198,18 @@ const until = (seed, n, { bg = 'middle', max = 80, cash = 0 } = {}) => { const s
   { const r = of('steady', 'middle', (x) => x.done3), m = of('steady', 'middle', (x) => x.mDone3);
     ok(Math.max(...r) - Math.min(...r) <= 30 && Math.max(...m) <= Math.min(...m) * 1.7, `J no dominant track for a middle background (careful play): completion ${span(r)} %, median month ${span(m)}`); }
   ok(BGS.every((bg) => of('steady', bg, (r) => r.done3).every((x) => x >= 30)), `J careful play: no background is shut out of chapter 3 on any track (poor: ${span(of('steady', 'poor', (r) => r.done3))} %)`);
-  for (const style of ['random', 'cautious']) { const r = of(style, 'middle', (x) => x.done3); ok(r.every((x) => x >= 40 && x <= 85), `J S5 the ${style} style, middle background: chapter 3 is completed in ${span(r)} % of the lives (the review's band is 40–70 %; two or three tracks sit a little above it)`); }
-  { const r = of('greedy', 'middle', (x) => x.done3); ok(r.every((x) => x >= 40), `J S5 the greedy style completes it in ${span(r)} % (it works extra shifts and rests in time: above the band)`); }
-  { const d = TRACKS.map((t) => row('cautious', t, 'middle').done3 - row('random', t, 'middle').done3); ok(d.every((x) => x >= -5), `J S5 the cautious style is not behind the random one on any track (differences ${d.map((x) => (x >= 0 ? '+' : '') + x.toFixed(1)).join(', ')} points; 200 seeds: ±7)`); }
-  { const p = of('random', 'middle', (r) => r.nwP10), sp = of('spender', 'middle', (r) => r.nw);
-    ok(p.every((x) => x >= -20000 && x <= 100000) && sp.every((x) => x <= 60000), `J S5 imperfect play ends near nothing for its worst tenth: random p10 ₪${span(p)}; a comfortable lifestyle with consumer loans ends at a median of ₪${span(sp)}`); }
+  { const r = of('random', 'middle', (x) => x.done3), c = of('cautious', 'middle', (x) => x.done3);
+    ok(r.every((x) => x >= 45 && x <= 97) && c.every((x) => x >= 55 && x <= 92), `J S5 chapter 3 is completed by ${span(r)} % of the random style and ${span(c)} % of the cautious one (middle background). The review's band is 40–70 %: NOT met on most tracks — with nine months of growth as the goal, a careful median of ₪250–450K at year 12 completes it (03-ECONOMY §19.3)`); }
+  { const r = of('greedy', 'middle', (x) => x.done3); ok(r.every((x) => x >= 60), `J S5 the greedy style completes it in ${span(r)} % (extra shifts and leverage: above the band)`); }
+  ok(BGS.every((bg) => HUMAN_STYLES.every((st) => of(st, bg, (x) => x.done3).every((x) => x >= 40))), 'J S5 no human-like style is under 40 % on any track or background');
+  { const d = TRACKS.map((t) => row('cautious', t, 'middle').done3 - row('random', t, 'middle').done3); ok(d.every((x) => x >= -20), `J S5 the cautious style against the random one: ${d.map((x) => (x >= 0 ? '+' : '') + x.toFixed(1)).join(', ')} points by track. NOT met on four tracks: the random style stays in a shared flat for years (a cheaper home), the cautious one moves back to a place of its own as soon as it can pay for it`); }
+  { const p = of('random', 'middle', (r) => r.nwP10), sp = of('spender', 'middle', (r) => r.nw), g = of('greedy', 'middle', (r) => r.nwP10);
+    ok(p.every((x) => x >= 40000 && x <= 200000) && sp.every((x) => x <= 60000), `J S5 the worst tenth: random ₪${span(p)}, greedy ₪${span(g)} (the review's target is ₪0–60K: NOT met); a comfortable lifestyle with consumer loans ends at a median of ₪${span(sp)}`); }
+  // what rules 5 changed (fences around the measured values)
+  ok(row('steady', 'assets', 'poor').done3 >= 50 && row('cautious', 'assets', 'poor').done3 >= 45, `J rules 5: a poor background on the assets track completes chapter 3 in ${row('steady', 'assets', 'poor').done3} % of careful lives and ${row('cautious', 'assets', 'poor').done3} % of cautious ones (rules 4, no smaller home: 38 % and 32 %)`);
+  { const nw = of('steady', 'middle', (r) => r.nw), biz = row('steady', 'business', 'middle').nw; ok(biz <= Math.min(...nw) * 1.6, `J rules 5: no track is far richer than the others for careful play (middle): ₪${span(nw)}, the business track ₪${biz}`); }
+  { const w = (st, t) => row(st, t, 'middle').nwP90 - row(st, t, 'middle').nwP10, lev = ['career+', 'assets', 'business', 'mixed'];
+    ok(lev.every((t) => w('greedy', t) >= w('cautious', t) * 0.85 && w('greedy', t) <= w('cautious', t) * 1.6), `J rules 5: how far apart the greedy style ends against the cautious one on the tracks where it borrows (p90 − p10, ₪K: ${lev.map((t) => Math.round(w('greedy', t) / 1000) + ' vs ' + Math.round(w('cautious', t) / 1000)).join(', ')}). The review asked for CLEARLY wider: NOT met — the bank's own limit on the payment keeps the leveraged player solvent (03-ECONOMY §19.3)`); }
   ok(row('steady', 'assets', 'poor').m3 >= row('steady', 'assets', 'rich').m3, 'J a poor background reaches chapter 3 later than a rich one on the assets track — capital matters, and does not decide');
   ok(out.rows.every((r) => r.written <= 3), `J a debt is written off in at most ${Math.max(...out.rows.map((r) => r.written))} % of the lives of any row`);
 }

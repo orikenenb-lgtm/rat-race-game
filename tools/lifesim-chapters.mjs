@@ -1,6 +1,10 @@
 // מסלול חיים — balance of chapters 1–3: scripted lives through the real engine, by background and by track.
-//   node tools/lifesim-chapters.mjs [--seeds=200] [--months=144] [--styles=steady,random,…] [--out=file.json] [--write]
-//   (--write: docs/life-sim/data/chapters-<seeds>.json; the rules-4 record is chapters-200.json, the rules-3 one chapters-500.json)
+//   node tools/lifesim-chapters.mjs [--seeds=200] [--months=144] [--styles=steady,random,…] [--tracks=…] [--bgs=…]
+//        [--story=on|off] [--rules=4] [--out=file.json] [--write]
+//   STORY ON IS THE DEFAULT MEASUREMENT (since rules 5): the story hook of the game runs every pay day and every style
+//   answers the cards (answerCard below); --story=off is the economy alone, kept as the comparison column.
+//   (--write: docs/life-sim/data/chapters-<seeds>[-r<rules>][-storyoff].json; chapters-200.json is the rules-4 record made
+//    with the story off, chapters-500.json the rules-3 one)
 // Every life moves time ONLY through game.advance() (the central clock with every handler), and takes its decisions through
 // the same functions the board decisions call (sim/study.js, career.js, property.js, invest.js, business.js). The players
 // read only what a player sees (view(st), the open jobs, the quotes) — never a random stream, never a hidden fact.
@@ -22,7 +26,13 @@
 //             the cushion it keeps before buying is anything between none and three months; half the time nothing is
 //             inspected; money goes into the fund in arbitrary parts and is pulled out again in a bad month
 //   greedy    wants the most, now: every extra shift the body stands and no block for people (until it is worn out),
-//             less than half the careful cushion, never inspects, everything above it into the fund
+//             less than half the careful cushion, never inspects, everything above it into the fund — AND LEVERAGE, with
+//             what the game already offers: the biggest property the bank will finance at the smallest own share (a
+//             studio on a 20-year mortgage, else a storage unit on an 8-year one — up to three), a shop on the seller's instalments
+//             at the smallest down payment, and a bank loan that goes into the fund. Its risks are the model's own:
+//             the payment moves with prime, an empty month, a repair, a layoff, a fund that falls while the loan stays.
+//   hustler   the greedy style as it was measured on rules 4 (extra shifts, a small cushion, no inspection, NO debt) —
+//             not in the default grid; kept so the two definitions can be compared (--styles=hustler)
 //   cautious  afraid of every mistake: frugal until three months are in hand, a cushion one and a half times the careful
 //             one, never borrows, decides only every second month, studies only when rested, always inspects
 import { writeFileSync, mkdirSync } from 'node:fs';
@@ -38,7 +48,8 @@ const KNOBS = {
   steady: { cushion: () => 1, inspect: () => true, acts: () => true, fund: () => 1, lag: 3 },
   spender: { cushion: () => 1, inspect: () => true, acts: () => true, fund: () => 1, lag: 0 },
   random: { cushion: (st) => whim(st, 'cushion', Math.floor(st.month / 6)) * 1.5, inspect: (st) => whim(st, 'inspect') < 0.5, acts: (st) => whim(st, 'acts') >= 0.33, fund: (st) => whim(st, 'fund'), lag: 18 },
-  greedy: { cushion: () => 0.4, inspect: () => false, acts: () => true, fund: () => 1, lag: 12 },
+  greedy: { cushion: () => 0.4, inspect: () => false, acts: () => true, fund: () => 1, lag: 12, lever: true },
+  hustler: { cushion: () => 0.4, inspect: () => false, acts: () => true, fund: () => 1, lag: 12 },
   cautious: { cushion: () => 1.5, inspect: () => true, acts: (st) => st.month % 2 === 0, fund: () => 0.5, lag: 6 },
 };
 /**
@@ -66,6 +77,7 @@ const HUMAN_POLICY = {
     c.lifestyle = st.arrears.balance > 0 || st.arrangement || st.overdraft.balance > 0 ? 'frugal' : 'normal'; void v;      // never comfortable: every spare shekel is put to work
     return c;
   },
+  hustler(st) { return HUMAN_POLICY.greedy(st); },
   cautious(st) {
     const c = L.POLICIES.steady(st), v = L.view(st); delete c.borrow;
     c.lifestyle = st.household.cash >= v.outgo * 3 && !st.arrangement && st.arrears.balance === 0 ? 'normal' : 'frugal';
@@ -76,7 +88,7 @@ const policyOf = (style) => HUMAN_POLICY[style] || L.POLICIES[style];
 export const TRACKS = ['career', 'career+', 'assets', 'business', 'mixed'];
 export const BGS = ['rich', 'middle', 'poor'];
 
-function monthlyPlan(st, track, mem, style) {
+function monthlyPlan(st, track, mem, style, opt = {}) {
   const c = policyOf(style)(st), out = {};
   if (c.apply) out.apply = c.apply;
   if (c.lifestyle && c.lifestyle !== st.household.lifestyle) out.lifestyle = c.lifestyle;
@@ -85,10 +97,33 @@ function monthlyPlan(st, track, mem, style) {
   let want = { extra: 0, study: studying && !low ? 2 : 0, side, people: studying && !low ? (st.job ? 0 : 1) : 1 };
   // greedy: works every hour it can stand (a course counts as such) and keeps no block for people — until it is worn out
   // (energy ≤ 3: the promotion screen says so), then it stops the extra shifts and sees people until the energy is back at 6
-  if (style === 'greedy') { const e = st.time.energy; if (e <= 3) mem.tired = true; else if (e >= 6) mem.tired = false;
+  if (style === 'greedy' || style === 'hustler') { const e = st.time.energy; if (e <= 3) mem.tired = true; else if (e >= 6) mem.tired = false;
     const x = st.job && (st.job.hours || 'full') === 'full' && st.job.since < st.month && !mem.tired ? (e >= 7 ? 2 : e >= 5 ? 1 : 0) : 0; want = { extra: studying ? 0 : x, study: studying ? 2 : 0, side, people: mem.tired && !studying ? 1 : 0 }; }
   if (style === 'random') { const r = whim(st, 'plan', Math.floor(st.month / 3)); want = { extra: st.job && (st.job.hours || 'full') === 'full' && st.job.since < st.month && r < 0.25 ? 1 : 0, study: studying ? 2 : 0, side, people: r > 0.6 ? 1 : 0 }; if (want.extra + want.study + want.side + want.people + (st.job ? 5 : 0) > 8) want.people = 0; if (want.extra + want.study + want.side + (st.job ? 5 : 0) > 8) want.extra = 0; }
   if (JSON.stringify(want) !== JSON.stringify(st.time.plan)) out.plan = want;
+  // A SMALLER HOME FOR A WHILE (the route the game offers a budget that does not close — sim/credit.js stepMove): someone
+  // who pays the rent of a place of their own moves to a room in a shared flat when the month's pay does not cover the
+  // month's ordinary outgo, or when less than one month of outgo is left in the account — and moves BACK to a place of
+  // their own once three months of what that would cost are in the account and the pay covers it with a twentieth to
+  // spare (the same convention as the lifestyle of the careful player: frugal while in trouble, normal after).
+  // steady / cautious / greedy do both as soon as they see it; random gets round to it in half of the half-years; spender never.
+  // --room=stay: never moves back · --room=always: moves whenever the pay leaves less than a tenth, and stays (the
+  // optimiser's route: measured once, see docs/life-sim/data/balance-log.md) · --room=off: nobody moves (the rules-4 tables)
+  if (opt.room !== false && st.household.housing.kind !== 'family' && !st.arrangement && st.job && style !== 'spender' && (style !== 'random' || whim(st, 'room', Math.floor(st.month / 6)) < 0.5)) {
+    const v = L.view(st), h = st.household.housing;
+    if (h.kind === 'rent') { if (opt.room === 'always' ? v.netPay - v.outgo < v.netPay / 10 : v.netPay + v.support < v.outgo || st.household.cash < v.outgo) out.move = 'room'; }
+    else if (opt.room !== 'always' && opt.room !== 'stay' && st.month - h.since >= 6) {
+      const ix = (x) => L.money.indexed(S(x), st.macro.cpiPpm), ls = st.household.lifestyle, table = L.rulesOf(st).v5 ? L.ECON.v5.roomLiving : L.ECON.living.room;
+      const own = v.outgo + ix(L.ECON.housing.rent.rent) - h.cost + ix(L.ECON.living.rent[ls] - table[ls]);      // what the same month would cost in a place of one's own
+      if (st.household.cash >= own * 3 + ix(L.ECON.housing.rent.cost) && v.netPay + v.support >= own + Math.floor(own / 20)) out.move = 'rent';
+    }
+  }
+  // greedy leverage: a bank loan for the fund — the largest the bank agrees to, when no consumer loan is open, once a property is owned
+  if (KNOBS[style] && KNOBS[style].lever && (track === 'assets' || track === 'mixed') && st.job && !st.arrangement && st.arrears.balance === 0 && st.overdraft.balance === 0
+    && !st.loans.some((l) => !l.kind) && L.property.ownedProps(st).length && st.month - (mem.lastLoan || -99) >= 12) {
+    const amt = [40000, 30000, 20000, 10000].map(S).find((a) => L.loanOffer(st, a, 48).ok);
+    if (amt) { out.borrow = { amount: amt, months: 48, label: 'הלוואה להשקעה' }; mem.lastLoan = st.month; }
+  }
   return out;
 }
 let KNOB = KNOBS.steady;
@@ -109,12 +144,13 @@ function decide(st, track, mem, style = 'steady') {
   if (track === 'business' && !L.business.activeBusiness(st) && !mem.hadShop && st.month - (mem.lastShop || -99) >= 4) {
     mem.lastShop = st.month; mem.shopN = (mem.shopN || 0) + 1;
     const inst = L.shopScene.generate(st.seed, mem.shopN, st.macro.cpiPpm, st.clock.day), price = inst.price;
-    if (cash() >= price + cushion(st, 2) && inst.stated.profit * 30 >= price) {
+    const fin = KNOB.lever && inst.finance.ok ? inst.finance : null, down = fin ? L.money.pctBp(price, fin.minDownBp) : price;      // greedy: the seller's instalments at the smallest down payment
+    if (cash() >= down + cushion(st, 2) && inst.stated.profit * 30 >= price) {
       const h = inst.hidden, events = [{ key: 'lease', type: 'lease', due: inst.created + h.lease.monthsLeft * L.CAL.monthDays, riseBp: h.lease.riseBp, label: 'lease' }];
       if (h.equip.cost > 0) events.push({ key: 'equip', type: 'equip', due: inst.created + h.equip.inDays, amount: h.equip.cost, label: 'equip' });
       if (h.area.kind !== 'none') events.push({ key: 'area', type: h.area.kind, due: inst.created + h.area.inDays, bp: h.area.bp, label: 'area' });
       if (h.debt > 0) events.push({ key: 'debt', type: 'debt', due: st.clock.day + L.SHOP.debtAfterDays, amount: h.debt, label: 'debt' });
-      L.business.openBusiness(st, { id: 'biz' + mem.shopN, name: inst.name, type: inst.type, sub: inst.sub, offer: 'sim', price, down: price, finance: null, payment: 0,
+      L.business.openBusiness(st, { id: 'biz' + mem.shopN, name: inst.name, type: inst.type, sub: inst.sub, offer: 'sim', price, down, finance: fin ? { months: fin.months, spreadBp: fin.spreadBp } : null, payment: fin ? L.money.annuity(price - down, st.macro.primeBp + fin.spreadBp, fin.months) : 0,
         model: { rev: inst.truth.rev, cogsBp: inst.truth.cogsBp, rent: inst.truth.rent, wages: inst.truth.wages, other: inst.truth.other }, liquidation: inst.liquidation, events });
       mem.hadShop = true;
     }
@@ -123,8 +159,18 @@ function decide(st, track, mem, style = 'steady') {
   const biz = L.business.activeBusiness(st);
   if (biz && biz.history.length >= 3 && biz.history.slice(-3).every((r) => r[2] < 0)) L.business.closeBusiness(st, biz.id);
   // a storage unit, checked first (the engineer's fee), bought in cash with a cushion left
-  const owned = P.ownedProps(st);
-  if (wantsAsset && !owned.some((p) => p.kind === 'storage') && st.month - (mem.lastOffer || -99) >= 3) {
+  const owned = P.ownedProps(st), agentRun = track === 'assets' || track === 'mixed' || (w.chapter >= 3 && w.career.top < 3) ? 'agent' : 'self';
+  // greedy: the biggest property the bank will finance, at the smallest own share — the studio (even numbers at the
+  // agent's desk) on 240 months, else the storage unit on 96 — bought unchecked
+  if (KNOB.lever && wantsAsset && owned.filter((p) => p.country === 'il').length < 3 && st.month - (mem.lastOffer || -99) >= 3) {      // … and again, up to three, whenever the bank agrees
+    mem.lastOffer = st.month; mem.offerN = (mem.offerN || 0) + 2;
+    for (const [kind, n] of [['studio', mem.offerN], ['storage', mem.offerN - 1]]) {
+      if (kind === 'storage' && owned.some((p) => p.kind === 'storage')) continue;                // one storage unit at most: after it, only the studio (the bigger loan)
+      const o = P.genOffer(st, kind, n), K = L.PROPERTY.kinds[kind], q = P.buyQuote(st, o, { down: L.money.pctBp(o.price, K.minDownBp), months: K.maxMonths, manage: agentRun });
+      if (q.ok && cash() >= q.cash + cushion(st, 2)) { P.buy(st, o, { down: q.down, months: q.months, manage: agentRun }); break; }
+    }
+  }
+  if (!KNOB.lever && wantsAsset && !owned.some((p) => p.kind === 'storage') && st.month - (mem.lastOffer || -99) >= 3) {
     mem.lastOffer = st.month; mem.offerN = (mem.offerN || 0) + 2; const n = mem.offerN - 1;      // odd numbers are storage units at the agent's desk
     const o = P.genOffer(st, 'storage', n), fee = P.inspectFee(st, o), price = o.defect > 0 ? o.price - Math.floor(o.defect * 0.8) : o.price, q = P.buyQuote(st, o, { price });
     const look = KNOB.inspect(st), q2 = look ? q : P.buyQuote(st, o, {});
@@ -138,26 +184,54 @@ function decide(st, track, mem, style = 'steady') {
   }
   // the fund: once a storage unit is owned, what is above five months of outgo goes in, in steps; it is sold when the
   // cushion is gone, and in chapter 3 when it would pay for the flat abroad (the money arrives three days later)
-  if ((track === 'assets' || track === 'mixed') && P.ownedProps(st).some((p) => p.kind === 'storage')) {
+  if ((track === 'assets' || track === 'mixed') && P.ownedProps(st).some((p) => p.kind === 'storage' || (KNOB.lever && p.country === 'il'))) {
     const spare = cash() - cushion(st, 5), o = w.chapter >= 3 && !P.ownedProps(st).some((p) => p.country !== 'il') ? L.worldDecisions.offerOf(st, 'flat_pt') : null;
     const need = o ? L.invest.payCost(o.price, w.market.eurPpm).total + Math.floor(L.invest.payCost(o.price, w.market.eurPpm).base * 0.04) + cushion(st, 5) : 0;
     if (o && w.fund.units > 0 && cash() + L.invest.fundRealisable(st) >= need) L.invest.sellFund(st, w.fund.units);
-    else if (!(o && cash() >= need) && spare >= S(3000) && L.invest.buyQuote(st, S(3000)).ok) L.invest.buyFund(st, Math.max(S(1000), Math.floor(Math.min(style === 'greedy' ? spare : S(10000), spare) * KNOB.fund(st) / S(1000)) * S(1000)));
+    else if (!(o && cash() >= need) && spare >= S(3000) && L.invest.buyQuote(st, S(3000)).ok) L.invest.buyFund(st, Math.max(S(1000), Math.floor(Math.min(style === 'greedy' || style === 'hustler' ? spare : S(10000), spare) * KNOB.fund(st) / S(1000)) * S(1000)));
     else if (style === 'random' && w.fund.units > 0 && whim(st, 'panic') < 0.04) L.invest.sellFund(st, w.fund.units);
     else if (w.fund.units > 0 && cash() < cushion(st, 1)) L.invest.sellFund(st, w.fund.units);
   }
 }
-/** One life. → {opened:{2: month|null, 3: month|null}, done3: month|null, healthy, end:{…}} */
-export function life(seed, bg, track, months, style = 'steady') {
-  const st = L.generateOpening(seed, { bg }), mem = {};
-  let bad = 0;
+/**
+ * THE STORY CARD ON THE TABLE (story on): every style answers it from what the card itself shows — the choices on offer,
+ * whether each can be paid for, and what it costs now (game.storyCard: `enabled`, `now.cash`, `kind`). Nothing hidden is read.
+ *   steady    checks first (a `check` choice when there is one), otherwise the card's own default
+ *   cautious  whatever costs the least money now; on a tie the card's default
+ *   greedy    whatever brings the most money now; an opportunity is joined with the largest sum it offers
+ *   spender   whatever costs the most (treats, gifts, lending)
+ *   random    any choice on offer, by whim
+ * An unanswered card answers itself with its default after its waiting time (story.js) — `random` leaves a third of them.
+ */
+function answerCard(st, style, stats) {
+  const c = G.storyCard(st); if (!c) return;
+  const on = c.choices.filter((x) => x.enabled); if (!on.length) return;
+  const cash = (x) => (x.now ? x.now.cash : 0), def = on.find((x) => x.id === c.default) || null;
+  const least = () => on.slice().sort((a, b) => cash(b) - cash(a) || (a === def ? -1 : b === def ? 1 : 0))[0], most = () => on.slice().sort((a, b) => cash(a) - cash(b))[0];
+  let pick;
+  if (style === 'steady') pick = on.find((x) => x.kind === 'check') || def || least();
+  else if (style === 'cautious') pick = least();
+  else if (style === 'greedy') pick = c.kind === 'opportunity' ? most() : least();
+  else if (style === 'spender') pick = most();
+  else { if (whim(st, 'card') < 0.33) return; pick = on[Math.floor(whim(st, 'card-pick') * on.length)]; }
+  st.plan.event = { id: c.id, choice: pick.id };
+  if (stats) stats.cards = (stats.cards || 0) + 1;
+}
+/** One life. → {opened:{2: month|null, 3: month|null}, done3: month|null, healthy, end:{…}}. opt.story: the story hook of the
+ *  game runs every pay day (the default since rules 5); false: the economy alone (`hooks: {}`), the comparison column. */
+export function life(seed, bg, track, months, style = 'steady', opt = {}) {
+  const st = L.generateOpening(seed, { bg, ...(opt.rules ? { rules: opt.rules } : {}) }), mem = {}, story = opt.story !== false, env = story ? undefined : { hooks: {} };
+  let bad = 0, low = st.household.cash;
   for (let m = 0; m < months && st.status === 'active'; m++) {
-    Object.assign(st.plan, monthlyPlan(st, track, mem, style));
+    delete st.plan.move; Object.assign(st.plan, monthlyPlan(st, track, mem, style, opt));
+    if (story) answerCard(st, style, mem);
     decide(st, track, mem, style);
-    G.advance(st, L.CAL.monthDays, { hooks: {} });
+    G.advance(st, L.CAL.monthDays, env);
+    if (st.household.cash < low) low = st.household.cash;
     if (m % 12 === 11 && L.problems(st).length) bad++;
   }
   const w = st.world, g3 = w.goals[3];
+  if (opt.peek) opt.peek(st, mem);
   return { opened2: w.opened[2] == null ? null : w.opened[2], opened3: w.opened[3] == null ? null : w.opened[3], done3: g3 && g3.completed != null ? g3.completed : null, bad: bad + (L.problems(st).length ? 1 : 0),
     nw: L.netWorth(st), written: st.record.written || 0, top: w.career.top, cert: Object.keys(w.certs).length > 0, props: w.props.length, sold: w.props.filter((p) => p.status === 'sold').length, fund: w.fund.units > 0, arr: st.record.arrangements,
     g2: w.goals[2] ? Object.keys(w.goals[2].done) : [], g3: g3 ? Object.keys(g3.done) : [] };
@@ -165,13 +239,13 @@ export function life(seed, bg, track, months, style = 'steady') {
 const median = (a) => { if (!a.length) return null; const s = a.slice().sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
 const pctl = (a, q) => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * q))] : null; };
 export const STYLES = ['steady', 'spender', ...HUMAN];
-export function run({ seeds = 500, months = 144, from = 1, styles = STYLES } = {}) {
-  const out = { note: 'chapters 1–3, scripted lives through the real engine (tools/lifesim-chapters.mjs)', seeds, months, rows: [], unhealthy: 0, lives: 0 };
-  for (const style of styles) for (const track of TRACKS) for (const bg of BGS) {
-    const r = []; for (let s = from; s < from + seeds; s++) r.push(life(s, bg, track, months, style));
+export function run({ seeds = 500, months = 144, from = 1, styles = STYLES, tracks = TRACKS, bgs = BGS, story = true, rules = 0, room = true } = {}) {
+  const out = { note: 'chapters 1–3, scripted lives through the real engine (tools/lifesim-chapters.mjs)', seeds, months, story: story ? 'on' : 'off', rules: rules || L.ECON.rules, rows: [], unhealthy: 0, lives: 0 };
+  for (const style of styles) for (const track of tracks) for (const bg of bgs) {
+    const r = []; for (let s = from; s < from + seeds; s++) r.push(life(s, bg, track, months, style, { story, rules, room }));
     const pct = (f) => Math.round(r.filter(f).length * 1000 / r.length) / 10, miss = (key, ids) => Object.fromEntries(ids.map((id) => [id, Math.round(r.filter((x) => x.opened2 != null && (key === 'g2' || x.opened3 != null) && !x[key].includes(id)).length * 1000 / Math.max(1, r.filter((x) => x.opened2 != null && (key === 'g2' || x.opened3 != null)).length)) / 10]));
     out.unhealthy += r.reduce((s, x) => s + x.bad, 0); out.lives += r.length;
-    out.rows.push({ style, track, bg, ch2: pct((x) => x.opened2 != null), ch3: pct((x) => x.opened3 != null), done3: pct((x) => x.done3 != null),
+    out.rows.push({ style, track, bg, story: out.story, ch2: pct((x) => x.opened2 != null), ch3: pct((x) => x.opened3 != null), done3: pct((x) => x.done3 != null),
       m2: median(r.filter((x) => x.opened2 != null).map((x) => x.opened2)), m3: median(r.filter((x) => x.opened3 != null).map((x) => x.opened3)), mDone3: median(r.filter((x) => x.done3 != null).map((x) => x.done3)),
       nw: Math.round(median(r.map((x) => x.nw)) / 100), nwP10: Math.round(pctl(r.map((x) => x.nw), 0.1) / 100), nwP90: Math.round(pctl(r.map((x) => x.nw), 0.9) / 100), written: pct((x) => x.written > 0), cert: pct((x) => x.cert), lvl2: pct((x) => x.top >= 2), lvl3: pct((x) => x.top >= 3), prop: pct((x) => x.props > 0), arr: pct((x) => x.arr > 0),
       missing2: miss('g2', ['step', 'second', 'reserve', 'clean', 'grow']), missing3: miss('g3', ['lead', 'abroad', 'sources', 'reserve', 'clean', 'grow', 'depth']) });
@@ -180,7 +254,7 @@ export function run({ seeds = 500, months = 144, from = 1, styles = STYLES } = {
 }
 export function table(out) {
   const pad = (s, n) => String(s == null ? '—' : s).padEnd(n), lines = [];
-  lines.push(`${out.seeds} seeds × ${BGS.length} backgrounds × ${TRACKS.length} tracks × ${out.rows.length / (BGS.length * TRACKS.length)} styles × ${out.months} months = ${out.lives} lives; unhealthy checks: ${out.unhealthy}`);
+  lines.push(`${out.seeds} seeds × ${out.months} months, ${out.rows.length} cells = ${out.lives} lives; rules ${out.rules}; story ${out.story}; unhealthy checks: ${out.unhealthy}`);
   lines.push(pad('style', 9) + pad('track', 10) + pad('bg', 8) + pad('ch2 %', 8) + pad('ch3 %', 8) + pad('ch3 done %', 12) + pad('m→2', 6) + pad('m→3', 6) + pad('m done3', 9) + pad('NW ₪', 10) + pad('p10', 9) + pad('p90', 10) + pad('cert%', 7) + pad('L2%', 6) + pad('L3%', 6) + pad('prop%', 7) + 'arr%');
   for (const r of out.rows) lines.push(pad(r.style, 9) + pad(r.track, 10) + pad(r.bg, 8) + pad(r.ch2, 8) + pad(r.ch3, 8) + pad(r.done3, 12) + pad(r.m2, 6) + pad(r.m3, 6) + pad(r.mDone3, 9) + pad(r.nw, 10) + pad(r.nwP10, 9) + pad(r.nwP90, 10) + pad(r.cert, 7) + pad(r.lvl2, 6) + pad(r.lvl3, 6) + pad(r.prop, 7) + r.arr);
   return lines.join('\n');
@@ -188,12 +262,14 @@ export function table(out) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const arg = (k, d) => { const a = process.argv.find((x) => x.startsWith('--' + k + '=')); return a ? Number(a.split('=')[1]) : d; };
   const sa = process.argv.find((x) => x.startsWith('--styles=')), ta = process.argv.find((x) => x.startsWith('--out='));
-  const t0 = Date.now(), out = run({ seeds: arg('seeds', 500), months: arg('months', 144), styles: sa ? sa.split('=')[1].split(',') : STYLES });
+  const list = (k, d) => { const a = process.argv.find((x) => x.startsWith('--' + k + '=')); return a ? a.split('=')[1].split(',') : d; };
+  const sm = (process.argv.find((x) => x.startsWith('--story=')) || '--story=on').split('=')[1];      // on (the default measurement) | off (the economy alone)
+  const t0 = Date.now(), out = run({ seeds: arg('seeds', 500), months: arg('months', 144), from: arg('from', 1), styles: sa ? sa.split('=')[1].split(',') : STYLES, tracks: list('tracks', TRACKS), bgs: list('bgs', BGS), story: sm !== 'off', rules: arg('rules', 0), room: process.argv.includes('--room=off') ? false : process.argv.includes('--room=always') ? 'always' : process.argv.includes('--room=stay') ? 'stay' : true });
   if (ta) writeFileSync(ta.split('=')[1], JSON.stringify(out) + '\n');
   console.log(table(out));
   for (const r of out.rows) console.log(r.style.padEnd(9) + r.track.padEnd(10) + r.bg.padEnd(8) + 'missing in ch2 (% of lives in it): ' + JSON.stringify(r.missing2) + '  ch3: ' + JSON.stringify(r.missing3));
   console.log(((Date.now() - t0) / 1000).toFixed(1) + ' s');
-  if (process.argv.includes('--write')) { const dir = new URL('../docs/life-sim/data/', import.meta.url); mkdirSync(dir, { recursive: true }); writeFileSync(new URL('chapters-' + out.seeds + '.json', dir), JSON.stringify(out, null, 1) + '\n'); console.log('written'); }
+  if (process.argv.includes('--write')) { const dir = new URL('../docs/life-sim/data/', import.meta.url); mkdirSync(dir, { recursive: true }); writeFileSync(new URL('chapters-' + out.seeds + '-r' + out.rules + (out.story === 'off' ? '-storyoff' : '') + '.json', dir), JSON.stringify(out, null, 1) + '\n'); console.log('written'); }
   if (process.argv.includes('--quiet')) process.exit(out.unhealthy ? 1 : 0);
   process.exit(out.unhealthy ? 1 : 0);
 }

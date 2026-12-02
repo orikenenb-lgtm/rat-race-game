@@ -2,7 +2,7 @@
 // setting (₪, monthly pay, prime-linked loans). They are NOT real statistics and are not legal / tax advice.
 // docs/life-sim/03-ECONOMY.md explains every block and how the balance targets are measured. Amounts in whole ₪, rates in bp.
 export const ECON = Object.freeze({
-  rules: 4,                                   // bump when a number here changes outcomes (a save keeps its own rules number; see RULES below)
+  rules: 5,                                   // bump when a number here changes outcomes (a save keeps its own rules number; see RULES below)
   startAgeMonths: 18 * 12,
   // --- pay slip (one deduction line in the ledger): social 7 % of gross + 10 % of the part above ₪7,500
   tax: { socialBp: 700, threshold: 7500, aboveBp: 1000 },
@@ -85,6 +85,27 @@ export const ECON = Object.freeze({
     // the scholarship's means test counts everything liquid: cash + the fund (units and sales on their way)
     // an offer abroad that was passed is replaced on the next bills day, not at once
   },
+  // --- rules 5 (the balance pass measured WITH the story and with players who use every route the game offers;
+  //     docs/life-sim/03-ECONOMY.md §19 states the targets, the measured tables and the levers that were tried and dropped;
+  //     docs/life-sim/data/balance-log.md is the decision log). Every number here is read ONLY for a life on rules ≥ 5.
+  v5: {
+    // A ROOM IN A SHARED FLAT splits the rent, not the life: the living costs of a room. Frugal stays the table of
+    // ECON.living.room (a thin budget must still close: the lowest part-time pay holds a room). The rent of the room
+    // itself is ECON.housing.room.rent for every rules number (the plan screen prints it from there).
+    roomLiving: { frugal: 2100, normal: 3800, comfortable: 5200 },
+    // THE OVERDRAFT FRAME of someone with no pay yet (the first bills day of a life comes before the first salary can)
+    overdraftBase: 3000,
+    // A LIFESTYLE GROWS WITH EVERYTHING THAT IS EARNED: the share of the pay of the planned extra shifts that counts as
+    // income for v4.creep (0 = only the basic pay, as on rules 4)
+    creepExtraBp: 10000,
+    // THE FUND: the month's swing around the regime's average. Measured at 900 (a share index swings about that much) and
+    // LEFT at the value of rules 4 (content/invest/fund.js noiseBp): no balance target moved — balance-log.md, lever L4
+    fundNoiseBp: 450,
+    // PROPERTY PRICES FALL IN A SLOWDOWN and move more from month to month (content/invest/fund.js MARKET.prop on rules ≤ 4)
+    prop: { driftBp: { boom: 70, normal: 30, slow: -70 }, noiseBp: 120 },
+    // A SHOP SELLS WITH THE ECONOMY: the month's turnover × this, by the state of the economy (10000 = no effect)
+    bizDemandBp: { boom: 10500, normal: 10000, slow: 8500 },
+  },
 });
 /** What each rules number switches on. A life keeps the number it started with (a schema-1 save stays on rules 1 until the
  *  player accepts the new rules — sim/legacy.js upgradeRules). */
@@ -103,5 +124,8 @@ export const RULES = Object.freeze({
   //            month that does not count · level 2 by tenure · a promotion changes stability and hours · chapter 3 has a
   //            seventh goal (depth in one track) and needs 6 of 7 · the tuned market and fund numbers (ECON4 in the content files)
   4: Object.freeze({ time: true, arrangement: true, tracks: true, fairOpen: true, debtCap: true, wear: true, grants: true, v4: true }),
+  // rules 5 (the balance pass with the story on): docs/life-sim/03-ECONOMY.md §19
+  //   v5       the numbers of ECON.v5 — everything of rules 4 stays switched on
+  5: Object.freeze({ time: true, arrangement: true, tracks: true, fairOpen: true, debtCap: true, wear: true, grants: true, v4: true, v5: true }),
 });
 export const rulesOf = (st) => RULES[st.rules] || RULES[ECON.rules];
