@@ -2,7 +2,7 @@
 // player did (docs/life-sim/03-ECONOMY.md §6). Pure: state in, state mutated.
 import { next, int } from '../rng.js';
 import { mulDiv } from '../money.js';
-import { ECON, rulesOf } from '../content/economy.js';
+import { ECON } from '../content/economy.js';
 import { clamp } from './util.js';
 
 export function stepMacro(st) {
@@ -15,10 +15,7 @@ export function stepMacro(st) {
   m.unempBp = clamp(toward(m.unempBp, t.unempBp, M.unempStepBp) + int(st, 'macro', -M.noiseBp, M.noiseBp), 150, 1500);
   m.cpiPpm += mulDiv(m.cpiPpm, m.inflBp, 120000);
   if (st.month % M.primeEvery === 0) {
-    // rules ≥ 5: the central bank leans against the cycle — how far prime stands above inflation depends on the state of
-    // the economy, and a quarter's decision can be a bigger step (ECON.v5.prime). The draws of the stream are the same.
-    const V5 = rulesOf(st).v5 ? ECON.v5.prime : null, over = V5 ? V5.overInflBp[m.regime] : M.primeOverInflBp, step = V5 ? V5.stepBp : M.primeStepBp;
-    const want = Math.round((m.inflBp + over) / step) * step;
-    m.primeBp = clamp(toward(m.primeBp, want, step), M.primeMinBp, M.primeMaxBp);
+    const want = Math.round((m.inflBp + M.primeOverInflBp) / M.primeStepBp) * M.primeStepBp;
+    m.primeBp = clamp(toward(m.primeBp, want, M.primeStepBp), M.primeMinBp, M.primeMaxBp);
   }
 }

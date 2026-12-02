@@ -92,21 +92,18 @@ export const ECON = Object.freeze({
     // A ROOM IN A SHARED FLAT splits the rent, not the life: the living costs of a room. Frugal stays the table of
     // ECON.living.room (a thin budget must still close: the lowest part-time pay holds a room). The rent of the room
     // itself is ECON.housing.room.rent for every rules number (the plan screen prints it from there).
-    roomLiving: { frugal: 2100, normal: 2900, comfortable: 4200 },
+    roomLiving: { frugal: 2100, normal: 3800, comfortable: 5200 },
     // THE OVERDRAFT FRAME of someone with no pay yet (the first bills day of a life comes before the first salary can)
-    overdraftBase: 1500,
+    overdraftBase: 3000,
     // A LIFESTYLE GROWS WITH EVERYTHING THAT IS EARNED: the share of the pay of the planned extra shifts that counts as
     // income for v4.creep (0 = only the basic pay, as on rules 4)
-    creepExtraBp: 0,
+    creepExtraBp: 10000,
     // THE FUND SWINGS LIKE A SHARE INDEX: the month's swing around the regime's average (content/invest/fund.js noiseBp on rules ≤ 4)
     fundNoiseBp: 450,
     // PROPERTY PRICES FALL IN A SLOWDOWN and move more from month to month (content/invest/fund.js MARKET.prop on rules ≤ 4)
-    prop: { driftBp: { boom: 55, normal: 25, slow: -25 }, noiseBp: 60 },
-    // PRIME MOVES WITH THE CYCLE: how far prime stands above inflation, by the state of the economy, and the size of one
-    // quarterly step (macro.primeOverInflBp / primeStepBp on rules ≤ 4: 350 in every state, steps of 25)
-    prime: { overInflBp: { boom: 350, normal: 350, slow: 350 }, stepBp: 25 },
+    prop: { driftBp: { boom: 70, normal: 30, slow: -70 }, noiseBp: 120 },
     // A SHOP SELLS WITH THE ECONOMY: the month's turnover × this, by the state of the economy (10000 = no effect)
-    bizDemandBp: { boom: 10000, normal: 10000, slow: 10000 },
+    bizDemandBp: { boom: 10500, normal: 10000, slow: 8500 },
   },
 });
 /** What each rules number switches on. A life keeps the number it started with (a schema-1 save stays on rules 1 until the
