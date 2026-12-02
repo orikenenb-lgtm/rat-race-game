@@ -265,7 +265,7 @@ export const bank = desk({
     const f = st.world.fund, y = yearOf(st), val = invest.fundValue(st);
     const out = [
       { id: 'price', label: 'מחיר יחידה היום', value: fmt(unitPrice(st)) + ' (יחידה שעלתה ₪100 ביום שהתחלת)', source: 'seen' },
-      { id: 'past', label: 'מה קרה עד עכשיו', value: y.months ? `ב־${y.months} החודשים האחרונים: ${sgn(y.bp)}. החודש הגרוע ביותר: ${sgn(y.worstBp)}. העבר לא אומר מה יקרה` : 'עוד אין היסטוריה של מחירים', source: 'seen' },
+      { id: 'past', label: 'מה קרה עד עכשיו', value: y.months >= 2 ? `ב־${y.months} החודשים האחרונים: ${sgn(y.bp)}. החודש הגרוע ביותר: ${sgn(y.worstBp)}. העבר לא אומר מה יקרה` : y.months === 1 ? `יש רק חודש אחד של היסטוריה: ${sgn(y.bp)}. זה מעט מדי כדי ללמוד ממנו משהו` : 'עוד אין היסטוריה של מחירים', source: 'seen' },
       { id: 'promise', label: 'תשואה מובטחת', value: 'אין. המחיר עולה ויורד עם המשק, ובהאטה המחיר יורד בממוצע', source: 'owner' },
       { id: 'fees', label: 'עמלות', value: `${pc(FUND.buyFeeBp)} בקנייה, ${pc(FUND.sellFeeBp)} במכירה, ודמי ניהול של ${pc(FUND.mgmtBp)} בשנה שיורדים מהיחידות כל חודש`, source: 'owner' },
       { id: 'liquid', label: 'נזילות ומס', value: `כסף ממכירה מגיע לחשבון אחרי ${FUND.settleDays} ימים. על רווח משלמים מס של ${pc(FUND.taxBp)} (הנחה של המשחק)`, source: 'owner' },

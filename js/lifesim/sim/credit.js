@@ -141,7 +141,10 @@ export function stepBills(st, K) {
   pay(st, K('od-interest'), 'interest', 'ריבית על המינוס', 'X:interest', odInterest);
   if (arInterest > 0) { post(st, K('arrears-interest'), 'interest', 'ריבית פיגורים', [['X:interest', arInterest], ['L:arrears', -arInterest]]); st.arrears.balance += arInterest; }
   let missedNow = false;
-  for (const l of st.loans) { if (payLoan(st, l, K).missed) missedNow = true; }
+  // rules ≥ 5: a loan that was paid out THIS month has its first instalment next month — not on the day the money arrived,
+  // with a whole month's interest (the second review, S13)
+  const fresh = (l) => !!rulesOf(st).v5 && l.start === st.month;
+  for (const l of st.loans) { if (fresh(l)) continue; if (payLoan(st, l, K).missed) missedNow = true; }
   if (st.arrangement && payArrangement(st, K)) missedNow = true;
   const shockRoll = Math.floor(next(st, 'shock') * 10000);
   const shockSize = intStep(st, 'shock', ECON.shock.cost[0], ECON.shock.cost[1], ECON.shock.cost[2]);

@@ -6,6 +6,7 @@
 import { h, rich, money, num, days, lines, pct } from '../dom.js';
 import { SOURCE_ICON } from '../text.js';
 import { reducedMotion } from '../../../motion.js';
+import { webgl2 } from './story3d.js';
 
 /* ------------------------------------------------------------------ the 3D stage (js/lifesim/view3d/stage.js) on this page
    The stage is a second way to LOOK at the same scene. It is created here, lives in one persistent element that is moved
@@ -25,7 +26,7 @@ const prefsOf = (ctx) => (ctx.store ? ctx.store.prefs() : {});
 /** The environments that exist in 3D. A scene whose place is not one of them is the decision sheet (it answers useLite). */
 const ENVS_3D = ['street-shop'];
 const has3d = (v) => !!(v && v.place && ENVS_3D.includes(v.place.env));
-const wants3d = (ctx, v) => has3d(v) && !prefsOf(ctx).lite3d && (!v.lite || S3.force) && S3.status !== 'lost' && S3.status !== 'failed';
+const wants3d = (ctx, v) => has3d(v) && webgl2() && !prefsOf(ctx).lite3d && (!v.lite || S3.force) && S3.status !== 'lost' && S3.status !== 'failed';
 function drop() {
   clearTimeout(S3.guard); S3.token++;
   if (S3.stage) { try { S3.stage.dispose(); } catch (e) { console.warn('scene3d: dispose', e); } S3.stage = null; }
@@ -61,7 +62,7 @@ function start(ctx, v, flow) {
 }
 export const scene3d = {
   /** main.js → what `scene-loading` answers by itself: the plain view when the player chose it, else nothing (the stage answers). */
-  loading(ctx) { return prefsOf(ctx).lite3d || !has3d(ctx.view) ? { type: 'useLite' } : null; },
+  loading(ctx) { return prefsOf(ctx).lite3d || !has3d(ctx.view) || !webgl2() ? { type: 'useLite' } : null; },      // no WebGL 2: the plain view at once, and three.js is never downloaded (the second review, S3)
   /** main.js → is the way out being played by the stage (then `returned` is sent when it ends)? */
   leaving(ctx) { return !!(S3.stage && S3.status === 'ready' && ctx.ui.tab === 'board' && !reducedMotion() && !ctx.ui.fatal); },
   /** main.js, before the page is rebuilt: remember a focus that lives inside the stage. */
@@ -139,7 +140,7 @@ function actionButton(ctx, a, extraClass = '') {
 
 function facts(v, who) {
   const by = { checked: [], seen: [], owner: [] }, f = who.g === 'f';
-  const SOURCE = { owner: 'מה ש' + who.name + (f ? ' אומרת' : ' אומר'), seen: 'מה שנראה בעיניים', checked: 'נבדק בידי בעל מקצוע' };
+  const SOURCE = { owner: 'מה ש' + who.name + (f ? ' אומרת' : ' אומר'), seen: 'מה שנראה בעיניים', checked: 'מה שנבדק' };
   for (const x of v.facts) (by[x.source] || by.owner).push(x);
   return ['checked', 'seen', 'owner'].filter((s) => by[s].length).map((s) => h('div', { class: 'ls-facts src-' + s },
     h('h3', null, h('span', { 'aria-hidden': 'true' }, SOURCE_ICON[s] + ' '), SOURCE[s]),

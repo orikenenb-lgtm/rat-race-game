@@ -179,11 +179,14 @@ const worker = (st) => (!st.job ? { apply: 'service', lifestyle: 'frugal' } : { 
   ok(st.job && !st.loans.length, 'E setup: employed, no loans');
   const cash0 = st.household.cash, offer = L.loanOffer(st, S(12000), 12);
   ok(offer.ok && offer.rateBp === st.macro.primeBp + 300 && offer.fee === S(120), 'E offer: prime + spread (family guarantor), 1 % fee');
+  const before4 = clone(st); before4.rules = 4;
   L.tick(st, { borrow: { amount: S(12000), months: 12 }, lifestyle: 'frugal' });
   const loan = st.loans[0]; const eNew = LG.entriesOf(st, st.month).find((e) => e.kind === 'loan-new');
   eq(eNew.lines, [['A:cash', S(12000) - S(120)], ['X:fees', S(120)], ['L:loan:' + loan.id, -S(12000)]], 'E taking a loan: cash in, fee is the only expense, the whole principal is a liability');
-  ok(loan.balance < S(12000) && loan.paidPrincipal + loan.balance === S(12000), 'E the first payment in the same month reduced the principal');
-  let okSplit = true, sumP = loan.paidPrincipal, sumI = loan.paidInterest, n = 1, lastBal = loan.balance;
+  // rules 5 (the second review, S13): the first instalment is due a month after the loan is paid out — not on the same day
+  ok(loan.balance === S(12000) && loan.paidPrincipal === 0 && loan.paidInterest === 0 && !LG.entriesOf(st, st.month).some((e) => e.kind === 'loan-payment'), 'E nothing is paid in the month the loan arrives: the first instalment is next month');
+  { const o4 = clone(before4); L.tick(o4, { borrow: { amount: S(12000), months: 12 }, lifestyle: 'frugal' }); ok(o4.loans[0].balance < S(12000) && o4.loans[0].paidPrincipal + o4.loans[0].balance === S(12000), 'E (rules 4: the first payment in the same month, as it was)'); }
+  let okSplit = true, sumP = loan.paidPrincipal, sumI = loan.paidInterest, n = 0, lastBal = loan.balance;
   while (st.loans.length && n < 20) {
     const l = st.loans[0]; const balBefore = l.balance; const rate = st.macro.primeBp;
     L.tick(st, { lifestyle: 'frugal' }); n++;

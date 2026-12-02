@@ -91,6 +91,7 @@ function absorb(a, r, events) {
   } else if (t === 'returned') {
     const keep = ui.last || { time: [], events: [], dice: null }, story = ui.turnNotes;
     if (ui.sceneTurn && r.last && r.last.exit) ui.last = { title: 'חזרת ללוח עם החלטה', lines: r.last.lines, time: keep.time, events: keep.events, dice: keep.dice, story };
+    else if (ui.sceneTurn && r.turn && ['college', 'bank', 'realty'].includes(r.turn.type)) ui.last = { title: 'חזרת ללוח בלי להחליט', lines: ['הביקור הזה הסתיים, ושום דבר לא שולם. בפעם הבאה שנוחתים כאן מתחיל ביקור חדש.'], time: keep.time, events: keep.events, dice: keep.dice, story };
     else if (ui.sceneTurn) ui.last = { title: 'חזרת ללוח בלי להחליט', lines: ['שום דבר לא אבד: מה ששאלת ובדקת שמור, וההצעה נשארת פתוחה עד סוף התוקף שלה.'], time: keep.time, events: keep.events, dice: keep.dice, story };
     ui.sceneTurn = false; ui.sceneLast = null; ui.lastLine = null; ui.sceneStuck = false; wantFocus = wantFocus || '[data-k="roll"]';
   } else if (t === 'confirm') ui.applying = { ...st.flow.cur.pending };

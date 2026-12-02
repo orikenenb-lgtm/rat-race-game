@@ -445,7 +445,7 @@ export function step(st, ctx = {}) {
     const ev = BY_ID[p.id];
     if (p.chanceBp != null && !p.rolled) {
       if (Math.floor(uChance * 10000) < p.chanceBp) p.rolled = true;
-      else { S.pending.splice(i, 1); i--; if (p.alt) { S.pending.push({ id: p.alt.id, due: Math.max(p.alt.due, m + 1), from: p.from, choice: p.choice, jobKey: p.jobKey, ref: p.ref }); S.pending.sort((a, b) => a.due - b.due); } continue; }
+      else { S.pending.splice(i, 1); i--; if (p.alt) { const q = { id: p.alt.id, due: Math.max(p.alt.due, m + 1), from: p.from, choice: p.choice }; if (p.jobKey !== undefined) q.jobKey = p.jobKey; if (p.ref !== undefined) q.ref = p.ref; S.pending.push(q); /* no key with the value `undefined`: a state is equal to its own save */ S.pending.sort((a, b) => a.due - b.due); } continue; }
     }
     const gone = (p.jobKey && p.jobKey !== S.jobKey) || (ev.cast || []).some((pid) => S.people[pid].left != null) || (ev.assets || []).some((id) => !assetActive(st, S, id));
     const same = p.from == null || S.chose[p.from] === p.choice;      // a card started by a signal has no choice behind it
