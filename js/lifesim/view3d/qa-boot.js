@@ -13,7 +13,9 @@ function notice(title, lines, cls) {
 if (flag('lifesim') !== true) {
   app.dataset.screen = 'closed'; notice('בדיקת הדמות', ['זה חלק ממצב ניסיוני, והוא כבוי כרגע.', 'שום דבר לא נטען.']);
 } else {
-  import('./qa.js').then((m) => m.startQA({ main, app, live: document.getElementById('qaLive') })).catch((e) => {
+  // [life-env] ?env=home-room | flat-first opens an environment by itself (qa-env.js) instead of the character scene
+  const envQA = new URLSearchParams(location.search).has('env');
+  (envQA ? import('./qa-env.js').then((m) => m.startEnvQA({ main, app, live: document.getElementById('qaLive') })) : import('./qa.js').then((m) => m.startQA({ main, app, live: document.getElementById('qaLive') }))).catch((e) => {
     console.warn('life-qa: the scene did not load', e); app.dataset.screen = 'error';
     notice('סצנת הבדיקה לא נטענה', ['חלק מהקבצים לא הגיעו (אולי אין חיבור, או שהדפדפן ישן מדי).']);
   });

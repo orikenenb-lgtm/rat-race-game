@@ -478,6 +478,30 @@ Rebuilding the model needs the Blender export and `@gltf-transform` + `sharp` in
 Screenshots: `/home/claude/audit/shots/life-3d/` (59 files): `390_*` and `1280_*` (face, full, back, 8 walk frames, 4 sit,
 6 gestures, turn, both lights, the page), `page_<size>` ×4, the three fallback cards, `quality_medium_dpr2`, `flag_off_qa`.
 
+## Worker env — the room environments `home-room` and `flat-first` (branch `work/life-env`, from `work/life-scene3d` 0cfb975)
+
+Status: **done for this round; not pushed, no PR, not deployed; not wired into the game.** Flag `lifesim` still `false` by default; no
+pinned engine file touched; `node tools/build-edge.mjs --check` exit 0. Details, the download table and the list of what does not
+look good: `04b-ENV-ROOMS.md`; assets: `ASSETS.md` §5.
+
+Existing files this branch edits (everything else is new): `js/lifesim/view3d/anim.js` (the optional clip / gesture `wave`; the
+opt-in upright seat `play('sit', { upright: true })` with `level()` — every change is marked `[life-env]`, nothing changes for a
+caller that does not ask), `character.js` (three `CAST` entries), `qa-boot.js` (`?env=` opens `qa-env.js`), `life-qa.html` (one stylesheet link).
+`stage.js`, `env-shop.js`, `kit.js`, `ui/**`, `game.js` are untouched.
+
+Runs of 2026-12-02 (port 15210, software rendering; logs in `/home/claude/audit/env-runs/`, `r1`…`r6`):
+- `tests/lifesim_env_e2e.py` on `813e743` (the head this round started from): **181 passed, 0 failed** (`r1`).
+- `tests/lifesim_env_e2e.py` on `0b287d0` (last code commit): **185 passed, 0 failed** (`r6`; four checks added: the seated conversation of each room at 390 and 1280).
+- `tests/lifesim_scene3d_e2e.py` (the shop) on `96724a3`: **121 passed, 0 failed** (`r4`; the one later commit moves a chair in `env-flat.js`, which the shop does not load).
+- `tests/lifesim_3d_e2e.py` (the character page) on `0b287d0`: **132 passed, 0 failed** (`r5`).
+- Node on `0b287d0`: `lifesim_env` 567 / 0 · `lifesim_view3d` 250 / 0 · `lifesim_scene_nav` 68 / 0. `node tools/build-edge.mjs --check` exit 0.
+- Not re-run in this round: `lifesim_ui_e2e`, the other node suites, `gltf-validator` (no asset file changed in this round).
+
+How to resume: `cd /home/claude/wt-life-env`; serve with `python3 -m http.server 15210 --bind 127.0.0.1`; open
+`life-qa.html?ff=lifesim&env=home-room&q=high&bg=rich|middle|poor&who=f|m|none[&pose=sit]` or
+`…&env=flat-first&variant=moving-in|settled&who=friend|none`; `/home/claude/audit/env-runs/run.sh lifesim_env_e2e.py <log> [--only=…]`;
+single pictures: `/home/claude/audit/env-tools/shot2.py <spec.json>`.
+
 ## Worker scene 3D — review round on `work/life-scene3d` (after the independent review of d3841fd)
 
 Status: **done for this round; not pushed, no PR, not deployed.** Last code commit `23a9513`; everything below was run on it

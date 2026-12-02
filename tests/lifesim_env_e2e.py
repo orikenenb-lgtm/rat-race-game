@@ -1,0 +1,422 @@
+#!/usr/bin/env python3
+# מסלול חיים — browser suite of the room environments `home-room` and `flat-first` (js/lifesim/view3d/stage-room.js,
+# env-home.js, env-flat.js) on the environment QA page (life-qa.html?ff=lifesim&env=…, flag `lifesim`). Modelled on
+# tests/lifesim_scene3d_e2e.py. Nothing here talks to a server (the shared Supabase guard is installed and stays untouched).
+#   serve the checkout:  python3 -m http.server 15210 --bind 127.0.0.1      (from the repository root)
+#   run:                 PYTHONDONTWRITEBYTECODE=1 python3 tests/lifesim_env_e2e.py [base_url] [--only=a,b,…]
+# Sections: gate (flag off; the plain view asks for no 3D code) · load (both rooms at 360×640, 390×844, 844×390, 1280×800:
+# the picture is there by pixel sampling, no marker on a head, none closer than 48 px, every marker is an entry of the
+# action list) · walk (a real tap on every point: the character walks there, sits where there is a seat, talks, leaves) ·
+# keys · npc (the other person: sits down, gets up, waves, is absent) · dress (the three backgrounds, the two states of
+# the flat) · budget (per tier and dressing: what is downloaded, uncompressed; props, shadow map, draw calls) · lost
+# (WebGL context loss → the list → "try again in 3D") · fail (models / three.js / props do not arrive) · motion · cycles ·
+# axe · shots (every environment × dressing × tier at 390×844 and 1280×800, and the seated conversation of each room).
+# Screenshots: $RR_SHOTS or /home/claude/audit/shots/life-env/. Writes docs/life-sim/data/download-env.json.
+# Everything is measured on SOFTWARE rendering (llvmpipe / SwiftShader): frame times say nothing about a phone.
+import asyncio, json, os, sys
+from playwright.async_api import async_playwright
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import fakebackend as FB
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
+BASE = FB.base_url('http://127.0.0.1:15210/')
+OPT = dict(a[2:].split('=', 1) if '=' in a else (a[2:], '1') for a in sys.argv[1:] if a.startswith('--'))
+ONLY = set(OPT['only'].split(',')) if OPT.get('only') else None
+SHOT = os.environ.get('RR_SHOTS', '/home/claude/audit/shots/life-env') + '/'
+AXE = os.path.join(HERE, 'vendor', 'axe-core', 'axe.min.js')
+QA = BASE + 'life-qa.html?ff=lifesim&'
+TO = 120000
+results = []; SINKS = []; ERRS = []; DATA = {}
+def log(*a): print(*a, flush=True)
+def check(cond, msg):
+    results.append((bool(cond), msg)); log(('PASS ' if cond else 'FAIL ') + msg); return bool(cond)
+def want(name): return ONLY is None or name in ONLY
+VPS = {'360': {'width': 360, 'height': 640}, '390': {'width': 390, 'height': 844}, '844x390': {'width': 844, 'height': 390}, '1280': {'width': 1280, 'height': 800}}
+P390 = VPS['390']; DESK = VPS['1280']
+ST = "__envqa.stage"; HAS = "(globalThis.__envqa && __envqa.stage)"
+ENVS = {'home-room': {'dress': ['rich', 'middle', 'poor'], 'key': 'bg', 'who': 'f', 'seats': ['pt-desk', 'pt-bed'], 'mid': (0.2, -1.4), 'far': (0.6, -0.45), 'other': 'wardrobe'},
+        'flat-first': {'dress': ['moving-in', 'settled'], 'key': 'variant', 'who': 'friend', 'seats': ['pt-table'], 'mid': (-0.05, -1.2), 'far': (-0.05, -1.2), 'other': 'fridge'}}
+is3d = lambda u: '/vendor/three/' in u or '/view3d/stage' in u or '/view3d/env-home' in u or '/view3d/kit' in u or '.glb' in u
+
+async def new_page(b, vp, reduced='no-preference', name='', touch=False, scheme='light'):
+    ctx = await b.new_context(**FB.new_context_kwargs(), viewport=vp, reduced_motion=reduced, has_touch=touch, color_scheme=scheme)
+    SINKS.append(await FB.install(ctx, None))
+    ctx.set_default_timeout(TO); pg = await ctx.new_page(); pg.reqs = []
+    pg.on('request', lambda r: pg.reqs.append(r.url))
+    pg.on('pageerror', lambda e: (ERRS.append(f'{name}: {e}'), log('PAGEERR', name, e)))
+    pg.on('console', lambda m: (ERRS.append(f'{name}: {m.text}'), log('CONSOLE', name, m.text)) if m.type == 'error' and 'Failed to load resource' not in m.text else None)
+    return ctx, pg
+async def ev(pg, expr): return await pg.evaluate(expr)
+async def stage_ready(pg, npc=None):
+    await pg.wait_for_function(f"{HAS} && {ST}.state().status === 'ready' && {ST}.state().phase === 'play'", timeout=TO)
+    await pg.wait_for_function(f"(() => {{ const p = {ST}.stats().props; return p && p.loaded + p.failed === p.wanted; }})()", timeout=TO)
+    if npc: await pg.wait_for_function(f"!!{ST}.debug.npc()", timeout=TO)
+async def open_env(b, vp, env, q='low', dress=None, who=None, extra='', **kw):
+    E = ENVS[env]; who = E['who'] if who is None else who
+    ctx, pg = await new_page(b, vp, **kw)
+    await pg.goto(f"{QA}env={env}&q={q}&{E['key']}={dress or E['dress'][1 if env == 'home-room' else 0]}&who={who}{extra}")
+    await stage_ready(pg, npc=who != 'none'); return ctx, pg
+async def adv(pg, seconds): return await ev(pg, f"{ST}.debug.advance({seconds})")
+def settled(h): return not h['travelling'] and not h['pending'] and (h['seat'] is None or (h['seat'] == 'sat' and h['sit'] == 'idle'))
+async def arrive(pg, limit=40):
+    """Run the scene forward until the character stands (or sits) still. → the trail of positions (every 0.25 s)"""
+    trail = []
+    for _ in range(int(limit * 4)):
+        h = await adv(pg, 0.25); trail.append(h)
+        if settled(h): break
+    return trail
+async def tap_point(pg, pid, touch=False):
+    """A real tap on a point: on its button beside the anchor, or — when it found no free spot — through the chip of further actions."""
+    pts = {p['id']: p for p in await ev(pg, f"{ST}.debug.points()")}
+    if pts[pid]['shown']: loc = pg.locator(f'#qeStage [data-point="{pid}"]')
+    else:
+        more = pg.locator('#qeStage .s3-more')
+        if touch: await more.tap()
+        else: await more.click()
+        loc = pg.locator(f'#qeStage [data-menu-point="{pid}"]')
+    if touch: await loc.tap()
+    else: await loc.click()
+def layout_faults(pts, people, box):
+    """What the layout of the points must never do: two closer than 48 px, one on a person's head, one off the canvas, one lost."""
+    shown = [p for p in pts if p['shown']]; out = []
+    for i, a in enumerate(shown):
+        for c in shown[i + 1:]:
+            d = ((a['x'] - c['x']) ** 2 + (a['y'] - c['y']) ** 2) ** 0.5
+            if d < 48: out.append(f'{a["id"]}–{c["id"]} {d:.0f}px')
+        if not (22 <= a['x'] <= box['width'] - 22 and 22 <= a['y'] <= box['height'] - 22): out.append(f'{a["id"]} off the canvas')
+        for b in people:
+            hd = b['head']
+            if a['x'] + 22 > hd[0] and a['x'] - 22 < hd[2] and a['y'] + 22 > hd[1] and a['y'] - 22 < hd[3]: out.append(f'{a["id"]} on the head of the {b["id"]}')
+    for p in pts:
+        if p['offered'] and not p['shown'] and not p['inMenu']: out.append(f'{p["id"]} offered but nowhere')
+    return out
+async def faults_here(pg):
+    box = await pg.locator('#qeBox').bounding_box(); pts = await ev(pg, f"{ST}.debug.points()"); people = await ev(pg, f"{ST}.debug.people()")
+    return layout_faults(pts, people, box), pts, people, box
+async def cam_ok(pg):
+    c = await ev(pg, f"{ST}.debug.camera()"); p, B = c['pos'], c['box']
+    return B[0] <= p[0] <= B[3] and B[1] <= p[1] <= B[4] and B[2] <= p[2] <= B[5]
+async def qstate(pg): return await ev(pg, "__envqa.state()")
+async def shot(pg, name, box=True):
+    await ev(pg, f"{HAS} && {ST}.debug.advance(0)")
+    if box: await pg.locator('#qeBox').screenshot(path=SHOT + name + '.png')
+    else: await pg.screenshot(path=SHOT + name + '.png')
+
+# ---------------------------------------------------------------- gate: the flag, and the plain view without any 3D code
+async def sec_gate(b):
+    ctx, pg = await new_page(b, DESK, name='gate'); await pg.goto(BASE + 'life-qa.html?env=home-room'); await pg.wait_for_selector('#qaApp[data-screen="closed"]')
+    check(not [u for u in pg.reqs if is3d(u) or 'qa-env' in u], 'gate: without the flag the page is a closed notice and asks for no three.js, no stage and no model')
+    await ctx.close()
+    for env, n in (('home-room', 6), ('flat-first', 6)):
+        ctx, pg = await new_page(b, P390, name='lite-' + env, touch=True); await pg.goto(f"{QA}env={env}&lite=1"); await pg.wait_for_selector('#qeActions .qe-act')
+        acts = await pg.locator('#qeActions .qe-act').count(); await pg.wait_for_timeout(600)
+        check(acts == n and await pg.locator('canvas').count() == 0 and (await pg.get_attribute('#qaApp', 'data-view')) == 'sheet' and not [u for u in pg.reqs if is3d(u)], f'lite ({env}): the plain view is the list of {acts} actions alone — no canvas, and no three.js, stage or model is requested')
+        await pg.locator('#qeActions .qe-act').nth(1).tap(); st = await qstate(pg)
+        check(len(st['done']) == 1 and await pg.locator('#qeActions .qe-act[data-state="done"]').count() == 1, f'lite ({env}): an action chosen in the list is marked — the list alone is a full way to act')
+        over = await pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth"); check(over <= 0, f'lite ({env}): no horizontal overflow at 390 ({over})')
+        await pg.locator('label[for="qeLite"]').tap(); await stage_ready(pg, npc=env == 'home-room')
+        check(await pg.locator('#qeStage canvas').count() == 1 and (await qstate(pg))['done'] == st['done'], f'lite ({env}): switching the plain view off opens the room in 3D; what was chosen is kept')
+        await ctx.close()
+
+# ---------------------------------------------------------------- load: four shapes of screen
+async def sec_load(b):
+    for env, E in ENVS.items():
+        for vn, vp in VPS.items():
+            ctx, pg = await open_env(b, vp, env, name=f'load-{env}-{vn}', touch=vp['width'] < 900); tag = f'load {env} {vn}'
+            await pg.evaluate("document.getElementById('qeBox').scrollIntoView({ block: 'start' })"); await pg.wait_for_timeout(250); await adv(pg, 0.6)
+            box = await pg.locator('#qeBox').bounding_box(); s = await ev(pg, f"{ST}.debug.sample(20)"); st = await ev(pg, f"{ST}.state()")
+            over = await pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+            check(box['width'] >= 240 and box['height'] >= 200 and box['x'] >= 0 and box['x'] + box['width'] <= vp['width'] + 1 and box['y'] >= -1 and box['y'] + box['height'] <= vp['height'] + 1 and over <= 0, f'{tag}: the picture is {box["width"]:.0f}×{box["height"]:.0f} px and whole on the screen; no horizontal overflow ({over})')
+            check(st['env'] == env and s['filled'] / s['total'] > 0.6 and s['colours'] >= 12, f'{tag}: the room is drawn — {s["filled"]} of {s["total"]} sampled pixels are not the backdrop, {s["colours"]} colours')
+            check(s['loud'] / s['total'] <= 0.03, f'{tag}: no harsh colour — {s["loud"]} of {s["total"]} sampled pixels are both bright and strongly saturated')
+            # markers: from the entry spot, and standing at every anchor in turn
+            anchors = await ev(pg, f"{ST}.debug.points().map((p) => [p.id, p.stand])"); worst = []; seen = 0; n_shown = []
+            f, pts, people, _ = await faults_here(pg); worst += f; n_shown.append(sum(1 for p in pts if p['shown']))
+            for pid, stand in anchors:
+                await ev(pg, f"{ST}.debug.place({stand[0]}, {stand[1]}, 3.14)"); await adv(pg, 0.3); f, pts, people, _ = await faults_here(pg); worst += [f'at {pid}: {x}' for x in f]; seen += 1; n_shown.append(sum(1 for p in pts if p['shown']))
+                if not await cam_ok(pg): worst.append(f'at {pid}: the camera left its box')
+            check(not worst and len(people) == 2, f'{tag}: from {seen + 1} places — no marker on a head, no two closer than 48 px, none off the picture, none lost; {min(n_shown)}–{max(n_shown)} of {len(anchors)} are drawn beside their anchors, the rest are in the chip ({worst[:3]})')
+            # accessible parity: every marker is an entry of the action list under the picture, with the same name
+            par = await pg.evaluate("() => { const list = new Map([...document.querySelectorAll('#qeActions .qe-act')].map((b) => [b.dataset.action, b.querySelector('span').textContent])); const pts = [...document.querySelectorAll('#qeStage .s3-pt')].map((b) => [b.dataset.does, b.querySelector('.s3-lb').textContent, b.getAttribute('aria-label')]); return { list: list.size, pts: pts.length, bad: pts.filter((p) => list.get(p[0]) !== p[1] || !p[2].startsWith(p[1])).map((p) => p[0]) }; }")
+            check(par['pts'] == par['list'] and par['pts'] >= 6 and not par['bad'], f'{tag}: {par["pts"]} markers, each one an entry of the action list ({par["list"]} entries) under the same name ({par["bad"]})')
+            small = await pg.evaluate("() => [...document.querySelectorAll('#qeStage button:not([hidden]), #qeActions button')].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && (r.width < 43.5 || r.height < 43.5)).length")
+            check(small == 0, f'{tag}: every marker and every list entry is a button of at least 44 px')
+            await ev(pg, f"{ST}.debug.place({E['mid'][0]}, {E['mid'][1]}, 0)"); await adv(pg, 0.4); await pg.evaluate("window.scrollTo(0, 0)"); await shot(pg, f'page_{env}_{vn}', box=False)
+            await ctx.close()
+
+# ---------------------------------------------------------------- walk: a real tap on every point, the seats, a conversation, the way out
+async def sec_walk(b):
+    for env, vp, touch in (('home-room', P390, True), ('flat-first', DESK, False), ('flat-first', P390, True), ('home-room', DESK, False)):
+        E = ENVS[env]; vn = '390' if touch else '1280'; tag = f'walk {env} {vn}'
+        ctx, pg = await open_env(b, vp, env, name=tag, touch=touch, dress=E['dress'][0])
+        pts = await ev(pg, f"{ST}.debug.points()"); order = [p for p in pts if p['kind'] not in ('talk', 'exit')]; fired0 = (await ev(pg, f"{ST}.debug.counters"))['fired']; bad = []; sat = []
+        for p in order:
+            await pg.evaluate("document.getElementById('qeBox').scrollIntoView({ block: 'start' })"); await tap_point(pg, p['id'], touch); trail = await arrive(pg); h = trail[-1]; done = (await qstate(pg))['done']
+            if p['action'] not in done: bad.append(f'{p["id"]}: not chosen on arrival')
+            if not all(t['onFloor'] for t in trail): bad.append(f'{p["id"]}: left the floor')
+            if p['id'] in E['seats']:
+                sat.append(p['id'])
+                if not (h['seat'] == 'sat' and h['sit'] == 'idle' and h['clip'] == 'sit'): bad.append(f'{p["id"]}: did not sit down ({h})')
+                else: await shot(pg, f'sit_{env}_{p["anchor"]}_{vn}')
+            elif ((h['x'] - p['stand'][0]) ** 2 + (h['z'] - p['stand'][1]) ** 2) ** 0.5 > 1.0 or h['seat']: bad.append(f'{p["id"]}: used from {h["x"]},{h["z"]}, out of the range of its standing spot {p["stand"]}')
+            if not await cam_ok(pg): bad.append(f'{p["id"]}: the camera left its box')
+            f, *_ = await faults_here(pg); bad += [f'{p["id"]}: {x}' for x in f]
+        c = await ev(pg, f"{ST}.debug.counters")
+        check(not bad and c['fired'] - fired0 == len(order) and c['recoveries'] == 0, f'{tag}: a tap on each of {len(order)} points walks the character to it and chooses its action on arrival ({len(sat)} of them sit down: {", ".join(sat)}); always on the floor, markers clear of heads, no rescue needed ({bad[:3]})')
+        # a tap on the floor: from the last seat or spot to the middle of the room
+        mx, mz = E['mid']; goal = await ev(pg, f"{ST}.debug.screenOf({mx}, {mz})"); box = await pg.locator('#qeBox').bounding_box(); x, y = box['x'] + goal['x'], box['y'] + goal['y']
+        free = await pg.evaluate(f"document.elementFromPoint({x}, {y}) && document.elementFromPoint({x}, {y}).tagName === 'CANVAS'")
+        if free:
+            if touch: await pg.touchscreen.tap(x, y)
+            else: await pg.mouse.click(x, y)
+        else: await ev(pg, f"{ST}.tapGround({mx}, {mz})")
+        trail = await arrive(pg); h = trail[-1]
+        check(((h['x'] - mx) ** 2 + (h['z'] - mz) ** 2) ** 0.5 < 0.45 and h['seat'] is None and h['onFloor'], f'{tag}: a {"real tap" if free else "tap (by call: a marker covers the spot)"} on the floor walks there — getting up from the seat first ({h["x"]}, {h["z"]})')
+        # the conversation: the character walks to the other person, both talk, the camera frames the two, markers are locked
+        await pg.evaluate("document.getElementById('qeBox').scrollIntoView({ block: 'start' })"); await tap_point(pg, 'pt-talk', touch); await pg.wait_for_selector('#qeDialogue:not([hidden])'); await arrive(pg); await adv(pg, 1.5)
+        st = await ev(pg, f"{ST}.state()"); n = await ev(pg, f"{ST}.debug.npc()"); h = await ev(pg, f"{ST}.debug.hero()"); ppl = await ev(pg, f"{ST}.debug.people()"); locked = await ev(pg, f"{ST}.usePoint('pt-exit')")
+        gap = ((h['x'] - n['x']) ** 2 + (h['z'] - n['z']) ** 2) ** 0.5; box = await pg.locator('#qeBox').bounding_box()
+        inpic = all(0 <= p['head'][0] and p['head'][2] <= box['width'] and 0 <= p['head'][1] and p['head'][3] <= box['height'] for p in ppl)
+        check(st['flow'] == 'dialogue' and st['camera'] == 'talk' and st['locked'] and locked == 'locked' and n['clip'] == 'talk' and h['clip'] == 'listen' and 0.6 < gap < 1.7 and len(ppl) == 2 and inpic and await cam_ok(pg), f'{tag}: the conversation — the two stand {gap:.2f} m apart, the other person talks and the player listens, both heads are in the picture, the camera frames them from inside its box, and the markers refuse ({locked})')
+        await shot(pg, f'talk_{env}_{vn}')
+        (await pg.locator('[data-k="qe-end-talk"]').tap()) if touch else (await pg.click('[data-k="qe-end-talk"]')); await adv(pg, 1.2); st = await ev(pg, f"{ST}.state()")
+        check(st['flow'] == 'scene-active' and st['camera'] == 'room' and not st['locked'], f'{tag}: ending the conversation gives the room and the control back')
+        # the way out, and back in
+        await pg.evaluate("document.getElementById('qeBox').scrollIntoView({ block: 'start' })"); await tap_point(pg, 'pt-exit', touch)
+        for _ in range(80):
+            if (await qstate(pg))['out']: break
+            await ev(pg, f"{HAS} ? {ST}.debug.advance(0.3) : null")
+            await pg.wait_for_timeout(60)
+        check((await qstate(pg))['out'] and await pg.locator('canvas').count() == 0 and await pg.locator('[data-k="qe-retry"]').count() == 1, f'{tag}: the exit point walks to the door and leaves: the stage is gone and the page says so')
+        (await pg.locator('[data-k="qe-retry"]').tap()) if touch else (await pg.click('[data-k="qe-retry"]')); await stage_ready(pg, npc=True)
+        check((await ev(pg, f"{ST}.debug.hero()"))['onFloor'] and not (await qstate(pg))['out'], f'{tag}: coming back in builds the room again')
+        await ctx.close()
+
+# ---------------------------------------------------------------- keyboard only
+async def sec_keys(b):
+    for env in ENVS:
+        ctx, pg = await open_env(b, DESK, env, name='keys-' + env); tag = f'keys {env}'
+        await ev(pg, f"{ST}.debug.place({ENVS[env]['mid'][0]}, {ENVS[env]['mid'][1]}, 0)"); await pg.focus('#qeStage canvas'); h0 = await ev(pg, f"{ST}.debug.hero()")
+        await pg.keyboard.down('ArrowLeft'); await pg.wait_for_timeout(1500); await pg.keyboard.up('ArrowLeft'); await pg.wait_for_timeout(500); h1 = await ev(pg, f"{ST}.debug.hero()")
+        await pg.keyboard.down('ArrowUp'); await pg.wait_for_timeout(1200); await pg.keyboard.up('ArrowUp'); await pg.wait_for_timeout(500); h2 = await ev(pg, f"{ST}.debug.hero()")
+        check(h1['x'] < h0['x'] - 0.25 and h2['z'] < h1['z'] - 0.2 and h2['onFloor'], f'{tag}: the arrow keys walk — left ({h0["x"]} → {h1["x"]}), then away from the camera ({h1["z"]} → {h2["z"]})')
+        # hold a key against the furniture for a while: the character never leaves the floor
+        await pg.keyboard.down('ArrowUp'); await pg.wait_for_timeout(2500); await pg.keyboard.up('ArrowUp'); await pg.keyboard.down('ArrowRight'); await pg.wait_for_timeout(2500); await pg.keyboard.up('ArrowRight'); await pg.wait_for_timeout(300)
+        h = await ev(pg, f"{ST}.debug.hero()"); c = await ev(pg, f"{ST}.debug.counters")
+        check(h['onFloor'] and c['recoveries'] == 0, f'{tag}: walking into the walls and the furniture stops at them ({h["x"]}, {h["z"]}; no rescue)')
+        seat = ENVS[env]['seats'][0]; stand = next(p['stand'] for p in await ev(pg, f"{ST}.debug.points()") if p['id'] == seat)
+        await ev(pg, f"{ST}.debug.place({stand[0]}, {stand[1]}, 0)"); await pg.focus('#qeStage canvas'); await pg.keyboard.press('Enter'); h = (await arrive(pg))[-1]
+        check(h['seat'] == 'sat' and seat[3:] in (await qstate(pg))['done'], f'{tag}: Enter uses the nearest point — here the seat ({seat}): the character sits down')
+        await pg.keyboard.down('ArrowDown'); await pg.wait_for_timeout(400); await pg.keyboard.up('ArrowDown'); h = (await arrive(pg))[-1]
+        check(h['seat'] is None and h['onFloor'] and h['sit'] == 'none', f'{tag}: an arrow key gets the character up and off the seat, back onto the floor')
+        tab = await pg.evaluate("() => [...document.querySelectorAll('#qeStage .s3-pt:not([hidden])')].every((e) => e.tabIndex >= 0 && e.getAttribute('aria-label'))")
+        await ev(pg, f"{ST}.debug.place({ENVS[env]['far'][0]}, {ENVS[env]['far'][1]}, 0)"); await adv(pg, 0.3)   # a spot with no point in range: the caption is free for the focused one
+        first = pg.locator('#qeStage .s3-pt:not([hidden])').first; await first.focus(); cap = await pg.inner_text('#qeStage .s3-caption'); lbl = await first.get_attribute('aria-label')
+        check(tab and cap and lbl.startswith(cap), f'{tag}: every marker is reachable with Tab and names itself; the caption under the picture repeats the focused one ("{cap}")')
+        await ctx.close()
+
+# ---------------------------------------------------------------- the other person
+async def sec_npc(b):
+    ctx, pg = await open_env(b, P390, 'home-room', name='npc-home', touch=True); n0 = await ev(pg, f"{ST}.debug.npc()")
+    check(n0['cast'] == 'parent-f' and n0['pose'] == 'stand' and 'אמא' in n0['label'] and abs(n0['height'] - 1.62) < 0.01, f'npc home: the mother stands at the door ({n0["x"]}, {n0["z"]}), her own model at her own height ({n0["height"]} m)')
+    await pg.locator('label[for="qePose"]').tap(); clips = set()
+    for _ in range(90):
+        await adv(pg, 0.3); n = await ev(pg, f"{ST}.debug.npc()"); clips.add(n['clip'])
+        if n['seat'] == 'sat' and n['sit'] == 'idle': break
+    f, pts, people, _ = await faults_here(pg); talk = next(p for p in pts if p['id'] == 'pt-talk')
+    check(n['pose'] == 'sit' and n['sit'] == 'idle' and 'walk' in clips and not f and (talk['shown'] or talk['inMenu']), f'npc home: asked to sit, she walks to the bed and sits on its edge ({n["x"]}, {n["z"]}); her marker follows her and keeps off both heads ({f})')
+    await shot(pg, 'npc_home_sit_390')
+    await ev(pg, "__envqa.run('talk')"); await arrive(pg); await adv(pg, 1.5); h = await ev(pg, f"{ST}.debug.hero()"); n = await ev(pg, f"{ST}.debug.npc()"); st = await ev(pg, f"{ST}.state()")
+    check(st['camera'] == 'talk' and n['sit'] == 'idle' and n['clip'] == 'talk' and h['onFloor'] and await cam_ok(pg), 'npc home: a conversation with her seated — she talks sitting, the player stands with her')
+    await shot(pg, 'talk_home_seated_390'); await pg.locator('[data-k="qe-end-talk"]').tap()
+    await pg.locator('label[for="qePose"]').tap()
+    for _ in range(90):
+        await adv(pg, 0.3); n = await ev(pg, f"{ST}.debug.npc()")
+        if not n['travelling'] and n['sit'] == 'none' and abs(n['x'] - n0['x']) < 0.15 and abs(n['z'] - n0['z']) < 0.15: break
+    check(n['pose'] == 'stand' and abs(n['x'] - n0['x']) < 0.15 and abs(n['z'] - n0['z']) < 0.15, 'npc home: asked to stand, she gets up and walks back to the door')
+    await pg.locator('[data-k="who-m"]').tap(); await pg.wait_for_function(f"{HAS} && {ST}.debug.npc() && {ST}.debug.npc().cast === 'parent-m'", timeout=TO); n = await ev(pg, f"{ST}.debug.npc()")
+    check('אבא' in n['label'] and abs(n['height'] - 1.76) < 0.01 and await pg.locator('#qeActions [data-action="talk"]').inner_text() == 'לדבר עם אבא', 'npc home: the other parent is another cast member (the father, 1.76 m); the action list names him')
+    await pg.locator('[data-k="who-none"]').tap(); await pg.wait_for_function(f"{HAS} && !{ST}.debug.npc()", timeout=TO); await adv(pg, 0.3)
+    check(await pg.locator('#qeActions [data-action="talk"]').count() == 0 and await pg.locator('#qeStage [data-point="pt-talk"]').count() == 0 and len(await ev(pg, f"{ST}.debug.people()")) == 1, 'npc home: with nobody at the door there is no talk action and no talk marker')
+    await ctx.close()
+    ctx, pg = await open_env(b, DESK, 'flat-first', name='npc-flat', who='friend'); clips = set()
+    for _ in range(14): await adv(pg, 0.3); clips.add((await ev(pg, f"{ST}.debug.npc()"))['clip'])
+    n = await ev(pg, f"{ST}.debug.npc()")
+    check('wave' in clips and n['cast'] == 'friend-m' and n['clip'] == 'idle', f'npc flat: the friend waves once when the player comes in, then stands ({sorted(clips)})')
+    await pg.click('label[for="qePose"]')
+    for _ in range(90):
+        await adv(pg, 0.3); n = await ev(pg, f"{ST}.debug.npc()")
+        if n['seat'] == 'sat' and n['sit'] == 'idle': break
+    await tap_point(pg, 'pt-table'); h = (await arrive(pg))[-1]; f, *_ = await faults_here(pg)
+    check(n['sit'] == 'idle' and h['seat'] == 'sat' and ((h['x'] - n['x']) ** 2 + (h['z'] - n['z']) ** 2) ** 0.5 > 0.5 and not f, f'npc flat: the friend sits at the table, and the player sits down on the other chair ({f})')
+    await shot(pg, 'npc_flat_both_sit_1280')
+    await ctx.close()
+    ctx, pg = await open_env(b, P390, 'flat-first', name='npc-flat-none', touch=True, who='none'); await adv(pg, 0.5)
+    check(not await ev(pg, f"{ST}.debug.npc()") and await pg.locator('#qeActions .qe-act').count() == 6 and not [u for u in pg.reqs if 'friend-m' in u], 'npc flat: alone — six actions, no talk, and the friend\'s files are not requested')
+    await ctx.close()
+
+# ---------------------------------------------------------------- dressings
+async def sec_dress(b):
+    ctx, pg = await open_env(b, DESK, 'home-room', name='dress-home', dress='rich'); got = {}
+    for bg in ('rich', 'middle', 'poor'):
+        if bg != 'rich': await pg.click(f'[data-k="bg-{bg}"]'); await pg.wait_for_function(f"{HAS} && {ST}.state().status === 'ready' && {ST}.state().dress === '{bg}' && {ST}.state().phase === 'play'", timeout=TO)
+        await adv(pg, 0.4); got[bg] = await ev(pg, f"{ST}.debug.dressed()"); s = await ev(pg, f"{ST}.debug.sample(16)")
+        check(got[bg]['id'] == bg and s['filled'] / s['total'] > 0.6 and (await pg.get_attribute('#qeStage', 'data-dress')) == bg, f'dress home {bg}: the switch rebuilds the room ({len(got[bg]["items"])} items: {", ".join(got[bg]["items"])})')
+    r, m, p = (set(got[k]['items']) for k in ('rich', 'middle', 'poor'))
+    check({'bookshelf', 'armchair', 'ac'} <= r and not ({'bookshelf', 'armchair', 'ac'} & (m | p)) and 'rug' in r and 'rug' in m and 'rug' not in p and {'storage', 'spare-mattress', 'bedside-crate'} <= p and not ({'storage', 'spare-mattress'} & (r | m)) and {'bed', 'desk', 'wardrobe', 'backpack'} <= (r & m & p), 'dress home: more furniture in the well-off home, a bare floor and stored things in the struggling one, the same bed, desk and wardrobe in all three')
+    check(all(got[k]['signs'] for k in got), f'dress home: the note on the wall is drawn in Hebrew by the engine ({[got[k]["signs"][0] for k in got]})')
+    await ctx.close()
+    ctx, pg = await open_env(b, DESK, 'flat-first', name='dress-flat', dress='moving-in', who='none'); a = await ev(pg, f"{ST}.debug.dressed()")
+    await pg.click('[data-k="variant-settled"]'); await pg.wait_for_function(f"{HAS} && {ST}.state().status === 'ready' && {ST}.state().dress === 'settled' && {ST}.state().phase === 'play'", timeout=TO); c = await ev(pg, f"{ST}.debug.dressed()")
+    check('boxes-c' in a['items'] and 'suitcase' in a['items'] and 'boxes-c' not in c['items'] and 'rug' in c['items'] and 'curtain' in c['items'] and 'מטבח' in a['signs'] and 'שביר' in a['signs'] and c['signs'] == ['לוח שנה'], f'dress flat: the first days have boxes with their labels ({a["signs"]}) and a suitcase; later a rug, a curtain and a calendar ({c["signs"]})')
+    await ctx.close()
+
+# ---------------------------------------------------------------- per tier: what is downloaded, props, shadow, draw calls
+LIMIT = {'low': 2.5, 'medium': 4.0, 'high': 99}
+PERF = {'low': (24, 30000), 'medium': (60, 140000), 'high': (75, 215000)}   # draw calls · triangles per frame, the shadow pass included
+async def sec_budget(b):
+    out = {}; suffix = {'low': '-lo.glb', 'medium': '-md.glb', 'high': '.glb'}
+    for env, E in ENVS.items():
+        for dress in E['dress']:
+            for q in ('low', 'medium', 'high'):
+                ctx, pg = await new_page(b, P390, name=f'budget-{env}-{dress}-{q}', touch=True); sizes = {}
+                async def on_resp(r, sizes=sizes):
+                    u = r.url
+                    if '/vendor/three/' in u or '/view3d/' in u or '/assets/lifesim/' in u:
+                        try: sizes[u.split('/')[-1]] = len(await r.body())
+                        except Exception: pass
+                pg.on('response', lambda r: asyncio.ensure_future(on_resp(r)))
+                await pg.goto(f"{QA}env={env}&q={q}&{E['key']}={dress}&who={E['who']}"); await stage_ready(pg, npc=True); await pg.wait_for_timeout(600); await adv(pg, 0.5)
+                st = await ev(pg, f"{ST}.stats()"); t = sum(sizes.values()) / 1048576; glb = {k: v for k, v in sizes.items() if k.endswith('.glb')}
+                hero = [k for k in glb if k.startswith('hero-n') and 'anims' not in k]; other = [k for k in glb if (k.startswith('parent-') or k.startswith('friend-')) and 'anims' not in k]
+                rightfiles = len(hero) == 1 and len(other) == 1 and all(k.endswith(suffix[q]) and (q != 'high' or not k.endswith(('-lo.glb', '-md.glb'))) for k in hero + other)
+                out[f'{env}/{dress}/{q}'] = {'totalMB': round(t, 2), 'bytes': sum(sizes.values()), 'files': len(sizes), 'models': glb, 'props': st['props'], 'shadowMap': st['shadowMap'], 'drawCalls': st['drawCalls'], 'triangles': st['triangles'], 'geometries': st['geometries'], 'textures': st['textures'], 'programs': st['programs']}
+                check(t <= LIMIT[q] and rightfiles, f'budget {env} / {dress} / {q}: {t:.2f} MB in {len(sizes)} files in all — three.js, the code, the player, the other person, {st["props"]["wanted"]} props; uncompressed, as this server sends them{"" if LIMIT[q] > 50 else f" (limit {LIMIT[q]} MB)"}; models: {", ".join(sorted(hero + other))}')
+                wanted = {'low': 0}.get(q); pr = st['props']
+                check(pr['failed'] == 0 and pr['loaded'] == pr['wanted'] and (pr['wanted'] == 0) == (q == 'low') and st['shadowMap'] == {'low': 0, 'medium': 1024, 'high': 2048}[q] and st['env']['props'] == pr['wanted'], f'budget {env} / {dress} / {q}: {pr["loaded"]} generated props in place (low: kit stand-ins only), shadow map {st["shadowMap"] or "none — contact blobs"}')
+                check(st['drawCalls'] <= PERF[q][0] and st['triangles'] <= PERF[q][1], f'budget {env} / {dress} / {q}: {st["drawCalls"]} draw calls, {st["triangles"]} triangles a frame (limits {PERF[q][0]} · {PERF[q][1]})')
+                await ctx.close()
+    DATA['budget'] = out; json.dump(out, open(os.path.join(ROOT, 'docs', 'life-sim', 'data', 'download-env.json'), 'w'), indent=1, ensure_ascii=False)
+    for env, E in ENVS.items():
+        m = {q: max(out[f'{env}/{d}/{q}']['totalMB'] for d in E['dress']) for q in ('low', 'medium', 'high')}; p = {q: max(out[f'{env}/{d}/{q}']['props']['wanted'] for d in E['dress']) for q in ('medium', 'high')}
+        check(m['low'] < m['medium'] < m['high'] and p['medium'] < p['high'], f'budget {env}: each tier is really lighter — worst dressing {m["low"]} / {m["medium"]} / {m["high"]} MB (low / medium / high)')
+
+# ---------------------------------------------------------------- WebGL context loss
+async def sec_lost(b):
+    for env in ENVS:
+        ctx, pg = await open_env(b, P390, env, name='lost-' + env, touch=True); tag = f'lost {env}'; a1 = ENVS[env]['seats'][0]
+        await tap_point(pg, a1, True); await arrive(pg); done = (await qstate(pg))['done']
+        for rnd in range(3):
+            ok = await ev(pg, f"{ST}.debug.loseContext()"); await pg.wait_for_selector('#qaApp[data-status="lost"]'); st = await qstate(pg)
+            gone = await pg.locator('canvas').count() == 0 and await pg.locator('#qeBox').is_hidden() and await pg.locator('#qeNotice').is_visible() and (await pg.get_attribute('#qaApp', 'data-view')) == 'sheet'
+            if rnd == 0:
+                check(ok and gone and st['reason'] == 'context-lost' and st['flow'] == 'scene-active' and st['done'] == done, f'{tag}: a lost WebGL context drops to the action list with a plain notice; what was chosen is kept ({await pg.locator("#qeNotice").inner_text()})')
+                await pg.locator(f'#qeActions [data-action="{ENVS[env]["other"]}"]').tap(); st2 = await qstate(pg)
+                check(len(st2['done']) == len(done) + 1, f'{tag}: the scene goes on in the list (an action is chosen there)'); done = st2['done']; await shot(pg, f'lost_{env}_sheet', box=False)
+            await pg.locator('[data-k="qe-retry"]').tap(); await stage_ready(pg, npc=True); await adv(pg, 0.4)
+        s = await ev(pg, f"{ST}.debug.sample(16)"); h = await ev(pg, f"{ST}.debug.hero()"); marks = await pg.locator('#qeStage .s3-pt[data-state="done"]').count()
+        check(s['filled'] / s['total'] > 0.6 and h['onFloor'] and (await qstate(pg))['done'] == done and marks == len(done) and await pg.locator('#qeNotice').is_hidden(), f'{tag}: "try again in 3D" rebuilds the stage — three loss / recovery rounds, the room is drawn again, the {len(done)} chosen actions are still marked on their points')
+        await ctx.close()
+
+# ---------------------------------------------------------------- load failures
+async def sec_fail(b):
+    ctx, pg = await new_page(b, P390, name='fail-models', touch=True); await pg.route('**/assets/lifesim/cast/hero-*.glb', lambda r: r.abort())
+    await pg.goto(f"{QA}env=home-room&q=low"); await pg.wait_for_selector('#qaApp[data-status="failed"]'); st = await qstate(pg)
+    check(st['reason'] == 'load-failed' and await pg.locator('canvas').count() == 0 and await pg.locator('#qeActions .qe-act:not([disabled])').count() == 6 and await pg.locator('[data-k="qe-retry"]').count() == 1, f'fail: when the player\'s model does not arrive the page falls back to the action list (usable) and offers to try again ({await pg.locator("#qeNotice").inner_text()})')
+    await shot(pg, 'fail_home_sheet', box=False)
+    await pg.locator('[data-k="qe-retry"]').tap(); await pg.wait_for_timeout(300); await pg.wait_for_selector('#qaApp[data-status="failed"]')
+    await pg.unroute('**/assets/lifesim/cast/hero-*.glb'); await pg.locator('[data-k="qe-retry"]').tap(); await stage_ready(pg, npc=True)
+    check((await ev(pg, f"{ST}.debug.sample(16)"))['filled'] > 150, 'fail: "try again" fails again while the files are blocked, and opens the room once they arrive')
+    await ctx.close()
+    ctx, pg = await new_page(b, P390, name='fail-code', touch=True); await pg.route('**/vendor/three/build/*.js', lambda r: r.abort())
+    await pg.goto(f"{QA}env=flat-first&q=low"); await pg.wait_for_selector('#qaApp[data-status="failed"]')
+    check(await pg.locator('#qeActions .qe-act:not([disabled])').count() == 6 and await pg.locator('canvas').count() == 0, 'fail: when three.js itself does not arrive the list is there all the same')
+    await pg.unroute('**/vendor/three/build/*.js'); await pg.evaluate("window.__same = 1"); await pg.locator('[data-k="qe-retry"]').tap(); await stage_ready(pg)
+    check(await pg.evaluate("window.__same === undefined") and (await ev(pg, f"{ST}.debug.sample(16)"))['filled'] > 150, 'fail: "try again" after the code failed to load reloads the page (a failed module stays failed) and the room opens')
+    await ctx.close()
+    for env in ENVS:
+        ctx, pg = await new_page(b, P390, name='fail-props-' + env, touch=True); await pg.route('**/assets/lifesim/rooms/*.glb', lambda r: r.abort()); await pg.route('**/assets/lifesim/props/*.glb', lambda r: r.abort())
+        await pg.goto(f"{QA}env={env}&q=medium&who={ENVS[env]['who']}"); await stage_ready(pg, npc=True); await adv(pg, 0.5); st = await ev(pg, f"{ST}.stats()"); s = await ev(pg, f"{ST}.debug.sample(16)")
+        check(st['props']['failed'] == st['props']['wanted'] > 0 and st['env']['props'] == 0 and s['filled'] / s['total'] > 0.6, f'fail ({env}): when no generated prop arrives ({st["props"]["failed"]} of {st["props"]["wanted"]}) the room is complete with the kit\'s stand-ins')
+        await tap_point(pg, ENVS[env]['seats'][0], True); h = (await arrive(pg))[-1]; check(h['seat'] == 'sat', f'fail ({env}): and it plays the same (the seat works)')
+        await shot(pg, f'fail_props_{env}_390'); await ctx.close()
+    ctx, pg = await new_page(b, P390, name='fail-npc', touch=True); await pg.route('**/assets/lifesim/cast/parent-*', lambda r: r.abort())
+    await pg.goto(f"{QA}env=home-room&q=low"); await stage_ready(pg, npc=True); n = await ev(pg, f"{ST}.debug.npc()")
+    check(n['cast'] == 'hero-copy' and await pg.locator('#qeStage [data-point="pt-talk"]').count() == 1, 'fail: when the other person\'s files do not arrive a re-tinted copy of the player stands in — never a missing person')
+    await ctx.close()
+
+# ---------------------------------------------------------------- reduced motion
+async def sec_motion(b):
+    ctx, pg = await open_env(b, P390, 'home-room', name='motion', touch=True, reduced='reduce', extra='&intro=1'); st = await ev(pg, f"{ST}.state()")
+    await adv(pg, 1.0); await pg.wait_for_timeout(700); r0 = (await ev(pg, f"{ST}.debug.counters"))['renders']; await pg.wait_for_timeout(1500); r1 = (await ev(pg, f"{ST}.debug.counters"))['renders']
+    check(st['reducedMotion'] and st['phase'] == 'play' and r1 == r0, f'motion: under reduced motion there is no camera move on the way in and an unmoving room is not redrawn ({r1 - r0} frames in 1.5 s)')
+    await ev(pg, "__envqa.run('talk')"); c = await ev(pg, f"{ST}.debug.camera()"); h = await ev(pg, f"{ST}.debug.hero()"); pts = {p['id']: p for p in await ev(pg, f"{ST}.debug.points()")}
+    check(c['name'] == 'talk' and not c['moving'] and abs(h['x'] - pts['pt-talk']['stand'][0]) < 0.05, 'motion: a conversation cuts to its frame and the character is placed, not walked')
+    await pg.locator('[data-k="qe-end-talk"]').tap(); await ctx.close()
+    ctx, pg = await open_env(b, P390, 'flat-first', name='intro', touch=True, extra='&intro=1&who=none')
+    check((await ev(pg, f"{ST}.state()"))['phase'] == 'play' and await cam_ok(pg), 'motion: with full motion the short move into the room ends in play, the camera inside its box')
+    await ctx.close()
+
+# ---------------------------------------------------------------- open and close
+async def sec_cycles(b):
+    for env in ENVS:
+        ctx, pg = await open_env(b, P390, env, name='cycles-' + env, touch=True); mem = [await ev(pg, f"{ST}.debug.memory()")]
+        for _ in range(6):
+            await ev(pg, "__envqa.close()"); gone = await pg.locator('canvas').count(); await ev(pg, "void __envqa.open()"); await stage_ready(pg, npc=True); await adv(pg, 0.3); mem.append(await ev(pg, f"{ST}.debug.memory()"))
+        check(gone == 0 and all(m == mem[0] for m in mem) and await pg.locator('canvas').count() == 1, f'cycles {env}: six close / open rounds — the canvas is removed every time and the renderer holds the same resources on every entry ({mem[0]})')
+        await ctx.close()
+
+# ---------------------------------------------------------------- axe
+async def sec_axe(b):
+    if not os.path.exists(AXE): check(False, 'axe: tests/vendor/axe-core/axe.min.js is missing'); return
+    for env in ENVS:
+        for name, vp, touch, scheme in (('390', P390, True, 'light'), ('1280', DESK, False, 'light'), ('390 dark', P390, True, 'dark')):
+            ctx, pg = await open_env(b, vp, env, name=f'axe-{env}-{name}', touch=touch, scheme=scheme); await adv(pg, 0.5); await pg.add_script_tag(path=AXE)
+            r = await pg.evaluate("async () => { const r = await axe.run(document, { resultTypes: ['violations'] }); return r.violations.filter((v) => ['serious', 'critical'].includes(v.impact)).map((v) => v.id + ' ×' + v.nodes.length + ' ' + v.nodes[0].target.join(' ')); }")
+            check(r == [], f'axe ({env}, {name}): 0 serious / critical violations ({r})')
+            await ctx.close()
+
+# ---------------------------------------------------------------- screenshots: every environment × dressing × tier, phone and desktop
+async def sec_shots(b):
+    n = 0
+    for env, E in ENVS.items():
+        for dress in E['dress']:
+            for q in ('low', 'medium', 'high'):
+                for vn in ('390', '1280'):
+                    ctx, pg = await open_env(b, VPS[vn], env, q=q, dress=dress, name=f'shot-{env}-{dress}-{q}-{vn}', touch=vn == '390', who=E['who'] if env == 'home-room' or dress == 'settled' else 'none')
+                    await ev(pg, f"{ST}.debug.place({'0.3, -1.5' if env == 'home-room' else '0.1, -1.5'}, 0.3)"); await adv(pg, 1.0); s = await ev(pg, f"{ST}.debug.sample(16)")
+                    await shot(pg, f'{env}_{dress}_{q}_{vn}'); n += 1
+                    if not (s['filled'] / s['total'] > 0.6): check(False, f'shots: {env} {dress} {q} {vn} is mostly backdrop')
+                    if q == 'high' and vn == '1280': await ev(pg, f"{ST}.debug.top(true)"); await shot(pg, f'plan_{env}_{dress}'); n += 1
+                    await ctx.close()
+    check(n == 35, f'shots: {n} pictures of the rooms (2 environments × their dressings × 3 tiers × 2 screens, and a plan of each dressing) in {SHOT}')
+    # the seated conversation of each room: the other person on their seat, the player on theirs, both in the talk frame
+    for env, E in ENVS.items():
+        for vn in ('390', '1280'):
+            ctx, pg = await open_env(b, VPS[vn], env, q='medium', dress=E['dress'][1], name=f'shot-sit-talk-{env}-{vn}', touch=vn == '390', who=E['who'], extra='&pose=sit')
+            for _ in range(120):
+                await adv(pg, 0.3); npc = await ev(pg, f"{ST}.debug.npc()")
+                if npc['seat'] == 'sat' and npc['sit'] == 'idle': break
+            await ev(pg, f"{ST}.usePoint('{E['seats'][-1]}')"); h = (await arrive(pg))[-1]; await adv(pg, 1.0); await shot(pg, f'sit_both_{env}_{vn}')
+            await ev(pg, "__envqa.run('talk')"); await arrive(pg); await adv(pg, 2.0); st = await ev(pg, f"{ST}.state()"); h = await ev(pg, f"{ST}.debug.hero()"); npc = await ev(pg, f"{ST}.debug.npc()"); ppl = await ev(pg, f"{ST}.debug.people()"); box = await pg.locator('#qeBox').bounding_box()
+            inpic = len(ppl) == 2 and all(0 <= q['head'][0] and q['head'][2] <= box['width'] and 0 <= q['head'][1] and q['head'][3] <= box['height'] for q in ppl)
+            tall = all(q['body'][3] - q['head'][1] > 1.6 * (q['head'][3] - q['head'][1]) for q in ppl)
+            check(st['flow'] == 'dialogue' and st['camera'] == 'talk' and h['seat'] == 'sat' and npc['sit'] == 'idle' and npc['clip'] == 'talk' and inpic and tall, f'shots: the seated conversation in {env} at {vn} — both stay seated, the other person talks, both heads are in the talk frame ({h["seat"]}, {npc["sit"]}, {npc["clip"]}, {st["camera"]})')
+            await shot(pg, f'sit_talk_{env}_{vn}'); await ctx.close()
+
+async def main():
+    os.makedirs(SHOT, exist_ok=True)
+    async with async_playwright() as p:
+        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=FB.chrome_args('offline', ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--js-flags=--expose-gc']))
+        secs = [('gate', sec_gate), ('load', sec_load), ('walk', sec_walk), ('keys', sec_keys), ('npc', sec_npc), ('dress', sec_dress), ('budget', sec_budget), ('lost', sec_lost), ('fail', sec_fail), ('motion', sec_motion), ('cycles', sec_cycles), ('axe', sec_axe), ('shots', sec_shots)]
+        for name, fn in secs:
+            if not want(name): continue
+            log('--- ' + name)
+            try: await fn(b)
+            except Exception as e: check(False, f'{name}: the section stopped — {type(e).__name__}: {str(e)[:300]}')
+        await b.close()
+    for s in SINKS:
+        if getattr(s, 'violations', None): check(False, f'the Supabase guard recorded a request: {s.violations[:2]}')
+    check(not ERRS, f'no page error and no console error in any section ({ERRS[:3]})')
+    ok = sum(1 for r in results if r[0]); bad = [r[1] for r in results if not r[0]]
+    log(f'\n{ok} passed, {len(bad)} failed'); [log('  ✘ ' + m[:300]) for m in bad]
+    sys.exit(1 if bad else 0)
+asyncio.run(main())
