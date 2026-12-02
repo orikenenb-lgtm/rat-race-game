@@ -1,0 +1,9 @@
+// מסלול חיים — the event catalogue of the later chapters (2 and 3) and of the dream thread. DATA ONLY.
+// These lists are kept APART from EVENTS (./index.js): the engine adds them to the monthly pool only for a life on
+// rules >= LATER_RULES (../people_later.js), so a life on older rules draws exactly the cards it always drew.
+// An id is unique for ever and is never reused (it is part of a save).
+import { CH2_BASE } from './ch2_base.js';
+import { CH2_FOLLOWUPS } from './ch2_followups.js';
+
+export const LATER_EVENTS = Object.freeze([...CH2_BASE, ...CH2_FOLLOWUPS]);
+export { CH2_BASE, CH2_FOLLOWUPS };
