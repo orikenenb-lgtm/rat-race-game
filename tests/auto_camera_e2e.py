@@ -167,7 +167,7 @@ async def run_frame(b, size):
     await to_roll(pg); await settle(pg)
     await shot(pg, f'{size}_0start')
     btn = await pg.evaluate("""() => { const a = document.querySelector('#autoCamBtn'), h = document.querySelector('#homeViewBtn'); const r = (e) => { const q = e.getBoundingClientRect(); return { w: q.width, h: q.height, vis: !e.hidden && e.getClientRects().length > 0, x: q.left, y: q.top }; };
-      return a && h ? { a: { ...r(a), tag: a.tagName, name: a.getAttribute('aria-label'), pressed: a.getAttribute('aria-pressed'), text: a.innerText.replace(/\\s+/g, ' ').trim(), tab: a.tabIndex, top: (e => e && (e === a || a.contains(e)))(document.elementFromPoint(r(a).x + r(a).w / 2, r(a).y + r(a).h / 2)) },
+      return a && h ? { a: { ...r(a), tag: a.tagName, name: a.getAttribute('aria-label'), pressed: a.getAttribute('aria-pressed'), text: (a.innerText + ' ' + getComputedStyle(a.querySelector('.acam-s'), '::after').content.replace(/^"|"$/g, '').replace('none', '')).replace(/\\s+/g, ' ').trim(), tab: a.tabIndex, top: (e => e && (e === a || a.contains(e)))(document.elementFromPoint(r(a).x + r(a).w / 2, r(a).y + r(a).h / 2)) },
         h: { ...r(h), name: h.getAttribute('aria-label'), tab: h.tabIndex } } : null; }""")
     check(sc, 'the toggle is a <button> named "מצלמה אוטומטית", pressed (on by default), labelled in Hebrew, ≥ 44 px, in the tab order, not covered',
           btn and btn['a']['tag'] == 'BUTTON' and btn['a']['name'] == 'מצלמה אוטומטית' and btn['a']['pressed'] == 'true' and (('מצלמה אוטומטית' in btn['a']['text'] and 'פועלת' in btn['a']['text']) or size == 'land')
@@ -231,7 +231,7 @@ async def run_toggle(b, size):
     check(sc, 'ON: "מרכז עליי" returns at once (no roll needed)', c4['user'] and abs(c4['az'] - c4['az0']) > 0.1 and abs(c5['az'] - c5['az0']) < 0.05 and not c5['user'] and inside(p5['pawn']['foot'], p5['safe']), (c4['az'], c5['az'], c5['az0']))
     # ---- OFF: keyboard (focus + Space) switches it off
     await pg.focus('#autoCamBtn'); await pg.keyboard.press('Space'); await pg.wait_for_timeout(300)
-    st = await pg.evaluate("""() => import('/js/scene.js').then(s => { const a = document.querySelector('#autoCamBtn'); return { pressed: a.getAttribute('aria-pressed'), text: a.innerText.replace(/\\s+/g, ' ').trim(), auto: s.autoCamera(), saved: JSON.parse(localStorage.getItem('rr2-settings') || '{}').autoCam, focus: document.activeElement === a }; })""")
+    st = await pg.evaluate("""() => import('/js/scene.js').then(s => { const a = document.querySelector('#autoCamBtn'); return { pressed: a.getAttribute('aria-pressed'), text: (a.innerText + ' ' + getComputedStyle(a.querySelector('.acam-s'), '::after').content.replace(/^"|"$/g, '').replace('none', '')).replace(/\\s+/g, ' ').trim(), auto: s.autoCamera(), saved: JSON.parse(localStorage.getItem('rr2-settings') || '{}').autoCam, focus: document.activeElement === a }; })""")
     check(sc, 'keyboard: Space on the focused toggle switches the auto camera off (aria-pressed=false, "כבויה", scene off, saved in rr2-settings)', st['pressed'] == 'false' and 'כבויה' in st['text'] and st['auto'] is False and st['saved'] is False and st['focus'], st)
     await drag(pg, 150, 30); c6 = await pg.evaluate(CAM)
     await shot(pg, f'{size}_t2_off_dragged')
@@ -269,7 +269,7 @@ async def run_persist(b, size):
     await start(pg, 'w1'); await pg.wait_for_timeout(2500); await to_roll(pg)
     await pg.click('#autoCamBtn'); await pg.wait_for_timeout(300)
     await pg.reload(); await start(pg, 'w1'); await pg.wait_for_timeout(2500); await to_roll(pg)
-    st = await pg.evaluate("""() => import('/js/scene.js').then(s => ({ pressed: document.querySelector('#autoCamBtn').getAttribute('aria-pressed'), text: document.querySelector('#autoCamBtn').innerText, auto: s.autoCamera(), saved: JSON.parse(localStorage.getItem('rr2-settings') || '{}') }))""")
+    st = await pg.evaluate("""() => import('/js/scene.js').then(s => ({ pressed: document.querySelector('#autoCamBtn').getAttribute('aria-pressed'), text: (a => (a.innerText + ' ' + getComputedStyle(a.querySelector('.acam-s'), '::after').content.replace(/^"|"$/g, '').replace('none', '')).replace(/\\s+/g, ' ').trim())(document.querySelector('#autoCamBtn')), auto: s.autoCamera(), saved: JSON.parse(localStorage.getItem('rr2-settings') || '{}') }))""")
     check(sc, 'OFF persists across a reload (button, scene, rr2-settings.autoCam=false; the other settings are kept)', st['pressed'] == 'false' and st['auto'] is False and st['saved'].get('autoCam') is False and 'כבויה' in st['text'], st)
     c0 = await pg.evaluate(CAM); samples, s = await roll_and_watch(pg); await pg.wait_for_timeout(1200); c1 = await pg.evaluate(CAM)
     check(sc, 'after the reload (OFF) a roll does not move the camera', max(abs(x - y) for x, y in zip(c0['pos'] + c0['target'], c1['pos'] + c1['target'])) < 0.011, (c0['pos'], c1['pos']))

@@ -921,10 +921,11 @@ body:has(#start:not([hidden])) #boardTools,body:has(#loading:not([hidden])) #boa
 body:has(#evm:not([hidden])) #boardTools{display:none}
 #boardTools .ibtn:disabled{opacity:.45;cursor:default}
 /* auto camera: the "מצלמה אוטומטית" toggle — a labelled pill beside the icon tools; the state is written out (פועלת / כבויה) and dotted */
-#boardTools .acam{width:auto;min-width:104px;padding:0 10px;grid-auto-flow:row;align-content:center;gap:2px;font:800 12px/1.1 var(--font,Rubik,sans-serif);color:var(--ink);white-space:nowrap}
-#boardTools .acam .acam-s{display:inline-flex;align-items:center;gap:5px;font-weight:700;color:var(--green)}
+#boardTools .acam{width:auto;min-width:104px;padding:0 10px;grid-auto-flow:row;align-content:center;gap:2px;font:800 12px/1.1 var(--font,Rubik,sans-serif);white-space:nowrap}
+#boardTools .acam .acam-s{display:inline-flex;align-items:center;gap:5px;font-weight:700;color:inherit}
 #boardTools .acam .acam-s::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
-#boardTools .acam[aria-pressed="false"] .acam-s{color:var(--mut)}
+#boardTools .acam .acam-s::after{content:"פועלת"}
+#boardTools .acam[aria-pressed="false"] .acam-s::after{content:"כבויה"}
 #boardTools .acam[aria-pressed="false"] .acam-s::before{background:none;box-shadow:inset 0 0 0 2px currentColor}
 #boardTools .acam .acam-i{display:none}
 /* a landscape phone: the only free spot for the tools is a 184 px gap in the HUD — the toggle folds to an icon + its state dot
@@ -933,7 +934,7 @@ body:has(#evm:not([hidden])) #boardTools{display:none}
   #boardTools .acam{width:44px;min-width:44px;padding:0}
   #boardTools .acam .acam-l{display:none}
   #boardTools .acam .acam-i{display:block;font-size:18px;line-height:1}
-  #boardTools .acam .acam-s{font-size:0;gap:0}
+  #boardTools .acam .acam-s::after{content:none}
 }
 #liteBtn:disabled{opacity:.45;cursor:default}
 /* the turn state chip: bottom centre of the free board rect (the toasts live at the top) */
