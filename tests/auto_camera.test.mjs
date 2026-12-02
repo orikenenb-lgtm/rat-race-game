@@ -115,7 +115,7 @@ for (const [name, v] of Object.entries(VIEWS)) {
   ok(tBad === 0, `${name}: the target is between the pawn and the landing tile, at the bias point when the move fits (${tBad})`);
   ok(moveBad === 0, `${name}: when a move fits, the landing tile, its arrow and the path are inside the safe rect (${moveBad})`);
   ok(dBad === 0, `${name}: the distance is within [rest, zoomOut × rest ≤ overview] and minimal (${dBad})`);
-  ok(fitsN > 40, `${name}: short moves fit whole (${fitsN}/${n2})`);
+  ok(fitsN > 20, `${name}: short moves fit whole (${fitsN}/${n2})`);
 }
 {
   // a short move keeps the rest distance; a long one zooms out; the remaining path shrinks the frame as the pawn advances

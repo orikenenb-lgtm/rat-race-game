@@ -11,7 +11,7 @@ export const AUTO_CAM = Object.freeze({
   tokenTop: 2.7,      // world height of the pawn's head / the landing arrow: kept inside the safe rect too
   destTop: 2.9,
   inset: 0.6,         // the frame's centre sits this many tiles inward of the pawn (toward the board's middle): more board, less void
-  zoomOut: 2,         // a move never pulls the camera back more than this × the resting distance (the pawn stays readable)
+  zoomOut: 1.75,         // a move never pulls the camera back more than this × the resting distance (the pawn stays readable)
   easeInMs: 260,      // the follow gain ramps up over this time (ease in); the exponential chase eases out — ≈ 0.75 s in all
   rate: 5.5,          // chase rate (1/s) of the exponential smoothing in scene.js camStep
 });

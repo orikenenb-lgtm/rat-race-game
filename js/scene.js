@@ -300,7 +300,10 @@ function followGoal() {
   if (move.on && reduced) {       // reduced motion: one cut that holds the start and the landing; no cut per tile
     o.token[0] = move.from[0]; o.token[1] = move.from[1]; o.dest = move.dest; o.path = move.path; o.pathFrom = 0; o.bias = 0.5;
   } else {
-    o.token[0] = focus.x; o.token[1] = focus.z; o.bias = AUTO_CAM.bias;
+    // the pawn itself is what must stay in view: while it stands (the dice are thrown 2 units inward of it — inside its
+    // neighbourhood) frame its own position; while it hops, the tile it is hopping to (focus)
+    const tk = pawn && !hopping ? pawn.position : focus;
+    o.token[0] = tk.x; o.token[1] = tk.z; o.bias = AUTO_CAM.bias;
     o.dest = move.on ? move.dest : null; o.path = move.on ? move.path : null; o.pathFrom = move.at;
   }
   frameGoal(o, fgOut);
