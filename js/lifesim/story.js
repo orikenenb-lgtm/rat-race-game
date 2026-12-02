@@ -39,7 +39,8 @@ import { mulDiv, fmt } from './money.js';
 import { pick as two, formOf } from './lang.js';
 import { ECON } from './content/economy.js';
 import { ROLES, NAMES, MENTOR_TITLES, TURNS } from './content/people.js';
-import { EVENTS, OPPORTUNITIES, SIGNAL_EVENTS, SIGNAL_CARDS, ASSET_NAMES } from './content/events/index.js';
+import { EVENTS, OPPORTUNITIES, SIGNAL_EVENTS, SIGNAL_CARDS, ASSET_NAMES, LATER_EVENTS } from './content/events/index.js';
+import { LATER_RULES, LATER_ROLES, LATER_TURNS } from './content/people_later.js';
 
 export const STORY_V = 1;
 export const CARD_BP = 4000;       // chance that a free month draws a base card at all (the rest are quiet months)
@@ -48,7 +49,20 @@ export const DROP_GRACE = 2;       // a follow-up whose conditions do not hold w
 /** A number in [0,1) that depends only on the game seed and a tag (no stream is consumed). */
 export const seedU = (seed, tag) => mix32((seed >>> 0) ^ mix32(hashStr('story:' + tag))) / 4294967296;
 
-const BY_ID = Object.freeze(Object.fromEntries([...EVENTS, ...SIGNAL_EVENTS].map((e) => [e.id, e])));
+const BY_ID = Object.freeze(Object.fromEntries([...EVENTS, ...SIGNAL_EVENTS, ...LATER_EVENTS].map((e) => [e.id, e])));
+// THE LATER CHAPTERS (content/events/ch2_*.js, ch3_*.js, dream.js · content/people_later.js) exist only for a life on
+// rules >= LATER_RULES. An older life keeps its pool, its cast, its turns and therefore every draw, byte for byte.
+const ALL_EVENTS = Object.freeze([...EVENTS, ...LATER_EVENTS]), ALL_TURNS = Object.freeze([...TURNS, ...LATER_TURNS]);
+export const laterOn = (st) => (st.rules | 0) >= LATER_RULES;
+const poolOf = (st) => (laterOn(st) ? ALL_EVENTS : EVENTS), turnsOf = (st) => (laterOn(st) ? ALL_TURNS : TURNS);
+/** The people of the later chapters join an existing cast without a draw: a `mirror` role is the other parent of the life. */
+function castLater(S) {
+  for (const role of LATER_ROLES) {
+    if (S.people[role.id]) continue;
+    const g = S.people[role.mirror].g === 'm' ? 'f' : 'm';
+    S.people[role.id] = { id: role.id, name: two(role.call, g), g, present: true, met: role.met, closeness: role.closeness, trust: role.trust, memory: [], left: null };
+  }
+}
 export const eventById = (id) => BY_ID[id] || null;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const AG = 100;
@@ -99,6 +113,7 @@ function value(key, st, S, x) {
   const h = st.household, parts = key.split(':'), k = parts[0], a = parts[1], b = parts[2];
   switch (k) {
     case 'month': return st.month;
+    case 'chapter': return (st.world && st.world.chapter) || 1;
     case 'cash': return Math.floor(h.cash / AG);
     case 'cashMonths': return Math.floor(h.cash / Math.max(1, outgoOf(st)));
     case 'jobMonths': return working(st) ? st.month - st.job.since : 0;
@@ -124,6 +139,7 @@ function atom(c, st, S, x) {
     case 'housing': return h.housing.kind === a || (a === 'rent' && h.housing.kind === 'room');      // a room in a shared flat is rented too
     case 'has': return a === 'loan' ? st.loans.length > 0 : !!h[a];
     case 'tpl': return st.person.tpl === a;
+    case 'dream': return st.person.dream === a;
     case 'conn': return st.person.connections.includes(a);
     case 'present': return castOk(st, S, a);
     case 'met': return S.people[a].met;
@@ -361,6 +377,7 @@ export function step(st, ctx = {}) {
   const events = [], effects = [];
   if (st.status !== 'active') return { events, effects };
   const S = init(st, ctx), m = st.month;
+  if (laterOn(st)) castLater(S);
   const u = ctx.u || {};
   for (const k of ['card', 'followUp', 'variant', 'delay']) if (!(u[k] >= 0 && u[k] < 1)) throw new Error('story.step: input.u.' + k + ' must be a number in [0,1)');
   const gate = CARD_BP / 10000, uPick = u.card < gate ? u.card / gate : 0;      // one number: "is there a card" and "which"
@@ -408,7 +425,7 @@ export function step(st, ctx = {}) {
     }
   }
   // 2 — a character's development (at most one a month; a note, not a decision)
-  for (const t of TURNS) {
+  for (const t of turnsOf(st)) {
     if (S.turns[t.id] != null || !castOk(st, S, t.person) || !all(t.need, st, S, {})) continue;
     if (S.current && t.effects.some((e) => e.leave) && (BY_ID[S.current.id].cast || []).includes(t.person)) continue;   // nobody leaves in the middle of their own card
     S.turns[t.id] = m;
@@ -437,10 +454,10 @@ export function step(st, ctx = {}) {
     }
   }
   // 5 — the central opportunity's opening and other "must" cards; then the ordinary draw (many months are quiet)
-  const must = EVENTS.find((e) => e.base && e.must && eligible(e, st, S, true));
+  const must = poolOf(st).find((e) => e.base && e.must && eligible(e, st, S, true));
   if (must && show(st, S, must, uVariant, null, events)) return done(S, events, effects);
   if (u.card < gate) {
-    const pool = EVENTS.filter((e) => e.base && !e.must && eligible(e, st, S, true));
+    const pool = poolOf(st).filter((e) => e.base && !e.must && eligible(e, st, S, true));
     let total = 0; for (const e of pool) total += e.weight || 1;
     if (total > 0) {
       let k = Math.floor(uPick * total), pick = pool[pool.length - 1];
@@ -485,14 +502,14 @@ export function card(st, ctx = {}) {
 }
 /** The text of a character's development (events of type 'turn'). */
 export function turnText(st, id, ctx = {}) {
-  const t = TURNS.find((x) => x.id === id); if (!t) return null;
+  const t = ALL_TURNS.find((x) => x.id === id); if (!t) return null;
   return renderText(t.text, st, { id }, null, ctx.form || formOf(st));
 }
 /** The people as the screens show them (no meters: GDD §4 — relationships are shown as people). */
 export function peopleView(st, ctx = {}) {
   const S = st.story; if (!S || !S.people) return [];
   const form = ctx.form || formOf(st), T = (x) => renderText(x, st, { id: 'people' }, null, form);
-  return ROLES.map((role) => { const p = S.people[role.id]; return { id: p.id, role: two(role.name, p.g), name: p.name, present: castOk(st, S, p.id), met: p.met, left: p.left, closeness: p.closeness, trust: p.trust, title: p.title ? T('{title:' + p.id + '}') : null, wants: T(role.wants), limit: T(role.limit), helps: T(role.helps), remembers: T(role.remembers), memory: p.memory.slice(-5) }; });
+  return [...ROLES, ...LATER_ROLES].filter((role) => S.people[role.id]).map((role) => { const p = S.people[role.id]; return { id: p.id, role: two(role.name, p.g), name: p.name, present: castOk(st, S, p.id), met: p.met, left: p.left, closeness: p.closeness, trust: p.trust, title: p.title ? T('{title:' + p.id + '}') : null, wants: T(role.wants), limit: T(role.limit), helps: T(role.helps), remembers: T(role.remembers), memory: p.memory.slice(-5) }; });
 }
 
 /** Every rule a healthy story state obeys. → list of problems ([] = healthy). */

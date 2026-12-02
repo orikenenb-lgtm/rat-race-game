@@ -4,6 +4,7 @@ import { CH1_FOLLOWUPS } from './ch1_followups.js';
 import { OPP_STAND } from './opp_stand.js';
 import { OPP_COURSE } from './opp_course.js';
 import { SHOP_LIFE, SIGNAL_CARDS, ASSET_NAMES } from './shop_life.js';
+import { LATER_EVENTS } from './later.js';
 
 export const EVENTS = Object.freeze([...CH1_BASE, ...CH1_FOLLOWUPS, ...OPP_STAND, ...OPP_COURSE]);
 
@@ -15,4 +16,4 @@ export const OPPORTUNITIES = Object.freeze([
 ]);
 /** Cards that the board and the scenes start through state.signals — never in the monthly pool (shop_life.js). */
 export const SIGNAL_EVENTS = SHOP_LIFE;
-export { CH1_BASE, CH1_FOLLOWUPS, OPP_STAND, OPP_COURSE, SHOP_LIFE, SIGNAL_CARDS, ASSET_NAMES };
+export { CH1_BASE, CH1_FOLLOWUPS, OPP_STAND, OPP_COURSE, SHOP_LIFE, SIGNAL_CARDS, ASSET_NAMES, LATER_EVENTS };
