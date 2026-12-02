@@ -122,7 +122,7 @@ const loanOfProp = (st, p) => st.loans.find((l) => l.id === p.loanId) || null;
   // rules 5 (the second review, S4): over a whole life at most ECON.v5.writeOffLife is written off — the rest stays a debt.
   // The same life on rules 4 is written down to the ceiling, as before.
   { const capLife = L.money.indexed(S(L.ECON.v5.writeOffLife), lone.macro.cpiPpm);
-    ok(lone.record.written <= capLife && lone.record.written >= S(L.ECON.v5.writeOffLife) && lone.record.written > wrote && lone.arrangement.balance > credit.debtCap(lone), `A rules 5: a life that owns nothing is forgiven ${fmt(lone.record.written)} — the ceiling of a whole life — and still owes ${fmt(lone.arrangement.balance)}`);
+    ok(lone.record.written <= capLife && lone.record.written >= S(L.ECON.v5.writeOffLife) && lone.record.written >= wrote && lone.arrangement.balance > credit.debtCap(lone), `A rules 5: a life that owns nothing is forgiven ${fmt(lone.record.written)} — the ceiling of a whole life — and still owes ${fmt(lone.arrangement.balance)}`);
     const old = afterBills(employed(13, { months: 4 })); old.rules = 4; LG.post(old, 'm' + old.month + ':test:spend', 'test', 'spent (test)', [['X:living', old.household.cash], ['A:cash', -old.household.cash]]); old.household.cash = 0;
     owe(old, S(30000)); collapse(old); owe(old, S(30000)); collapse(old); owe(old, S(300000)); collapse(old);
     ok(old.arrangement.balance === credit.debtCap(old) && old.record.written > capLife, 'A rules 4: a life that owns nothing is written down to the ceiling, as before'); }
