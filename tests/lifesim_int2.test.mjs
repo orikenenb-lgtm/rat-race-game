@@ -8,6 +8,7 @@ import { STORY_PLACES } from '../js/lifesim/content/story_places.js';
 import { storyPlace } from '../js/lifesim/story_place.js';
 import { readFileSync } from 'node:fs';
 import { saves } from '../tools/lifesim-int2-saves.mjs';
+import { createTapGuard } from '../js/lifesim/view3d/tap-guard.js';
 
 const { ok, eq, done } = harness();
 const SV = saves(), state = (k) => L.storage.parse(SV[k].text).state, viewOf = (st) => { const c = G.storyCard(st); return c ? storyPlace(st, c) : null; };
@@ -55,5 +56,25 @@ const ENVS = ['work-cafe', 'office-open', 'meet-room', 'lisbon-street'];
   { const st = state('meet_lisbon'); st.story.people.mentor.g = 'f'; eq(viewOf(st), null, 'W3 a mentor who is a woman: no model (the meeting room has mentor-m)'); }
   { const st = state('lisbon_m'); st.story.current.variant = 'calls'; eq(viewOf(st), null, 'W3 the Lisbon card of a life that only had video calls is the plain card'); }
   { const st = state('lisbon_m'); delete st.story.flags.saw_lisbon; eq(viewOf(st), null, 'W3 … and so is one without the flag of the trip'); }
+}
+/* ------------------------------------------------------------------ T. [life-int2] the tap guard claims one release, not 450 ms
+   (the flake of env_e2e walk "meet-room 1280: a real tap on the floor walks there": the floor tap came < 450 ms after the
+   tap on the cooler, which acts at once beside the player, and the stage took it for the cooler's) */
+{
+  let t = 1000; const L = {}, used = [];
+  const host = { addEventListener: (k, f) => { L[k] = f; }, removeEventListener() {}, getBoundingClientRect: () => ({ left: 0, top: 0 }) };
+  const pts = [{ id: 'pt-cooler', x: 100, y: 50, shown: true }];
+  const G = createTapGuard(host, { points: () => pts, use: (id) => used.push(id), now: () => t });
+  const ev = (type, x, y, id = 1, extra = {}) => ({ type, clientX: x, clientY: y, pointerId: id, button: 0, target: {}, ...extra });
+  const tap = (x, y, id = 1) => { const d = ev('pointerdown', x, y, id), u = ev('pointerup', x, y, id); L.pointerdown(d); L.pointerup(u); return u; };
+  const up1 = tap(101, 51); t += 5;
+  eq(used, ['pt-cooler'], 'T a tap on the marker fires it once, at pointerup');
+  ok(G.claimed(up1) && G.claimed(ev('click', 101, 51, 1, { detail: 1 })), 'T … its own release and the click after it are claimed (the stage and the button do nothing more)');
+  t += 120; const up2 = tap(300, 200);
+  ok(!G.claimed(up2), 'T a tap on the floor 125 ms later is not the marker\'s: the stage walks there');
+  ok(!G.claimed(ev('click', 300, 200, 1, { detail: 1 })) && G.stats().unclaimed === 1, 'T … and its click is not swallowed either (the claim ended with that release)');
+  const up3 = tap(100, 50); t += 600;
+  ok(G.claimed(up3) && !G.claimed(ev('click', 100, 50, 1, { detail: 1 })), 'T a click 600 ms after the marker\'s release is no longer claimed (the window still closes)');
+  ok(!G.claimed(ev('click', 100, 50, 1, { detail: 0 })), 'T a click without a pointer (keyboard) is never claimed');
 }
 done();

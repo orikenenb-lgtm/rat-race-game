@@ -384,6 +384,12 @@ async def sec_tap(b):
         if near:
             await pg.locator(f'#qeStage [data-point="{near[0]["id"]}"]').tap(); await adv(pg, 0.2); f1 = (await ev(pg, f"{ST}.debug.counters"))['fired']
             check(f1 == f0 + 1, f'{tag}: a tap on a marker in range fires its action once, not twice ({f1 - f0})')
+            # [life-int2] … and a real tap on the floor right after it is a walk, not part of the marker's tap (the guard claims that release, not 450 ms)
+            await pg.locator(f'#qeStage [data-point="{near[0]["id"]}"]').tap(); mx, mz = E['far']; g = await ev(pg, f"{ST}.debug.screenOf({mx}, {mz})"); fx, fy = box['x'] + g['x'], box['y'] + g['y']
+            u0 = (await ev(pg, f"{ST}.debug.tap.stats()")).get('unclaimed', 0); on = await pg.evaluate(f"(() => {{ const e = document.elementFromPoint({fx}, {fy}); return e ? e.tagName : null; }})()")
+            await pg.touchscreen.tap(fx, fy); hh = await ev(pg, f"{ST}.debug.hero()"); u1 = (await ev(pg, f"{ST}.debug.tap.stats()")).get('unclaimed', 0); trail = await arrive(pg); h = trail[-1]
+            check(on == 'CANVAS' and u1 == u0 + 1 and hh['travelling'] and ((h['x'] - mx) ** 2 + (h['z'] - mz) ** 2) ** 0.5 < 0.45, f'{tag}: a real tap on the floor at once after a tap on {near[0]["id"]} walks there (under the finger: {on}; ended at {h["x"]}, {h["z"]})')
+            await ev(pg, f"{ST}.debug.place({E['at'][0]}, {E['at'][1]}, 0)"); await adv(pg, 0.4)
         d0 = (await ev(pg, f"{ST}.debug.counters"))['fired']; q = [p for p in await ev(pg, f"{ST}.debug.points()") if p['shown'] and p['id'] not in ('pt-talk', 'pt-exit')][0]
         await pg.locator(f'#qeStage [data-point="{q["id"]}"]').focus(); await pg.keyboard.press('Enter'); await arrive(pg); d1 = (await ev(pg, f"{ST}.debug.counters"))['fired']
         check(d1 == d0 + 1, f'{tag}: Enter on a focused marker ({q["id"]}) still chooses it — a click without a pointer is never swallowed')

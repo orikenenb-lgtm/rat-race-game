@@ -390,7 +390,7 @@ export function createStage(host, opts = {}) {
   function onDown(e) { if (e.button != null && e.button !== 0) return; down = { x: e.clientX, y: e.clientY, t: performance.now() }; }
   function onUp(e) {
     const d = down; down = null; if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10) return;
-    if (guard.claimed()) return;   // [life-env3] this tap was a marker's
+    if (guard.claimed(e)) return;   // [life-env3] this tap was a marker's ([life-int2] this very release, not any within 450 ms)
     if (beat && beat.skippable) { beat.t = beat.dur; S.quietUntil = performance.now() + 600; return; }
     if (performance.now() < (S.quietUntil || 0)) return;
     if (locked()) { S.refused++; return; }

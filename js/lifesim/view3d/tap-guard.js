@@ -10,6 +10,11 @@
 //   3. the action fires once, at pointerup, if the pointer did not travel (a drag is not a tap). The click that the browser
 //      sends afterwards — to whatever is under the finger by then — is swallowed (`claimed()`); a click that comes without a
 //      pointer (keyboard, assistive technology) is never swallowed.
+//   [life-int2] What is claimed is THAT pointer's release and the click after it, not a stretch of time: the stage asks
+//      `claimed(e)` with its own pointerup, which is claimed only when it is the very event the guard answered; and the next
+//      pointer released without a marker (a tap on the floor) ends the claim, so its click is not swallowed either. Before,
+//      any pointerup within 450 ms of a marker's tap counted as that marker's: a real tap on the floor right after a tap on a
+//      marker beside the player (which acts at once) did nothing.
 // This file imports nothing and knows no stage: it is given the markers and a function to call.
 export const GRACE_MS = 150;
 const HIT = 23,   // a marker is a 44 px disc: a pointer further than this from its middle is on the floor beside it
@@ -23,7 +28,7 @@ const HIT = 23,   // a marker is a 44 px disc: a pointer further than this from 
  */
 export function createTapGuard(host, o) {
   const now = o.now || (() => performance.now());
-  const S = { downs: new Map(), upAt: -1e9, claimAt: -1e9, grace: GRACE_MS, fired: 0, late: 0, last: null };
+  const S = { downs: new Map(), upAt: -1e9, claimAt: -1e9, claimUp: null, grace: GRACE_MS, fired: 0, late: 0, last: null, unclaimed: 0 };
   const at = (e) => { const r = host.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
   /** The marker a pointer at (x, y) is aimed at: first one that stood there a moment ago, then one that stands there now. */
   function aimed(x, y) {
@@ -43,8 +48,9 @@ export function createTapGuard(host, o) {
   }
   function onUp(e) {
     const d = S.downs.get(e.pointerId); S.downs.delete(e.pointerId); if (!S.downs.size) S.upAt = now();
-    if (!d || d.id == null || Math.hypot(e.clientX - d.x, e.clientY - d.y) > DRAG_PX) return;
-    S.claimAt = now(); S.fired++; if (d.late) S.late++; S.last = { id: d.id, late: d.late };
+    if (!d) return;
+    if (d.id == null || Math.hypot(e.clientX - d.x, e.clientY - d.y) > DRAG_PX) { if (S.claimUp) { S.claimAt = -1e9; S.claimUp = null; S.unclaimed++; } return; }   // [life-int2] a pointer of its own: the claim of the marker's tap before it is over
+    S.claimAt = now(); S.claimUp = e; S.fired++; if (d.late) S.late++; S.last = { id: d.id, late: d.late };
     o.use(d.id);
   }
   function onCancel(e) { S.downs.delete(e.pointerId); if (!S.downs.size) S.upAt = now(); }
@@ -57,10 +63,15 @@ export function createTapGuard(host, o) {
     held() { return S.downs.size > 0 || now() - S.upAt < HOLD_AFTER_MS; },
     /** The stage tells: this marker is about to stand at (x, y) (or to be hidden: x = null). Remembers where it stood. */
     moved(pt, x, y) { if (pt.shown && (x == null || Math.hypot(pt.x - x, pt.y - y) > 1.5)) pt._tg = { x: pt.x, y: pt.y, at: now() }; },
-    /** Was this click (or pointerup on the floor) already answered by a tap that the guard fired? A click without a pointer never is. */
-    claimed(e) { if (e && e.type === 'click' && e.detail === 0) return false; return now() - S.claimAt < CLAIM_MS; },
+    /** Was this click (or the stage's pointerup) already answered by a tap that the guard fired? A click without a pointer never
+     *  is; a pointerup only when it is the very release the guard answered ([life-int2]). */
+    claimed(e) {
+      if (e && e.type === 'click' && e.detail === 0) return false;
+      if (e && typeof e.type === 'string' && e.type.startsWith('pointer')) return e === S.claimUp;
+      return S.claimUp != null && now() - S.claimAt < CLAIM_MS;
+    },
     setGrace(ms) { S.grace = ms >= 0 ? ms : GRACE_MS; },
-    stats() { return { fired: S.fired, late: S.late, down: S.downs.size, last: S.last, grace: S.grace }; },
+    stats() { return { fired: S.fired, late: S.late, down: S.downs.size, last: S.last, grace: S.grace, unclaimed: S.unclaimed }; },
     dispose() { host.removeEventListener('pointerdown', onDown, true); host.removeEventListener('pointerup', onUp, true); host.removeEventListener('pointercancel', onCancel, true); if (typeof window !== 'undefined') { window.removeEventListener('pointerup', onWinUp, true); window.removeEventListener('pointercancel', onWinUp, true); } },
   };
 }
