@@ -83,7 +83,7 @@ export const FLAT = Object.freeze({
   }),
   CAMERA_BOX: Object.freeze([-6, 1.6, 0.5, 6, 20, 30]),
   /** The same light as the shop's inside (stage.js STAGE_LIGHTS.interior): one small window, so no extra exposure. */
-  LIGHT: Object.freeze({ bg: 0x80776a, exposure: 1.0, hemi: [0xffecd6, 0x9a8870, 1.3], key: [0xffe4c0, 1.9, [1.6, 8, 5.5]], fill: [0xffe2c4, 0.5, [-4, 3, 3]] }),
+  LIGHT: Object.freeze({ bg: 0x80776a, exposure: 1.04, hemi: [0xffecd6, 0x9a8870, 1.3], key: [0xffe4c0, 1.9, [1.6, 8, 5.5]], fill: [0xffe2c4, 0.5, [-4, 3, 3]] }),
   HINT: 'הקשה על הרצפה — ללכת. הקשה על נקודה — לגשת אליה.',
   DRESSINGS,
   /** Which dressing a scene view asks for: `place.variant` ('moving-in' | 'settled'); anything else is 'moving-in'. Pure. */

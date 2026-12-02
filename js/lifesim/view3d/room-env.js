@@ -150,7 +150,8 @@ export function buildRoom(DEF, mats, tier, dress) {
   for (const s of dress.signs || []) { const m = signBoard(s[0], s[1], s[2], s[5] || {}); m.position.set(s[3][0], s[3][1], s[3][2]); m.rotation.y = s[4] || 0; root.add(m); own.push(m); tris += 2; }
 
   // [life-env2] decals: meshes the environment's data makes itself (a menu written on a board, a chart on a whiteboard, a wall clock): { make(), at: [x, y, z], yaw? }
-  for (const d of dress.decals || []) { const m = d.make(); m.position.set(d.at[0], d.at[1], d.at[2]); m.rotation.y = d.yaw || 0; root.add(m); own.push(m); tris += 2; }
+  for (const d of dress.decals || []) { if (d.tiers && !d.tiers.includes(tier.id)) continue; const m = d.make();   // [life-env3] d.tiers: only on these tiers (a drawn top for a kit table that a generated one replaces on high)
+    m.position.set(d.at[0], d.at[1], d.at[2]); m.rotation.y = d.yaw || 0; root.add(m); own.push(m); tris += 2; }
 
   const placed = {};
   const api = {

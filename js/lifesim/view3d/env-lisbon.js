@@ -11,13 +11,14 @@
 // The player here is ten years older (hero-m-30 / hero-f-30 / hero-n-30); the other person is a local at the café table.
 import { suitcaseKit } from './room-kit.js';
 import { cafeChairKit, signPlate, plateDraw } from './work-kit.js';
-import { LPAL, lisbonShell, houseKit, kioskKit, shelterKit, lisbonLampKit, tiledTableKit, parasolKit, planterKit, lemonTreeKit, laundryKit, railingKit, tramKit, parasolTop } from './street-env.js';
+import { LPAL, lisbonShell, houseKit, kioskKit, shelterKit, lisbonLampKit, tiledTableKit, parasolKit, planterKit, lemonTreeKit, laundryKit, railingKit, tramKit, parasolTop, tileTop } from './street-env.js';
 
 const PI = Math.PI, L = 'assets/lifesim/lisbon/';
 export const DRESSINGS = Object.freeze({
   evening: { id: 'evening', label: 'אחר הצהריים', look: {}, marks: [], signs: [],
     decals: [
       { make: () => parasolTop(), at: [-1.4, 2.3, -2.72] },
+      { make: () => tileTop(0.86), at: [-1.4, 0.733, -2.0], tiers: ['low', 'medium'] },   // the kit table's top is drawn tiles: the terrace (table, chairs, parasol) is one style below the high tier
       { text: 'קיוסק', make: () => signPlate(0.86, 0.3, plateDraw('קיוסק', { bg: '#efe6cc', fg: '#2a4a40' }), { text: 'קיוסק' }), at: [-3.3, 1.66, -2.84] },
       { text: 'תחנת החשמלית', make: () => signPlate(1.5, 0.3, plateDraw('תחנת החשמלית', { bg: '#2c4a44', fg: '#f4ead2', border: '#f4ead2' }), { text: 'תחנת החשמלית', px: 768 }), at: [3.67, 1.95, -2.8], yaw: -PI / 2 },
     ] },
@@ -32,9 +33,10 @@ export const DEF = Object.freeze({
   SHELL: lisbonShell,
   /** What lisbonShell builds around the square. */
   STREET: Object.freeze({ ground: [-16, -8, 17, 5], rails: [1.75, 2.65], gap: [0.4, 4.0], front: -5, far: -22, houses: [[-5.6, LPAL.plasterRose], [-1.6, LPAL.plaster], [6.0, LPAL.plaster], [10.0, LPAL.plasterRose]] }),
-  /** Generated props (assets/lifesim/lisbon/, docs/life-sim/ASSETS.md §5). Medium: the house front (one file, four houses), the kiosk, the tiled table and the lamps. */
+  /** Generated props (assets/lifesim/lisbon/, docs/life-sim/ASSETS.md §5). Medium: the house front (one file, four houses), the kiosk and the lamps — the terrace is kit and drawn pieces together. */
   FILES: Object.freeze({
-    townhouse_facade_a: { file: L + 'townhouse_facade_a.glb', tier: 'medium' }, street_kiosk: { file: L + 'street_kiosk.glb', tier: 'medium' }, tiled_cafe_table: { file: L + 'tiled_cafe_table.glb', tier: 'medium' }, lisbon_lamp: { file: L + 'lisbon_lamp.glb', tier: 'medium' },
+    townhouse_facade_a: { file: L + 'townhouse_facade_a.glb', tier: 'medium' }, street_kiosk: { file: L + 'street_kiosk.glb', tier: 'medium' }, lisbon_lamp: { file: L + 'lisbon_lamp.glb', tier: 'medium' },
+    tiled_cafe_table: { file: L + 'tiled_cafe_table.glb', tier: 'high' },
     cafe_chair: { file: 'assets/lifesim/work/cafe_chair.glb', tier: 'high' }, tram_stop_shelter: { file: L + 'tram_stop_shelter.glb', tier: 'high' },
     cobble_planter: { file: L + 'cobble_planter.glb', tier: 'high' }, lemon_tree: { file: L + 'lemon_tree.glb', tier: 'high' }, laundry_line: { file: L + 'laundry_line.glb', tier: 'high' }, balcony_railing: { file: L + 'balcony_railing.glb', tier: 'high' },
     tram_yellow: { file: L + 'tram_yellow.glb', tier: 'high', sat: 0.78 }, suitcase: { file: 'assets/lifesim/rooms/suitcase.glb', tier: 'high', sat: 0.8 },

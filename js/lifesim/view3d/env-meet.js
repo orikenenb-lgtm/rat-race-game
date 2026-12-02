@@ -73,7 +73,7 @@ export const DEF = Object.freeze({
   }),
   CAMERA_BOX: Object.freeze([-6, 1.6, 0.5, 6, 20, 30]),
   /** The shop's inside light (stage.js STAGE_LIGHTS.interior), a touch brighter for the window. */
-  LIGHT: Object.freeze({ bg: 0x80776a, exposure: 1.06, hemi: [0xffecd6, 0x9a8870, 1.3], key: [0xffe4c0, 1.9, [1.6, 8, 5.5]], fill: [0xffe2c4, 0.5, [-4, 3, 3]] }),
+  LIGHT: Object.freeze({ bg: 0x80776a, exposure: 1.04, hemi: [0xffecd6, 0x9a8870, 1.3], key: [0xffe4c0, 1.9, [1.6, 8, 5.5]], fill: [0xffe2c4, 0.5, [-4, 3, 3]] }),
   HINT: 'הקישו על הרצפה כדי ללכת, או על נקודה.',
   DRESSINGS,
   dressOf(view) { return view && view.place && view.place.variant === 'with-rival' ? DRESSINGS['with-rival'] : DRESSINGS.meeting; },

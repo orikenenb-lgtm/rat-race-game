@@ -91,7 +91,7 @@ export function createStage(host, opts = {}) {
     camera = new THREE.PerspectiveCamera(30, 1, 0.3, 80);
     const hemi = new THREE.HemisphereLight(A.hemi[0], A.hemi[1], A.hemi[2]), key = new THREE.DirectionalLight(A.key[0], A.key[1]), fill = new THREE.DirectionalLight(A.fill[0], A.fill[1]);
     key.castShadow = tier.shadow > 0; if (tier.shadow) key.shadow.mapSize.set(tier.shadow, tier.shadow);
-    key.shadow.bias = -0.0005; key.shadow.normalBias = 0.04; key.shadow.radius = 4;
+    key.shadow.bias = -0.0005; key.shadow.normalBias = 0.04; key.shadow.radius = Math.max(1.5, 4 * (tier.shadow || 1024) / 1024 * 5 / (A.shadow || 5));   // [life-env3] the same softness on the floor on every tier and in every place (blur in texels ∝ map size ÷ box size)
     const sc = key.shadow.camera, c = [0, 0, -DEF.SIZE.d / 2], sh = A.shadow || 5; sc.left = -sh; sc.right = sh; sc.top = sh; sc.bottom = -sh;   // [life-env2] LIGHT.shadow: half the side of the shadow box (a street is wider than a room) sc.near = 1; sc.far = 26;
     for (const [l, p] of [[key, A.key[2]], [fill, A.fill[2]]]) { l.target.position.set(c[0], c[1], c[2]); l.position.set(p[0] + c[0], p[1], p[2] + c[2]); }
     scene.add(hemi, key, key.target, fill, fill.target); key.target.updateMatrixWorld(); fill.target.updateMatrixWorld(); lights = { hemi, key, fill };

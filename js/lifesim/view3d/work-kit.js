@@ -120,8 +120,10 @@ export function meetTableKit(b, o = {}) {
 export function meetChairKit(b, o = {}) {
   const col = o.colour || WPAL.meetChair;
   for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.cyl('matte', [x * 0.2, 0.2, z * 0.2], 0.014, 0.42, PAL.black, { seg: 6, rotZ: -x * 0.12, rotX: z * 0.12, ao: 0.85 });
-  b.box('matte', [0, 0.43, 0.02], [0.5, 0.09, 0.5], col, { ao: 0.9 }); b.box('matte', [0, 0.66, -0.24], [0.5, 0.42, 0.09], col, { ao: 0.95, rotX: -0.14 });
-  for (const x of [-1, 1]) b.box('matte', [x * 0.27, 0.58, 0], [0.04, 0.04, 0.36], col, { ao: 1, lift: 0.86 });
+  // [life-env3] a shell, not boxes: a round cushion, a back with a rounded top that wraps a little, arm rests that slope down to the front
+  b.cyl('matte', [0, 0.43, 0.03], 0.27, 0.09, col, { seg: 14, ao: 0.9 }); b.cyl('matte', [0, 0.475, 0.03], 0.23, 0.02, col, { seg: 14, ao: 1, lift: 1.12 });
+  b.box('matte', [0, 0.62, -0.235], [0.46, 0.3, 0.08], col, { ao: 0.95, rotX: -0.14 }); b.cyl('matte', [0, 0.775, -0.257], 0.23, 0.08, col, { seg: 14, rotX: Math.PI / 2 - 0.14, ao: 1 });
+  for (const x of [-1, 1]) { b.box('matte', [x * 0.255, 0.6, -0.17], [0.05, 0.26, 0.1], col, { ao: 0.95, rotY: -x * 0.5, lift: 0.92 }); b.box('matte', [x * 0.275, 0.57, 0.0], [0.04, 0.035, 0.34], col, { ao: 1, lift: 0.84, rotX: 0.1 }); }
   b.blob([0, 0.006, 0], [0.9, 0.9], 0.42);
 }
 /** A whiteboard on a wheeled stand: 1.7 wide, 1.9 high; the board from 0.75 to 1.85. What is on it is a decal. */
@@ -172,7 +174,7 @@ export function workDeskKit(b, o = {}) {
 export function officeChairKit(b, o = {}) {
   const col = o.colour || 0xdedcd6;
   for (let i = 0; i < 5; i++) b.box('satin', [Math.sin(i * 1.2566) * 0.15, 0.05, Math.cos(i * 1.2566) * 0.15], [0.04, 0.03, 0.3], PAL.black, { ao: 1, rotY: i * 1.2566 });
-  b.cyl('satin', [0, 0.25, 0], 0.03, 0.36, PAL.metalDark, { seg: 8 }); b.box('matte', [0, 0.47, 0.02], [0.48, 0.09, 0.46], col, { ao: 0.9 }); b.box('matte', [0, 0.82, -0.22], [0.46, 0.56, 0.09], col, { ao: 0.95, rotX: -0.1 });
+  b.cyl('satin', [0, 0.25, 0], 0.03, 0.36, PAL.metalDark, { seg: 8 }); b.cyl('matte', [0, 0.47, 0.02], 0.25, 0.09, col, { seg: 14, ao: 0.9 }); b.box('matte', [0, 0.76, -0.215], [0.44, 0.4, 0.08], col, { ao: 0.95, rotX: -0.1 }); b.cyl('matte', [0, 0.965, -0.235], 0.22, 0.08, col, { seg: 14, rotX: Math.PI / 2 - 0.1, ao: 1 });   // [life-env3] round seat, rounded top of the back
   for (const x of [-1, 1]) { b.box('satin', [x * 0.27, 0.6, -0.02], [0.03, 0.2, 0.03], PAL.black, { ao: 1 }); b.box('satin', [x * 0.27, 0.7, 0.02], [0.05, 0.03, 0.26], PAL.black, { ao: 1 }); }
   b.blob([0, 0.006, 0], [0.9, 0.9], 0.42);
 }

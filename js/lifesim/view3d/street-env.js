@@ -156,3 +156,12 @@ export function parasolTop(o = {}) {
   for (const m of [cone, skirt, tip]) { m.castShadow = true; m.receiveShadow = false; grp.add(m); }
   return grp;
 }
+/** [life-env3] The top of the kit's terrace table, drawn: blue-and-white tiles in a round, lying flat (one 128 px canvas). `d` = its diameter. */
+export function tileTop(d = 0.86) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d'), n = 6, c = 128 / n;
+  g.beginPath(); g.arc(64, 64, 63, 0, PI * 2); g.clip(); g.fillStyle = '#f2ecdc'; g.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const x = i * c, y = j * c; g.strokeStyle = '#3f6f9c'; g.lineWidth = 1.6; g.strokeRect(x + 1.5, y + 1.5, c - 3, c - 3); g.fillStyle = (i + j) % 2 ? '#3f6f9c' : '#7fa3c4'; g.beginPath(); g.moveTo(x + c / 2, y + 4); g.lineTo(x + c - 4, y + c / 2); g.lineTo(x + c / 2, y + c - 4); g.lineTo(x + 4, y + c / 2); g.closePath(); g.fill(); g.fillStyle = '#f2ecdc'; g.beginPath(); g.arc(x + c / 2, y + c / 2, 2.6, 0, PI * 2); g.fill(); }
+  g.strokeStyle = '#2f3a44'; g.lineWidth = 5; g.beginPath(); g.arc(64, 64, 61, 0, PI * 2); g.stroke();
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  const m = new THREE.Mesh(new THREE.CircleGeometry(d / 2, 24), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, metalness: 0 })); m.rotation.order = 'YXZ'; m.rotation.x = -PI / 2; m.receiveShadow = true; m.name = 'tile-top'; return m;
+}

@@ -20,8 +20,10 @@ export function bedKit(b, o = {}) {
   for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.box('matte', [x * (w / 2 - 0.05), 0.06, z * (l / 2 - 0.05)], [0.07, 0.12, 0.07], PAL.woodDark, { ao: 0.7 });
   b.box('matte', [0, 0.52, -l / 2 + 0.03], [w, 0.86, 0.06], col, { ao: 0.8 });
   b.box('matte', [0, 0.37, 0.02], [w - 0.06, 0.18, l - 0.1], RPAL.mattress, { ao: 0.86 });
-  b.box('matte', [0, 0.5, -l / 2 + 0.33], [w * 0.62, 0.1, 0.36], RPAL.pillow, { ao: 0.9 });
-  b.box('matte', [0, 0.475, l * 0.17], [w - 0.02, 0.05, l * 0.62], bl, { ao: 0.9 });
+  // [life-env3] a made bed, not slabs: a soft pillow, the sheet folded back over the blanket, a band across the blanket, its edge hanging over the side
+  b.ball('matte', [0, 0.5, -l / 2 + 0.33], 0.2, RPAL.pillow, { squash: 0.34, ao: 0.88 }); b.box('matte', [0, 0.49, -l / 2 + 0.33], [w * 0.6, 0.07, 0.3], RPAL.pillow, { ao: 0.92 });
+  b.box('matte', [0, 0.475, l * 0.17], [w - 0.02, 0.05, l * 0.62], bl, { ao: 0.9 }); b.box('matte', [0, 0.482, l * 0.17 - l * 0.31 + 0.07], [w - 0.01, 0.05, 0.14], RPAL.linen, { ao: 1 });
+  b.box('matte', [0, 0.503, l * 0.3], [w - 0.02, 0.006, 0.16], bl, { ao: 1, lift: 0.8 }); for (const x of [-1, 1]) b.box('matte', [x * (w / 2 - 0.005), 0.4, l * 0.17], [0.012, 0.16, l * 0.6], bl, { ao: 0.86, lift: 0.9 });
   b.box('matte', [0, 0.36, l / 2 - 0.035], [w - 0.02, 0.24, 0.03], bl, { ao: 0.8 });
   b.blob([0, 0.006, 0], [w + 0.7, l + 0.7], 0.5);
 }
@@ -30,7 +32,7 @@ export function mattressKit(b, o = {}) {
   const l = o.l || 1.9, w = o.w || 0.95;
   b.box('matte', [0, 0.1, 0], [l, 0.2, w], RPAL.mattress, { ao: 0.8 });
   b.box('matte', [0.02, 0.215, 0], [l - 0.04, 0.03, w - 0.04], RPAL.linen, { ao: 1 });
-  b.box('matte', [-l / 2 + 0.3, 0.28, 0], [0.4, 0.1, w * 0.62], RPAL.pillow, { ao: 0.9 });
+  b.ball('matte', [-l / 2 + 0.3, 0.28, 0], 0.21, RPAL.pillow, { squash: 0.3, ao: 0.88 }); b.box('matte', [-l / 2 + 0.3, 0.27, 0], [0.34, 0.07, w * 0.6], RPAL.pillow, { ao: 0.92 }); b.box('matte', [l * 0.22 - l * 0.21 + 0.05, 0.268, 0.02], [0.1, 0.07, w - 0.07], RPAL.linen, { ao: 1, rotY: 0.04 });   // [life-env3] a soft pillow, the sheet folded back
   b.box('matte', [l * 0.22, 0.26, 0.02], [l * 0.42, 0.07, w - 0.08], o.blanket || RPAL.blanketWarm, { ao: 0.9, rotY: 0.04 });
   b.blob([0, 0.006, 0], [l + 0.5, w + 0.5], 0.5);
 }
