@@ -31,10 +31,11 @@ export function startEnvQA({ main, app, live }) {
     who: q.get('who'), pose: q.get('pose') === 'sit' ? 'sit' : 'stand', hero: pick(q.get('hero'), ['m', 'f', 'n'], 'n'), reduced: q.get('motion') === 'reduce' ? true : q.get('motion') === 'full' ? false : 'auto', lite: q.get('lite') === '1', intro: q.get('intro') === '1',
   };
   const E2 = ENV2[cfg.env] || null, whoList = E2 ? E2.who : WHO[cfg.env];   // [life-env2]
+  if (E2) cfg.variant = pick(q.get('variant'), E2.variants.map((v) => v[0]), E2.variants[0][0]);   // [life-env3] a dressing of an ENV2 place (the meeting room with the rival)
   cfg.who = pick(cfg.who, whoList.map((w) => w[0]), E2 ? E2.whoDefault : cfg.env === 'home-room' ? 'f' : 'none');
   const T = { mod: null, importFailed: false, stage: null, status: 'none', reason: null, flow: 'scene-active', done: new Set(), dialogue: false, token: 0, out: false, timer: 0 };
   const say = (t) => { live.textContent = ''; setTimeout(() => { live.textContent = t; }, 30); };
-  const view = () => (E2 ? E2.view({ who: cfg.who, pose: cfg.pose, done: [...T.done], dialogue: T.dialogue }) : cfg.env === 'home-room'
+  const view = () => (E2 ? E2.view({ who: cfg.who, pose: cfg.pose, done: [...T.done], dialogue: T.dialogue, variant: cfg.variant }) : cfg.env === 'home-room'
     ? homeView({ background: cfg.bg, parent: cfg.who === 'none' ? null : cfg.who, pose: cfg.pose, done: [...T.done], dialogue: T.dialogue })
     : flatView({ variant: cfg.variant, friend: cfg.who === 'friend', pose: cfg.pose, done: [...T.done], dialogue: T.dialogue }));
 
@@ -63,7 +64,7 @@ export function startEnvQA({ main, app, live }) {
         h('section', { class: 'ls-panel qa-group', 'aria-labelledby': 'qeActH' }, h('h2', { id: 'qeActH', text: 'פעולות בסצנה' }),
           h('p', { class: 'note', text: 'זו הרשימה המלאה. כל נקודה שבתמונה היא אחת מהשורות כאן.' }), actsEl, dlgEl),
         group('איכות', 'qeQual', QUALITY.map((c) => [c, QUALITY_LABEL[c]]), 'quality', () => cfg.quality, (v) => set('quality', v)),
-        E2 ? null : cfg.env === 'home-room' ? group('רקע המשפחה', 'qeBg', BACKGROUND_IDS.map((c) => [c, BG_LABEL[c]]), 'bg', () => cfg.bg, (v) => set('bg', v)) : group('מצב הדירה', 'qeVar', VARIANT_IDS.map((c) => [c, VARIANT_LABEL[c]]), 'variant', () => cfg.variant, (v) => set('variant', v)),
+        E2 ? (E2.variants.length > 1 ? group('מצב המקום', 'qeVar', E2.variants, 'variant', () => cfg.variant, (v) => set('variant', v)) : null) : cfg.env === 'home-room' ? group('רקע המשפחה', 'qeBg', BACKGROUND_IDS.map((c) => [c, BG_LABEL[c]]), 'bg', () => cfg.bg, (v) => set('bg', v)) : group('מצב הדירה', 'qeVar', VARIANT_IDS.map((c) => [c, VARIANT_LABEL[c]]), 'variant', () => cfg.variant, (v) => set('variant', v)),
         group('מי עוד בחדר', 'qeWho', whoList, 'who', () => cfg.who, (v) => { cfg.who = v; url(); press(); render(); }),
         h('section', { class: 'ls-panel qa-group' }, h('h2', { text: 'הגדרות' }),
           h('label', { class: 'ls-check', for: 'qePose' }, poseBox, h('span', { text: E2 ? E2.poseLabel : cfg.env === 'home-room' ? 'ההורה יושב על קצה המיטה' : 'החבר יושב ליד השולחן' })),
@@ -75,7 +76,7 @@ export function startEnvQA({ main, app, live }) {
 
   function url() {
     const p = new URLSearchParams(location.search); p.set('env', cfg.env); p.set('q', cfg.quality); p.set('who', cfg.who);
-    if (cfg.env === 'home-room') p.set('bg', cfg.bg); else if (!E2) p.set('variant', cfg.variant);
+    if (cfg.env === 'home-room') p.set('bg', cfg.bg); else if (!E2 || E2.variants.length > 1) p.set('variant', cfg.variant);
     if (cfg.pose === 'sit') p.set('pose', 'sit'); else p.delete('pose'); if (cfg.lite) p.set('lite', '1'); else p.delete('lite');
     history.replaceState(null, '', location.pathname + '?' + p.toString());
   }

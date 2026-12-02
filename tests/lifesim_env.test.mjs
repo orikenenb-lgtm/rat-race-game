@@ -30,7 +30,7 @@ const TIERS = ['low', 'medium', 'high'];
 const { ENV2_IDS, ENV2 } = await import('../js/lifesim/view3d/env-views-more.js');
 const DEF2 = {}; for (const id of ENV2_IDS) DEF2[id] = (await import('../js/lifesim/view3d/' + ENV2[id].mod.slice(2))).DEF;
 const ENVS = [[HOME, HOME_DRESS, (d, o) => homeView({ background: d, ...o }), ['f', 'm', null].map((g) => ({ parent: g }))], [FLAT, FLAT_DRESS, (d, o) => flatView({ variant: d, ...o }), [{ friend: false }, { friend: true }]],
-  ...ENV2_IDS.map((id) => [DEF2[id], DEF2[id].DRESSINGS, (d, o) => ENV2[id].view(o), [{ who: 'none' }, { who: ENV2[id].whoDefault }]])];
+  ...ENV2_IDS.map((id) => [DEF2[id], DEF2[id].DRESSINGS, (d, o) => ENV2[id].view({ ...o, variant: d }), [{ who: 'none' }, { who: ENV2[id].whoDefault }]])];
 const OLD = new Set([HOME, FLAT]);
 
 // --- ids and the pieces every environment must name (the stage reads exactly these)

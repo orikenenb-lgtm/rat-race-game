@@ -10,15 +10,18 @@ import { meetTableKit, meetChairKit, whiteboardKit, coolerKit, plantKit, sideboa
 
 const PI = Math.PI, W = 'assets/lifesim/work/';
 const LOOK = { wall: 0xeee9df, wallSide: 0xe4dfd3, floor: 0x8f98a0, floorLine: 0x848d95, tiles: 0.55, skirt: 0xf7f3ea, door: 0xb08a66, frame: 0xf7f3ea };
-export const DRESSINGS = Object.freeze({
-  meeting: { id: 'meeting', label: 'פגישה', look: LOOK, marks: [],
+const MEETING = { id: 'meeting', label: 'פגישה', look: LOOK, marks: [],
     signs: [['חדר ישיבות', 0.5, 0.16, [-1.75, 1.72, -4.968], 0, { bg: 0xf7f3e8, fg: 0x2b3f5c, border: 0x8f98a0 }]],
     decals: [
       { text: 'תוכנית צמיחה', make: () => decal(1.42, 0.94, chartDraw('תוכנית צמיחה')), at: [-0.2, 1.3, -4.462] },
       { make: () => decal(0.42, 0.42, clockDraw(), { alpha: true, px: 256 }), at: [-2.393, 2.0, -2.3], yaw: PI / 2 },
       { make: () => decal(0.8, 0.58, printDraw({ kind: 'plan', frame: '#3d434a', caption: 'העיר שלנו' })), at: [-2.393, 1.6, -1.2], yaw: PI / 2 },
       { make: () => decal(0.9, 0.62, printDraw({ colours: ['#dfe7ea', '#9fb3c0', '#5f7f93', '#f3e3b8'], frame: '#3d434a' })), at: [2.393, 1.75, -2.45], yaw: -PI / 2 },
-    ] },
+    ] };
+export const DRESSINGS = Object.freeze({
+  meeting: MEETING,
+  /** [life-env3] the same room for the scenes with the rival in it (EXTRAS below): `place.variant === 'with-rival'` */
+  'with-rival': { ...MEETING, id: 'with-rival', label: 'פגישה עם המתחרה' },
 });
 
 export const DEF = Object.freeze({
@@ -60,6 +63,8 @@ export const DEF = Object.freeze({
     castOf: () => 'mentor-m',
     label: (c) => (c && c.name ? c.name + ' · ' : '') + 'המנטור',
   }),
+  /** [life-env3] The rival (extras.js), only in the dressing `with-rival`: he stands by the window with his eyes on the table. A second body of the mentor's model: dark suit, dark hair, taller. */
+  EXTRAS: Object.freeze([{ id: 'rival', of: 'npc', in: ['with-rival'], scale: 1.06, look: { hue: 0, cloth: [0.17, 0.2, 0.32], hair: [0.3, 0.26, 0.24] }, stand: { pos: [2.05, -3.3], yaw: -1.0, look: [0, -2.2] } }]),
   ENTRY: Object.freeze({ door: { pos: [-1.65, -4.1], yaw: 0 }, inside: { pos: [0, -0.6], yaw: 0 } }),
   CAMERAS: Object.freeze({
     room: { target: [0, 0.95, -2.2], dir: [0, 0.5, 1], w: 2.55, h: 2.35, fov: 34, follow: 0.5, followMax: 0.5 },
@@ -71,5 +76,5 @@ export const DEF = Object.freeze({
   LIGHT: Object.freeze({ bg: 0x80776a, exposure: 1.06, hemi: [0xffecd6, 0x9a8870, 1.3], key: [0xffe4c0, 1.9, [1.6, 8, 5.5]], fill: [0xffe2c4, 0.5, [-4, 3, 3]] }),
   HINT: 'הקישו על הרצפה כדי ללכת, או על נקודה.',
   DRESSINGS,
-  dressOf() { return DRESSINGS.meeting; },
+  dressOf(view) { return view && view.place && view.place.variant === 'with-rival' ? DRESSINGS['with-rival'] : DRESSINGS.meeting; },
 });

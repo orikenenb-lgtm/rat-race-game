@@ -53,7 +53,7 @@ export const DEF = Object.freeze({
     { key: 'mop', kit: (b) => mopKit(b, { s: 0.6 }), at: [-2.12, -3.62], foot: [0.5, 0.45], prop: 'mop_bucket', scale: 0.6 },
     { key: 'table-a', kit: (b) => roundTableKit(b), at: [-1.35, -1.3], foot: [0.67, 0.67], prop: 'cafe_table_round' },
     { key: 'cups-a', kit: (b) => cupsKit(b, { n: 2, jar: false }), at: [-1.42, -1.26], y: 0.745 },
-    { key: 'chair-a', kit: (b) => cafeChairKit(b), at: [-1.92, -1.3], yaw: PI / 2, foot: [0.42, 0.42], prop: 'cafe_chair' },
+    { key: 'chair-a', kit: (b) => cafeChairKit(b), at: [-2.01, -1.3], yaw: PI / 2, foot: [0.42, 0.42], prop: 'cafe_chair' },
     { key: 'table-b', kit: (b) => roundTableKit(b), at: [1.0, -1.3], foot: [0.67, 0.67], prop: 'cafe_table_round' },
     { key: 'chair-b1', kit: (b) => cafeChairKit(b), at: [0.34, -1.3], yaw: PI / 2, foot: [0.42, 0.42], prop: 'cafe_chair' },
     { key: 'chair-b2', kit: (b) => cafeChairKit(b), at: [1.66, -1.3], yaw: -PI / 2, foot: [0.42, 0.42], prop: 'cafe_chair' },
@@ -75,6 +75,8 @@ export const DEF = Object.freeze({
     castOf: () => 'manager-f',
     label: (c) => (c && c.name ? c.name + ' · ' : '') + 'מנהלת המשמרת',
   }),
+  /** [life-env3] A customer at the west table (extras.js): a second body of the shift manager's model in other clothes, darker hair, a little taller; she lifts her cup now and then. */
+  EXTRAS: Object.freeze([{ id: 'customer', of: 'npc', scale: 1.04, look: { hue: 150, cloth: [0.8, 0.86, 0.95], hair: [0.42, 0.4, 0.42] }, seat: { at: [-1.59, -1.3], face: PI / 2, table: { h: 0.74, edge: -0.09, in: 0.03 }, sip: true } }]),
   ENTRY: Object.freeze({ door: { pos: [0.45, -3.75], yaw: 0 }, inside: { pos: [0.5, -2.2], yaw: 0 } }),
   CAMERAS: Object.freeze({
     room: { target: [0, 0.95, -2.35], dir: [0, 0.5, 1], w: 2.55, h: 2.45, fov: 34, follow: 0.5, followMax: 0.5 },

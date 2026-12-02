@@ -26,7 +26,7 @@ export function footRect(it) {
 /** The walking area of a dressing: the floor pulled in from the walls, and everything with a footprint as an obstacle. */
 export function roomNav(DEF, dress, extra = []) {
   const { w, d } = DEF.SIZE, m = DEF.NAV.margin;
-  return { radius: DEF.NAV.radius, cell: DEF.NAV.cell, walk: DEF.NAV.walk || [[-w / 2 + m, -d + m, w / 2 - m, -DEF.NAV.front]], block: [...roomItems(DEF, dress).filter((it) => it.foot).map(footRect), ...extra] };
+  return { radius: DEF.NAV.radius, cell: DEF.NAV.cell, walk: DEF.NAV.walk || [[-w / 2 + m, -d + m, w / 2 - m, -DEF.NAV.front]], block: [...roomItems(DEF, dress).filter((it) => it.foot).map(footRect), ...(DEF.EXTRAS || []).filter((x) => x.stand && (!x.in || x.in.includes(dress.id))).map((x) => [x.stand.pos[0] - 0.12, x.stand.pos[1] - 0.12, x.stand.pos[0] + 0.12, x.stand.pos[1] + 0.12]), ...extra] };   // [life-env3] a standing extra (extras.js) is walked around
 }
 /** The prop files a tier downloads for a dressing. → [[fileKey, url], …] (each file once, however many items use it) */
 export function roomProps(DEF, dress, tierId) {

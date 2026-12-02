@@ -74,11 +74,13 @@ export const DEF = Object.freeze({
     castOf: () => 'local-m',
     label: (c) => (c && c.name ? c.name + ' · ' : '') + 'שכן מהרחוב',
   }),
+  /** [life-env3] A passer-by (extras.js) walks up and down the far pavement of the side street — a lane the player cannot enter. A second body of the neighbour's model in other clothes, grey hair, shorter. */
+  EXTRAS: Object.freeze([{ id: 'passer', of: 'npc', scale: 0.95, look: { hue: 200, cloth: [0.95, 0.8, 0.7], hair: [1.5, 1.5, 1.55] }, walk: { path: [[3.3, -5.6], [3.3, -10.2]], pause: 2.2 } }]),
   ENTRY: Object.freeze({ door: { pos: [1.35, -1.75], yaw: -0.3 }, inside: { pos: [1.0, -0.9], yaw: 0 } }),
   CAMERAS: Object.freeze({
     // the camera looks along the ground, not down on it: the fronts stand whole in the picture, with their top floor, the roof line and sky above
     room: { target: [0.2, 2.9, -3.0], dir: [0, 0.13, 1], w: 3.4, h: 3.0, fov: 34, follow: 0.5, followMax: 2.2,
-      fit: { always: true, items: false, margin: [6, 34, 6, 58], pan: 0.3, pts: [[-4.3, 0, -2.7], [-4.3, 2.3, -3.4], [4.4, 0, -1.6], [4.4, 2.0, -1.6], [-1.6, 6.35, -5.0], [2.2, 6.35, -5.0], [0, 0, -0.45]] } },
+      fit: { always: true, items: false, margin: [6, 34, 6, 58], pan: 0.08, pts: [[-4.3, 0, -2.7], [-4.3, 2.3, -3.4], [4.4, 0, -1.6], [4.4, 2.0, -1.6], [-1.6, 6.35, -5.0], [2.2, 6.35, -5.0], [0, 0, -0.45]] } },
     talk: { dir: [0.5, 0.3, 1], w: 1.6, h: 1.35, fov: 30 },
     arrive: { target: [0.5, 1.6, -3.0], dir: [0.1, 0.6, 1], w: 5.0, h: 4.0, fov: 34, follow: 0, followMax: 0 },
   }),

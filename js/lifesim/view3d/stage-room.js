@@ -27,7 +27,8 @@ import { buildRoom, roomNav, roomProps, loadRoomProp, roomItems, footRect } from
 import { HOME } from './env-home.js';
 import { FLAT } from './env-flat.js';
 import { createTapGuard } from './tap-guard.js';   // [life-env3] a tap lands on the marker it was aimed at
-import { createSeatPose } from './seat-pose.js';   // [life-env3] the arms and the facing of a seated person
+import { createSeatPose } from './seat-pose.js';
+import { recolour } from './extras.js';   // [life-env3] people who are only there: recoloured second bodies of a loaded model   // [life-env3] the arms and the facing of a seated person
 
 /** The environments this stage plays, by `place.env`. */
 export const ROOM_ENVS = Object.freeze({ [HOME.id]: HOME, [FLAT.id]: FLAT });
@@ -43,6 +44,7 @@ export function createStage(host, opts = {}) {
   const DEF = O.def || ROOM_ENVS[O.env] || HOME;   // [life-env2] an environment that is not one of the two above arrives as data (opts.def: env-cafe.js, env-meet.js, env-office.js, env-lisbon.js) — its module is fetched by the caller, never by this file
   const S = { status: 'loading', reason: null, phase: 'loading', tier: null, gl: null, disposed: false, paused: false, hidden: false, off: false, reduced: false, zone: 'in', cam: 'room',
     flow: null, view: null, pending: null, goal: null, seat: null, keys: new Set(), recoveries: 0, replans: 0, fired: 0, refused: 0, renders: 0, lost: false, load: { ms: 0, bytes: 0, firstFrameMs: 0 }, autoStepped: 0, waved: false, top: false };
+  let extras = [];   // [life-env3]
   let renderer = null, canvas = null, scene = null, camera = null, lights = null, mats = null, env = null, nav = null, floor = null, model = null, dress = null;
   let clips = null, hero = null, npc = null, ring = null, blobTex = null, raf = 0, last = 0, camAnim = null, beat = null, sayT = null, npcWant = null, npcLoading = false;
   const frames = []; let adaptT = 0, lastInfo = { calls: 0, triangles: 0 }, t0 = performance.now(), loadToken = { aborted: false };
@@ -71,7 +73,7 @@ export function createStage(host, opts = {}) {
   const locked = () => S.phase !== 'play' || S.flow !== 'scene-active';
   function refreshLock() { const l = locked(); host.dataset.locked = l ? '1' : '0'; pointsEl.inert = l; if (l) { S.keys.clear(); moreEl.hidden = true; menuEl.hidden = true; menuSig = '~'; } }
   const reducedNow = () => (O.reducedMotion === 'auto' ? !!(mql && mql.matches) : !!O.reducedMotion);
-  function applyReduced() { S.reduced = reducedNow(); host.dataset.motion = S.reduced ? 'reduce' : 'full'; for (const c of [hero, npc]) if (c) c.anim.setAmbient(S.reduced ? 0 : 1); S.dirty = true; }
+  function applyReduced() { S.reduced = reducedNow(); host.dataset.motion = S.reduced ? 'reduce' : 'full'; for (const c of [hero, npc, ...extras]) if (c) c.anim.setAmbient(S.reduced ? 0 : 1); S.dirty = true; }
 
   /* ---------------------------------------------------------------- renderer, scene, lights (the shop's inside light) */
   function buildRenderer() {
@@ -179,6 +181,7 @@ export function createStage(host, opts = {}) {
       ring = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.22, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, toneMapped: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.016; ring.renderOrder = 3; scene.add(ring);
       applyReduced(); resize();
       if (S.view) applyView(S.view, true); else if (O.cast) wantNpc(O.cast);
+      syncExtras();
       setCam(O.intro && !S.reduced ? 'arrive' : wantCam(), true);
       setStatus('ready'); tick(0, null, true); S.load.firstFrameMs = Math.round(performance.now() - t0); setPhase('intro'); start();
       return api.state();
@@ -200,11 +203,39 @@ export function createStage(host, opts = {}) {
       if (!TIERS[S.tier].shadow) obj.traverse((q) => { q.castShadow = false; }); env.addProp(key, obj); S.props.loaded++; S.dirty = true; start();
     }, () => { if (env === mine) S.props.failed++; });
   }
-  function makeActor(root, tracks, walkSpeed, height, arms) {
-    const rig = createRig(root, { scale: 1, height }), anim = createAnimator(rig, { clips: tracks, walkClipSpeed: walkSpeed, arms }); scene.add(rig.group, anim.props);
+  function makeActor(root, tracks, walkSpeed, height, arms, scale = 1) {
+    const rig = createRig(root, { scale, height }), anim = createAnimator(rig, { clips: tracks, walkClipSpeed: walkSpeed, arms }); scene.add(rig.group, anim.props);
     if (!blobTex) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(0,0,0,0.85)'); r.addColorStop(0.5, 'rgba(0,0,0,0.4)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); blobTex = new THREE.CanvasTexture(c); }
     const blob = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.75), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, opacity: TIERS[S.tier].shadow ? 0.3 : 0.5, color: 0x1c140c, toneMapped: false })); blob.rotation.x = -Math.PI / 2; blob.position.y = 0.018; blob.renderOrder = 2; scene.add(blob);
     return { root, rig, anim, blob, label: '', seat: null, arms: createSeatPose(rig, anim) };   // [life-env3]
+  }
+
+  /* ---------------------------------------------------------------- [life-env3] extras (extras.js): a customer, a rival, a passer-by */
+  function dropExtra(x) { scene.remove(x.rig.group, x.anim.props, x.blob); x.anim.disposeProps(); x.blob.geometry.dispose(); x.blob.material.dispose(); x.root.traverse((o) => { if (o.isMesh) { o.material.dispose(); if (o.skeleton) o.skeleton.dispose(); } }); }
+  /** Bring the extras in line with the place: each needs its dressing and the body it is made from (the other person's own model, or the player's). */
+  function syncExtras() {
+    if (!scene || !hero) return; const tier = TIERS[S.tier];
+    const want = (DEF.EXTRAS || []).filter((x) => (!x.in || (dress && x.in.includes(dress.id))) && (x.of === 'hero' || (npc && S.npcCast !== 'hero-copy')));
+    extras = extras.filter((x) => { const keep = want.includes(x.def) && x.src === (x.def.of === 'hero' ? S.heroCast : S.npcCast); if (!keep) dropExtra(x); return keep; });
+    for (const X of want) {
+      if (extras.some((x) => x.def === X)) continue; const from = X.of === 'hero' ? hero : npc, res = X.of === 'hero' ? S.heroRes : S.npcRes;
+      const body = cloneCharacter(from.root, tier, [0.93, 0.89, 0.85]); body.traverse((o) => { const r = o.isBone && from.rig.rest[o.name]; if (r) { o.quaternion.copy(r.q); o.position.copy(r.p); } });   // the copy starts from the rest pose of the file, not from the pose its source is in right now
+      const a = makeActor(body, X.of === 'hero' ? clips : S.npcClips, res.walkSpeed, res.height, res.arms || 0, X.scale || 1);
+      recolour(a.root, a.rig, X.look || {}); a.root.traverse((o) => { if (o.isMesh) o.castShadow = false; }); a.def = X; a.src = X.of === 'hero' ? S.heroCast : S.npcCast; a.anim.setAmbient(S.reduced ? 0 : 1);
+      if (X.seat) { a.anim.place(X.seat.at[0], X.seat.at[1], X.seat.face); a.arms.set({ table: X.seat.table, sip: !!X.seat.sip }); a.anim.play('sit', { seat: false, hold: true, upright: true }); for (let i = 0; i < 90; i++) a.anim.update(1 / 30); }   // already seated when first seen
+      else if (X.stand) a.anim.place(X.stand.pos[0], X.stand.pos[1], X.stand.yaw);
+      else if (X.walk) { a.anim.place(X.walk.path[0][0], X.walk.path[0][1], 0); a.leg = 0; a.wait = 0.5; }
+      extras.push(a);
+    }
+    S.dirty = true;
+  }
+  function extrasStep(dt) {
+    for (const x of extras) {
+      const X = x.def;
+      if (X.walk && !S.reduced && !x.anim.travelling) { x.wait -= dt; if (x.wait <= 0) { x.leg = 1 - x.leg; x.anim.walkPath([X.walk.path[x.leg]]); x.wait = X.walk.pause || 2; } }
+      if (X.stand && X.stand.look) x.anim.setLook(wrap(Math.atan2(X.stand.look[0] - X.stand.pos[0], X.stand.look[1] - X.stand.pos[1]) - x.anim.yaw));
+      x.anim.update(dt);
+    }
   }
 
   /* ---------------------------------------------------------------- the other person */
@@ -216,16 +247,16 @@ export function createStage(host, opts = {}) {
     if (npcLoading) return; npcLoading = true; const token = loadToken, tier = TIERS[S.tier];
     const add = (a, castId) => {
       npcLoading = false; if (S.disposed || token.aborted || !scene || !npcWant) { scene && scene.remove(a.rig.group, a.anim.props, a.blob); a.anim.disposeProps(); a.blob.geometry.dispose(); a.blob.material.dispose(); disposeObject(a.root); return; }
-      npc = a; S.npcCast = castId; npc.label = DEF.NPC.label(npcWant); nameEl.textContent = npc.label; npc.anim.setAmbient(S.reduced ? 0 : 1);
+      npc = a; S.npcCast = castId; syncExtras(); npc.label = DEF.NPC.label(npcWant); nameEl.textContent = npc.label; npc.anim.setAmbient(S.reduced ? 0 : 1);
       npc.anim.place(DEF.NPC.spot.pos[0], DEF.NPC.spot.pos[1], DEF.NPC.spot.yaw); buildNav();
       if (npcWant.pose === 'sit') poseNpc(true, true);
       if (S.flow === 'dialogue') npc.anim.play('talk', { hold: true });
       pointSig = ''; if (S.view) buildPoints(S.view); S.dirty = true; start();
     };
-    loadCast(id, tier, O.base, { signal: token, timeoutMs: LOAD_TIMEOUT_MS }).then((other) => { if (S.disposed || token.aborted || !scene) { npcLoading = false; return disposeObject(other.model); } S.load.bytes += other.bytes; add(makeActor(other.model, other.clips, other.walkSpeed, other.height, other.arms), id); },
+    loadCast(id, tier, O.base, { signal: token, timeoutMs: LOAD_TIMEOUT_MS }).then((other) => { if (S.disposed || token.aborted || !scene) { npcLoading = false; return disposeObject(other.model); } S.load.bytes += other.bytes; S.npcClips = other.clips; S.npcRes = { walkSpeed: other.walkSpeed, height: other.height, arms: other.arms }; add(makeActor(other.model, other.clips, other.walkSpeed, other.height, other.arms), id); },
       (e) => { if (S.disposed || token.aborted || !scene || !model) { npcLoading = false; return; } console.warn('stage-room: the other person\'s model did not load, using a copy of the player\'s', e && e.reason); add(makeActor(cloneCharacter(model, tier), clips, S.heroRes.walkSpeed, S.heroRes.height), 'hero-copy'); });
   }
-  function dropNpc() { if (!npc) return; scene.remove(npc.rig.group, npc.anim.props, npc.blob); npc.anim.disposeProps(); npc.blob.geometry.dispose(); npc.blob.material.dispose(); disposeObject(npc.root); npc = null; S.npcCast = null; S.waved = false; buildNav(); pointSig = ''; S.dirty = true; }
+  function dropNpc() { if (!npc) return; const gone = npc; npc = null; syncExtras(); npc = gone; scene.remove(npc.rig.group, npc.anim.props, npc.blob); npc.anim.disposeProps(); npc.blob.geometry.dispose(); npc.blob.material.dispose(); disposeObject(npc.root); npc = null; S.npcCast = null; S.waved = false; buildNav(); pointSig = ''; S.dirty = true; }
   /** The other person sits down on their seat, or goes back to where they stand. They walk there on the same grid as the player. */
   function poseNpc(sit, instant) {
     const T = DEF.NPC, want = sit && T.seat ? 'sit' : 'stand'; if (!npc || npc.pose === want) return; npc.pose = want;
@@ -244,7 +275,7 @@ export function createStage(host, opts = {}) {
 
   /* ---------------------------------------------------------------- the view → the place and its points */
   function applyView(view, first) {
-    const d = DEF.dressOf(view, O); if (d !== dress) { buildEnv(d); if (!S.seat && !floor.walkable(hero.anim.position.x, hero.anim.position.z)) recover('place'); }
+    const d = DEF.dressOf(view, O); if (d !== dress) { buildEnv(d); syncExtras(); if (!S.seat && !floor.walkable(hero.anim.position.x, hero.anim.position.z)) recover('place'); }
     wantNpc((view.cast && view.cast[0]) || null);
     buildPoints(view);
     const now = { lines: view.dialogue ? view.dialogue.lines.length : -1 };
@@ -396,7 +427,7 @@ export function createStage(host, opts = {}) {
   /* ---------------------------------------------------------------- one frame */
   function sim(dt) {
     keyWalk();
-    hero.anim.update(dt); travel(dt); seatStep(dt);
+    hero.anim.update(dt); travel(dt); seatStep(dt); extrasStep(dt);
     if (npc) {
       npc.anim.update(dt);
       if (npc.seat === 'going' && !npc.anim.travelling) { npc.anim.play('sit', { seat: false, hold: true, upright: true }); npc.seat = 'sat'; if (S.flow === 'dialogue') npc.anim.play('talk', { hold: true }); }
@@ -416,8 +447,8 @@ export function createStage(host, opts = {}) {
   function tick(dt, now, force) {
     if (!hero) return;
     for (let rem = Math.min(dt, 0.5); rem > 1e-5;) { const step = Math.min(rem, 1 / 30); sim(step); rem -= step; }
-    for (const c of [hero, npc]) if (c) { const b = c.rig.bone.Hips; if (b) { b.getWorldPosition(_w); c.blob.position.set(_w.x, 0.018, _w.z + 0.04); } }   // the blob stays under the body, also on a seat
-    const moving = hero.anim.moving || (npc && npc.anim.moving) || camAnim || beat || S.keys.size;
+    for (const c of [hero, npc, ...extras]) if (c) { const b = c.rig.bone.Hips; if (b) { b.getWorldPosition(_w); c.blob.position.set(_w.x, 0.018, _w.z + 0.04); } }   // the blob stays under the body, also on a seat
+    const moving = hero.anim.moving || (npc && npc.anim.moving) || extras.some((x) => x.anim.moving) || camAnim || beat || S.keys.size;
     if (!(force || S.dirty || moving)) return;
     if (renderer.getContext().isContextLost()) { onLost(); return; }
     renderer.info.reset(); renderer.render(scene, camera); S.dirty = false; S.renders++;
@@ -447,7 +478,7 @@ export function createStage(host, opts = {}) {
   /** Screen boxes of the people: [{id, head, body}] (CSS pixels of the canvas). Read from the bones, so a seated person's box is where they sit. */
   function peopleBoxes() {
     const out = [];
-    for (const [id, c] of [['hero', hero], ['npc', npc]]) {
+    for (const [id, c] of [['hero', hero], ['npc', npc], ...extras.map((x) => [x.def.id, x])]) {
       if (!c) continue; const hb = c.rig.bone.Head, hips = c.rig.bone.Hips; if (!hb || !hips) continue;
       hb.getWorldPosition(_w); const hx = _w.x, hy = _w.y, hz = _w.z; hips.getWorldPosition(_w); const px = _w.x, pz = _w.z;
       const top = proj(hx, hy + 0.2, hz), chin = proj(hx, hy - 0.08, hz), foot = proj(px, 0, pz), full = proj(px, c.rig.height, pz); if (!top || !chin || !foot || !full) continue;
@@ -499,6 +530,7 @@ export function createStage(host, opts = {}) {
   function onLost(e) { if (e && e.preventDefault) e.preventDefault(); if (S.lost || S.disposed) return; S.lost = true; stop(); setStatus('failed', 'context-lost'); setPhase('lost'); if (O.onLost) O.onLost('context-lost'); }
   function teardown() {
     stop(); loadToken.aborted = true; clearTimeout(sayT); clearTimeout(capT);
+    for (const x of extras) dropExtra(x); extras = [];
     for (const c of [hero, npc]) if (c) { scene.remove(c.rig.group, c.anim.props, c.blob); c.anim.disposeProps(); c.blob.geometry.dispose(); c.blob.material.dispose(); }
     if (npc) disposeObject(npc.root); if (model) disposeObject(model); hero = npc = model = null;
     if (blobTex) { blobTex.dispose(); blobTex = null; }
@@ -607,6 +639,7 @@ export function createStage(host, opts = {}) {
 /** [life-env3] the seated upper body of both people (seat-pose.js info()), and the tap guard: its counters, its grace, and a marker moved by hand the way a new layout moves it */
       /** QA only: look from anywhere (a close look at a seat); null → back to the fixed camera */
       look(pos, target, fov = 30) { S.free = pos ? { pos: new THREE.Vector3(...pos), target: new THREE.Vector3(...target), fov } : null; camAnim = null; placeCamera(frameOf(S.cam)); tick(0, null, true); return !!S.free; },
+      extras() { return extras.map((x) => ({ id: x.def.id, of: x.def.of, src: x.src, x: +x.anim.position.x.toFixed(3), z: +x.anim.position.z.toFixed(3), clip: x.anim.clip, sit: x.anim.info().sitPhase, travelling: x.anim.travelling, height: +x.rig.height.toFixed(3), arms: x.arms.info() })); },
       seatPose() { tick(0, null, true); return [hero, npc].map((c) => (c ? c.arms.info() : null)); },
       tap: { stats: () => guard.stats(), grace: (ms) => guard.setGrace(ms), held: () => guard.held(),
         reflow(id, x, y) { const pt = points.get(id); if (!pt || !pt.shown) return false; guard.moved(pt, x, y); pt.x = x; pt.y = y; pt.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`; return true; } },

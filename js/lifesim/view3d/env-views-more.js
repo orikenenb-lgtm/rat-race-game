@@ -12,7 +12,7 @@ function make(d, o) {
   const a = act(new Set(o.done || [])), w = o.who === 'none' ? null : d.who;
   return {
     ...rest, scene: d.scene, instance: d.scene + '-qa', level: 'B', title: d.title, status: 'open', intro: d.intro,
-    place: { env: d.env, entry: 'door', exit: 'door', variant: d.variant },
+    place: { env: d.env, entry: 'door', exit: 'door', variant: (d.variants || []).includes(o.variant) ? o.variant : d.variant },
     cast: w ? [{ id: w.id, name: w.name, role: w.role, g: w.g, mood: w.mood, pose: o.pose === 'sit' ? 'sit' : 'stand' }] : [],
     actions: [...(w ? [a('talk', 'talk', w.talk)] : []), ...d.rows.map(([id, kind, label]) => a(id, kind === 'paper' ? 'inspect' : 'inspect', label)), a('leave', 'leave', d.leave, { exit: true, essential: true })],
     points: [...(w ? [{ id: 'pt-talk', kind: 'talk', label: w.talk, anchor: w.anchor, action: 'talk' }] : []), ...d.rows.map(([id, kind, label, anchor]) => ({ id: 'pt-' + id, kind, label, anchor: anchor || id, action: id })),
@@ -24,7 +24,7 @@ const VIEWS = {
   'work-cafe': { scene: 'cafe', env: 'work-cafe', variant: 'shift', title: 'בית הקפה — מקום העבודה הראשון', intro: 'משמרת בבית הקפה השכונתי.', leave: 'לסיים את המשמרת',
     who: { id: 'manager', name: 'מיכל', role: 'מנהלת המשמרת', g: 'f', mood: 'עסוקה', anchor: 'manager', talk: 'לדבר עם מיכל, מנהלת המשמרת', line: 'איך הולך לך בקופה?' },
     rows: [['till', 'inspect', 'לעמוד בקופה'], ['espresso', 'inspect', 'להכין קפה'], ['clear', 'inspect', 'לפנות שולחן'], ['break', 'inspect', 'לשבת להפסקה'], ['locker', 'inspect', 'לפתוח את הלוקר']] },
-  'meet-room': { scene: 'meeting', env: 'meet-room', variant: 'meeting', title: 'חדר הישיבות', intro: 'פגישה עסקית.', leave: 'לצאת מהחדר',
+  'meet-room': { scene: 'meeting', env: 'meet-room', variant: 'meeting', variants: ['meeting', 'with-rival'], title: 'חדר הישיבות', intro: 'פגישה עסקית.', leave: 'לצאת מהחדר',
     who: { id: 'mentor', name: 'אברהם', role: 'המנטור', g: 'm', mood: 'קשוב', anchor: 'mentor', talk: 'לדבר עם אברהם, המנטור', line: 'ספר לי על התוכנית שלך.' },
     rows: [['chair', 'inspect', 'לשבת ליד השולחן'], ['papers', 'paper', 'לעיין במסמכים'], ['whiteboard', 'inspect', 'להסתכל על הלוח'], ['cooler', 'inspect', 'למזוג כוס מים'], ['window', 'inspect', 'להביט מהחלון']] },
   'office-open': { scene: 'office', env: 'office-open', variant: 'workday', title: 'המשרד', intro: 'יום עבודה במשרד.', leave: 'לצאת מהמשרד',
@@ -37,7 +37,7 @@ const VIEWS = {
 /**
  * What the QA page needs to know about each environment: its module (exports DEF — fetched only when the place is really shown
  * in 3D), who else can be there, which player model it wants, and its view.
- * view(o): o = { who: '<id>' | 'none', pose: 'stand' | 'sit', done: [action ids], dialogue: bool }
+ * view(o): o = { who: '<id>' | 'none', pose: 'stand' | 'sit', done: [action ids], dialogue: bool, variant?: one of `variants` }
  */
 export const ENV2 = Object.freeze(Object.fromEntries(ENV2_IDS.map((id) => {
   const d = VIEWS[id];
@@ -46,6 +46,8 @@ export const ENV2 = Object.freeze(Object.fromEntries(ENV2_IDS.map((id) => {
     who: Object.freeze([[d.who.id, { manager: 'המנהלת במשמרת', mentor: 'המנטור בחדר', colleague: 'עמית במשרד', local: 'שכן ליד הקפה' }[d.who.id]], ['none', 'לבד']]), whoDefault: d.who.id,
     poseLabel: { manager: 'המנהלת יושבת ליד השולחן', mentor: 'המנטור יושב מול השחקן', colleague: 'העמית יושב ליד המחשב שלו', local: 'השכן יושב ליד שולחן הקפה' }[d.who.id],
     /** The player's model: ten years older on the Lisbon street (chapter 3). */
+    /** [life-env3] the dressings a view may ask for (`place.variant`), with their labels for the QA page */
+    variants: Object.freeze((d.variants || [d.variant]).map((v) => [v, { meeting: 'פגישה', 'with-rival': 'פגישה עם המתחרה' }[v] || v])),
     hero: (form) => 'hero-' + form + (id === 'lisbon-street' ? '-30' : ''),
     view: (o = {}) => make(d, o),
   })];
