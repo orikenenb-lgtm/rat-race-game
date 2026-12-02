@@ -123,13 +123,14 @@ CHIP = """() => { const c = document.querySelector('#turnChip'); if (!c || !c.cl
 async def roll_and_watch(pg, mid_shot=None):
     """click roll; sample the pawn / camera through the whole turn; returns (samples, state after)"""
     await pg.click('#roll'); samples = []
-    t0 = time.time(); shot_done = False
+    t0 = time.time(); shot_done = False; busy = False
     while time.time() - t0 < 60:
         samples.append(await pg.evaluate(PROBE))
         if mid_shot and not shot_done and samples[-1]['cam']['move'] and len([x for x in samples if x['cam']['move']]) >= 3:
             shot_done = True; await shot(pg, mid_shot)
         s = await pg.evaluate(STATE)
-        if (s['roll'] or s['card'] or s['gm']) and time.time() - t0 > 0.8: break
+        busy = busy or not s['roll']               # the turn has started (the roll button is disabled while it runs)
+        if (s['roll'] or s['card'] or s['gm']) and (busy or time.time() - t0 > 4): break
         await pg.wait_for_timeout(110)
     return samples, s
 
