@@ -209,7 +209,7 @@ Nothing was edited by hand: every file below is the output of `tools/lifesim-her
 
 Used for: `manager-f` the shift manager of `work-cafe` · `mentor-m` the mentor of `meet-room` · `colleague-m` the colleague of `office-open` · `local-m` the neighbour at the café
 table of `lisbon-street` (the same source as `shop-owner-m`, in the producer's regenerated version, with `wave`) · `hero-m-30` / `hero-f-30` / `hero-n-30` the player ten years
-on, by the life's form — the player's model on the Lisbon street (`ENV2[…].hero(form)`, `js/lifesim/view3d/env-views2.js`).
+on, by the life's form — the player's model on the Lisbon street (`ENV2[…].hero(form)`, `js/lifesim/view3d/env-views-more.js`).
 Files per entry, as in §1: `<id>.glb`, `<id>-md.glb`, `<id>-lo.glb`, `<id>-anims.glb`, `<id>.json` (35 files, 17,564,574 bytes). Clips in each tracks file: idle, walk, sit_down,
 sit_idle, stand_up, talk, listen, phone, inspect, agree, confused, wave. Not shipped: `char_rival` (a second person in the meeting room is not built — the stage plays
 one other person), `sit_talk`, `open_door`, `thinking`, `texting`, the turn clips.

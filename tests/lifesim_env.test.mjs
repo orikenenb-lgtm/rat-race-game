@@ -27,7 +27,7 @@ const { ENV_IDS, BACKGROUND_IDS, VARIANT_IDS, homeView, flatView } = await impor
 const { roomNav, roomItems, roomProps, footRect } = await import('../js/lifesim/view3d/room-env.js');
 const TIERS = ['low', 'medium', 'high'];
 // [life-env2] the four environments that arrive at the stage as data (opts.def)
-const { ENV2_IDS, ENV2 } = await import('../js/lifesim/view3d/env-views2.js');
+const { ENV2_IDS, ENV2 } = await import('../js/lifesim/view3d/env-views-more.js');
 const DEF2 = {}; for (const id of ENV2_IDS) DEF2[id] = (await import('../js/lifesim/view3d/' + ENV2[id].mod.slice(2))).DEF;
 const ENVS = [[HOME, HOME_DRESS, (d, o) => homeView({ background: d, ...o }), ['f', 'm', null].map((g) => ({ parent: g }))], [FLAT, FLAT_DRESS, (d, o) => flatView({ variant: d, ...o }), [{ friend: false }, { friend: true }]],
   ...ENV2_IDS.map((id) => [DEF2[id], DEF2[id].DRESSINGS, (d, o) => ENV2[id].view(o), [{ who: 'none' }, { who: ENV2[id].whoDefault }]])];
@@ -39,7 +39,7 @@ ok(!/\bimport\b/.test(strip(read('js/lifesim/view3d/env-views.js'))) && !/from '
 ok(BACKGROUND_IDS.join() === 'rich,middle,poor' && BACKGROUND_IDS.every((b) => read('js/lifesim/content/openings.js').includes(`id: '${b}'`)), 'the three dressings of the home are the background ids of content/openings.js (rich, middle, poor)');
 ok(VARIANT_IDS.join() === 'moving-in,settled', 'the flat has two dressings by place.variant');
 ok(ENV2_IDS.join() === 'work-cafe,meet-room,office-open,lisbon-street' && ENV2_IDS.every((id) => DEF2[id] && DEF2[id].id === id && existsSync(join(ROOT, 'js/lifesim/view3d', ENV2[id].mod))), 'the four new environments are selected by place.env: work-cafe, meet-room, office-open, lisbon-street — each one a module that exports DEF');
-ok(!/\bimport\b/.test(strip(read('js/lifesim/view3d/env-views2.js'))) && !/from '\.\/(env-cafe|env-meet|env-office|env-lisbon|work-kit|street-env)\.js'/.test(read('js/lifesim/view3d/qa-env.js') + read('js/lifesim/view3d/stage-room.js') + read('js/lifesim/view3d/room-env.js')), 'their views import nothing, and neither the QA page nor the stage nor the builder imports them statically: a room never pays for the café');
+ok(!/\bimport\b/.test(strip(read('js/lifesim/view3d/env-views-more.js'))) && !/from '\.\/(env-cafe|env-meet|env-office|env-lisbon|work-kit|street-env)\.js'/.test(read('js/lifesim/view3d/qa-env.js') + read('js/lifesim/view3d/stage-room.js') + read('js/lifesim/view3d/room-env.js')), 'their views import nothing, and neither the QA page nor the stage nor the builder imports them statically: a room never pays for the café');
 ok(/const DEF = O\.def \|\| ROOM_ENVS\[O\.env\] \|\| HOME;/.test(read('js/lifesim/view3d/stage-room.js')) && /import\(E2\.mod\)/.test(read('js/lifesim/view3d/qa-env.js')), 'the stage takes such an environment as opts.def; the QA page fetches its module next to the stage');
 ok(ENV2_IDS.every((id) => ['m', 'f', 'n'].every((f) => ENV2[id].hero(f) === 'hero-' + f + (id === 'lisbon-street' ? '-30' : ''))), 'the player on the Lisbon street is the aged hero of the same form (hero-m-30 / hero-f-30 / hero-n-30); elsewhere the hero as before');
 for (const [DEF, DRESS] of ENVS) {
@@ -187,7 +187,7 @@ for (const id of ['parent-f', 'parent-m', 'friend-m', 'manager-f', 'mentor-m', '
 }
 // --- download budget, from the files (the browser suite measures the same on the wire): three.js + code + player + other person + props
 { const size = (f) => statSync(join(ROOT, f)).size, code = ['vendor/three/build/three.module.min.js', 'vendor/three/examples/jsm/loaders/GLTFLoader.js', 'vendor/three/examples/jsm/utils/BufferGeometryUtils.js', 'vendor/three/examples/jsm/utils/SkeletonUtils.js',
-    ...['stage-room', 'room-env', 'room-kit', 'env-home', 'env-flat', 'env-views', 'env-views2', 'kit', 'nav', 'anim', 'character', 'quality', 'qa-env', 'qa-boot', 'labels'].map((n) => `js/lifesim/view3d/${n}.js`)].reduce((a, f) => a + size(f), 0);
+    ...['stage-room', 'room-env', 'room-kit', 'env-home', 'env-flat', 'env-views', 'env-views-more', 'kit', 'nav', 'anim', 'character', 'quality', 'qa-env', 'qa-boot', 'labels'].map((n) => `js/lifesim/view3d/${n}.js`)].reduce((a, f) => a + size(f), 0);
   const suffix = { low: '-lo', medium: '-md', high: '' };
   for (const [DEF, DRESS] of ENVS) for (const dress of Object.values(DRESS)) for (const [tier, limit] of [['low', 2.5], ['medium', 4.0]]) {
     // [life-env2] a new environment also downloads its own module, the work kit and (the street) street-env.js; its people are its own
@@ -198,7 +198,7 @@ for (const id of ['parent-f', 'parent-m', 'friend-m', 'manager-f', 'mentor-m', '
   } }
 
 // --- the code keeps the rules of the view (as tests/lifesim_view3d.test.mjs checks them for the shop's files)
-for (const f of ['stage-room', 'room-env', 'room-kit', 'env-home', 'env-flat', 'env-views', 'qa-env', 'env-views2', 'work-kit', 'street-env', 'env-cafe', 'env-meet', 'env-office', 'env-lisbon']) {
+for (const f of ['stage-room', 'room-env', 'room-kit', 'env-home', 'env-flat', 'env-views', 'qa-env', 'env-views-more', 'work-kit', 'street-env', 'env-cafe', 'env-meet', 'env-office', 'env-lisbon']) {
   const src = strip(read(`js/lifesim/view3d/${f}.js`));
   ok(!/\b(dispatch|sceneView|boardView|Math\.random|Date\.now)\b/.test(src), `${f}.js never touches the game, wall-clock time or Math.random`);
   ok(!/\b(fetch|XMLHttpRequest|localStorage|sessionStorage|indexedDB)\b/.test(src), `${f}.js makes no network call of its own and touches no storage`);
@@ -206,7 +206,7 @@ for (const f of ['stage-room', 'room-env', 'room-kit', 'env-home', 'env-flat', '
 ok(/export function createStage\(host, opts = \{\}\)/.test(read('js/lifesim/view3d/stage-room.js')) && /export function createStage\(host, opts = \{\}\)/.test(read('js/lifesim/view3d/stage.js')), 'stage-room.js exports createStage(host, opts) — the signature of stage.js');
 { const api = (f) => { const s = read(f); return ['sync(view, flow)', 'enter()', 'exit()', 'goTo(actionId)', 'usePoint, tapGround', 'setReducedMotion(v)', 'pause(on)', 'where()', 'stats()', 'dispose()'].filter((m) => !s.includes(m)); };
   ok(!api('js/lifesim/view3d/stage-room.js').length && !api('js/lifesim/view3d/stage.js').length, `both stages offer the same calls (${api('js/lifesim/view3d/stage-room.js')})`); }
-ok(!/stage-room|env-home|env-flat|room-env|env-cafe|env-meet|env-office|env-lisbon|env-views2|work-kit|street-env/.test(read('js/lifesim/view3d/stage.js') + read('js/lifesim/ui/views/scene.js') + read('js/lifesim/game.js') + read('life.html')), 'nothing of the game is wired to the room environments yet (stage.js, ui/views/scene.js, game.js, life.html are untouched)');
+ok(!/stage-room|env-home|env-flat|room-env|env-cafe|env-meet|env-office|env-lisbon|env-views-more|work-kit|street-env/.test(read('js/lifesim/view3d/stage.js') + read('js/lifesim/ui/views/scene.js') + read('js/lifesim/game.js') + read('life.html')), 'nothing of the game is wired to the room environments yet (stage.js, ui/views/scene.js, game.js, life.html are untouched)');
 ok(/lifesim: false/.test(read('js/flags.js')) || /lifesim['"]?\s*:\s*false/.test(read('js/flags.js')), 'the flag lifesim is off by default');
 ok(/has\('env'\)/.test(read('js/lifesim/view3d/qa-boot.js')) && /flag\('lifesim'\) !== true/.test(read('js/lifesim/view3d/qa-boot.js')), 'the QA gate opens an environment only behind the flag');
 

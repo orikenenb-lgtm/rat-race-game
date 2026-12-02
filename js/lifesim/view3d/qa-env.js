@@ -8,7 +8,7 @@
 //   &motion=reduce&lite=1&intro=1
 import { ENV_IDS, ENV_TITLE, BACKGROUND_IDS, VARIANT_IDS, homeView, flatView } from './env-views.js';
 import { QUALITY_LABEL } from './labels.js';
-import { ENV2_IDS, ENV2, ENV2_TITLE } from './env-views2.js';   // [life-env2] the work and Lisbon environments: views and the table of what each needs
+import { ENV2_IDS, ENV2, ENV2_TITLE } from './env-views-more.js';   // [life-env2] the work and Lisbon environments: views and the table of what each needs
 
 const h = (tag, attrs, ...kids) => {
   const e = document.createElement(tag);
