@@ -2599,6 +2599,9 @@ export function freeRect() {
 const SAFE_PARTS = '#hud > *, #bar > *, #hLifeMore, #goalPanel';
 export function safeRect() {
   const W = innerWidth, H = innerHeight; const bl = [];
+  // a card / dialog / the lobby covers the board (and the HUD folds under some of them): not a layout to frame the pawn in —
+  // null keeps the last measured rect, so the camera does not drift while the card is up and glide back when it closes
+  try { for (const c of document.querySelectorAll(COVERS)) if (!c.hidden && c.getClientRects().length) return null; } catch (e) { /* measure anyway */ }
   const add = (e) => {
     if (!e || e.hidden || !e.offsetParent && getComputedStyle(e).position !== 'fixed') return;
     const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden' || cs.display === 'contents') return;

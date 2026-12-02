@@ -926,8 +926,6 @@ body:has(#evm:not([hidden])) #boardTools{display:none}
 #boardTools .acam .acam-s::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
 #boardTools .acam[aria-pressed="false"] .acam-s{color:var(--mut)}
 #boardTools .acam[aria-pressed="false"] .acam-s::before{background:none;box-shadow:inset 0 0 0 2px currentColor}
-/* a phone: the three tools reach the middle of the free rect — the turn chip sits one row above them */
-@media (max-width:520px){ #turnChip{top:calc(var(--fr-y1, 100vh) - 98px)} }
 #liteBtn:disabled{opacity:.45;cursor:default}
 /* the turn state chip: bottom centre of the free board rect (the toasts live at the top) */
 #turnChip{position:fixed;z-index:var(--z-panel);margin:0;top:calc(var(--fr-y1, 100vh) - 46px);left:calc((var(--fr-x0, 0px) + var(--fr-x1, 100vw)) / 2);transform:translate(-50%,6px);
@@ -935,6 +933,8 @@ body:has(#evm:not([hidden])) #boardTools{display:none}
   box-shadow:var(--shadow-s);pointer-events:none;white-space:nowrap;opacity:0;transition:opacity var(--dur-2,200ms),transform var(--dur-2,200ms)}
 #turnChip.on{opacity:1;transform:translate(-50%,0)}
 #turnChip:empty{visibility:hidden}
+/* a phone: the three tools reach the middle of the free rect — the turn chip sits one row above them */
+@media (max-width:520px){ #turnChip{top:calc(var(--fr-y1, 100vh) - 98px)} }
 @media (prefers-reduced-motion:reduce){ :root:not([data-motion=full]) #turnChip{transition:none;transform:translate(-50%,0)} }
 :root[data-motion=reduce] #turnChip{transition:none;transform:translate(-50%,0)}
 /* tile sheet */

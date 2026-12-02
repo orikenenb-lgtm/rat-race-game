@@ -484,9 +484,10 @@ function wireUI() {
 }
 let lastRect = '';
 function frame(force = true) {
-  const r = ui.freeRect(); const k = [r.x0, r.y0, r.x1, r.y1].map(Math.round).join(',');
+  const r = ui.freeRect();
+  let safe; try { safe = ui.safeRect?.() || undefined; } catch (e) { console.warn(e); }   // auto camera: the part of the canvas no panel covers (undefined = keep the last one: a card is up)
+  const k = [r.x0, r.y0, r.x1, r.y1, ...(safe ? [safe.x0, safe.y0, safe.x1, safe.y1] : [])].map(Math.round).join(',');
   if (!force && k === lastRect) return;
-  let safe = null; try { safe = ui.safeRect?.() || null; } catch (e) { console.warn(e); }   // auto camera: the part of the canvas no panel covers
   lastRect = k; scene.frame(r, safe);
   try { ui.placeBoardUi?.(r, { kind: scene.kind, show: true }); } catch (e) { console.warn(e); }   // wave 3a (NIT-3): the list is the board's text alternative — also with no renderer
 }
@@ -1302,7 +1303,7 @@ async function turnBody(my) {
     }
   }
   ui.turnChip?.('זורקים…');   // §13 turn state
-  try { scene.frameMove?.(S.pos, []); } catch (e) { console.warn(e); }   // auto camera: every roll returns to the good framing of the pawn
+  try { frame(false); scene.frameMove?.(S.pos, []); } catch (e) { console.warn(e); }   // auto camera: every roll returns to the good framing of the pawn (in the free area as it is now)
   ui.debtChip?.(null);          // wave 2 (G-07): the new-debt chip stays until the next roll (no timed dismissal)
   try { out = D ? await D.roll(S) : E.rollDice(S); } catch (e) { console.error(e); scene.cancelHold(); busy = false; ui.setRollEnabled(true); ui.turnChip?.(null); return; }
   setOutPending(true); rolledHere = true;

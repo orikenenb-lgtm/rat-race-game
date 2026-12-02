@@ -10,6 +10,7 @@ export const AUTO_CAM = Object.freeze({
   destTiles: 0.75,    // the landing tile itself (and a little around it)
   tokenTop: 2.7,      // world height of the pawn's head / the landing arrow: kept inside the safe rect too
   destTop: 2.9,
+  inset: 0.6,         // the frame's centre sits this many tiles inward of the pawn (toward the board's middle): more board, less void
   zoomOut: 2,         // a move never pulls the camera back more than this × the resting distance (the pawn stays readable)
   easeInMs: 260,      // the follow gain ramps up over this time (ease in); the exponential chase eases out — ≈ 0.75 s in all
   rate: 5.5,          // chase rate (1/s) of the exponential smoothing in scene.js camStep
@@ -114,6 +115,8 @@ function moveInside(cam, o, k, pad) {
  *       camera), sz (tile size), restDist (never closer than this: the resting follow distance), maxDist (never farther: the
  *       whole-board distance), ty (target height), bias, zoomOut (overrides of AUTO_CAM) }
  * Writes out = { tx, tz, dist, fits, k, rest } and returns it.
+ *   o.centre [x, z] (optional, the board's middle): the frame is anchored AUTO_CAM.inset tiles inward of the pawn — read
+ *   "the pawn" below as that anchor for the target; the pawn itself is always what must stay inside.
  *   At rest (no dest): target = the pawn; dist = `rest` = the smallest distance ≥ restDist at which the pawn's neighbourhood
  *   and head project inside the padded safe rect.
  *   In a move: target = token + bias·(dest − token); dist = the smallest distance ≥ restDist that also holds the landing tile,
@@ -133,17 +136,19 @@ export function frameGoal(o, out = {}) {
   // a small safe rect (a landscape phone between the HUD and the bar) cannot hold the neighbourhood at a readable size:
   // the margins shrink with it (down to the token's own tile) so the token stays as large as possible
   const k = Math.max(0.4, Math.min(1, Math.min(safe.x1 - safe.x0, safe.y1 - safe.y0) / 260));
-  // 1) the rest framing: the pawn in the middle
-  cam.tx = token[0]; cam.tz = token[1];
+  // 1) the rest framing: the pawn in the middle — or `inset` tiles outward of it when the caller gives the board's centre
+  let ax = token[0], az = token[1];
+  if (o.centre) { const ix = o.centre[0] - ax, iz = o.centre[1] - az, l = Math.hypot(ix, iz), s = Math.min(l, (o.inset ?? AUTO_CAM.inset) * o.sz * k); if (l > 1e-6) { ax += ix / l * s; az += iz / l * s; } }
+  cam.tx = ax; cam.tz = az;
   let rest = hi0; cam.dist = lo0;
   if (tokenInside(cam, o, k, pad)) rest = lo0;
   else { cam.dist = hi0; if (tokenInside(cam, o, k, pad)) { let lo = lo0, hi = hi0; for (let i = 0; i < 20; i++) { const mid = (lo + hi) / 2; cam.dist = mid; if (tokenInside(cam, o, k, pad)) hi = mid; else lo = mid; } rest = hi; } }
   out.rest = rest; out.k = k;
-  if (!dest) { out.tx = token[0]; out.tz = token[1]; out.dist = rest; out.fits = true; return out; }
+  if (!dest) { out.tx = ax; out.tz = az; out.dist = rest; out.fits = true; return out; }
   // 2) the move: the pawn and the landing tile together, within the zoom-out limit
   const bias = o.bias ?? AUTO_CAM.bias; const cap = Math.min(hi0, rest * (o.zoomOut ?? AUTO_CAM.zoomOut));
-  const ex = dest[0] - token[0], ez = dest[1] - token[1];
-  cam.tx = token[0] + ex * bias; cam.tz = token[1] + ez * bias; cam.dist = cap;
+  const ex = dest[0] - ax, ez = dest[1] - az;
+  cam.tx = ax + ex * bias; cam.tz = az + ez * bias; cam.dist = cap;
   if (tokenInside(cam, o, k, pad) && moveInside(cam, o, k, pad)) {
     let lo = lo0, hi = cap; cam.dist = lo0;
     if (tokenInside(cam, o, k, pad) && moveInside(cam, o, k, pad)) hi = lo0;
@@ -153,8 +158,8 @@ export function frameGoal(o, out = {}) {
   // 3) too far apart: stay at the limit, look as far toward the landing tile as the pawn's neighbourhood allows
   let tl = 0, th = bias; cam.dist = cap;
   if (tokenInside(cam, o, k, pad)) tl = bias;
-  else for (let i = 0; i < 16; i++) { const t = (tl + th) / 2; cam.tx = token[0] + ex * t; cam.tz = token[1] + ez * t; if (tokenInside(cam, o, k, pad)) tl = t; else th = t; }
-  out.tx = token[0] + ex * tl; out.tz = token[1] + ez * tl; out.dist = cap; out.fits = false;
+  else for (let i = 0; i < 16; i++) { const t = (tl + th) / 2; cam.tx = ax + ex * t; cam.tz = az + ez * t; if (tokenInside(cam, o, k, pad)) tl = t; else th = t; }
+  out.tx = ax + ex * tl; out.tz = az + ez * tl; out.dist = cap; out.fits = false;
   return out;
 }
 

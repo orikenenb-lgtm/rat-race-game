@@ -131,6 +131,19 @@ for (const [name, v] of Object.entries(VIEWS)) {
   const far = frameGoal({ ...base, token: tile(2), dest: tile(22), path: null }, {});
   ok(!far.fits && near(far.dist, far.rest * AUTO_CAM.zoomOut, 1e-6) && Math.hypot(far.tx - tile(2)[0], far.tz - tile(2)[1]) > 0.5, 'a move across the board: the zoom-out limit, the target as far toward the landing tile as the pawn allows');
   const out = {}; ok(frameGoal({ ...base, token: tile(0), dest: null, path: null }, out) === out, 'frameGoal writes into out');
+  // the inward anchor: with the board's centre given, the frame's middle sits 0.6 tile inward of the pawn, which stays inside
+  for (const [vn, vv] of Object.entries(VIEWS)) {
+    const b2 = { ...vv, fovDeg: 42, sz: SZ, ty: 0.3, centre: [0, 0] }; let bad = 0;
+    for (let i = 0; i < 40; i++) {
+      const t = tile(i); const o = { ...b2, token: t, dest: null, path: null }; const g = frameGoal(o, {});
+      const sh = Math.hypot(g.tx - t[0], g.tz - t[1]), inward = Math.hypot(g.tx, g.tz) < Math.hypot(t[0], t[1]);
+      if (!inward || !near(sh, AUTO_CAM.inset * SZ * g.k, 1e-6)) bad++;
+      if (!insideSafe(screenOf(o, g, t[0], 0, t[1]), vv.safe, safePad(vv.safe)) || !insideSafe(screenOf(o, g, t[0], AUTO_CAM.tokenTop, t[1]), vv.safe, safePad(vv.safe))) bad++;
+      const d = tile((i + 7) % 40); const om = { ...b2, token: t, dest: d, path: null }; const gm = frameGoal(om, {});
+      if (!insideSafe(screenOf(om, gm, t[0], 0, t[1]), vv.safe, safePad(vv.safe)) || !insideSafe(screenOf(om, gm, t[0], AUTO_CAM.tokenTop, t[1]), vv.safe, safePad(vv.safe))) bad++;
+    }
+    ok(bad === 0, `${vn}: inward anchor — the frame's middle is ${AUTO_CAM.inset} tile inward, the pawn stays inside (${bad})`);
+  }
   // degenerate safe rects never throw and keep the pawn at the centre
   const z = frameGoal({ ...base, safe: { x0: 100, y0: 100, x1: 100, y1: 100 }, token: tile(5), dest: tile(15), path: null }, {});
   ok(Number.isFinite(z.dist) && Number.isFinite(z.tx) && near(z.tx, tile(5)[0]) && near(z.tz, tile(5)[1]), 'zero-area safe rect: finite, target on the pawn');

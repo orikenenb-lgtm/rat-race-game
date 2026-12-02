@@ -289,7 +289,7 @@ function applyCamGoal(transition) {
  * and the overview button do, once, on demand. Reduced motion: every move is a cut, one per roll and one at the landing. */
 let autoCam = true, camForce = false, camT0 = 0, camInit = false, forceSnap = false;
 const move = { on: false, from: [0, 0], dest: [0, 0], path: [], at: 0 };
-const fgIn = { token: [0, 0], dest: null, path: null, pathFrom: 0, W: 1, H: 1, safe: null, fovDeg: 42, dir: [0, 1, 0], sz: SZ, restDist: 20, maxDist: 60, ty: 0.3, bias: AUTO_CAM.bias };
+const fgIn = { centre: [0, 0], token: [0, 0], dest: null, path: null, pathFrom: 0, W: 1, H: 1, safe: null, fovDeg: 42, dir: [0, 1, 0], sz: 2.25, restDist: 20, maxDist: 60, ty: 0.3, bias: AUTO_CAM.bias };
 const fgOut = { tx: 0, tz: 0, dist: 20, fits: true, k: 1 };
 const followSafe = () => safeRect || viewRect || { x0: 0, y0: 0, x1: innerWidth, y1: innerHeight };
 function followGoal() {
