@@ -482,10 +482,15 @@ function wireUI() {
     for (const id of ['hud', 'bar']) { const el = document.getElementById(id); if (el) ro.observe(el); }
   }
 }
-let lastRect = '';
+let lastRect = '', openRect = null;
 function frame(force = true) {
-  const r = ui.freeRect();
-  let safe; try { safe = ui.safeRect?.() || undefined; } catch (e) { console.warn(e); }   // auto camera: the part of the canvas no panel covers (undefined = keep the last one: a card is up)
+  let r = ui.freeRect(), raw;
+  try { raw = ui.safeRect?.(); } catch (e) { console.warn(e); }
+  const safe = raw || undefined;   // auto camera: the part of the canvas no panel covers (undefined = keep the last one: a card is up)
+  // a card / dialog is up (safeRect → null) and the HUD folds under it: keep the free rect of the board as the player sees it
+  // without the card (same viewport) — the camera does not change its angle behind the card and swing back when it closes
+  if (raw === null && openRect && openRect.W === innerWidth && openRect.H === innerHeight) r = openRect.r;
+  else if (raw) openRect = { r, W: innerWidth, H: innerHeight };
   const k = [r.x0, r.y0, r.x1, r.y1, ...(safe ? [safe.x0, safe.y0, safe.x1, safe.y1] : [])].map(Math.round).join(',');
   if (!force && k === lastRect) return;
   lastRect = k; scene.frame(r, safe);
