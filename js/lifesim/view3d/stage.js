@@ -388,6 +388,16 @@ export function createStage(host, opts = {}) {
     }
     return out;
   }
+  /** [life-int2] The name line is never cut: it wraps to two lines — beside the chip when it fits there, else in a row under the
+   *  chip across the picture — and shrinks to fit two lines (never under 12 px). */
+  let nameFit = '';
+  function fitName() {
+    const key = nameEl.textContent + '|' + stageEl.clientWidth + '|' + moreEl.hidden; if (key === nameFit) return; nameFit = key;
+    nameEl.style.fontSize = ''; delete nameEl.dataset.row; const cs = getComputedStyle(nameEl), pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+    let px = parseFloat(cs.fontSize); const two = () => nameEl.clientHeight <= Math.ceil(px * 1.25 * 2 + pad) + 1;
+    if (!moreEl.hidden && !two()) nameEl.dataset.row = '2';
+    while (px > 12 && !two()) { px -= 1; nameEl.style.fontSize = px + 'px'; }
+  }
   const hits = (x, y, r) => x + HALF > r[0] - 3 && x - HALF < r[2] + 3 && y + HALF > r[1] - 3 && y - HALF < r[3] + 3;
   function layoutPoints() {
     const w = stageEl.clientWidth, h = stageEl.clientHeight, lock = locked(), near = lock ? null : nearestPoint(), placed = [], people = peopleBoxes(), menu = [];
@@ -421,7 +431,7 @@ export function createStage(host, opts = {}) {
     S.people = people;
     // the owner's name: a line at the top of the picture (never over a face), while talking or standing at the counter
     const nearOwner = Math.hypot(hp[0] - ANCHORS.counter.stand[0], hp[1] - ANCHORS.counter.stand[1]) < 1.6;
-    nameEl.hidden = !(owner && S.zone === 'in' && (S.flow === 'dialogue' || (!lock && nearOwner)));
+    nameEl.hidden = !(owner && S.zone === 'in' && (S.flow === 'dialogue' || (!lock && nearOwner))); if (!nameEl.hidden) fitName();
     if (!lock && near && capEl.dataset.kind !== 'blocked' && !S.goal) { const t = near.label; if (capEl.textContent !== t) caption(t, 'near'); }
   }
 

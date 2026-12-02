@@ -489,10 +489,20 @@ export function createStage(host, opts = {}) {
     }
     return out;
   }
+  /** [life-int2] The name line is never cut: it wraps to two lines — beside the chip when it fits there, else in a row under the
+   *  chip across the picture — and shrinks to fit two lines (never under 12 px). */
+  let nameFit = '';
+  function fitName() {
+    const key = nameEl.textContent + '|' + stageEl.clientWidth + '|' + moreEl.hidden; if (key === nameFit) return; nameFit = key;
+    nameEl.style.fontSize = ''; delete nameEl.dataset.row; const cs = getComputedStyle(nameEl), pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+    let px = parseFloat(cs.fontSize); const two = () => nameEl.clientHeight <= Math.ceil(px * 1.25 * 2 + pad) + 1;
+    if (!moreEl.hidden && !two()) nameEl.dataset.row = '2';
+    while (px > 12 && !two()) { px -= 1; nameEl.style.fontSize = px + 'px'; }
+  }
   const hits = (x, y, r) => x + HALF > r[0] - 3 && x - HALF < r[2] + 3 && y + HALF > r[1] - 3 && y - HALF < r[3] + 3;
   function layoutPoints() {
     const w = stageEl.clientWidth, h = stageEl.clientHeight, lock = locked(), near = lock ? null : nearestPoint(), placed = [], people = peopleBoxes(), menu = [];
-    const tag = !nameEl.hidden, tagW = tag ? nameEl.offsetWidth + 8 : 0, chip = !moreEl.hidden;
+    const tag = !nameEl.hidden, tagW = tag ? nameEl.offsetWidth + 8 : 0, tagB = tag ? nameEl.offsetTop + nameEl.offsetHeight : 0, chip = !moreEl.hidden;   // [life-int2] the tag can be two lines high
     const hp = heroXZ(), dist = (pt) => { const s = pt.spot; return s ? Math.hypot(hp[0] - s.stand[0], hp[1] - s.stand[1]) : 99; };
     const list = [...points.values()].sort((a, b) => (near && a.id === near.id ? -1 : near && b.id === near.id ? 1 : dist(a) - dist(b)));
     const hold = guard.held();   // [life-env3] while a pointer is down no marker moves, appears or goes
@@ -502,7 +512,7 @@ export function createStage(host, opts = {}) {
       let spot = null; const a = offered ? proj(sp.pos[0], sp.pos[1], sp.pos[2]) : null;
       if (a && a.x > -20 && a.x < w + 20 && a.y > -20 && a.y < h + 20) for (const o of OFFS) {
         const x = a.x + o[0], y = a.y + o[1]; if (x < 30 || x > w - 30 || y < 30 || y > h - 72) continue;
-        if ((tag && y < 62 && x > w - tagW - 30) || (chip && y < 76 && x < 190)) continue;                   // never under the name line or the chip
+        if ((tag && y < tagB + 22 && x > w - tagW - 30) || (chip && y < 76 && x < 190)) continue;                   // never under the name line or the chip
         if (placed.some((q) => Math.hypot(q.x - x, q.y - y) < MIN_GAP) || people.some((b) => hits(x, y, b.body))) continue;
         spot = { x, y }; break;
       }
@@ -524,7 +534,7 @@ export function createStage(host, opts = {}) {
     S.people = people;
     // the other person's name: a line at the top of the picture (never over a face), in a conversation or when standing with them
     const nearNpc = npc && Math.hypot(hp[0] - npc.anim.position.x, hp[1] - npc.anim.position.z) < 1.7;
-    nameEl.hidden = !(npc && (S.flow === 'dialogue' || (!lock && nearNpc)));
+    nameEl.hidden = !(npc && (S.flow === 'dialogue' || (!lock && nearNpc))); if (!nameEl.hidden) fitName();
     if (!lock && near && capEl.dataset.kind !== 'blocked' && !S.goal) { const t = near.label; if (capEl.textContent !== t) caption(t, 'near'); }
   }
 

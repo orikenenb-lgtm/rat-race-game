@@ -477,6 +477,12 @@ async def sec_phone(b):
             await shot(pg, f'{name}_phone_chip_open'); await pg.locator(f'#lsStage [data-menu-point="{inm[0]}"]').tap(); h = await adv(pg, 0.4)
             check(items == len(inm) and small == 0 and (h['travelling'] or h['pending'] or (await flow(pg)) != 'scene-active' or await pg.locator('#lsResult').count()), f'phone {name}: the chip lists the {items} points that found no free spot (44 px rows); choosing one does what its point does')
         else: check(True, f'phone {name}: every point found a free spot at the door (no chip needed)')
+        # [life-int2] the owner's name line at the counter: whole — wrapped / shrunk, never ellipsised (the seventh place of tests/lifesim_int2_e2e.py `tags`)
+        await ev(pg, f"{ST}.debug.place(0.9, -2.5, 3.14)"); await adv(pg, 1.2); await pg.wait_for_timeout(100); ow = await ev(pg, f"{ST}.debug.owner()")
+        t = await pg.evaluate("""(() => { const t = document.querySelector('#lsStage .s3-name'); if (!t || t.hidden) return null; const cs = getComputedStyle(t), r = t.getBoundingClientRect(), s = t.parentElement.getBoundingClientRect(), pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom), lh = parseFloat(cs.lineHeight), rg = document.createRange(); rg.selectNodeContents(t); const tr = rg.getBoundingClientRect();
+          return { text: t.textContent, ellipsis: cs.textOverflow === 'ellipsis' && cs.overflow !== 'visible', nowrap: cs.whiteSpace === 'nowrap', clipX: t.scrollWidth > t.clientWidth + 1, clipY: t.scrollHeight > t.clientHeight + 1, textOut: tr.left < r.left - 1 || tr.right > r.right + 1 || tr.bottom > r.bottom + 1, font: parseFloat(cs.fontSize), lines: Math.round((t.clientHeight - pad) / lh), inside: r.left >= s.left - 0.5 && r.right <= s.right + 0.5 && r.top >= s.top - 0.5 }; })()""")
+        check(t and t['text'] == ow['label'] and not t['ellipsis'] and not t['nowrap'] and not t['clipX'] and not t['clipY'] and not t['textOut'] and t['font'] >= 12 and t['lines'] <= 2 and t['inside'], f'phone {name}: at the counter the owner\'s name line "{t and t["text"]}" is whole — {t and t["lines"]} line(s) at {t and t["font"]} px, no ellipsis ({t})')
+        await shot(pg, f'{name}_phone_owner_tag')
         await ctx.close()
     # a reaction is seen: the picture stays on screen while the list of offers is used
     ctx, pg = await enter_shop(b, P390, name='phone-sticky', touch=True); await tap_point(pg, 'way-in', True); await arrive(pg); await owner_ready(pg)

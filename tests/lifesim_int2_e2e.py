@@ -9,7 +9,8 @@
 #   screenshot with the card under the picture) · tap (a real tap on the person's marker in the café and in the home room:
 #   one action, the focus on the choices; the answer is given in the list and nothing is charged) · fallback (the plain card:
 #   "מצב קל", no WebGL 2 — neither three.js nor the environment module is asked for —, the environment file does not
-#   arrive, the context is lost, the picture is closed) · rules4 (a life on rules 4 never sees the picture).
+#   arrive, the context is lost, the picture is closed) · rules4 (a life on rules 4 never sees the picture) · tags (the person's name
+#   line in six places — and once with a long name — at 360×640 and 390×844: whole, never ellipsised, ≤ 2 lines, ≥ 12 px).
 # Screenshots: $RR_SHOTS or /home/claude/audit/shots/life-int2/. Everything is measured on SOFTWARE rendering.
 import asyncio, json, os, subprocess, sys
 from playwright.async_api import async_playwright
@@ -125,6 +126,36 @@ async def sec_tap(b):
             st = await state(pg); check(st['plan']['event']['id'] == card and st['household']['cash'] == cash0, f'tap {save}: the answer is given in the list; nothing is charged by the picture')
         finally: await ctx.close()
 
+# ---------------------------------------------------------------- tags: the person's name line is never cut (360×640 and 390×844)
+# [life-int2] it wraps to two lines and then shrinks (≥ 12 px); before, "הסוכן · בליסבון" was cut to "הסוכן · בליס…" on a 390 phone.
+# The shop's tag (the seventh place) is checked the same way in tests/lifesim_scene3d_e2e.py (`phone`).
+TAG_JS = """((sel) => { const t = document.querySelector(sel); if (!t || t.hidden) return null; const cs = getComputedStyle(t), r = t.getBoundingClientRect(), s = t.parentElement.getBoundingClientRect(), pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom), lh = parseFloat(cs.lineHeight);
+  const rg = document.createRange(); rg.selectNodeContents(t); const tr = rg.getBoundingClientRect();
+  return { text: t.textContent, ellipsis: cs.textOverflow === 'ellipsis' && cs.overflow !== 'visible', nowrap: cs.whiteSpace === 'nowrap', clipX: t.scrollWidth > t.clientWidth + 1, clipY: t.scrollHeight > t.clientHeight + 1, textOut: tr.left < r.left - 1 || tr.right > r.right + 1 || tr.bottom > r.bottom + 1,
+    font: parseFloat(cs.fontSize), lines: Math.round((t.clientHeight - pad) / lh), inside: r.left >= s.left - 0.5 && r.right <= s.right + 0.5 && r.top >= s.top - 0.5 && r.bottom <= s.bottom + 0.5, w: Math.round(r.width), h: Math.round(r.height) }; })"""
+def tag_ok(t, label):
+    """the name line as a player reads it: the whole label, no ellipsis, nothing outside its box, at least 12 px, at most two lines, inside the picture"""
+    return bool(t) and t['text'] == label and not t['ellipsis'] and not t['nowrap'] and not t['clipX'] and not t['clipY'] and not t['textOut'] and t['font'] >= 12 and t['lines'] <= 2 and t['inside']
+def long_name(save, who, name):
+    """the same saved life with a longer name for one person (re-serialized by the game's own storage, so the checksum holds)"""
+    js = "import { parse, serialize } from './js/lifesim/storage.js'; let t = ''; process.stdin.on('data', (c) => t += c).on('end', () => { const r = parse(t); r.state.story.people[process.argv[1]].name = process.argv[2]; process.stdout.write(serialize(r.state)); });"
+    return subprocess.run(['node', '--input-type=module', '-e', js, who, name], input=ALL[save]['text'], capture_output=True, text=True, check=True, cwd=ROOT).stdout
+TAGS = [('home_a', None), ('flat', None), ('cafe_trial', None), ('office_team', None), ('office_crisis', None), ('meet_lisbon', None), ('lisbon_m', None), ('cafe_trial', ('employer', 'מרגריטה אלכסנדרוביץ׳'))]
+async def sec_tags(b):
+    for save, longer in TAGS:
+        if longer: ALL[save + '_long'] = {'text': long_name(save, *longer)}
+        key = save + ('_long' if longer else '')
+        for vp in ({'width': 360, 'height': 640}, P390):
+            tag = f"tags {key} {vp['width']}"
+            ctx, pg = await open_save(b, vp, key, name=tag, touch=True, prefs={'skipIntro': True})
+            try:
+                await stage_ready(pg); await pg.wait_for_function(f"!!{ST}.debug.npc()", timeout=TO); await pg.evaluate("document.getElementById('lsStorySlot').scrollIntoView({ block: 'start' })")
+                await ev(pg, f"{ST}.usePoint('pt-talk')"); await to_choices(pg); await ev(pg, f"{ST}.debug.advance(1.5)"); await pg.wait_for_timeout(100)
+                npc = await ev(pg, f"{ST}.debug.npc()"); t = await pg.evaluate(TAG_JS + "('#lsStoryStage .s3-name')")
+                check(tag_ok(t, npc['label']) and (not longer or longer[1] in t['text']), f'{tag}: the name line "{t and t["text"]}" is whole — {t and t["lines"]} line(s) at {t and t["font"]} px, {t and t["w"]}×{t and t["h"]} px, inside the picture, no ellipsis ({t})')
+                await pg.locator('#lsStorySlot').screenshot(path=SHOT + f'tag_{key}_{vp["width"]}.png')
+            finally: await ctx.close()
+
 # ---------------------------------------------------------------- fallback: the plain card
 async def sec_fallback(b):
     ctx, pg = await open_save(b, P390, 'cafe_trial', name='lite', touch=True, prefs={'lite3d': True}); await pg.wait_for_timeout(900)
@@ -159,7 +190,7 @@ async def main():
     os.makedirs(SHOT, exist_ok=True)
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=FB.chrome_args('offline', ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']))
-        for name, fn in [('places', sec_places), ('tap', sec_tap), ('fallback', sec_fallback), ('rules4', sec_rules4)]:
+        for name, fn in [('places', sec_places), ('tap', sec_tap), ('tags', sec_tags), ('fallback', sec_fallback), ('rules4', sec_rules4)]:
             if not want(name): continue
             log('--- ' + name)
             try: await fn(b)
