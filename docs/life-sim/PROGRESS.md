@@ -743,3 +743,37 @@ Not changed, and why: the job's `name` "עוזר טכנאי" (it is the salary m
 lives), the tab names and four long button labels of finding H29 (measured at 360 px: they wrap, nothing is cut; the layout
 section passes), "בלוק זמן" (K1, optional), "אחד … שניים" (K5), swapping the forms of the clerk / agent / banker (K15 —
 content, not wording; the three inspection labels were made neutral).
+
+### Take-over run (2 Dec) — the Hebrew must-haves checked again, every suite on `4198fa5`
+
+Two commits after `61460bf`:
+- `a7b0b2e` text only: the last two places that did not say "כרית ביטחון" — an advisor option ("קשה לשמור על הרזרבה…") and the
+  chapter-1 goal text that a rules-1/2 life sees (`content/chapters/ch1.js` `legacy`). `lifesim_golden` 30/0 after it.
+- `4198fa5` test only: `lifesim_scene3d_e2e` section `walls`. The check "the camera never left its box" also demanded more
+  than 10 samples of the walk. The scene runs in real time between two steps of the test, so the number of samples depends on
+  the machine: 13 on a quiet run, 11, and 9 in a full run under load (that run: 120 passed, 1 failed — this check; the camera
+  was inside the box in all 9). The check now asks what it meant: at least 5 samples, the character moved at least 3 m between
+  the first and the last, and no two neighbouring samples are more than 1.5 m apart. The camera-box condition is unchanged.
+
+Checked and found in place (no change needed): no "זרע" in `js/lifesim`, `life.html`, `css` ("קוד החיים"); no "צמודה לפריים"
+(five places say "פריים ועוד X%"); `ch1_followups.js` memo "החזר אחרון על ההלוואה ל{name:friend}" (twice); "הושלם / מושלם" for
+completion, "נפתח" only for the next chapter, countries and offers; "חשבון שלא שולם"; "בית שמתקשה כלכלית"; the shop owner by
+`owner.g` / `cast.g`, and no regular expression over Hebrew display text anywhere in `js/lifesim` (the only one is `lang.js`).
+A scan of every Hebrew string outside `lang.js` for second-person masculine forms outside `{g:…}` / `pick()` found none that
+addresses the player (what it lists is third person, "מי ש…" sentences and characters' own speech).
+
+Last full run, all on `4198fa5`, one suite at a time (summaries in `/home/claude/audit/merge-runs/`): the 17 `lifesim_*`
+node suites 1,641 / 0 (board_story 52 · chapters 68 · clock 83 · core 172 · fixes 175 · flow 68 · golden 30 · invest 49 ·
+property 84 · recovery 90 · review 167 · scene_nav 68 · shop 72 · story 109 · study 58 · time 75 · view3d 221) · flags 19/0 ·
+preload 221/0 · saves 156/0 · account_local 9/0 · contrast 847/0 · fallback_reasons 152/152 · guard_lint 0 violations ·
+`build-edge --check` exit 0 · browser: `lifesim_ui_e2e` 228/0 · `lifesim_globe_e2e` 102/0 · `lifesim_3d_e2e` 132/0 ·
+`lifesim_scene3d_e2e` 121/0 (`perf` and `camera` are not part of a plain run and were not run).
+
+Known, not fixed:
+- `lifesim_3d_e2e` "load: readouts are live" (needs ≥ 4 draw calls in the frame it reads) failed once on the merged tree
+  (run of 1 Dec on `d5e0c6c`: 3 draw calls, 131/1) and passed in both runs of 2 Dec (5 draw calls). Not investigated further.
+- `lifesim_scene3d_e2e` rewrites `docs/life-sim/data/download-scene3d.json` with the files in the order they happened to be
+  requested. The values are identical; three such rewrites are in `git stash` (named "life-merge: download-scene3d.json key
+  reorder…"), none committed.
+- The job's ledger name "עוזר טכנאי", the tab names and long labels of H29, "בלוק זמן", K5 and K15 — as listed above.
+- `js/rooms.js` (the rooms mode, not this mode) still says "הזרע של החדר".
