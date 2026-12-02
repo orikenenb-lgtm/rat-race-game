@@ -1,6 +1,6 @@
 # 04b — the room environments: `home-room` and `flat-first` (branch `work/life-env`, 2026-12-01)
 
-Companion of `04-VISUAL-3D.md` §12–§14 (the shop street is the reference). Everything measured here was measured on
+Companion of `04-VISUAL-3D.md` §12–§14 (the shop street is the reference). The four environments built on the same stage afterwards (`work-cafe`, `meet-room`, `office-open`, `lisbon-street`): `04c-ENV-WORK-LISBON.md`. Everything measured here was measured on
 **software rendering** (llvmpipe / SwiftShader): it says which tier costs more, never how a phone runs. No phone was measured.
 Nothing here is wired into the game: no scene logic, no story, no `game.js`, no `ui/views/scene.js`. What exists is two
 environments that open on the QA page and are tested there.
