@@ -855,9 +855,11 @@ async def sec_first10(b):
     for _ in range(40):
         st = await state(pg)
         if st['month'] >= 1 and st['flow']['state'] == 'board-ready': break
-        if (await flow(pg)) in ('scene-active', 'dialogue'): await tap('[data-k="bar-leave"]'); await pg.wait_for_selector('#lsRoll'); continue
+        f = await flow(pg)
+        if f == 'confirm': await pg.wait_for_selector('#lsDlg[open] #lsNo'); await tap('#lsNo'); await pg.wait_for_function("document.getElementById('lsApp').dataset.flow === 'board-ready'"); continue      # rules 5: the small choice of the fourth and the sixth turn — one tap
+        if f in ('scene-active', 'dialogue', 'scene-loading'): await tap('[data-k="bar-leave"]'); await pg.wait_for_selector('#lsRoll'); continue
         await tap('#lsRoll'); await pg.wait_for_selector('#lsRoll[data-skip]'); await tap('#lsRoll'); skips += 1
-        await pg.wait_for_function("['board-ready','scene-active'].includes(document.getElementById('lsApp').dataset.flow)")
+        await pg.wait_for_function("['board-ready','scene-active','scene-loading','confirm'].includes(document.getElementById('lsApp').dataset.flow)")
     marks['payday'] = (taps, time.monotonic() - t0); st = await state(pg)
     check(st['month'] >= 1 and st['board']['turn'] == skips + 1 and st['clock']['day'] >= 30, f'first10: a tap during the dice or the walk skips the picture — never the turn (turns {st["board"]["turn"]}, day {st["clock"]["day"]})')
     log(f'  first10 measured (scripted, no reading time): opening screen {marks["open"]:.1f}s · first choice after {marks["choice"][0]} taps / {marks["choice"][1]:.1f}s · first result after {marks["result"][0]} taps / {marks["result"][1]:.1f}s (one full dice + walk animation) · first pay day after {marks["payday"][0]} taps / {marks["payday"][1]:.1f}s')

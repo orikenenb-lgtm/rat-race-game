@@ -70,7 +70,7 @@ export const scene3d = {
   /** main.js, after the page was rebuilt: put the stage into its slot, tell it what the view is now, or let it go. */
   after(ctx) {
     const st = ctx.ui.screen === 'game' ? ctx.st : null, cur = st && st.flow.cur, flow = st ? st.flow.state : null;
-    if (st && (flow === 'rolling' || flow === 'moving' || flow === 'landing') && cur && cur.type === 'shop' && cur.level && cur.level !== 'A' && !prefsOf(ctx).lite3d && !S3.mod && !S3.importFailed) { const pm = S3.mod = import(STAGE_MOD); pm.catch(() => { if (S3.mod === pm) { S3.mod = null; S3.importFailed = true; } }); }   // the square is known from the roll: fetch the 3D code while the pawn walks
+    if (st && (flow === 'rolling' || flow === 'moving' || flow === 'landing') && cur && cur.type === 'shop' && cur.level && cur.level !== 'A' && !prefsOf(ctx).lite3d && webgl2() && !S3.mod && !S3.importFailed) { const pm = S3.mod = import(STAGE_MOD); pm.catch(() => { if (S3.mod === pm) { S3.mod = null; S3.importFailed = true; } }); }   // the square is known from the roll: fetch the 3D code while the pawn walks
     const v = cur && cur.scene ? ctx.view : null;
     if (!v) { if (S3.stage || S3.status !== 'none') { drop(); S3.status = 'none'; S3.reason = null; S3.force = false; S3.tier = null; S3.tierNote = null; } return; }
     if (S3.instance && S3.instance !== v.instance) { drop(); S3.status = 'none'; }

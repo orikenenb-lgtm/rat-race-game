@@ -249,6 +249,15 @@ async def sec_scene(b):
     check(g['top'] <= 60 and g['seen'] >= 250 and g['heroY'] < g['barTop'] - 10 and g['heroY'] > 0, f'scene 844×390 (S2): the scene opens with the picture in view (top {g["top"]} px, {g["seen"]} px seen) and the hero above the decision bar (hero y {g["heroY"]}, bar {g["barTop"]})')
     await shot(pg, 'scene_open_844'); await ctx.close()
 
+    # S3: a device without WebGL 2 lands on the shop → the decision sheet at once, and three.js is never asked for
+    ctx, pg = await new_page(b, P390, name='scene-nogl', touch=True, init="HTMLCanvasElement.prototype.getContext = function () { return null; };")
+    await pg.goto(LIFE); await pg.wait_for_selector('[data-k="op-roll"]'); await pg.click('.ls-seed summary'); await pg.fill('#opSeed', '7'); await pg.press('#opSeed', 'Enter')
+    await pg.click('[data-k="op-bg-middle"]'); await pg.click('[data-k="op-next"]'); await pg.click('[data-k="op-start"]'); await pg.wait_for_selector('#lsRoll')
+    for _ in range(4): await turn(pg)
+    await pg.click('#lsRoll'); await pg.wait_for_selector('.ls-scene[data-scene="shop"] #lsDecBar'); await pg.wait_for_timeout(500); st = await state(pg)
+    check(st['flow']['state'] == 'scene-active' and st['flow']['cur']['scene']['lite'] and await pg.get_attribute('.ls-scene', 'data-view') == 'sheet' and not three(pg) and await pg.locator('#lsSceneFail').count() == 0, 'scene (S3): without WebGL 2 the shop opens as the decision sheet at once — no failure screen, and three.js is never downloaded')
+    await ctx.close()
+
 async def sec_axe(b):
     for save, tab in (('home_a', None), ('bill_empty', None), ('ch3_status', 'status')):
         ctx, pg = await open_save(b, P390, save, name='axe-' + save, touch=True)
