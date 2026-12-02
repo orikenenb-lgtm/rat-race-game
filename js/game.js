@@ -457,7 +457,7 @@ function wireUI() {
   $('#sheetBack').onclick = () => ui.toggleSheet(false);
   $('#sheet').onclick = (e) => {
     const ab = e.target.closest('[data-asset-open]');
-    if (ab) { sfx('click'); if (innerWidth <= 820) ui.toggleSheet(false); onAssetPick(ab.dataset.assetOpen); return; }   // T5 CR-B2 keyboard path
+    if (ab) { sfx('click'); if (innerWidth <= 820 || ui.landPhone?.()) ui.toggleSheet(false); onAssetPick(ab.dataset.assetOpen); return; }   // T5 CR-B2 keyboard path
     const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
     if (b.dataset.act === 'close') { ui.toggleSheet(false); return; }
     if (b.dataset.act === 'candles') { sfx('click'); if (!busy) ui.candlesFull?.(b.dataset.tk || null); return; }   // §3.9 read-only view
@@ -1303,6 +1303,7 @@ async function turnBody(my) {
     }
   }
   ui.turnChip?.('זורקים…');   // §13 turn state
+  try { ui.hudMore?.(false); } catch (e) { console.warn(e); }   // landscape phone: a roll closes the "עוד" drawer (the board is uncovered for the move)
   try { frame(false); scene.frameMove?.(S.pos, []); } catch (e) { console.warn(e); }   // auto camera: every roll returns to the good framing of the pawn (in the free area as it is now)
   ui.debtChip?.(null);          // wave 2 (G-07): the new-debt chip stays until the next roll (no timed dismissal)
   try { out = D ? await D.roll(S) : E.rollDice(S); } catch (e) { console.error(e); scene.cancelHold(); busy = false; ui.setRollEnabled(true); ui.turnChip?.(null); return; }

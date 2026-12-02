@@ -622,6 +622,13 @@ function goalPanelEl() {
 function placeGoalPanel() {
   const el = $('#goalPanel'), g = $('#hGoal'), hud = $('#hud'); if (!el || !g || !hud) return;
   const hb = hud.getBoundingClientRect(), gb = g.getBoundingClientRect();
+  if (landPhone()) {   // the side rail: the panel opens over the board, beside the rail (never over it)
+    const sl = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-l')) || 0;
+    const right = Math.round(innerWidth - Math.min(hb.left, gb.left) + 8); const w = Math.max(220, Math.min(420, innerWidth - right - 8 - sl));
+    el.style.top = Math.round(hb.top) + 'px'; el.style.right = right + 'px'; el.style.left = 'auto'; el.style.width = w + 'px';
+    el.style.maxHeight = `calc(100dvh - ${Math.round(hb.top)}px - 6px - var(--safe-b, 0px))`;
+    return;
+  }
   const top = Math.round(Math.max(hb.bottom, gb.bottom) + 6);
   el.style.top = top + 'px';
   if (innerWidth > 600) {   // under the goal card, kept inside the viewport (RTL: aligned to the card's right edge)
@@ -1054,7 +1061,8 @@ export function toggleSheet(force) {
   s.classList.toggle('open', open); b.classList.toggle('on', open);
   $('#sheetBtn')?.setAttribute('aria-expanded', String(open));
   if (sheetRelease) { sheetRelease(); sheetRelease = null; }
-  if (open && innerWidth <= 820) sheetRelease = trapFocus(s);   // the bottom sheet is a dialog on phones / tablets (K-8)
+  if (open && (innerWidth <= 820 || landPhone())) sheetRelease = trapFocus(s);   // the bottom sheet is a dialog on phones / tablets (K-8); the landscape phone's report drawer too
+  if (open && moreOpen) hudMore(false);
   if (open) setTimeout(() => s.querySelector('.sh-close')?.focus(), 30);
   // T5 verify D2: closing the sheet with focus inside it (Escape, ✕, a phone row that opens "פרטי הנכס") hands focus to its button
   else { const a = document.activeElement, sb = $('#sheetBtn'); if (a && s.contains(a) && sb && sb.getClientRects().length) sb.focus({ preventScroll: true }); }
@@ -1289,7 +1297,7 @@ const lobbyOpen = () => { const st = $('#start'); return !!st && !st.hidden; };
  *  the card's top is set right under the HUD's real bottom (--ev-top), so no HUD chip ever covers the card, on any screen. */
 function placeCard() {
   if (!evState) return; const h = $('#hud'); const r = h ? h.getBoundingClientRect() : null;
-  const top = r && r.height && r.bottom > 0 && r.bottom < innerHeight / 2 ? Math.ceil(r.bottom) + 6 : 8;
+  const top = landPhone() ? 6 : r && r.height && r.bottom > 0 && r.bottom < innerHeight / 2 ? Math.ceil(r.bottom) + 6 : 8;   // landscape phone: the card stands beside the rail (css)
   document.body.style.setProperty('--ev-top', top + 'px');
 }
 addEventListener('resize', () => placeCard());
@@ -1298,6 +1306,7 @@ function dlgSync() {
   const open = !!evState || (!!$('#gm') && !$('#gm').hidden) || document.body.classList.contains('ev-open');
   document.body.classList.toggle('dlg-open', open);
   if (open && lifeMoreOpen) setLifeMore(false);
+  if (evState && moreOpen) hudMore(false);   // a card (a roll's result) closes the "עוד" drawer; a modal opened from it keeps it (focus returns there)
 }
 /** Keyboard focus on open: the highlighted option at guide; with nothing highlighted (hint / pro, personal cards) the TITLE —
  *  so Enter never picks an option the player did not choose (T2 §15.2). */
@@ -2462,7 +2471,9 @@ export function verdict(d, { inCard = false } = {}) {
     el.onclick = hide;
     el.innerHTML = `<b class="vs num">${Math.round(d.score)}</b><div><small>${esc(v.label)}${v.pr ? ` · ${esc(v.pr)}` : ''}</small><span>${escI(v.why)}</span></div>`;
     const bar = $('#bar')?.getBoundingClientRect();
-    if (bar) { el.style.bottom = Math.round(innerHeight - bar.top + 8) + 'px'; el.style.left = Math.round(bar.left + bar.width / 2) + 'px'; }
+    if (landPhone()) {   // the side rail: over the mentor (the rail's own message area), never over the board
+      const m = $('#mentor')?.getBoundingClientRect(); el.style.left = ''; el.style.bottom = m && m.height ? Math.round(innerHeight - m.bottom) + 'px' : '';
+    } else if (bar) { el.style.bottom = Math.round(innerHeight - bar.top + 8) + 'px'; el.style.left = Math.round(bar.left + bar.width / 2) + 'px'; }
     el.className = 'on ' + v.c;
     clearTimeout(vdT);
     vdT = setTimeout(hide, Math.min(6000, 2600 + v.why.length * 35) * Math.max(0.7, speed) * (phoneQ() ? 0.8 : 1));
@@ -2585,6 +2596,11 @@ function tradeUpd(fromEvent = false) {
 export function freeRect() {
   const W = innerWidth, H = innerHeight;
   const hud = $('#hud')?.getBoundingClientRect(); const bar = $('#bar')?.getBoundingClientRect(); const sh = $('#sheet');
+  if (landPhone() && hud && hud.width && bar) {   // the side rail: the board is everything beside it (and beside the board tools at its edge)
+    let x1r = Math.min(hud.left, bar.left);
+    for (const b of document.querySelectorAll('#boardTools > .ibtn')) { const q = b.getBoundingClientRect(); if (q.width && q.left < x1r) x1r = q.left; }
+    return { x0: 0, y0: 0, x1: Math.max(120, x1r - 6), y1: H };
+  }
   let x0 = 0, x1 = W, y0 = hud ? hud.bottom + 4 : 0, y1 = bar ? bar.top - 4 : H;
   if (sh && getComputedStyle(sh).position === 'fixed' && W > 820) {
     const r = sh.getBoundingClientRect();
@@ -2595,7 +2611,8 @@ export function freeRect() {
 }
 /** Auto camera: the largest part of the canvas that no panel covers — measured from the HUD cards, the bar, the report (when it
  *  is a side panel) and the goal / life panels. The follow camera keeps the pawn inside it (scene.frame(rect, safe)). Unlike
- *  freeRect() it never reports a band that is really under the HUD (a landscape phone). */
+ *  freeRect() it never reports a band that is really under the HUD (a landscape phone). A landscape phone (the side rail): the
+ *  board tools stand at the rail's edge and count as part of it; the "עוד" drawer is a #hud child (counted while it is open). */
 const SAFE_PARTS = '#hud > *, #bar > *, #hLifeMore, #goalPanel';
 export function safeRect() {
   const W = innerWidth, H = innerHeight; const bl = [];
@@ -2609,9 +2626,77 @@ export function safeRect() {
   };
   try {
     for (const e of document.querySelectorAll(SAFE_PARTS)) add(e);
-    const sh = $('#sheet'); if (sh && W > 820 && getComputedStyle(sh).position === 'fixed') add(sh);
+    if (landPhone()) { for (const e of document.querySelectorAll('#boardTools > .ibtn')) add(e); if ($('#sheet')?.classList.contains('open')) add($('#sheet')); }
+    else { const sh = $('#sheet'); if (sh && W > 820 && getComputedStyle(sh).position === 'fixed') add(sh); }
   } catch (e) { return freeRect(); }
   return largestFreeRect(W, H, bl, 8);
+}
+
+/* ============================================================ landscape phone: the side rail
+   css/game-play.css (@media (orientation:landscape) and (max-height:500px)) turns the HUD and the bar into one rail on the RTL start
+   side (right): home · map · "עוד" / the money stats / the freedom meter / the mentor / dice + roll / report + money hub. The board
+   gets the rest of the screen. What the rail has no room for — the near goal (#hNext), the life chips (#hLife), the ⚡ chip and the
+   HUD tools row — moves into the "עוד" drawer (#hudMore, a #hud child, so it stays inert under the lobby like the HUD); the
+   overview button joins the board tools, a vertical group at the rail's edge. Leaving the layout (rotation) puts every node back
+   where it was. The drawer is a non-modal disclosure: ✕ / Esc / a tap outside / a roll close it, focus returns to its button. */
+export const LAND_Q = '(orientation: landscape) and (max-height: 500px)';
+const landMQ = typeof matchMedia === 'function' ? matchMedia(LAND_Q) : null;
+export const landPhone = () => !!(landMQ && landMQ.matches);
+let railOn = false, moreOpen = false, railWired = false;
+function railEls() {
+  const hud = $('#hud'); if (!hud) return null;
+  let btn = $('#hudMoreBtn'), box = $('#hudMore');
+  if (!btn) {
+    btn = document.createElement('button'); btn.type = 'button'; btn.id = 'hudMoreBtn'; btn.className = 'hcard hmbtn';
+    btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', 'hudMore');
+    btn.setAttribute('aria-label', 'עוד: היעד הקרוב, מצב החיים והכלים'); btn.title = 'עוד: היעד הקרוב, מצב החיים והכלים';
+    btn.innerHTML = '<span class="hmb-i" aria-hidden="true">☰</span><span class="hmb-t" aria-hidden="true">עוד</span>';
+    hud.appendChild(btn);
+    box = document.createElement('div'); box.id = 'hudMore'; box.className = 'hmore'; box.hidden = true;
+    box.setAttribute('role', 'region'); box.setAttribute('aria-labelledby', 'hudMoreH');
+    box.innerHTML = '<div class="hm-head"><h2 id="hudMoreH" tabindex="-1">עוד במשחק</h2><button type="button" class="ibtn hm-x" aria-label="לסגור את החלונית" title="סגירה">✕</button></div><div class="hm-body"></div>';
+    hud.appendChild(box);
+  }
+  return { hud, btn, box, body: box.querySelector('.hm-body') };
+}
+/** the "עוד" drawer (landscape phone only): open / close; focus = keyboard use (heading on open, the button on close) */
+export function hudMore(open, { focus = false } = {}) {
+  const R = $('#hudMore') && railEls(); if (!R) return false;
+  moreOpen = !!open && railOn;
+  R.box.hidden = !moreOpen; R.btn.setAttribute('aria-expanded', String(moreOpen));
+  document.body.classList.toggle('hm-open', moreOpen);
+  if (!moreOpen && lifeMoreOpen) setLifeMore(false);
+  if (focus && moreOpen) R.box.querySelector('#hudMoreH')?.focus({ preventScroll: true });
+  else if (!moreOpen && (focus || R.box.contains(document.activeElement)) && R.btn.getClientRects().length) R.btn.focus({ preventScroll: true });
+  return moreOpen;
+}
+/** move the drawer's parts into it (landscape phone) or back to their places in the HUD / tool row; idempotent */
+export function railSync() {
+  const on = landPhone(); const R = railEls(); if (!R) return;
+  const hNext = $('#hNext'), life = $('#hLife'), en = $('#hEnergy'), tools = $('#hud .htools'), cam = $('#camBtn'), bt = $('#boardTools');
+  if (on) {
+    for (const el of [hNext, en, life, tools]) if (el && el.parentNode !== R.body) R.body.appendChild(el);
+    if (cam && bt && cam.parentNode !== bt) { cam.classList.add('bt-cam'); bt.appendChild(cam); }
+    if (bt) { bt.dataset.dock = 'rail'; bt.style.left = ''; bt.style.top = ''; }
+  } else if (railOn || [hNext, life, en, tools].some((el) => el && el.parentNode === R.body)) {
+    const g = $('#hGoal'); let at = g;
+    for (const el of [hNext, life, en, tools]) if (el) { if (el.parentNode === R.body) at.insertAdjacentElement('afterend', el); at = el; }
+    if (cam && tools && cam.parentNode !== tools) { cam.classList.remove('bt-cam'); const lite = $('#liteBtn'); if (lite && lite.parentNode === tools) tools.insertBefore(cam, lite); else tools.appendChild(cam); }
+    if (bt && bt.dataset.dock === 'rail') delete bt.dataset.dock;
+  }
+  const was = railOn; railOn = on;
+  if (!on && moreOpen) hudMore(false);
+  document.body.classList.toggle('lrail', on);
+  if (!railWired) {
+    railWired = true;
+    R.btn.onclick = (e) => { sfx('click'); hudMore(!moreOpen, { focus: e.detail === 0 }); };
+    R.box.querySelector('.hm-x').onclick = () => { sfx('click'); hudMore(false, { focus: true }); };
+    R.box.addEventListener('keydown', (e) => { if (e.key === 'Escape' && moreOpen && !lifeMoreOpen) { e.stopPropagation(); hudMore(false, { focus: true }); } });
+    R.btn.addEventListener('keydown', (e) => { if (e.key === 'Escape' && moreOpen) { e.stopPropagation(); hudMore(false, { focus: true }); } });
+    document.addEventListener('pointerdown', (e) => { if (moreOpen && !e.target.closest('#hudMore, #hudMoreBtn, #hLifeMore, #gm, #evm')) hudMore(false); }, { passive: true });
+    landMQ?.addEventListener?.('change', () => railSync());
+  }
+  if (was !== on) { try { placeGoalPanel(); } catch (e) { /* no panel yet */ } }
 }
 
 
@@ -3136,7 +3221,7 @@ export function calendarModal(cal, { biz = false } = {}) {
 export function renderNext(g, { show = true } = {}) {
   let el = $('#hNext'); const anchor = $('#hGoal');
   if (!g || g.done || !anchor || !show) { if (el) el.hidden = true; return; }
-  if (!el) { el = document.createElement('div'); el.id = 'hNext'; el.className = 'hcard hnext'; el.setAttribute('role', 'status'); anchor.insertAdjacentElement('afterend', el); }
+  if (!el) { el = document.createElement('div'); el.id = 'hNext'; el.className = 'hcard hnext'; el.setAttribute('role', 'status'); anchor.insertAdjacentElement('afterend', el); if (railOn) railSync(); }   // landscape phone: into the "עוד" drawer
   const pct = g.target ? Math.max(2, Math.min(100, Math.round(((g.value || 0) / g.target) * 100))) : 0;
   const val = g.valText || (g.target ? (g.unit === '₪' ? `${money(g.value || 0)} / ${money(g.target)}` : `${N(g.value || 0)} / ${N(g.target)}`) : '');
   const ms = g.step != null && g.of;   // wave 3a: a rung of the near-goal ladder (js/hudgoal.js nextMilestone) — tap opens the goal panel
@@ -3181,6 +3266,7 @@ export function boardTools({ onHome, onList, onAuto } = {}) {
       <button id="autoCamBtn" class="ibtn acam" type="button" aria-pressed="true" aria-label="מצלמה אוטומטית" title="מצלמה אוטומטית: פועלת"><span class="acam-i" aria-hidden="true">🎥</span><span class="acam-l">מצלמה אוטומטית</span><span class="acam-s" aria-hidden="true"></span></button>`;
     document.body.appendChild(box);
   }
+  railSync();   // a landscape phone: the overview button joins these tools at the rail's edge
   const h = $('#homeViewBtn'), l = $('#tilesBtn'), a = $('#autoCamBtn');
   if (onHome) h.onclick = () => { sfx('click'); onHome(); };
   if (onList) l.onclick = () => { sfx('click'); onList(); };
@@ -3205,6 +3291,7 @@ export function placeBoardUi(r, { kind = '3d', show = true } = {}) {
   if (!box) return;
   box.hidden = !show; box.dataset.kind = kind; const h = $('#homeViewBtn'); if (h) h.hidden = kind !== '3d';
   const ac = $('#autoCamBtn'); if (ac) ac.hidden = kind !== '3d';
+  if (landPhone()) { railSync(); return; }   // the side rail: the tools stand at its edge (css), nothing to search for
   if (show) { dockN = 0; dockTools(box); }
 }
 function dockTools(box) {
