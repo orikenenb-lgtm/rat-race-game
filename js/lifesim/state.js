@@ -338,7 +338,7 @@ export function problems(st) {
       // what was paid lies between half the cheapest and a little above the dearest offer of its kind at the price level of the day it was bought
       else if (p.priceCur * 2000000 < K.price[0] * 100 * p.ppmAt || p.priceCur * 1000000 > K.price[1] * 105 * p.ppmAt) bad('property ' + p.id + ' price out of its band');
       if (p.country !== K.country || p.cur !== K.cur) bad('property ' + p.id + ' country');
-      if (p.listing != null && (!isInt(p.listing.due) || !isInt(p.listing.bp) || p.listing.bp < PROPERTY.sale.quickBp || p.listing.bp > 10000)) bad('property ' + p.id + ' listing terms');
+      if (p.listing != null && (!isInt(p.listing.due) || !isInt(p.listing.bp) || p.listing.bp < (p.listing.lender === true ? Math.min(PROPERTY.sale.quickBp, ECON.v5.nonbank.forcedBp) : PROPERTY.sale.quickBp) || p.listing.bp > 10000)) bad('property ' + p.id + ' listing terms');
     }
     for (const l of loans) if (l && l.kind === 'mortgage' && !secures.has(l.id)) bad('mortgage ' + l.id + ' secures no owned property');
     if (st.ledger && st.ledger.bal) { let led = 0; for (const k in st.ledger.bal) if (k.startsWith('L:loan:')) led += st.ledger.bal[k]; if (-led !== loans.reduce((x, l) => x + (l && isInt(l.balance) ? l.balance : 0), 0)) bad('the loans of the state do not add up to the loans of the ledger'); }

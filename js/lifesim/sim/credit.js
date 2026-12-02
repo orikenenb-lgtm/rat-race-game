@@ -11,6 +11,7 @@ import { fundRealisable, sellFund } from './invest.js';              // (a cycle
 import { propRealisable, forceList, releaseForced } from './property.js';
 import { assetsRealisable } from '../state.js';
 import { closeBusiness, closeQuote } from './business.js';        // (a cycle, like the two above: used inside functions only)
+import { stepNonbank, accrueCalled } from './nonbank.js';       // (a cycle: used inside functions only)
 
 const C = ECON.credit;
 
@@ -29,7 +30,7 @@ export const livingTable = (st) => (rulesOf(st).v5 && st.household.housing.kind 
 export const livingCost = (st, lifestyle = st.household.lifestyle) => indexed(S(livingTable(st)[lifestyle]), st.macro.cpiPpm) + lifestyleCreep(st, lifestyle);
 export const loanPayments = (st) => st.loans.reduce((s, l) => s + Math.min(l.payment, l.balance + monthInterest(l.balance, l.rateBp)), 0);
 /** This month's payment of a running debt arrangement (0 when there is none). */
-export const arrangementDue = (st) => { const a = st.arrangement; if (!a) return 0; const i = monthInterest(a.balance, a.rateBp); return Math.min(Math.max(a.payment, i + 1), a.balance + i); };
+export const arrangementDue = (st) => { const a = st.arrangement; if (!a || a.enforced) return 0; const i = monthInterest(a.balance, a.rateBp); return Math.min(Math.max(a.payment, i + 1), a.balance + i); };
 /** What a normal month costs now: housing + living + family + loan payments (+ the payment of a debt arrangement). */
 export const monthlyOutgo = (st) => st.household.housing.cost + livingCost(st) + (st.household.obligation ? st.household.obligation.amount : 0) + loanPayments(st) + arrangementDue(st);
 /** How close a collapse is: unpaid bills as a share (bp) of the collapse threshold, the worst run of missed loan payments, out of how many. */
@@ -66,6 +67,13 @@ export function pay(st, key, kind, memo, acct, amount) {
   const fromCash = Math.min(h.cash, amount);
   const fromOd = Math.min(amount - fromCash, Math.max(0, od.limit - od.balance));
   const unpaid = amount - fromCash - fromOd;
+  if (unpaid > 0 && st.arrangement && st.arrangement.enforced) {
+    // rules ≥ 5, the enforced arrangement: nobody lends to this household, so a bill it cannot pay does not become a new
+    // debt — the minimum is covered ("קצבת קיום מינימלית") and recorded; the debt cannot grow from here
+    post(st, key, kind, memo, [[acct, amount], ['A:cash', -fromCash], ['L:overdraft', -fromOd], ['I:support:minimum', -unpaid]]);
+    h.cash -= fromCash; od.balance += fromOd; st.arrangement.enforced.covered = (st.arrangement.enforced.covered || 0) + unpaid;
+    return { paid: fromCash + fromOd, unpaid: 0, covered: unpaid };
+  }
   post(st, key, kind, memo, [[acct, amount], ['A:cash', -fromCash], ['L:overdraft', -fromOd], ['L:arrears', -unpaid]]);
   h.cash -= fromCash; od.balance += fromOd; st.arrears.balance += unpaid;
   return { paid: fromCash + fromOd, unpaid };
@@ -93,6 +101,7 @@ function payLoan(st, l, K) {
   const fee = S(C.lateFee);
   post(st, K('loan-miss:' + l.id), 'loan-missed', l.label, [['X:interest', interest], ['X:fees', fee], ['L:loan:' + l.id, -(interest + fee)]]);
   l.balance += interest + fee; l.missed += 1; l.monthsLeft = Math.max(1, l.monthsLeft);
+  if (l.kind === 'nonbank') l.late = (l.late || 0) + 1;            // a lender outside the bank counts every payment that was missed, in a row or not (sim/nonbank.js)
   l.payment = annuity(l.balance, l.rateBp, l.monthsLeft);
   note(st, 'loan-missed', l.id);
   return { paid: 0, principal: 0, interest, missed: true };
@@ -144,8 +153,9 @@ export function stepBills(st, K) {
   // rules ≥ 5: a loan that was paid out THIS month has its first instalment next month — not on the day the money arrived,
   // with a whole month's interest (the second review, S13)
   const fresh = (l) => !!rulesOf(st).v5 && l.start === st.month;
-  for (const l of st.loans) { if (fresh(l)) continue; if (payLoan(st, l, K).missed) missedNow = true; }
-  if (st.arrangement && payArrangement(st, K)) missedNow = true;
+  for (const l of st.loans.slice()) { if (fresh(l)) continue; if (l.called != null) { accrueCalled(st, l, K); continue; } if (payLoan(st, l, K).missed) missedNow = true; }
+  stepNonbank(st, K);                                            // rules ≥ 5: a loan outside the bank that was missed twice in a row is called (sim/nonbank.js)
+  if (st.arrangement && !st.arrangement.enforced && payArrangement(st, K)) missedNow = true;
   const shockRoll = Math.floor(next(st, 'shock') * 10000);
   const shockSize = intStep(st, 'shock', ECON.shock.cost[0], ECON.shock.cost[1], ECON.shock.cost[2]);
   // rules ≥ 3 use their own table; the two draws above are the same draws — the size is re-read from the second one
@@ -232,7 +242,7 @@ export function debtCover(st) {
  * who holds a fund or a property. → the amount written off
  */
 export function capArrangement(st, K = (s) => 'm' + st.month + ':' + s) {
-  const a = st.arrangement; if (!a || !a.capped) return 0;
+  const a = st.arrangement; if (!a || !a.capped || a.enforced) return 0;
   const cap = debtCap(st), v5 = !!rulesOf(st).v5;
   // rules ≥ 5: before anything is written off, a shop the player still owns is closed and what it brings goes to the debt
   if (v5 && a.balance > cap) for (const b of st.assets.filter((x) => x && x.kind === 'business' && x.status === 'active')) {
@@ -244,7 +254,12 @@ export function capArrangement(st, K = (s) => 'm' + st.month + ':' + s) {
   }
   let over = Math.min(a.balance - cap, Math.max(0, a.balance - debtCover(st)));
   // rules ≥ 5: over a whole life no more than ECON.v5.writeOffLife (at the month's prices) is written off; the rest stays a debt
+  const wanted = over;
   if (v5) over = Math.min(over, Math.max(0, indexed(S(ECON.v5.writeOffLife), st.macro.cpiPpm) - (st.record.written || 0)));
+  if (v5 && wanted > 0 && over < wanted) {                        // the ceiling of a life is used up and the debt is still above what this household can carry: the enforced arrangement
+    if (over > 0) { post(st, K('arrangement-cap'), 'arrangement-cap', 'הסדר חוב — מחיקה מעל התקרה', [['L:arrangement', over], ['I:relief', -over]]); a.balance -= over; a.written = (a.written || 0) + over; st.record.written = (st.record.written || 0) + over; note(st, 'debt-capped', over); }
+    enforce(st); return over;
+  }
   if (over <= 0) return 0;
   post(st, K('arrangement-cap'), 'arrangement-cap', 'הסדר חוב — מחיקה מעל התקרה', [['L:arrangement', over], ['I:relief', -over]]);
   a.balance -= over; a.written = (a.written || 0) + over; a.payment = annuity(a.balance, a.rateBp, Math.max(1, a.monthsLeft));
@@ -324,6 +339,58 @@ export const ARRANGEMENT_ASSET_RULES = Object.freeze([
   'נכס בלי משכנתה נשאר שלך. חוב לא נמחק כל עוד יש לך מזומן, יחידות בקרן או נכס שיכולים לכסות אותו.',
   'בזמן הסדר חוב, כל כסף ממכירת נכס או יחידות בקרן הולך קודם לחוב. אם החוב נסגר לפני שנמצא קונה, המכירה המהירה מתבטלת והנכס נשאר שלך.',
 ]);
+/* ---------------------------------------------------------------- the enforced arrangement (rules ≥ 5; 03-ECONOMY §22) */
+/**
+ * Once the write-off ceiling of a life is used up, a debt that is still above what the household can carry is not
+ * written off and does not go on growing either. It becomes an ENFORCED arrangement:
+ *   • the balance is frozen — no interest is added to it any more;
+ *   • on every pay day ECON.v5.enforced.garnishBp of the net pay above a protected minimum (ECON.v5.enforced.protect ₪ at
+ *     the month's prices) goes straight to the debt; the rest of the pay is the player's to live on;
+ *   • nothing new is lent: no overdraft, no loan, and a bill that cannot be paid does not become a debt (pay() above) —
+ *     the lifestyle is frugal and stays frugal; every property that is still owned is put up for a quick sale;
+ *   • the way out: the balance is paid (from the pay-day share, from an early repayment, from a sale), or
+ *     ECON.v5.enforced.exitMonths months in which a salary came in and its share was taken — then what is left is closed.
+ */
+export const enforcedOf = (st) => (st.arrangement && st.arrangement.enforced ? st.arrangement.enforced : null);
+function enforce(st) {
+  const a = st.arrangement; if (!a || a.enforced) return;
+  a.enforced = { since: st.month, months: 0, taken: 0, covered: 0 }; a.rateBp = 0; a.missed = 0; st.record.enforced = (st.record.enforced || 0) + 1;
+  st.household.lifestyle = 'frugal'; st.overdraft.limit = 0;
+  if (st.world) for (const p of st.world.props) if (p.status !== 'sold' && !(p.listing && p.listing.forced)) { if (forceList(st, p.id).ok) note(st, 'collapse-forced-sale', p.id); }
+  note(st, 'arrangement-enforced', a.balance);
+}
+/** Pay day (sim/month.js tickOpen, after the salary came in): the share of the pay that goes to an enforced arrangement. → the sum taken */
+export function stepGarnish(st, netSalary, K) {
+  const a = st.arrangement, e = a && a.enforced; if (!e || !(netSalary > 0)) return 0;
+  const E = ECON.v5.enforced, protect = indexed(S(E.protect), st.macro.cpiPpm), amt = Math.min(a.balance, st.household.cash, pctBp(Math.max(0, netSalary - protect), E.garnishBp));
+  if (amt > 0) { post(st, K('garnish'), 'arrangement-garnish', 'הסדר כפוי — חלק מהשכר לחוב', [['L:arrangement', amt], ['A:cash', -amt]]); st.household.cash -= amt; a.balance -= amt; a.paid += amt; e.taken += amt; }
+  e.months += 1;
+  if (a.balance === 0) { endArrangement(st); return amt; }
+  if (e.months >= E.exitMonths && debtCover(st) - st.household.cash <= 0) {      // the years were served: what is left is closed (after whatever is in the account above one month of costs)
+    const keep = monthlyOutgo(st), fromCash = Math.max(0, Math.min(a.balance, st.household.cash - keep));
+    if (fromCash > 0) { post(st, K('discharge-pay'), 'arrangement-extra', 'הסדר כפוי — תשלום אחרון מהחשבון', [['L:arrangement', fromCash], ['A:cash', -fromCash]]); st.household.cash -= fromCash; a.balance -= fromCash; a.paid += fromCash; }
+    const rest = a.balance;
+    if (rest > 0) { post(st, K('discharge'), 'arrangement-discharge', 'הסדר כפוי — סיום אחרי התקופה שנקבעה', [['L:arrangement', rest], ['I:relief', -rest]]); a.balance = 0; st.record.discharged = (st.record.discharged || 0) + rest; note(st, 'arrangement-discharged', rest); }
+    endArrangement(st);
+  }
+  return amt;
+}
+/** The rules of the enforced arrangement, as the arrangement and status screens print them. */
+export function enforcedView(st) {
+  const a = st.arrangement, e = a && a.enforced; if (!e) return null;
+  const E = ECON.v5.enforced, protect = indexed(S(E.protect), st.macro.cpiPpm), np = st.job ? netPay(st.job.gross) : 0, next = Math.min(a.balance, pctBp(Math.max(0, np - protect), E.garnishBp)), left = Math.max(0, E.exitMonths - e.months);
+  const pcT = (bp) => (bp / 100).toFixed(0) + '%';
+  return { since: e.since, months: e.months, exitMonths: E.exitMonths, left, taken: e.taken, covered: e.covered || 0, protect, garnishBp: E.garnishBp, next, balance: a.balance,
+    title: 'הסדר כפוי',
+    rules: [
+      `החוב קפוא: ${fmt(a.balance)}. לא מתווספת עליו ריבית, והוא לא יכול לגדול.`,
+      `בכל יום משכורת ${pcT(E.garnishBp)} מהשכר נטו שמעל ${fmt(protect)} עוברים ישר לחוב. ${fmt(protect)} הראשונים מוגנים ונשארים למחיה.` + (np > 0 ? ` לפי השכר של היום: ${fmt(next)} בחודש.` : ' כרגע אין שכר, ולכן לא יורד כלום — וגם החודש לא נספר.'),
+      'אין אשראי חדש: אין מינוס, אין הלוואה, אין קנייה בתשלומים. רמת החיים חסכונית עד שההסדר נגמר.',
+      'חשבון שאין ממה לשלם אותו לא הופך לחוב חדש: המינימום מכוסה בקצבת קיום, ושום דבר לא נוסף לחוב.',
+      `הדרך החוצה: לשלם את היתרה (גם בפירעון מוקדם במסך "תוכנית"), או ${E.exitMonths} חודשים שבהם נכנסה משכורת והחלק שלה ירד. עד עכשיו נספרו ${e.months}, נשארו ${left}. אחריהם מה שנשאר מהחוב נסגר.`,
+    ],
+    line: `הסדר כפוי: חוב קפוא של ${fmt(a.balance)}, ${pcT(E.garnishBp)} מהשכר שמעל ${fmt(protect)} יורדים בכל יום משכורת. נשארו ${left} חודשי תשלום, או לשלם את היתרה.` };
+}
 export function startArrangement(st, K = (s) => 'm' + st.month + ':' + s) {
   const A = ECON.arrangement, m = st.month, h = st.household, od = st.overdraft, ar = st.arrears, a0 = st.arrangement;
   const seized = seizeAssets(st), secured = st.loans.filter((l) => securedLoan(st, l)), join = st.loans.filter((l) => !secured.includes(l));

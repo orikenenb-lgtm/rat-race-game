@@ -8,6 +8,8 @@ export const LEDGER_KINDS = Object.freeze({
   board: 'הלוח', story: 'אירוע', scene: 'סצנה', shop: 'חנות', inspection: 'בדיקה',
   business: 'העסק', 'business-buy': 'קניית עסק', 'business-close': 'סגירת עסק', 'business-seized': 'מימוש העסק לטובת החוב',
   study: 'לימודים', invest: 'קרן השקעות', property: 'נכס', 'property-buy': 'קניית נכס', 'property-sale': 'מכירת נכס',
+  'nonbank-new': 'אשראי חוץ־בנקאי', 'nonbank-called': 'הלוואה שהועמדה לפירעון', 'nonbank-seized': 'מימוש העסק לטובת ההלוואה', 'nonbank-settle': 'פירעון משכנתה שנייה מהמכירה',
+  'arrangement-garnish': 'הסדר כפוי — חלק מהשכר', 'arrangement-discharge': 'הסדר כפוי — סיום', minimum: 'כיסוי המינימום', saving: 'הוראת קבע לחיסכון',
   test: 'בדיקה פנימית',
 });
 export const OTHER = 'תנועה אחרת';

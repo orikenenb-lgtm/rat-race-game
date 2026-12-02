@@ -27,6 +27,7 @@ import { netPay } from './work.js';
 import { note } from './util.js';
 import { draw, feeBp, payCost, receiveNet, toLocal } from './invest.js';
 import { remember } from './history.js';
+import { openSecond, afterSale } from './nonbank.js';        // (a cycle, like credit.js ↔ property.js: used inside functions only)
 
 const P = PROPERTY;
 export const propOf = (st, id) => st.world.props.find((p) => p.id === id) || null;
@@ -84,9 +85,11 @@ export function buyQuote(st, offer, opt = {}) {
     const room = pctBp(netPay(st.job.gross) + pctBp(localOf(st, offer, offer.rent), rentCountsOf(st)), P.mortgage.dtiBp) - loanPayments(st);
     if (payment > room) return no('dti', `ההחזר החודשי (${fmt(payment)}) גבוה ממה שהבנק מאשר לפי ההכנסה שלך (${fmt(Math.max(0, room))}).`);
   }
-  const cash = down + tax + lawyer + conv.fee;
-  if (cash > st.household.cash) return no('no-cash', `צריך ${fmt(cash)} בחשבון (הון עצמי, מס רכישה ועורך דין), ויש ${fmt(st.household.cash)}.`);
-  return { ok: true, price, priceLocal, tax, lawyer, fx: conv.fee, down, owed, months, rateBp, payment, cash, manage };
+  // rules ≥ 5: a second mortgage from a lender outside the bank completes the own share (sim/nonbank.js topUpQuote builds opt.second)
+  const sec = opt.second && rulesOf(st).v5 && owed >= 0 && Number.isSafeInteger(opt.second.amount) && opt.second.amount > 0 && opt.second.amount < down ? opt.second : null;
+  const cash = down + tax + lawyer + conv.fee - (sec ? sec.amount - sec.fee : 0);
+  if (cash > st.household.cash) return { ...no('no-cash', `צריך ${fmt(cash)} בחשבון (הון עצמי, מס רכישה ועורך דין), ויש ${fmt(st.household.cash)}.`), cash };
+  return { ok: true, price, priceLocal, tax, lawyer, fx: conv.fee, down, owed, months, rateBp, payment, cash, manage, ...(sec ? { second: sec } : {}) };
 }
 /** Buy. opt as buyQuote, plus `checked` (the inspection was done — recorded in the history). → {ok, id, …quote} */
 export function buy(st, offer, opt = {}) {
@@ -99,6 +102,7 @@ export function buy(st, offer, opt = {}) {
       payment: q.payment, start: st.month, missed: 0, paidPrincipal: 0, paidInterest: 0 });
     lines.push(['L:loan:' + loanId, -q.owed]);
   }
+  if (q.second) { const sid = openSecond(st, q.second, id, offer.name); lines.push(['X:fees', q.second.fee], ['L:loan:' + sid, -q.second.amount]); }
   post(st, 'm' + st.month + ':prop:' + id + ':buy', 'property-buy', 'רכישת ' + offer.name, lines);
   h.cash -= q.cash;
   const p = { id, kind: offer.kind, country: K.country, cur: K.cur, name: offer.name, status: 'active', since: st.clock.day, sinceM: st.month, offer: offer.id, sub: offer.sub,
@@ -106,6 +110,7 @@ export function buy(st, offer, opt = {}) {
     rent: offer.rent, lease: offer.tenantMonths > 0 ? { until: st.month + offer.tenantMonths, n: 1, late: 0 } : null, tenants: offer.tenantMonths > 0 ? 1 : 0, vacant: 0, rel: P.care.relStart, care: 'prompt', manage: q.manage,
     request: null, defect: offer.defect > 0 ? { m: st.month + 1 + Math.floor(draw(st, 'defect-when:' + id) * 3), cost: offer.defect, known: !!opt.checked } : null, listing: null, sold: null,
     months: 0, last: null, total: { rent: 0, costs: 0, repairs: 0, tax: 0, net: 0, vacant: 0 }, events: [] };
+  if (q.second) p.own = q.cash;                                 // the buyer's own money in it (what a forced sale can wipe out)
   w.props.push(p);
   if (!w.countries.includes(p.country)) w.countries.push(p.country);
   ev(st, p, 'bought', { price: q.priceLocal, down: q.down, owed: q.owed, months: q.months, costs: p.buyCosts, checked: !!opt.checked, tenant: !!p.lease, manage: p.manage }); note(st, 'property-bought', q.priceLocal);
@@ -160,11 +165,11 @@ export function list(st, id, quick = false) {
 }
 /** A collapse puts a mortgaged property up for a quick sale (sim/credit.js seizeAssets): one month, at the quick price,
  *  and it cannot be taken off the market while the debt arrangement runs. A listing that was already open becomes this one. */
-export function forceList(st, id) {
+export function forceList(st, id, by = null) {
   const p = propOf(st, id); if (!p || p.status === 'sold') return { ok: false, reason: 'no-property' };
-  const due = p.listing ? Math.min(p.listing.due, st.month + 1) : st.month + 1;
-  p.status = 'listed'; p.listing = { since: p.listing ? p.listing.since : st.month, due, bp: P.sale.quickBp, quick: true, forced: true };
-  ev(st, p, 'forced-sale', { bp: P.sale.quickBp }); return { ok: true, due };
+  const due = p.listing ? Math.min(p.listing.due, st.month + 1) : st.month + 1, lender = (by && by.lender) || (p.listing && p.listing.lender), bp = lender ? Math.min(by && by.bp ? by.bp : P.sale.quickBp, p.listing && p.listing.lender ? p.listing.bp : P.sale.quickBp) : P.sale.quickBp;
+  p.status = 'listed'; p.listing = { since: p.listing ? p.listing.since : st.month, due, bp, quick: true, forced: true, ...(lender ? { lender: true } : {}) };      // lender: a lender outside the bank called a second mortgage (sim/nonbank.js)
+  ev(st, p, 'forced-sale', { bp }); return { ok: true, due };
 }
 /** The arrangement that forced a sale ended before a buyer was found: the property comes off the market and stays the player's. */
 export function releaseForced(st, id) {
@@ -174,22 +179,26 @@ export function releaseForced(st, id) {
 export function unlist(st, id) {
   const p = propOf(st, id); if (!p || p.status !== 'listed') return { ok: false, reason: 'not-listed', text: 'הנכס לא מוצע למכירה.' };
   if (p.listing.forced && st.arrangement) return { ok: false, reason: 'forced', text: 'הנכס נמכר כחלק מהסדר החוב: המשכנתה שלו נפרעת מהמכירה, ואי אפשר להוריד אותו מהשוק כל עוד ההסדר פעיל.' };
+  if (p.listing.lender) return { ok: false, reason: 'forced', text: 'הנכס במכירה כפויה: המלווה של המשכנתה השנייה דרש את כל החוב, ואי אפשר להוריד את הנכס מהשוק.' };
   p.status = 'active'; p.listing = null; ev(st, p, 'unlisted'); return { ok: true };
 }
 
 /* ------------------------------------------------------------------ the month */
 function closeSale(st, p, K) {
-  const q = saleQuote(st, p, p.listing.bp), h = st.household, forced = !!p.listing.forced && !!st.arrangement;
+  const lender = !!p.listing.lender && !st.arrangement;          // a second mortgage was called: the sale closes whatever it brings; what the price does not cover is a bill that was not paid
+  const q = saleQuote(st, p, p.listing.bp), h = st.household, forced = (!!p.listing.forced && !!st.arrangement) || lender;
   // the price would not even close the mortgage, and there is no cash to add: an ordinary sale waits; a sale forced by a
   // collapse closes anyway, and what the price did not cover joins the debt arrangement (the property is gone by then)
   if (q.net < 0 && h.cash < -q.net && !forced) { p.listing.due += 1; ev(st, p, 'sale-stuck', { short: -q.net - h.cash }); return null; }
   const short = q.net < 0 && forced ? -q.net : 0, toDebt = q.net > 0 ? toArrangement(st, q.net) : 0, cash = short ? 0 : q.net - toDebt;
-  const diff = q.price - p.book, lines = [['A:cash', cash], ['L:arrangement', toDebt - short], ['X:property:sell', q.agent + q.lawyer], ['X:fx', q.fx], ['X:tax', q.tax], ['A:property:' + p.id, -p.book], diff >= 0 ? ['I:property:gain', -diff] : ['X:property:loss', -diff]];
+  const diff = q.price - p.book, lines = [['A:cash', cash], lender ? ['L:arrears', -short] : ['L:arrangement', toDebt - short], ['X:property:sell', q.agent + q.lawyer], ['X:fx', q.fx], ['X:tax', q.tax], ['A:property:' + p.id, -p.book], diff >= 0 ? ['I:property:gain', -diff] : ['X:property:loss', -diff]];
   if (q.loan > 0) { const l = st.loans.find((x) => x.id === p.loanId); lines.push(['L:loan:' + l.id, q.loan]); l.paidPrincipal += q.loan; st.loans = st.loans.filter((x) => x !== l); }
   post(st, K('sale'), 'property-sale', 'מכירת ' + p.name, lines.filter((l) => l[1] !== 0 || l[0] === 'A:cash'));
-  h.cash += cash; if (short) addToArrangement(st, short);
-  p.sold = { m: st.month, day: st.clock.day, price: q.price, net: q.net, gain: q.gain, tax: q.tax, costs: q.agent + q.lawyer + q.fx, loan: q.loan, ...(toDebt || short ? { toDebt, short } : {}), ...(p.listing.forced ? { forced: true } : {}) };
+  h.cash += cash; if (short) { if (lender) st.arrears.balance += short; else addToArrangement(st, short); }
+  const wasLender = !!p.listing.lender;
+  p.sold = { m: st.month, day: st.clock.day, price: q.price, net: q.net, gain: q.gain, tax: q.tax, costs: q.agent + q.lawyer + q.fx, loan: q.loan, ...(toDebt || short ? { toDebt, short } : {}), ...(p.listing.forced ? { forced: true } : {}), ...(wasLender ? { lender: true } : {}) };
   p.status = 'sold'; p.book = 0; p.lease = null; p.request = null; p.defect = null; p.listing = null; p.loanId = null;
+  if (rulesOf(st).v5) afterSale(st, p, K, cash, p.sold);
   ev(st, p, 'sold', { price: q.price, net: q.net, gain: q.gain, loan: q.loan, toDebt, short }); note(st, 'property-sold', q.net);
   settleArrangement(st);
   return q;

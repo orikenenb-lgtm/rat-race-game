@@ -123,13 +123,15 @@ function monthlyPlan(st, track, mem, style, opt = {}) {
     && !st.loans.some((l) => !l.kind) && L.property.ownedProps(st).length && st.month - (mem.lastLoan || -99) >= 12) {
     const amt = [40000, 30000, 20000, 10000].map(S).find((a) => L.loanOffer(st, a, 48).ok);
     if (amt) { out.borrow = { amount: amt, months: 48, label: 'הלוואה להשקעה' }; mem.lastLoan = st.month; }
+    // the bank is at its limit: a loan from the card company for the fund, when one is offered (rules ≥ 5)
+    else if (L.rulesOf(st).v5 && opt.nonbank !== false && !st.loans.some((l) => l.kind === 'nonbank' && l.sub === 'card')) { const c = [40000, 30000, 20000, 10000].map(S).find((a) => L.nonbank.quote(st, { sub: 'card', amount: a, months: 48 }).ok); if (c) { L.nonbank.take(st, { sub: 'card', amount: c, months: 48 }); mem.lastLoan = st.month; mem.nb = (mem.nb || 0) + 1; } }
   }
   return out;
 }
 let KNOB = KNOBS.steady;
 let FOCUS = 0;
 const cushion = (st, months) => Math.max(FOCUS, Math.floor(L.view(st).outgo * months * KNOB.cushion(st)));
-function decide(st, track, mem, style = 'steady') {
+function decide(st, track, mem, style = 'steady', opt = {}) {
   KNOB = KNOBS[style] || KNOBS.steady; FOCUS = reserveFocus(st, style);
   if (!KNOB.acts(st)) return;
   if (FOCUS && st.household.cash < FOCUS && st.world.fund.units > 0) { L.invest.sellFund(st, st.world.fund.units); return; }      // read the goals: the reserve first
@@ -168,6 +170,19 @@ function decide(st, track, mem, style = 'steady') {
       if (kind === 'storage' && owned.some((p) => p.kind === 'storage')) continue;                // one storage unit at most: after it, only the studio (the bigger loan)
       const o = P.genOffer(st, kind, n), K = L.PROPERTY.kinds[kind], q = P.buyQuote(st, o, { down: L.money.pctBp(o.price, P.minDownOf(st, kind)), months: K.maxMonths, manage: agentRun });
       if (q.ok && cash() >= q.cash + cushion(st, 2)) { P.buy(st, o, { down: q.down, months: q.months, manage: agentRun }); break; }
+      // … and when the bank's limit is reached (its smallest own share is not in the account, or its payment limit binds):
+      // the second mortgage of a lender outside the bank, whenever one is offered (sim/nonbank.js — rules ≥ 5)
+      if (!q.ok && L.rulesOf(st).v5 && opt.nonbank !== false) { let t = L.nonbank.topUpQuote(st, o, { manage: agentRun });
+        
+        // … all of it: no cushion is kept back, and when even the reduced own share is not in the account a loan from the card
+        // company fills the gap (checked on a copy first: the purchase must still be offered after the loan is signed)
+        if (!t.ok && t.reason === 'no-cash' && t.cash && !st.plan.borrow) { const gap = t.cash - cash(), bk = [10000, 20000, 30000, 40000, 50000, 60000].map(S).find((a) => a - L.money.pctBp(a, L.ECON.credit.feeBp) >= gap && L.loanOffer(st, a, 60).ok);
+          if (bk) { st.plan.borrow = { amount: bk, months: 60, label: 'הלוואה להון עצמי' }; mem.lastOffer = st.month - 2; mem.offerN -= 2; break; } }      // the bank still lends for it: asked for on bills day, and the same flat is looked at again next month
+        if (!t.ok && t.reason === 'no-cash' && t.cash && !st.plan.borrow) { const gap = t.cash - cash(), c = [10000, 20000, 30000, 40000, 50000, 60000].map(S).find((a) => a - L.money.pctBp(a, L.ECON.v5.nonbank.feeBp) >= gap && L.nonbank.quote(st, { sub: 'card', amount: a, months: 60 }).ok);
+          if (c) { const cp = JSON.parse(JSON.stringify(st)); L.nonbank.take(cp, { sub: 'card', amount: c, months: 60 }); const t2 = L.nonbank.topUpQuote(cp, o, { manage: agentRun }); if (t2.ok && cp.household.cash >= t2.cash) { L.nonbank.take(st, { sub: 'card', amount: c, months: 60 }); t = L.nonbank.topUpQuote(st, o, { manage: agentRun }); } } }
+        if (t.ok && cash() >= t.cash) { P.buy(st, o, t.buy); mem.nb = (mem.nb || 0) + 1; break; }
+        // the owner of a shop: a loan with a personal guarantee for the own share, once a year
+        if (track === 'business' && st.month - (mem.lastGuar || -99) >= 12) { const g = [60000, 40000, 20000].map(S).map((a) => L.nonbank.quote(st, { sub: 'guarantee', amount: a, months: 60 })).find((x) => x.ok); if (g) { L.nonbank.take(st, { sub: 'guarantee', amount: g.amount, months: 60 }); mem.lastGuar = st.month; mem.nb = (mem.nb || 0) + 1; } } }
     }
   }
   if (!KNOB.lever && wantsAsset && !owned.some((p) => p.kind === 'storage') && st.month - (mem.lastOffer || -99) >= 3) {
@@ -225,7 +240,7 @@ export function life(seed, bg, track, months, style = 'steady', opt = {}) {
   for (let m = 0; m < months && st.status === 'active'; m++) {
     delete st.plan.move; Object.assign(st.plan, monthlyPlan(st, track, mem, style, opt));
     if (story) answerCard(st, style, mem);
-    decide(st, track, mem, style);
+    decide(st, track, mem, style, opt);
     G.advance(st, L.CAL.monthDays, env);
     if (st.household.cash < low) low = st.household.cash;
     if (m % 12 === 11 && L.problems(st).length) bad++;
@@ -233,21 +248,21 @@ export function life(seed, bg, track, months, style = 'steady', opt = {}) {
   const w = st.world, g3 = w.goals[3];
   if (opt.peek) opt.peek(st, mem);
   return { opened2: w.opened[2] == null ? null : w.opened[2], opened3: w.opened[3] == null ? null : w.opened[3], done3: g3 && g3.completed != null ? g3.completed : null, bad: bad + (L.problems(st).length ? 1 : 0),
-    nw: L.netWorth(st), written: st.record.written || 0, top: w.career.top, cert: Object.keys(w.certs).length > 0, props: w.props.length, sold: w.props.filter((p) => p.status === 'sold').length, fund: w.fund.units > 0, arr: st.record.arrangements,
+    nw: L.netWorth(st), written: st.record.written || 0, top: w.career.top, cert: Object.keys(w.certs).length > 0, props: w.props.length, sold: w.props.filter((p) => p.status === 'sold').length, fund: w.fund.units > 0, arr: st.record.arrangements, nb: mem.nb || 0, forced: w.props.filter((p) => p.sold && p.sold.lender).length, enforced: st.record.enforced || 0, debt: L.liabilities(st),
     g2: w.goals[2] ? Object.keys(w.goals[2].done) : [], g3: g3 ? Object.keys(g3.done) : [] };
 }
 const median = (a) => { if (!a.length) return null; const s = a.slice().sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
 const pctl = (a, q) => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * q))] : null; };
 export const STYLES = ['steady', 'spender', ...HUMAN];
-export function run({ seeds = 500, months = 144, from = 1, styles = STYLES, tracks = TRACKS, bgs = BGS, story = true, rules = 0, room = true } = {}) {
+export function run({ seeds = 500, months = 144, from = 1, styles = STYLES, tracks = TRACKS, bgs = BGS, story = true, rules = 0, room = true, nonbank = true } = {}) {
   const out = { note: 'chapters 1–3, scripted lives through the real engine (tools/lifesim-chapters.mjs)', seeds, months, story: story ? 'on' : 'off', rules: rules || L.ECON.rules, rows: [], unhealthy: 0, lives: 0 };
   for (const style of styles) for (const track of tracks) for (const bg of bgs) {
-    const r = []; for (let s = from; s < from + seeds; s++) r.push(life(s, bg, track, months, style, { story, rules, room }));
+    const r = []; for (let s = from; s < from + seeds; s++) r.push(life(s, bg, track, months, style, { story, rules, room, nonbank }));
     const pct = (f) => Math.round(r.filter(f).length * 1000 / r.length) / 10, miss = (key, ids) => Object.fromEntries(ids.map((id) => [id, Math.round(r.filter((x) => x.opened2 != null && (key === 'g2' || x.opened3 != null) && !x[key].includes(id)).length * 1000 / Math.max(1, r.filter((x) => x.opened2 != null && (key === 'g2' || x.opened3 != null)).length)) / 10]));
     out.unhealthy += r.reduce((s, x) => s + x.bad, 0); out.lives += r.length;
     out.rows.push({ style, track, bg, story: out.story, ch2: pct((x) => x.opened2 != null), ch3: pct((x) => x.opened3 != null), done3: pct((x) => x.done3 != null),
       m2: median(r.filter((x) => x.opened2 != null).map((x) => x.opened2)), m3: median(r.filter((x) => x.opened3 != null).map((x) => x.opened3)), mDone3: median(r.filter((x) => x.done3 != null).map((x) => x.done3)),
-      nw: Math.round(median(r.map((x) => x.nw)) / 100), nwP10: Math.round(pctl(r.map((x) => x.nw), 0.1) / 100), nwP90: Math.round(pctl(r.map((x) => x.nw), 0.9) / 100), written: pct((x) => x.written > 0), cert: pct((x) => x.cert), lvl2: pct((x) => x.top >= 2), lvl3: pct((x) => x.top >= 3), prop: pct((x) => x.props > 0), arr: pct((x) => x.arr > 0),
+      nw: Math.round(median(r.map((x) => x.nw)) / 100), nwP10: Math.round(pctl(r.map((x) => x.nw), 0.1) / 100), nwP90: Math.round(pctl(r.map((x) => x.nw), 0.9) / 100), written: pct((x) => x.written > 0), cert: pct((x) => x.cert), lvl2: pct((x) => x.top >= 2), lvl3: pct((x) => x.top >= 3), prop: pct((x) => x.props > 0), arr: pct((x) => x.arr > 0), nb: pct((x) => x.nb > 0), forced: pct((x) => x.forced > 0), enforced: pct((x) => x.enforced > 0),
       missing2: miss('g2', ['step', 'second', 'reserve', 'clean', 'grow']), missing3: miss('g3', ['lead', 'abroad', 'sources', 'reserve', 'clean', 'grow', 'depth']) });
   }
   return out;
@@ -264,7 +279,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const sa = process.argv.find((x) => x.startsWith('--styles=')), ta = process.argv.find((x) => x.startsWith('--out='));
   const list = (k, d) => { const a = process.argv.find((x) => x.startsWith('--' + k + '=')); return a ? a.split('=')[1].split(',') : d; };
   const sm = (process.argv.find((x) => x.startsWith('--story=')) || '--story=on').split('=')[1];      // on (the default measurement) | off (the economy alone)
-  const t0 = Date.now(), out = run({ seeds: arg('seeds', 500), months: arg('months', 144), from: arg('from', 1), styles: sa ? sa.split('=')[1].split(',') : STYLES, tracks: list('tracks', TRACKS), bgs: list('bgs', BGS), story: sm !== 'off', rules: arg('rules', 0), room: process.argv.includes('--room=off') ? false : process.argv.includes('--room=always') ? 'always' : process.argv.includes('--room=stay') ? 'stay' : true });
+  const t0 = Date.now(), out = run({ seeds: arg('seeds', 500), months: arg('months', 144), from: arg('from', 1), styles: sa ? sa.split('=')[1].split(',') : STYLES, tracks: list('tracks', TRACKS), bgs: list('bgs', BGS), story: sm !== 'off', rules: arg('rules', 0), nonbank: !process.argv.includes('--nonbank=off'), room: process.argv.includes('--room=off') ? false : process.argv.includes('--room=always') ? 'always' : process.argv.includes('--room=stay') ? 'stay' : true });
   if (ta) writeFileSync(ta.split('=')[1], JSON.stringify(out) + '\n');
   console.log(table(out));
   for (const r of out.rows) console.log(r.style.padEnd(9) + r.track.padEnd(10) + r.bg.padEnd(8) + 'missing in ch2 (% of lives in it): ' + JSON.stringify(r.missing2) + '  ch3: ' + JSON.stringify(r.missing3));

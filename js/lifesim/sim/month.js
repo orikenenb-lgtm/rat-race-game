@@ -29,7 +29,8 @@ import { planMonth, openMonth, closeMonth, takeBlocks, addStoryEnergy, BLOCKS } 
 import { note } from './util.js';
 import { stepMacro } from './macro.js';
 import { netPay, supportDue, stepWork, stepIncome, stepAdvance, yearlyRaise } from './work.js';
-import { livingCost, loanPayments, monthlyOutgo, arrangementDue, collapseWarning, pay, stepBorrow, stepBills, stepRepay, stepSettle, monthEndCredit, stepCollapse, stepMove, arrangementAssets, lifestyleCreep, earnedNow } from './credit.js';
+import { livingCost, loanPayments, monthlyOutgo, arrangementDue, collapseWarning, pay, stepBorrow, stepBills, stepRepay, stepSettle, monthEndCredit, stepCollapse, stepMove, arrangementAssets, lifestyleCreep, earnedNow, stepGarnish, enforcedView } from './credit.js';
+import { nonbankView } from './nonbank.js';
 import { updateGoals, markOwn } from './goals.js';
 import { openStake, yieldStake, closeStake } from './business.js';
 import { milestones } from '../advisor.js';
@@ -72,7 +73,8 @@ export function view(st) {
     creep: lifestyleNote(st),
     familyFull: familyFull(st),                                  // rules ≥ 4: when the family-home discount ends, and what it becomes
     collapse: collapseWarning(st),
-    arrangement: a ? { balance: a.balance, payment: arrangementDue(st), monthsLeft: a.monthsLeft, count: a.count, start: a.start, ...arrangementAssets(st) } : null,
+    arrangement: a ? { balance: a.balance, payment: arrangementDue(st), monthsLeft: a.monthsLeft, count: a.count, start: a.start, ...arrangementAssets(st), enforced: enforcedView(st) } : null,
+    nonbank: nonbankView(st),                                    // rules ≥ 5: loans from lenders outside the bank, how close a call is, what the last call did
     // what a collapse would do to what is owned (printed with the collapse warning, before it happens)
     collapseAssets: !a && st.world ? arrangementAssets(st) : null };
 }
@@ -151,7 +153,7 @@ export function tickOpen(st, choice = {}, hooks = {}) {
   st.month += 1;
   const m = st.month, h = st.household, K = (s) => 'm' + m + ':' + s, lifeBefore = h.lifestyle;
   if (choice.lifestyle && ECON.lifestyles.includes(choice.lifestyle)) {
-    if (st.arrangement && choice.lifestyle === 'comfortable') note(st, 'lifestyle-refused', 'arrangement');   // not while a debt arrangement runs
+    if (st.arrangement && (choice.lifestyle === 'comfortable' || (st.arrangement.enforced && choice.lifestyle !== 'frugal'))) note(st, 'lifestyle-refused', 'arrangement');   // not while a debt arrangement runs (an enforced one: frugal only)
     else h.lifestyle = choice.lifestyle;
   }
   if (choice.move != null) stepMove(st, choice, K);              // a move happens before the month's bills
@@ -161,6 +163,7 @@ export function tickOpen(st, choice = {}, hooks = {}) {
   const lifeWas = lifeBefore, appliedWas = st.work.applied;
   const payer = stepWork(st, choice, rec);                       // 2
   const netSalary = stepIncome(st, payer, K, rec);               // 3
+  if (R.v5) stepGarnish(st, netSalary, K);                       // 3a (rules ≥ 5) — the pay-day share of an enforced arrangement
   ensureStream(st, 'story');                                     // 3b — two draws every month, hook or no hook
   const card = next(st, 'story'), followUp = next(st, 'story');
   if (hooks && typeof hooks.story === 'function') hooks.story(st, storyCtx(st, choice, rec, card, followUp));

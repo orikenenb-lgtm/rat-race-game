@@ -14,6 +14,7 @@ export * as business from './sim/business.js';
 export * as study from './sim/study.js';
 export * as career from './sim/career.js';
 export * as property from './sim/property.js';
+export * as nonbank from './sim/nonbank.js';
 export * as invest from './sim/invest.js';
 export * as chapters from './sim/chapters.js';
 export * as world from './globe/model.js';
