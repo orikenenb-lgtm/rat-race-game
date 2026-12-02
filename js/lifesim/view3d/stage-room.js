@@ -151,7 +151,7 @@ export function createStage(host, opts = {}) {
       target.addScaledVector(right, ((ax + bx) / 2 - (x0 + x1) / 2) * d * th * a).addScaledVector(up, ((ay + by) / 2 - (y0 + y1) / 2) * d * th);
       d = clamp(d * (1 + (Math.max((bx - ax) / (x1 - x0), (by - ay) / (y1 - y0)) - 1) * 0.9), 3, 60);
     }
-    const f = { d, target, pan: F.pan == null ? 0.12 : F.pan }; fitMemo = { key, f }; return f;
+    const f = { d, target, pan: F.pan == null ? 0.12 : F.pan, pts, M }; fitMemo = { key, f }; return f;
   }
   function placeCamera(f) { camera.position.copy(f.pos); camera.fov = f.fov; camera.updateProjectionMatrix(); if (S.top) camera.up.set(0, 0, -1); else camera.up.set(0, 1, 0); camera.lookAt(f.target); camera.userData.target = f.target.clone(); S.dirty = true; }
   function setCam(name, instant, seconds = CAM_S) {
@@ -620,6 +620,10 @@ export function createStage(host, opts = {}) {
       walkable(x, z) { return nav ? nav.walkable(x, z) : null; },
       path(a, b) { return nav ? nav.path(a, b) : null; },
       place(x, z, yaw = 0) { if (!hero) return false; S.seat = null; host.dataset.seated = '0'; hero.anim.setBounds((px, pz) => floor.walkable(px, pz)); hero.anim.place(x, z, yaw); S.goal = null; S.pending = null; sim(0); tick(0, null, true); return true; },
+      /** how the room frame holds the place right now: the solved points that are outside the picture or under the caption line (px beyond the margin) */
+      framed() { const C = DEF.CAMERAS.room, f = fitRoom(C, camera.aspect), w = stageEl.clientWidth, h = stageEl.clientHeight, out = []; if (!f) return null; tick(0, null, true);
+        for (const p of f.pts) { _v.set(p[0], p[1], p[2]).project(camera); const x = (_v.x + 1) / 2 * w, y = (1 - _v.y) / 2 * h, over = Math.max(-x, x - w, -y, y - (h - f.M[3] + 8)); if (over > 0.5) out.push([p.map((v) => +v.toFixed(2)), Math.round(over)]); }
+        return { points: f.pts.length, out, d: +f.d.toFixed(2) }; },
       fit() { const C = DEF.CAMERAS.room; return fitRoom(C, camera.aspect) ? { d: +fitMemo.f.d.toFixed(2), target: fitMemo.f.target.toArray().map((v) => +v.toFixed(2)) } : null; },
       camera() { return camera ? { pos: camera.position.toArray().map((v) => +v.toFixed(3)), target: camera.userData.target ? camera.userData.target.toArray().map((v) => +v.toFixed(3)) : null, fov: camera.fov, name: S.cam, moving: !!camAnim, box: DEF.CAMERA_BOX } : null; },
       /** QA only: look straight down on the room (the plan), or back to the fixed camera. */

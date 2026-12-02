@@ -226,6 +226,22 @@ async def sec_blocked(b):
     check(a['reason'] in cap.replace('\u2068', '').replace('\u2069', '') and not h['travelling'] and core(before) == core(await state(pg)) and (await flow(pg)) == 'scene-active', f'blocked: a tap on it shows the Hebrew reason from the scene view ("{cap}"), walks nowhere and changes nothing')
     await shot(pg, 'blocked_390'); await ctx.close()
 
+# ---------------------------------------------------------------- [life-env3] a tap lands on the marker it was aimed at (tap-guard.js, shared with the room stage)
+async def sec_tap(b):
+    ctx, pg = await enter_shop(b, P390, name='tap', touch=True); await pg.evaluate("document.getElementById('ls3dSlot').scrollIntoView({ block: 'start' })"); await pg.wait_for_timeout(200); await adv(pg, 0.5)
+    await ev(pg, f"{ST}.debug.freeze(true)"); box = await pg.locator('#lsStage').bounding_box(); A = [p for p in await ev(pg, f"{ST}.debug.points()") if p['shown']][0]; x, y = A['x'], A['y']
+    await ev(pg, f"{ST}.debug.tap.grace(60000)"); s0 = await ev(pg, f"{ST}.debug.tap.stats()"); nx, ny = (x + 90 if x < box['width'] / 2 else x - 90), (y + 70 if y < box['height'] / 2 else y - 70)
+    moved = await ev(pg, f"{ST}.debug.tap.reflow('{A['id']}', {nx}, {ny})"); await pg.touchscreen.tap(box['x'] + x, box['y'] + y); s1 = await ev(pg, f"{ST}.debug.tap.stats()"); h = await ev(pg, f"{ST}.debug.hero()")
+    check(moved and s1['fired'] == s0['fired'] + 1 and s1['late'] == s0['late'] + 1 and s1['last']['id'] == A['id'] and (h['pending'] == A['id'] or h['travelling']), f'tap: the race reproduced on the shop street — the marker {A["id"]} moved away just before the finger came down on its old spot, and the tap is still that marker\'s (pending {h["pending"]})')
+    await ev(pg, f"{ST}.debug.tap.grace(-1)"); await ev(pg, f"{ST}.debug.freeze(false)"); await arrive(pg); await adv(pg, 0.4)
+    pts = [p for p in await ev(pg, f"{ST}.debug.points()") if p['shown']]
+    if pts:
+        C = pts[-1]; before = {p['id']: (p['x'], p['y'], p['shown']) for p in await ev(pg, f"{ST}.debug.points()")}
+        await pg.mouse.move(box['x'] + C['x'], box['y'] + C['y']); await pg.mouse.down(); held = await ev(pg, f"{ST}.debug.tap.held()"); await adv(pg, 1.0)
+        during = {p['id']: (p['x'], p['y'], p['shown']) for p in await ev(pg, f"{ST}.debug.points()")}; await pg.mouse.up(); s2 = await ev(pg, f"{ST}.debug.tap.stats()")
+        check(held and during == before and s2['last']['id'] == C['id'] and s2['fired'] == s1['fired'] + 1, f'tap: while a pointer is held down the {len(before)} markers of the street stand still, and the release is the tap of the marker it came down on ({C["id"]})')
+    await ctx.close()
+
 # ---------------------------------------------------------------- keyboard only
 async def sec_keys(b):
     ctx, pg = await enter_shop(b, DESK, name='keys')
@@ -543,7 +559,7 @@ async def main():
     os.makedirs(SHOT, exist_ok=True)
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=FB.chrome_args('offline', ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--js-flags=--expose-gc']))
-        secs = [('lazy', lambda: sec_lazy(b)), ('path', lambda: sec_path(b, P390, '390', True)), ('path', lambda: sec_path(b, DESK, '1280', False, 5, 'rich', 'point', 'f')), ('blocked', lambda: sec_blocked(b)), ('keys', lambda: sec_keys(b)), ('walls', lambda: sec_walls(b)),
+        secs = [('lazy', lambda: sec_lazy(b)), ('path', lambda: sec_path(b, P390, '390', True)), ('path', lambda: sec_path(b, DESK, '1280', False, 5, 'rich', 'point', 'f')), ('blocked', lambda: sec_blocked(b)), ('tap', lambda: sec_tap(b)), ('keys', lambda: sec_keys(b)), ('walls', lambda: sec_walls(b)),
                 ('lite', lambda: sec_lite(b)), ('lost', lambda: sec_lost(b)), ('fail', lambda: sec_fail(b)), ('cycles', lambda: sec_cycles(b)), ('motion', lambda: sec_motion(b)), ('axe', lambda: sec_axe(b)), ('shots', lambda: sec_shots(b)), ('props', lambda: sec_props(b)), ('phone', lambda: sec_phone(b)), ('sizes', lambda: sec_sizes(b)), ('budget', lambda: sec_budget(b)), ('camera', lambda: sec_camera(b)), ('perf', lambda: sec_perf(b))]
         for name, fn in secs:
             if not want(name): continue

@@ -54,11 +54,11 @@ export const DEF = Object.freeze({
     { key: 'time-clock', kit: (b) => b.at(0, 0.21, -0.07, 0, () => { b.box('matte', [0, 0, 0.014], [0.53, 0.42, 0.028], 0xb9b2a4, { ao: 1 }); b.box('satin', [-0.1, -0.014, 0.07], [0.24, 0.3, 0.1], 0x2f3640, { ao: 0.92 }); b.cyl('matte', [-0.1, 0.03, 0.123], 0.077, 0.008, 0xf7f3e8, { seg: 16, rotX: PI / 2, ao: 1 }); for (const y of [0.07, -0.056]) b.box('satin', [0.154, y, 0.05], [0.154, 0.02, 0.056], 0x2f3640, { ao: 1 }); }), at: [0.62, -4.326], y: 1.42, prop: 'time_clock', scale: 0.7 },
     { key: 'ac', kit: (b) => b.at(0, 0.13, -0.17, 0, () => acKit(b)), at: [-1.55, -4.23], y: 2.28, prop: 'ac_unit' },
     { key: 'plant', kit: (b) => plantKit(b, { s: 0.72 }), at: [2.12, -3.48], foot: [0.44, 0.44], prop: 'rubber_plant', scale: 0.72 },
-    { key: 'bin', kit: (b) => binKit(b), at: [2.1, -1.15], foot: [0.26, 0.26] },
+    { key: 'bin', kit: (b) => binKit(b), at: [2.14, -1.5], foot: [0.26, 0.26] },
   ]),
   ANCHORS: Object.freeze({
     desk: { pos: [-1.15, 1.55, -1.8], stand: [-1.62, -2.9], face: PI / 2, range: 0.9, seat: { at: [-1.2, -2.0], face: PI / 2, table: { h: 0.75, edge: -0.1 } } },
-    colleague: { npc: true, pos: [1.2, 2.0, -0.9], stand: [0.2, -1.0], face: 1.47, range: 1.3 },
+    colleague: { npc: true, pos: [1.7, 2.0, -0.8], stand: [0.85, -0.9], face: 1.45, range: 1.0 },
     printer: { pos: [-2.1, 1.45, -0.6], stand: [-1.5, -0.6], face: -PI / 2, range: 0.9 },
     files: { pos: [0.92, 1.1, -4.0], stand: [0.7, -3.6], face: PI, range: 0.9 },
     binders: { pos: [1.95, 1.75, -4.1], stand: [1.3, -3.4], face: 2.5, range: 0.9 },
@@ -66,7 +66,7 @@ export const DEF = Object.freeze({
     door: { pos: [-0.25, 2.3, -4.4], stand: [-0.3, -3.78], face: PI, range: 1.0 },
   }),
   NPC: Object.freeze({
-    spot: { pos: [1.2, -0.9], yaw: -1.2 }, seat: { stand: [-0.3, -2.8], at: [-0.66, -2.0], face: -PI / 2, table: { h: 0.75, edge: 0.04, in: 0.1 } }, centre: [0.2, -1.6], greet: true,
+    spot: { pos: [1.7, -0.8], yaw: -1.2 }, seat: { stand: [-0.3, -2.8], at: [-0.66, -2.0], face: -PI / 2, table: { h: 0.75, edge: 0.04, in: 0.1 } }, centre: [0.4, -1.4], greet: true,
     castOf: () => 'colleague-m',
     label: (c) => (c && c.name ? c.name + ' · ' : '') + 'עמית לעבודה',
   }),
