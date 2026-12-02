@@ -837,3 +837,31 @@ Known and not fixed:
 - Turns 4 and 6 of a new life offer only the small choice. News, refund, calm and street-meeting squares are still one line.
 - `lifesim_scene3d_e2e` and `lifesim_env_e2e` rewrite `docs/life-sim/data/download-*.json`; the scene file's rewrite is a
   key reorder and was not committed, the env file's is +122 bytes of room code and was.
+
+## life-int2 — the four work / Lisbon places wired to story cards (branch `work/life-int2`, 2026-12-02)
+
+Worktree `/home/claude/wt-life-int2`, from `work/life-int` at `4f291a3`. Not pushed, no PR, not deployed. The `lifesim` flag
+is still off by default. Edits to `sim/**`, `ui/views/status.js`, `ui/views/board.js` and content numbers: none.
+
+- Merge of `work/life-env2` (`02755f9`) as a merge commit (`6e5eaba`). One conflict: `docs/life-sim/data/download-env.json`
+  (both sides measured it) — taken from env2, then rewritten by the env run on the merged tree (`09c99f0`). `stage-room.js`
+  merged without a conflict: life-int had not changed it (the rooms are reached through `createStage(host, { env })`, which
+  env3's on-demand `ROOM_ENVS` keeps working); the four new places are handed over as `def`.
+- Wired (04c §7): café — `c2_first_contract`, `c2_team_trial`, `c2_trial_result`, `c2_raise_talk`; office — `c2_first_contract`,
+  `c3_first_team`, `c3_team_crisis`, `c3_counter_answer`; meeting room — `dream_price`, `c3_lisbon_offer`, `c3_shortcut_papers`;
+  Lisbon — `c3_lisbon_after` (variant `saw`). The `with-rival` dressing is not used (no card has the rival there with the mentor).
+- Fix in `story3d.js`: a tap on a marker beside the player left the focus on the marker (the action fires at pointerup, the
+  browser's mousedown comes after it); the focus is given back to the choice.
+- Downloads, MB = 2^20 bytes as the env suite: every place on low ≤ 2.48 (QA page) / ≤ 2.44 (in the game), on medium ≤ 3.92;
+  nothing went over. Note: `tests/lifesim_int_e2e.py` asserts its rooms against 2.5e6 bytes (a different unit from the env
+  suite it names); the new suite uses the env suite's unit. In 10^6-byte units the café, meeting room and Lisbon are
+  2.50–2.56 in the game.
+
+Suites on the final code (logs `/home/claude/audit/int2-runs/`): node — balance 37, board_story 53, chapters 73, clock 83,
+core 173, env 1334, fixes 176, flow 68, golden 30, int 55, int2 64 (new), invest 49, property 84, recovery 90, review 167,
+scene_nav 68, shop 73, story 109, story_ch23 200, study 58, time 75, view3d 277, flags 19, preload 221, saves 156,
+contrast 847, fallback_reasons 152 — all passed, 0 failed; guard_lint 0 violations; `build-edge --check` exit 0.
+Browser, one at a time: ui_e2e 228/0, int_e2e 56/0, int2_e2e 96/0 (new), 3d_e2e 132/0, globe_e2e 102/0, scene3d_e2e 121/1,
+env_e2e 614/1. The two failures are timing: scene3d `phone` "both react to the answer" (the player's clip had ended — section
+rerun 9/0), env `walk` "meet-room 1280: a real tap on the floor walks there" (failed in the full run and in one rerun of the
+section, passed in a second rerun 73/0; passed on the env2 tree 73/0) — not root-caused.
