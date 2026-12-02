@@ -947,8 +947,8 @@ body:has(#evm:not([hidden])) #boardTools{display:none}
    of the rect — the turn chip goes to the OTHER bottom corner (inline-start = right), beside the tools: clear of the pawn and far
    from the toasts (they drop from the top, over the HUD rows) */
 @media (max-width:520px){
-  #turnChip{top:calc(var(--fr-y1, 100vh) - 50px);left:auto;right:calc(100vw - var(--fr-x1, 100vw) + 10px);transform:translate(0,6px);
-    max-width:calc(100vw - 252px);overflow:hidden;text-overflow:ellipsis;padding:6px 12px;font-size:14px}
+  #turnChip{top:auto;bottom:calc(100% - var(--fr-y1, 100%) + 6px);left:auto;right:calc(100vw - var(--fr-x1, 100vw) + 10px);transform:translate(0,6px);
+    max-width:calc(100vw - 250px);min-height:32px;box-sizing:border-box;display:flex;align-items:center;padding:5px 12px;font-size:14px;line-height:1.15;white-space:normal;text-wrap:balance;border-radius:16px}   /* a long one wraps to 2 lines (never cut) and grows upward */
   #turnChip.on{transform:none}
 }
 @media (prefers-reduced-motion:reduce){ :root:not([data-motion=full]) #turnChip{transition:none;transform:translate(-50%,0)} }
@@ -1639,7 +1639,8 @@ details.shsec .shb{padding-bottom:12px}
 @media (orientation:landscape) and (min-height:380px) and (max-height:500px){ #mText{-webkit-line-clamp:4} }
 /* a dialog dims the rail's bottom half: a toast goes there (over the dimmed mentor / dice), never over the card */
 @media (orientation:landscape) and (max-height:500px){
-  body.dlg-open #toast{left:calc(100vw - var(--rx) - var(--rw) / 2);max-width:var(--rw);bottom:var(--rb)}
+  body.dlg-open #toast{left:calc(100vw - var(--rx) - var(--rw) / 2);width:var(--rw);max-width:var(--rw);bottom:var(--rb);box-sizing:border-box;border-radius:16px;text-align:start;line-height:1.35}
+  body.dlg-open #toast.act{padding:6px 6px 6px 12px}
 }
 
 /* ============================================================ short portrait phones (360×640, 375×667): more board between the HUD and the bar
