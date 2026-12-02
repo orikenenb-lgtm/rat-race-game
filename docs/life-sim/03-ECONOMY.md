@@ -1089,8 +1089,8 @@ becomes a debt; the meeting is a signal to the story either way. Measured (`tool
 
 ## 25. A room in a shared flat does not stay cheap (rules 5) — `ECON.v5.room`, `sim/month.js`
 
-Once a year (with the lease's re-pricing) a flatmate moves out: ₪700 to find the next one, and the room is re-let 10 %
-above the index. Measured cause of "cautious behind random" (§20.1): with the room off for everybody, random completes
+Once a year (with the lease's re-pricing) a flatmate moves out: ₪700 to find the next one, and the room is re-let 3 %
+above the index (10 % was measured first and dropped: after ten years a room cost 2.6 times its rent, and every life that lived in one was poorer than the bank loan of the greedy style could explain). Measured cause of "cautious behind random" (§20.1): with the room off for everybody, random completes
 chapter 3 in 36–64 % and cautious in 54–74 % (middle, 80 seeds); with it on, random ends in a room in 46–63 % of lives
 and cautious in 0–35 %, and random's goals are measured in a cheaper outgo. The churn alone moved little (random 69–81 %).
 The rest was the style definition: the cautious player never ran short, so it never took a room, and moved back to a

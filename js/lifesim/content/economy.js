@@ -145,7 +145,7 @@ export const ECON = Object.freeze({
     // A ROOM IN A SHARED FLAT DOES NOT STAY CHEAP FOR EVER (03-ECONOMY §25): once a year a flatmate moves out. Finding the
     // next one costs `churn` ₪ (an ad, a month with a room standing empty, split), and the room is re-let at the market:
     // its rent rises `riseBp` above the price index. A life can always move back to a place of its own.
-    room: { churn: 700, riseBp: 1000 },
+    room: { churn: 700, riseBp: 300 },
   },
 });
 /** What each rules number switches on. A life keeps the number it started with (a schema-1 save stays on rules 1 until the

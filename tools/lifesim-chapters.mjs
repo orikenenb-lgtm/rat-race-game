@@ -129,8 +129,9 @@ function monthlyPlan(st, track, mem, style, opt = {}) {
     && !st.loans.some((l) => !l.kind) && L.property.ownedProps(st).length && st.month - (mem.lastLoan || -99) >= 12) {
     const amt = [40000, 30000, 20000, 10000].map(S).find((a) => L.loanOffer(st, a, 48).ok);
     if (amt) { out.borrow = { amount: amt, months: 48, label: 'הלוואה להשקעה' }; mem.lastLoan = st.month; }
-    // the bank is at its limit: a loan from the card company for the fund, when one is offered (rules ≥ 5)
-    else if (L.rulesOf(st).v5 && opt.nonbank !== false && !st.loans.some((l) => l.kind === 'nonbank' && l.sub === 'card')) { const c = [40000, 30000, 20000, 10000].map(S).find((a) => L.nonbank.quote(st, { sub: 'card', amount: a, months: 48 }).ok); if (c) { L.nonbank.take(st, { sub: 'card', amount: c, months: 48 }); mem.lastLoan = st.month; mem.nb = (mem.nb || 0) + 1; } }
+    // (no card loan for the fund: measured — prime + 10 % against a fund that drifts 0.6 % a month loses on average, and the
+    //  greedy style is defined by leverage that is rewarded on average; the card company is used for the own share of a
+    //  property below, where the rent and the price carry it — tests/lifesim_depth.test.mjs D shows the fund case losing)
   }
   return out;
 }
