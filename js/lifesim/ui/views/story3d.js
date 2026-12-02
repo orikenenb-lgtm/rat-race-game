@@ -29,7 +29,11 @@ function drop() {
 /** Bring the keyboard and the eye to the choices of the card — what the point on the person does, and its button. */
 export function toChoices(ctx) {
   const first = document.querySelector('#lsStory .ls-choice:not([aria-disabled="true"])') || document.querySelector('#lsStory .ls-choice') || document.getElementById('lsStoryH');
-  if (first) { first.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' }); first.focus({ preventScroll: true }); }
+  if (first) { first.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' }); first.focus({ preventScroll: true });
+    // [life-int2] a tap on a marker the player stands next to fires at pointerup (view3d/tap-guard.js); the browser's own mousedown
+    // of that tap comes after it and focuses the marker — give the focus back to the choice if that happens within the tap
+    const host = P.host, back = (e) => { if (host && host.contains(e.target) && first.isConnected) first.focus({ preventScroll: true }); };
+    if (host) { host.addEventListener('focusin', back); setTimeout(() => host.removeEventListener('focusin', back), 600); } }
   ctx.announce('האפשרויות של הכרטיס. בוחרים אחת מהן.');
 }
 function start(ctx, v) {
