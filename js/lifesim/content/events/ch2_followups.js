@@ -181,7 +181,7 @@ export const CH2_FOLLOWUPS = Object.freeze([
         effects: [{ out: ['leisure', 'loss', 'הפרש על מכירת הטלפון'] }, { unflag: 'owes_phone' }, { flag: 'cracked_phone' }] },
     ], wait: 0, default: 'pay' },
 
-  { id: 'c2_signals_result', kind: 'follow-up', tone: 'hard', feel: 'disappointment', title: 'חודשיים בקבוצה', cast: [], about: ['friend', 'rival'], amounts: { fee: 1200 },
+  { id: 'c2_signals_result', kind: 'follow-up', pitch: true, tone: 'hard', feel: 'disappointment', title: 'חודשיים בקבוצה', cast: [], about: ['friend', 'rival'], amounts: { fee: 1200 },
     context: 'חודשיים בקבוצת האיתותים.',
     variants: [
       { id: 'quiet', w: 5, amounts: { back: 0 }, context: 'הקבוצה שקטה כבר שבועיים. המנהל הפסיק לענות, והקישור לא נפתח. דמי הכניסה, {amt:fee}, נשארו אצלו.' },
