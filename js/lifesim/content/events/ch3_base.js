@@ -176,7 +176,7 @@ export const CH3_BASE = Object.freeze([
     choices: [
       { id: 'sit', kind: 'time', label: 'לשבת איתה על התלוש, שורה אחרי שורה (בלוק זמן)', effects: [{ time: 1 }, { rel: ['family', 1] }, { mem: ['family', 'showed_up'] }, { flag: 'taught_sister' }] },
       { id: 'start', kind: 'money', label: 'לתת לה {amt:start} "קרן התחלה", בתנאי שחצי מהם נשאר בצד', effects: [{ out: ['social', 'start', 'קרן התחלה לאחות הקטנה'] }, { rel: ['family', 1] }, { mem: ['family', 'treated'] }] },
-      { id: 'mistake', kind: 'other', label: 'לספר לה על הטעות הכי יקרה שלך עד היום', later: 'היא תזכור את הסיפור הרבה יותר מכל הסבר.', effects: [{ trust: ['family', 1] }, { mem: ['family', 'honest'] }] },
+      { id: 'mistake', kind: 'other', label: 'לספר לה על הטעות הכי יקרה שלך עד היום', later: 'הסיפור יישאר איתה הרבה יותר מכל הסבר.', effects: [{ trust: ['family', 1] }, { mem: ['family', 'honest'] }] },
     ], wait: 1, default: 'mistake' },
 
   // ---------------------------------------------------------------- the mentor as an accountant
