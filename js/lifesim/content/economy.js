@@ -120,6 +120,11 @@ export const ECON = Object.freeze({
     //   primeEpisode   rate-rise episodes that do not follow the state of the economy: in each `every` months, with chance
     //                  `chanceBp`, the central rate target is `addBp` higher for `months` months (fixed by the life's seed)
     letDownBp: 2500, rentCountsBp: 7000, slowDefaultX: 100, slowRepairX: 100, primeEpisode: { every: 48, chanceBp: 0, addBp: 250, months: [12, 24] },
+    // A DEBT IS NOT FORGIVEN TO SOMEONE WHO OWNS A BUSINESS (the second review, S4): a shop counts against a write-off at
+    // what closing it would bring, and it is closed — its stock and equipment sold, the money to the debt — before a single
+    // shekel is written off. And over a whole life no more than `writeOffLife` ₪ (at the start prices) is ever written off;
+    // what is above it stays a debt.
+    writeOffLife: 40000,
     // A SHOP SELLS WITH THE ECONOMY: the month's turnover × this, by the state of the economy (10000 = no effect)
     bizDemandBp: { boom: 10500, normal: 10000, slow: 8500 },
   },

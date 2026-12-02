@@ -1,0 +1,14 @@
+// מסלול חיים — the Hebrew name of every kind of ledger entry, for the screen "למה היתרה השתנתה". DATA ONLY.
+// A kind that is not listed gets OTHER: a raw key never reaches the screen (tests/lifesim_int.test.mjs, section M2).
+export const LEDGER_KINDS = Object.freeze({
+  opening: 'פתיחה', salary: 'שכר', advance: 'מקדמה על השכר', support: 'תמיכה מהמשפחה',
+  housing: 'מגורים', living: 'מחיה', family: 'עזרה בבית', shock: 'הוצאה לא צפויה', interest: 'ריבית', bills: 'חשבונות', settle: 'כיסוי חוב',
+  loan: 'הלוואה', 'loan-new': 'הלוואה חדשה', 'loan-payment': 'תשלום הלוואה', 'loan-extra': 'פירעון מוקדם', 'loan-missed': 'תשלום הלוואה שלא שולם',
+  arrangement: 'הסדר חוב', 'arrangement-payment': 'תשלום הסדר חוב', 'arrangement-missed': 'הסדר חוב — תשלום שלא שולם', 'arrangement-extra': 'הסדר חוב — תשלום נוסף', 'arrangement-cap': 'הסדר חוב — מחיקה',
+  board: 'הלוח', story: 'אירוע', scene: 'סצנה', shop: 'חנות', inspection: 'בדיקה',
+  business: 'העסק', 'business-buy': 'קניית עסק', 'business-close': 'סגירת עסק', 'business-seized': 'מימוש העסק לטובת החוב',
+  study: 'לימודים', invest: 'קרן השקעות', property: 'נכס', 'property-buy': 'קניית נכס', 'property-sale': 'מכירת נכס',
+  test: 'בדיקה פנימית',
+});
+export const OTHER = 'תנועה אחרת';
+export const kindLabel = (kind) => (Object.prototype.hasOwnProperty.call(LEDGER_KINDS, kind) ? LEDGER_KINDS[kind] : OTHER);

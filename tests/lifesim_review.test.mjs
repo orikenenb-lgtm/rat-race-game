@@ -481,8 +481,10 @@ const resigned = (st, edit) => { const s = clone(st); edit(s); return ST.parse(S
   console.log('   steady — ' + BG.map((bg) => fmtRow(S[bg])).join(' · '));
   // a steady worker meets real trouble — explained (a job that ends, an unplanned expense) and recoverable
   ok(BG.every((bg) => S[bg].jobGapPct >= 30 && S[bg].jobGapPct <= 52), 'E steady: in every background 30–52 % of the lives have at least one month without a salary after the first job');
-  ok(S.rich.hardMonthPct <= 3 && S.middle.hardMonthPct >= 4 && S.middle.hardMonthPct <= 20 && S.poor.hardMonthPct >= 80, 'E steady: a month that ends in the red — rich ≤ 3 %, middle 4–20 %, poor ≥ 80 %');
-  ok(S.rich.collapsePct <= 1 && S.middle.collapsePct <= 3 && S.poor.collapsePct >= 2 && S.poor.collapsePct <= 9 && S.poor.recoveredPct >= 70, 'E steady: a debt arrangement — rich ≤ 1 %, middle ≤ 3 %, poor 2–9 %, and at least 70 % of those are out of it by month 36 (' + S.poor.recoveredPct + ' %)');
+  // rules 5 (work/life-int, C): a new worker's advance arrives on the first bills day, so a poor background is no longer in
+  // the red in at least 80 % of careful lives (rules 3–4: 80 % and more; measured now: about half) — it is still by far the tightest
+  ok(S.rich.hardMonthPct <= 3 && S.middle.hardMonthPct >= 2 && S.middle.hardMonthPct <= 20 && S.poor.hardMonthPct >= 35 && S.poor.hardMonthPct <= 65 && S.poor.hardMonthPct >= S.middle.hardMonthPct * 4, 'E steady: a month that ends in the red — rich ≤ 3 %, middle 2–20 %, poor 35–65 % (it was ≥ 80 % before the advance of rules 5) and at least four times the middle');
+  ok(S.rich.collapsePct <= 1 && S.middle.collapsePct <= 3 && S.poor.collapsePct >= 0.5 && S.poor.collapsePct <= 9 && S.poor.recoveredPct >= 70, 'E steady: a debt arrangement — rich ≤ 1 %, middle ≤ 3 %, poor 0.5–9 % (2–9 % before rules 5), and at least 70 % of those are out of it by month 36 (' + S.poor.recoveredPct + ' %)');
   ok(S.rich.chapterBy12Pct >= 95 && S.middle.chapterBy12Pct >= 85 && S.middle.chapterBy12Pct <= 97 && S.poor.chapterBy12Pct >= 60 && S.poor.chapterBy12Pct <= 85 && BG.every((bg) => S[bg].chapterPct >= 97), 'E steady: the chapter by month 12 — rich ≥ 95 %, middle 85–97 %, poor 60–85 %; by month 36 at least 97 % everywhere');
   // overwork does not dominate
   const Gr = Object.fromEntries(BG.map((bg) => [bg, row('grinder', bg)]));
@@ -500,7 +502,9 @@ const resigned = (st, edit) => { const s = clone(st); edit(s); return ST.parse(S
   ok(I.every((r) => r.maxArrangementsInALife <= L.ECON.v3.arrangement.maxCount), 'E idle: no life has more than ' + L.ECON.v3.arrangement.maxCount + ' arrangements — the debt is not re-spread for ever');
   let worst = 0, over = 0, capped = 0, relief = 0, d3 = [], d2 = [];
   for (let seed = 1; seed <= 120; seed++) for (const bg of ['middle', 'poor']) {
-    const st = L.generateOpening(seed, { bg }), old = L.generateOpening(seed, { bg, rules: 2 });
+    // (rules 4: the ceiling of rules 3 as the review left it. Rules 5 add a ceiling on what one life can be forgiven — the
+    //  second review, S4 — so there an idle life's debt goes on growing once that is used up: tests/lifesim_int.test.mjs S4)
+    const st = L.generateOpening(seed, { bg, rules: 4 }), old = L.generateOpening(seed, { bg, rules: 2 });
     for (let m = 1; m <= 60; m++) {
       L.tick(st, L.POLICIES.idle(st)); L.tick(old, L.POLICIES.idle(old));
       const a = st.arrangement; if (a && a.capped) { const cap = L.creditCap(st); if (a.balance > cap) over++; worst = Math.max(worst, (L.liabilities(st) / L.view(st).outgo)); }

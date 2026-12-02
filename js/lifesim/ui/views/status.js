@@ -4,6 +4,7 @@ import { h, rich, money, num, days, lines, pct } from '../dom.js';
 import { L, story } from '../store.js';
 import { HOUSING, LIFESTYLE, gg, jobNameOf } from '../text.js';
 import { storyNote } from './board.js';
+import { kindLabel } from '../../content/ledger_kinds.js';
 
 const row = (a, b, cls = '') => h('div', { class: 'row ' + cls }, h('span', null, a), h('b', null, b));
 
@@ -142,7 +143,6 @@ export function renderStatus(ctx) {
   );
 }
 
-const KIND = { opening: 'פתיחה', salary: 'שכר', support: 'משפחה', bills: 'חשבונות', loan: 'הלוואה', board: 'הלוח', business: 'החנות', story: 'אירוע', scene: 'סצנה', shop: 'חנות', interest: 'ריבית', housing: 'מגורים', arrangement: 'הסדר חוב', 'arrangement-payment': 'הסדר חוב', 'arrangement-missed': 'הסדר חוב', 'arrangement-cap': 'הסדר חוב' };
 export function renderLedger(ctx) {
   const st = ctx.st, months = [];
   for (let m = st.month; m >= 0 && months.length < 6; m--) months.push(m);
@@ -150,13 +150,13 @@ export function renderLedger(ctx) {
     h('h1', { id: 'lsH', tabindex: '-1' }, 'למה היתרה השתנתה'),
     h('p', { class: 'ls-lead' }, 'בחשבון עכשיו: ', h('b', null, money(st.household.cash)), '. כל שינוי ביתרה רשום כאן, מהחדש לישן.'),
     months.map((m) => {
-      const es = L.ledger.entriesOf(st, m).slice().reverse(), sum = L.ledger.monthSummary(st, m), d = L.clock.dateOf(m * L.CAL.monthDays);
-      const rows = es.map((e) => { const c = e.lines.filter((l) => l[0] === 'A:cash').reduce((s, l) => s + l[1], 0); return { e, c }; });
+      // the header is the sum of exactly the rows below it: what entered the account, what left it, and the difference
+      const cm = L.ledger.cashMonth(st, m), d = L.clock.dateOf(m * L.CAL.monthDays), rows = cm.rows.map((r) => ({ e: r.e, c: r.cash }));
       return h('section', { class: 'ls-panel', 'aria-labelledby': 'lg' + m },
         h('h2', { id: 'lg' + m }, 'חודש ', num(d.month), ', שנה ', num(d.year), m === st.month ? ' (החודש הנוכחי)' : ''),
-        h('p', { class: 'ls-lgsum' }, 'נכנס ', money(sum.income), ' · יצא ', money(sum.expense), ' · שינוי בחשבון ', money(sum.cash, { sign: true })),
+        h('p', { class: 'ls-lgsum' }, cm.detailed ? ['נכנס לחשבון ', money(cm.in), ' · יצא מהחשבון ', money(cm.out), ' · '] : null, 'שינוי בחשבון ', money(cm.change, { sign: true })),
         rows.length ? h('table', { class: 'ls-table' }, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'מה'), h('th', { scope: 'col' }, 'סוג'), h('th', { scope: 'col', class: 'ls-amt' }, 'בחשבון'))),
-          h('tbody', null, rows.map(({ e, c }) => h('tr', null, h('td', null, rich(e.memo)), h('td', null, KIND[e.kind] || e.kind), h('td', { class: 'ls-amt' }, c ? money(c, { sign: true }) : h('span', { class: 'note' }, 'בלי תנועה במזומן'))))))
+          h('tbody', null, rows.map(({ e, c }) => h('tr', null, h('td', null, rich(e.memo)), h('td', null, kindLabel(e.kind)), h('td', { class: 'ls-amt' }, c ? money(c, { sign: true }) : h('span', { class: 'note' }, 'בלי תנועה במזומן'))))))
           : h('p', { class: 'empty' }, st.ledger.archive && st.ledger.archive[m] ? 'הפירוט של החודש הזה כבר סוכם.' : 'אין תנועות בחודש הזה.'));
     }),
   );

@@ -9,6 +9,8 @@ import { note } from './util.js';
 import { netPay } from './work.js';
 import { fundRealisable, sellFund } from './invest.js';              // (a cycle with property.js / invest.js: every use is inside a function)
 import { propRealisable, forceList, releaseForced } from './property.js';
+import { assetsRealisable } from '../state.js';
+import { closeBusiness, closeQuote } from './business.js';        // (a cycle, like the two above: used inside functions only)
 
 const C = ECON.credit;
 
@@ -216,6 +218,7 @@ export const securedLoan = (st, l) => !!l && l.kind === 'mortgage' && !!st.world
  */
 export function debtCover(st) {
   let c = st.household.cash; const w = st.world; if (!w) return c;
+  if (rulesOf(st).v5) c += assetsRealisable(st);                  // rules ≥ 5: a shop (or a share in one) at what closing it today would bring
   c += fundRealisable(st);
   for (const p of w.props) { if (p.status === 'sold') continue; const l = p.loanId == null ? null : st.loans.find((x) => x.id === p.loanId); c += Math.max(0, propRealisable(st, p) - (l ? l.balance : 0)); }
   return c;
@@ -227,7 +230,19 @@ export function debtCover(st) {
  */
 export function capArrangement(st, K = (s) => 'm' + st.month + ':' + s) {
   const a = st.arrangement; if (!a || !a.capped) return 0;
-  const cap = debtCap(st), over = Math.min(a.balance - cap, Math.max(0, a.balance - debtCover(st))); if (over <= 0) return 0;
+  const cap = debtCap(st), v5 = !!rulesOf(st).v5;
+  // rules ≥ 5: before anything is written off, a shop the player still owns is closed and what it brings goes to the debt
+  if (v5 && a.balance > cap) for (const b of st.assets.filter((x) => x && x.kind === 'business' && x.status === 'active')) {
+    const q = closeQuote(st, b.id), before = st.household.cash; if (!q || !closeBusiness(st, b.id).ok) continue;
+    const part = toArrangement(st, Math.max(0, Math.min(st.household.cash, st.household.cash - before)));
+    if (part > 0) { post(st, K('biz-seized:' + b.id), 'business-seized', b.name + ' — התמורה מהסגירה הולכת להסדר החוב', [['L:arrangement', part], ['A:cash', -part]]); st.household.cash -= part; }
+    a.seized = { ...(a.seized || { m: st.month, fund: 0, pending: 0, props: [] }), biz: ((a.seized && a.seized.biz) || 0) + part }; note(st, 'collapse-business-closed', part);
+    settleArrangement(st); if (!st.arrangement) return 0;           // the proceeds paid the whole debt
+  }
+  let over = Math.min(a.balance - cap, Math.max(0, a.balance - debtCover(st)));
+  // rules ≥ 5: over a whole life no more than ECON.v5.writeOffLife (at the month's prices) is written off; the rest stays a debt
+  if (v5) over = Math.min(over, Math.max(0, indexed(S(ECON.v5.writeOffLife), st.macro.cpiPpm) - (st.record.written || 0)));
+  if (over <= 0) return 0;
   post(st, K('arrangement-cap'), 'arrangement-cap', 'הסדר חוב — מחיקה מעל התקרה', [['L:arrangement', over], ['I:relief', -over]]);
   a.balance -= over; a.written = (a.written || 0) + over; a.payment = annuity(a.balance, a.rateBp, Math.max(1, a.monthsLeft));
   st.record.written = (st.record.written || 0) + over; note(st, 'debt-capped', over);
@@ -280,16 +295,20 @@ export function arrangementAssets(st) {
   const fund = fundRealisable(st), live = w.props.filter((p) => p.status !== 'sold'), mort = live.filter((p) => securedLoan(st, st.loans.find((l) => l.id === p.loanId)));
   const forced = live.filter((p) => p.listing && p.listing.forced).map((p) => ({ id: p.id, name: p.name, due: p.listing.due }));
   const secured = st.loans.filter((l) => securedLoan(st, l)).map((l) => ({ id: l.id, label: l.label, balance: l.balance, payment: l.payment }));
-  const owns = fund > 0 || live.length > 0, lines = [];
+  const bizOwned = rulesOf(st).v5 && assetsRealisable(st) > 0;
+  const owns = fund > 0 || live.length > 0 || bizOwned, lines = [];
   if (a) {
     if (a.seized && a.seized.fund > 0) lines.push(`ביום הקריסה נמכרו היחידות בקרן: ${fmt(a.seized.fund)} הלכו קודם כול לחוב.`);
     if (a.fromSales > 0) lines.push(`עד עכשיו כיסו מכירות ${fmt(a.fromSales)} מהחוב.`);
     for (const f of forced) lines.push(`${f.name} במכירה מהירה: המשכנתה תיפרע מהמכירה, ומה שיישאר ילך קודם לחוב.`);
     for (const l of secured) lines.push(`${l.label} לא נכנסה להסדר: נשארו ${fmt(l.balance)}, ${fmt(l.payment)} בחודש, עד שהנכס יימכר.`);
+    if (a.seized && a.seized.biz > 0) lines.push(`החנות נסגרה לפני שנמחק שקל מהחוב: ${fmt(a.seized.biz)} ממכירת המלאי והציוד הלכו לחוב.`);
+    if (rulesOf(st).v5 && a.capped) { const left = Math.max(0, indexed(S(ECON.v5.writeOffLife), st.macro.cpiPpm) - (st.record.written || 0)); lines.push(left > 0 ? `לאורך כל החיים אפשר למחוק חוב עד ${fmt(indexed(S(ECON.v5.writeOffLife), st.macro.cpiPpm))} בסך הכול. נשארו ${fmt(left)}.` : 'התקרה של מחיקת חוב לאורך החיים נוצלה עד הסוף. מה שנשאר נשאר חוב, עד שישולם.'); }
     if (a.capped && owns) lines.push(`מה שבבעלותך שווה היום ${fmt(debtCover(st) - st.household.cash)}. חוב לא נמחק כל עוד זה מכסה אותו.`);
   } else if (owns) {
     if (fund > 0) lines.push(`אם תהיה קריסה, היחידות בקרן (${fmt(fund)} אחרי עמלה ומס) יימכרו והכסף ילך קודם כול לחוב.`);
     for (const p of mort) lines.push(`אם תהיה קריסה, ${p.name} יוצע למכירה מהירה ב־92% מהשווי, והמשכנתה תיפרע מהמכירה.`);
+    if (bizOwned) lines.push(`חנות שבבעלותך נספרת מול החוב לפי מה שסגירה שלה תכניס היום (${fmt(assetsRealisable(st))}). לפני ששקל אחד נמחק, היא נסגרת והתמורה הולכת לחוב.`);
     if (live.length > mort.length) lines.push('נכס בלי משכנתה נשאר שלך, אבל שום חוב לא נמחק כל עוד הוא יכול לכסות אותו.');
   }
   return { assetRules: owns || (a && (a.seized || a.fromSales)) ? ARRANGEMENT_ASSET_RULES.slice() : [], owns, cover: debtCover(st), fund, forced, secured, seized: a && a.seized ? a.seized : null, fromSales: a ? a.fromSales || 0 : 0, assetLines: lines };

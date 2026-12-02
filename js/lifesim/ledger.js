@@ -60,6 +60,20 @@ export function monthSummary(st, month) {
   return o;
 }
 
+/**
+ * WHAT MOVED IN THE ACCOUNT in one month — the rows of the screen "למה היתרה השתנתה" and totals that are the sum of exactly
+ * those rows (the second review, M2: the header used gross pay and left loan money out, so it did not match the rows).
+ * → {rows: [{e, cash}] newest first (cash = what the entry did to A:cash; 0 = no movement in the account),
+ *    in (Σ of the positive rows), out (Σ of the negative rows, as a positive number), change = in − out, detailed}
+ * For a month whose detail was folded away only `change` is known (detailed: false).
+ */
+export function cashMonth(st, month) {
+  if (st.ledger.archive[month]) { const c = st.ledger.archive[month]['A:cash'] || 0; return { rows: [], in: 0, out: 0, change: c, detailed: false }; }
+  const rows = entriesOf(st, month).slice().reverse().map((e) => ({ e, cash: e.lines.reduce((s, l) => s + (l[0] === 'A:cash' ? l[1] : 0), 0) }));
+  let i = 0, o = 0; for (const r of rows) { if (r.cash > 0) i += r.cash; else o -= r.cash; }
+  return { rows, in: i, out: o, change: i - o, detailed: true };
+}
+
 /** Fold months older than `keep` into per-month account totals (the balances are untouched): keeps a save small for a 40-year life. */
 export function compact(st, keep = KEEP_MONTHS) {
   const L = st.ledger; const cut = st.month - keep; if (cut <= L.archivedThrough) return 0;
