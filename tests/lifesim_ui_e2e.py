@@ -75,12 +75,24 @@ async def roll_until(pg, pred, limit=80):
         if pred(st): return n
         f = await flow(pg)
         if f in ('scene-active', 'dialogue'):
-            await pg.click('[data-k="bar-leave"]'); await pg.wait_for_selector('#lsRoll'); continue
-        await pg.click('#lsRoll'); await pg.wait_for_function("['board-ready','scene-active'].includes(document.getElementById('lsApp').dataset.flow)")
+            await leave_any(pg); continue
+        await pg.click('#lsRoll'); await pg.wait_for_function("['board-ready','scene-active','confirm'].includes(document.getElementById('lsApp').dataset.flow)")
+        if (await flow(pg)) == 'confirm':      # rules 5: a small spend that is a choice (the fourth and the sixth turn of a new life, and any 'want' errand later) — given up here
+            await pg.wait_for_selector('#lsDlg[open] #lsNo'); await pg.click('#lsNo'); await pg.wait_for_function("document.getElementById('lsApp').dataset.flow === 'board-ready'")
     return -1
 # (schema 5 put three desk scenes on the board: these sections are about the SHOP scene, so a desk that is landed on first is left — roll_until does it)
 in_scene = lambda st: st['flow']['state'] == 'scene-active' and st['flow']['cur']['scene']['id'] == 'shop'
 
+async def leave_any(pg):
+    """Back to the board from whatever the turn opened: a small choice of rules 5 is given up ("הפעם לא"), a scene is left."""
+    for _ in range(40):
+        f = await flow(pg)
+        if f == 'board-ready' and not await pg.locator('#lsDlg[open]').count(): break
+        if f == 'confirm' or await pg.locator('#lsDlg[open] #lsNo').count():
+            await pg.wait_for_selector('#lsDlg[open] #lsNo'); await pg.click('#lsNo'); await pg.wait_for_selector('#lsDlg:not([open])', state='attached')
+        elif await pg.locator('[data-k="bar-leave"]').count(): await pg.click('[data-k="bar-leave"]')
+        await pg.wait_for_timeout(100)
+    await pg.wait_for_selector('#lsRoll')
 async def confirm(pg, twice=False):
     await pg.wait_for_selector('#lsDlg[open] #lsYes')
     if twice: await pg.evaluate("() => { const b = document.getElementById('lsYes'); b.click(); b.click(); }")
@@ -158,9 +170,11 @@ async def sec_path(b, vp, tag):
     await act(pg, 'inspect-look'); await pg.wait_for_selector('#lsResult')
     check(await pg.locator('#lsDlg[open]').count() == 0 and 'מה שנראה בעיניים' in await full(pg, '.ls-known'), f'{tag}: a free look applies at once and adds what was seen')
     # a paid check: confirmation with cost, days and what falls due; cancel is free
+    # (the fee follows the price level of the day the pawn reached the street; it is read from the engine's own view, not written here)
+    fee = await pg.evaluate("async () => { const L = await import('./js/lifesim/index.js'); const st = L.storage.parse(localStorage.getItem('rr2-life:main')).state; return L.game.sceneView(st).actions.find((a) => a.id === 'inspect-books').cost.money; }")
     await act(pg, 'inspect-books'); await pg.wait_for_selector('#lsDlg[open]')
     dl = await text(pg, '#lsDlg')
-    check('₪902' in dl and '3 ימים' in dl and ('בזמן הזה' in dl), f'{tag}: a paid check confirms with its price, its days and what falls due meanwhile')
+    check(80000 <= fee <= 110000 and f'₪{round(fee / 100):,}' in dl and '3 ימים' in dl and ('בזמן הזה' in dl), f'{tag}: a paid check confirms with its price, its days and what falls due meanwhile')
     await shot(pg, tag + '_10_confirm_check')
     await pg.click('#lsNo'); await pg.wait_for_selector('#lsDlg:not([open])', state='attached')
     st = await state(pg)
@@ -168,7 +182,7 @@ async def sec_path(b, vp, tag):
     truth = json.dumps(st['scenes']['list']['shop-1'].get('truth'), sort_keys=True)
     await act(pg, 'inspect-books'); await confirm(pg); await pg.wait_for_selector('#lsResult')
     st = await state(pg)
-    check(st['household']['cash'] == cash0 - 90181 and st['clock']['day'] == day0 + 3, f'{tag}: the accountant costs ₪901.81 and 3 days, once')
+    check(st['household']['cash'] == cash0 - fee and st['clock']['day'] == day0 + 3, f'{tag}: the accountant costs ₪{fee / 100:.2f} and 3 days, once')
     check('לפי הספרים' in await text(pg, '#lsResult') and json.dumps(st['scenes']['list']['shop-1'].get('truth'), sort_keys=True) == truth, f'{tag}: the paid check reveals what was already defined (the hidden model did not change)')
     await shot(pg, tag + '_11_after_check')
     # the advisor: quota shown, explicit confirmation, a double click burns one question only
@@ -229,7 +243,7 @@ async def sec_path(b, vp, tag):
         n = await roll_until(pg, lambda s: 'event' not in s['plan'], 40)
         st = await state(pg); ev = (st['story'].get('last') or {}).get('events', [])
         check(n >= 0 and any(e.get('type') == 'answered' and e.get('id') == cid and e.get('choice') == choice for e in ev), f'{tag}: on pay day the story engine took the answer ({[e.get("type") for e in ev]})')
-        if (await flow(pg)) != 'board-ready': await pg.click('[data-k="bar-leave"]'); await pg.wait_for_selector('#lsRoll')
+        if (await flow(pg)) != 'board-ready': await leave_any(pg)
         await pg.wait_for_selector('#lsStoryNotes [data-note="answer"]'); note = await text(pg, '#lsStoryNotes')
         check(title in note and 'הבחירה שלך: ' + label.strip() in note.replace('\n', ' ') , f'{tag}: after pay day "מה קרה" says which card was answered, the choice, and what it changed ({note[:90]!r})')
         await pg.locator('#lsStoryNotes').scroll_into_view_if_needed(); await shot(pg, tag + '_18b_story_result')
@@ -259,7 +273,7 @@ MAKE = """async (target) => {
   d({ type: 'land' }); if (target === 'returning') return out();
   d({ type: 'returned' });
   const atShop = () => st.flow.state === 'scene-loading' && st.flow.cur.scene.id === 'shop';      // (a desk of schema 5 that is landed on first is left)
-  for (let g = 0; g < 400 && !atShop(); g++) { const s = st.flow.state; d({ type: s === 'board-ready' ? 'roll' : s === 'rolling' ? 'skip' : s === 'landing' ? 'land' : s === 'scene-loading' ? 'leave' : 'returned' }); }
+  for (let g = 0; g < 400 && !atShop(); g++) { const s = st.flow.state; d({ type: s === 'board-ready' ? 'roll' : s === 'rolling' ? 'skip' : s === 'landing' ? 'land' : s === 'scene-loading' ? 'leave' : s === 'confirm' ? 'cancel' : 'returned' }); }
   if (target === 'scene-loading') return out();
   d({ type: 'useLite' }); if (target === 'scene-active') return out();
   if (target === 'dialogue') { d({ type: 'talk' }); d({ type: 'ask', q: 'finance' }); return out(); }
@@ -281,7 +295,7 @@ async def sec_resume(b):
         if target in ('rolling', 'moving', 'landing', 'returning'):
             good = st['board']['turn'] == 1 and st['clock']['day'] == 5 and m['cur']['dice'] and st['board']['pos'] == (sum(m['cur']['dice']) % 24); detail = f'turn 1 with the same dice {m["cur"]["dice"]}'
         elif target == 'confirm': good = st['household']['cash'] == m['cash'] and st['clock']['day'] == m['day'] and st['flow']['cur']['pending'] is None; detail = 'the sheet is closed, nothing applied'
-        elif target == 'applying': good = st['household']['cash'] == m['cash'] - 90181 and st['clock']['day'] == m['day'] + 3 and 'books' in json.dumps(st['scenes']['list']['shop-1']); detail = 'the confirmed check was applied once'
+        elif target == 'applying': good = 80000 <= m['cash'] - st['household']['cash'] <= 110000 and st['clock']['day'] == m['day'] + 3 and 'books' in json.dumps(st['scenes']['list']['shop-1']); detail = 'the confirmed check was applied once'
         elif target == 'dialogue': good = 'finance' in json.dumps(st['scenes']['list']['shop-1'].get('asked', st['scenes']['list']['shop-1'])); detail = 'the sheet is closed, what was asked is kept'
         else: good = st['household']['cash'] == m['cash']; detail = 'unchanged'
         check(ok and f == safe and good and await pg.locator('#lsApp[data-screen="game"]').count() == 1, f'resume: reload in {target} → {f} ({detail})')
@@ -313,10 +327,12 @@ async def sec_keys(b):
     await tab_to(pg, '[data-k="op-start"]'); await pg.keyboard.press('Enter'); await pg.wait_for_selector('#lsRoll')
     ok = await tab_to(pg, '#lsRoll'); ring = await pg.evaluate(RING)
     for n in range(80):
+        if (await flow(pg)) == 'confirm':      # rules 5: a small choice of the turn — Escape gives it up, like any confirmation
+            await pg.wait_for_selector('#lsDlg[open]'); await pg.keyboard.press('Escape'); await pg.wait_for_function("document.getElementById('lsApp').dataset.flow === 'board-ready'"); continue
         if (await flow(pg)) != 'board-ready':
             # merged tree: the shop is first "scene-loading" (its 3D view) and only then "scene-active" — it is recognised by the scene's id, not by the flow
             if (((await state(pg))['flow'].get('cur') or {}).get('scene') or {}).get('id') == 'shop': break
-            await pg.click('[data-k="bar-leave"]'); await pg.wait_for_selector('#lsRoll'); continue   # a desk scene (schema 5): not what this path is about
+            await leave_any(pg); continue   # a desk scene (schema 5): not what this path is about
         if not await pg.evaluate("document.activeElement && document.activeElement.id === 'lsRoll'"): await tab_to(pg, '#lsRoll')
         await pg.keyboard.press('Enter')
     # the scene now loads its 3D view before it opens (scene-loading → sceneReady); it used to open in the same tick
@@ -377,6 +393,8 @@ async def sec_recover(b):
     await ctx.set_offline(True); await pg.wait_for_selector('#lsOffline')
     await pg.click('#lsRoll'); await pg.wait_for_function("document.getElementById('lsApp').dataset.flow !== 'rolling'")
     st = await state(pg)
+    # (rules 5: the second turn of a new life is the college desk — the turn is counted when the desk is left)
+    if st['flow']['state'] in ('scene-active', 'scene-loading'): await leave_any(pg); st = await state(pg)
     check(st['board']['turn'] == 2 and 'בלי רשת' in await text(pg, '#lsOffline'), 'recover: offline is announced and the game goes on (it is local)')
     await shot(pg, 'offline_banner'); await ctx.set_offline(False); await pg.wait_for_selector('#lsOffline', state='detached')
     # 5. the device refuses to store → the player is told, and can retry
@@ -385,9 +403,9 @@ async def sec_recover(b):
     check('לא נשמר' in await text(pg, '#lsSaved') and (await state(pg))['board']['turn'] == 2, 'recover: a failed save is shown at once (the stored game is still the last good one)')
     await shot(pg, 'save_failed_banner')
     await pg.evaluate("() => { Storage.prototype.setItem = window.__o; }"); await pg.click('[data-k="resave"]'); await pg.wait_for_selector('#lsSaveFail', state='detached')
-    check((await state(pg))['board']['turn'] == 3, 'recover: "save again" stores the game once the device allows it')
+    await leave_any(pg); check((await state(pg))['board']['turn'] == 3, 'recover: "save again" stores the game once the device allows it')
     # 6. the same life moves on in another tab → this tab stops saving
-    pg2 = await ctx.new_page(); await pg2.goto(LIFE); await pg2.wait_for_selector('#lsRoll'); await pg2.click('#lsRoll'); await pg2.wait_for_function("document.getElementById('lsApp').dataset.flow !== 'rolling'")
+    pg2 = await ctx.new_page(); await pg2.goto(LIFE); await pg2.wait_for_selector('#lsRoll'); await pg2.click('#lsRoll'); await pg2.wait_for_function("document.getElementById('lsApp').dataset.flow !== 'rolling'"); await leave_any(pg2)      # (the fourth turn of a rules-5 life asks a small question: given up)
     await pg.wait_for_selector('#lsForeign'); t4 = (await state(pg))['board']['turn']
     await pg.click('#lsRoll'); await pg.wait_for_timeout(300)
     check(t4 == 4 and (await state(pg))['board']['turn'] == 4, 'recover: a tab that fell behind does not overwrite the newer game')
@@ -521,13 +539,13 @@ async def sec_motion(b):
 FIX = """async (want) => {
   const L = await import('./js/lifesim/index.js'), G = L.game;
   const play = (st, stop, max = 4000) => { for (let g = 0; g < max && !stop(st); g++) { const s = st.flow.state;
-    const a = s === 'board-ready' ? { type: 'roll' } : s === 'rolling' || s === 'moving' ? { type: 'skip' } : s === 'landing' ? { type: 'land' } : s === 'scene-loading' ? { type: 'useLite' } : s === 'scene-active' ? { type: 'leave' } : { type: 'returned' };
+    const a = s === 'board-ready' ? { type: 'roll' } : s === 'rolling' || s === 'moving' ? { type: 'skip' } : s === 'landing' ? { type: 'land' } : s === 'scene-loading' ? { type: 'useLite' } : s === 'scene-active' ? { type: 'leave' } : s === 'confirm' ? { type: 'cancel' } : { type: 'returned' };
     const r = G.dispatch(st, a); if (!r.ok) throw new Error(a.type + ' → ' + r.reason); } return stop(st); };
   const put = (st, extra = {}) => { localStorage.clear(); localStorage.setItem('rr2-life:main', L.storage.serialize(st)); return { seed: st.seed, month: st.month, rules: st.rules, status: st.status, quota: st.advisor.quota, granted: st.advisor.granted, ...extra }; };
   if (want.kind === 'ended') { const st = L.generateOpening(want.seed, { bg: 'poor', rules: 1 }); for (let m = 0; st.status === 'active' && m < 80; m++) L.tick(st, { lifestyle: 'comfortable' }); return put(st); }
   if (want.kind === 'rules2') return put(L.generateOpening(7, { bg: 'middle', rules: 2 }));
   if (want.kind === 'insult') {                      // a shop where the next offer on the list is an insult, and what this owner will do with it
-    const st = L.generateOpening(want.seed, { bg: 'rich' }); play(st, (s) => s.flow.state === 'scene-active', 600);
+    const st = L.generateOpening(want.seed, { bg: 'rich' }); play(st, (s) => s.flow.state === 'scene-active' && s.flow.cur.scene.id === 'shop', 600);      // (a desk on the way is left)
     for (let k = 0; k < 6; k++) {
       const v = G.sceneView(st), ins = v.actions.find((a) => a.insult && a.state !== 'blocked');
       if (ins) { const inst = st.scenes.list[v.instance]; return put(st, { action: ins.id, risk: ins.risk, fate: L.shopScene.insultFate(inst, inst.offers.length + 1), below: L.money.fmt(v.numbers.insultBelow), price: v.numbers.price }); }
@@ -576,13 +594,14 @@ async def sec_chapter(b):
     ctx, pg = await new_page(b, P390, name='chapter'); await opening(pg, 7, 'middle')
     ch = await pg.evaluate("async () => { const L = await import('./js/lifesim/index.js'); return L.chapterStatus(L.storage.parse(localStorage.getItem('rr2-life:main')).state); }")
     line = await text(pg, '#lsChLine'); near = await text(pg, '#lsGoal')
-    check(f'{len(ch["done"])} מתוך 5' in line and 'מושלם ב־4' in line and ch['rows'][0]['text'] in near and ch['rows'][0]['progress'] in near, f'chapter: the board says how many goals hold, that 4 open the chapter, and the nearest goal with its numbers ({line.strip()!r})')
+    # (rules 5: six goals, five needed — the sixth is the goal of own decisions, which cannot be the one that is skipped)
+    check(ch['total'] == 6 and ch['need'] == 5 and f'{len(ch["done"])} מתוך {ch["total"]}' in line and f'מושלם ב־{ch["need"]}' in line and ch['rows'][0]['text'] in near and ch['rows'][0]['progress'] in near, f'chapter: the board says how many goals hold, that 5 of 6 open the chapter, and the nearest goal with its numbers ({line.strip()!r})')
     await pg.click('#lsToGoals'); await pg.wait_for_selector('#lsGoalRows')
     check(await pg.evaluate("document.activeElement && document.activeElement.id === 'stGoalH'") and 'מה נספר ומה חסר' in await text(pg, '#stGoalH'), 'chapter: "מה נספר ומה חסר" opens the chapter panel with the focus on its heading')
     rows = await pg.locator('#lsGoalRows > li').count(); tracks = await pg.evaluate("[...document.querySelectorAll('#lsTracks li')].map(e => e.dataset.track)")
     body = await full(pg, '#lsChapter')
-    check(rows == 5 and tracks == ['career', 'business', 'assets', 'stability'] and (await text(pg, '#lsChRule')).strip() == ch['rule'] and '4 מתוך 5' in ch['rule'], f'chapter: five rows, the four tracks {tracks}, and the rule of chapterStatus() ("4 מתוך 5")')
-    check(all(r['text'] in body and r['progress'] in body and r['counts'] in body for r in ch['rows']) and 'נספר כל עוד זה מתקיים' in body and 'מה שהושג נשאר' in body and 'חסרים עוד 4' in await text(pg, '#lsChState'), 'chapter: every row shows its text, its numbers, exactly what is counted, and whether it must keep holding')
+    check(rows == 6 and tracks == ['career', 'business', 'assets', 'stability'] and (await text(pg, '#lsChRule')).strip() == ch['rule'] and '5 מתוך 6' in ch['rule'] and 'החלטות משלך' in ch['rule'], f'chapter: six rows, the four tracks {tracks}, and the rule of chapterStatus() ("5 מתוך 6", and the goal that cannot be skipped)')
+    check(all(r['text'] in body and r['progress'] in body and r['counts'] in body for r in ch['rows']) and 'נספר כל עוד זה מתקיים' in body and 'מה שהושג נשאר' in body and 'חסרים עוד 5' in await text(pg, '#lsChState') and body.count('בלי היעד הזה הפרק לא מושלם') >= 1, 'chapter: every row shows its text, its numbers, exactly what is counted, whether it must keep holding, and which goal the chapter cannot be completed without')
     await pg.locator('#lsChapter').scroll_into_view_if_needed(); await pg.click('#lsGoalRows > li >> nth=1 >> summary'); await shot(pg, 'chapter_panel')
     await ctx.close()
 
@@ -691,7 +710,7 @@ async def sec_insult(b):
         check(await pg.locator('#lsDlgRisk').count() == 1 and 'הצעה מעליבה' in dl and 'להציע בכל זאת' in await text(pg, '#lsYes') and fx['risk'] in dl, f'insult ({want}): the confirmation sheet repeats the risk and asks "to offer anyway"')
         await shot(pg, f'insult_{want}_02_confirm')
         await confirm(pg); await pg.wait_for_selector('#lsResult')
-        st = await state(pg); inst = list(st['scenes']['list'].values())[0]; last = inst['offers'][-1]
+        st = await state(pg); inst = st['scenes']['list']['shop-1']; last = inst['offers'][-1]
         await sec(pg, 'offer'); await pg.wait_for_selector('#lsOffers')
         if want == 'end':
             ok = await pg.locator('#lsTalksEnded').count() == 1 and 'נגמר' in await text(pg, '#lsTalksEnded') and await pg.locator('#lsOffers li[data-ended="1"]').count() == 1 and await pg.locator('#lsInsultRule').count() == 0
@@ -749,7 +768,7 @@ async def sec_planx(b):
     check(st['plan'].get('move') == 'room', 'planx: the move is sent through the plan action (move: room)')
     await pg.locator('#plMoveH').scroll_into_view_if_needed(); await shot(pg, 'planx_01_move')
     await pg.click('[data-tab="board"]'); n = await roll_until(pg, lambda q: 'move' not in q['plan'], 30); st = await state(pg)
-    if (await flow(pg)) != 'board-ready': await pg.click('[data-k="bar-leave"]'); await pg.wait_for_selector('#lsRoll')
+    if (await flow(pg)) != 'board-ready': await leave_any(pg)
     check(n >= 0 and st['household']['housing']['kind'] == 'room' and 'חדר בדירת שותפים' in await text(pg, '#lsLast'), f'planx: on pay day the move happened (housing: {st["household"]["housing"]["kind"]}, rent {st["household"]["housing"]["cost"]}) and "מה קרה" says so')
     await ctx.close()
     ctx, pg = await new_page(b, P390, name='planx-loan'); fx = await fixture(pg, kind='job')
@@ -761,7 +780,7 @@ async def sec_planx(b):
     await pg.locator('#plDebtH').scroll_into_view_if_needed(); await shot(pg, 'planx_02_loan_asked')
     cash = st['household']['cash']
     await pg.click('[data-tab="board"]'); n = await roll_until(pg, lambda q: 'borrow' not in q['plan'], 30); st = await state(pg)
-    if (await flow(pg)) != 'board-ready': await pg.click('[data-k="bar-leave"]'); await pg.wait_for_selector('#lsRoll')
+    if (await flow(pg)) != 'board-ready': await leave_any(pg)
     check(n >= 0 and len(st['loans']) == 1 and st['loans'][0]['principal'] == 1000000 and 'הלוואה חדשה' in await text(pg, '#lsLast'), f'planx: on bills day the loan arrived ({len(st["loans"])} loan, balance {st["loans"][0]["balance"] if st["loans"] else None})')
     bal = st['loans'][0]['balance']
     await pg.click('[data-tab="plan"]'); await pg.wait_for_selector('#lsRepayAsk'); await pg.click('[data-repay="250000"]'); await pg.click('#lsRepayAsk'); await pg.wait_for_selector('#lsRepayAsked'); st = await state(pg)
@@ -872,12 +891,12 @@ async def sec_plan(b):
         st = await state(pg)
         if st.get('job'): break
         if st['month'] >= 1 and st['plan'].get('apply') == 'service': seen['again'] = True
-        if (await flow(pg)) != 'board-ready': await pg.click('[data-k="bar-leave"]'); await pg.wait_for_selector('#lsRoll'); continue
+        if (await flow(pg)) != 'board-ready': await leave_any(pg); continue
         await pg.click('#lsRoll')
     st = await state(pg); prefs = await pg.evaluate("JSON.parse(localStorage.getItem('rr2-life:ui') || '{}')")
     check(bool(st.get('job')) and st['time']['plan']['people'] == 1 and st['household']['lifestyle'] == 'frugal', f'plan: on pay day the plan took effect — hired ({(st.get("job") or {}).get("id")}), a block for people, frugal living')
     check(not prefs.get('keep') and 'apply' not in st['plan'], f'plan: "keep applying" stops by itself once hired (re-applied after a refusal on the way: {seen["again"]}; prefs {prefs}; plan {st["plan"]})')
-    await pg.click('[data-tab="plan"]'); await pg.wait_for_selector('#lsPlanSave'); await pg.click('[data-plan="extra:1"]')
+    await leave_any(pg); await pg.click('[data-tab="plan"]'); await pg.wait_for_selector('#lsPlanSave'); await pg.click('[data-plan="extra:1"]')
     check(await pg.locator('#lsPlanReject').count() == 0 or 'משמרות' not in await text(pg, '#lsPlanReject') or st['job']['since'] == st['month'], 'plan: with a paying full-time job an extra shift is allowed')
     await ctx.close()
 

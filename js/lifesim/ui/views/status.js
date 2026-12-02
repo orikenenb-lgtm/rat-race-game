@@ -27,7 +27,7 @@ function chapterPanel(ctx, ch) {
     h('ul', { class: 'ls-tracks', id: 'lsTracks', 'aria-label': 'המסלולים' }, Object.keys(ch.tracks).map((t) => h('li', { 'data-track': t, class: ch.tracks[t].done === ch.tracks[t].total ? 'done' : '' }, h('b', null, ch.tracks[t].name), ' ', num(ch.tracks[t].done), ' מתוך ', num(ch.tracks[t].total)))),
     h('ul', { class: 'ls-goals', id: 'lsGoalRows' }, ch.rows.map((r) => h('li', { class: r.done ? 'done' : r.lost != null ? 'lost' : '', 'data-goal': r.id },
       h('p', { class: 'ls-goal-t' }, h('span', { 'aria-hidden': 'true' }, r.done ? '✔ ' : '○ '), h('b', null, rich(r.text)), h('span', { class: 'sr' }, r.done ? ' — מתקיים' : ' — עוד לא')),
-      h('p', { class: 'ls-goal-p' }, rich(r.progress), ' · ', r.trackNames.join(' / '), ' · ', r.keep === 'held' ? 'נספר כל עוד זה מתקיים' : 'מה שהושג נשאר',
+      h('p', { class: 'ls-goal-p' }, rich(r.progress), ' · ', r.trackNames.join(' / '), ' · ', r.keep === 'held' ? 'נספר כל עוד זה מתקיים' : 'מה שהושג נשאר', r.must ? h('b', { class: 'ls-goal-must' }, ' · בלי היעד הזה הפרק לא מושלם') : null,
         r.lost != null ? h('span', { class: 'ls-warn' }, ' · הפסיק להיספר בחודש ', num(r.lost + 1)) : null),
       h('details', null, h('summary', null, 'מה בדיוק נספר'), h('p', null, rich(r.counts)))))),
     h('p', { class: 'ls-dream' }, h('small', null, 'החלום'), h('b', null, dream.name), ' — ', dream.line));
