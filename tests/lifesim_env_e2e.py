@@ -10,7 +10,7 @@
 # keys · npc (the other person: sits down, gets up, waves, is absent) · dress (the three backgrounds, the two states of
 # the flat) · budget (per tier and dressing: what is downloaded, uncompressed; props, shadow map, draw calls) · lost
 # (WebGL context loss → the list → "try again in 3D") · fail (models / three.js / props do not arrive) · motion · cycles ·
-# axe · shots (every environment × dressing × tier at 390×844 and 1280×800).
+# axe · shots (every environment × dressing × tier at 390×844 and 1280×800, and the seated conversation of each room).
 # Screenshots: $RR_SHOTS or /home/claude/audit/shots/life-env/. Writes docs/life-sim/data/download-env.json.
 # Everything is measured on SOFTWARE rendering (llvmpipe / SwiftShader): frame times say nothing about a phone.
 import asyncio, json, os, sys
@@ -388,6 +388,19 @@ async def sec_shots(b):
                     if q == 'high' and vn == '1280': await ev(pg, f"{ST}.debug.top(true)"); await shot(pg, f'plan_{env}_{dress}'); n += 1
                     await ctx.close()
     check(n == 35, f'shots: {n} pictures of the rooms (2 environments × their dressings × 3 tiers × 2 screens, and a plan of each dressing) in {SHOT}')
+    # the seated conversation of each room: the other person on their seat, the player on theirs, both in the talk frame
+    for env, E in ENVS.items():
+        for vn in ('390', '1280'):
+            ctx, pg = await open_env(b, VPS[vn], env, q='medium', dress=E['dress'][1], name=f'shot-sit-talk-{env}-{vn}', touch=vn == '390', who=E['who'], extra='&pose=sit')
+            for _ in range(120):
+                await adv(pg, 0.3); npc = await ev(pg, f"{ST}.debug.npc()")
+                if npc['seat'] == 'sat' and npc['sit'] == 'idle': break
+            await ev(pg, f"{ST}.usePoint('{E['seats'][-1]}')"); h = (await arrive(pg))[-1]; await adv(pg, 1.0); await shot(pg, f'sit_both_{env}_{vn}')
+            await ev(pg, "__envqa.run('talk')"); await arrive(pg); await adv(pg, 2.0); st = await ev(pg, f"{ST}.state()"); h = await ev(pg, f"{ST}.debug.hero()"); npc = await ev(pg, f"{ST}.debug.npc()"); ppl = await ev(pg, f"{ST}.debug.people()"); box = await pg.locator('#qeBox').bounding_box()
+            inpic = len(ppl) == 2 and all(0 <= q['head'][0] and q['head'][2] <= box['width'] and 0 <= q['head'][1] and q['head'][3] <= box['height'] for q in ppl)
+            tall = all(q['body'][3] - q['head'][1] > 1.6 * (q['head'][3] - q['head'][1]) for q in ppl)
+            check(st['flow'] == 'dialogue' and st['camera'] == 'talk' and h['seat'] == 'sat' and npc['sit'] == 'idle' and npc['clip'] == 'talk' and inpic and tall, f'shots: the seated conversation in {env} at {vn} — both stay seated, the other person talks, both heads are in the talk frame ({h["seat"]}, {npc["sit"]}, {npc["clip"]}, {st["camera"]})')
+            await shot(pg, f'sit_talk_{env}_{vn}'); await ctx.close()
 
 async def main():
     os.makedirs(SHOT, exist_ok=True)

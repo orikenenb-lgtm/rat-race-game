@@ -51,7 +51,7 @@ export const HOME = Object.freeze({
     single_bed: { file: R + 'single_bed.glb', tier: 'medium' }, teen_desk: { file: R + 'teen_desk.glb', tier: 'medium' }, desk_chair: { file: R + 'desk_chair.glb', tier: 'medium' },
     wardrobe: { file: R + 'wardrobe.glb', tier: 'medium', tint: [0.9, 0.94, 1], sat: 0.62 }, nightstand_lamp: { file: R + 'nightstand_lamp.glb', tier: 'high' }, guitar: { file: R + 'guitar.glb', tier: 'medium' },
     backpack: { file: R + 'backpack.glb', tier: 'high' }, old_laptop: { file: R + 'old_laptop.glb', tier: 'high' }, rug: { file: R + 'rug.glb', tier: 'high', tint: [0.9, 0.9, 0.92], sat: 0.7 },
-    bookshelf: { file: R + 'bookshelf.glb', tier: 'high' }, armchair: { file: R + 'armchair.glb', tier: 'high', tint: [0.8, 0.78, 0.76], sat: 0.4 },
+    bookshelf: { file: R + 'bookshelf.glb', tier: 'high' }, armchair: { file: R + 'armchair.glb', tier: 'high', tint: [0.86, 0.84, 0.8], sat: 0.24 },
   }),
   ITEMS: Object.freeze([
     { key: 'bed', kit: (b, d) => bedKit(b, { blanket: d.blanket }), at: [-1.78, -2.52], foot: [1.0, 2.0], prop: 'single_bed', scale: [0.62, 1, 1] },

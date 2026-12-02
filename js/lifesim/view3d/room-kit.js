@@ -69,11 +69,11 @@ export function nightstandKit(b, o = {}) {
 }
 /** A two-door wardrobe: 1.2 wide, 0.6 deep, 1.95 high. `worn`: a duller body and one door that hangs a little open. */
 export function wardrobeKit(b, o = {}) {
-  const w = o.w || 1.2, d = o.d || 0.6, h = o.h || 1.95, col = o.worn ? 0x9c7a55 : (o.colour || PAL.wood);
+  const w = o.w || 1.2, d = o.d || 0.6, h = o.h || 1.95, col = o.worn ? 0x7e6853 : (o.colour || 0x8a5f44);   // the tone of the generated wardrobe, so the low tier is the same room
   b.box('matte', [0, h / 2, 0], [w, h, d], col, { ao: 0.74 }); b.box('matte', [0, h + 0.02, 0], [w + 0.06, 0.04, d + 0.04], PAL.woodDark, { ao: 1 });
   b.box('matte', [0, 0.05, d / 2 + 0.004], [w, 0.1, 0.01], PAL.woodDark, { ao: 0.8 });
   for (const x of [-1, 1]) {
-    b.box('matte', [x * w / 4, h / 2 + 0.04, d / 2 + 0.008], [w / 2 - 0.03, h - 0.18, 0.016], o.worn ? 0xa98660 : PAL.woodLight, { ao: 0.8, rotY: o.worn && x > 0 ? -0.08 : 0 });
+    b.box('matte', [x * w / 4, h / 2 + 0.04, d / 2 + 0.008], [w / 2 - 0.03, h - 0.18, 0.016], o.worn ? 0x8d7660 : 0x9c6f52, { ao: 0.8, rotY: o.worn && x > 0 ? -0.08 : 0 });
     b.box('satin', [x * 0.05, h * 0.5, d / 2 + 0.03], [0.02, 0.16, 0.025], PAL.steel, { ao: 1 });
   }
   b.blob([0, 0.006, 0.1], [w + 0.6, d + 0.7], 0.55);
