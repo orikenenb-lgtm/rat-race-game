@@ -82,3 +82,33 @@ Limits asserted: low ≤ 2.5 MB, medium ≤ 4 MB. Headroom is thin: the street's
 - The tram does not move; no doors open; nothing is picked up.
 - One dressing per place (no before / after).
 - Frame times were not recorded; `auto` quality was not exercised (this machine starts at low).
+
+## 7. Hooked up to the game (branch `work/life-int2`, on top of `work/life-int`)
+
+Wired to STORY CARDS exactly as the two rooms (04b §8): the plain card is the source of truth; the picture has two points —
+the person ("לענות ל…": the focus goes to the card's choices) and the door ("לסגור את התמונה") — each also a button of the
+card; the choices are only in the list; nothing is decided, charged or timed in 3D.
+
+| File | What |
+|---|---|
+| `js/lifesim/content/story_places_work.js` | which card happens where, for whom, under which condition (data) |
+| `js/lifesim/story_place_work.js` | `workPlace(state, card)` → a scene view or null (pure); called first by `storyPlace` (`story_place.js`, two marked lines) |
+| `js/lifesim/ui/views/story3d.js` `[life-int2]` | fetches the place's environment module next to `stage-room.js` and passes `def`; `hero-<form>-30` on the Lisbon street; after a tap on a marker beside the player the focus is given back to the choice |
+| `env-office.js`, `env-lisbon.js` `[life-int2]` | the name line takes `cast.role` when a view gives one (the manager in the office, the agent in Lisbon) |
+
+| Place | Cards | Who is shown | Only when |
+|---|---|---|---|
+| `work-cafe` | `c2_first_contract`, `c2_team_trial`, `c2_trial_result`, `c2_raise_talk` | the employer as the shift manager (`manager-f`) | the life works now in the shift job (`service`), the employer's form is feminine |
+| `office-open` | `c2_first_contract`, `c3_first_team`, `c3_counter_answer` (the employer, "המנהל"), `c3_team_crisis` (the newcomer, "העובד החדש") | `colleague-m` | the life works now in the office job (`office`); for the employer's cards, the employer's form is masculine |
+| `meet-room` | `dream_price`, `c3_lisbon_offer`, `c3_shortcut_papers` | the mentor (`mentor-m`) | the mentor's form is masculine |
+| `lisbon-street` | `c3_lisbon_after`, variant `saw` | the agent who showed the flats (`local-m`), the player ten years older | the life flew to Lisbon (`flag:saw_lisbon`) |
+
+All of them: rules ≥ 5 (`LATER_RULES`) only. Not wired, on purpose: `c2_mentor_books` and `c2_mentor_intro` (phone calls),
+`c3_tax_letter` (a letter), `c3_lisbon_pay` (a transfer), `dream_portugal` (a map on a screen), the employer's cards of the
+trade and family jobs (no such place). **The `with-rival` dressing is not used**: no card has the rival present together
+with the mentor (`c3_rival_shortcut` is the rival alone at a café, `c3_shortcut_papers` the mentor alone), and the rival
+exists only as a recoloured second body of the mentor's model (04d §5), so it cannot be shown without the mentor.
+
+Downloads in the game (tier low, software rendering, `tests/lifesim_int2_e2e.py`; MB = 2^20 bytes as in §4 and the env
+suite): café 2.39 MB, office 2.37, meeting room 2.42, Lisbon 2.39–2.44 (by the player's form) — the same files as the QA
+page less its own code.
