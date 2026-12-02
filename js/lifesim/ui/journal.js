@@ -48,8 +48,9 @@ function moneyLines(st) {
   const out = [];
   for (const e of L.ledger.entriesOf(st, st.month)) {
     if (e.kind !== 'story' && !/^m\d+:story:/.test(e.key)) continue;
-    const cash = e.lines.filter((l) => l[0] === 'A:cash').reduce((s, l) => s + l[1], 0), owed = e.lines.filter((l) => l[0] === 'L:arrears' || l[0] === 'L:overdraft').reduce((s, l) => s - l[1], 0);
-    out.push(e.memo + ': ' + (cash > 0 ? '+' + fmt(cash) + ' לחשבון' : cash < 0 ? fmt(-cash) + ' מהחשבון' : 'בלי תנועה במזומן') + (owed > 0 ? ' · ' + fmt(owed) + ' נרשמו כחוב' : '') + '.');
+    const sum = (acct) => e.lines.filter((l) => l[0] === acct).reduce((s, l) => s + l[1], 0);
+    const cash = sum('A:cash'), od = -sum('L:overdraft'), unpaid = -sum('L:arrears');
+    out.push(e.memo + ': ' + (cash > 0 ? '+' + fmt(cash) + ' לחשבון' : cash < 0 ? fmt(-cash) + ' מהחשבון' : 'בלי תנועה במזומן') + (od > 0 ? ' · ' + fmt(od) + ' מהמינוס' : '') + (unpaid > 0 ? ' · ' + fmt(unpaid) + ' נרשמו כחשבון שלא שולם' : '') + '.');
   }
   return out;
 }

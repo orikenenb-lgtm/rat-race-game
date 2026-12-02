@@ -149,6 +149,7 @@ body.ls{overflow:visible;height:auto;min-height:100dvh;background:transparent}
 .ls-story{border:2px solid var(--gold2)}
 .ls-story.tone-hard{border-color:var(--red)}
 .ls-story-text{font-size:1.0625rem;line-height:1.6}
+.ls-bill-note{margin:var(--sp-2) 0;padding:var(--sp-2) var(--sp-3);border-inline-start:4px solid var(--red);background:var(--paper3);border-radius:var(--r-md);line-height:1.6}
 .ls-story-choices{list-style:none;padding:0!important;display:grid;gap:var(--sp-2)}
 .ls-later{font-style:normal}
 

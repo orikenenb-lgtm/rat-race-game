@@ -41,6 +41,7 @@ import { ECON } from './content/economy.js';
 import { ROLES, NAMES, MENTOR_TITLES, TURNS } from './content/people.js';
 import { EVENTS, OPPORTUNITIES, SIGNAL_EVENTS, SIGNAL_CARDS, ASSET_NAMES, LATER_EVENTS } from './content/events/index.js';
 import { LATER_RULES, LATER_ROLES, LATER_TURNS } from './content/people_later.js';
+import { livingTable } from './sim/credit.js';
 
 export const STORY_V = 1;
 export const CARD_BP = 4000;       // chance that a free month draws a base card at all (the rest are quiet months)
@@ -98,7 +99,9 @@ export function init(st, opts = {}) {
 }
 
 /* ---------------------------------------------------------------- the condition language (data → boolean, on state only) */
-const outgoOf = (st) => { const h = st.household; return h.housing.cost + ECON.living[h.housing.kind][h.lifestyle] * AG + (h.obligation ? h.obligation.amount : 0); };
+// the estimate of a month's outgo behind `cashMonths`. A life on rules ≥ 5 reads the table bills day really charges
+// (credit.livingTable: a room in a shared flat costs more than ECON.living.room says); an older life keeps its estimate.
+const outgoOf = (st) => { const h = st.household, table = (st.rules | 0) >= 5 ? livingTable(st) : ECON.living[h.housing.kind]; return h.housing.cost + table[h.lifestyle] * AG + (h.obligation ? h.obligation.amount : 0); };
 const memCount = (p, tag) => p.memory.reduce((n, x) => n + (x.tag === tag ? 1 : 0), 0);
 /** '@shop' = a shop the player runs right now (sim/business.js); any other id = a share the story itself opened. */
 const shopActive = (st) => Array.isArray(st.assets) && st.assets.some((a) => a && a.kind === 'business' && a.status === 'active');
@@ -498,7 +501,15 @@ export function card(st, ctx = {}) {
   return { id: ev.id, kind: ev.kind, tone: ev.tone, title: T(ev.title), variant: S.current.variant,
     context: [T(ev.context), vr ? T(vr.context) : null].filter(Boolean).join(' '),
     cast: (ev.cast || []).map((pid) => ({ id: pid, name: S.people[pid].name })), about: ev.about || [],
-    from: S.current.from, fromChoice: S.current.choice, sig: S.current.sig || null, shown: S.current.shown, waitLeft: wait - (st.month - S.current.shown), default: ev.default || null, choices };
+    from: S.current.from, fromChoice: S.current.choice, sig: S.current.sig || null, shown: S.current.shown, waitLeft: wait - (st.month - S.current.shown),
+    // `default`: the declared default, as always, for a life on rules ≤ 4 (its card is byte for byte what it was). For a
+    // later-rules life it always names a choice that is ON the card: the declared one when this variant offers it, else
+    // the choice the engine itself falls back to (defaultChoice) — so the screen can say what "no answer" means.
+    // `bill` (later chapters only): a debt falling due — no choice is free. `unpaid` is set when nothing on it can be
+    // afforded: the choice the engine will then charge by the simulation's rule for any bill (the account, then the
+    // overdraft up to its limit, and the rest becomes "חשבון שלא שולם").
+    default: !laterOn(st) || choices.some((c) => c.id === ev.default) ? ev.default || null : defaultChoice(st, ev, vr),
+    ...(ev.bill ? { bill: true, unpaid: choices.every((c) => !c.enabled) ? defaultChoice(st, ev, vr) : null } : {}), choices };
 }
 /** The text of a character's development (events of type 'turn'). */
 export function turnText(st, id, ctx = {}) {

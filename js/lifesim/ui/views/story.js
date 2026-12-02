@@ -12,6 +12,8 @@ export function renderStoryCard(ctx) {
   const chosen = st.plan.event && st.plan.event.id === c.id ? st.plan.event.choice : null, canPlan = st.flow.state === 'board-ready' && st.status === 'active';
   const next = L.clock.cycleNext(st), payDay = !st.cycle && next ? L.clock.dateText(next.due) : L.clock.dateText((st.month + 1) * L.CAL.monthDays);
   const dflt = c.choices.find((x) => x.id === c.default);
+  // a BILL with nothing affordable on it (later chapters): nothing can be chosen, so the card says what will happen
+  const owed = c.bill && c.unpaid ? c.choices.find((x) => x.id === c.unpaid) : null;
   const answer = (id) => () => { const r = ctx.send({ type: 'plan', choice: { event: id == null ? null : { id: c.id, choice: id } } }); if (r.ok) ctx.toast(id == null ? 'התשובה בוטלה.' : 'התשובה נרשמה. היא תיכנס לתוקף ביום המשכורת, ואז ייכתב כאן מה קרה.'); };
   return h('section', { class: 'ls-panel ls-story tone-' + c.tone, 'aria-labelledby': 'lsStoryH', id: 'lsStory' },
     h('p', { class: 'ls-kicker' }, TONE[c.tone] || 'משהו קרה', c.cast.length ? [' · עם ', c.cast.map((p) => p.name).join(', ')] : null),
@@ -26,8 +28,13 @@ export function renderStoryCard(ctx) {
           ch.later ? h('span', { class: 'ls-later' }, 'בהמשך: ', rich(ch.later)) : null),
         why ? h('p', { class: 'ls-why' }, rich(String(why))) : null);
     })),
+    owed ? h('div', { class: 'ls-bill-note', id: 'lsStoryBill', role: 'note' },
+      h('b', null, 'למה אי אפשר לבחור: '), 'זה חשבון שהגיע מועדו, ובחשבון הבנק אין כרגע מספיק כסף לאף אחת מהאפשרויות. ',
+      h('b', null, 'מה יקרה: '), c.waitLeft > 0 ? ['אם זה לא ישתנה עד יום המשכורת של עוד ', num(c.waitLeft), c.waitLeft === 1 ? ' חודש' : ' חודשים', ', '] : 'אם זה לא ישתנה עד יום המשכורת הקרוב, ',
+      'החשבון יחויב בכל זאת לפי "', rich(owed.label), '": קודם ממה שיש בחשבון, אחר כך מהמינוס עד גבול המסגרת, ומה שלא יכוסה יירשם כ"חשבון שלא שולם" ויצבור ריבית פיגורים, כמו כל חשבון אחר. ',
+      'אם ייכנס כסף לפני כן, האפשרויות ייפתחו ואפשר יהיה לבחור.') : null,
     chosen ? h('p', { class: 'ls-ok', id: 'lsStoryAnswered' }, '✔ התשובה שלך נרשמה ותיכנס לתוקף ביום המשכורת (', rich(payDay), '). אחריו ייכתב ב"מה קרה" מה היא שינתה. עד אז אפשר לשנות אותה. ',
       canPlan ? h('button', { class: 'ls-link', k: 'story-undo', act: answer(null) }, 'לבטל את התשובה') : null)
-      : h('p', { class: 'note' }, 'התשובה נכנסת לתוקף ביום המשכורת (', rich(payDay), '). ', c.waitLeft > 0 ? ['אפשר לחכות עוד ', num(c.waitLeft), c.waitLeft === 1 ? ' חודש' : ' חודשים', '. '] : 'זה החודש האחרון לענות. ', dflt ? ['בלי תשובה: ', rich(dflt.label), '.'] : null),
+      : h('p', { class: 'note' }, 'התשובה נכנסת לתוקף ביום המשכורת (', rich(payDay), '). ', c.waitLeft > 0 ? ['אפשר לחכות עוד ', num(c.waitLeft), c.waitLeft === 1 ? ' חודש' : ' חודשים', '. '] : 'זה החודש האחרון לענות. ', owed ? ['בלי תשובה: החשבון יחויב לפי "', rich(owed.label), '".'] : dflt ? ['בלי תשובה: ', rich(dflt.label), '.'] : null),
   );
 }

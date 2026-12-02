@@ -20,6 +20,7 @@ import { ROLES, TURNS, NAMES } from '../js/lifesim/content/people.js';
 import { LATER_RULES, LATER_ROLES, LATER_TURNS } from '../js/lifesim/content/people_later.js';
 import { DREAMS, TEMPLATES } from '../js/lifesim/content/openings.js';
 import { RULES, ECON } from '../js/lifesim/content/economy.js';
+import { pay as creditPay } from '../js/lifesim/sim/credit.js';
 
 let pass = 0, fail = 0;
 const ok = (c, msg) => { if (c) pass++; else { fail++; console.log('FAIL ' + msg); } };
@@ -759,6 +760,51 @@ const HEALTHY = [];
     ok(!/המשכורות שלכם/.test(textOf(byId.c3_friend_gap)) && byId.c3_friend_gap.when.need.includes('cashMonths>=3'), 'I friend: the card about the gap comes only to who has a cushion, and does not claim who earns more');
     ok(!/בשישית|בחמישית|של חמישית|ברבע(?!ון)|רבע ממה/.test(txt) && !/תקן/.test(txt.replace(/תקנ|מתקן|תתקן|לתקן|תיקון|תיקנת|מתוקן|יתוקן/g, '')), 'I register: no fractions in words ("גבוה בשישית") and no "תקן"');
     ok(/ומי מפקח עליהם/.test(byId.c3_shortcut_papers.context) && byId.c3_shortcut_papers.title === 'ארבע שאלות', 'I fund: the mentor\'s questions include who supervises, and where that can be checked'); }
+}
+
+/* ------------------------------------------------------------------ K. the integration (work/life-int): what the screen is told */
+{
+  // K1 — the default of a card always names a choice that is ON the card (a later-rules life); a rules-4 life keeps the declared id
+  const HIDDEN = ['c2_machine_self', 'c2_guarantee_after', 'c3_cart_year', 'c3_family_back', 'dream_tradeoff'];
+  let checked = 0, fell = 0; const badDefault = [];
+  for (const ev of LATER_EVENTS) for (const vr of ev.variants || [null]) {
+    const st = life(21, { bg: 'middle' }, 3); st.household.cash += 5000000;
+    force(st, ev.id, vr ? vr.id : null); let c; try { c = Story.card(st, { freeBlocks: 8 }); } catch (e) { continue; }
+    if (!c.choices.length) continue; checked++;
+    if (!ev.default) { if (!c.choices.some((x) => x.id === c.default)) badDefault.push(ev.id + ' (no declared default) names nothing on the card'); continue; }
+    if (!c.choices.some((x) => x.id === c.default)) badDefault.push(ev.id + '/' + (vr && vr.id) + ' default ' + c.default + ' is not on the card');
+    if (c.default !== ev.default) { fell++; if (c.choices.some((x) => x.id === ev.default)) badDefault.push(ev.id + ' replaced a default that is on the card'); }
+  }
+  eq(badDefault, [], `K the default of every later card, in every variant, is a choice on the card (${checked} cards, ${fell} of them fall back because the declared default is not offered in that variant)`);
+  ok(fell >= 1 && HIDDEN.every((id) => byId[id]), 'K at least one variant hides its declared default — the case the fallback exists for');
+  // the fallback is what the engine itself takes when nobody answers
+  { const ev = byId.c2_machine_self, vr = (ev.variants || []).find((v) => { const st = life(22, {}, 2); st.household.cash += 5000000; force(st, ev.id, v.id); const c = Story.card(st, { freeBlocks: 8 }); return c.default !== ev.default; });
+    if (vr) { const st = life(22, {}, 2); st.household.cash += 5000000; force(st, ev.id, vr.id); const want = Story.card(st, { freeBlocks: 8 }).default; st.month += 9; const r = Story.step(st, { u: U() });
+      eq(r.events.filter((e) => e.type === 'answered').map((e) => [e.choice, e.auto]), [[want, true]], 'K an unanswered card takes exactly the choice its screen named as "בלי תשובה"'); }
+    else ok(false, 'K c2_machine_self has no variant that hides its default'); }
+  // a rules-4 life: the card object is what it always was (declared default, no new field)
+  { const st = L.generateOpening(21, { bg: 'middle', rules: 4 }); Story.step(st, { u: U() }); st.story.current = null; force(st, 'friend_pays_part', 'half');
+    const ev = Story.eventById('friend_pays_part'), vs = (ev.variants || []).map((v) => v.id); let same = true, n = 0;
+    for (const v of vs.length ? vs : [null]) { st.story.current.variant = v; st.story.lent.friend = 50000; let c; try { c = Story.card(st, {}); } catch (e) { continue; } n++; if (c.default !== (ev.default || null) || 'bill' in c || 'unpaid' in c) same = false; }
+    ok(same && n > 0, 'K a life on rules 4: card().default is the declared id in every variant, and the card has no new field'); }
+  // K2 — a bill with an empty account: nothing can be chosen, the card names what will be charged, and the engine charges it as an unpaid bill
+  for (const id of ['c2_machine_rest', 'c2_phone_rest', 'c2_frame_fee']) {
+    const ev = byId[id], st = life(23, { bg: 'poor' }, 2); st.household.cash = 0; st.overdraft.limit = 0;
+    force(st, id, ev.variants ? ev.variants[0].id : null);
+    const c = Story.card(st, { freeBlocks: 8 }), owed = c.choices.find((x) => x.id === c.unpaid);
+    eq([c.bill, c.choices.length > 0 && c.choices.every((x) => !x.enabled && x.why === 'cash'), !!owed, owed && owed.now.cash < 0], [true, true, true, true], `K ${id} with an empty account: every choice is closed for lack of money and the card names the choice that will be charged`);
+    st.household.cash = 5000000; const c2 = Story.card(st, { freeBlocks: 8 }); eq([c2.bill, c2.unpaid, c2.choices.some((x) => x.enabled)], [true, null, true], `K ${id} with money in the account: the choices are open and nothing is announced`);
+    st.household.cash = 0; const want = c.unpaid, before = st.arrears.balance; st.month += (ev.wait == null ? 2 : ev.wait) + 1;
+    const paid = []; Story.hook(st, { answer: null, plan: { people: 0 }, rng: { card: 0.99, followUp: 0, extra: () => 0.5 }, freeBlocks: () => 8, spendBlocks: () => true, addEnergy: () => 0, note: () => {},
+      pay: (tag, memo, amount, account) => { paid.push(amount); return creditPay(st, 'm' + st.month + ':story:' + tag, 'story', memo, account, amount); }, receive: () => 0 });
+    eq([st.story.history[st.story.history.length - 1].choice, st.story.history[st.story.history.length - 1].auto, paid.length >= 1, st.arrears.balance - before === paid.reduce((a, b) => a + b, 0)], [want, true, true, true], `K ${id} left unanswered with an empty account: the named choice is charged and the whole sum becomes "חשבון שלא שולם"`);
+  }
+  // K3 — the estimate behind cashMonths reads the table bills day charges (a room in a shared flat, rules 5)
+  { const a = L.generateOpening(31, { bg: 'middle', tpl: 'm2' }), b = L.generateOpening(31, { bg: 'middle', tpl: 'm2', rules: 4 });
+    for (const st of [a, b]) { Story.init(st); st.household.housing.kind = 'room'; st.household.housing.cost = 120000; st.household.lifestyle = 'normal'; st.household.cash = 120000 + 380000; }
+    eq([Story.test('cashMonths>=1', a, a.story), Story.test('cashMonths>=1', b, b.story), ECON.v5.roomLiving.normal, ECON.living.room.normal], [true, true, 3800, 2900], 'K a month of a room, normal lifestyle: ₪1,200 + ₪3,800 on rules 5');
+    a.household.cash -= 100; b.household.cash -= 100;
+    eq([Story.test('cashMonths>=1', a, a.story), Story.test('cashMonths>=1', b, b.story)], [false, true], 'K one agora less: not a month of outgo on rules 5 (the real table), still one on rules 4 (the old estimate, kept)'); }
 }
 
 console.log(`rules gate ${LATER_RULES} (a new life is on rules ${ECON.rules}) · ${BASE2.length} + ${BASE3.length} base events, ${FOL.length} follow-ups, ${DREAM_THREAD.length} dream beats, ${LATER_TURNS.length} turns`);
