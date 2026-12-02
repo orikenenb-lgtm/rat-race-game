@@ -1,11 +1,11 @@
 {
  "home-room/rich/low": {
   "totalMB": 2.43,
-  "bytes": 2548568,
+  "bytes": 2548766,
   "files": 24,
   "models": {
-   "hero-n-anims.glb": 269424,
    "hero-n-lo.glb": 463244,
+   "hero-n-anims.glb": 269424,
    "parent-f-lo.glb": 453692,
    "parent-f-anims.glb": 283956
   },
@@ -23,18 +23,18 @@
  },
  "home-room/rich/medium": {
   "totalMB": 3.87,
-  "bytes": 4058452,
+  "bytes": 4058650,
   "files": 29,
   "models": {
    "hero-n-md.glb": 879628,
    "hero-n-anims.glb": 269424,
    "single_bed.glb": 209420,
    "teen_desk.glb": 108788,
-   "desk_chair.glb": 108376,
    "wardrobe.glb": 151724,
    "guitar.glb": 149424,
-   "parent-f-md.glb": 819460,
-   "parent-f-anims.glb": 283956
+   "desk_chair.glb": 108376,
+   "parent-f-anims.glb": 283956,
+   "parent-f-md.glb": 819460
   },
   "props": {
    "wanted": 5,
@@ -50,23 +50,23 @@
  },
  "home-room/rich/high": {
   "totalMB": 5.29,
-  "bytes": 5544144,
+  "bytes": 5544342,
   "files": 35,
   "models": {
    "hero-n.glb": 1162288,
    "hero-n-anims.glb": 269424,
    "single_bed.glb": 209420,
-   "nightstand_lamp.glb": 112768,
    "teen_desk.glb": 108788,
+   "nightstand_lamp.glb": 112768,
    "old_laptop.glb": 111716,
    "desk_chair.glb": 108376,
    "wardrobe.glb": 151724,
    "guitar.glb": 149424,
-   "rug.glb": 86564,
    "backpack.glb": 160444,
+   "rug.glb": 86564,
+   "armchair.glb": 118844,
    "bookshelf.glb": 303420,
    "parent-f.glb": 1128736,
-   "armchair.glb": 118844,
    "parent-f-anims.glb": 283956
   },
   "props": {
@@ -83,13 +83,13 @@
  },
  "home-room/middle/low": {
   "totalMB": 2.43,
-  "bytes": 2548568,
+  "bytes": 2548766,
   "files": 24,
   "models": {
    "hero-n-lo.glb": 463244,
    "hero-n-anims.glb": 269424,
-   "parent-f-anims.glb": 283956,
-   "parent-f-lo.glb": 453692
+   "parent-f-lo.glb": 453692,
+   "parent-f-anims.glb": 283956
   },
   "props": {
    "wanted": 0,
@@ -105,18 +105,18 @@
  },
  "home-room/middle/medium": {
   "totalMB": 3.87,
-  "bytes": 4058452,
+  "bytes": 4058650,
   "files": 29,
   "models": {
    "hero-n-md.glb": 879628,
    "hero-n-anims.glb": 269424,
    "single_bed.glb": 209420,
-   "desk_chair.glb": 108376,
    "teen_desk.glb": 108788,
-   "guitar.glb": 149424,
-   "parent-f-md.glb": 819460,
+   "desk_chair.glb": 108376,
    "wardrobe.glb": 151724,
-   "parent-f-anims.glb": 283956
+   "parent-f-anims.glb": 283956,
+   "guitar.glb": 149424,
+   "parent-f-md.glb": 819460
   },
   "props": {
    "wanted": 5,
@@ -132,17 +132,17 @@
  },
  "home-room/middle/high": {
   "totalMB": 4.88,
-  "bytes": 5121880,
+  "bytes": 5122078,
   "files": 33,
   "models": {
-   "hero-n.glb": 1162288,
    "hero-n-anims.glb": 269424,
+   "hero-n.glb": 1162288,
    "single_bed.glb": 209420,
    "nightstand_lamp.glb": 112768,
    "teen_desk.glb": 108788,
    "old_laptop.glb": 111716,
-   "desk_chair.glb": 108376,
    "wardrobe.glb": 151724,
+   "desk_chair.glb": 108376,
    "guitar.glb": 149424,
    "backpack.glb": 160444,
    "rug.glb": 86564,
@@ -163,7 +163,7 @@
  },
  "home-room/poor/low": {
   "totalMB": 2.43,
-  "bytes": 2548568,
+  "bytes": 2548766,
   "files": 24,
   "models": {
    "hero-n-lo.glb": 463244,
@@ -185,11 +185,11 @@
  },
  "home-room/poor/medium": {
   "totalMB": 3.73,
-  "bytes": 3909028,
+  "bytes": 3909226,
   "files": 28,
   "models": {
-   "hero-n-anims.glb": 269424,
    "hero-n-md.glb": 879628,
+   "hero-n-anims.glb": 269424,
    "single_bed.glb": 209420,
    "teen_desk.glb": 108788,
    "desk_chair.glb": 108376,
@@ -211,17 +211,17 @@
  },
  "home-room/poor/high": {
   "totalMB": 4.55,
-  "bytes": 4773124,
+  "bytes": 4773322,
   "files": 30,
   "models": {
    "hero-n.glb": 1162288,
    "hero-n-anims.glb": 269424,
-   "single_bed.glb": 209420,
    "teen_desk.glb": 108788,
+   "single_bed.glb": 209420,
    "old_laptop.glb": 111716,
-   "backpack.glb": 160444,
    "desk_chair.glb": 108376,
    "wardrobe.glb": 151724,
+   "backpack.glb": 160444,
    "parent-f.glb": 1128736,
    "parent-f-anims.glb": 283956
   },
@@ -239,7 +239,7 @@
  },
  "flat-first/moving-in/low": {
   "totalMB": 2.39,
-  "bytes": 2509160,
+  "bytes": 2509358,
   "files": 24,
   "models": {
    "hero-n-lo.glb": 463244,
@@ -261,7 +261,7 @@
  },
  "flat-first/moving-in/medium": {
   "totalMB": 3.89,
-  "bytes": 4076596,
+  "bytes": 4076794,
   "files": 32,
   "models": {
    "hero-n-md.glb": 879628,
@@ -273,9 +273,9 @@
    "floor_lamp.glb": 95608,
    "dining_table_two.glb": 74160,
    "folding_chair.glb": 106556,
+   "friend-m-anims.glb": 286020,
    "moving_boxes.glb": 46212,
-   "friend-m-md.glb": 771864,
-   "friend-m-anims.glb": 286020
+   "friend-m-md.glb": 771864
   },
   "props": {
    "wanted": 8,
@@ -291,7 +291,7 @@
  },
  "flat-first/moving-in/high": {
   "totalMB": 4.72,
-  "bytes": 4945808,
+  "bytes": 4946006,
   "files": 35,
   "models": {
    "hero-n.glb": 1162288,
@@ -324,7 +324,7 @@
  },
  "flat-first/settled/low": {
   "totalMB": 2.39,
-  "bytes": 2509160,
+  "bytes": 2509358,
   "files": 24,
   "models": {
    "hero-n-lo.glb": 463244,
@@ -346,21 +346,21 @@
  },
  "flat-first/settled/medium": {
   "totalMB": 3.89,
-  "bytes": 4076596,
+  "bytes": 4076794,
   "files": 32,
   "models": {
-   "hero-n-md.glb": 879628,
    "hero-n-anims.glb": 269424,
+   "hero-n-md.glb": 879628,
    "kitchenette.glb": 162016,
-   "mini_fridge.glb": 50612,
    "washing_machine.glb": 125288,
+   "mini_fridge.glb": 50612,
    "mattress_floor.glb": 130972,
-   "floor_lamp.glb": 95608,
    "dining_table_two.glb": 74160,
+   "floor_lamp.glb": 95608,
    "folding_chair.glb": 106556,
+   "friend-m-anims.glb": 286020,
    "moving_boxes.glb": 46212,
-   "friend-m-md.glb": 771864,
-   "friend-m-anims.glb": 286020
+   "friend-m-md.glb": 771864
   },
   "props": {
    "wanted": 8,
@@ -376,23 +376,23 @@
  },
  "flat-first/settled/high": {
   "totalMB": 4.82,
-  "bytes": 5050868,
+  "bytes": 5051066,
   "files": 35,
   "models": {
-   "hero-n-anims.glb": 269424,
    "hero-n.glb": 1162288,
+   "hero-n-anims.glb": 269424,
    "kitchenette.glb": 162016,
-   "mini_fridge.glb": 50612,
    "gas_hob.glb": 119896,
    "washing_machine.glb": 125288,
+   "mini_fridge.glb": 50612,
    "floor_lamp.glb": 95608,
-   "mattress_floor.glb": 130972,
    "coffee_table.glb": 67408,
+   "mattress_floor.glb": 130972,
    "dining_table_two.glb": 74160,
-   "folding_chair.glb": 106556,
    "moving_boxes.glb": 46212,
-   "potted_plant.glb": 226812,
    "friend-m.glb": 1049360,
+   "folding_chair.glb": 106556,
+   "potted_plant.glb": 226812,
    "friend-m-anims.glb": 286020
   },
   "props": {
