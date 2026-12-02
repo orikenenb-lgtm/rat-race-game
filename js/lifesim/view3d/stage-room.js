@@ -26,6 +26,8 @@ import { createMaterials, disposeKit } from './kit.js';
 import { buildRoom, roomNav, roomProps, loadRoomProp } from './room-env.js';
 import { HOME } from './env-home.js';
 import { FLAT } from './env-flat.js';
+import { createTapGuard } from './tap-guard.js';   // [life-env3] a tap lands on the marker it was aimed at
+import { createSeatPose } from './seat-pose.js';   // [life-env3] the arms and the facing of a seated person
 
 /** The environments this stage plays, by `place.env`. */
 export const ROOM_ENVS = Object.freeze({ [HOME.id]: HOME, [FLAT.id]: FLAT });
@@ -59,6 +61,7 @@ export function createStage(host, opts = {}) {
   const menuEl = el('div', 's3-menu', { id: 's3Menu', role: 'group', 'aria-label': 'פעולות נוספות בסצנה' }); menuEl.hidden = true; let menuSig = '';
   moreEl.addEventListener('click', (e) => { e.preventDefault(); const open = menuEl.hidden; menuEl.hidden = !open; moreEl.setAttribute('aria-expanded', String(open)); if (open && menuEl.firstChild) menuEl.firstChild.focus({ preventScroll: true }); });
   host.append(stageEl, pointsEl, moreEl, menuEl, nameEl, capEl, loadEl);
+  const guard = createTapGuard(host, { points: () => points.values(), use: (id) => usePoint(id, 'tap') });   // [life-env3]
   const setLoad = (text, f) => { loadEl.querySelector('.s3-load-text').textContent = text; const bar = loadEl.querySelector('.v3-bar'); if (f == null) bar.removeAttribute('aria-valuenow'); else { bar.setAttribute('aria-valuenow', String(Math.round(f * 100))); bar.firstChild.style.width = Math.round(f * 100) + '%'; } bar.classList.toggle('v3-bar-busy', f == null); };
   let capT = null;
   function caption(text, kind = '', ms = 0) { clearTimeout(capT); capEl.textContent = text || ''; capEl.dataset.kind = kind; capEl.hidden = !text; if (text && ms) capT = setTimeout(() => { if (capEl.textContent === text) hint(); }, ms); }
@@ -103,6 +106,7 @@ export function createStage(host, opts = {}) {
   /* ---------------------------------------------------------------- camera: fixed frames, always inside CAMERA_BOX (south of the room) */
   function frameOf(name) {
     const B = DEF.CAMERA_BOX, a = camera.aspect;
+    if (S.free) return S.free;   // [life-env3] QA only (debug.look)
     if (S.top) { const c = new THREE.Vector3(0, 0, -DEF.SIZE.d / 2); return { pos: new THREE.Vector3(0, Math.max(13, DEF.SIZE.w * 2.2), -DEF.SIZE.d / 2 + 0.01), target: c, fov: 30 }; }   // QA only: the plan of the room
     let C = DEF.CAMERAS[name] || DEF.CAMERAS.room, target;
     if (name === 'talk' && hero && npc) {
@@ -173,7 +177,7 @@ export function createStage(host, opts = {}) {
     const rig = createRig(root, { scale: 1, height }), anim = createAnimator(rig, { clips: tracks, walkClipSpeed: walkSpeed, arms }); scene.add(rig.group, anim.props);
     if (!blobTex) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(0,0,0,0.85)'); r.addColorStop(0.5, 'rgba(0,0,0,0.4)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); blobTex = new THREE.CanvasTexture(c); }
     const blob = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.75), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, opacity: TIERS[S.tier].shadow ? 0.3 : 0.5, color: 0x1c140c, toneMapped: false })); blob.rotation.x = -Math.PI / 2; blob.position.y = 0.018; blob.renderOrder = 2; scene.add(blob);
-    return { root, rig, anim, blob, label: '', seat: null };
+    return { root, rig, anim, blob, label: '', seat: null, arms: createSeatPose(rig, anim) };   // [life-env3]
   }
 
   /* ---------------------------------------------------------------- the other person */
@@ -200,6 +204,7 @@ export function createStage(host, opts = {}) {
     const T = DEF.NPC, want = sit && T.seat ? 'sit' : 'stand'; if (!npc || npc.pose === want) return; npc.pose = want;
     const p = [npc.anim.position.x, npc.anim.position.z];
     if (want === 'sit') {
+      npc.arms.set({ table: T.seat.table, sip: !!T.seat.sip });   // [life-env3] where the hands rest on this seat
       if (instant || S.reduced) { npc.anim.place(T.seat.at[0], T.seat.at[1], T.seat.face); npc.anim.play('sit', { seat: false, hold: true, upright: true }); npc.seat = 'sat'; }
       else { const path = nav.path(p, T.seat.stand) || [T.seat.stand]; npc.anim.rest(); npc.anim.walkPath([...path.slice(0, -1), T.seat.at], T.seat.face); npc.seat = 'going'; }   // the last leg goes straight to the seat's own spot (a waypoint 4 cm before the end makes the walk stop short)
     } else {
@@ -243,7 +248,7 @@ export function createStage(host, opts = {}) {
       const ic = el('span', 's3-ic', { 'aria-hidden': 'true' }); ic.textContent = st === 'blocked' ? '🔒' : ICON[p.kind] || '•';
       const lb = el('span', 's3-lb'); lb.textContent = p.label; b.append(ic, lb);
       if (st === 'done') { const ok = el('span', 's3-ok', { 'aria-hidden': 'true' }); ok.textContent = '✓'; b.append(ok); }
-      b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); usePoint(p.id, 'tap'); });
+      b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (guard.claimed(e)) return; usePoint(p.id, 'tap'); });   // [life-env3] a pointer's tap was already answered at pointerup (tap-guard.js)
       b.addEventListener('focus', () => { if (!locked()) caption(p.label + why, st === 'blocked' ? 'blocked' : 'near'); });
       const ld = el('i', 's3-ld', { 'aria-hidden': 'true' }); ld.hidden = true; b.hidden = true; pointsEl.append(ld, b);
       points.set(p.id, { ...p, el: b, ld, x: 0, y: 0, ax: 0, ay: 0, shown: false, inRange: false, inMenu: false, offered: false, get spot() { return spotOf(p.anchor); } });
@@ -293,7 +298,7 @@ export function createStage(host, opts = {}) {
    *  ignores the collision rectangles — it ends between a chair and its table), turn, and down. */
   function sitAt(anchor, s) {
     const p = heroXZ(), far = Math.hypot(p[0] - s.stand[0], p[1] - s.stand[1]) > 0.15; S.seat = { anchor, at: s.seat.at, face: s.seat.face, back: s.stand, stage: 'approach', t: 0 };
-    hero.anim.setBounds(null);
+    hero.anim.setBounds(null); hero.arms.set({ table: s.seat.table });   // [life-env3]
     if (S.reduced) { hero.anim.place(s.seat.at[0], s.seat.at[1], s.seat.face); hero.anim.play('sit', { seat: false, hold: true, upright: true }); S.seat.stage = 'sat'; }
     else hero.anim.walkPath(far ? [s.stand, s.seat.at] : [s.seat.at], s.seat.face);
     host.dataset.seated = '1'; S.dirty = true; start();
@@ -327,6 +332,7 @@ export function createStage(host, opts = {}) {
   function onDown(e) { if (e.button != null && e.button !== 0) return; down = { x: e.clientX, y: e.clientY, t: performance.now() }; }
   function onUp(e) {
     const d = down; down = null; if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10) return;
+    if (guard.claimed()) return;   // [life-env3] this tap was a marker's
     if (beat && beat.skippable) { beat.t = beat.dur; S.quietUntil = performance.now() + 600; return; }
     if (performance.now() < (S.quietUntil || 0)) return;
     if (locked()) { S.refused++; return; }
@@ -429,8 +435,10 @@ export function createStage(host, opts = {}) {
     const tag = !nameEl.hidden, tagW = tag ? nameEl.offsetWidth + 8 : 0, chip = !moreEl.hidden;
     const hp = heroXZ(), dist = (pt) => { const s = pt.spot; return s ? Math.hypot(hp[0] - s.stand[0], hp[1] - s.stand[1]) : 99; };
     const list = [...points.values()].sort((a, b) => (near && a.id === near.id ? -1 : near && b.id === near.id ? 1 : dist(a) - dist(b)));
+    const hold = guard.held();   // [life-env3] while a pointer is down no marker moves, appears or goes
     for (const pt of list) {
       const sp = pt.spot, offered = !lock && !!sp && !S.top;
+      if (hold) { pt.inRange = offered && inRange(pt); if (pt.shown) placed.push({ x: pt.x, y: pt.y }); continue; }
       let spot = null; const a = offered ? proj(sp.pos[0], sp.pos[1], sp.pos[2]) : null;
       if (a && a.x > -20 && a.x < w + 20 && a.y > -20 && a.y < h + 20) for (const o of OFFS) {
         const x = a.x + o[0], y = a.y + o[1]; if (x < 30 || x > w - 30 || y < 30 || y > h - 72) continue;
@@ -439,16 +447,17 @@ export function createStage(host, opts = {}) {
         spot = { x, y }; break;
       }
       const show = !!spot; pt.offered = offered; pt.inMenu = offered && !spot; if (pt.inMenu) menu.push(pt);
+      if (pt.shown && !show) guard.moved(pt, null);
       if (pt.shown !== show) { pt.shown = show; pt.el.hidden = !show; pt.ld.hidden = !show; if (!show && document.activeElement === pt.el && canvas) canvas.focus({ preventScroll: true }); }
       pt.inRange = offered && inRange(pt);
       if (!show) continue;
-      placed.push(spot); pt.x = spot.x; pt.y = spot.y; pt.ax = a.x; pt.ay = a.y;
+      placed.push(spot); guard.moved(pt, spot.x, spot.y); pt.x = spot.x; pt.y = spot.y; pt.ax = a.x; pt.ay = a.y;
       pt.el.style.transform = `translate(${Math.round(spot.x)}px, ${Math.round(spot.y)}px)`; pt.el.dataset.near = near && near.id === pt.id ? '1' : '0'; pt.el.dataset.side = spot.x > w / 2 ? 'r' : 'l';
       const dx = a.x - spot.x, dy = a.y - spot.y, len = Math.max(0, Math.hypot(dx, dy) - HALF);
       pt.ld.style.width = Math.round(len) + 'px'; pt.ld.style.transform = `translate(${Math.round(spot.x)}px, ${Math.round(spot.y)}px) rotate(${Math.atan2(dy, dx).toFixed(3)}rad) translateX(${HALF}px)`;
     }
     const sig = menu.map((p) => p.id + p.a.state).join('|');
-    if (sig !== menuSig) {
+    if (sig !== menuSig && !hold) {
       menuSig = sig; moreEl.hidden = !menu.length; moreEl.textContent = 'פעולות נוספות · ' + menu.length; if (!menu.length) { menuEl.hidden = true; moreEl.setAttribute('aria-expanded', 'false'); }
       menuEl.replaceChildren(...menu.map((p) => { const st = p.a.state, b = el('button', 's3-mi', { type: 'button', 'data-menu-point': p.id, 'data-state': st }); b.textContent = (st === 'blocked' ? '🔒 ' : st === 'done' ? '✓ ' : '') + p.label; if (st === 'blocked') b.setAttribute('aria-disabled', 'true'); b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); menuEl.hidden = true; moreEl.setAttribute('aria-expanded', 'false'); usePoint(p.id, 'menu'); }); return b; }));
     }
@@ -531,7 +540,7 @@ export function createStage(host, opts = {}) {
     dispose() {
       if (S.disposed) return; S.disposed = true; teardown();
       document.removeEventListener('visibilitychange', onVis); if (mql && mql.removeEventListener) mql.removeEventListener('change', onMql); if (ro) ro.disconnect(); if (io) io.disconnect();
-      stageEl.remove(); pointsEl.remove(); moreEl.remove(); menuEl.remove(); nameEl.remove(); capEl.remove(); loadEl.remove(); host.classList.remove('s3');
+      guard.dispose(); stageEl.remove(); pointsEl.remove(); moreEl.remove(); menuEl.remove(); nameEl.remove(); capEl.remove(); loadEl.remove(); host.classList.remove('s3');
       for (const k of ['status', 'reason', 'phase', 'tier', 'light', 'camera', 'motion', 'zone', 'flow', 'locked', 'env', 'dress', 'seated']) delete host.dataset[k];
       S.status = 'disposed';
     },
@@ -567,6 +576,12 @@ export function createStage(host, opts = {}) {
         for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { gl.readPixels(Math.floor((i + 0.5) * w / n), Math.floor((j + 0.5) * h / n), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); seen.add((px[0] >> 4) << 8 | (px[1] >> 4) << 4 | (px[2] >> 4)); if (Math.abs(px[0] - b[0]) + Math.abs(px[1] - b[1]) + Math.abs(px[2] - b[2]) > 40) filled++; const mx = Math.max(px[0], px[1], px[2]), mn = Math.min(px[0], px[1], px[2]); if (mx > 185 && (mx - mn) / mx > 0.72) loud++; }
         return { total: n * n, filled, colours: seen.size, loud, size: [w, h] };
       },
+/** [life-env3] the seated upper body of both people (seat-pose.js info()), and the tap guard: its counters, its grace, and a marker moved by hand the way a new layout moves it */
+      /** QA only: look from anywhere (a close look at a seat); null → back to the fixed camera */
+      look(pos, target, fov = 30) { S.free = pos ? { pos: new THREE.Vector3(...pos), target: new THREE.Vector3(...target), fov } : null; camAnim = null; placeCamera(frameOf(S.cam)); tick(0, null, true); return !!S.free; },
+      seatPose() { tick(0, null, true); return [hero, npc].map((c) => (c ? c.arms.info() : null)); },
+      tap: { stats: () => guard.stats(), grace: (ms) => guard.setGrace(ms), held: () => guard.held(),
+        reflow(id, x, y) { const pt = points.get(id); if (!pt || !pt.shown) return false; guard.moved(pt, x, y); pt.x = x; pt.y = y; pt.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`; return true; } },
       loseContext() { const e = renderer && renderer.getContext().getExtension('WEBGL_lose_context'); if (!e) return false; e.loseContext(); return true; },
       three: THREE.REVISION,
     },

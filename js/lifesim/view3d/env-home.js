@@ -60,7 +60,7 @@ export const HOME = Object.freeze({
     { key: 'desk', kit: (b) => deskKit(b), at: [-0.17, -3.3], foot: [0.9, 0.6], prop: 'teen_desk' },
     { key: 'laptop', kit: (b) => laptopKit(b), at: [-0.21, -3.32], y: 0.76, prop: 'old_laptop', scale: 0.95 },
     { key: 'books-desk', in: ['rich', 'middle'], kit: (b) => bookPileKit(b, { n: 3 }), at: [0.13, -3.38], y: 0.76, yaw: 0.4 },
-    { key: 'chair', kit: (b) => chair(b), at: [-0.17, -2.3], yaw: PI, foot: [0.42, 0.42], prop: 'desk_chair' },
+    { key: 'chair', kit: (b) => chair(b), at: [-0.17, -2.7], yaw: PI, foot: [0.42, 0.42], prop: 'desk_chair' },
     { key: 'wardrobe', kit: (b, d) => wardrobeKit(b, { worn: d.worn }), at: [2.0, -1.5], yaw: -PI / 2, foot: [1.2, 0.6], prop: 'wardrobe', scale: [0.73, 0.975, 0.55] },
     { key: 'guitar', in: ['rich', 'middle'], kit: (b) => guitarKit(b), at: [1.95, -3.5], foot: [0.36, 0.2], prop: 'guitar' },
     { key: 'backpack', kit: (b) => backpackKit(b), at: [-1.06, -0.9], yaw: 0.9, foot: [0.36, 0.3], prop: 'backpack' },
@@ -83,7 +83,7 @@ export const HOME = Object.freeze({
   ANCHORS: Object.freeze({
     door: { pos: [1.07, 2.14, -3.6], stand: [1.25, -2.9], face: PI, range: 1.0 },
     parent: { npc: true, pos: [0.8, 2.0, -3.1], stand: [1.5, -2.7], face: -2.09, range: 1.3 },
-    desk: { pos: [-0.17, 1.3, -3.3], stand: [0.39, -2.7], face: PI, range: 0.9, seat: { at: [-0.17, -2.68], face: PI } },
+    desk: { pos: [-0.17, 1.3, -3.3], stand: [0.39, -2.7], face: PI, range: 0.9, seat: { at: [-0.17, -3.12], face: PI, table: { h: 0.76, edge: -0.12 } } },
     bed: { pos: [-1.7, 1.05, -2.0], stand: [-1.0, -2.0], face: PI / 2, range: 0.9, seat: { at: [-1.04, -2.0], face: PI / 2 } },
     wardrobe: { pos: [1.86, 2.12, -1.5], stand: [1.3, -1.5], face: PI / 2, range: 1.0 },
     backpack: { pos: [-1.06, 0.62, -0.9], stand: [-0.4, -0.9], face: -PI / 2, range: 0.9 },

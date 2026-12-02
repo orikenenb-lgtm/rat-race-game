@@ -45,8 +45,8 @@ export const DEF = Object.freeze({
     { key: 'house-d', kit: (b) => houseKit(b, { colour: LPAL.tileDeep }), at: [10.0, -5.44], prop: 'townhouse_facade_a', tint: [0.92, 0.96, 1.0] },
     { key: 'kiosk', kit: (b) => kioskKit(b, { s: 0.72 }), at: [-3.3, -3.45], foot: [1.82, 1.6], prop: 'street_kiosk', scale: 0.72 },
     { key: 'table', kit: (b) => tiledTableKit(b), at: [-1.4, -2.0], foot: [0.89, 0.89], prop: 'tiled_cafe_table' },
-    { key: 'chair-w', kit: (b) => cafeChairKit(b), at: [-2.31, -2.0], yaw: PI / 2, foot: [0.45, 0.45], prop: 'cafe_chair' },
-    { key: 'chair-e', kit: (b) => cafeChairKit(b), at: [-0.49, -2.0], yaw: -PI / 2, foot: [0.45, 0.45], prop: 'cafe_chair' },
+    { key: 'chair-w', kit: (b) => cafeChairKit(b), at: [-2.17, -2.0], yaw: PI / 2, foot: [0.45, 0.45], prop: 'cafe_chair' },
+    { key: 'chair-e', kit: (b) => cafeChairKit(b), at: [-0.63, -2.0], yaw: -PI / 2, foot: [0.45, 0.45], prop: 'cafe_chair' },
     { key: 'parasol', kit: (b) => parasolKit(b), at: [-1.4, -2.72], foot: [0.36, 0.36], prop: 'cafe_parasol' },
     { key: 'lemon', kit: (b) => lemonTreeKit(b), at: [-0.45, -4.5], foot: [0.6, 0.5], prop: 'lemon_tree' },
     { key: 'planter', kit: (b) => planterKit(b), at: [0.76, -3.76], foot: [1.4, 1.4], prop: 'cobble_planter' },
@@ -61,7 +61,7 @@ export const DEF = Object.freeze({
   ]),
   ANCHORS: Object.freeze({
     local: { npc: true, pos: [-0.2, 2.0, -1.1], stand: [0.65, -1.2], face: -1.45, range: 1.3 },
-    table: { pos: [-1.4, 1.05, -2.0], stand: [-2.0, -1.2], face: PI / 2, range: 0.9, seat: { at: [-1.89, -2.0], face: PI / 2 } },
+    table: { pos: [-1.4, 1.05, -2.0], stand: [-2.0, -1.2], face: PI / 2, range: 0.9, seat: { at: [-1.75, -2.0], face: PI / 2, table: { h: 0.72, edge: -0.1, in: 0.05 } } },
     kiosk: { pos: [-3.3, 2.3, -2.85], stand: [-3.3, -2.3], face: PI, range: 1.0 },
     tramstop: { pos: [4.2, 2.3, -2.8], stand: [3.3, -2.8], face: PI / 2, range: 1.0 },
     lemon: { pos: [-0.45, 1.75, -4.5], stand: [-0.45, -3.85], face: PI, range: 0.9 },
@@ -69,7 +69,7 @@ export const DEF = Object.freeze({
     door: { pos: [-1.6, 2.75, -5.0], stand: [-1.6, -4.2], face: PI, range: 1.0 },
   }),
   NPC: Object.freeze({
-    spot: { pos: [-0.2, -1.1], yaw: 0.4 }, seat: { stand: [-0.8, -1.2], at: [-0.91, -2.0], face: -PI / 2 }, centre: [-0.5, -0.7], greet: true,
+    spot: { pos: [-0.2, -1.1], yaw: 0.4 }, seat: { stand: [-0.8, -1.2], at: [-1.05, -2.0], face: -PI / 2, table: { h: 0.72, edge: -0.1, in: 0.05 } }, centre: [-0.5, -0.7], greet: true,
     castOf: () => 'local-m',
     label: (c) => (c && c.name ? c.name + ' · ' : '') + 'שכן מהרחוב',
   }),

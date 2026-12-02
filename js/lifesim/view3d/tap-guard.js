@@ -1,0 +1,65 @@
+// מסלול חיים · view3d — a tap on a marker lands on the marker the finger was aimed at. Shared by the two stages (stage.js,
+// stage-room.js): both lay their markers out again on every drawn frame, so a marker could change its spot between the
+// moment a finger was aimed and the moment it came down, and the tap went to the floor or to a neighbour.
+//
+// The rule, in three parts:
+//   1. a tap is resolved at POINTERDOWN, against the marker under the pointer at that moment — and a marker that left that
+//      spot less than GRACE_MS ago still counts as being there (the finger was already on its way);
+//   2. while a pointer is down on the stage (and a moment after), markers hold still: the stage asks `held()` before it moves
+//      or hides one;
+//   3. the action fires once, at pointerup, if the pointer did not travel (a drag is not a tap). The click that the browser
+//      sends afterwards — to whatever is under the finger by then — is swallowed (`claimed()`); a click that comes without a
+//      pointer (keyboard, assistive technology) is never swallowed.
+// This file imports nothing and knows no stage: it is given the markers and a function to call.
+export const GRACE_MS = 150;
+const HIT = 27, HOLD_AFTER_MS = 90, CLAIM_MS = 450, DRAG_PX = 10;
+
+/**
+ * @param host   the stage's host element (pointer events are read here, in the capture phase)
+ * @param o      { points(): Iterable<{ id, el, x, y, shown }> (x, y = the marker's centre in CSS px of the host),
+ *                 use(id): void, now?: () => number }
+ * → { held(), moved(pt, x, y), claimed(e?), setGrace(ms), stats(), dispose() }
+ */
+export function createTapGuard(host, o) {
+  const now = o.now || (() => performance.now());
+  const S = { downs: new Map(), upAt: -1e9, claimAt: -1e9, grace: GRACE_MS, fired: 0, late: 0, last: null };
+  const at = (e) => { const r = host.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  /** The marker a pointer at (x, y) is aimed at: first one that stood there a moment ago, then one that stands there now. */
+  function aimed(x, y) {
+    const t = now(); let best = null, bd = HIT, late = false;
+    for (const pt of o.points()) {
+      const m = pt._tg;
+      if (m && t - m.at <= S.grace) { const d = Math.hypot(m.x - x, m.y - y); if (d < bd) { bd = d; best = pt; late = true; } }
+    }
+    if (best) return { pt: best, late };
+    for (const pt of o.points()) { if (!pt.shown) continue; const d = Math.hypot(pt.x - x, pt.y - y); if (d < bd) { bd = d; best = pt; } }
+    return best ? { pt: best, late: false } : null;
+  }
+  function onDown(e) {
+    if (e.button != null && e.button !== 0) return;
+    const p = at(e), hit = e.target && e.target.closest && (e.target.closest('.s3-more') || e.target.closest('.s3-menu')) ? null : aimed(p.x, p.y);
+    S.downs.set(e.pointerId, { x: e.clientX, y: e.clientY, id: hit ? hit.pt.id : null, late: !!(hit && hit.late) });
+  }
+  function onUp(e) {
+    const d = S.downs.get(e.pointerId); S.downs.delete(e.pointerId); if (!S.downs.size) S.upAt = now();
+    if (!d || d.id == null || Math.hypot(e.clientX - d.x, e.clientY - d.y) > DRAG_PX) return;
+    S.claimAt = now(); S.fired++; if (d.late) S.late++; S.last = { id: d.id, late: d.late };
+    o.use(d.id);
+  }
+  function onCancel(e) { S.downs.delete(e.pointerId); if (!S.downs.size) S.upAt = now(); }
+  host.addEventListener('pointerdown', onDown, true); host.addEventListener('pointerup', onUp, true); host.addEventListener('pointercancel', onCancel, true);
+  // a pointer that is released outside the stage must not leave the markers held for ever
+  const onWinUp = (e) => { if (S.downs.has(e.pointerId) && !host.contains(e.target)) onCancel(e); };
+  if (typeof window !== 'undefined') { window.addEventListener('pointerup', onWinUp, true); window.addEventListener('pointercancel', onWinUp, true); }
+  return {
+    /** Is a pointer down on the stage (or was one released a moment ago)? Then no marker moves, appears or goes. */
+    held() { return S.downs.size > 0 || now() - S.upAt < HOLD_AFTER_MS; },
+    /** The stage tells: this marker is about to stand at (x, y) (or to be hidden: x = null). Remembers where it stood. */
+    moved(pt, x, y) { if (pt.shown && (x == null || Math.hypot(pt.x - x, pt.y - y) > 1.5)) pt._tg = { x: pt.x, y: pt.y, at: now() }; },
+    /** Was this click (or pointerup on the floor) already answered by a tap that the guard fired? A click without a pointer never is. */
+    claimed(e) { if (e && e.type === 'click' && e.detail === 0) return false; return now() - S.claimAt < CLAIM_MS; },
+    setGrace(ms) { S.grace = ms >= 0 ? ms : GRACE_MS; },
+    stats() { return { fired: S.fired, late: S.late, down: S.downs.size, last: S.last, grace: S.grace }; },
+    dispose() { host.removeEventListener('pointerdown', onDown, true); host.removeEventListener('pointerup', onUp, true); host.removeEventListener('pointercancel', onCancel, true); if (typeof window !== 'undefined') { window.removeEventListener('pointerup', onWinUp, true); window.removeEventListener('pointercancel', onWinUp, true); } },
+  };
+}

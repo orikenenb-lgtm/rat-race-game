@@ -33,7 +33,7 @@ const DEG = Math.PI / 180, TAU = Math.PI * 2;
 export const WALK_CLIP_SPEED = 0.66;   // only the default when no manifest value is passed   // m/s the feet of the walk clip imply at timeScale 1 (hero.json → animations.clips.walk.speedMps)
 const V_MAX = 1.25;                     // m/s — the casual-walk clip at about 1.9×: a brisk walk (faster than that the clip reads as a scurry)
 const ACCEL = 1.6, DECEL = 1.9;
-const SIT_DOWN_RATE = 1.5, STAND_UP_RATE = 1.7, IDLE_RATE = 0.5;
+const SIT_DOWN_RATE = 1.5, STAND_UP_RATE = 1.7, IDLE_RATE = 0.5, QUICK_SIT_S = 1.55, QUICK_STAND_S = 1.5;   // [life-env3] QUICK_*: how long an `upright` seat takes to sit down on / get up from
 const UPPER = /^(Spine|Spine01|Spine02|neck|Head|LeftShoulder|LeftArm|LeftForeArm|LeftHand|RightShoulder|RightArm|RightForeArm|RightHand)\./;
 const TRACK = ['Hips', 'Spine', 'Spine01', 'Spine02', 'neck', 'Head', 'LeftArm', 'LeftForeArm', 'RightArm', 'RightForeArm', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot'];
 
@@ -74,7 +74,7 @@ export function createAnimator(rig, opts = {}) {
   const loco = { pos: new THREE.Vector3(), yaw: 0, v: 0, yawRate: 0, script: [], amp: 0 };
   const st = { t: 0, clip: 'idle', gesture: null, gHold: false, gT: 0, w: Object.fromEntries(GESTURES.map((g) => [g, 0])), sit: 0, sitPhase: 'none', aw: {}, snap: true, sw: { down: 0, idle: 0, up: 0 }, sitHold: false, sitT: 0, ambient: 1, measure: false, walked: 0, blocked: 0,
     look: 0, lookTarget: 0, maxStepDeg: 0, maxStepBone: null, maxJumpDeg: 0, maxJumpBone: null, maxPelvisStepMm: 0, maxPelvisJumpMm: 0 };
-  let bounds = null, clipSpeed = opts.walkClipSpeed || WALK_CLIP_SPEED; const armsIn = (opts.arms || 0) * DEG; const listeners = new Set();
+  let layer = null, bounds = null, clipSpeed = opts.walkClipSpeed || WALK_CLIP_SPEED; const armsIn = (opts.arms || 0) * DEG; const listeners = new Set();
   const emit = () => { for (const f of listeners) f(st.clip); };
   const setClip = (c) => { if (st.clip !== c) { st.clip = c; emit(); } };
   const mkFoot = (s) => ({ b: bone[s + 'Foot'], toe: bone[s + 'ToeBase'] || bone[s + 'Foot'], prev: null, slide: 0, down: false, steps: [], w: new THREE.Vector3(), tw: new THREE.Vector3() });
@@ -102,8 +102,8 @@ export function createAnimator(rig, opts = {}) {
     if (name === 'stand') { if (st.sitPhase === 'none') { st.sitWant = true; st.sitHold = false; st.sitT = 0; st.standAfter = true; } else standUp(); setClip('stand'); return true; }
     return false;
   }
-  function sitDown() { st.sitPhase = 'down'; st.sw.down = 1; st.sw.idle = st.sw.up = 0; st.sitWant = false; if (act.sit_down) { act.sit_down.reset(); act.sit_down.timeScale = SIT_DOWN_RATE; act.sit_down.play(); } }
-  function standUp() { if (st.sitPhase === 'up' || st.sitPhase === 'none') return; const was = st.sitPhase; st.sitPhase = 'up'; st.sitWant = false; st.standAfter = false; if (act.stand_up) { const d = act.sit_down, part = was === 'down' && d ? clamp(1 - d.time / d.getClip().duration, 0, 0.95) : 0; act.stand_up.reset(); act.stand_up.time = part * act.stand_up.getClip().duration; act.stand_up.timeScale = STAND_UP_RATE; act.stand_up.play(); } }
+  function sitDown() { st.sitPhase = 'down'; st.sw.down = 1; st.sw.idle = st.sw.up = 0; st.sitWant = false; if (act.sit_down) { act.sit_down.reset(); act.sit_down.timeScale = st.upright ? Math.max(SIT_DOWN_RATE, act.sit_down.getClip().duration / QUICK_SIT_S) : SIT_DOWN_RATE; act.sit_down.play(); } }   // [life-env3] an `upright` seat is taken in QUICK_SIT_S
+  function standUp() { if (st.sitPhase === 'up' || st.sitPhase === 'none') return; const was = st.sitPhase; st.sitPhase = 'up'; st.sitWant = false; st.standAfter = false; if (act.stand_up) { const d = act.sit_down, part = was === 'down' && d ? clamp(1 - d.time / d.getClip().duration, 0, 0.95) : 0; act.stand_up.reset(); act.stand_up.time = part * act.stand_up.getClip().duration; act.stand_up.timeScale = st.upright ? Math.max(STAND_UP_RATE, act.stand_up.getClip().duration / QUICK_STAND_S) : STAND_UP_RATE; act.stand_up.play(); } }   // [life-env3] … and left in QUICK_STAND_S
 
   // ---- locomotion: steering script → speed and yaw rate (the same rules as before; the feet now come from the clip)
   const turnRate = (err) => Math.sign(err) * Math.min(2.4, Math.sqrt(2 * 7 * Math.abs(err)));
@@ -179,7 +179,7 @@ export function createAnimator(rig, opts = {}) {
     if (st.sitWant && still && st.sitPhase === 'none') sitDown();
     if (st.sitPhase === 'down') { st.sit = Math.min(1, st.sit + dt / 0.35); if (!act.sit_down || act.sit_down.time >= act.sit_down.getClip().duration - 0.05) { st.sitPhase = 'idle'; st.sitT = 0; } }
     else if (st.sitPhase === 'idle') { st.sitT += dt; if (!st.sitHold && st.sitT > (st.standAfter ? 0.5 : 2.4)) standUp(); }
-    else if (st.sitPhase === 'up') { const a = act.stand_up, left = a ? a.getClip().duration - a.time : 0; if (!a || left <= 0.45 * STAND_UP_RATE) st.sit = Math.max(0, st.sit - dt / 0.4); if (st.sit <= 0) st.sitPhase = 'none'; }
+    else if (st.sitPhase === 'up') { const a = act.stand_up, left = a ? a.getClip().duration - a.time : 0; if (!a || left <= 0.45 * (a.timeScale || STAND_UP_RATE)) st.sit = Math.max(0, st.sit - dt / 0.4); if (st.sit <= 0) st.sitPhase = 'none'; }
     if (st.clip !== 'idle') {
       const busy = st.gesture || GESTURES.some((g) => st.w[g] > 0.001) || loco.script.length || st.sitPhase !== 'none' || st.sitWant || loco.v > 0.01 || Math.abs(loco.yawRate) > 0.02;
       if (st.sitHold && st.sitPhase === 'idle' && !st.gesture && st.clip !== 'sit') setClip('sit'); else if (!busy) setClip('idle');
@@ -198,7 +198,8 @@ export function createAnimator(rig, opts = {}) {
       const upK = st.upright ? 40 : 3;
       const sw = st.sw; let tot = 0; for (const k of ['down', 'idle', 'up']) { sw[k] = approach(sw[k], st.sitPhase === k ? 1 : 0, dt / 0.4); tot += smooth(sw[k]); }
       W.sit_down = sitW * smooth(sw.down) / tot; W.sit_idle = sitW * smooth(sw.idle) / tot; W.stand_up = sitW * smooth(sw.up) / tot;
-      for (const g of Object.keys(GESTURE_CLIP)) if (act[g + ':upper']) W[g + ':upper'] = smooth(st.w[g]) * gK * sitW * upK;     // ×3: dominate the sitting clip's upper body ([life-env] ×40 when the seat is `upright`)
+      const calm = st.upright && act['listen:upper'] ? 0.45 : 1;   // [life-env3] on an `upright` seat a gesture is 45 % itself and 55 % the still `listen` body: the head and the chest do not swing
+      for (const g of Object.keys(GESTURE_CLIP)) if (act[g + ':upper']) { const x = smooth(st.w[g]) * gK * sitW * upK; W[g + ':upper'] = (W[g + ':upper'] || 0) + x * (g === 'listen' ? 1 : calm); if (g !== 'listen' && calm < 1) W['listen:upper'] = (W['listen:upper'] || 0) + x * (1 - calm); }     // ×3: dominate the sitting clip's upper body ([life-env] ×40 when the seat is `upright`)
       // [life-env] play('sit', { upright: true }): while no gesture plays, the upper body is the upright `listen` clip instead of the library's slouch (chin on the hand)
       if (st.upright && act['listen:upper']) W['listen:upper'] += sitW * upK * (1 - Math.min(1, gSum)) * (1 - smooth(sw.up));
       W.idle = (1 - sitW);
@@ -227,6 +228,8 @@ export function createAnimator(rig, opts = {}) {
     if (st.upright && seated) { const uw = sitW * (1 - smooth(st.sw.up)); if (uw > 0.01) { level(bone.Spine02, bone.Spine, 0.8 * uw); level(bone.Head, bone.neck, 0.65 * uw); } }
     st.look = approach(st.look, st.lookTarget, 1.6 * dt);
     if (Math.abs(st.look) > 0.002) { _q.setFromAxisAngle(_a.set(0, 1, 0), st.look * 0.45); addDelta(bone.neck, _q, 1); addDelta(bone.Head, _q, 1); }
+    // [life-env3] a scene's own procedural layer (seat-pose.js: the arms and the facing of a seated person), after everything above
+    if (layer) layer({ dt, t: st.t, seat: seated && st.upright ? sitW * (1 - smooth(st.sw.up)) * smooth(st.sw.idle + st.sw.down * 0.6) : 0, w: st.w, look: st.look, ambient: st.ambient, addDelta });
     group.updateMatrixWorld(true);
 
     // -- props
@@ -281,6 +284,8 @@ export function createAnimator(rig, opts = {}) {
     /** fn(x, z) → may the character stand there? (null = no limit). Checked on every step of the locomotion. */
     /** Measurement only: try another value for the speed the walk clip implies (tests calibrate WALK_CLIP_SPEED with it). */
     setWalkClipSpeed(v) { clipSpeed = v > 0 ? v : WALK_CLIP_SPEED; },
+    /** [life-env3] fn(ctx) runs every update after the clips and the procedural layer: ctx = { dt, t, seat (0…1: how seated, on an upright seat), w (gesture weights), look, ambient, addDelta(bone, quaternionInCharacterSpace, weight) } */
+    setLayer(fn) { layer = typeof fn === 'function' ? fn : null; },
     setBounds(fn) { bounds = typeof fn === 'function' ? fn : null; },
     /** Turn neck and head by up to ±0.7 rad towards something (0 = straight ahead). Eased. */
     setLook(yaw) { st.lookTarget = clamp(yaw || 0, -0.7, 0.7); },
