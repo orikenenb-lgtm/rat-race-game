@@ -12,7 +12,7 @@ export const SCENE_API = Object.freeze([
 ]);
 /** 3D upgrade wave 1 (team ג): optional additions. game.js calls them as scene.name?.(…); every renderer exports them
  * (tests/board_ux.test.mjs). Kept out of SCENE_API so its frozen 48-name contract (tests/render_api.test.mjs) is unchanged. */
-export const SCENE_OPTIONAL = Object.freeze(['markTile', 'onTilePick', 'cityKeys', 'homeView']);
+export const SCENE_OPTIONAL = Object.freeze(['markTile', 'onTilePick', 'cityKeys', 'homeView', 'autoCamera', 'recenter', 'frameMove']);
 
 export const kind = 'none';
 let camMode = 'follow';
@@ -75,3 +75,7 @@ export function markTile() {}
 export function onTilePick() { return () => {}; }
 export function cityKeys() { return []; }
 export function homeView() {}
+// auto camera (3D only): no camera here
+export function autoCamera() { return false; }
+export function recenter() {}
+export function frameMove() {}

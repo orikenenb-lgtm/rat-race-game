@@ -50,7 +50,7 @@ try { if (preferredChoice().kind === '3d') prefetch3D(); } catch (e) { /* ignore
 const SETTINGS = 'rr2-settings';
 const readSettings = () => { try { return JSON.parse(localStorage.getItem(SETTINGS) || '{}') || {}; } catch (e) { return {}; } };
 const writeSettings = (patch) => { try { localStorage.setItem(SETTINGS, JSON.stringify({ ...readSettings(), ...patch })); } catch (e) { /* ignore */ } };
-const settings = { turbo: false, voice: false, ...readSettings() };
+const settings = { turbo: false, voice: false, autoCam: true, ...readSettings() };   // autoCam: the auto camera (default on)
 
 let S = null;          // engine state
 let CFG = null;        // start config
@@ -355,7 +355,8 @@ async function initRenderer() {
     scene.onContextLost(onContext);
   } else { lifeP = Promise.resolve(); lifeSettled = true; }
   const cam = $('#camBtn'); if (cam) { cam.hidden = scene.kind !== '3d'; cam.dataset.kind = scene.kind; }
-  ui.boardTools({ onHome: homeView, onList: () => openTileList() }); ui.turnChip();
+  ui.boardTools({ onHome: homeView, onList: () => openTileList(), onAuto: setAutoCam }); ui.turnChip();
+  applyAutoCam();
   ui.setCandleSource?.(candleVm);            // CATALOG-25 §3.9: the trade card's compact chart + the full view read this
   ui.moneyHubBtn?.(() => openMoneyHub());   // wave 3a (J1 P0-4): one "💼 ניהול כסף" entry   // wave 1: "מבט ראשי", the tile list, the turn chip
   lastRect = ''; frame();
@@ -485,10 +486,23 @@ let lastRect = '';
 function frame(force = true) {
   const r = ui.freeRect(); const k = [r.x0, r.y0, r.x1, r.y1].map(Math.round).join(',');
   if (!force && k === lastRect) return;
-  lastRect = k; scene.frame(r);
+  let safe = null; try { safe = ui.safeRect?.() || null; } catch (e) { console.warn(e); }   // auto camera: the part of the canvas no panel covers
+  lastRect = k; scene.frame(r, safe);
   try { ui.placeBoardUi?.(r, { kind: scene.kind, show: true }); } catch (e) { console.warn(e); }   // wave 3a (NIT-3): the list is the board's text alternative — also with no renderer
 }
-/** wave 1 (B1 G7): "מבט ראשי" — the follow camera at its starting angle and distance (the overview toggle goes back to off) */
+/** auto camera: the "מצלמה אוטומטית" toggle (rr2-settings.autoCam, default on). On → every roll returns to the good framing (and
+ *  turning it on recentres now); off → the camera stays where the user left it, only "מרכז עליי" moves it. */
+function applyAutoCam() {
+  const on = settings.autoCam !== false;
+  try { scene.autoCamera?.(on); } catch (e) { console.warn(e); }
+  try { ui.setAutoCam?.(on); } catch (e) { console.warn(e); }
+}
+function setAutoCam(on) {
+  settings.autoCam = !!on; writeSettings({ autoCam: !!on }); applyAutoCam();
+  if (on) { const c = $('#camBtn'); if (c) { c.setAttribute('aria-pressed', 'false'); c.title = 'מבט על כל הלוח'; } }   // turning it on recentres on the pawn (follow)
+  ui.toast(on ? 'מצלמה אוטומטית פועלת: בכל הטלה היא חוזרת אליך' : 'מצלמה אוטומטית כבויה: המצלמה נשארת איפה ששמת אותה');
+}
+/** wave 1 (B1 G7): "מרכז עליי" (was "מבט ראשי") — the follow camera at its starting angle and distance (the overview toggle goes back to off) */
 function homeView() {
   try { scene.homeView?.(); } catch (e) { console.warn(e); }
   const c = $('#camBtn'); if (c) { c.setAttribute('aria-pressed', 'false'); c.title = 'מבט על כל הלוח'; }
@@ -1288,6 +1302,7 @@ async function turnBody(my) {
     }
   }
   ui.turnChip?.('זורקים…');   // §13 turn state
+  try { scene.frameMove?.(S.pos, []); } catch (e) { console.warn(e); }   // auto camera: every roll returns to the good framing of the pawn
   ui.debtChip?.(null);          // wave 2 (G-07): the new-debt chip stays until the next roll (no timed dismissal)
   try { out = D ? await D.roll(S) : E.rollDice(S); } catch (e) { console.error(e); scene.cancelHold(); busy = false; ui.setRollEnabled(true); ui.turnChip?.(null); return; }
   setOutPending(true); rolledHere = true;
@@ -1307,6 +1322,7 @@ async function turnBody(my) {
   // wave 1 (B1 G6): the destination is marked before the first hop; the current-tile outline leaves with the pawn
   const dest = out.steps.length ? out.steps[out.steps.length - 1] : S.pos;
   try { scene.markTile?.('current', null); scene.markTile?.('dest', dest); } catch (e) { console.warn(e); }
+  try { if (out.steps.length) scene.frameMove?.(out.from, out.steps); } catch (e) { console.warn(e); }   // auto camera: the pawn and its landing tile together
   ui.turnChip?.(out.steps.length === 1 ? 'זזים צעד אחד' : `זזים ${out.steps.length} צעדים`, { quiet: true });   // #dieSr already says the total
   await pause(180);
   let cash = m0.cash;
@@ -1320,6 +1336,7 @@ async function turnBody(my) {
     if (pd) { cash += pd.amount; paydayFx(pd, cash); }
   }
   rolling = false;
+  try { scene.frameMove?.(null); } catch (e) { console.warn(e); }   // auto camera: settle on the pawn
   landed(S.pos);
   // remaining roll results: news (exits, signals), auto-loans, achievements…
   const skip = (out.paydays || []).map((p) => (p.amount >= 0 ? 'coin' : 'loss'));

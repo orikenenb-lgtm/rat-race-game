@@ -8,6 +8,7 @@ import { sfx } from './audio.js';
 import { achText } from './achv-text.js';   // A4 / T15: an achievement shown in-game uses the display texts (the engine copy is pinned)
 import { mapLabel, mapNo, groupOf } from './worlds-groups.js';   // 2026-11-25: a level is a מפה inside one of 6 עולמות ("מפה 2 · הכסף הגדול")
 import { reducedMotion } from './motion.js';
+import { largestFreeRect } from './render/camframe.js';   // auto camera: the unobstructed part of the board (pure)
 import { bus } from './bus.js';
 import * as T6S from './summary.js';   // T6: graph / table / personas (pure, no DOM at import)
 import { levelText as stageText, levelHint as stageHint, ageBand, DIV_HE } from './render/vocab.js';   // T3 UI-5: growth-stage words shared with T5 (pure)
@@ -2592,6 +2593,23 @@ export function freeRect() {
   if (y1 - y0 < 200) { y0 = Math.max(0, y1 - 200); }
   return { x0, y0, x1, y1 };
 }
+/** Auto camera: the largest part of the canvas that no panel covers — measured from the HUD cards, the bar, the report (when it
+ *  is a side panel) and the goal / life panels. The follow camera keeps the pawn inside it (scene.frame(rect, safe)). Unlike
+ *  freeRect() it never reports a band that is really under the HUD (a landscape phone). */
+const SAFE_PARTS = '#hud > *, #bar > *, #hLifeMore, #goalPanel';
+export function safeRect() {
+  const W = innerWidth, H = innerHeight; const bl = [];
+  const add = (e) => {
+    if (!e || e.hidden || !e.offsetParent && getComputedStyle(e).position !== 'fixed') return;
+    const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden' || cs.display === 'contents') return;
+    const r = e.getBoundingClientRect(); if (r.width > 1 && r.height > 1 && r.bottom > 0 && r.top < H && r.right > 0 && r.left < W) bl.push(r);
+  };
+  try {
+    for (const e of document.querySelectorAll(SAFE_PARTS)) add(e);
+    const sh = $('#sheet'); if (sh && W > 820 && getComputedStyle(sh).position === 'fixed') add(sh);
+  } catch (e) { return freeRect(); }
+  return largestFreeRect(W, H, bl, 8);
+}
 
 
 /* ============================================================ v3: ⚡ roll-energy chip */
@@ -3151,18 +3169,26 @@ export function tileList(items, { pos = 0 } = {}) {
     .then(() => chosen);
 }
 /** Floating board tools over the free board area: "מבט ראשי" (3D only) and the tile list. Created once; game.js wires them. */
-export function boardTools({ onHome, onList } = {}) {
+export function boardTools({ onHome, onList, onAuto } = {}) {
   let box = $('#boardTools');
   if (!box) {
     box = document.createElement('div'); box.id = 'boardTools'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', 'כלי הלוח');
-    box.innerHTML = `<button id="homeViewBtn" class="ibtn" type="button" aria-label="מבט ראשי: חזרה לזווית ההתחלתית" title="מבט ראשי"><span aria-hidden="true">🎯</span></button>
-      <button id="tilesBtn" class="ibtn" type="button" aria-label="רשימת המשבצות בלוח" title="המשבצות בלוח"><span aria-hidden="true">📋</span></button>`;
+    box.innerHTML = `<button id="homeViewBtn" class="ibtn" type="button" aria-label="מרכז עליי: המצלמה חוזרת למבט טוב על החייל" title="מרכז עליי"><span aria-hidden="true">🎯</span></button>
+      <button id="tilesBtn" class="ibtn" type="button" aria-label="רשימת המשבצות בלוח" title="המשבצות בלוח"><span aria-hidden="true">📋</span></button>
+      <button id="autoCamBtn" class="ibtn acam" type="button" aria-pressed="true" aria-label="מצלמה אוטומטית" title="מצלמה אוטומטית: פועלת"><span class="acam-l" aria-hidden="true">מצלמה אוטומטית</span><span class="acam-s" aria-hidden="true">פועלת</span></button>`;
     document.body.appendChild(box);
   }
-  const h = $('#homeViewBtn'), l = $('#tilesBtn');
+  const h = $('#homeViewBtn'), l = $('#tilesBtn'), a = $('#autoCamBtn');
   if (onHome) h.onclick = () => { sfx('click'); onHome(); };
   if (onList) l.onclick = () => { sfx('click'); onList(); };
+  if (onAuto && a) a.onclick = () => { sfx('click'); onAuto(a.getAttribute('aria-pressed') !== 'true'); };
   return box;
+}
+/** The "מצלמה אוטומטית" toggle's state (aria-pressed + the visible "פועלת" / "כבויה"). */
+export function setAutoCam(on) {
+  const a = $('#autoCamBtn'); if (!a) return;
+  a.setAttribute('aria-pressed', String(!!on)); a.title = on ? 'מצלמה אוטומטית: פועלת' : 'מצלמה אוטומטית: כבויה';
+  const s = a.querySelector('.acam-s'); if (s) s.textContent = on ? 'פועלת' : 'כבויה';
 }
 /** Place the board tools and the turn chip inside the free board rect (game.js frame()). r = null keeps the last rect (HUD resize).
  *  wave 3a (review MINOR-1): the tools never sit under the HUD, the mentor bar or the report — a landscape phone has a short free
@@ -3175,13 +3201,14 @@ export function placeBoardUi(r, { kind = '3d', show = true } = {}) {
   if (r) { s.setProperty('--fr-x0', Math.round(r.x0) + 'px'); s.setProperty('--fr-x1', Math.round(r.x1) + 'px'); s.setProperty('--fr-y0', Math.round(r.y0) + 'px'); s.setProperty('--fr-y1', Math.round(r.y1) + 'px'); }
   if (!box) return;
   box.hidden = !show; box.dataset.kind = kind; const h = $('#homeViewBtn'); if (h) h.hidden = kind !== '3d';
+  const ac = $('#autoCamBtn'); if (ac) ac.hidden = kind !== '3d';
   if (show) { dockN = 0; dockTools(box); }
 }
 function dockTools(box) {
   try {
     const cs = getComputedStyle(document.documentElement); const px = (k, d) => { const v = parseFloat(cs.getPropertyValue(k)); return Number.isFinite(v) ? v : d; };
     const x0 = px('--fr-x0', 0), x1 = px('--fr-x1', innerWidth), y0 = px('--fr-y0', 0), y1 = px('--fr-y1', innerHeight);
-    const n = [...box.querySelectorAll('.ibtn')].filter((b) => !b.hidden).length || 1; const W = n * 44 + (n - 1) * 8, H = 44;
+    const n = [...box.querySelectorAll('.ibtn')].filter((b) => !b.hidden).length || 1; const W = Math.max(n * 44 + (n - 1) * 8, Math.ceil(box.getBoundingClientRect().width)), H = 44;
     const prev = box.style.visibility; box.style.visibility = 'hidden';   // elementFromPoint skips the tools themselves
     let covered = false;
     const hits = (x, y) => {   // how many of 5 probe points of the tools' box at (x, y) land on the HUD / bar / report (5 = off screen)
