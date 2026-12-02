@@ -244,11 +244,11 @@ const needsOf = (ev) => [...((ev.when && ev.when.need) || []), ...ev.choices.fla
   eq(LATER_EVENTS.flatMap((e) => e.choices.filter((c) => c.later && /^(ו|של |כולל |בתנאי |לאף )/.test(c.later)).map((c) => e.id + '.' + c.id)), [], 'B a "later" note stands on its own: it never continues the sentence of its label');
   // the source itself: nothing addressed to the player outside a form token
   const VERBS = ['תקבל', 'תוותר', 'תחפש', 'תדאג', 'תוכל', 'תרצה', 'תצטרך', 'תשלם', 'תבחר', 'תחליט', 'תדע', 'תלמד', 'תעבוד', 'תקנה', 'תמכור', 'תשאל', 'תבדוק', 'תנסה', 'תזכור', 'תשכח', 'תחשוב', 'תגיד', 'תבוא', 'תקבע', 'תמצא', 'תיקח', 'תיתן', 'תשים', 'תחכה', 'תתחיל', 'תפסיק', 'תסגור', 'תפתח', 'תחזיר', 'תישאר', 'תצא', 'תלך', 'תעשה', 'תאמר', 'תספר', 'תבקש', 'תענה', 'תשמור', 'תחסוך', 'תרוויח', 'תפסיד', 'תשקיע', 'תחתום', 'תראה', 'תשקול', 'תמשיך', 'תחזירי', 'תגידי', 'תבואי', 'תדעי', 'תרצי', 'תוכלי', 'תחתמי', 'תראי'];
-  const FORBID = new RegExp('(^|[^א-ת])(אתה|את יודעת|את חושבת|מוזמן|מוזמנת|רשאי|זכאי|שים לב|שימי לב|' + VERBS.join('|') + ')($|[^א-ת])');
+  const FORBID = new RegExp('(^|[^א-ת])(?:כש|וש|ו|ש)?(אתה|את יודעת|את חושבת|מוזמן|מוזמנת|רשאי|זכאי|שים לב|שימי לב|' + VERBS.join('|') + ')($|[^א-ת])');   // also behind a prefix: "שתבוא", "ותגיד"
   const bare = (t) => t.replace(/\{g(?:\.[a-z]+)?:[^{}]*\}/g, ' ');
   const raw = [...LATER_EVENTS.flatMap(textsOf), ...LATER_TURNS.map((t) => t.text)];
   eq(raw.filter((t) => FORBID.test(bare(t))).map((t) => bare(t).slice(0, 70)), [], 'B no second-person form (masculine or feminine) is hard-coded outside a {g:…} token in ' + raw.length + ' source strings');
-  ok(FORBID.test(bare('אם תרצה, {g:בוא|בואי}')) && FORBID.test(bare('אתה יודע')) && !FORBID.test(bare('{g:אתה יודע|את יודעת}')), 'B the lint is alive');
+  ok(FORBID.test(bare('אם תרצה, {g:בוא|בואי}')) && FORBID.test(bare('אתה יודע')) && FORBID.test(bare('יבקש שתבוא להסתכל')) && !FORBID.test(bare('{g:אתה יודע|את יודעת}')), 'B the lint is alive');
   // a character's form token always belongs to a character the card casts; the player's token is never used for a character
   // ---- agreement of the CHARACTERS, automated. The only way a card can agree with a character's form is a {g.<who>:…}
   // token, so a gendered word that stands bare beside a character is a mistake. The lexicon is every word that some token
@@ -729,7 +729,8 @@ const HEALTHY = [];
       ok(c.variant === 'kept' && paid(r) === 140000 && ap && ap.variant === 'fair_kept' && got(r2) === 0 && st.story.flags.paid_hold == null, 'I flat: a form that keeps the money keeps it also after a fair report — the check is paid for, and nothing comes back');
       const st2 = rich(life(77, {}, 3)); force(st2, 'c3_broker_pressure'); turn(st2, { id: 'c3_broker_pressure', choice: 'hold' }); until(st2, 'c3_hold_result', { variant: 0.99 }); turn(st2, { id: 'c3_hold_result', choice: 'check' });
       const lo = until(st2, 'c3_appraisal', { variant: 0 }), r3 = turn(st2, { id: 'c3_appraisal', choice: 'file' });
-      ok(lo.variant === 'low' && got(r3) === 200000, 'I flat: a report that shows the price was inflated brings the money back'); }
+      ok(lo.variant === 'low' && got(r3) === 200000, 'I flat: a report that shows the price was inflated brings the money back');
+      ok(!byId.c3_appraisal.variants.some((v) => /ביקשת לבטל/.test(v.context)) && byId.c3_appraisal.choices.every((c) => /^לבטל/.test(c.label)), 'I flat: also after the report, cancelling is something the player does, not something the card did'); }
     // Lisbon: the pay is real, it arrives in euro at the end, and the flight can pay for itself
     const lp = (c) => stats(byId.c3_lisbon_pay, 'c3_lisbon_after', c, 0, 'pay'), take = lp('take'), terms = lp('terms'), one = lp('one'), trip = byId.c3_lisbon_offer.amounts.trip;
     console.log(`   Lisbon — expected pay: taken unseen ₪${Math.round(take.ev)} (worst ₪${take.worst}) · after the flight (₪${trip}) ₪${Math.round(terms.ev)} (worst ₪${terms.worst}) · one client ₪${Math.round(one.ev)}`);

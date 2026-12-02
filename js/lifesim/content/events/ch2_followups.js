@@ -15,7 +15,7 @@ export const CH2_FOLLOWUPS = Object.freeze([
     choices: [
       { id: 'talk', kind: 'check', label: 'לגשת ל{name:employer} עם התלוש ועם הסעיף', later: 'סעיף כזה קובע נוהל, ולא תמיד את סוף הסיפור: כש{name:employer} {g.employer:ידע|ידעה} שנשארת, יש על מה לדבר. אולי יתוקן גם החודש הזה, אולי רק מהבא.',
         effects: [{ if: ['variant:read'], in: ['extra', 'fix', 'תיקון תשלום על שעות נוספות'] }, { trust: ['employer', 1] }, { mem: ['employer', 'asked_goal'] }, { flag: 'asks_in_writing' }] },
-      { id: 'note', kind: 'other', label: 'לא לפתוח את זה. מעכשיו: אישור בכתב', later: 'לפני כל שעה נוספת. החודש הזה נשאר כמו שהוא.', effects: [{ flag: 'asks_in_writing' }] },
+      { id: 'note', kind: 'other', label: 'לא לפתוח את זה. מעכשיו: אישור בכתב', later: 'אישור בכתב לפני כל שעה נוספת. החודש הזה נשאר כמו שהוא.', effects: [{ flag: 'asks_in_writing' }] },
       { id: 'swallow', kind: 'decline', label: 'לוותר. זה לא שווה עימות', later: 'שקט עכשיו. הסעיף נשאר בחוזה גם בחודש העמוס הבא.', effects: [{ energy: -1 }, { mem: ['employer', 'swallowed'] }] },
     ], wait: 1, default: 'note' },
 
@@ -47,7 +47,7 @@ export const CH2_FOLLOWUPS = Object.freeze([
     choices: [
       { id: 'thanks', kind: 'other', label: 'להודות, ולרשום ביומן מתי חוזרים לזה',
         effects: [{ if: ['variant:py,ay'], in: ['extra', 'grant', 'מענק שנתי'] }, { trust: ['employer', 1] }, { flag: 'raise_followup' }] },
-      { id: 'market', kind: 'check', label: 'להודות, ולבדוק מה משלמים בחוץ', later: 'על התפקיד שלך, במקומות אחרים. יכול להתברר שהשכר שלך הוגן, ויכול להתברר שלא.',
+      { id: 'market', kind: 'check', label: 'להודות, ולבדוק מה משלמים בחוץ', later: 'מה משלמים על התפקיד שלך במקומות אחרים: יכול להתברר שהשכר שלך הוגן, ויכול להתברר שלא.',
         effects: [{ if: ['variant:py,ay'], in: ['extra', 'grant', 'מענק שנתי'] }, { time: 1 }, { flag: 'knows_worth' }] },
     ], wait: 1, default: 'thanks' },
 
@@ -61,7 +61,7 @@ export const CH2_FOLLOWUPS = Object.freeze([
     choices: [
       { id: 'keep', kind: 'other', label: 'לבקש את רשימת ההוצאות, ולשמור אותה', later: 'היא שמורה ליום שבו החוזה יהיה שלך.', effects: [{ flag: 'knows_flat_cost' }, { trust: ['friend', 1] }] },
       { id: 'help', kind: 'time', label: 'לעבור יחד על החשבונות', later: 'אולי יימצא מה להוזיל. אולי רק יהיה ברור יותר מה עולה כמה.', effects: [{ time: 1 }, { rel: ['friend', 1] }, { mem: ['friend', 'helped_time'] }] },
-      { id: 'friday', kind: 'money', label: 'להזמין את {name:friend} לארוחת שישי בבית', later: 'אצל ההורים שלך, עם עוגה.',
+      { id: 'friday', kind: 'money', label: 'להזמין את {name:friend} לארוחת שישי בבית', later: 'ארוחת שישי אצל ההורים שלך, ועוגה ממך.',
         effects: [{ out: ['social', 'cake', 'עוגה לארוחת שישי'] }, { rel: ['friend', 1] }, { rel: ['family', 1] }] },
     ], wait: 1, default: 'keep' },
 
@@ -84,7 +84,7 @@ export const CH2_FOLLOWUPS = Object.freeze([
     ],
     choices: [
       { id: 'keep', kind: 'other', label: 'לשמור את הסרטון לפעם הבאה', need: ['variant:filter'], effects: [{ energy: 1 }, { flag: 'fixes_things' }] },
-      { id: 'tell', kind: 'other', label: 'לספר בבית שתיקנת לבד', need: ['variant:filter'], later: '{name:family} {g.family:יבקש|תבקש} שתבוא להסתכל גם על המכונה שלהם.', effects: [{ rel: ['family', 1] }, { flag: 'fixes_things' }] },
+      { id: 'tell', kind: 'other', label: 'לספר בבית שתיקנת לבד', need: ['variant:filter'], later: '{name:family} {g.family:יבקש|תבקש} עזרה גם עם המכונה שלהם.', effects: [{ rel: ['family', 1] }, { flag: 'fixes_things' }] },
       { id: 'tech', kind: 'money', label: 'לנגב, ולהזמין את הטכנאית', need: ['variant:flood'], later: 'הערב והמגבות כבר הלכו. התיקון עולה אותו דבר.', effects: [{ out: ['home', 'repair', 'תיקון מכונת הכביסה'] }] },
       { id: 'home', kind: 'other', label: 'לנגב, ולכבס אצל ההורים בינתיים', need: ['variant:flood'], effects: [{ flag: 'laundry_home' }, { mem: ['family', 'favour'] }] },
     ], wait: 1, default: 'keep' },
@@ -154,7 +154,7 @@ export const CH2_FOLLOWUPS = Object.freeze([
     context: '{name:friend} {g.friend:מעביר|מעבירה} את התשלום האחרון, עם צילום של ההסכם ההוא: וי ליד כל שורה.',
     choices: [
       { id: 'ok', kind: 'other', label: 'לקבל, ולסגור את העניין', effects: [{ repay: ['bail', 'all', 'החזר אחרון מ{name:friend} על הערבות'] }, { trust: ['friend', 1] }, { mem: ['friend', 'repaid'] }] },
-      { id: 'release', kind: 'check', label: 'לקבל, ולבקש לרדת מהערבות', later: 'בחידוש החוזה. {name:friend} {g.friend:יצטרך|תצטרך} למצוא חתימה אחרת.', effects: [{ repay: ['bail', 'all', 'החזר אחרון מ{name:friend} על הערבות'] }, { unflag: 'guarantor' }, { mem: ['friend', 'repaid'] }] },
+      { id: 'release', kind: 'check', label: 'לקבל, ולבקש לרדת מהערבות', later: 'זה יקרה בחידוש החוזה. {name:friend} {g.friend:יצטרך|תצטרך} למצוא חתימה אחרת.', effects: [{ repay: ['bail', 'all', 'החזר אחרון מ{name:friend} על הערבות'] }, { unflag: 'guarantor' }, { mem: ['friend', 'repaid'] }] },
     ], wait: 0, default: 'ok' },
 
   { id: 'c2_guarantee_quiet', kind: 'follow-up', tone: 'good', feel: 'trust', title: 'שקית מהמאפייה', cast: ['friend'],
@@ -221,7 +221,7 @@ export const CH2_FOLLOWUPS = Object.freeze([
     choices: [
       { id: 'out', kind: 'other', label: 'לסגור את החשבון, ולרשום כמה זה עלה',
         effects: [{ if: ['variant:mixed,lucky'], in: ['risk', 'back', 'מה שנשאר בחשבון המסחר'] }, { flag: 'left_signals' }] },
-      { id: 'tell', kind: 'other', label: 'לסגור, ולספר ל{name:friend} מה קרה', need: ['present:friend'], later: 'בדיוק מה קרה, לפני שצילום המסך מגיע גם {g.friend:אליו|אליה}.',
+      { id: 'tell', kind: 'other', label: 'לסגור, ולספר ל{name:friend} מה קרה', need: ['present:friend'], later: 'כל מה שקרה, בלי לייפות, לפני שצילום המסך מגיע גם {g.friend:אליו|אליה}.',
         effects: [{ if: ['variant:mixed,lucky'], in: ['risk', 'back', 'מה שנשאר בחשבון המסחר'] }, { flag: 'left_signals' }, { trust: ['friend', 1] }, { mem: ['friend', 'warned'] }] },
       { id: 'again', kind: 'money', label: 'לשלם עוד חודש מנוי, ולהמשיך לסחור', need: ['variant:lucky'], later: 'פעם אחת זה עבד. זה לא אומר דבר על הפעם הבאה: את כל מה שבחשבון אפשר להפסיד, והמנוי משולם בכל מקרה.',
         effects: [{ out: ['risk', 'fee', 'דמי מנוי לחודש נוסף'] }, { flag: 'chasing' }, { follow: { id: 'c2_signals_again', after: [1, 3] } }] },
@@ -253,7 +253,7 @@ export const CH2_FOLLOWUPS = Object.freeze([
     ],
     choices: [
       { id: 'tell', kind: 'other', label: 'לספר מה עבד ומה לא, בלי לייפות', effects: [{ if: ['variant:kept'], repay: ['aside', 'all', 'הסכום שנסגר בצד חזר לחשבון'] }, { trust: ['parentb', 1] }, { mem: ['parentb', 'honest'] }] },
-      { id: 'raise', kind: 'other', label: 'לקבל אותו, ולתכנן סכום גדול יותר', need: ['variant:kept'], later: 'לחצי השנה הבאה. תוכנית היא עדיין לא הפקדה.', effects: [{ repay: ['aside', 'all', 'הסכום שנסגר בצד חזר לחשבון'] }, { flag: 'raised_saving' }, { mem: ['parentb', 'honest'] }] },
+      { id: 'raise', kind: 'other', label: 'לקבל אותו, ולתכנן סכום גדול יותר', need: ['variant:kept'], later: 'סכום גדול יותר, לחצי השנה הבאה. תוכנית היא עדיין לא הפקדה.', effects: [{ repay: ['aside', 'all', 'הסכום שנסגר בצד חזר לחשבון'] }, { flag: 'raised_saving' }, { mem: ['parentb', 'honest'] }] },
       { id: 'start', kind: 'other', label: 'להתחיל עכשיו, מהמשכורת הבאה', need: ['variant:has,not'], later: 'סכום קטן, קבוע. אם זה יחזיק, רק החודשים יגידו.', effects: [{ flag: 'pays_self_first' }, { mem: ['parentb', 'honest'] }] },
       { id: 'shrug', kind: 'decline', label: 'לומר שזו פשוט הייתה שנה יקרה', need: ['variant:has,not'], effects: [{ mem: ['parentb', 'shrugged'] }] },
     ], wait: 1, default: 'tell' },

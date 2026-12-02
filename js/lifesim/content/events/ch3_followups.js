@@ -24,7 +24,7 @@ export const CH3_FOLLOWUPS = Object.freeze([
       { id: 'proper', kind: 'other', label: 'להפנות אותו ל{name:employer}, ולהציע לבוא איתו', later: 'מקדמה על חשבון המשכורת היא עניין של המעסיק, לא שלך. הוא אולי ייעלב. הוא גם יידע איפה עומדים איתך.',
         effects: [{ trust: ['employer', 1] }, { mem: ['employer', 'by_the_book'] }] },
       { id: 'listen', kind: 'time', label: 'לשאול קודם מה קרה', later: 'לפעמים הבקשה היא לא על כסף. לפעמים היא בדיוק על כסף.', effects: [{ time: 1 }, { flag: 'crew_trust' }] },
-      { id: 'advance', kind: 'check', label: 'להציע מקדמה מסודרת, עם תאריך קיזוז', need: ['flag:lead_trained'], later: 'דרך {name:employer}, בכתב. הוא מקבל את הכסף, ואף אחד לא חייב לאף אחד בשקט.',
+      { id: 'advance', kind: 'check', label: 'להציע מקדמה מסודרת, עם תאריך קיזוז', need: ['flag:lead_trained'], later: 'זה עובר דרך {name:employer}, בכתב. הוא מקבל את הכסף, ואף אחד לא חייב לאף אחד בשקט.',
         effects: [{ trust: ['employer', 1] }, { mem: ['employer', 'by_the_book'] }, { flag: 'crew_trust' }] },
     ], wait: 1, default: 'proper' },
 
@@ -103,7 +103,8 @@ export const CH3_FOLLOWUPS = Object.freeze([
 
   // ---------------------------------------------------------------- the flat that had to be signed today
   // The decision is the player's: ask for the money back as the form allows, or pay for a proper check and keep the flat
-  // reserved (c3_appraisal). The story cannot buy a flat; a purchase, if any, happens in the property market.
+  // reserved (c3_appraisal). The story cannot buy a flat (a purchase, if any, happens in the property market), so the
+  // report card ends the reservation — in the player's own words ("לבטל"), with what the report and the form give back.
   { id: 'c3_hold_result', kind: 'follow-up', tone: 'neutral', feel: 'doubt', title: 'הטופס של דמי הרצינות', cast: [], amounts: { check: 1400 },
     when: { need: ['flag:paid_hold'] },
     context: 'בבית קראת את הטופס, ועשית את החשבון של הדירה בשקט. הוא לא יצא כמו במצגת. יום ראשון מחר.',
@@ -124,15 +125,15 @@ export const CH3_FOLLOWUPS = Object.freeze([
     when: { need: ['flag:paid_hold'] },
     context: 'הדוח של השמאית הגיע.',
     variants: [
-      { id: 'low', w: 3, amounts: { back: 2000 }, context: 'לפי הדוח הדירה שווה פחות מהמחיר המבוקש, ושכר הדירה באזור נמוך ב־20% ממה שנאמר בסיור. איש המכירות, פתאום, "מוכן לדבר על המחיר". ביקשת לבטל, ומול דוח כזה דמי הרצינות חזרו בלי ויכוח: {amt:back}.' },
-      { id: 'fair_refund', need: ['flag:hold_refund'], w: 1, amounts: { back: 2000 }, context: 'לפי הדוח המחיר סביר, ושכר הדירה שהוצג קרוב למה שמקבלים באזור. מה שהדוח לא יודע לומר: מאיפה יבוא ההון העצמי. ביקשת לבטל, ולפי הטופס הסכום חזר: {amt:back}.' },
-      { id: 'fair_partial', need: ['flag:hold_partial'], w: 1, amounts: { back: 1500 }, context: 'לפי הדוח המחיר סביר, ושכר הדירה שהוצג קרוב למה שמקבלים באזור. מה שהדוח לא יודע לומר: מאיפה יבוא ההון העצמי. ביקשת לבטל, ולפי הטופס חזרו {amt:back}, אחרי "דמי טיפול".' },
-      { id: 'fair_kept', need: ['flag:hold_kept'], w: 1, amounts: { back: 0 }, context: 'לפי הדוח המחיר סביר, ושכר הדירה שהוצג קרוב למה שמקבלים באזור. מה שהדוח לא יודע לומר: מאיפה יבוא ההון העצמי. ביקשת לבטל, והטופס עמד במילה שלו: דמי הרצינות לא חזרו.' },
+      { id: 'low', w: 3, amounts: { back: 2000 }, context: 'לפי הדוח הדירה שווה פחות מהמחיר המבוקש, ושכר הדירה באזור נמוך ב־20% ממה שנאמר בסיור. איש המכירות, פתאום, "מוכן לדבר על המחיר". מול דוח כזה גם על דמי הרצינות אין ויכוח: אם מבטלים, {amt:back} חוזרים.' },
+      { id: 'fair_refund', need: ['flag:hold_refund'], w: 1, amounts: { back: 2000 }, context: 'לפי הדוח המחיר סביר, ושכר הדירה שהוצג קרוב למה שמקבלים באזור. מה שהדוח לא יודע לומר: מאיפה יבוא ההון העצמי. לפי הטופס, אם מבטלים, {amt:back} חוזרים.' },
+      { id: 'fair_partial', need: ['flag:hold_partial'], w: 1, amounts: { back: 1500 }, context: 'לפי הדוח המחיר סביר, ושכר הדירה שהוצג קרוב למה שמקבלים באזור. מה שהדוח לא יודע לומר: מאיפה יבוא ההון העצמי. לפי הטופס, אם מבטלים, חוזרים {amt:back}: השאר הוא "דמי טיפול".' },
+      { id: 'fair_kept', need: ['flag:hold_kept'], w: 1, amounts: { back: 0 }, context: 'לפי הדוח המחיר סביר, ושכר הדירה שהוצג קרוב למה שמקבלים באזור. מה שהדוח לא יודע לומר: מאיפה יבוא ההון העצמי. והטופס לא השתנה: גם אם מבטלים, דמי הרצינות לא חוזרים.' },
     ],
     choices: [
-      { id: 'file', kind: 'other', label: 'לשמור את הדוח, עם רשימת השאלות שלך', later: 'אם תהיה קנייה, היא תהיה בשוק הנכסים, עם המספרים שלך ולא עם של המצגת.',
+      { id: 'file', kind: 'other', label: 'לבטל, ולשמור את הדוח ואת השאלות', later: 'אם תהיה קנייה, היא תהיה בשוק הנכסים, עם המספרים שלך ולא עם של המצגת.',
         effects: [{ in: ['repaid', 'back', 'החזר דמי רצינות'] }, { unflag: 'paid_hold' }, { flag: 'property_questions' }] },
-      { id: 'eyes', kind: 'time', label: 'לחפש דירה אחרת, הפעם עם {name:friend}', need: ['present:friend'], later: 'זוג עיניים נוסף רואה את מה שהתרגלת לא לראות.',
+      { id: 'eyes', kind: 'time', label: 'לבטל, ולחפש אחרת עם {name:friend}', need: ['present:friend'], later: 'זוג עיניים נוסף רואה את מה שהתרגלת לא לראות.',
         effects: [{ in: ['repaid', 'back', 'החזר דמי רצינות'] }, { unflag: 'paid_hold' }, { time: 1 }, { rel: ['friend', 1] }, { flag: 'property_questions' }] },
     ], wait: 1, default: 'file' },
 
@@ -276,7 +277,7 @@ export const CH3_FOLLOWUPS = Object.freeze([
   { id: 'c3_parent_thanks', kind: 'follow-up', tone: 'good', feel: 'trust', title: 'קופה ששכחו', cast: ['parentb'],
     context: '{name:parentb} {g.parentb:מתקשר|מתקשרת}, וזה כשלעצמו נדיר. "אחרי הפגישה עם היועצת התחלתי לחפש, ומצאתי קופה ישנה ממקום עבודה של לפני עשרים שנה. שכחתי שהיא קיימת. בלי השאלות שלך לא הייתי {g.parentb:מחפש|מחפשת}."',
     choices: [
-      { id: 'own', kind: 'check', label: 'לשאול אם אפשר לעבור ככה גם על שלך', later: 'על הניירת שלך, יחד. {name:parentb} {g.parentb:יביא|תביא} את אותה מעטפה עבה.', effects: [{ trust: ['parentb', 1] }, { flag: 'own_papers' }] },
+      { id: 'own', kind: 'check', label: 'לשאול אם אפשר לעבור ככה גם על שלך', later: 'לשבת יחד גם על הניירת שלך. {name:parentb} {g.parentb:יביא|תביא} את אותה מעטפה עבה.', effects: [{ trust: ['parentb', 1] }, { flag: 'own_papers' }] },
       { id: 'joke', kind: 'other', label: 'להגיד: "הכי משעמם, והכי חשוב השנה"', effects: [{ rel: ['parentb', 1] }] },
     ], wait: 1, default: 'joke' },
 
@@ -299,7 +300,7 @@ export const CH3_FOLLOWUPS = Object.freeze([
       { id: 'file', kind: 'other', label: 'לשמור את הטפסים, לבדיקה של השנה הבאה', effects: [{ flag: 'tax_file' }] },
       { id: 'thanks', kind: 'other', label: 'להגיד ל{name:mentor} תודה על השעה', need: ['present:mentor', 'chose:c3_tax_letter=check'], effects: [{ rel: ['mentor', 1] }] },
       { id: 'again', kind: 'other', label: 'לקבוע תזכורת לבדיקה בשנה הבאה', need: ['chose:c3_tax_letter=check'], later: 'שנה אחרת, עבודה אחרת, חישוב אחר.', effects: [{ flag: 'tax_file' }, { flag: 'tax_reminder' }] },
-      { id: 'ask', kind: 'check', label: 'לבקש מהחברה את החישוב, בכתב', need: ['chose:c3_tax_letter=firm'], later: 'כדי לדעת מה נבדק ומה לא. בשנה הבאה אפשר יהיה לבדוק את זה לבד.', effects: [{ flag: 'tax_file' }, { flag: 'knows_tax_form' }] },
+      { id: 'ask', kind: 'check', label: 'לבקש מהחברה את החישוב, בכתב', need: ['chose:c3_tax_letter=firm'], later: 'מהחישוב רואים מה נבדק ומה לא. בשנה הבאה אפשר יהיה לבדוק את זה לבד.', effects: [{ flag: 'tax_file' }, { flag: 'knows_tax_form' }] },
     ], wait: 1, default: 'file' },
 
   // ---------------------------------------------------------------- the rival's fund

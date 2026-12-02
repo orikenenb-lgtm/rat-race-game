@@ -13,7 +13,7 @@
 // THE FUND: every way in writes `mem rival joined_fund` and the flag `was_in_fund`, which is never cleared. c3_rival_after
 // reads that flag — not the chapter-2 signals group, which has its own memory (`joined_signals`).
 const HOME_R = 'tpl:r1|tpl:r2|tpl:r3', HOME_M = 'tpl:m1|tpl:m2|tpl:m3', HOME_P = 'tpl:p1|tpl:p2|tpl:p3';
-const PITCH = '"קרן פרטית שקונה דירות בחו"ל, משפצת ומוכרת. ארבעה אחוזים בחודש, מובטח בחוזה. אני שם עם כל מה שיש לי. מינימום כניסה: {amt:big}."';
+const PITCH = 'קרן פרטית שקונה דירות בחו"ל, משפצת ומוכרת. ארבעה אחוזים בחודש, מובטח בחוזה. אני שם עם כל מה שיש לי. מינימום כניסה: {amt:big}."';
 export const CH3_BASE = Object.freeze([
   // ---------------------------------------------------------------- growth at work
   // Not a promotion (the story cannot write the job, and the simulation gives a team only at career level 3): two newcomers
@@ -148,7 +148,7 @@ export const CH3_BASE = Object.freeze([
     when: { need: ['chapter>=3', 'energy<=4'] }, weight: 3, cast: ['friend'], amounts: { day: 350 },
     context: '{name:friend}, אחרי שביטלת בפעם השלישית: "אני לא {g.friend:כועס|כועסת}. אני {g.friend:שואל|שואלת} מתי בפעם האחרונה היה לך יום שלם בלי עבודה, בלי חשבונות ובלי טלפון."',
     choices: [
-      { id: 'day', kind: 'money', label: 'יום חופש אחד, ויום שלם בחוץ', effects: [{ out: ['leisure', 'day', 'יום בחוץ'] }, { energy: 2 }, { flag: 'took_day' }] },
+      { id: 'day', kind: 'money', label: 'לקחת יום חופש, ולבלות אותו בחוץ', effects: [{ out: ['leisure', 'day', 'יום בחוץ'] }, { energy: 2 }, { flag: 'took_day' }] },
       { id: 'sea', kind: 'time', label: 'לצאת עם {name:friend} לים, בלי טלפון', effects: [{ time: 1 }, { energy: 2 }, { rel: ['friend', 1] }, { mem: ['friend', 'showed_up'] }] },
       { id: 'push', kind: 'postpone', label: 'לומר שעוד חודש אחד כזה, ואז נחים', later: 'זה מה שנאמר גם בחודש שעבר.', effects: [{ flag: 'pushed_on' }, { mem: ['friend', 'skipped'] }] },
     ], wait: 1, default: 'push' },
@@ -217,9 +217,9 @@ export const CH3_BASE = Object.freeze([
     when: { need: ['chapter>=3', 'cash>=6000', '!flag:in_fund'] }, weight: 3, cast: [], about: ['rival', 'mentor'], onShow: [{ back: 'rival' }], amounts: { big: 5000, small: 1000 },
     context: 'הודעה מ{name:rival}: "יש לי משהו בשבילך. לא בטלפון."',
     variants: [
-      { id: 'back', need: ['flag:rival_left'], context: '{g.rival:הוא חזר|היא חזרה} לעיר אחרי תקופה ארוכה, עם רכב חדש ועם מצגת. ' + PITCH },
-      { id: 'showed', need: ['!flag:rival_left', 'flag:rival_showed'], context: '{g.rival:הוא מגיע|היא מגיעה} לקפה ברכב חדש, ועם מצגת. "אני {g.rival:יודע|יודעת} מה הראיתי לך אז, עם החודשים האדומים. זה משהו אחר." ' + PITCH },
-      { id: 'here', need: ['!flag:rival_left', '!flag:rival_showed'], context: '{g.rival:הוא מגיע|היא מגיעה} לקפה ברכב חדש, ועם מצגת. ' + PITCH },
+      { id: 'back', need: ['flag:rival_left'], context: '{g.rival:הוא חזר|היא חזרה} לעיר אחרי תקופה ארוכה, עם רכב חדש ועם מצגת. "' + PITCH },
+      { id: 'showed', need: ['!flag:rival_left', 'flag:rival_showed'], context: '{g.rival:הוא מגיע|היא מגיעה} לקפה ברכב חדש, ועם מצגת. "אני {g.rival:יודע|יודעת} מה הראיתי לך אז, עם החודשים האדומים. זה משהו אחר. ' + PITCH },
+      { id: 'here', need: ['!flag:rival_left', '!flag:rival_showed'], context: '{g.rival:הוא מגיע|היא מגיעה} לקפה ברכב חדש, ועם מצגת. "' + PITCH },
     ],
     choices: [
       { id: 'big', kind: 'money', label: 'להיכנס עם {amt:big}', later: '"מובטח" היא מילה של מי שמוכר. כסף שנכנס למקום כזה יכול להיעלם כולו, ואין ממי לדרוש אותו בחזרה.',
