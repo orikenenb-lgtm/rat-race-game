@@ -1534,10 +1534,10 @@ details.shsec .shb{padding-bottom:12px}
   #hudMoreBtn .hmb-t{font-size:12px;line-height:1.1}
   #hudMoreBtn[aria-expanded=true]{background:var(--gold);color:var(--gold-ink)}
   .hstats{grid-area:stats;border-radius:14px}
-  .hstats .stat{flex:1 1 0;min-width:0;padding:4px 7px}
+  .hstats .stat{flex:1 1 0;min-width:0;padding:4px 5px}
   .hstats .stat.mon{flex:0 0 auto}
   .stat span{font-size:12px}
-  .hstats .stat b{font-size:15px;white-space:nowrap}
+  .hstats .stat b{font-size:15px;white-space:nowrap;letter-spacing:-.2px}   /* "−₪99,999" fits the 226 px rail; from ₪100,000 the short form (ui.js) */
   .stat b small{font-size:12px}
   .stat+.stat::before{top:8px;bottom:8px}
   #hMonth .mstar{display:none}

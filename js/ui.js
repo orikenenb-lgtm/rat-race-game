@@ -112,7 +112,7 @@ export function hudMoneyParts(n) {
   return { sign, num: String(a), unit: '', word: '' };
 }
 function hudMoneyHtml(n) {
-  const a = Math.abs(Math.round(n)); if (!compact() || a < 1e5) return esc(fmtM(n));
+  const a = Math.abs(Math.round(n)); if (!(compact() || landPhone()) || a < 1e5) return esc(fmtM(n));   // a landscape phone's rail has a phone's stat width
   const P = hudMoneyParts(n);
   return `${P.sign}₪${P.num}<small class="u" aria-hidden="true">${P.unit}</small><span class="sr"> ${P.word}</span>`;
 }
