@@ -308,7 +308,7 @@ const loanOfProp = (st, p) => st.loans.find((l) => l.id === p.loanId) || null;
   // rules: the migrated lives keep rules 3 economics (no creep, no family-home change)
   const keep = ST.parse(f.saves.find((x) => x.name === 'chapter2-played').text).state;
   eq([keep.rules, credit.lifestyleCreep(keep), L.view(keep).familyFull], [3, 0, null], 'G a migrated life stays on rules 3: no lifestyle creep, no end of the family-home discount');
-  const up = L.upgradeRules(keep); eq([up.ok, up.from, keep.rules, L.problems(keep)], [true, 3, 4, []], 'G upgradeRules() moves it to rules 4, healthy');
+  const up = L.upgradeRules(keep); eq([up.ok, up.from, keep.rules, L.problems(keep)], [true, 3, L.ECON.rules, []], `G upgradeRules() moves it to the current rules (${L.ECON.rules}), healthy`);
   // the fixtures of the older schemas are byte-identical to what they were
   const sha = (n) => createHash('sha256').update(readFileSync(new URL('./fixtures/lifesim/' + n, import.meta.url))).digest('hex');
   eq([sha('golden-schema1.json'), sha('golden-schema2.json'), sha('golden-schema3.json'), sha('golden-schema4.json')], OLD_SHA, 'G the golden fixtures of schemas 1–4 are byte-identical (sha-256)');
@@ -345,7 +345,7 @@ const loanOfProp = (st, p) => st.loans.find((l) => l.id === p.loanId) || null;
 
 /* ------------------------------------------------------------------ I. S5 — rules 4 is gated */
 {
-  eq([L.ECON.rules, !!L.RULES[4].v4, !!L.RULES[3].v4], [4, true, false], 'I a new life starts on rules 4; rules 3 has none of it');
+  eq([L.ECON.rules >= 4, !!L.RULES[L.ECON.rules].v4, !!L.RULES[4].v4, !!L.RULES[3].v4], [true, true, true, false], 'I a new life starts on rules ≥ 4 (everything of rules 4 switched on); rules 3 has none of it');
   // the family home: a rules-4 life pays market rent from 21 or 22; a rules-3 life never does
   let fam = null; for (let seed = 1; seed < 40 && !fam; seed++) { const x = L.generateOpening(seed, { bg: 'rich' }); if (x.household.housing.kind === 'family') fam = x; }
   const old = clone(fam); old.rules = 3;

@@ -102,6 +102,9 @@ export const ECON = Object.freeze({
     fundNoiseBp: 450,
     // PROPERTY PRICES FALL IN A SLOWDOWN and move more from month to month (content/invest/fund.js MARKET.prop on rules ≤ 4)
     prop: { driftBp: { boom: 55, normal: 25, slow: -25 }, noiseBp: 60 },
+    // PRIME MOVES WITH THE CYCLE: how far prime stands above inflation, by the state of the economy, and the size of one
+    // quarterly step (macro.primeOverInflBp / primeStepBp on rules ≤ 4: 350 in every state, steps of 25)
+    prime: { overInflBp: { boom: 350, normal: 350, slow: 350 }, stepBp: 25 },
     // A SHOP SELLS WITH THE ECONOMY: the month's turnover × this, by the state of the economy (10000 = no effect)
     bizDemandBp: { boom: 10000, normal: 10000, slow: 10000 },
   },
