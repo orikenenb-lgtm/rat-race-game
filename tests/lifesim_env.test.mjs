@@ -56,7 +56,8 @@ for (const [DEF, DRESS] of ENVS) {
   // the camera: fixed frames outside the missing south wall, the room frame follows the character sideways
   const B = DEF.CAMERA_BOX, C = DEF.CAMERAS.room;
   ok(B[2] >= 0.5 && B[1] >= 1.6 && C.dir[2] > 0 && C.dir[1] > 0 && C.follow > 0 && C.followMax > 0 && C.followMax <= (DEF.outdoor ? 2.5 : 0.8) && DEF.CAMERAS.talk && DEF.CAMERAS.arrive, `${DEF.id}: the camera stays south of the room (z ≥ ${B[2]}), above head height, and follows sideways by at most ${C.followMax} m`);
-  const ang = Math.atan2(C.dir[1], Math.hypot(C.dir[0], C.dir[2])) * 180 / Math.PI; ok(ang > (DEF.outdoor ? 15 : 18) && ang < 35, `${DEF.id}: it looks INTO the room (${ang.toFixed(0)}° above the horizontal), not down onto it`);
+  const ang = Math.atan2(C.dir[1], Math.hypot(C.dir[0], C.dir[2])) * 180 / Math.PI; ok(ang > (DEF.outdoor ? 5 : 18) && ang < 35,   // [life-env3] the street is looked at along the ground (its fronts and the sky above them are the picture)
+    `${DEF.id}: it looks INTO the room (${ang.toFixed(0)}° above the horizontal), not down onto it`);
 }
 
 // --- per dressing: items inside the room, no two pieces of furniture in each other, the walking area, the anchors

@@ -235,11 +235,13 @@ export function decal(w, h, draw, o = {}) {
 }
 const font = (g, size, weight = 800) => { g.font = `${weight} ${Math.round(size)}px ${FONT}`; };
 /** The menu on the chalkboard: a title and rows of [name, price] in chalk. Hebrew, right to left; the price column on the left. */
-export const menuDraw = (title, rows) => (g, W, H) => {
-  g.fillStyle = '#2f4a3f'; g.fillRect(0, 0, W, H); g.fillStyle = '#f3efe2'; font(g, H * 0.2); g.fillText(title, W / 2, H * 0.15);
+export const menuDraw = (title, rows, o = {}) => (g, W, H) => {
+  g.fillStyle = '#2f4a3f'; g.fillRect(0, 0, W, H);
+  if (o.frame) { const f = H * 0.045; g.strokeStyle = o.frame; g.lineWidth = f * 2; g.strokeRect(0, 0, W, H); g.strokeStyle = 'rgba(0,0,0,0.28)'; g.lineWidth = Math.max(2, f * 0.18); g.strokeRect(f, f, W - 2 * f, H - 2 * f); }   // a wooden frame drawn with the board
+  g.fillStyle = '#f3efe2'; font(g, H * 0.17); g.fillText(title, W / 2, H * 0.16);
   g.strokeStyle = 'rgba(243,239,226,0.7)'; g.lineWidth = Math.max(2, H * 0.012); g.beginPath(); g.moveTo(W * 0.14, H * 0.28); g.lineTo(W * 0.86, H * 0.28); g.stroke();
-  const rh = (H * 0.66) / rows.length; font(g, Math.min(rh * 0.74, H * 0.15), 700);
-  rows.forEach(([name, price], i) => { const y = H * 0.32 + rh * (i + 0.5); g.textAlign = 'right'; g.fillStyle = '#f3efe2'; g.fillText(name, W * 0.93, y); g.textAlign = 'left'; g.fillStyle = '#f0d58a'; g.direction = 'ltr'; g.fillText(price, W * 0.07, y); g.direction = 'rtl'; });
+  const rh = (H * 0.63) / rows.length; font(g, Math.min(rh * 0.86, H * 0.16), 700);
+  rows.forEach(([name, price], i) => { const y = H * 0.31 + rh * (i + 0.5); g.textAlign = 'right'; g.fillStyle = '#f3efe2'; g.fillText(name, W * 0.9, y); g.textAlign = 'left'; g.fillStyle = '#f0d58a'; g.direction = 'ltr'; g.fillText(price, W * 0.1, y); g.direction = 'rtl'; });
   g.textAlign = 'center';
 };
 /** A simple chart on a whiteboard: a title, two axes, five bars growing, a marker line through them. */
@@ -272,3 +274,16 @@ export const noticeDraw = (title, lines, o = {}) => (g, W, H) => {
   g.fillStyle = o.head || '#c8452f'; font(g, H * 0.17); g.fillText(title, W / 2, H * 0.16); g.fillStyle = '#2b2f38'; const rh = (H * 0.7) / lines.length; font(g, Math.min(rh * 0.66, H * 0.13), 700);
   lines.forEach((t, i) => g.fillText(t, W / 2, H * 0.3 + rh * (i + 0.5)));
 };
+
+/** [life-env3] A name plate: one line of text filling the plate, a border. o: { bg, fg, border } */
+export const plateDraw = (text, o = {}) => (g, W, H) => {
+  g.fillStyle = o.bg || '#f7f3e8'; g.fillRect(0, 0, W, H); const lw = Math.round(H * 0.09); g.strokeStyle = o.border || o.fg || '#2b2f38'; g.lineWidth = lw; g.strokeRect(lw / 2, lw / 2, W - lw, H - lw);
+  g.fillStyle = o.fg || '#2b2f38'; let size = H * 0.6; font(g, size); const tw = g.measureText(text).width; if (tw > W * 0.84) font(g, size * W * 0.84 / tw); g.fillText(text, W / 2, H * 0.54);
+};
+/** [life-env3] A sign board with body: a thin dark slab with the drawn plate on its face, so a plate is a thing fixed to its prop and not a
+ *  sheet in the air. Its origin is the middle of its BACK face: put that on the surface it hangs on. o: { depth, back, text, px } */
+export function signPlate(w, h, draw, o = {}) {
+  const dp = o.depth || 0.05, grp = new THREE.Group(); grp.name = 'sign-plate'; grp.userData.text = o.text || '';
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(w + 0.05, h + 0.05, dp), new THREE.MeshStandardMaterial({ color: o.back || 0x3a3028, roughness: 0.85, metalness: 0 })); slab.position.z = dp / 2; slab.castShadow = true;
+  const face = decal(w, h, draw, { px: o.px || 512 }); face.position.z = dp + 0.003; grp.add(slab, face); return grp;
+}

@@ -23,7 +23,7 @@ import { loadCast, heroCast, CAST, WORLD_TINT, disposeObject, createRig, cloneCh
 import { createAnimator } from './anim.js';
 import { createNav } from './nav.js';
 import { createMaterials, disposeKit } from './kit.js';
-import { buildRoom, roomNav, roomProps, loadRoomProp } from './room-env.js';
+import { buildRoom, roomNav, roomProps, loadRoomProp, roomItems, footRect } from './room-env.js';
 import { HOME } from './env-home.js';
 import { FLAT } from './env-flat.js';
 import { createTapGuard } from './tap-guard.js';   // [life-env3] a tap lands on the marker it was aimed at
@@ -117,12 +117,39 @@ export function createStage(host, opts = {}) {
       const k = Math.abs(C.dir[0]) / 0.5;
       target = new THREE.Vector3(mx, 1.1, mz); C = { ...C, dir: [px * k * 0.8, C.dir[1], pz * 0.6 + C.dir[2] * 0.7], w: Math.max(C.w, l * 0.5 + 0.9), inside: true };
     } else { if (name === 'talk') C = DEF.CAMERAS.room; target = new THREE.Vector3(...C.target); if (C.follow && hero) target.x += clamp(hero.anim.position.x * C.follow, -C.followMax, C.followMax); }
-    const vf = C.fov * Math.PI / 180, hf = 2 * Math.atan(Math.tan(vf / 2) * a), d = Math.max(C.w / Math.tan(hf / 2), C.h / Math.tan(vf / 2));
+    const vf = C.fov * Math.PI / 180, hf = 2 * Math.atan(Math.tan(vf / 2) * a); let d = Math.max(C.w / Math.tan(hf / 2), C.h / Math.tan(vf / 2));
+    // [life-env3] the room frame is composed for the picture's own shape: on a narrow (phone) picture — or always, when the environment asks — the
+    // camera stands where every piece of the place is inside the picture, above the caption line and under the name line
+    if (name === 'room' && C.fit !== false && (a < 1.3 || (C.fit && C.fit.always))) { const f = fitRoom(C, a); if (f) { d = f.d; target = f.target.clone(); if (C.follow && hero) target.x += clamp(hero.anim.position.x * C.follow, -(f.pan), f.pan); } }
     const pos = new THREE.Vector3(...C.dir).normalize().multiplyScalar(d).add(target);
     pos.x = clamp(pos.x, B[0], B[3]); pos.y = clamp(pos.y, B[1], B[4]); pos.z = clamp(pos.z, B[2], B[5]);
     // a frame that looks in from the side stays in front of the opening: then no wall is ever between the camera and anyone in the room
     if (C.inside) pos.x = clamp(pos.x, -DEF.SIZE.w / 2 + 0.3, DEF.SIZE.w / 2 - 0.3);
     return { pos, target, fov: C.fov };
+  }
+  /** [life-env3] Where the room camera stands so that the whole place is in the picture: the footprint of every piece (floor and top), the
+   *  top of the back wall and the environment's own points (CAMERAS.room.fit.pts) lie inside the picture less its margins (px: the name line and the
+   *  markers above, the caption below). The direction of the camera is the environment's; its distance and its aim are solved here. Cached per picture size. */
+  const fitCam = new THREE.PerspectiveCamera(30, 1, 0.3, 80); let fitMemo = null;
+  function fitRoom(C, a) {
+    const w = stageEl.clientWidth, h = stageEl.clientHeight, key = [w, h, dress ? dress.id : '', C.fov].join('|'); if (fitMemo && fitMemo.key === key) return fitMemo.f; if (w < 40 || h < 40 || !dress) return null;
+    const F = C.fit || {}, M = F.margin || [10, 46, 10, 62], pts = [...(F.pts || [])], { w: W, d: D, h: H } = DEF.SIZE;
+    if (F.items !== false) {
+      for (const it of roomItems(DEF, dress)) { if (!it.foot || it.fit === false) continue; const r = footRect(it), top = (it.y || 0) + (it.tall || 0.85); for (const x of [r[0], r[2]]) for (const z of [r[1], r[3]]) pts.push([x, it.y || 0, z], [x, top, z]); }
+      const wy = Math.min(H, F.wall || 2.25); pts.push([-W / 2, wy, -D], [W / 2, wy, -D], [-W / 2, 0, -D], [W / 2, 0, -D]);
+    }
+    if (!pts.length) return null;
+    const dir = new THREE.Vector3(...C.dir).normalize(), target = new THREE.Vector3(...C.target), right = new THREE.Vector3(), up = new THREE.Vector3(), q = new THREE.Vector3();
+    const x0 = -1 + 2 * M[0] / w, x1 = 1 - 2 * M[2] / w, y1 = 1 - 2 * M[1] / h, y0 = -1 + 2 * M[3] / h, th = Math.tan(C.fov * Math.PI / 360);
+    let d = Math.max(C.w / (th * a), C.h / th); fitCam.fov = C.fov; fitCam.aspect = a; fitCam.updateProjectionMatrix();
+    for (let i = 0; i < 14; i++) {
+      fitCam.position.copy(dir).multiplyScalar(d).add(target); fitCam.up.set(0, 1, 0); fitCam.lookAt(target); fitCam.updateMatrixWorld(true);
+      let ax = Infinity, bx = -Infinity, ay = Infinity, by = -Infinity; for (const p of pts) { q.set(p[0], p[1], p[2]).project(fitCam); ax = Math.min(ax, q.x); bx = Math.max(bx, q.x); ay = Math.min(ay, q.y); by = Math.max(by, q.y); }
+      right.setFromMatrixColumn(fitCam.matrixWorld, 0); up.setFromMatrixColumn(fitCam.matrixWorld, 1);
+      target.addScaledVector(right, ((ax + bx) / 2 - (x0 + x1) / 2) * d * th * a).addScaledVector(up, ((ay + by) / 2 - (y0 + y1) / 2) * d * th);
+      d = clamp(d * (1 + (Math.max((bx - ax) / (x1 - x0), (by - ay) / (y1 - y0)) - 1) * 0.9), 3, 60);
+    }
+    const f = { d, target, pan: F.pan == null ? 0.12 : F.pan }; fitMemo = { key, f }; return f;
   }
   function placeCamera(f) { camera.position.copy(f.pos); camera.fov = f.fov; camera.updateProjectionMatrix(); if (S.top) camera.up.set(0, 0, -1); else camera.up.set(0, 1, 0); camera.lookAt(f.target); camera.userData.target = f.target.clone(); S.dirty = true; }
   function setCam(name, instant, seconds = CAM_S) {
@@ -561,6 +588,7 @@ export function createStage(host, opts = {}) {
       walkable(x, z) { return nav ? nav.walkable(x, z) : null; },
       path(a, b) { return nav ? nav.path(a, b) : null; },
       place(x, z, yaw = 0) { if (!hero) return false; S.seat = null; host.dataset.seated = '0'; hero.anim.setBounds((px, pz) => floor.walkable(px, pz)); hero.anim.place(x, z, yaw); S.goal = null; S.pending = null; sim(0); tick(0, null, true); return true; },
+      fit() { const C = DEF.CAMERAS.room; return fitRoom(C, camera.aspect) ? { d: +fitMemo.f.d.toFixed(2), target: fitMemo.f.target.toArray().map((v) => +v.toFixed(2)) } : null; },
       camera() { return camera ? { pos: camera.position.toArray().map((v) => +v.toFixed(3)), target: camera.userData.target ? camera.userData.target.toArray().map((v) => +v.toFixed(3)) : null, fov: camera.fov, name: S.cam, moving: !!camAnim, box: DEF.CAMERA_BOX } : null; },
       /** QA only: look straight down on the room (the plan), or back to the fixed camera. */
       top(on) { S.top = !!on; camAnim = null; placeCamera(frameOf(S.cam)); tick(0, null, true); return S.top; },

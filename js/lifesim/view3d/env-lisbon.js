@@ -10,15 +10,16 @@
 // The light is its own: a low warm sun from the west with long shadows, a peach sky — not the white noon of the Israeli street.
 // The player here is ten years older (hero-m-30 / hero-f-30 / hero-n-30); the other person is a local at the café table.
 import { suitcaseKit } from './room-kit.js';
-import { cafeChairKit, decal, noticeDraw } from './work-kit.js';
-import { LPAL, lisbonShell, houseKit, kioskKit, shelterKit, lisbonLampKit, tiledTableKit, parasolKit, planterKit, lemonTreeKit, laundryKit, railingKit, tramKit } from './street-env.js';
+import { cafeChairKit, signPlate, plateDraw } from './work-kit.js';
+import { LPAL, lisbonShell, houseKit, kioskKit, shelterKit, lisbonLampKit, tiledTableKit, parasolKit, planterKit, lemonTreeKit, laundryKit, railingKit, tramKit, parasolTop } from './street-env.js';
 
 const PI = Math.PI, L = 'assets/lifesim/lisbon/';
 export const DRESSINGS = Object.freeze({
   evening: { id: 'evening', label: 'אחר הצהריים', look: {}, marks: [], signs: [],
     decals: [
-      { text: 'קיוסק', make: () => decal(0.9, 0.3, noticeDraw('קיוסק', [' '], { bg: '#e9dfc2', head: '#2a4a40' })), at: [-3.3, 1.74, -2.78] },
-      { text: 'תחנת החשמלית', make: () => decal(1.3, 0.34, noticeDraw('תחנת החשמלית', [' '], { bg: '#2c4a44', head: '#f1e6cf' })), at: [3.67, 1.86, -2.8], yaw: -PI / 2 },
+      { make: () => parasolTop(), at: [-1.4, 2.3, -2.72] },
+      { text: 'קיוסק', make: () => signPlate(0.86, 0.3, plateDraw('קיוסק', { bg: '#efe6cc', fg: '#2a4a40' }), { text: 'קיוסק' }), at: [-3.3, 1.66, -2.84] },
+      { text: 'תחנת החשמלית', make: () => signPlate(1.5, 0.3, plateDraw('תחנת החשמלית', { bg: '#2c4a44', fg: '#f4ead2', border: '#f4ead2' }), { text: 'תחנת החשמלית', px: 768 }), at: [3.67, 1.95, -2.8], yaw: -PI / 2 },
     ] },
 });
 
@@ -34,7 +35,7 @@ export const DEF = Object.freeze({
   /** Generated props (assets/lifesim/lisbon/, docs/life-sim/ASSETS.md §5). Medium: the house front (one file, four houses), the kiosk, the tiled table and the lamps. */
   FILES: Object.freeze({
     townhouse_facade_a: { file: L + 'townhouse_facade_a.glb', tier: 'medium' }, street_kiosk: { file: L + 'street_kiosk.glb', tier: 'medium' }, tiled_cafe_table: { file: L + 'tiled_cafe_table.glb', tier: 'medium' }, lisbon_lamp: { file: L + 'lisbon_lamp.glb', tier: 'medium' },
-    cafe_chair: { file: 'assets/lifesim/work/cafe_chair.glb', tier: 'high' }, tram_stop_shelter: { file: L + 'tram_stop_shelter.glb', tier: 'high' }, cafe_parasol: { file: L + 'cafe_parasol.glb', tier: 'high', sat: 0.7 },
+    cafe_chair: { file: 'assets/lifesim/work/cafe_chair.glb', tier: 'high' }, tram_stop_shelter: { file: L + 'tram_stop_shelter.glb', tier: 'high' },
     cobble_planter: { file: L + 'cobble_planter.glb', tier: 'high' }, lemon_tree: { file: L + 'lemon_tree.glb', tier: 'high' }, laundry_line: { file: L + 'laundry_line.glb', tier: 'high' }, balcony_railing: { file: L + 'balcony_railing.glb', tier: 'high' },
     tram_yellow: { file: L + 'tram_yellow.glb', tier: 'high', sat: 0.78 }, suitcase: { file: 'assets/lifesim/rooms/suitcase.glb', tier: 'high', sat: 0.8 },
   }),
@@ -47,7 +48,7 @@ export const DEF = Object.freeze({
     { key: 'table', kit: (b) => tiledTableKit(b), at: [-1.4, -2.0], foot: [0.89, 0.89], prop: 'tiled_cafe_table' },
     { key: 'chair-w', kit: (b) => cafeChairKit(b), at: [-2.17, -2.0], yaw: PI / 2, foot: [0.45, 0.45], prop: 'cafe_chair' },
     { key: 'chair-e', kit: (b) => cafeChairKit(b), at: [-0.63, -2.0], yaw: -PI / 2, foot: [0.45, 0.45], prop: 'cafe_chair' },
-    { key: 'parasol', kit: (b) => parasolKit(b), at: [-1.4, -2.72], foot: [0.36, 0.36], prop: 'cafe_parasol' },
+    { key: 'parasol', kit: (b) => parasolKit(b, { bare: true }), at: [-1.4, -2.72], foot: [0.36, 0.36], tall: 2.5 },   // the canopy is drawn (decals: parasolTop) — the same striped parasol on every tier
     { key: 'lemon', kit: (b) => lemonTreeKit(b), at: [-0.45, -4.5], foot: [0.6, 0.5], prop: 'lemon_tree' },
     { key: 'planter', kit: (b) => planterKit(b), at: [0.76, -3.76], foot: [1.4, 1.4], prop: 'cobble_planter' },
     { key: 'lamp-a', kit: (b) => lisbonLampKit(b), at: [0.16, -4.66], foot: [0.26, 0.26], prop: 'lisbon_lamp' },
@@ -55,7 +56,7 @@ export const DEF = Object.freeze({
     { key: 'lamp-c', kit: (b) => lisbonLampKit(b), at: [-4.75, -4.62], foot: [0.3, 0.3], prop: 'lisbon_lamp' },
     { key: 'shelter', kit: (b) => shelterKit(b, { s: 0.8 }), at: [4.45, -2.8], yaw: -PI / 2, foot: [2.86, 1.54], prop: 'tram_stop_shelter', scale: 0.8 },
     { key: 'suitcase', kit: (b) => suitcaseKit(b), at: [1.95, -2.05], yaw: 0.4, foot: [0.32, 0.28], prop: 'suitcase' },
-    { key: 'laundry', kit: (b) => laundryKit(b, { w: 3.6 }), at: [2.2, -5.5], y: 2.5, prop: 'laundry_line', scale: [1.2, 1, 1] },
+    { key: 'laundry', kit: (b) => laundryKit(b, { w: 3.6 }), at: [2.2, -5.5], y: 4.0, prop: 'laundry_line', scale: [1.2, 1, 1] },   // high between the top floors: above the tram in the picture, never in front of it
     { key: 'railing', kit: (b) => railingKit(b), at: [6.0, -4.72], y: 2.6, prop: 'balcony_railing', scale: [0.8, 0.8, 0.8] },
     { key: 'tram', kit: (b) => tramKit(b), at: [2.2, -15.0], yaw: PI / 2, prop: 'tram_yellow' },
   ]),
@@ -75,7 +76,9 @@ export const DEF = Object.freeze({
   }),
   ENTRY: Object.freeze({ door: { pos: [1.35, -1.75], yaw: -0.3 }, inside: { pos: [1.0, -0.9], yaw: 0 } }),
   CAMERAS: Object.freeze({
-    room: { target: [-0.6, 1.85, -3.0], dir: [0, 0.32, 1], w: 3.4, h: 3.0, fov: 34, follow: 0.5, followMax: 2.2 },
+    // the camera looks along the ground, not down on it: the fronts stand whole in the picture, with their top floor, the roof line and sky above
+    room: { target: [0.2, 2.9, -3.0], dir: [0, 0.13, 1], w: 3.4, h: 3.0, fov: 34, follow: 0.5, followMax: 2.2,
+      fit: { always: true, items: false, margin: [6, 34, 6, 58], pan: 0.3, pts: [[-4.3, 0, -2.7], [-4.3, 2.3, -3.4], [4.4, 0, -1.6], [4.4, 2.0, -1.6], [-1.6, 6.35, -5.0], [2.2, 6.35, -5.0], [0, 0, -0.45]] } },
     talk: { dir: [0.5, 0.3, 1], w: 1.6, h: 1.35, fov: 30 },
     arrive: { target: [0.5, 1.6, -3.0], dir: [0.1, 0.6, 1], w: 5.0, h: 4.0, fov: 34, follow: 0, followMax: 0 },
   }),

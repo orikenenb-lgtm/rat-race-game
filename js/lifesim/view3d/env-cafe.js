@@ -2,14 +2,14 @@
 // Data only; room-env.js builds it and stage-room.js plays it (opts.def). Metres; axes as in env-shop.js (X east, Y up, Z south =
 // towards the camera). Inner floor 4.8 × 4.7 m (x −2.4 … 2.4, z −4.7 … 0), walls 2.7 m.
 //
-// From the back wall towards the camera: the back counter (espresso machine, the menu board with today's menu written on it, a
-// shelf of cups above), the staff aisle, the service counter (a pastry display and the till), then the customers' side — two
+// From the back wall towards the camera: the back counter (espresso machine; today's menu on a framed board on the wall above it, a
+// shelf of cups over that), the staff aisle, the service counter (a pastry display and the till), then the customers' side — two
 // round tables with bentwood chairs. East of the staff door, behind a short stub of wall, the back nook: staff lockers under a
 // transom window, a stock shelf; the mop bucket waits at the end of the aisle. Composed for a phone first: everything that
 // matters stands between z −4.7 and −1, nothing but floor in the last metre before the camera.
 // The player works here: the way in (ENTRY.door) is behind the counter. The other person is the shift manager.
 import { counter } from './kit.js';
-import { WPAL, espressoKit, pastryKit, registerKit, roundTableKit, cafeChairKit, menuBoardKit, lockerKit, mopKit, stockShelfKit, backCounterKit, cupsKit, wallShelfKit, decal, menuDraw, printDraw, noticeDraw, clockDraw } from './work-kit.js';
+import { WPAL, espressoKit, pastryKit, registerKit, roundTableKit, cafeChairKit, lockerKit, mopKit, stockShelfKit, backCounterKit, cupsKit, wallShelfKit, decal, menuDraw, printDraw, noticeDraw, clockDraw } from './work-kit.js';
 
 const PI = Math.PI, W = 'assets/lifesim/work/';
 const LOOK = { wall: 0xf0e3ca, wallSide: 0xe7d8bc, floor: 0xb99270, floorLine: 0xa67f5c, planks: 0.26, skirt: 0x7a5a40, door: 0x7a5a40, frame: 0xf3ead9 };
@@ -19,7 +19,7 @@ export const DRESSINGS = Object.freeze({
     marks: [],
     signs: [['לעובדים בלבד', 0.5, 0.16, [0.45, 1.72, -4.768], 0, { bg: 0xf7f3e8, fg: 0x3a3f4a, border: 0x7a5a40 }]],
     decals: [
-      { text: 'התפריט שלנו', make: () => decal(0.92, 0.58, menuDraw('התפריט שלנו', MENU)), at: [-1.0, 1.5, -4.395] },
+      { text: 'התפריט שלנו', make: () => decal(1.5, 1.0, menuDraw('התפריט שלנו', MENU, { frame: '#7a5a40' }), { px: 768 }), at: [-1.02, 1.56, -4.688] },   // the menu: a framed board on the back wall, drawn here
       { make: () => decal(0.8, 0.58, printDraw({ colours: ['#e9dcc0', '#b98f66', '#7a5a40', '#f3ead9'], caption: 'קפה של בוקר' })), at: [-2.393, 1.62, -1.75], yaw: PI / 2 },
       { text: 'מבצע היום', make: () => decal(0.5, 0.62, noticeDraw('מבצע היום', ['קפה + מאפה', '19 ₪'], { bg: '#2f4a3f', head: '#f0d58a', border: '#b5713c' })), at: [-2.393, 1.5, -3.3], yaw: PI / 2 },
       { text: 'סידור משמרות', make: () => decal(0.62, 0.46, noticeDraw('סידור משמרות', ['א׳–ג׳ · בוקר', 'ד׳–ה׳ · ערב'], { border: '#6f879c', head: '#2b3f5c' })), at: [2.393, 1.72, -3.3], yaw: -PI / 2 },
@@ -40,14 +40,13 @@ export const DEF = Object.freeze({
   FILES: Object.freeze({
     pastry_display: { file: W + 'pastry_display.glb', tier: 'medium' }, espresso_machine: { file: W + 'espresso_machine.glb', tier: 'medium', sat: 0.82 }, cash_register: { file: W + 'cash_register.glb', tier: 'medium' },
     cafe_table_round: { file: W + 'cafe_table_round.glb', tier: 'medium' }, cafe_chair: { file: W + 'cafe_chair.glb', tier: 'medium' },
-    menu_board: { file: W + 'menu_board.glb', tier: 'high' }, staff_locker: { file: W + 'staff_locker.glb', tier: 'high' }, stock_shelf: { file: W + 'stock_shelf.glb', tier: 'high' }, mop_bucket: { file: W + 'mop_bucket.glb', tier: 'high', sat: 0.7 },
+    staff_locker: { file: W + 'staff_locker.glb', tier: 'high' }, stock_shelf: { file: W + 'stock_shelf.glb', tier: 'high' }, mop_bucket: { file: W + 'mop_bucket.glb', tier: 'high', sat: 0.7 },
   }),
   ITEMS: Object.freeze([
     { key: 'back-counter', kit: (b) => backCounterKit(b, { w: 2.0 }), at: [-1.4, -4.42], foot: [2.0, 0.56] },
     { key: 'espresso', kit: (b) => espressoKit(b), at: [-1.98, -4.4], y: 0.9, prop: 'espresso_machine' },
-    { key: 'menu-board', kit: (b) => menuBoardKit(b), at: [-1.0, -4.52], y: 0.9, prop: 'menu_board' },
     { key: 'cups-back', kit: (b) => cupsKit(b, { n: 3, jar: false }), at: [-1.62, -4.3], y: 0.9 },
-    { key: 'shelf', kit: (b) => { wallShelfKit(b, { w: 1.5 }); b.at(-0.5, 0.015, 0.1, 0, () => cupsKit(b, { n: 5 })); b.at(0.45, 0.015, 0.1, 0, () => cupsKit(b, { n: 2 })); }, at: [-1.45, -4.7], y: 2.12 },
+    { key: 'shelf', kit: (b) => { wallShelfKit(b, { w: 1.5 }); b.at(-0.5, 0.015, 0.1, 0, () => cupsKit(b, { n: 5 })); b.at(0.45, 0.015, 0.1, 0, () => cupsKit(b, { n: 2 })); }, at: [-1.45, -4.7], y: 2.2 },
     { key: 'pastry', kit: (b) => pastryKit(b), at: [-1.55, -2.82], foot: [1.7, 0.76], prop: 'pastry_display' },
     { key: 'till-counter', kit: (b) => counter(b, { w: 0.75, d: 0.6, h: 0.95, colour: WPAL.displayWood, panel: 0x9c7254, top: 0xd9d2c0 }), at: [-0.32, -2.82], foot: [0.75, 0.6] },
     { key: 'register', kit: (b) => registerKit(b), at: [-0.32, -2.82], y: 0.97, yaw: PI, prop: 'cash_register' },

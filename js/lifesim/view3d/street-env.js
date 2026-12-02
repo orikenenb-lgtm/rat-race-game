@@ -106,7 +106,7 @@ export function tiledTableKit(b) {
 /** A café parasol: a heavy foot, a wooden pole, a wide canvas canopy with a scalloped rim. 2.2 across, 2.5 high. */
 export function parasolKit(b, o = {}) {
   b.cyl('matte', [0, 0.06, 0], 0.26, 0.12, 0x4a4c4e, { seg: 12 }); b.cyl('matte', [0, 1.25, 0], 0.025, 2.4, PAL.woodLight, { seg: 6, ao: 0.9 });
-  b.cone('matte', [0, 2.28, 0], o.r || 1.09, 0.44, o.colour || LPAL.parasol, { seg: 12, ao: 0.92 }); b.cyl('matte', [0, 2.03, 0], o.r || 1.09, 0.08, LPAL.parasolDark, { seg: 12, ao: 1 });
+  if (!o.bare) { b.cone('matte', [0, 2.28, 0], o.r || 1.09, 0.44, o.colour || LPAL.parasol, { seg: 12, ao: 0.92 }); b.cyl('matte', [0, 2.03, 0], o.r || 1.09, 0.08, LPAL.parasolDark, { seg: 12, ao: 1 }); }   // bare: the pole and the foot only — the canopy is parasolTop()
   b.blob([0, 0.006, 0], [2.0, 2.0], 0.3);
 }
 /** A round stone planter with grass and a clipped bush: 1.4 across, 0.67 high. */
@@ -141,4 +141,18 @@ export function tramKit(b) {
   for (const x of [-1, 1]) { b.box('satin', [x * 4.16, 2.35, 0], [0.03, 0.72, 2.0], LPAL.tramDark, { ao: 1 }); b.cyl('glow', [x * 4.17, 1.0, 0], 0.14, 0.03, LPAL.lampGlow, { seg: 10, rotZ: PI / 2 }); }
   b.box('matte', [0, 2.98, 0], [8.4, 0.26, 2.5], 0x8a8f94, { ao: 1 }); b.box('matte', [0.6, 3.7, 0], [0.05, 1.3, 0.05], LPAL.tramDark, { ao: 1, rotZ: 0.5 });
   b.blob([0, 0.006, 0], [9.2, 3.6], 0.5);
+}
+
+/** [life-env3] The canopy of the terrace parasol, drawn here (the generated parasol's texture was blotchy): a shallow cone of eight
+ *  gores in two tones with a scalloped valance, one small canvas texture. Its origin is the middle of the cone's height. */
+export function parasolTop(o = {}) {
+  const r = o.r || 1.12, h = o.h || 0.46, n = o.gores || 8, cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const g = cv.getContext('2d'), cols = o.colours || ['#f1e3c6', '#c9623f'];
+  for (let i = 0; i < n * 2; i++) { g.fillStyle = cols[i % 2]; g.fillRect(i * 256 / (n * 2), 0, 256 / (n * 2) + 1, 64); }
+  const sh = g.createLinearGradient(0, 0, 0, 64); sh.addColorStop(0, 'rgba(255,255,255,0.10)'); sh.addColorStop(1, 'rgba(60,30,10,0.16)'); g.fillStyle = sh; g.fillRect(0, 0, 256, 64);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = THREE.RepeatWrapping; tex.anisotropy = 4;
+  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, metalness: 0, side: THREE.DoubleSide }), grp = new THREE.Group(); grp.name = 'parasol-top';
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(r, h, n * 2, 1, true), mat), skirt = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.985, 0.11, n * 2, 1, true), mat); skirt.position.y = -h / 2 - 0.05;
+  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), new THREE.MeshStandardMaterial({ color: 0x8a6a4a, roughness: 0.8 })); tip.position.y = h / 2 + 0.02;
+  for (const m of [cone, skirt, tip]) { m.castShadow = true; m.receiveShadow = false; grp.add(m); }
+  return grp;
 }

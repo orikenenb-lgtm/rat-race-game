@@ -23,6 +23,7 @@ import { TIERS, autoTier, probeWebGL, stepDown, envOf } from './quality.js';
 import { loadCast, heroCast, ownerCast, CAST, WORLD_TINT, disposeObject, createRig, cloneCharacter } from './character.js';
 import { createAnimator } from './anim.js';
 import { createNav } from './nav.js';
+import { createTapGuard } from './tap-guard.js';   // [life-env3] a tap lands on the marker it was aimed at
 import { createMaterials, disposeKit, loadProp } from './kit.js';
 import { buildShopEnv, dressOf, propsFor, ANCHORS, WAY_IN, NAV, CAMERAS, CAMERA_BOX, ENTRY, OWNER_SPOT, ENV_ID } from './env-shop.js';
 
@@ -63,6 +64,7 @@ export function createStage(host, opts = {}) {
   const menuEl = el('div', 's3-menu', { id: 's3Menu', role: 'group', 'aria-label': 'פעולות נוספות בסצנה' }); menuEl.hidden = true; let menuSig = '';
   moreEl.addEventListener('click', (e) => { e.preventDefault(); const open = menuEl.hidden; menuEl.hidden = !open; moreEl.setAttribute('aria-expanded', String(open)); if (open && menuEl.firstChild) menuEl.firstChild.focus({ preventScroll: true }); });
   host.append(stageEl, pointsEl, moreEl, menuEl, nameEl, capEl, loadEl);
+  const guard = createTapGuard(host, { points: () => points.values(), use: (id) => usePoint(id, 'tap') });   // [life-env3]
   const setLoad = (text, f) => { loadEl.querySelector('.s3-load-text').textContent = text; const bar = loadEl.querySelector('.v3-bar'); if (f == null) bar.removeAttribute('aria-valuenow'); else { bar.setAttribute('aria-valuenow', String(Math.round(f * 100))); bar.firstChild.style.width = Math.round(f * 100) + '%'; } bar.classList.toggle('v3-bar-busy', f == null); };
   let capT = null;
   /** One line under the picture (and for a screen reader): the name of the nearest point, a blocked reason, a hint. */
@@ -229,7 +231,7 @@ export function createStage(host, opts = {}) {
       const ic = el('span', 's3-ic', { 'aria-hidden': 'true' }); ic.textContent = st === 'blocked' ? '🔒' : ICON[p.kind] || '•';
       const lb = el('span', 's3-lb'); lb.textContent = p.label; b.append(ic, lb);
       if (st === 'done') { const ok = el('span', 's3-ok', { 'aria-hidden': 'true' }); ok.textContent = '✓'; b.append(ok); }
-      b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); usePoint(p.id, 'tap'); });
+      b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (guard.claimed(e)) return; usePoint(p.id, 'tap'); });   // [life-env3] a pointer's tap was already answered at pointerup (tap-guard.js)
       b.addEventListener('focus', () => { if (!locked()) caption(p.label + why, st === 'blocked' ? 'blocked' : 'near'); });
       const ld = el('i', 's3-ld', { 'aria-hidden': 'true' }); ld.hidden = true; b.hidden = true; pointsEl.append(ld, b); points.set(p.id, { ...p, el: b, ld, x: 0, y: 0, ax: 0, ay: 0, shown: false, inRange: false, inMenu: false, offered: false });
     }
@@ -295,6 +297,7 @@ export function createStage(host, opts = {}) {
   function onDown(e) { if (e.button != null && e.button !== 0) return; down = { x: e.clientX, y: e.clientY, t: performance.now() }; }
   function onUp(e) {
     const d = down; down = null; if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10) return;
+    if (guard.claimed()) return;   // [life-env3] this tap was a marker's
     if (beat && beat.skippable) { beat.t = beat.dur; S.quietUntil = performance.now() + 600; return; }   // a tap skips the entry move / the exit beat — and the taps that follow it at once are part of that skip, not a walk
     if (performance.now() < (S.quietUntil || 0)) return;
     if (locked()) { S.refused++; return; }
@@ -389,7 +392,9 @@ export function createStage(host, opts = {}) {
   function layoutPoints() {
     const w = stageEl.clientWidth, h = stageEl.clientHeight, lock = locked(), near = lock ? null : nearestPoint(), placed = [], people = peopleBoxes(), menu = [];
     const hp = heroXZ(), list = [...points.values()].sort((a, b) => (near && a.id === near.id ? -1 : near && b.id === near.id ? 1 : Math.hypot(hp[0] - a.spot.stand[0], hp[1] - a.spot.stand[1]) - Math.hypot(hp[0] - b.spot.stand[0], hp[1] - b.spot.stand[1])));
+    const hold = guard.held();   // [life-env3] while a pointer is down no marker moves, appears or goes
     for (const pt of list) {
+      if (hold) { if (pt.shown) placed.push({ x: pt.x, y: pt.y }); continue; }
       const offered = !lock && (S.mode === 'fixed' ? pt.spot.zone === S.zone : !!pt.action || S.zone === 'out') && !(pt.id === 'way-in' && S.zone === 'in');
       let spot = null; const a = offered ? proj(pt.spot.pos[0], pt.spot.pos[1], pt.spot.pos[2]) : null;
       if (a && a.x > -20 && a.x < w + 20 && a.y > -20 && a.y < h + 20) for (const o of OFFS) {
@@ -398,17 +403,18 @@ export function createStage(host, opts = {}) {
         spot = { x, y }; break;
       }
       const show = !!spot; pt.offered = offered; pt.inMenu = offered && !spot; if (pt.inMenu) menu.push(pt);
+      if (pt.shown && !show) guard.moved(pt, null);
       if (pt.shown !== show) { pt.shown = show; pt.el.hidden = !show; pt.ld.hidden = !show; if (!show && document.activeElement === pt.el && canvas) canvas.focus({ preventScroll: true }); }   // a point that leaves never takes the focus with it
       pt.inRange = offered && !!pt.action && inRange(pt);
       if (!show) continue;
-      placed.push(spot); pt.x = spot.x; pt.y = spot.y; pt.ax = a.x; pt.ay = a.y;
+      placed.push(spot); guard.moved(pt, spot.x, spot.y); pt.x = spot.x; pt.y = spot.y; pt.ax = a.x; pt.ay = a.y;
       pt.el.style.transform = `translate(${Math.round(spot.x)}px, ${Math.round(spot.y)}px)`; pt.el.dataset.near = near && near.id === pt.id ? '1' : '0'; pt.el.dataset.side = spot.x > w / 2 ? 'r' : 'l';
       const dx = a.x - spot.x, dy = a.y - spot.y, len = Math.max(0, Math.hypot(dx, dy) - HALF);
       pt.ld.style.width = Math.round(len) + 'px'; pt.ld.style.transform = `translate(${Math.round(spot.x)}px, ${Math.round(spot.y)}px) rotate(${Math.atan2(dy, dx).toFixed(3)}rad) translateX(${HALF}px)`;
     }
     // the chip of the points that found no free spot
     const sig = menu.map((p) => p.id + (p.a ? p.a.state : '')).join('|');
-    if (sig !== menuSig) {
+    if (sig !== menuSig && !hold) {
       menuSig = sig; moreEl.hidden = !menu.length; moreEl.textContent = 'פעולות נוספות · ' + menu.length; if (!menu.length) { menuEl.hidden = true; moreEl.setAttribute('aria-expanded', 'false'); }
       menuEl.replaceChildren(...menu.map((p) => { const st = p.a ? p.a.state : 'available', b = el('button', 's3-mi', { type: 'button', 'data-menu-point': p.id, 'data-state': st }); b.textContent = (st === 'blocked' ? '🔒 ' : st === 'done' ? '✓ ' : '') + p.label; if (st === 'blocked') b.setAttribute('aria-disabled', 'true'); b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); menuEl.hidden = true; moreEl.setAttribute('aria-expanded', 'false'); usePoint(p.id, 'menu'); }); return b; }));
     }
@@ -492,7 +498,7 @@ export function createStage(host, opts = {}) {
     dispose() {
       if (S.disposed) return; S.disposed = true; teardown();
       document.removeEventListener('visibilitychange', onVis); if (mql && mql.removeEventListener) mql.removeEventListener('change', onMql); if (ro) ro.disconnect(); if (io) io.disconnect();
-      stageEl.remove(); pointsEl.remove(); moreEl.remove(); menuEl.remove(); nameEl.remove(); capEl.remove(); loadEl.remove(); host.classList.remove('s3');
+      guard.dispose(); stageEl.remove(); pointsEl.remove(); moreEl.remove(); menuEl.remove(); nameEl.remove(); capEl.remove(); loadEl.remove(); host.classList.remove('s3');
       for (const k of ['status', 'reason', 'phase', 'tier', 'light', 'camera', 'motion', 'zone', 'flow', 'locked', 'variant', 'closed', 'fill']) delete host.dataset[k];
       S.status = 'disposed';
     },
@@ -535,6 +541,9 @@ export function createStage(host, opts = {}) {
         if (top && foot) out.heroPx = Math.round(Math.hypot(top.s[0] - foot.s[0], top.s[1] - foot.s[1])); out.heroClear = !!(mid && mid.clear);
         return out;
       },
+      /** [life-env3] the tap guard: its counters, its grace, and a marker moved by hand the way a new layout moves it */
+      tap: { stats: () => guard.stats(), grace: (ms) => guard.setGrace(ms), held: () => guard.held(),
+        reflow(id, x, y) { const pt = points.get(id); if (!pt || !pt.shown) return false; guard.moved(pt, x, y); pt.x = x; pt.y = y; pt.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`; return true; } },
       loseContext() { const e = renderer && renderer.getContext().getExtension('WEBGL_lose_context'); if (!e) return false; e.loseContext(); return true; },
       three: THREE.REVISION,
     },
