@@ -1012,3 +1012,87 @@ Why: the bank limits the payment to 35 % of net pay, so a leveraged player alway
 property that falls 11 % at the median comes back within the twelve years. A believable ruin would need a mechanic that
 does not exist — losing the job while the flat is empty and under water, with a forced sale at a loss that the salary
 cannot refill. That is a design decision, not a number.
+
+## 21. Credit outside the bank (rules 5, branch `work/life-int`, the depth pass) **[built, schema 6]** — `sim/nonbank.js`, constants in `ECON.v5.nonbank`
+
+GAME ASSUMPTIONS: synthetic lenders, not real products or enforcement law. Four number-only levers had failed to make greed
+risky (§20.5): the bank's payment limit keeps a leveraged player solvent. The new mechanic is the step past that limit.
+
+- **When it is offered:** only when the bank's own limit is reached — the bank refuses the same sum for its payment limit
+  (`dti`), its size (`too-large`) or the number of loans (`too-many-loans`), or (a purchase) the buyer lacks the bank's
+  smallest own share or its payment limit binds. A refusal for another reason (arrears, an arrangement, the cooling-off
+  months after one, no job) blocks every lender. While the bank lends the sum, nothing else is offered (`bank-ok`).
+- **Three lenders:** the card company (`card`, prime + 10 %, up to 10 net pays, 12–60 months); a business loan with a
+  personal guarantee for the owner of a shop that has run 3 months (`guarantee`, prime + 8 %, up to 60 % of the price);
+  a second mortgage that completes the own share of a property bought to let (`second`, prime + 6.5 %, up to 45 % of the
+  price, the two mortgages together at most 95 %, 120 months). Opening fee 2.5 %, never returned. The lender's own payment
+  limit is 60 % of pay + rent + the shop's profit (the bank: 35 % of pay + 70 % of rent).
+- **Before the click** (plan screen `#lsNb`, the realty desk's `buy-second`): the payment, the rate as "פריים ועוד X%",
+  the fee, the total cost at today's rate, why not the bank, and the risk line; the confirmation sheet repeats every term
+  (`nonbank.quote().lines`, the one gendered phrase through `lang.js g()`).
+- **Arrears:** every missed payment counts (in a row or not). After `callMissed` (2) the lender calls the loan: the whole
+  balance is due plus 10 % collection costs. A second mortgage: the property is sold in a forced sale within a month at
+  80 % of its value (`listing.lender`, cannot be taken off the market); the bank's mortgage is paid first, this loan
+  second; what is left of the loan is a bill that was not paid; the own money put in can be lost whole (`sold.lost`).
+  A guarantee: the shop is closed, its stock and equipment go to the loan, the rest is a bill that was not paid. A card
+  loan: all of it is. From there the rules of unpaid bills and of a collapse take over (§13, §20.4) — nothing in this
+  module writes a debt off. A called loan collects its interest until its security is sold.
+- **Exploits measured** (`tests/lifesim_depth.test.mjs` D): borrowing from the card company to buy fund units loses
+  (₪127,396 against ₪136,893 for the same life after 26 months); taking a loan and repaying it the same bills day costs at
+  least the fee (₪2,000 on ₪80,000).
+- **The harness** (`tools/lifesim-chapters.mjs`): the greedy style uses every offer — a second mortgage at the agent's
+  desk when the bank would not finance the studio, a bank or card loan for the own share it still lacks, a card loan for
+  the fund once the bank is at its limit, a guarantee loan on the business track — and keeps no cushion back for it.
+  cautious and steady never do.
+
+## 22. The enforced arrangement (rules 5) — `sim/credit.js` `enforce`, `stepGarnish`, `enforcedView`; constants in `ECON.v5.enforced`
+
+The write-off ceiling of a life (₪40,000, §20.4) left the debt of a life that never pays unbounded (a median of about
+₪240,000 after five years). On rules 5, once the ceiling is used up and the debt is still above what the household can
+carry, the arrangement becomes ENFORCED:
+- the balance is frozen (no interest); every property still owned goes to a quick sale; a renter moves to a room in a
+  shared flat; the lifestyle is frugal and stays frugal; no overdraft, no loan, nothing outside the bank;
+- on every pay day 30 % of the net pay above a protected ₪4,500 (at the month's prices) goes straight to the debt;
+- a bill that cannot be paid does not become a new debt: the minimum is covered (`I:support:minimum`, shown as "כוסה
+  כמינימום") — and a month lived on it costs one point of energy;
+- the way out: the balance is paid (pay-day share, early repayment, a sale), or 48 months in which a salary came in and its
+  share was taken; then what is left is closed (`arrangement-discharge`, recorded in `record.discharged`).
+The status screen (`#lsRecovery`) prints the frozen debt, the share, the protected income, the months counted, the five
+rules and the way back. Measured (`lifesim_depth` F, 24 seeds × middle and poor, idle, no story): all 48 lives reach it;
+debt median ₪43,223 after 5, 10 and 15 years (max ₪80,040), never growing once it starts; a life that goes back to work
+pays it off in 40 months (₪48,785).
+
+## 23. Chapter 3's growth goal relative to the player's own starting point (rules 5)
+
+Opening cash never counted (the base is the net worth on the day the chapter opened). What made the goal easy for a
+rich background: a month was measured in the household's outgo — small while it lives in the family home — and family
+support (₪2,500–3,500 a month in template r1) grew the net worth. On rules 5 (`content/chapters/ch3.js` grow:
+`months5: 14, unit5: 'own', floor5, ownOnly5, baseBp5: 10000`): a month is housing + living (not family help or debt
+payments), never less than a frugal room in a shared flat; the growth is at least the net worth the chapter opened with;
+family money that arrived during the chapter is not growth. Sentence: "השווי הנקי גדל מאז שהפרק נפתח ב־14 חודשי הוצאות,
+ולא פחות ממה שהיה כשהפרק נפתח". The same rule for every background; nothing on the screen differs by background.
+
+## 24. The one-line squares become small choices (rules 5) — `content/board.js` `choices`, `board.js` `smallChoice`
+
+Four square types (12 of 24 squares) offer two ways, with a trade-off the game already models; the confirmation sheet
+has the two labels as its buttons (≤ 40 characters):
+| square | first way | second way |
+|---|---|---|
+| יום רגיל (calm) | לנוח בבית — energy +1 | עבודה קטנה מהצד — ₪80–240, energy −1 |
+| כסף שחוזר (refund) | להשאיר את הכסף בחשבון | לפנק את עצמך בזה — the sum in and out, energy +1 |
+| חדשות כלכליות (news) | לקרוא ניתוח מלא — ₪30, and what a 1 % rise of prime does to this life's payments | רק את הכותרת |
+| פגישה ברחוב (people) | לשבת לקפה ביחד — ₪25, energy +1 | להגיד שלום ולהמשיך |
+A way that cannot be paid from the account is not offered (the square applies the second way in one line); nothing
+becomes a debt; the meeting is a signal to the story either way. Measured (`tools/lifesim-first10.mjs --seeds=60
+--turns=24`): a decision on the square landed on, per turn, careful play: 0.39 → 0.80 (rich and middle), 0.38 → 0.76
+(poor); a scene 0.25 in both; any decision on the table 0.91 → 0.97.
+
+## 25. A room in a shared flat does not stay cheap (rules 5) — `ECON.v5.room`, `sim/month.js`
+
+Once a year (with the lease's re-pricing) a flatmate moves out: ₪700 to find the next one, and the room is re-let 10 %
+above the index. Measured cause of "cautious behind random" (§20.1): with the room off for everybody, random completes
+chapter 3 in 36–64 % and cautious in 54–74 % (middle, 80 seeds); with it on, random ends in a room in 46–63 % of lives
+and cautious in 0–35 %, and random's goals are measured in a cheaper outgo. The churn alone moved little (random 69–81 %).
+The rest was the style definition: the cautious player never ran short, so it never took a room, and moved back to a
+place of its own as soon as three months were in hand. Changed in the harness (rules ≥ 5): cautious takes a room when the
+family discount ends, and moves back only with six months of the dearer place in hand and a fifth to spare.

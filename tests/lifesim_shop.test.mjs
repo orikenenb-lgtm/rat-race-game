@@ -71,8 +71,9 @@ const SEEDS = 500;
       const ks = keysOf(v); for (const k of HIDDEN_KEYS) if (ks.has(k) && leak.length < 3) leak.push(s + ' key ' + k);
       const text = J(v), told = J([v.facts, v.intro, v.cast, v.changes, v.dialogue, v.missing]);
       for (const k of ['checkedRev', 'checkedProfit', 'repair', 'rentRiseBp', 'areaBp', 'debt']) if (k in v.numbers && leak.length < 3) leak.push(s + ' numbers.' + k);
+      // [life-depth] S7: the goodwill shown is the price less the stock and the equipment — three numbers on the screen, so that number is not a leak
       for (const [name, val] of [['floor', i.floor], ['true turnover', i.truth.rev], ['true profit', i.truth.profit], ['repair', i.hidden.equip.cost], ['debt', i.hidden.debt]]) {
-        if (val > 0 && ![i.stated.rev, i.stated.profit, i.ask, i.parts.stock, i.parts.equipment, i.parts.goodwill].includes(val) && told.includes(M.fmt(val))) { if (leak.length < 3) leak.push(s + ' ' + name); }
+        if (val > 0 && ![i.stated.rev, i.stated.profit, i.ask, i.parts.stock, i.parts.equipment, i.parts.goodwill, Math.max(0, i.price - i.parts.stock - i.parts.equipment)].includes(val) && told.includes(M.fmt(val))) { if (leak.length < 3) leak.push(s + ' ' + name); }
       }
       if ((i.reason !== 'debt' && text.includes('"' + i.reason + '"')) || text.includes('"' + i.honesty + '"')) { if (leak.length < 3) leak.push(s + ' reason / honesty id'); }
       for (const a of v.actions) if (a.state === 'blocked' && !a.reason) blockedNoReason++;
