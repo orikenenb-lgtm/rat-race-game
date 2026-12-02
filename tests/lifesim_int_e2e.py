@@ -185,10 +185,19 @@ async def sec_flat(b):
     check(s['tier'] in BUDGET and total <= BUDGET[s['tier']], f'flat: {total / 1e6:.2f} MB on tier {s["tier"]} (limit {BUDGET.get(s["tier"], 0) / 1e6:.1f} MB)')
     await pg.locator('#lsStory').scroll_into_view_if_needed(); await shot(pg, 'flat_first_story_390'); await ctx.close()
 
+async def sec_flat_f(b):
+    # [life-int] a friend whose form is f: the same room, with the model friend-f (before it, the plain card)
+    ctx, pg = await open_save(b, P390, 'flat_f', name='flat_f', touch=True, prefs={'skipIntro': True}); await stage_ready(pg)
+    s = await ev(pg, f"{ST}.state()"); await pg.wait_for_function(f"!!{ST}.debug.npc()", timeout=TO); npc = await ev(pg, f"{ST}.debug.npc()")
+    check(s['env'] == 'flat-first' and npc['cast'] == 'friend-f' and any('friend-f' in u for u in pg.reqs) and not any('friend-m' in u for u in pg.reqs), 'flat_f: a friend whose form is f is shown with the model friend-f, and friend-m is not fetched')
+    await pg.wait_for_timeout(600); total = sum(v for u, v in pg.sizes.items() if '/vendor/three/' in u or '/view3d/' in u or '/assets/lifesim/' in u)
+    check(s['tier'] in BUDGET and total <= BUDGET[s['tier']], f'flat_f: {total / 1e6:.2f} MB on tier {s["tier"]} (limit {BUDGET.get(s["tier"], 0) / 1e6:.1f} MB)')
+    await pg.locator('#lsStory').scroll_into_view_if_needed(); await shot(pg, 'flat_first_friend_f_390'); await ctx.close()
+
 async def sec_status3(b):
     ctx, pg = await open_save(b, P390, 'ch3_status', name='status3', touch=True)
     await pg.click('[data-k="tab-status"]'); await pg.wait_for_selector('.ls-goal-t'); goals = await pg.locator('.ls-goal-t').all_inner_texts()
-    check(len(goals) == 7 and any('ב־15 חודשי הוצאות' in g for g in goals) and not any('בתשעה' in g for g in goals), f'status3: chapter 3 shows seven goals, and the growth goal says 15 months ({len(goals)})')
+    check(len(goals) == 7 and any('ב־14 חודשי הוצאות' in g for g in goals) and not any('בתשעה' in g for g in goals), f'status3: chapter 3 shows seven goals, and the growth goal says 14 months ({len(goals)})')
     body = await pg.inner_text('#lsView'); check('6 מתוך 7' in body, 'status3: six of seven are needed')
     await pg.locator('.ls-goal-t').first.scroll_into_view_if_needed(); await shot(pg, 'status_ch3_goals_390', full=True); await ctx.close()
 
@@ -270,7 +279,7 @@ async def main():
     os.makedirs(SHOT, exist_ok=True)
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=FB.chrome_args('offline', ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']))
-        secs = [('ch2', sec_ch2), ('follow', sec_follow), ('bill', sec_bill), ('people', sec_people), ('home', sec_home), ('fallback', sec_fallback), ('flat', sec_flat), ('status3', sec_status3), ('small', sec_small), ('ledger', sec_ledger), ('scene', sec_scene), ('axe', sec_axe)]
+        secs = [('ch2', sec_ch2), ('follow', sec_follow), ('bill', sec_bill), ('people', sec_people), ('home', sec_home), ('fallback', sec_fallback), ('flat', sec_flat), ('flat_f', sec_flat_f), ('status3', sec_status3), ('small', sec_small), ('ledger', sec_ledger), ('scene', sec_scene), ('axe', sec_axe)]
         for name, fn in secs:
             if not want(name): continue
             log('--- ' + name)

@@ -16,7 +16,7 @@ function nonbankPanel(ctx, v) {
     nb.warn.length ? h('ul', { class: 'ls-lines ls-warn', id: 'lsNbWarn' }, nb.warn.map((x) => h('li', null, '⚠ ', rich(x)))) : null,
     nb.last.length ? h('ul', { class: 'ls-lines', id: 'lsNbLast' }, nb.last.map((x) => h('li', null, rich(x)))) : null,
     nb.loans.length ? h('ul', { class: 'ls-lines', id: 'lsNbLoans' }, nb.loans.map((l) => h('li', null, rich(l.text)))) : null,
-    h('p', { class: 'note' }, 'החזר שלא שולם מתווסף לחוב. אחרי ', num(L.ECON.v5.nonbank.callMissed), ' תשלומים שלא שולמו המלווה דורש את כל היתרה. פירעון מוקדם — במסך "תוכנית".'));
+    h('p', { class: 'note' }, 'החזר שלא שולם מתווסף לחוב. אחרי ', num(L.ECON.v5.nonbank.callMissed), ' תשלומים שלא שולמו, גם לא ברצף, המלווה דורש את כל היתרה. פירעון מוקדם — במסך "תוכנית".'));
 }
 /** rules ≥ 5 — the enforced arrangement (sim/credit.js enforcedView): the frozen debt, the share of the pay, the way out. */
 function enforcedPanel(ctx, v) {
@@ -108,6 +108,8 @@ function recoveryPanel(ctx, v) {
     h('ol', { class: 'ls-way', id: 'lsWayBack' },
       h('li', null, h('b', null, 'הכנסה קבועה.'), ' ', st.job ? 'יש לך עבודה — כל חודש ששולם מקרב את הסוף.' : ['אין כרגע עבודה. ', h('button', { class: 'ls-link', k: 'arr-plan', act: () => ctx.go('plan', 'plJobH') }, 'להגיש מועמדות ←')]),
       h('li', null, h('b', null, 'לשלם כל חודש.'), ' התשלום יורד ביום החיובים, מהמזומן בלבד. ', v.netPay + v.support - v.outgo >= 0 ? 'בחודש רגיל ההכנסה שלך מכסה אותו.' : ['בחודש רגיל חסרים לך ', money(v.outgo - v.netPay - v.support), '.']),
+      (() => { const b = L.business.activeBusiness(st), q = b ? L.business.closeQuote(st, b.id) : null;      // the second review, S16: a shop that loses money is part of the way back
+        return b && b.last && b.last.net < 0 && q ? h('li', { id: 'lsWayShop' }, h('b', null, 'החנות.'), ' ', rich(b.name), ' הפסידה ', money(-b.last.net), ' בחודש האחרון. ', q.net >= 0 ? ['סגירה שלה תכניס ', money(q.net), ' לחשבון ותעצור את ההפסד'] : ['סגירה שלה תעלה ', money(-q.net), ', אבל תעצור הפסד חודשי'], q.loanLeft > 0 ? ['; החוב על קנייתה (', money(q.loanLeft), ') נשאר'] : null, '. סוגרים מהלוח, בכרטיס של החנות.') : null; })(),
       h('li', null, h('b', null, 'להקדים כשאפשר.'), ' כל סכום שמשלמים מראש מקצר את ההסדר. ', h('button', { class: 'ls-link', k: 'arr-repay', act: () => ctx.go('plan', 'plDebtH') }, 'פירעון מוקדם ←')),
       h('li', null, h('b', null, 'ואז:'), ' בתשלום האחרון ההסדר נסגר, המינוס חוזר, ואחרי ', num(A.coolMonths), ' חודשים הבנק שוב מלווה. ', g('אתה חוזר|את חוזרת|חוזרים'), ' למסלול הרגיל, עם מה שנבנה בינתיים.')));
 }

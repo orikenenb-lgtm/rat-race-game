@@ -5,6 +5,8 @@
 import { fmt, pctBp } from './money.js';
 import { netWorth, loansBalance } from './state.js';
 import { HELP } from './content/help.js';
+import { ECON } from './content/economy.js';
+import { promoQuote } from './sim/career.js';
 
 /** The questions the advisor answers from the rules (the shop has its own, inside the scene: scenes/shop.js advice()). */
 export const TOPICS = Object.freeze({
@@ -99,7 +101,7 @@ export function ruleAnswer(st, topic, view) {
     const upside = !ch ? 'אין כרגע פרק עם יעדים פתוחים.'
       : miss.length ? `פרק ${nCh} (${ch.name || ''}): מתקיימים עכשיו ${rows.length - miss.length} מתוך ${rows.length} יעדים` + (ch.open ? ', והפרק כבר הושלם.' : left > 0 ? `, וצריך ${ch.need} — חסרים עוד ${left}.` : `, וזה מספיק (צריך ${ch.need}).`) + ` היעד החסר הקרוב: ${miss[0].text} — ${miss[0].progress}.`
         : `כל ${rows.length} היעדים של פרק ${nCh} מתקיימים כרגע.`;
-    return { ...base, upside,
+    return { ...base, upside, upsideLabel: 'איפה הפרק עומד',          // the second review, S11: this row holds the chapter's status, and says so
       risk: due.length ? `בתור הקרוב יגיעו: ${due.map((d) => d.text).join(', ')}.` + (cash < view.outgo ? ` בחשבון יש פחות מחודש של הוצאות (${fmt(view.outgo)}).` : '') : 'בתור הקרוב לא צפוי חיוב ולא צפויה הכנסה.',
       missing: 'על איזו משבצת הכלי ינחת. הקוביות קובעות לאן מגיעים, לא אם החלטה מצליחה.', options: options.slice(0, 4) };
   }
@@ -111,9 +113,20 @@ export function ruleAnswer(st, topic, view) {
       options: [`לא לקחת, ולבנות קודם כרית ביטחון של חודשיים (${fmt(view.outgo * 2)}).`, `לקחת סכום קטן, כך שכל ההחזרים יחד לא יעברו ${fmt(safe)} בחודש (חמישית מהשכר נטו).`, 'לדחות את ההחלטה בחודש־חודשיים ולבדוק שוב.'] };
   }
   if (topic === 'job') {
-    return { ...base, upside: st.job ? 'ותק מביא העלאה שנתית וגישה לאשראי זול יותר.' : 'כל חודש עבודה מוסיף ניסיון, והניסיון מעלה את הסיכוי להתקבל.',
-      risk: 'החלפת עבודה יכולה להשאיר חודש בלי משכורת.', missing: 'מה יהיה מצב שוק העבודה כשיגיע הזמן לחפש.',
-      options: ['להישאר ולצבור ותק.', 'להגיש מועמדות למשרה ששכרה גבוהה יותר, בלי לעזוב את העבודה הנוכחית.', 'לצמצם הוצאות לחודשיים כדי להגדיל את כרית הביטחון לפני שינוי.'] };
+    // the second review, S11: the answer reads this life — months in the job, a course, the energy, the economy, a promotion
+    const tenure = st.job ? st.month - st.job.since : 0, studying = !!(st.study && !st.study.paused), low = !!view.lowEnergy, slow = st.macro.regime === 'slow';
+    const promo = st.job && st.world ? promoQuote(st) : null, tl = ECON.job.tenureForLoan, opts = [];
+    if (!st.job) opts.push('להגיש מועמדות בתוכנית החודשית — המשרה עם הסיכוי הגבוה ביותר, או זו עם השכר הגבוה יותר וסיכוי נמוך יותר.');
+    if (st.job && tenure < 6) opts.push(`להישאר בינתיים: ${tenure === 1 ? 'חודש אחד' : tenure === 0 ? 'פחות מחודש' : tenure + ' חודשים'} בעבודה הזאת. אחרי ${tl} חודשים הבנק סופר את המשכורת, וכל מעבר מתחיל את הספירה מחדש.`);
+    if (promo && promo.ok) opts.push(`לבקש קידום ל${promo.title} במסך "גלובוס" — הבקשה עצמה לא עולה דבר.`);
+    else if (promo && promo.missing && promo.missing.length) opts.push(`בשביל הקידום חסר: ${promo.missing.join('; ')}.`);
+    if (studying) opts.push('מעבר עבודה בזמן הלימודים משנה את הבלוקים של החודש: כדאי לבדוק בתוכנית שנשאר מקום ללימודים.');
+    if (low) opts.push('האנרגיה נמוכה: חודש עם בלוק לאנשים או בלי משמרות נוספות מחזיר אותה, ומוריד את הסיכון לאבד את העבודה.');
+    if (st.job && tenure >= 6) opts.push('להגיש מועמדות למשרה ששכרה גבוה יותר בלי לעזוב — אם מתקבלים, עוברים.');
+    opts.push('לצמצם הוצאות לחודשיים כדי להגדיל את כרית הביטחון לפני שינוי.');
+    return { ...base, upside: st.job ? `${tenure === 1 ? 'חודש אחד' : tenure === 0 ? 'פחות מחודש' : tenure + ' חודשים'} בעבודה הזאת. ותק מביא העלאה שנתית, ואחרי ${tl} חודשים גם אשראי מהבנק.` : 'כל חודש עבודה מוסיף ניסיון, והניסיון מעלה את הסיכוי להתקבל.',
+      risk: (slow ? 'המשק בהאטה: קשה יותר להתקבל, ומשרות נגמרות לעיתים קרובות יותר. ' : '') + 'החלפת עבודה יכולה להשאיר חודש בלי משכורת.' + (studying ? ' עם לימודים, חודש עמוס מדי שוחק את האנרגיה.' : ''),
+      missing: 'מה יהיה מצב שוק העבודה כשיגיע הזמן לחפש.', options: opts.slice(0, 4) };
   }
   return { ...base, topic: 'cushion', upside: months == null ? 'כרית ביטחון נותנת זמן להחליט בלי לחץ.' : `כרית הביטחון שלך מכסה בערך ${months} חודשים של הוצאות.`,
     risk: 'בלי כרית ביטחון, הוצאה לא צפויה אחת הופכת למינוס עם ריבית.', missing: 'מתי תגיע ההוצאה הלא צפויה הבאה.',

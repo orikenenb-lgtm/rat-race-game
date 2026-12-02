@@ -70,7 +70,7 @@ function terms(st, q) {
     `עמלת פתיחה: ${fmt(q.fee)}, יורדת מהסכום ולא חוזרת גם בפירעון מוקדם. לחשבון ${q.sub === 'second' ? 'הולכים' : 'נכנסים'} ${fmt(q.amount - q.fee)}.`,
     `העלות הכוללת בריבית של היום: ${fmt(q.total)} — ${fmt(q.total - q.amount)} מעל הסכום ${g(st, 'שאתה מקבל|שאת מקבלת|שמקבלים')}.`,
     `למה לא הבנק: ${BANK_WHY[q.bankReason] || 'הבנק הגיע לגבול שלו'}.`,
-    `הסיכון: אחרי ${N.callMissed} תשלומים רצופים שלא שולמו המלווה דורש את כל היתרה בבת אחת, ועוד ${pc(N.callFeeBp)} הוצאות גבייה.`,
+    `הסיכון: אחרי ${N.callMissed} תשלומים שלא שולמו — גם לא ברצף — המלווה דורש את כל היתרה בבת אחת, ועוד ${pc(N.callFeeBp)} הוצאות גבייה.`,
   ];
   if (q.sub === 'second') lines.push(`אז הנכס נמכר במכירה כפויה, ב־${pc(N.forcedBp)} מהשווי. מהתמורה נפרעת קודם המשכנתה של הבנק ואחריה ההלוואה הזאת. ההון העצמי שהושקע בנכס יכול להימחק כולו, ומה שלא כוסה נשאר חוב.`);
   else if (q.sub === 'guarantee') lines.push('אז החנות נסגרת, והמלאי והציוד נמכרים לטובת החוב. מה שלא כוסה נשאר חוב אישי — זו המשמעות של ערבות אישית.');
@@ -235,17 +235,17 @@ export function nonbankView(st) {
   if (!rulesOf(st).v5) return null;
   const loans = nonbankLoans(st).map((l) => {
     const p = l.sub === 'second' && st.world && l.secures ? propOf(st, l.secures) : null, b = l.sub === 'guarantee' ? st.assets.find((a) => a && a.id === l.secures) : null, name = p ? p.name : b ? b.name : null;
-    return { id: l.id, sub: l.sub, label: l.label, balance: l.balance, payment: l.payment, rateBp: l.rateBp, spreadBp: l.spreadBp, missed: l.missed, of: N.callMissed, called: l.called == null ? null : l.called, secures: l.secures || null, name,
+    return { id: l.id, sub: l.sub, label: l.label, balance: l.balance, payment: l.payment, rateBp: l.rateBp, spreadBp: l.spreadBp, missed: l.missed, late: l.late | 0, of: N.callMissed, called: l.called == null ? null : l.called, secures: l.secures || null, name,
       text: `${l.label}: נשארו ${fmt(l.balance)}, ${fmt(l.payment)} בחודש, פריים ועוד ${pc(l.spreadBp)}.` };
   });
   const warn = [];
   for (const l of loans) {
     if (l.called != null) warn.push(l.sub === 'second' && l.name ? `${l.label}: המלווה דרש את כל היתרה (${fmt(l.balance)}). ${l.name} במכירה כפויה ב־${pc(N.forcedBp)} מהשווי; המשכנתה של הבנק נפרעת קודם, אחריה ההלוואה הזאת.` : `${l.label}: המלווה דרש את כל היתרה (${fmt(l.balance)}).`);
-    else if (l.missed > 0) warn.push(`${l.label}: תשלום אחד לא שולם. אם גם התשלום הבא לא ישולם, המלווה ידרוש את כל היתרה (${fmt(l.balance)}) ועוד ${pc(N.callFeeBp)} הוצאות גבייה` + (l.sub === 'second' && l.name ? `, ו${l.name} יימכר במכירה כפויה ב־${pc(N.forcedBp)} מהשווי.` : l.sub === 'guarantee' && l.name ? `, ו${l.name} תיסגר לטובת החוב.` : '.'));
+    else if (l.late > 0) warn.push(`${l.label}: ${l.late === 1 ? 'תשלום אחד לא שולם' : l.late + ' תשלומים לא שולמו'}. אם עוד ${N.callMissed - l.late === 1 ? 'תשלום אחד' : (N.callMissed - l.late) + ' תשלומים'} לא ${N.callMissed - l.late === 1 ? 'ישולם' : 'ישולמו'} — גם לא ברצף — המלווה ידרוש את כל היתרה (${fmt(l.balance)}) ועוד ${pc(N.callFeeBp)} הוצאות גבייה` + (l.sub === 'second' && l.name ? `, ו${l.name} יימכר במכירה כפויה ב־${pc(N.forcedBp)} מהשווי.` : l.sub === 'guarantee' && l.name ? `, ו${l.name} תיסגר לטובת החוב.` : '.'));
   }
   const events = Array.isArray(st.record.nonbank) ? st.record.nonbank : [], last = [];
   for (const e of events.filter((x) => st.month - x.m <= 6)) {
-    if (e.t === 'sold') last.push(`${e.name} נמכר${e.lender ? ' במכירה כפויה' : ''} ב־${fmt(e.price)}. למשכנתה השנייה הלכו ${fmt(e.paid)}` + (e.left > 0 ? `, ו־${fmt(e.left)} שלא כוסו נשארו חוב` : '') + `. לחשבון נכנסו ${fmt(e.cash)}` + (e.lost > 0 ? `; מההון העצמי שהושקע אבדו ${fmt(e.lost)}.` : '.'));
+    if (e.t === 'sold') last.push(`המכירה${e.lender ? ' הכפויה' : ''} של ${e.name} נסגרה ב־${fmt(e.price)}. למשכנתה השנייה הלכו ${fmt(e.paid)}` + (e.left > 0 ? `, ו־${fmt(e.left)} שלא כוסו נשארו חוב` : '') + `. לחשבון נכנסו ${fmt(e.cash)}` + (e.lost > 0 ? `; מההון העצמי שהושקע אבדו ${fmt(e.lost)}.` : '.'));
     else if (e.t === 'shop-closed') last.push(`${e.name} נסגרה בגלל ההלוואה שבערבות אישית: ${fmt(e.paid)} מהמלאי והציוד הלכו לחוב` + (e.left > 0 ? `, ו־${fmt(e.left)} נשארו חוב אישי.` : '.'));
     else if (e.t === 'arrears' && e.why === 'card') last.push(`${e.label}: ${fmt(e.amount)} הפכו לחשבון שלא שולם, עם ריבית פיגורים.`);
   }

@@ -7,7 +7,7 @@ import { h, rich, num, lines } from '../dom.js';
 import { L } from '../store.js';
 
 const answerBody = (a) => h('dl', { class: 'ls-ans' },
-  h('dt', null, 'המצב'), h('dd', null, rich(a.snapshot)), h('dt', null, 'היתרון'), h('dd', null, rich(a.upside)), h('dt', null, 'הסיכון'), h('dd', null, rich(a.risk)),
+  h('dt', null, 'המצב'), h('dd', null, rich(a.snapshot)), h('dt', null, a.upsideLabel || 'היתרון'), h('dd', null, rich(a.upside)), h('dt', null, 'הסיכון'), h('dd', null, rich(a.risk)),
   h('dt', null, 'מה חסר כדי לדעת'), h('dd', null, rich(a.missing)), h('dt', null, 'חלופות'), h('dd', null, lines(a.options)),
   h('dt', null, 'הנחות'), h('dd', { class: 'note' }, a.assumptions.join(' ')));
 

@@ -48,7 +48,12 @@ export function saves() {
     const st = life(seed, { bg: 'middle', tpl: 'm2', gender: 'm' }, 8); st.story.lent.friend = 60000; st.story.chose.friend_asks_loan = 'lend'; table(st, 'friend_pays_part', 'half', ['friend_asks_loan', 'lend']);
     let ok = true; try { if (!G.storyCard(st).choices.length) ok = false; } catch (e) { ok = false; } if (!ok) continue;
     out.flat = pack(st, 'flat-first: "דפיקה בדלת" with ' + st.story.people.friend.name, { housing: st.household.housing.kind }); }
-  // 6. chapter 3: the status screen with the chapter's goals (rules 5: fifteen months of growth)
+  // 5b. [life-int] the same card with a friend whose form is f — the model friend-f (before it, the plain card)
+  for (let seed = 30; seed < 120 && !out.flat_f; seed++) { const st0 = L.generateOpening(seed, { bg: 'middle', tpl: 'm2', gender: 'f' }); Story.init(st0); if (st0.story.people.friend.g !== 'f') continue;
+    const st = life(seed, { bg: 'middle', tpl: 'm2', gender: 'f' }, 8); st.story.lent.friend = 60000; st.story.chose.friend_asks_loan = 'lend'; table(st, 'friend_pays_part', 'half', ['friend_asks_loan', 'lend']);
+    let ok = true; try { if (!G.storyCard(st).choices.length) ok = false; } catch (e) { ok = false; } if (!ok) continue;
+    out.flat_f = pack(st, 'flat-first: "דפיקה בדלת" with ' + st.story.people.friend.name + ' (form f)', { housing: st.household.housing.kind }); }
+  // 6. chapter 3: the status screen with the chapter's goals (rules 5: fourteen months of growth, at least the opening net worth)
   { const st = openCh(life(14, { bg: 'rich', tpl: 'r3', gender: 'n' }, 16), 3); st.story.current = null; out.ch3_status = pack(st, 'chapter 3 is open: the goals of the chapter on the status screen'); }
   return out;
 }

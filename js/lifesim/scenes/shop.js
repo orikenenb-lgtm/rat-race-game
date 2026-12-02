@@ -57,6 +57,8 @@ function generator(seed, n) {
  * The n-th shop offer of a game seed at the price level `cpiPpm`, created on `day`. The same (seed, n, cpiPpm, day) always
  * gives the same instance. The number of draws is fixed, so no fact shifts another.
  */
+/** Every paid check is out of reach for lack of money (the second review, S12). */
+const broke = (st, actions) => { const paid = actions.filter((x) => x.type === 'inspect' && x.cost.money > 0 && x.state !== 'done'); return paid.length > 0 && st.household.cash < Math.min(...paid.map((x) => x.cost.money)); };
 export function generate(seed, n, cpiPpm, day) {
   const G = generator(seed, n), A = (shekels) => indexed(S(shekels), cpiPpm), H = S(100);
   const type = G.W(SHOP.types), owner = SHOP.owners[G.I([0, SHOP.owners.length - 1])];
@@ -206,7 +208,10 @@ function factRows(st, inst, out = null) {
   const L = TEXT.factLabels, k = inst.known, h = inst.hidden, o = inst.owner, rows = [], spoken = {};
   const add = (id, source, label, value) => rows.push({ id: id + ':' + source, label, value, source });
   add('price', 'owner', L.price, fmt(inst.price) + (inst.price < inst.ask ? ` (המחיר המבוקש היה ${fmt(inst.ask)})` : ''));
-  add('parts', 'owner', L.parts, `מלאי ${fmt(inst.parts.stock)} · ציוד ${fmt(inst.parts.equipment)} · מוניטין ${fmt(inst.parts.goodwill)}`);
+  // the second review, S7: the parts add up to the price on the table (the asking price is rounded up, and a negotiated price
+  // moves it): the goodwill shown is what the price pays above the stock and the equipment
+  { const base = inst.parts.stock + inst.parts.equipment, gw = Math.max(0, inst.price - base);
+    add('parts', 'owner', L.parts, `מלאי ${fmt(inst.parts.stock)} · ציוד ${fmt(inst.parts.equipment)} · מוניטין ${fmt(gw)}` + (inst.price >= base ? ` = ${fmt(inst.price)}` : ` — המחיר (${fmt(inst.price)}) נמוך משווי המלאי והציוד`)); }
   add('revenue', 'owner', L.revenue, `${fmt(inst.stated.rev)} — לפי הדף ש${ownerT(o)} ${o.g === 'f' ? 'הראתה' : 'הראה'}`);
   add('profit', 'owner', L.profit, `${fmt(inst.stated.profit)} — לפי אותו דף (מחזור פחות סחורה, שכירות, עובד והוצאות)`);
   if (inst.status === 'open') add('deadline', 'owner', L.deadline, `עד ${dateText(inst.deadline)} (עוד ${Math.max(0, inst.deadline - st.clock.day)} ימים)`);
@@ -361,7 +366,7 @@ function view(st, id, { dialogue = false } = {}) {
     scene: 'shop', instance: id, level: 'B', title: TEXT.title, status: open ? 'open' : 'closed',
     place: { env: 'street-shop', entry: 'street', exit: 'door', variant: inst.status === 'bought' ? 'after-purchase' : 'for-sale', shop: inst.type, name: inst.name },
     cast: [{ id: 'owner', name: inst.owner.name, g: inst.owner.g, role: (inst.owner.g === 'f' ? 'בעלת ' : 'בעל ') + inst.name, mood: tx(st, inst, TEXT.mood[mood]) }],
-    intro: TEXT.intro(inst.owner, inst.name), visits: inst.visits,
+    intro: TEXT.intro(inst.owner, inst.name) + (open && broke(st, actions) ? ' בחשבון אין היום מספיק לבדיקה בתשלום. לדבר, לשאול ולהציע מחיר לא עולה כלום — וההצעה נשארת פתוחה עד סוף התוקף שלה.' : ''), visits: inst.visits,   // the second review, S12: a player with no money is told what is still free
     facts: factRows(st, inst), missing: open ? unverified(inst) : [], numbers: numbersOf(st, inst),
     changes: inst.changes.slice(inst.seenChanges).map((c) => c.text),
     offers: inst.offers.map((o) => ({ n: o.n, amount: o.amount, accepted: o.accepted, counter: o.counter, ended: !!o.ended, hardened: !!o.hardened })),

@@ -177,7 +177,7 @@ const openCh = (st, n) => { const w = st.world; for (let k = 2; k <= n; k++) { i
 /* ------------------------------------------------------------------ F. a story card in a 3D room */
 {
   const SV = saves(), state = (k) => L.storage.parse(SV[k].text).state, viewOf = (st) => { const c = G.storyCard(st); return c ? storyPlace(st, c) : null; };
-  eq(Object.keys(SV).sort(), ['bill_empty', 'ch2_card', 'ch3_status', 'flat', 'followup', 'home_a', 'home_b'], 'F the saved games of the browser suite are made, each a healthy state');
+  eq(Object.keys(SV).sort(), ['bill_empty', 'ch2_card', 'ch3_status', 'flat', 'flat_f', 'followup', 'home_a', 'home_b'], 'F the saved games of the browser suite are made, each a healthy state');
   const a = state('home_a'), b = state('home_b'), fl = state('flat'), va = viewOf(a), vb = viewOf(b), vf = viewOf(fl);
   eq([va.place.env, va.cast[0].g, PLACE_CAST['home-room'][va.cast[0].g], vb.cast[0].g, PLACE_CAST['home-room'][vb.cast[0].g], va.cast[0].person, va.place.background], ['home-room', 'm', 'parent-m', 'f', 'parent-f', 'parentb', a.person.bg], 'F a parent\'s card at home opens in home-room; the model is the father or the mother by the person\'s own form (ids family / parentb), the dressing by the background');
   eq([vf.place.env, vf.cast[0].id, vf.cast[0].g, ['moving-in', 'settled'].includes(vf.place.variant)], ['flat-first', 'friend', 'm', true], 'F the friend at the door of a rented place opens in flat-first');

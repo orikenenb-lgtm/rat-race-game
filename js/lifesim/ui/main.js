@@ -85,6 +85,7 @@ function absorb(a, r, events) {
       ui.sceneLast = r.applied ? { title: (p.label || 'בוצע') + (r.repeat ? ' (כבר נעשה — זו אותה תוצאה)' : ''), lines: res.lines || [], time: res.time ? res.time.lines.concat(events) : events }
         : { title: 'לא בוצע — שום דבר לא השתנה', lines: [r.text || 'ההחלטה כבר לא אפשרית.'], time: [] };
       wantFocus = '#lsResH';
+      if (r.applied && ui.last && ui.sceneTurn) ui.last = { ...ui.last, text: ui.sceneLast.title, lines: ui.sceneLast.lines.slice(0, 4) };     // the second review, S8: after a reload inside the scene, "מה קרה" tells the decision, not "נכנסים לסצנה"
       announce(ui.sceneLast.title + '. ' + ui.sceneLast.lines.join(' '));
     }
     ui.applying = null;
@@ -293,10 +294,11 @@ function resumeText(res) {
   return 'התור שהיה באמצע נסגר.';
 }
 
+const SCENE_TAB = { shop: ['🏪', 'החנות'], college: ['🎓', 'המכללה'], bank: ['🏦', 'הבנק'], realty: ['🏠', 'התיווך'] };
 function shell(content) {
-  const st = store.state, bv = L.game.boardView(st), inScene = !!(st.flow.cur && st.flow.cur.scene);
+  const st = store.state, bv = L.game.boardView(st), inScene = !!(st.flow.cur && st.flow.cur.scene), sceneId = inScene && SCENE_TAB[st.flow.cur.scene.id] ? st.flow.cur.scene.id : 'shop';
   const ended = st.status !== 'active', cur = ui.tab === 'summary' ? 'status' : ui.tab;
-  const tab = (id, name, icon) => h('button', { class: 'ls-tab', k: 'tab-' + id, 'data-tab': id, 'aria-current': cur === id ? 'page' : null, act: () => ctx.go(id) }, h('span', { class: 'ls-tab-ic', 'aria-hidden': 'true' }, id === 'board' && inScene ? '🏪' : icon), h('span', { class: 'ls-tab-nm' }, id === 'board' && inScene ? 'הסצנה' : name));
+  const tab = (id, name, icon) => h('button', { class: 'ls-tab', k: 'tab-' + id, 'data-tab': id, 'aria-current': cur === id ? 'page' : null, act: () => ctx.go(id) }, h('span', { class: 'ls-tab-ic', 'aria-hidden': 'true' }, id === 'board' && inScene ? SCENE_TAB[sceneId][0] : icon), h('span', { class: 'ls-tab-nm' }, id === 'board' && inScene ? SCENE_TAB[sceneId][1] : name));      // the second review, NIT: the tab names the place (it said "🏪 הסצנה" at the college and the bank)
   return [
     h('header', { class: 'ls-top' },
       h('div', { class: 'ls-top-row' },

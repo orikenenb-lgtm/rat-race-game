@@ -99,7 +99,7 @@ function nonbankOffer(ctx, lock, offer, d) {
     h('p', { class: 'note' }, 'הבנק הגיע לגבול שלו. מלווים אחרים מוכנים לתת יותר — ביוקר. ההלוואה מהבנק נשארת הדרך הזולה והבטוחה.'),
     subs.length > 1 ? h('div', { class: 'ls-radio', role: 'group', 'aria-label': 'איזה מלווה' }, subs.map((x) => h('button', { class: 'chip', 'aria-pressed': String(sub === x), k: 'pl-nb-' + x, act: () => { ui.nbSub = x; ctx.redraw(); } }, L.nonbank.LABEL[x]))) : null,
     q.ok ? [h('p', { id: 'lsNbOffer' }, rich(L.nonbank.LABEL[sub]), ': החזר של ', h('b', null, money(q.payment)), ' בחודש, ריבית שנתית ', rich(pct(q.rateBp)), ' (פריים ועוד ', rich(pct(q.spreadBp)), '), עמלת פתיחה ', money(q.fee), '. עלות כוללת בריבית של היום: ', h('b', null, money(q.total)), '.'),
-      h('p', { class: 'ls-risk', id: 'lsNbRisk' }, '⚠ ', rich(`הסיכון: אחרי ${L.ECON.v5.nonbank.callMissed} תשלומים שלא שולמו המלווה דורש את כל היתרה בבת אחת, ועוד הוצאות גבייה.`)),
+      h('p', { class: 'ls-risk', id: 'lsNbRisk' }, '⚠ ', rich(`הסיכון: אחרי ${L.ECON.v5.nonbank.callMissed} תשלומים שלא שולמו, גם לא ברצף, המלווה דורש את כל היתרה בבת אחת, ועוד הוצאות גבייה.`)),
       h('button', { k: 'pl-nb-take', id: 'lsNbTake', disabledWhy: lock, act: lock ? null : () => ctx.propose('nonbank-take', { sub, amount: d.amount, months: Math.max(12, d.months) }) }, 'לראות את כל התנאים לפני חתימה')]
       : h('p', { class: 'ls-why', id: 'lsNbNo' }, '✖ ', rich(q.text)));
 }

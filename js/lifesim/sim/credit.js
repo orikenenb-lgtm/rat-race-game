@@ -71,7 +71,8 @@ export function pay(st, key, kind, memo, acct, amount) {
     // rules ≥ 5, the enforced arrangement: nobody lends to this household, so a bill it cannot pay does not become a new
     // debt — the minimum is covered ("קצבת קיום מינימלית") and recorded; the debt cannot grow from here
     post(st, key, kind, memo, [[acct, amount], ['A:cash', -fromCash], ['L:overdraft', -fromOd], ['I:support:minimum', -unpaid]]);
-    h.cash -= fromCash; od.balance += fromOd; st.arrangement.enforced.covered = (st.arrangement.enforced.covered || 0) + unpaid;
+    h.cash -= fromCash; od.balance += fromOd; const e = st.arrangement.enforced; e.covered = (e.covered || 0) + unpaid;
+    if (e.hit !== st.month && st.time && Number.isInteger(st.time.energy)) { e.hit = st.month; st.time.energy = Math.max(0, st.time.energy - 1); }      // a month lived on the minimum wears: energy −1 (once a month)
     return { paid: fromCash + fromOd, unpaid: 0, covered: unpaid };
   }
   post(st, key, kind, memo, [[acct, amount], ['A:cash', -fromCash], ['L:overdraft', -fromOd], ['L:arrears', -unpaid]]);
@@ -356,6 +357,7 @@ function enforce(st) {
   const a = st.arrangement; if (!a || a.enforced) return;
   a.enforced = { since: st.month, months: 0, taken: 0, covered: 0 }; a.rateBp = 0; a.missed = 0; st.record.enforced = (st.record.enforced || 0) + 1;
   st.household.lifestyle = 'frugal'; st.overdraft.limit = 0;
+  const h = st.household; if (h.housing.kind === 'rent') { const room = indexed(S(ECON.housing.room.rent), st.macro.cpiPpm); h.housing = { kind: 'room', cost: room, cpiAt: st.macro.cpiPpm, since: st.month }; note(st, 'moved-room', room); }   // the cheapest roof the game knows
   if (st.world) for (const p of st.world.props) if (p.status !== 'sold' && !(p.listing && p.listing.forced)) { if (forceList(st, p.id).ok) note(st, 'collapse-forced-sale', p.id); }
   note(st, 'arrangement-enforced', a.balance);
 }
@@ -386,7 +388,7 @@ export function enforcedView(st) {
       `החוב קפוא: ${fmt(a.balance)}. לא מתווספת עליו ריבית, והוא לא יכול לגדול.`,
       `בכל יום משכורת ${pcT(E.garnishBp)} מהשכר נטו שמעל ${fmt(protect)} עוברים ישר לחוב. ${fmt(protect)} הראשונים מוגנים ונשארים למחיה.` + (np > 0 ? ` לפי השכר של היום: ${fmt(next)} בחודש.` : ' כרגע אין שכר, ולכן לא יורד כלום — וגם החודש לא נספר.'),
       'אין אשראי חדש: אין מינוס, אין הלוואה, אין קנייה בתשלומים. רמת החיים חסכונית עד שההסדר נגמר.',
-      'חשבון שאין ממה לשלם אותו לא הופך לחוב חדש: המינימום מכוסה בקצבת קיום, ושום דבר לא נוסף לחוב.',
+      'חשבון שאין ממה לשלם אותו לא הופך לחוב חדש: המינימום מכוסה בקצבת קיום, ושום דבר לא נוסף לחוב. חודש כזה שוחק: אנרגיה −1. מי ששכר דירה עבר לחדר בדירת שותפים.',
       `הדרך החוצה: לשלם את היתרה (גם בפירעון מוקדם במסך "תוכנית"), או ${E.exitMonths} חודשים שבהם נכנסה משכורת והחלק שלה ירד. עד עכשיו נספרו ${e.months}, נשארו ${left}. אחריהם מה שנשאר מהחוב נסגר.`,
     ],
     line: `הסדר כפוי: חוב קפוא של ${fmt(a.balance)}, ${pcT(E.garnishBp)} מהשכר שמעל ${fmt(protect)} יורדים בכל יום משכורת. נשארו ${left} חודשי תשלום, או לשלם את היתרה.` };
