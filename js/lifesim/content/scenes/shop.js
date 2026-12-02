@@ -22,11 +22,11 @@ export const SHOP = Object.freeze({
   ]),
   // --- why the shop is for sale, and with it the lowest price the owner would take (bp of the asking price) and his patience
   reasons: Object.freeze([
-    { id: 'retire', w: 28, floorBp: [8000, 9200, 50], patience: [2, 3], text: '{g.owner:יוצא|יוצאת} לפנסיה' },
-    { id: 'move', w: 20, floorBp: [7000, 8600, 50], patience: [2, 4], text: '{g.owner:עובר|עוברת} לגור בעיר אחרת' },
-    { id: 'tired', w: 24, floorBp: [7600, 9000, 50], patience: [2, 3], text: '{g.owner:התעייף|התעייפה} אחרי הרבה שנים' },
-    { id: 'debt', w: 14, floorBp: [6400, 8000, 50], patience: [3, 4], text: '{g.owner:צריך|צריכה} כסף מהר כדי לסגור חובות' },
-    { id: 'failing', w: 14, floorBp: [6000, 7800, 50], patience: [3, 4], text: 'העסק נחלש ו{g.owner:הוא|היא} רוצה לצאת' },
+    { id: 'retire', w: 28, floorBp: [8000, 9200, 50], patience: [2, 3], text: '{g.owner:יוצא|יוצאת} לפנסיה', say: 'אני {g.owner:יוצא|יוצאת} לפנסיה.' },
+    { id: 'move', w: 20, floorBp: [7000, 8600, 50], patience: [2, 4], text: '{g.owner:עובר|עוברת} לגור בעיר אחרת', say: 'אני {g.owner:עובר|עוברת} לגור בעיר אחרת.' },
+    { id: 'tired', w: 24, floorBp: [7600, 9000, 50], patience: [2, 3], text: '{g.owner:התעייף|התעייפה} אחרי הרבה שנים', say: 'התעייפתי, אחרי הרבה שנים כאן.' },
+    { id: 'debt', w: 14, floorBp: [6400, 8000, 50], patience: [3, 4], text: '{g.owner:צריך|צריכה} כסף מהר כדי לסגור חובות', say: 'אני {g.owner:צריך|צריכה} כסף מהר, כדי לסגור חובות.' },
+    { id: 'failing', w: 14, floorBp: [6000, 7800, 50], patience: [3, 4], text: 'העסק נחלש ו{g.owner:הוא|היא} רוצה לצאת', say: 'העסק נחלש, ואני רוצה לצאת.' },
   ]),
   // --- the asking price: stock + equipment + goodwill (months of the STATED monthly profit); never below `minAsk`
   price: { stockBp: [4000, 8000, 500], goodwillMonths: [9, 18], minAsk: 14000, roundTo: 500, floorMinBp: 4000, insultBp: 6000,

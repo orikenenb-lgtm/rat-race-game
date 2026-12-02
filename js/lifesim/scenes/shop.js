@@ -391,6 +391,9 @@ function numbersOf(st, inst) {
 }
 function answerText(st, inst, q) {
   if (q === 'revenue') return `בערך ${fmt(inst.stated.rev)} בחודש. הכול כתוב בדף.`;
+  // what the owner SAYS, in the first person (the fact rows are written about the owner, in the third)
+  if (q === 'finance') return inst.finance.ok ? `אפשר. לפחות ${pc(inst.finance.minDownBp)} עכשיו, והשאר ב־${inst.finance.months} תשלומים חודשיים, בריבית של פריים ועוד ${pc(inst.finance.spreadBp)}.` : 'לא. אני רוצה את כל הסכום במזומן.';
+  if (q === 'reason' && inst.known.said.reason === 'true') return tx(st, inst, SHOP.reasons.find((r) => r.id === inst.reason).say);
   const spoken = {}; factRows(st, inst, spoken);
   return spoken[q] || '';
 }

@@ -144,6 +144,18 @@ const SEEDS = 500;
     }
     if (i.honesty === 'hiding' && i.hidden.debt > 0 && lines.debt.includes(M.fmt(i.hidden.debt))) lieEqualsTruth++;
   }
+  // the second review, M1: every question in every shop gets an answer with Hebrew words in it, in all three forms of the
+  // player (the instalments answer was empty in 300 of 300 shops), and the owner speaks in the first person
+  { const empty = [], third = []; let n = 0;
+    for (let seed = 1; seed <= 300; seed++) for (const gender of ['m', 'f', 'n']) {
+      if (gender !== 'n' && seed > 100) continue;
+      const st = inShop(seed); st.person.gender = gender;
+      send(st, 'talk');
+      for (const q of G.sceneView(st).dialogue.options.map((o) => o.id)) { const r = send(st, 'ask', { q }); n++; const t = r.ok ? r.line.text : '';
+        if (!r.ok || !/[א-ת]{2}/.test(t) || t.trim().length < 3 || /[{}|]/.test(t)) empty.push(seed + '/' + gender + '/' + q + ': "' + t + '"');
+        if (q === 'reason' && /^(יוצא|יוצאת|עובר|עוברת|התעייף|התעייפה|צריך|צריכה) /.test(t)) third.push(seed + ': ' + t); }
+    }
+    eq([empty.slice(0, 5), third.slice(0, 3), n >= 2500], [[], [], true], `D every question in every shop is answered in Hebrew, in the three forms of the player (${n} answers; the instalments answer used to be empty), and the owner does not speak about themselves in the third person`); }
   ok(free && idem, 'D questions cost no money and no time, and asking again gives the same answer and changes nothing (500 seeds × 7 questions)');
   eq([wrongMode, lieEqualsTruth], [0, 0], 'D how the owner answers is fixed by who he is and whether the truth hurts the sale: straight owners tell it, rosy ones dodge, hiding ones reassure');
   ok(modes.true > modes.vague && modes.vague > 100 && modes.lie > 100, 'D all three kinds of answer occur: ' + J(modes));
