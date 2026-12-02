@@ -60,7 +60,8 @@ async def to_shop(pg, wait='play'):
             if (((await state(pg)).get('flow') or {}).get('cur') or {}).get('scene', {}).get('id') == 'shop': break
             if await pg.locator('[data-k="bar-leave"]').count(): await pg.click('[data-k="bar-leave"]')
             await pg.wait_for_timeout(150); continue
-        if f == 'board-ready' and await pg.locator('#lsRoll').count(): await pg.click('#lsRoll')
+        if f == 'confirm' and await pg.locator('#lsDlg[open] #lsNo').count(): await pg.click('#lsNo'); await pg.wait_for_timeout(150); continue      # rules 5: a small choice of the turn (the fourth turn of a new life) is given up
+        if f == 'board-ready' and await pg.locator('#lsRoll').count() and not await pg.locator('#lsDlg[open]').count(): await pg.click('#lsRoll')
         await pg.wait_for_timeout(150)
     if wait: await stage_ready(pg, wait); await pg.wait_for_function("document.getElementById('lsApp').dataset.flow === 'scene-active'")
     return n
