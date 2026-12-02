@@ -19,11 +19,26 @@ import { fmt } from '../money.js';
 import { ECON, rulesOf } from '../content/economy.js';
 import { monthlyOutgo } from './credit.js';
 import { note } from './util.js';
-import { CHAPTER1_GOALS, TRACKS } from '../content/chapters/ch1.js';
+import { CHAPTER1_GOALS, TRACKS, OWN_KINDS } from '../content/chapters/ch1.js';
 
 /** How many of `n` counted goals open the next chapter at `bp` (8000 = 80 %): rounded UP, integer arithmetic. */
 export const goalsNeeded = (n, bp = ECON.chapter1.needBp) => Math.floor((n * bp + 9999) / 10000);
-export { CHAPTER1_GOALS, TRACKS };
+export { CHAPTER1_GOALS, TRACKS, OWN_KINDS };
+/** The goals of chapter 1 that this life counts: a goal that carries `rules: n` exists from rules n on. */
+export const goals1 = (st) => CHAPTER1_GOALS.filter((x) => x.rules == null || (st.rules | 0) >= x.rules);
+/** How many different kinds of own decision this life has taken so far (rules ≥ 5; state.chapter.own = {kind: month}). */
+export const ownKinds = (st) => (st.chapter && st.chapter.own ? Object.keys(OWN_KINDS).filter((k) => st.chapter.own[k] != null).length : 0);
+/**
+ * Rules ≥ 5: remember that the player took a decision of this kind (once per kind; the month it was first taken).
+ * Called by the month (job, plan, card — sim/month.js) and by the flow machine (place — flow.js). Nothing else changes.
+ */
+export function markOwn(st, kind) {
+  if (!rulesOf(st).v5 || !st.chapter || !Object.prototype.hasOwnProperty.call(OWN_KINDS, kind)) return false;
+  if (!st.chapter.own) st.chapter.own = {};
+  if (st.chapter.own[kind] != null) return false;
+  st.chapter.own[kind] = st.month; return true;
+}
+
 
 /** Household spending of month `m`: every expense except the pay-slip tax and what a business paid from its own turnover. */
 export function spentIn(st, m) {
@@ -65,6 +80,7 @@ export function updateGoals(st, netSalary, missedNow) {
   set('self', g.selfStreak >= c.selfMonths);
   set('clean', g.done.clean != null ? cleanNow : g.cleanStreak >= (ch.lost.clean != null ? c.cleanRegain : c.cleanMonths));
   set('grow', netWorth(st) >= g.openNetWorth + outgo * c.growMonths);
+  if (rulesOf(st).v5) set('own', ownKinds(st) >= ECON.v5.ownKinds);
   if (g.completedMonth == null && chapterStatus(st).holding && st.arrears.balance === 0 && !st.arrangement) { g.completedMonth = m; note(st, 'chapter-open', 1); }
 }
 const debts = (st) => st.loans.reduce((s, l) => s + l.balance, 0) + st.overdraft.balance + st.arrears.balance + (st.arrangement ? st.arrangement.balance : 0);
@@ -81,8 +97,8 @@ const inSeason = (st, m) => Array.isArray(st.assets) && st.assets.some((a) => a 
  *   rows[].lost      the month a held goal stopped counting (null when it holds or was never reached)
  */
 export function chapterStatus(st) {
-  const total = CHAPTER1_GOALS.length, need = goalsNeeded(total), g = st.goals, c = ECON.chapter1, v3 = !!rulesOf(st).tracks, ch = st.chapter || { earn: 0, lost: {} };
-  const done = CHAPTER1_GOALS.filter((x) => g.done[x.id] != null).map((x) => x.id);
+  const LIST = goals1(st), total = LIST.length, need = goalsNeeded(total), g = st.goals, c = ECON.chapter1, v3 = !!rulesOf(st).tracks, ch = st.chapter || { earn: 0, lost: {} };
+  const done = LIST.filter((x) => g.done[x.id] != null).map((x) => x.id), must = LIST.filter((x) => x.must), mustOk = must.every((x) => g.done[x.id] != null);
   const outgo = st.household && st.household.housing ? monthlyOutgo(st) : 0, nw = v3 ? netWorth(st) : st.household.cash + (Array.isArray(st.assets) ? st.assets.reduce((s, a) => s + (a && a.status === 'active' ? a.book : 0), 0) : 0) - debts(st);
   const num = {
     work: () => { const have = v3 ? ch.earn : st.work.employedMonths; return { have, need: c.workMonths, unit: 'months', progress: `${Math.min(have, c.workMonths)} מתוך ${c.workMonths} חודשים`,
@@ -96,9 +112,11 @@ export function chapterStatus(st) {
     grow: () => { const want = g.openNetWorth + outgo * c.growMonths; return { have: nw, need: want, unit: 'agorot', progress: `שווי נקי ${fmt(nw)}; היעד ${fmt(want)}`,
       counts: v3 ? `נספר רק כל עוד זה נכון: השווי הנקי — מזומן, ועוד מה שאפשר לקבל היום על עסק אם סוגרים אותו, פחות כל החובות — גבוה ממה שהיה בגיל 18 (${fmt(g.openNetWorth)}) בשלושה חודשי הוצאות לפחות. מחיר ששולם על חנות לא נספר כשווי.` : `נספר בפעם הראשונה שהשווי הנקי גבוה ממה שהיה בגיל 18 (${fmt(g.openNetWorth)}) בשלושה חודשי הוצאות.` }; },
   };
-  const rows = CHAPTER1_GOALS.map((x) => ({ id: x.id, track: x.track, tracks: v3 ? x.tracks.slice() : [x.track], trackNames: (v3 ? x.tracks : [x.track]).map((t) => TRACKS[t]), text: v3 ? x.text : x.legacy, keep: v3 ? x.keep : 'once',
-    done: g.done[x.id] != null, since: g.done[x.id] == null ? null : g.done[x.id], lost: v3 && ch.lost[x.id] != null ? ch.lost[x.id] : null, ...num[x.id]() }));
+  if (must.length) num.own = () => { const have = ownKinds(st), want = ECON.v5.ownKinds, own = ch.own || {}; return { have, need: want, unit: 'kinds', progress: `${Math.min(have, want)} מתוך ${want} סוגי החלטות`,
+    counts: 'נספר סוג של החלטה בפעם הראשונה שהיא התקבלה בידיים שלך. הסוגים: ' + Object.keys(OWN_KINDS).map((k) => (own[k] != null ? '✔ ' : '○ ') + OWN_KINDS[k]).join(' · ') + '. הטלת קובייה, וכרטיס שנענה לבד כי לא הגיעה תשובה, לא נספרים. בלי היעד הזה הפרק לא מושלם.' }; };
+  const rows = LIST.map((x) => ({ id: x.id, track: x.track, tracks: v3 ? x.tracks.slice() : [x.track], trackNames: (v3 ? x.tracks : [x.track]).map((t) => TRACKS[t]), text: v3 ? x.text : x.legacy, keep: v3 ? x.keep : 'once',
+    ...(x.must ? { must: true } : {}), done: g.done[x.id] != null, since: g.done[x.id] == null ? null : g.done[x.id], lost: v3 && ch.lost[x.id] != null ? ch.lost[x.id] : null, ...num[x.id]() }));
   const tracks = {}; for (const t of Object.keys(TRACKS)) { const of = rows.filter((r) => r.tracks.includes(t)); tracks[t] = { name: TRACKS[t], total: of.length, done: of.filter((r) => r.done).length }; }
-  return { chapter: 1, total, need, done, missing: CHAPTER1_GOALS.filter((x) => g.done[x.id] == null).map((x) => x.id), open: done.length >= need || g.completedMonth != null, holding: done.length >= need, completedMonth: g.completedMonth,
-    rows, tracks, rule: `הפרק מושלם, והפרק הבא נפתח, כש־${need} מתוך ${total} היעדים מתקיימים באותו יום חיובים, בלי חשבון שלא שולם ובלי הסדר חוב פעיל. פרק שהושלם נשאר כזה.` };
+  return { chapter: 1, total, need, done, missing: LIST.filter((x) => g.done[x.id] == null).map((x) => x.id), open: (done.length >= need && mustOk) || g.completedMonth != null, holding: done.length >= need && mustOk, completedMonth: g.completedMonth,
+    rows, tracks, rule: `הפרק מושלם, והפרק הבא נפתח, כש־${need} מתוך ${total} היעדים מתקיימים באותו יום חיובים` + (must.length ? ` — והיעד "${must[0].text.split(':')[0]}" חייב להיות אחד מהם —` : ',') + ' בלי חשבון שלא שולם ובלי הסדר חוב פעיל. פרק שהושלם נשאר כזה.' };
 }

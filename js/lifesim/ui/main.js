@@ -61,7 +61,7 @@ function absorb(a, r, events) {
   else if (t === 'land' || t === 'revisit') {
     if (t === 'revisit') ui.turnNotes = [];
     const turn = st.flow.cur, name = t === 'land' && turn && turn.to != null ? L.board.squareAt(turn.to).name : null;
-    ui.last = { title: t === 'revisit' ? 'חזרת להצעה הפתוחה' : 'נחתת על: ' + name, text: r.landed ? r.landed.text : r.scene ? 'נכנסים לסצנה.' : null, amount: r.landed ? r.landed.amount : 0,
+    ui.last = { title: t === 'revisit' ? 'חזרת להצעה הפתוחה' : 'נחתת על: ' + name, text: r.landed ? r.landed.text : r.scene ? 'נכנסים לסצנה.' : r.choice ? 'יש כאן בחירה קטנה: ' + r.choice.label + '.' : null, amount: r.landed ? r.landed.amount : 0,
       time: r.time ? r.time.lines : [], events, story: ui.turnNotes, dice: t === 'land' ? ui.dice : null, lines: r.landed && r.landed.unpaid > 0 ? ['לא היה מספיק בחשבון: ' + L.money.fmt(r.landed.unpaid) + ' נשארו כחוב שלא שולם.'] : [] };
     if (r.scene) { ui.sceneLast = null; ui.lastLine = null; ui.tab = 'board'; ui.sceneTab = 'known'; wantFocus = '#lsH'; }
     ui.sceneTurn = !!r.scene;
@@ -70,7 +70,8 @@ function absorb(a, r, events) {
   else if (t === 'talk') { ui.lastLine = null; ui.sceneTab = 'talk'; wantFocus = '#lsDlgH'; }
   else if (t === 'apply') {
     const p = ui.applying || {}, res = r.result || {};
-    if (p.scope === 'board' && p.kind === 'consult') {
+    if (p.scope === 'short') { if (ui.last && r.landed) { ui.last.text = r.landed.text; ui.last.amount = r.landed.amount; announce(r.landed.text); } }
+    else if (p.scope === 'board' && p.kind === 'consult') {
       if (r.applied) { ui.advLast = { topic: res.topic, consumed: res.consumed, answer: res.answer }; ui.tab = 'advisor'; wantFocus = '#advAnsH'; announce('התשובה של היועץ הגיעה.'); }
       else { ui.error = r.text || 'השאלה לא נשלחה. שום שאלה לא נוצלה.'; announce(ui.error); }
     } else if (p.scope === 'board') {
@@ -92,6 +93,7 @@ function absorb(a, r, events) {
     else if (ui.sceneTurn) ui.last = { title: 'חזרת ללוח בלי להחליט', lines: ['שום דבר לא אבד: מה ששאלת ובדקת שמור, וההצעה נשארת פתוחה עד סוף התוקף שלה.'], time: keep.time, events: keep.events, dice: keep.dice, story };
     ui.sceneTurn = false; ui.sceneLast = null; ui.lastLine = null; ui.sceneStuck = false; wantFocus = wantFocus || '[data-k="roll"]';
   } else if (t === 'confirm') ui.applying = { ...st.flow.cur.pending };
+  else if (t === 'cancel' && r.landed) { if (ui.last) { ui.last.text = r.landed.text; ui.last.amount = 0; } ui.applying = null; announce(r.landed.text); }      // a small choice of the turn that was given up
   else if (t === 'plan' && a.choice && a.choice.apply) store.setPrefs({ lastApply: a.choice.apply, ...(store.prefs().keep ? { keep: a.choice.apply, keepHours: a.choice.hours || 'full' } : {}) });
 }
 /** The engine's own next step for a state that needs no decision from the player (null when the player must act). */
@@ -207,7 +209,7 @@ const ctx = {
 function dialogModel() {
   const st = store && store.state;
   if (ui.ask) return { ...ui.ask, engine: false };
-  if (ui.screen === 'game' && st && st.flow.state === 'confirm') { const p = st.flow.cur.pending; return { id: p.id, title: p.label, lines: p.lines, cost: p.cost, time: p.time || null, oddsBp: p.oddsBp, yes: p.insult ? 'להציע בכל זאת' : p.kind === 'consult' ? (p.question === 0 ? 'לפתוח את התשובה השמורה' : 'לשאול (שאלה אחת)') : 'לאשר', engine: true, exit: p.exit, insult: p.insult || null, question: p.kind === 'consult' && p.scope === 'board' ? p.question : null }; }
+  if (ui.screen === 'game' && st && st.flow.state === 'confirm') { const p = st.flow.cur.pending; return { id: p.id, title: p.label, lines: p.lines, cost: p.cost, time: p.time || null, oddsBp: p.oddsBp, no: p.no || null, yes: p.scope === 'short' ? 'לשלם' : p.insult ? 'להציע בכל זאת' : p.kind === 'consult' ? (p.question === 0 ? 'לפתוח את התשובה השמורה' : 'לשאול (שאלה אחת)') : 'לאשר', engine: true, exit: p.exit, insult: p.insult || null, question: p.kind === 'consult' && p.scope === 'board' ? p.question : null }; }
   return null;
 }
 function confirmYes() {
@@ -219,7 +221,7 @@ function confirmNo() {
   const m = dialogModel(); if (!m) return;
   if (ui.trigger) wantFocus = '[data-k="' + ui.trigger + '"]';
   if (m.engine) send({ type: 'cancel' }); else { ui.ask = null; render(); }
-  announce('בוטל. שום דבר לא השתנה.');
+  if (!m.no) announce('בוטל. שום דבר לא השתנה.');
 }
 function renderDialog() {
   const m = dialogModel();
@@ -236,7 +238,7 @@ function renderDialog() {
     due ? h('p', { class: 'ls-dlg-due', id: 'lsDlgDue' }, due.length ? ['בזמן הזה יגיעו: ', due.map((d, i) => { const dt = L.clock.dateOf(d.day); return [i ? ' · ' : '', rich(d.text), ' (', h('span', { class: 'num' }, dt.dom + '.' + dt.month), ')']; }), '.'] : 'בזמן הזה לא מגיע שום חיוב ושום תשלום.') : null,
     h('div', { class: 'acts' },
       h('button', { class: 'primary', id: 'lsYes', k: 'dlg-yes', act: confirmYes }, m.yes),
-      h('button', { id: 'lsNo', k: 'dlg-no', act: confirmNo }, 'לבטל — בלי עלות'))));
+      h('button', { id: 'lsNo', k: 'dlg-no', act: confirmNo }, m.no || 'לבטל — בלי עלות'))));
   dlg.setAttribute('aria-labelledby', 'lsDlgT');
   if (!dlg.open) { dlg.showModal(); const t = dlg.querySelector('#lsDlgT'); if (t) t.focus(); }
 }

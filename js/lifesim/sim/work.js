@@ -87,8 +87,12 @@ export function stepIncome(st, payer, K, rec = null) {
     const sick = rulesOf(st).wear && rec && rec.energy.before === 0;
     if (sick) { rec.sick = true; note(st, 'sick-days', ECON.v3.zeroPayBp); }
     const gross = sick ? pctBp(payer.gross + extra, ECON.v3.zeroPayBp) : payer.gross + extra, tax = taxOn(gross); netSalary = gross - tax;
-    post(st, K('salary'), 'salary', jobById(payer.id).name + (extra ? ' (כולל משמרות נוספות)' : ''), [['A:cash', netSalary], ['X:tax', tax], ['I:salary', -gross]]);
-    h.cash += netSalary; st.work.employedMonths += 1;
+    // rules ≥ 5: an advance that was paid on the bills day of the hiring month (stepAdvance) is taken off this slip — the
+    // month's pay is the same sum, part of it simply arrived earlier
+    const adv = payer.adv > 0 ? Math.min(payer.adv, netSalary) : 0;
+    post(st, K('salary'), 'salary', jobById(payer.id).name + (extra ? ' (כולל משמרות נוספות)' : '') + (adv ? ' (אחרי המקדמה שכבר התקבלה)' : ''), [['A:cash', netSalary - adv], ['X:tax', tax], ['I:salary', -(gross - adv)]]);
+    if (adv) { payer.adv -= adv; if (payer.adv <= 0) delete payer.adv; }
+    h.cash += netSalary - adv; st.work.employedMonths += 1;
     if (payer.hours === 'part') { st.work.partMonths += 1; if (st.work.partMonths % ECON.time.job.part.expEvery === 0) st.work.expMonths += 1; }   // part-time: experience at half speed
     else st.work.expMonths += 1;
     if (rec) rec.paidExtra = extra;
@@ -97,6 +101,19 @@ export function stepIncome(st, payer, K, rec = null) {
   if (sup > 0) { post(st, K('support'), 'support', 'תמיכה מהמשפחה', [['A:cash', sup], ['I:support', -sup]]); h.cash += sup; }
   if (h.support && h.support.monthsLeft != null && h.support.monthsLeft > 0) h.support.monthsLeft -= 1;
   return netSalary;
+}
+
+/**
+ * Bills day of the hiring month, rules ≥ 5 (ECON.v5.advanceBp): a new worker who got no pay this month receives an advance
+ * on the first salary — a share of its net — and the first pay slip is smaller by exactly that sum. → the advance (agorot)
+ */
+export function stepAdvance(st, K, netSalary) {
+  const bp = rulesOf(st).v5 ? ECON.v5.advanceBp : 0, j = st.job;
+  if (!(bp > 0) || !j || j.since !== st.month || j.ending || j.adv || netSalary > 0) return 0;
+  const adv = pctBp(netPay(j.gross), bp); if (adv <= 0) return 0;
+  post(st, K('advance'), 'advance', 'מקדמה על חשבון המשכורת הראשונה — ' + jobById(j.id).name, [['A:cash', adv], ['I:salary', -adv]]);
+  st.household.cash += adv; j.adv = adv; note(st, 'advance', adv);
+  return adv;
 }
 
 /** Step 8 (part) — the yearly raise: merit (halved in a slowdown) + inflation. */

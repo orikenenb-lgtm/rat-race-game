@@ -25,7 +25,9 @@ import { FLOW_STATES } from './state.js';
 import { CAL } from './content/calendar.js';
 import * as clock from './clock.js';
 import * as board from './board.js';
+import { fmt as fmtMoney } from './money.js';
 import { checkProposal } from './scenes/contract.js';
+import { markOwn } from './sim/goals.js';
 
 export const STATES = FLOW_STATES;
 /** state → the action types it accepts (the single source for allowed(), the tests and the documentation). */
@@ -114,7 +116,17 @@ export function makeFlow({ scenes = {}, handlers = {}, boardDecisions = {} } = {
         board.movePawn(w, c);
         if (!c.timed) { c.time = timeRows(pass(w, CAL.turnDays, env)); c.timed = true; }      // the turn takes its days whatever the dice showed
         if (w.status !== 'active') { toReturn(w); return { ok: true, time: c.time, ended: true }; }
-        if (c.level === 'A') { const res = board.applyShort(w, c.id, c); toReturn(w); return { ok: true, time: c.time, landed: res }; }
+        if (c.level === 'A') {
+          const ch = board.shortChoice(w, c);                       // rules ≥ 5: a small spend that is a want is the player's choice
+          if (ch) {
+            c.pending = { id: 'short:' + c.id, scene: 'board', instance: 'square-' + c.to, kind: 'short', label: ch.memo, no: 'הפעם לא',
+              lines: [`${ch.memo}: המחיר ${fmtMoney(-ch.amount)}.`, 'אפשר לשלם וליהנות מזה, ואפשר לוותר הפעם. ויתור לא עולה כלום.', ch.energy ? `מי שהולך על זה מקבל גם קצת מנוחה: אנרגיה +${ch.energy}.` : null].filter(Boolean),
+              cost: { money: -ch.amount, days: 0 }, confirm: true, exit: true, scope: 'short' };
+            w.flow.state = 'confirm';
+            return { ok: true, time: c.time, choice: { id: c.pending.id, label: ch.memo, amount: ch.amount } };
+          }
+          const res = board.applyShort(w, c.id, c); toReturn(w); return { ok: true, time: c.time, landed: res };
+        }
         const sq = board.squareAt(c.to), scene = scenes[sq.scene]; if (!scene) throw new Error('flow: square ' + c.to + ' needs scene ' + sq.scene);
         const r = scene.enter(w, { turnId: c.id });
         if (!r.ok) { c.applied = { type: c.type, text: r.text, amount: 0, none: true }; toReturn(w); return { ok: true, time: c.time, landed: c.applied }; }
@@ -160,15 +172,18 @@ export function makeFlow({ scenes = {}, handlers = {}, boardDecisions = {} } = {
     applying: {
       apply(w, a, env) {
         const c = w.flow.cur, p = c.pending;
+        if (p.scope === 'short') { const res = board.applyShort(w, c.id, c); c.pending = null; toReturn(w); return { ok: true, applied: true, landed: res, result: { lines: [res.text] } }; }
         if (p.scope === 'board') {
           const d = own(boardDecisions, p.kind); if (!d) throw new Error('flow: no board decision ' + p.kind);
           const r = d.apply(w, p);
+          if (r.ok) markOwn(w, 'place');                           // rules ≥ 5: a decision taken on the board counts for chapter 1's `own` goal
           w.flow.cur = null; w.flow.state = 'board-ready';
           return r.ok ? { ok: true, applied: true, result: r.result } : { ok: true, applied: false, reason: r.reason, text: r.text };
         }
         const r = sceneOf(w).apply(w, c.scene.instance, p, { advance: (days) => timeRows(pass(w, days, env)) });
         c.pending = null;
         if (!r.ok) { w.flow.state = 'scene-active'; return { ok: true, applied: false, reason: r.reason, text: r.text }; }   // no longer possible: nothing was applied
+        markOwn(w, 'place');                                       // rules ≥ 5: a decision taken in a scene (an offer, a check, a purchase, a refusal)
         c.last = { id: p.id, kind: p.kind, lines: r.result.lines || [], exit: !!r.exit };
         w.flow.state = r.exit || w.status !== 'active' ? 'returning' : 'scene-active';
         return { ok: true, applied: true, repeat: r.repeat, result: r.result };
@@ -192,6 +207,7 @@ export function makeFlow({ scenes = {}, handlers = {}, boardDecisions = {} } = {
   }
   function dropPending(w) {
     const c = w.flow.cur;
+    if (c.pending && c.pending.scope === 'short') { c.applied = board.skipShort(w, c); c.pending = null; toReturn(w); return { ok: true, landed: c.applied }; }
     if (c.pending && c.pending.scope === 'board') { w.flow.cur = null; w.flow.state = 'board-ready'; }
     else { c.pending = null; w.flow.state = 'scene-active'; }
     return { ok: true };
@@ -238,7 +254,7 @@ export function makeFlow({ scenes = {}, handlers = {}, boardDecisions = {} } = {
       const s = st.flow.state;
       if (s === 'rolling' || s === 'moving') run('skip');
       else if (s === 'dialogue') run('closeDialogue');
-      else if (s === 'confirm') run('cancel');
+      else if (s === 'confirm') { if (st.flow.cur.pending.scope === 'short') break; run('cancel'); }   // a small choice of the turn stays on the table: closing it would decide it
       else if (s === 'applying') run('apply');
       else if (s === 'returning') run('returned');
       else break;

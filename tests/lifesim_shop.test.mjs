@@ -42,7 +42,8 @@ const SEEDS = 500;
   // through the real board, whenever the street is reached: the offer is generate(seed, serial, price level, day) and nothing else
   let viaBoard = 0, reached = 0; const days = new Set();
   for (let s = 1; s <= 60; s++) {
-    const g = L.generateOpening(s, { bg: 'middle' }); play(g, makePilot('decliner', { turns: 60, stopAfterScene: false }), { max: 4000 });
+    // (a life on rules 4 rolls its way there on different days; a rules-5 life is led to the street on its fifth turn — lifesim_balance F)
+    const g = L.generateOpening(s, { bg: 'middle', rules: 4 }); play(g, makePilot('decliner', { turns: 60, stopAfterScene: false }), { max: 4000 });
     const i = g.scenes.list['shop-1']; if (!i) continue; reached++; days.add(i.created);
     const want = SH.generate(s, 1, i.cpiAt, i.created);
     if (model(i) === model(want) && (i.relisted || i.deadline === want.deadline)) viaBoard++;

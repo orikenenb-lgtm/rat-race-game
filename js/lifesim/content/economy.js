@@ -103,6 +103,15 @@ export const ECON = Object.freeze({
     fundNoiseBp: 450,
     // PROPERTY PRICES FALL IN A SLOWDOWN and move more from month to month (content/invest/fund.js MARKET.prop on rules ≤ 4)
     prop: { driftBp: { boom: 70, normal: 30, slow: -70 }, noiseBp: 120 },
+    // THE FIRST BILLS DAY OF A LIFE comes before the first pay can (03-ECONOMY §20.2): a new worker who has not been paid
+    // yet gets this share of the first net pay on the bills day of the hiring month ("מקדמה על חשבון המשכורת הראשונה"),
+    // and the first pay slip is smaller by exactly that sum — no money is added to a life, it arrives twenty days earlier.
+    // Measured against pro-rating the first bills and against a higher opening cash; 0 switches it off.
+    advanceBp: 5000,
+    // CHAPTER 1 IS NOT COMPLETED BY ROLLING THE DICE (content/chapters/ch1.js, goal `own`): how many different KINDS of
+    // decision the player must have taken — a job application, a plan of the month, an answer to a card, a decision at
+    // one of the places on the board. A player who only keeps an application standing has one.
+    ownKinds: 2,
     // A SHOP SELLS WITH THE ECONOMY: the month's turnover × this, by the state of the economy (10000 = no effect)
     bizDemandBp: { boom: 10500, normal: 10000, slow: 8500 },
   },

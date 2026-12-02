@@ -249,7 +249,7 @@ export function problems(st) {
         if (cur.kind === 'turn' && (cur.id !== 't' + (bd.turn + 1) || !isInt(cur.to) || cur.to < 0 || cur.to >= BOARD.ring.length || !Array.isArray(cur.dice))) bad('flow: turn ' + cur.id + ' does not match the board');
         if ((s === 'rolling' || s === 'moving' || s === 'landing') && cur.kind !== 'turn') bad('flow: ' + s + ' without a rolled turn');
         const pd = cur.pending;
-        if (deciding && (!pd || typeof pd !== 'object' || typeof pd.id !== 'string' || typeof pd.kind !== 'string' || !['scene', 'board'].includes(pd.scope))) bad('flow: ' + s + ' without a pending decision');
+        if (deciding && (!pd || typeof pd !== 'object' || typeof pd.id !== 'string' || typeof pd.kind !== 'string' || !['scene', 'board', 'short'].includes(pd.scope))) bad('flow: ' + s + ' without a pending decision');
         if (!deciding && pd != null) bad('flow: a pending decision in ' + s);
         if (cur.kind === 'board' && !deciding) bad('flow: a board decision in ' + s);
         if ((inScene || (deciding && pd && pd.scope === 'scene')) && (!cur.scene || !has(cur.scene.instance) || list[cur.scene.instance].scene !== cur.scene.id)) bad('flow: ' + s + ' without its scene instance');

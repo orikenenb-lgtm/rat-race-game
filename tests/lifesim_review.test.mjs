@@ -224,7 +224,8 @@ const resigned = (st, edit) => { const s = clone(st); edit(s); return ST.parse(S
 {
   const { business: BZ, ledger: LG } = L;
   const drain = (st, amount) => { LG.post(st, 'm' + st.month + ':test-drain:' + st.ledger.seq, 'test', 'הוצאה לבדיקה', [['X:shock', amount], ['A:cash', -amount]]); st.household.cash -= amount; };
-  const c0 = L.chapterStatus(L.generateOpening(1));
+  // (a life on rules 4: the five goals of the review. Rules 5 add the goal of own decisions — tests/lifesim_balance.test.mjs E)
+  const c0 = L.chapterStatus(L.generateOpening(1, { rules: 4 }));
   eq([c0.total, c0.need, L.goalsNeeded(5), Object.keys(c0.tracks), Object.values(c0.tracks).every((t) => t.total >= 1), c0.rows.find((r) => r.id === 'work').tracks, c0.rows.find((r) => r.id === 'self').tracks],
     [5, 4, 4, ['career', 'business', 'assets', 'stability'], true, ['career', 'business'], ['career', 'business']], 'T five counted goals, ceil(80 %) = 4, four tracks; the two livelihood goals are open to a career and to a business');
   ok(c0.rows.every((r) => r.text && r.progress && r.counts && ['once', 'held'].includes(r.keep) && typeof r.have === 'number' && typeof r.need === 'number') && /4 מתוך 5/.test(c0.rule), 'T every goal says in words and numbers what is counted and how far it is; the rule of the chapter is stated');
@@ -268,7 +269,7 @@ const resigned = (st, edit) => { const s = clone(st); edit(s); return ST.parse(S
   drain(h, h.household.cash); L.tick(h, L.POLICIES.steady(h));
   const lost = L.chapterStatus(h), row = lost.rows.find((r) => r.id === 'cushion');
   eq([lost.done.includes('cushion'), row.done, row.lost, h.chapter.lost.cushion, lost.done.includes('work'), lost.done.includes('self')], [false, false, h.month, h.month, true, true], 'T cash spent to zero: the cushion stops counting that month (and says since when); the milestones "work" and "self" stay');
-  ok(lost.open && lost.completedMonth === before.completedMonth && lost.holding === (lost.done.length >= 4), 'T the chapter that was opened stays open; `holding` says whether enough goals hold now');
+  ok(lost.open && lost.completedMonth === before.completedMonth && lost.holding === (lost.done.length >= lost.need && lost.done.includes('own')), 'T the chapter that was opened stays open; `holding` says whether enough goals hold now');
   ok(h.log.some((e) => e.t === 'goal-lost' && e.d === 'cushion'), 'T the loss is in the log (goal-lost)');
   let back = null; for (let i = 0; i < 12 && back == null; i++) { L.tick(h, L.POLICIES.steady(h)); if (h.goals.done.cushion != null) back = h.month; }
   ok(back != null && h.chapter.lost.cushion == null && h.log.some((e) => e.t === 'goal-regained' && e.d === 'cushion'), 'T the cushion counts again once it is rebuilt (month ' + back + ')');

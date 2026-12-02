@@ -6,6 +6,8 @@
 // choices that can be paid for · a decision scene the pawn landed on (shop, college, estate agent, bank) with at least one
 // action that is available and costs no more than the cash in hand. (The lifestyle and the time plan can always be changed;
 // they are reported separately as "plan" and are NOT counted as the turn's decision.)
+// Rules ≥ 5 add a fourth kind, reported on its own (`small`, and `big` = the three kinds above without it): a small spend
+// the pawn landed on that is a choice — pay for it, or give it up.
 // Players: careful — applies for the best job at once, spends by the cushion (bots.js steady) · easy — comfortable
 // lifestyle, the easiest job (bots.js spender, without its loans) · passive — touches nothing: no application, the opening
 // lifestyle, never answers a card (a player who has not understood the game yet).
@@ -25,19 +27,20 @@ const median = (a) => { const s = a.slice().sort((x, y) => x - y); return s.leng
 /** One life for `turns` board turns. → per turn {cash, red, arr, job, card, scene, decision} */
 export function first(seed, bg, player, turns = 6, rules = 0) {
   const st = L.generateOpening(seed, { bg, ...(rules ? { rules } : {}) }), pilot = makePilot('decliner', { turns, policy: PLAYERS[player] }), out = [];
-  let scene = false, turn = 0;
+  let scene = false, small = false, turn = 0;
   const jobOpen = () => !st.job && !st.plan.apply && L.openJobs(st).length > 0;      // a job to apply for, and no application standing yet
   const cardOpen = () => { const c = G.storyCard(st); return !!c && c.choices.filter((x) => x.enabled).length >= 2; };
   let job = jobOpen(), card = cardOpen();
   for (let n = 0; n < 4000; n++) {
     const a = pilot(st); if (!a) break;
+    if (st.flow.state === 'confirm' && st.flow.cur && st.flow.cur.pending && st.flow.cur.pending.scope === 'short') small = true;      // rules ≥ 5: a small spend that is a choice (pay, or give it up)
     if (st.flow.state === 'scene-active') { const v = G.sceneView(st); if (v && v.actions.some((x) => x.state === 'available' && x.type !== 'leave' && (!x.cost || (x.cost.money || 0) <= st.household.cash))) scene = true; }
     if (player !== 'passive' && st.flow.state === 'board-ready') { const c = G.storyCard(st); if (c && (!st.plan.event || st.plan.event.id !== c.id)) { const on = c.choices.filter((x) => x.enabled), d = on.find((x) => x.id === c.default) || on[0]; if (d) { G.dispatch(st, { type: 'plan', choice: { event: { id: c.id, choice: d.id } } }); } } }
     const r = G.dispatch(st, a); if (!r.ok) throw new Error('first10: ' + JSON.stringify(a) + ' refused: ' + r.reason);
     if (st.flow.state === 'board-ready' && st.board.turn > turn) {
       turn = st.board.turn;
-      out.push({ cash: st.household.cash, red: st.overdraft.balance > 0 || st.arrears.balance > 0, arrears: st.arrears.balance > 0, arr: !!st.arrangement || (st.record && st.record.arrangements > 0), job, card, scene, decision: job || card || scene, day: st.clock.day, working: !!st.job });
-      scene = false; job = jobOpen(); card = cardOpen();
+      out.push({ cash: st.household.cash, red: st.overdraft.balance > 0 || st.arrears.balance > 0, arrears: st.arrears.balance > 0, arr: !!st.arrangement || (st.record && st.record.arrangements > 0), job, card, scene, small, decision: job || card || scene || small, big: job || card || scene, day: st.clock.day, working: !!st.job });
+      scene = false; small = false; job = jobOpen(); card = cardOpen();
     }
   }
   return { turns: out, bad: L.problems(st).length };
@@ -51,7 +54,7 @@ export function run({ seeds = 200, turns = 6, rules = 0 } = {}) {
     for (let t = 0; t < turns; t++) {
       const at = lives.map((l) => l.turns[t]).filter(Boolean);
       row.turn.push({ t: t + 1, cash: Math.round(median(at.map((x) => x.cash)) / 100), cashP10: Math.round(p10(at.map((x) => x.cash)) / 100), red: Math.round(at.filter((x) => x.red).length * 1000 / at.length) / 10,
-        decision: Math.round(at.filter((x) => x.decision).length * 1000 / at.length) / 10, job: Math.round(at.filter((x) => x.job).length * 1000 / at.length) / 10, card: Math.round(at.filter((x) => x.card).length * 1000 / at.length) / 10, scene: Math.round(at.filter((x) => x.scene).length * 1000 / at.length) / 10 });
+        decision: Math.round(at.filter((x) => x.decision).length * 1000 / at.length) / 10, job: Math.round(at.filter((x) => x.job).length * 1000 / at.length) / 10, card: Math.round(at.filter((x) => x.card).length * 1000 / at.length) / 10, scene: Math.round(at.filter((x) => x.scene).length * 1000 / at.length) / 10, small: Math.round(at.filter((x) => x.small).length * 1000 / at.length) / 10, big: Math.round(at.filter((x) => x.big).length * 1000 / at.length) / 10 });
     }
     row.everRed = pc((l) => l.turns.some((x) => x.red)); row.everArrears = pc((l) => l.turns.some((x) => x.arrears)); row.arrangement = pc((l) => l.turns.some((x) => x.arr));
     row.allTurnsDecision = pc((l) => l.turns.every((x) => x.decision)); row.turnsWithDecision = Math.round(lives.reduce((n, l) => n + l.turns.filter((x) => x.decision).length, 0) * 10 / lives.length) / 10;

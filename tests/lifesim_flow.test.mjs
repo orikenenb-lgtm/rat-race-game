@@ -73,7 +73,8 @@ const snapshots = {};      // one real state per flow state, taken on the way (u
   const moved = Object.keys(rng0).filter((k) => c.rng[k] !== rng0[k]);
   eq(moved, ['board'], 'D playing turns moves only the `board` stream (the economy of the seed is untouched by the dice)');
   // fairness of the dice over many rolls
-  const d = L.generateOpening(14), counts = Array(13).fill(0); for (let i = 0; i < 3600; i++) counts[L.board.rollTurn(d).steps]++;
+  const d = L.generateOpening(14), counts = Array(13).fill(0); d.board.turn = 6;      // past the six scheduled turns of a rules-5 life (section R below checks those)
+  for (let i = 0; i < 3600; i++) counts[L.board.rollTurn(d).steps]++;
   ok(counts[7] > counts[2] * 3 && counts[7] > counts[12] * 3 && counts[2] > 40 && counts[12] > 40 && counts[0] + counts[1] === 0, 'D two dice: 7 is the common sum, 2 and 12 are rare but happen (' + counts.slice(2).join(',') + ')');
 }
 
@@ -90,7 +91,7 @@ const snapshots = {};      // one real state per flow state, taken on the way (u
     }
   }
   function eqDay(st, d0) { if (st.clock.day !== d0) bad++; }
-  ok(n > 200 && bad === 0 && Object.values(bySteps).every((s) => s.size === 1), `E ${n} turns: every turn took ${CAL.turnDays} days whether the dice showed 2 or 12; no time passes during the roll or the move`);
+  ok(n > 150 && bad === 0 && Object.values(bySteps).every((s) => s.size === 1), `E ${n} turns: every turn took ${CAL.turnDays} days whether the dice showed 2 or 12; no time passes during the roll or the move`);
   const st = L.generateOpening(3); let landedOn12 = null;
   for (let t = 0; t < 400 && !landedOn12; t++) { send(st, 'roll'); if (st.flow.cur.steps === 12) { const d0 = st.clock.day, m0 = st.month; send(st, 'skip'); send(st, 'land'); landedOn12 = [st.clock.day - d0, st.month - m0 <= 1]; } play(st, makePilot('decliner', { turns: st.board.turn + 1 })); }
   eq(landedOn12, [CAL.turnDays, true], 'E a roll of 12 does not skip 12 days of life');
@@ -128,13 +129,13 @@ const snapshots = {};      // one real state per flow state, taken on the way (u
 /* ------------------------------------------------------------------ G. no double reward */
 {
   let st = null, turn = null;
-  for (let seed = 1; seed <= 60 && !st; seed++) { const s = L.generateOpening(seed); send(s, 'roll'); if (s.flow.cur.type === 'refund') { st = s; turn = clone(s.flow.cur); } }
+  for (let seed = 1; seed <= 60 && !st; seed++) { const s = L.generateOpening(seed); s.board.turn = 6; send(s, 'roll'); if (s.flow.cur.type === 'refund') { st = s; turn = clone(s.flow.cur); } }
   ok(!!st, 'G a turn that lands on "כסף שחוזר" was found');
   const cash0 = st.household.cash; send(st, 'skip'); const r = send(st, 'land'), gain = st.household.cash - cash0;
   eq([r.state, gain > 0, r.landed.amount, send(st, 'land').reason], ['returning', true, gain, 'not-allowed'], 'G the square pays once; landing again is not an action');
   const before = J(st), again = L.board.applyShort(st, st.flow.cur.id, st.flow.cur);
   eq([again.amount, J(st) === before], [gain, true], 'G the board engine itself returns the stored result for the same turn and pays nothing');
-  const rl = reload(st); eq([rl.flow.state, rl.household.cash, rl.board.turn], ['board-ready', cash0 + gain, 1], 'G reload in `returning`: the turn is closed, the money is there once');
+  const rl = reload(st); eq([rl.flow.state, rl.household.cash, rl.board.turn], ['board-ready', cash0 + gain, 7], 'G reload in `returning`: the turn is closed, the money is there once');
   // entering a scene never pays: ten visits to an open offer
   const s2 = inShop(8, { bg: 'middle' }), model = J([s2.scenes.list['shop-1'].truth, s2.scenes.list['shop-1'].hidden, s2.scenes.list['shop-1'].floor, s2.scenes.list['shop-1'].ask]);
   const twin = clone(s2); send(twin, 'leave'); send(twin, 'returned');

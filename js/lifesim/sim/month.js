@@ -28,9 +28,9 @@ import { CAL } from '../content/calendar.js';
 import { planMonth, openMonth, closeMonth, takeBlocks, addStoryEnergy, BLOCKS } from '../time.js';
 import { note } from './util.js';
 import { stepMacro } from './macro.js';
-import { netPay, supportDue, stepWork, stepIncome, yearlyRaise } from './work.js';
+import { netPay, supportDue, stepWork, stepIncome, stepAdvance, yearlyRaise } from './work.js';
 import { livingCost, loanPayments, monthlyOutgo, arrangementDue, collapseWarning, pay, stepBorrow, stepBills, stepRepay, stepSettle, monthEndCredit, stepCollapse, stepMove, arrangementAssets, lifestyleCreep, earnedNow } from './credit.js';
-import { updateGoals } from './goals.js';
+import { updateGoals, markOwn } from './goals.js';
 import { openStake, yieldStake, closeStake } from './business.js';
 import { milestones } from '../advisor.js';
 import { stepMarket, stepFund, draw } from './invest.js';
@@ -149,7 +149,7 @@ export function tickOpen(st, choice = {}, hooks = {}) {
   if (!choice || typeof choice !== 'object') choice = {};
   const R = rulesOf(st);
   st.month += 1;
-  const m = st.month, h = st.household, K = (s) => 'm' + m + ':' + s;
+  const m = st.month, h = st.household, K = (s) => 'm' + m + ':' + s, lifeBefore = h.lifestyle;
   if (choice.lifestyle && ECON.lifestyles.includes(choice.lifestyle)) {
     if (st.arrangement && choice.lifestyle === 'comfortable') note(st, 'lifestyle-refused', 'arrangement');   // not while a debt arrangement runs
     else h.lifestyle = choice.lifestyle;
@@ -158,11 +158,18 @@ export function tickOpen(st, choice = {}, hooks = {}) {
   const rec = R.time ? openMonth(st, choice) : null;             // 0
 
   stepMacro(st);                                                 // 1
+  const lifeWas = lifeBefore, appliedWas = st.work.applied;
   const payer = stepWork(st, choice, rec);                       // 2
   const netSalary = stepIncome(st, payer, K, rec);               // 3
   ensureStream(st, 'story');                                     // 3b — two draws every month, hook or no hook
   const card = next(st, 'story'), followUp = next(st, 'story');
   if (hooks && typeof hooks.story === 'function') hooks.story(st, storyCtx(st, choice, rec, card, followUp));
+  if (R.v5) {                                                    // 3d (rules ≥ 5) — the kinds of own decision chapter 1 counts (sim/goals.js markOwn)
+    if (st.work.applied > appliedWas) markOwn(st, 'job');
+    const p = choice.plan && typeof choice.plan === 'object' ? choice.plan : null;
+    if ((p && ['extra', 'study', 'side', 'people'].some((k) => p[k] > 0)) || choice.hours === 'part' || h.lifestyle !== lifeWas || choice.move != null) markOwn(st, 'plan');
+    if (st.story && st.story.last && Array.isArray(st.story.last.events) && st.story.last.events.some((e) => e.type === 'answered' && !e.auto)) markOwn(st, 'card');
+  }
   st.cycle = { m, rec, netSalary };
   return true;
 }
@@ -175,6 +182,7 @@ export function tickClose(st, choice = {}) {
   const m = st.month, h = st.household, K = (s) => 'm' + m + ':' + s, rec = c.rec, netSalary = c.netSalary;
   st.cycle = null;
   const payerLevel = netSalary > 0 && st.job ? st.job.level || 1 : 0;   // the level the month's salary was paid at (read before a job that ended is cleared)
+  stepAdvance(st, K, netSalary);                                 // 3c (rules ≥ 5) — a new worker's advance on the first pay
   stepBorrow(st, choice, K);                                     // 4
   const missedNow = stepBills(st, K);                            // 5
   if (st.world) { stepMarket(st); stepStudy(st, rec); stepProperty(st); stepFund(st); }   // 5b (schema 5) — the market's month, tuition and study progress, every property, the fund's fee

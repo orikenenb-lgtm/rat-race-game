@@ -40,6 +40,7 @@ export function logLine(e, logForm = 'n') {
   const job = (id) => jobName(L.jobById(id), logForm) || id;
   switch (e.t) {
     case 'hired': return '🎉 התקבלת לעבודה: ' + job(e.d) + '. השכר הראשון יגיע ביום המשכורת הבא.';
+    case 'advance': return 'קיבלת מהעבודה החדשה מקדמה של ' + L.money.fmt(Math.abs(e.d || 0)) + ' על חשבון המשכורת הראשונה. המשכורת הראשונה תהיה קטנה בדיוק בסכום הזה.';
     case 'laid-off': return 'פוטרת מהעבודה (' + job(e.d) + '). החודש הזה עוד משולם.';
     case 'quit': return 'הודעת על עזיבה. החודש הזה עוד משולם.';
     case 'raise': return 'קיבלת העלאה שנתית בשכר.';

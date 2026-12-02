@@ -16,7 +16,11 @@ export const BOARD = Object.freeze({
   types: Object.freeze({
     calm: { level: 'A', name: 'יום רגיל', texts: ['יום רגיל. שום דבר מיוחד לא קרה — וגם זה בסדר.', 'ערב שקט בבית.', 'הליכה בשכונה, בלי תוכניות.'] },
     errand: { level: 'A', name: 'סידור קטן', amount: [40, 240, 10], account: 'X:errand',
-      memos: ['תיקון פנצ׳ר באופניים', 'מתנה ליום הולדת של חבר', 'מטען חדש לטלפון', 'כרטיסייה לאוטובוס', 'תרופות מבית המרקחת', 'ארוחה בחוץ עם חברים'] },
+      memos: ['תיקון פנצ׳ר באופניים', 'מתנה ליום הולדת של חבר', 'מטען חדש לטלפון', 'כרטיסייה לאוטובוס', 'תרופות מבית המרקחת', 'ארוחה בחוץ עם חברים'],
+      // RULES ≥ 5 (the second review, M3 / M4). `wants`: the memos (by index) that are a CHOICE — the player pays and gets
+      // `energy`, or gives it up and pays nothing. The others are needs: paid from the account only — never from the
+      // overdraft and never as an unpaid bill; with too little in the account a cheaper way is found, with nothing it waits.
+      wants: [1, 5], energy: 1 },
     refund: { level: 'A', name: 'כסף שחוזר', amount: [30, 180, 10], account: 'I:other',
       memos: ['חבר החזיר חוב קטן', 'זיכוי על חיוב כפול', 'מכרת ספרים ישנים', 'החזר על מוצר שהוחזר לחנות'] },
     news: { level: 'A', name: 'חדשות כלכליות' },
@@ -28,6 +32,11 @@ export const BOARD = Object.freeze({
     bank: { level: 'B', name: 'הבנק', scene: 'bank' },
     career: { level: 'A', name: 'שיחה בעבודה' },
   }),
+  // RULES ≥ 5 — THE FIRST SIX TURNS OF A LIFE ARE SCHEDULED, NOT ROLLED (03-ECONOMY §20.3): the pawn visits, in order, a
+  // meeting in the street (while the first job application is decided), the college, the bank, a small spend that is a
+  // choice, the shop street and one more small choice — so each of the first thirty days has something to decide. The
+  // dice shown are the ones that lead there; the three draws of the `board` stream are made as always. `memo`: the errand.
+  first: Object.freeze([{ to: 4 }, { to: 8 }, { to: 12 }, { to: 14, memo: 5 }, { to: 17 }, { to: 23, memo: 1 }]),
   // 24 squares. Square 0 is home. Two "רחוב המסחר" squares lead to the shop scene.
   // (schema 5: four of the six "יום רגיל" squares became the college, the bank, the estate agent and the talk at work)
   ring: Object.freeze(['calm', 'errand', 'news', 'refund', 'people', 'career', 'errand', 'shop', 'college', 'refund', 'errand', 'news',
