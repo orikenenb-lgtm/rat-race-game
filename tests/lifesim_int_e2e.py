@@ -220,9 +220,9 @@ async def sec_ledger(b):
         const val = (t) => { const neg = /[−-]/.test(t); const d = t.replace(/[^\\d.]/g, ''); return d ? (neg ? -1 : 1) * Math.round(parseFloat(d) * 100) : 0; };
         const vals = rows.map(val), pos = vals.filter((v) => v > 0).reduce((a, c) => a + c, 0), neg = -vals.filter((v) => v < 0).reduce((a, c) => a + c, 0);
         const head = [...sec.querySelectorAll('.ls-lgsum .num, .ls-lgsum b')].map((x) => val(x.textContent)); const txt = sec.querySelector('.ls-lgsum').textContent;
-        const parts = txt.split('·').map((x) => val(x)); if (parts.length !== 3 || Math.abs(parts[0]) !== pos || Math.abs(parts[1]) !== neg || parts[2] !== pos - neg) bad++; }
+        const parts = txt.split('·').map((x) => val(x)), tol = 100 * rows.length; if (parts.length !== 3 || Math.abs(Math.abs(parts[0]) - pos) > tol || Math.abs(Math.abs(parts[1]) - neg) > tol || Math.abs(parts[2] - (pos - neg)) > tol || Math.abs(parts[2] - (Math.abs(parts[0]) - Math.abs(parts[1]))) > 100) bad++; }
       return { bad, n }; }""")
-    check(ok['n'] >= 2 and ok['bad'] == 0, f'ledger: in each of {ok["n"]} months the header (in, out, change) is the sum of the rows under it, to the agora')
+    check(ok['n'] >= 2 and ok['bad'] == 0, f'ledger: in each of {ok["n"]} months the header (in, out, change) is the sum of the rows under it (the screen shows whole shekels, so to a shekel a row; to the agora: node suite lifesim_int M2)')
     await shot(pg, 'ledger_390', full=True); await ctx.close()
 
 # ---------------------------------------------------------------- scene: the phone findings of the second review (S1, S2)

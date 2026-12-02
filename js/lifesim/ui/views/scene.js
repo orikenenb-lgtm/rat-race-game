@@ -82,7 +82,13 @@ export const scene3d = {
     // the sheet is rebuilt on every render: put its scroll back where it was (from the top when another part was opened),
     // then make sure whatever holds the focus is in view
     const sheet = document.getElementById('lsSheet');
-    if (sheet) { const same = S3.sec === ctx.ui.sceneTab && S3.sheetFlow === flow; S3.sec = ctx.ui.sceneTab; S3.sheetFlow = flow; sheet.scrollTop = same ? S3.sheetTop || 0 : 0; const a = document.activeElement; if (a && a !== document.body && sheet.contains(a) && sheet.scrollHeight > sheet.clientHeight) a.scrollIntoView({ block: 'nearest' }); }
+    if (sheet) { const same = S3.sec === ctx.ui.sceneTab && S3.sheetFlow === flow; S3.sec = ctx.ui.sceneTab; S3.sheetFlow = flow; sheet.scrollTop = same ? S3.sheetTop || 0 : 0; const a = document.activeElement; if (a && a !== document.body && sheet.contains(a) && sheet.scrollHeight > sheet.clientHeight) a.scrollIntoView({ block: 'nearest' });
+      // the result of an action that was just taken (its heading holds the focus) is brought to the TOP of the sheet: on a
+      // phone only its title used to show, the lines were under the decision bar (the second review, S1)
+      const res = document.getElementById('lsResult'); if (res && a && res.contains(a) && sheet.scrollHeight > sheet.clientHeight) sheet.scrollTop += res.getBoundingClientRect().top - sheet.getBoundingClientRect().top - 6; }
+    // a phone on its side: the page header would leave the picture half out of view and the hero under the decision bar —
+    // on the way into a scene the picture is brought to the top of the window, once (the second review, S2)
+    if (S3.shownFor !== v.instance && typeof matchMedia === 'function' && matchMedia('(max-height:560px) and (orientation:landscape)').matches) { S3.shownFor = v.instance; slot.scrollIntoView({ block: 'start' }); }
     if (!S3.stage && S3.status === 'none') return start(ctx, v, flow);
     if (!S3.stage) return;
     S3.stage.setReducedMotion(reducedMotion()); S3.stage.pause(false); S3.stage.sync(v, flow);
