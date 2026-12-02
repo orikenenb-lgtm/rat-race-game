@@ -98,7 +98,8 @@ export const ECON = Object.freeze({
     // A LIFESTYLE GROWS WITH EVERYTHING THAT IS EARNED: the share of the pay of the planned extra shifts that counts as
     // income for v4.creep (0 = only the basic pay, as on rules 4)
     creepExtraBp: 10000,
-    // THE FUND SWINGS LIKE A SHARE INDEX: the month's swing around the regime's average (content/invest/fund.js noiseBp on rules ≤ 4)
+    // THE FUND: the month's swing around the regime's average. Measured at 900 (a share index swings about that much) and
+    // LEFT at the value of rules 4 (content/invest/fund.js noiseBp): no balance target moved — balance-log.md, lever L4
     fundNoiseBp: 450,
     // PROPERTY PRICES FALL IN A SLOWDOWN and move more from month to month (content/invest/fund.js MARKET.prop on rules ≤ 4)
     prop: { driftBp: { boom: 70, normal: 30, slow: -70 }, noiseBp: 120 },

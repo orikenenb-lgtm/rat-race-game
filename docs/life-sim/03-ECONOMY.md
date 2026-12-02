@@ -617,3 +617,205 @@ Known and stated: a lifestyle that is always "comfortable" with consumer loans (
 almost never completes chapter 3 — at 75 % of the income above the line it is affordable only from about ₪11,300 net a
 month. A poor background on the assets track completes chapter 3 in 31–39 % of careful lives. The story hook is off in
 these runs (`hooks: {}`), so the costs and gifts of story cards are not in the numbers.
+
+## 19. Rules 5 — the balance pass measured with the story on **[built, schema 6]** — `ECON.rules = 5`, constants in `ECON.v5`
+
+A life keeps the rules number it started with: a rules-3 or rules-4 life is byte-identical to what it was (240 recorded
+lives per rules number, `tests/fixtures/lifesim/golden-rules3|4|5.json`, `tests/lifesim_balance.test.mjs` A) until the
+player accepts the new rules (`upgradeRules` → rules 5). No schema change. The decision log of the pass — every lever
+tried, with before and after — is `docs/life-sim/data/balance-log.md`.
+
+### 19.1 How it is measured now
+
+`node tools/lifesim-chapters.mjs --seeds=200` — 200 seeds × 3 backgrounds × 5 tracks × 5 styles × 144 months = 15,000
+lives, 0 unhealthy checks required. Three things changed in the MEASUREMENT (no life changes because of them):
+
+1. **The story is on** (`game.advance` with the game's own hooks; every style answers the cards from what the card
+   shows). `--story=off` is the comparison column. On rules 4 the story moves chapter-3 completion by −4.5…+8.5 points per
+   cell, 70 of 75 cells by 3 points or less, and the careful median net worth by ₪7K at most: story cards are small money.
+2. **A player whose month does not close moves to a room in a shared flat, and moves back** to a place of its own when
+   three months of what that costs are in the account (a route the game has offered since rules 3; no scripted player
+   used it). The random style gets round to either move in half of the half-years; the spender never moves.
+3. **The greedy style borrows**: the biggest property the bank will finance at the smallest own share (up to three), a
+   shop on the seller's instalments, a bank loan into the fund. The rules-4 definition (extra shifts, no debt) is kept as
+   `hustler`.
+
+The "rules 4" rows below are rules 4 measured this way (`data/chapters-200-r4.json`, story off:
+`data/chapters-200-r4-storyoff.json`) — not the table of §18.3, whose players never moved and never borrowed.
+
+### 19.2 What rules 5 change
+
+| Number (`ECON.v5`) | Rules 4 | Rules 5 | Why |
+|---|---|---|---|
+| `roomLiving` | room: 2,100 / 2,900 / 4,200 | 2,100 / **3,800 / 5,200** | A room in a shared flat splits the rent, not the life: a normal or comfortable month costs what it costs in a place of one's own. Frugal stays, so the lowest part-time pay still holds a room. On rules 4 the room saved ₪2,200 a month and the player who never left it ended richer than the careful one. |
+| `creepExtraBp` | 0 | **10000** | The pay of planned extra shifts is income for the lifestyle (`v4.creep`) like the basic pay. On rules 4 it was saved whole. |
+| `prop` | drift 55 / 25 / −25 bp a month (boom / normal / slowdown), swing ±60 | **70 / 30 / −70, swing ±120** | Property is what the leveraged player holds. On rules 4 it almost never fell (worst calendar year −2.5 % at the 5th percentile). Now: a calendar year −7.6 %…+9.1 % (p5–p95), the deepest fall from a peak 11 % at the median and 26 % at the 90th percentile, year-12 level 84–188 % of the start. |
+| `bizDemandBp` | — | **boom 10500 · normal 10000 · slowdown 8500** | A shop sells with the economy; its rent and wages do not move, so a slowdown takes most of a thin margin. The business track was the richest by ₪60K. |
+| `overdraftBase` | 1,500 | **3,000** | The frame of someone with no pay yet. The first bills day of a life comes before the first pay can (§19.5). |
+| `fundNoiseBp` | 450 | 450 | Measured at 900 and left alone (no effect on any target). |
+
+Read only by a life on rules ≥ 5: `sim/credit.js` (`livingTable`, `extraGross`, the overdraft limit), `opening.js`,
+`sim/invest.js` (`stepMarket`), `sim/business.js` (`monthResult`). `tests/lifesim_balance.test.mjs` B checks each one
+against the same state on rules 4.
+
+### 19.3 Targets and what was measured — 200 seeds, story on
+
+Median net worth at year 12, ₪ thousands (10th percentile in brackets), and chapter 3 completed, %:
+
+| style · background | | career | career+ | assets | business | mixed |
+|---|---|---|---|---|---|---|
+| steady · rich | rules 4, story off | 429 (304) · 93 % | 485 (345) · 100 % | 434 (280) · 100 % | 719 (404) · 100 % | 552 (358) · 100 % |
+|  | rules 4, story on | 436 (302) · 93 % | 486 (345) · 100 % | 434 (280) · 100 % | 719 (403) · 100 % | 559 (362) · 100 % |
+| | **rules 5** | **436 (302) · 93 %** | **490 (335) · 100 %** | **435 (267) · 100 %** | **621 (349) · 100 %** | **565 (344) · 100 %** |
+| steady · middle | rules 4, story off | 281 (154) · 78.5 % | 322 (170) · 85.5 % | 236 (80) · 65.5 % | 420 (153) · 87 % | 357 (173) · 84.5 % |
+|  | rules 4, story on | 282 (154) · 79.5 % | 324 (170) · 84.5 % | 234 (80) · 65.5 % | 420 (152) · 87 % | 358 (173) · 84 % |
+| | **rules 5** | **282 (150) · 79.5 %** | **322 (168) · 83.5 %** | **230 (81) · 65 %** | **338 (109) · 86 %** | **355 (171) · 83.5 %** |
+| steady · poor | rules 4, story off | 265 (160) · 76.5 % | 299 (171) · 86.5 % | 274 (76) · 63.5 % | 386 (166) · 90 % | 308 (173) · 87.5 % |
+|  | rules 4, story on | 261 (158) · 76 % | 294 (173) · 86.5 % | 273 (76) · 63.5 % | 386 (166) · 90 % | 308 (169) · 87 % |
+| | **rules 5** | **228 (150) · 73 %** | **262 (169) · 86 %** | **219 (71) · 61 %** | **278 (106) · 81 %** | **269 (162) · 86 %** |
+| cautious · rich | rules 4, story off | 431 (292) · 92.5 % | 478 (339) · 100 % | 426 (282) · 100 % | 719 (402) · 100 % | 543 (362) · 100 % |
+|  | rules 4, story on | 435 (292) · 92 % | 485 (337) · 100 % | 429 (285) · 100 % | 720 (404) · 100 % | 544 (359) · 100 % |
+| | **rules 5** | **435 (292) · 92 %** | **483 (328) · 100 %** | **432 (274) · 100 %** | **621 (352) · 100 %** | **552 (351) · 100 %** |
+| cautious · middle | rules 4, story off | 287 (150) · 78 % | 324 (162) · 83.5 % | 241 (84) · 63.5 % | 435 (154) · 87 % | 343 (155) · 84.5 % |
+|  | rules 4, story on | 289 (151) · 77 % | 325 (159) · 84.5 % | 242 (85) · 63.5 % | 437 (153) · 87.5 % | 346 (153) · 85 % |
+| | **rules 5** | **289 (149) · 77 %** | **322 (151) · 84 %** | **232 (85) · 63 %** | **362 (117) · 84.5 %** | **346 (151) · 83 %** |
+| cautious · poor | rules 4, story off | 262 (151) · 71.5 % | 298 (160) · 82.5 % | 277 (78) · 63 % | 385 (142) · 85 % | 294 (160) · 82.5 % |
+|  | rules 4, story on | 265 (151) · 72.5 % | 298 (160) · 83 % | 279 (80) · 63 % | 386 (142) · 85.5 % | 299 (160) · 82 % |
+| | **rules 5** | **230 (148) · 68 %** | **259 (152) · 81 %** | **217 (77) · 58 %** | **288 (105) · 78.5 %** | **269 (150) · 79.5 %** |
+| random · rich | rules 4, story off | 388 (272) · 72.5 % | 444 (318) · 99 % | 457 (318) · 100 % | 657 (382) · 100 % | 477 (335) · 100 % |
+|  | rules 4, story on | 391 (275) · 71 % | 443 (327) · 99 % | 462 (322) · 100 % | 656 (386) · 100 % | 474 (342) · 100 % |
+| | **rules 5** | **337 (218) · 69.5 %** | **389 (262) · 99 %** | **410 (250) · 99.5 %** | **556 (282) · 99 %** | **415 (270) · 100 %** |
+| random · middle | rules 4, story off | 269 (156) · 70 % | 320 (193) · 98 % | 320 (180) · 93.5 % | 446 (207) · 97.5 % | 330 (205) · 98 % |
+|  | rules 4, story on | 276 (160) · 71.5 % | 324 (193) · 98 % | 325 (181) · 95.5 % | 441 (216) · 97.5 % | 338 (202) · 98.5 % |
+| | **rules 5** | **222 (98) · 62 %** | **265 (122) · 90 %** | **260 (115) · 79.5 %** | **308 (97) · 90.5 %** | **269 (136) · 89.5 %** |
+| random · poor | rules 4, story off | 241 (148) · 63 % | 281 (177) · 96.5 % | 291 (165) · 92 % | 380 (190) · 96.5 % | 298 (189) · 98 % |
+|  | rules 4, story on | 243 (160) · 64.5 % | 284 (190) · 97.5 % | 296 (165) · 93.5 % | 380 (184) · 97.5 % | 302 (201) · 98 % |
+| | **rules 5** | **168 (79) · 52 %** | **204 (104) · 78.5 %** | **204 (90) · 66 %** | **261 (80) · 85.5 %** | **216 (111) · 83.5 %** |
+| greedy · rich | rules 4, story off | 472 (368) · 84 % | 654 (510) · 100 % | 711 (536) · 100 % | 1031 (694) · 99.5 % | 770 (598) · 100 % |
+|  | rules 4, story on | 466 (370) · 85 % | 643 (502) · 100 % | 724 (542) · 100 % | 1016 (678) · 99.5 % | 770 (593) · 100 % |
+| | **rules 5** | **463 (378) · 85 %** | **623 (425) · 97.5 %** | **582 (359) · 99 %** | **807 (483) · 98.5 %** | **643 (383) · 99 %** |
+| greedy · middle | rules 4, story off | 327 (205) · 78.5 % | 493 (239) · 83.5 % | 581 (458) · 100 % | 782 (496) · 98.5 % | 590 (453) · 100 % |
+|  | rules 4, story on | 341 (213) · 78 % | 497 (300) · 84 % | 581 (456) · 100 % | 771 (480) · 99 % | 598 (448) · 100 % |
+| | **rules 5** | **343 (243) · 81.5 %** | **417 (273) · 86.5 %** | **406 (235) · 91.5 %** | **520 (323) · 96 %** | **455 (269) · 97 %** |
+| greedy · poor | rules 4, story off | 316 (213) · 83 % | 462 (234) · 78 % | 513 (395) · 99.5 % | 669 (446) · 98 % | 512 (404) · 100 % |
+|  | rules 4, story on | 321 (219) · 79 % | 461 (268) · 82 % | 503 (381) · 99.5 % | 639 (432) · 96.5 % | 516 (415) · 100 % |
+| | **rules 5** | **278 (205) · 79 %** | **340 (208) · 77.5 %** | **286 (171) · 74.5 %** | **405 (225) · 92.5 %** | **353 (211) · 89 %** |
+| spender · middle | rules 4, story off | 12 (-8) · 0 % | 33 (-4) · 11 % | 46 (-9) · 1 % | 26 (-5) · 14.5 % | 37 (-4) · 12.5 % |
+|  | rules 4, story on | 13 (-8) · 0 % | 34 (-2) · 8 % | 12 (-11) · 0 % | 25 (-7) · 11.5 % | 35 (-3) · 9 % |
+| | **rules 5** | **12 (-8) · 0 %** | **28 (-2) · 9 %** | **10 (-13) · 1 %** | **16 (-9) · 6 %** | **35 (-3) · 8.5 %** |
+
+| Target | Rules 4 (this harness, story on) | Rules 5 | |
+|---|---|---|---|
+| careful median net worth at year 12 ≈ ₪250–450K (middle) | ₪234–420K | ₪230–355K | **met on four tracks**; the assets track is ₪20K under the band (it was ₪16K under) |
+| … rich: at most ₪700K | ₪434–719K (business above) | ₪435–621K | **met** |
+| chapter 3 completed by 40–70 % of human-like lives on every track and background | random 64.5–100 %, cautious 63–100 %, greedy 78–100 %; 3 of 45 cells inside the band | random 52–100 %, cautious 58–100 %, greedy 74.5–99 %; 7 of 45 cells inside | **not met.** Middle: random 62–90.5, cautious 63–84.5, greedy 81.5–97. Poor: random 52–85.5, cautious 58–81, greedy 74.5–92.5. Rich: 69.5–100. See below |
+| careful play: no cell under ~30 % or over ~85 % | 63.5–100 %; 9 of 15 cells over 85 | 61–100 %; 8 of 15 over 85 (five of them rich) | **partly**: nothing is under 30; a rich background completes it in 93–100 % |
+| no dominant track (careful, middle) | completion 65.5–87 %; net worth ₪234–420K, business ₪62K above the next | completion 65–86 %; ₪230–355K, business ₪338K against ₪355K mixed | **met** |
+| greedy: 10th percentile near ₪0–60K, clearly wider spread than cautious | p10 ₪213–480K (middle); p90 − p10 ₪226–603K against ₪271–584K | p10 ₪235–323K (middle), ₪171–225K (poor); p90 − p10 on the borrowing tracks ₪341K, ₪330K, ₪569K, ₪361K against ₪327K, ₪306K, ₪512K, ₪377K | **not met.** The median fell (₪341–771K → ₪343–520K) and the worst tenth of the borrowing tracks fell by ₪27–221K (middle), but it is nowhere near zero and the spread is not clearly wider |
+| imperfect play (random) ends near nothing for its worst tenth | p10 ₪160–216K (middle) | ₪97–136K (middle), ₪79–111K (poor) | **not met**, closer |
+| a poor background on the assets track is not shut out | careful 63.5 %, cautious 63 % (with nobody moving: 38 %, 32 %) | careful 61 %, cautious 58 % | **met** — by the smaller home, a route that exists; nothing was handed out |
+| cautious not below random | −13.5…−32 points on four tracks | −6…−16.5 on four tracks (middle); +2.5…−8 (poor) | **not met**, half as far: the random style stays in the shared flat for years, the cautious one moves out as soon as it can pay |
+
+**Why completion stays above the band.** Chapter 3 is completed with six of seven goals; every style skips the flat
+abroad and holds the rest. Five of those six are a matter of time and of not being in arrears; the sixth, `grow`, is nine
+months of outgo — about ₪65–80K above the net worth at the chapter's opening. A careful median of ₪250–450K at year 12
+(the first target) means almost every life that is not in trouble passes ₪80K at some point in twelve years. The two
+targets pull against each other, and no number of the economy separates them. What does move completion is the goal
+itself — measured as a what-if, in memory only (100 seeds, `g5`, `g2`, `g3` of the log):
+
+| `grow`, months of outgo | careful: middle · poor · rich | cautious: middle · poor | random: middle · poor | greedy: middle · poor |
+|---|---|---|---|---|
+| 9 (as built) | 67–84 · 63–85 · 92–100 | 67–86 · 60–83 | 60–93 · 55–87 | 82–97 · 73–91 |
+| 15 | 58–76 · 40–61 · 89–100 | 52–74 · 37–57 | 53–84 · 39–72 | 73–90 · 30–65 |
+| 24 | 18–54 · 3–32 · 52–94 | 18–50 · 4–30 | 39–70 · 18–57 | 47–73 · 13–41 |
+| 36 | 2–24 · 0–12 · 33–76 | 1–20 · 0–10 | 21–61 · 5–36 | 15–50 · 0–15 |
+
+Fifteen months is the value that brings a middle and a poor background nearest the band without shutting anyone out
+(careful play: no cell under 40 %; a poor background on the assets track 46 %); a rich background stays at 89–100 %.
+
+A single growth number cannot put every background inside the band: the goal is an absolute sum, so it is capital that
+decides it. **It was not shipped**: every number of chapter 3's goals is also written out in the goal's Hebrew text
+(`content/chapters/ch3.js`), which this pass does not own — a changed number with the old sentence would show the player
+two different goals. A change of the goal needs its wording changed in the same commit.
+
+**Why greed has no ruin.** The risks are the model's own and all of them were raised or measured (property that falls in
+a slowdown, a shop that sells less in one, the payment that moves with prime, empty months, repairs, layoffs). The
+leveraged player is kept solvent by the bank: a mortgage is given only while the payment stays inside 35 % of net pay
+plus 70 % of the expected rent, the rent pays most of it, and prime moves inside 4.5–7.5 % in one life. Debt
+arrangements of the greedy style: 0–4.5 % of the lives. A wilder property path (drift 90 / 35 / −120, swing ±150) took
+its worst tenth down by another ₪40–100K and widened it, but meant a fall of 20 % from a peak in the median life and 42 %
+at the 90th percentile — rejected as not believable. A wider prime band was measured and rejected: rates fall when
+prices and jobs do, which cushions the borrower.
+
+### 19.4 Known and stated
+
+- Property bought to let is financed like a first home (a quarter of the price as the own share) and prime barely moves
+  inside one life (§19.6): these two numbers are where a believable downside of leverage would have to come from. Both
+  are in content files with their own wording and screens.
+- The random style's worst tenth of a poor background has a debt arrangement in 16.5–20 % of the lives and still ends
+  with ₪79–111K.
+- `story.js` estimates a life's monthly outgo for its card conditions from `ECON.living` — for a life in a shared flat on
+  rules 5 with a normal or comfortable lifestyle that estimate is ₪900–1,000 lower than what bills day charges
+  (`livingTable`). No test depends on it; the owner of the story should read `credit.livingTable(st)`.
+- Chapter 2 and chapter 1 were not touched. The spender ends as before (median ₪10–35K, middle).
+
+### 19.5 The first board turns — `node tools/lifesim-first10.mjs --seeds=200 --turns=12`
+
+Through `game.dispatch` with the story on; three players (careful: applies at once, spends by the cushion · easy:
+comfortable lifestyle, the easiest job · passive: touches nothing) × three backgrounds.
+
+| | turns 1–6 (the first 30 days) | first bills day (turn 8) | first pay (turn 12) |
+|---|---|---|---|
+| cash, median — rich | ₪37,000 → ₪36,850 | ₪34,274 (careful) | ₪40,662 |
+| — middle | ₪15,370 → ₪15,850 | ₪10,974 | ₪16,337 |
+| — poor | ₪2,400 → ₪2,300 | ₪0 | ₪6,710 |
+| in the red (overdraft or an unpaid bill) | **0 % for every background and player** | poor: 92 % (careful), 100 % (easy), 99 % (passive); middle 0.5–1 %; rich 0 | |
+| an unpaid bill — poor, rules 4 → rules 5 | 0 | careful **53.5 % → 13.5 %** · easy 96 % → 68 % · passive 72.5 % → 29 % | |
+| a debt arrangement | 0 | 0 | 0 |
+| a meaningful decision that can be afforded this turn (careful) | turn 1: 100 % (a job to apply for) · turns 2–6: **31, 10, 17.5, 31, 20 %** | 57–71 % from turn 7 | |
+
+- **Nobody can go broke before the first bills day**: nothing is charged in the first six turns, whatever is done.
+- **A poor background meets its first bills before its first pay.** On rules 4 half of the careful players ended that
+  day with an unpaid bill (a late fee, the dearest interest, and the nine clean months of chapter 1 start again) without
+  having decided anything. The frame of ₪3,000 turns it into an overdraft for most of them. They are still in the red
+  (92 %): the opening cash of the poor templates (₪500–5,000, `content/openings.js`) is less than one month of bills —
+  that is the background, and it is content.
+- **Turns 2–6 are thin**: after the application of turn 1, four turns in five have no decision besides the lifestyle and
+  the time plan (always there, not counted). The answer of the application comes on pay day; a story card or a decision
+  square arrives on 10–31 % of the turns. This is the board's mix and the story's pace, not a number of the economy:
+  not changed here.
+
+### 19.6 Realism — the model's magnitudes next to a plausible Israel-like range
+
+**Not statistics and not advice.** The "plausible range" column is the engineer's rough order of magnitude for the
+mid-2020s, written from general knowledge without a data source; it is there only to show where the game's synthetic
+numbers sit, and every figure in it should be checked against a dated source before anyone relies on it. Model values:
+`content/economy.js`, `content/jobs.js`, `jobs/ladders.js`, `property/market.js`, `scenes/shop.js`, `invest/fund.js`;
+the measured rows are 300 seeds × 144 months through the engine (`/home/claude/audit/balance-runs/macro.mjs`).
+
+| What | Model | Plausible range | |
+|---|---|---|---|
+| Net monthly pay, entry level (age 18–20, full time) | ₪6,324–8,469 (gross ₪6,800–9,300) | about ₪5,500–8,000 net for entry service, trade and support work | in range; the office job is at the top of it |
+| Net pay at level 2 / level 3 | ₪7,241–9,704 / ₪8,539–11,853 | shift leader or technician about ₪7,500–11,000; team leader about ₪9,500–14,000 | in range, low side at level 3 |
+| Deductions from the pay slip | 7 % + 10 % of the part above ₪7,500 (7.0–11.4 % of these salaries) | income tax, national insurance, health and pension together: roughly 12–20 % at these salaries | **outlier, low** — the model has no pension line |
+| Part-time pay (60 %) | ₪3,794–5,189 net | — | consistent with the full-time rows |
+| Rent, a room in a shared flat | ₪1,200 | about ₪1,500–3,200 depending on the city | **outlier, low** (plausible only far from the centre) |
+| Rent, a small place of one's own | ₪2,500 (poor openings: ₪1,800–2,400) | about ₪2,800–5,500; ₪2,200–3,200 far from the centre | low side |
+| Living costs without rent, one person | ₪2,100 (room, frugal) · ₪2,900–5,200 (own place) + up to 65–75 % of net pay above ₪6,500 | about ₪2,500–5,000 | in range |
+| One-room flat, purchase price | ₪248,000–362,000 | about ₪600,000–1,500,000 | **outlier, about a third of a real price** — the whole property ladder is scaled down so a first purchase fits inside 12 years |
+| … its gross rental yield | 5.6–7.0 % a year | about 2.5–4 % | **outlier, high** (follows from the low price: the rent itself, ₪1,160–2,110, is low-plausible) |
+| Storage unit | ₪46,000–78,000, yield 7.8–9.6 % | about ₪60,000–200,000, yield 4–7 % | price low side, yield high |
+| Smallest own share in a mortgage | 25 % (studio), 50 % (storage unit) | 25 % for a first home, 50 % for a property bought to let | **outlier for a flat bought to let** (the game lends as if it were a first home) |
+| Mortgage rate | prime + 1.5 %, fully variable, up to 20 years | a mix of tracks around prime − 0.5 % … prime + 1.5 %, up to 30 years | in range; all-variable is riskier than a real mix |
+| Mortgage payment against income | ₪1,843 a month on a mid studio at prime 6 % = 24 % of ₪7,722 net; the bank's limit is 35 % of net pay + 70 % of the expected rent | payments of about 25–35 % of net income are common; regulation caps it higher | in range |
+| Shop, gross margin | kiosk 30–36 %, toys 38–45 %, flowers 44–52 %, phone repairs 55–65 % | kiosk 20–30 %, toys 35–45 %, flowers 45–60 %, accessories and repairs 50–70 % | in range; the kiosk a little high |
+| Shop, what is left for the owner | 9.5–18.9 % of turnover at the middle of the ranges (₪2,480–3,500 a month on ₪18,000–26,000) | about 5–15 % of turnover for small retail | upper side; the turnover itself is **small** (a real kiosk turns over several times more) — a deliberately small first shop |
+| Shop in a slowdown (rules 5) | turnover × 0.85; in a boom × 1.05 | retail sales fall a few per cent to 10–15 % in a recession | upper side of a plausible fall |
+| Fund (tracks a share index), a calendar year | −9.5 % … +20 % (p5–p95), median +6.2 % before 0.8 % fees | about −20 % … +30 %, long-run average 6–9 % | **outlier: too calm** (lever L4 tried, not needed for any target) |
+| Fund, 12-year average | 5.5 % a year at the median (0.4–10.1 % p10–p90) | 5–9 % nominal | in range |
+| Property prices, a calendar year (rules 5) | −7.6 % … +9.1 % (p5–p95), median +3.4 %; deepest fall from a peak 11 % (median), 26 % (p90) | −10 % … +15 %; falls of 5–15 % locally, 25–35 % in the worst foreign cycles | in range (rules 4 was an outlier: worst year −2.5 %) |
+| Inflation | 2.6 % a year over a life (2.0–3.2 %); any month 1.2–3.8 % | target band 1–3 %, recent years up to about 5 % | in range |
+| Prime rate | starts at 6 %; inside one life 4.5–7.5 % | about 1.6 % (2015–21) to 6.25 % (2023–24) | level in range; **the band inside one life is narrow** (lever L6 tried and rejected) |
+| Consumer loan / overdraft / unpaid bills | prime + 4.5 % (3 % with a guarantor) / + 6.5 % / + 9 % | about prime + 2–8 % / + 5–10 % | in range |
+| Unemployment | 3.2–6.2 % | about 3–5 %, higher in recessions | in range |
+| Unplanned expense | 8 % of the months, ₪500–8,000 | — | a game device |
