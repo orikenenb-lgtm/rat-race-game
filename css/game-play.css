@@ -1661,3 +1661,14 @@ details.shsec .shb{padding-bottom:12px}
   .ctrls #roll small:not([hidden]){margin:0;padding:0 6px;font-size:12px;line-height:1.35}
   .ctrls #sheetBtn{padding:0 8px;font-size:13px}
 }
+/* the 2D board fills the free rect edge to edge and the pawn walks its edge: on a phone (either orientation) the turn chip stands in
+   the middle of the board — over the city, never over the tiles the pawn walks on */
+@media (max-width:520px),(orientation:landscape) and (max-height:500px){
+  body[data-renderer="2d"] #turnChip{top:calc((var(--fr-y0, 0px) + var(--fr-y1, 100vh)) / 2 - 16px);bottom:auto;left:calc((var(--fr-x0, 0px) + var(--fr-x1, 100vw)) / 2);right:auto;
+    max-width:calc(var(--fr-x1, 100vw) - var(--fr-x0, 0px) - 120px);transform:translate(-50%,6px)}
+  body[data-renderer="2d"] #turnChip.on{transform:translate(-50%,0)}
+  :root[data-motion=reduce] body[data-renderer="2d"] #turnChip{transform:translate(-50%,0)}
+}
+@media (max-width:520px) and (prefers-reduced-motion:reduce),(orientation:landscape) and (max-height:500px) and (prefers-reduced-motion:reduce){
+  :root:not([data-motion=full]) body[data-renderer="2d"] #turnChip{transform:translate(-50%,0)}
+}
