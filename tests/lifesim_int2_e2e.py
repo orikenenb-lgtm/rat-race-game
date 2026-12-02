@@ -67,7 +67,7 @@ def envmods(pg): return [u for u in pg.reqs if any(m in u for m in ENVMOD.values
 async def shot(pg, name):
     """The picture at the top of the window and the card under it (what a player sees when the card is on the table)."""
     await pg.evaluate("document.getElementById('lsStorySlot') ? document.getElementById('lsStorySlot').scrollIntoView({ block: 'start' }) : document.getElementById('lsStory').scrollIntoView({ block: 'start' })")
-    await pg.evaluate(f"{HAS} && {ST}.debug.advance(0)"); await pg.wait_for_timeout(150); await pg.screenshot(path=SHOT + name + '.png')
+    await pg.evaluate(f"{HAS} && {ST}.debug.advance(3)"); await pg.wait_for_timeout(150); await pg.screenshot(path=SHOT + name + '.png')   # 3 s on: a seated person has sat down
 async def to_choices(pg):
     for _ in range(160):
         await ev(pg, f"{ST}.debug.advance(0.25)")

@@ -21,14 +21,14 @@ export const WORK_PLACES = Object.freeze({
   c2_raise_talk: Object.freeze([{ env: CAFE, job: 'service', who: 'employer', pose: 'stand' }]),
   // the office (chapters 2–3): the employer behind a closed door, the newcomer who asks for a loan, the talk the day after the offer
   c3_first_team: Object.freeze([{ env: OFFICE, job: 'office', who: 'employer', role: 'המנהל', pose: 'stand' }]),
-  c3_team_crisis: Object.freeze([{ env: OFFICE, job: 'office', who: null, npc: { name: 'העובד החדש', role: 'עמית לעבודה', g: 'm' }, answer: 'לענות לבקשה', pose: 'stand' }]),
+  c3_team_crisis: Object.freeze([{ env: OFFICE, job: 'office', who: null, npc: { name: 'העובד החדש', role: 'בצוות שלך', g: 'm' }, answer: 'לענות לבקשה', pose: 'stand' }]),
   c3_counter_answer: Object.freeze([{ env: OFFICE, job: 'office', who: 'employer', role: 'המנהל', pose: 'sit' }]),
   // an hour with the mentor at a table: the dream in a number, the offer from Lisbon, the four questions about the fund's contract
   dream_price: Object.freeze([{ env: MEET, who: 'mentor', pose: 'sit' }]),
   c3_lisbon_offer: Object.freeze([{ env: MEET, who: 'mentor', pose: 'sit' }]),
   c3_shortcut_papers: Object.freeze([{ env: MEET, who: 'mentor', pose: 'sit' }]),
   // the written offer from Lisbon, for a life that flew there to see it (variant `saw`): the street, the agent who showed the flats
-  c3_lisbon_after: Object.freeze([{ env: LISBON, variant: 'saw', flag: 'saw_lisbon', who: null, npc: { name: 'הסוכן', role: 'סוכן הדירות בליסבון', g: 'm' }, answer: 'לענות להצעה', pose: 'stand' }]),
+  c3_lisbon_after: Object.freeze([{ env: LISBON, variant: 'saw', flag: 'saw_lisbon', who: null, npc: { name: 'הסוכן', role: 'בליסבון', g: 'm' }, answer: 'לענות להצעה', pose: 'stand' }]),
 });
 /** The 3D models that exist for the other person of each place, by form (view3d/character.js CAST). A form with no model → the plain card. */
 export const WORK_CAST = Object.freeze({ [CAFE]: Object.freeze({ f: 'manager-f' }), [OFFICE]: Object.freeze({ m: 'colleague-m' }), [MEET]: Object.freeze({ m: 'mentor-m' }), [LISBON]: Object.freeze({ m: 'local-m' }) });
