@@ -46,13 +46,20 @@ optional `pose: 'sit'`) — no cast, nobody in the room; `points[].anchor` ∈ h
 - **Seats**: the desk chair and the edge of the bed (home), a chair at the table (flat). The step onto a seat and back is
   the only place where the character crosses the collision rectangles. The other person has a seat too (the bed edge, the
   second chair). There is no `sit_talk` clip in use: a seated conversation is the sitting clip with the upper body of talk / listen.
+  The rooms ask for an **upright seat** (`anim.play('sit', { upright: true })`, opt-in; the shop and the character QA page do not):
+  the library's sitting idle is a slouch with the chin on the hand, so above the pelvis the body is the `listen` clip (or the running
+  gesture) at 40 : 1 against the sitting clip, and the chest and the head are levelled procedurally (80 % / 65 % of their tilt from the
+  rest pose is taken out at the spine and at the neck).
 - **Markers**: the layout of the street stage (beside the anchor, a leader, never on a person, ≥ 50 px apart, the rest in
   the chip), with the people's boxes read from the bones, so a seated person is where they sit.
 - **Light**: the shop's inside preset (asserted equal in the Node suite; exposure 1.04 in the home). The window is the
   kit's frame with a transparent pane, a flat bright sky behind it and an additive patch of daylight on the floor — not a light source.
 - **Shadows**: contact blobs under furniture and people on every tier; the key light's shadow map on medium (1024²) and high (2048²).
 - **Tone**: generated props are multiplied by the shared tint; a file can also be desaturated in the shader
-  (`sat`): armchair 40 %, folding chair 34 %, low table 60 %, rug 70 %, suitcase 80 %.
+  (`sat`): armchair 24 %, folding chair 34 %, low table 60 %, wardrobe 62 %, rug 70 %, suitcase 80 %. A dressing may restyle a file
+  (`dress.files`): in the struggling home the same bed and wardrobe files are drawn at 28 % / 38 % of their colour.
+- **Walls**: marks are `[wall, along, y, w, h, colour, frame?, kind?]` — `poster` / `view` put simple shapes on the sheet, `mat` is a framed
+  picture with a mount, `soft` is a damp stain drawn as one small soft texture (no outline).
 
 ## 4. Measured: downloads (uncompressed, as the test server sends them; `data/download-env.json`)
 
@@ -61,36 +68,41 @@ Everything the QA page downloads for the room — three.js, the code, the player
 
 | Environment / dressing | low | medium | high | props (medium / high) | draw calls · triangles a frame (low / medium / high) |
 |---|---|---|---|---|---|
-| `home-room` / `rich` | 2.43 MB (24 files) | 3.87 MB (29) | 5.28 MB (35) | 5 / 11 | 12 · 18,302 / 26 · 99,302 / 38 · 171,124 |
-| `home-room` / `middle` | 2.43 MB (24 files) | 3.87 MB (29) | 4.88 MB (33) | 5 / 9 | 12 · 17,988 / 26 · 98,678 / 34 · 147,678 |
-| `home-room` / `poor` | 2.43 MB (24 files) | 3.72 MB (28) | 4.55 MB (30) | 4 / 6 | 12 · 17,730 / 24 · 92,568 / 28 · 134,340 |
-| `flat-first` / `moving-in` | 2.39 MB (24 files) | 3.88 MB (32) | 4.71 MB (35) | 8 / 11 | 13 · 18,052 / 35 · 107,646 / 41 · 155,892 |
-| `flat-first` / `settled` | 2.39 MB (24 files) | 3.88 MB (32) | 4.81 MB (35) | 8 / 11 | 12 · 18,376 / 34 · 108,300 / 40 · 159,146 |
+| `home-room` / `rich` | 2.43 MB (24 files) | 3.87 MB (29) | 5.29 MB (35) | 3 / 3 | 12 · 18,446 / 26 · 99,590 / 38 · 171,412 |
+| `home-room` / `middle` | 2.43 MB (24 files) | 3.87 MB (29) | 4.88 MB (33) | 3 / 3 | 12 · 18,144 / 26 · 98,990 / 34 · 147,990 |
+| `home-room` / `poor` | 2.43 MB (24 files) | 3.73 MB (28) | 4.55 MB (30) | 3 / 3 | 13 · 17,660 / 25 · 92,426 / 29 · 134,198 |
+| `flat-first` / `moving-in` | 2.39 MB (24 files) | 3.89 MB (32) | 4.72 MB (35) | 3 / 3 | 14 · 18,018 / 36 · 107,576 / 42 · 155,822 |
+| `flat-first` / `settled` | 2.39 MB (24 files) | 3.89 MB (32) | 4.82 MB (35) | 3 / 3 | 13 · 18,414 / 35 · 108,374 / 41 · 159,220 |
 
-(The table is rewritten from `download-env.json` after the last full run; triangles include the shadow pass on medium and high.)
+(The table is rewritten from `download-env.json` after the last full run — 2026-12-02, commit `0b287d0`; triangles include the shadow pass on medium and high.)
 
 ## 5. Tests
 
 `node tests/lifesim_env.test.mjs` — data, navigation, anchors, action-list parity, asset integrity, budgets from the files.
 `tests/lifesim_env_e2e.py` — sections gate, load (360×640, 390×844, 844×390, 1280×800), walk, keys, npc, dress, budget, lost,
-fail, motion, cycles, axe, shots. Counts of the last run: the branch's final report and `/home/claude/audit/env-runs/`.
+fail, motion, cycles, axe, shots (the tiers of every dressing at 390 and 1280, and the seated conversation of each room). Counts of the last run: the branch's final report and `/home/claude/audit/env-runs/`.
 
-## 6. What does not look good yet (looked at in `/home/claude/audit/shots/life-env/`)
+## 6. What does not look good yet (looked at in `/home/claude/audit/shots/life-env/`, round of 2026-12-02)
 
+Fixed in this round: the seated slouch (people now sit upright and look at each other — `sit_talk_*.png`), the red-orange wardrobe,
+the blank poster rectangles, the stepped damp stain, the same green bed in the struggling home, the red armchair, the chair standing
+40 cm from the flat's table.
+
+Still not good:
 - **Two styles side by side.** Walls, floor, door, window, curtain and every low-tier piece are flat kit colour; the generated
-  props on medium / high are painted and darker. On medium the mix is visible inside one picture (a painted bed next to a
-  flat kit rug, bedside table and backpack; in the flat a painted mattress next to a flat low table) — `*_medium_*.png`.
-- **The low tier is a different room in colour**: lighter wardrobe, a grey blanket in the struggling home where the prop's
-  blanket is green on medium / high (the prop has one texture; the dressing cannot recolour it) — `home-room_poor_low_390.png` vs `home-room_poor_medium_390.png`.
-- **The picture is narrower than the room on a phone**: with the character on the east side the bed (home) and the mattress
-  (flat) are cut by the left edge — `flat-first_*_390.png`.
-- **Non-uniform scaling**: the bed is squeezed to 62 % of its width, the wardrobe to 73 % × 55 %, the bookshelf to 60 % × 45 %
-  to be furniture-sized; the wardrobe's doors and the bed's frame look slightly narrow.
-- **The damp stain** of the struggling home and of the flat is a stepped block of flat colour, not a soft stain — `home-room_poor_*_1280.png`.
-- **The armchair** of the well-off room stands in the front corner, is cut by the caption line and still reads red-brown — `home-room_rich_high_1280.png`.
-- **Sitting**: the sitting idle is the library's slouch with the chin on the hand (also for a parent); at the desk the player
-  sits with the back to the camera; the chair at the flat's table stands 40 cm out from the table; sitting down takes about
-  3 s and getting up about 3.5 s; a seated person's feet are not checked against the furniture in front.
+  props on medium / high are painted. On medium the mix is inside one picture (a painted bed next to a flat kit rug, bedside table and
+  backpack; in the flat a painted mattress next to a flat low table) — `home-room_middle_medium_1280.png`, `flat-first_moving-in_medium_1280.png`.
+- **The low tier is still a simpler room**: plain blanket and pillow, box furniture; the wardrobe now has the tone of the generated
+  one, the bed does not (grey blanket in the struggling home on low, grey-green on medium / high) — `home-room_poor_low_390.png`.
+- **The picture is narrower than the room on a phone**: the bed (home) and the mattress (flat) are cut by the left edge — `*_390.png`.
+- **Non-uniform scaling**: the bed is squeezed to 62 % of its width, the wardrobe to 73 % × 55 %, the bookshelf to 60 % × 45 %.
+- **Foreground pieces cut by the caption line**: the armchair (well-off), the spare mattress (struggling — a large pale slab in the
+  front corner), the clothes on the floor (middle), the boxes by the flat's table — `home-room_rich_high_1280.png`, `home-room_poor_high_1280.png`.
+- **Wall pictures are flat shapes** (squares and bands), not drawings; the flat's east wall is nearly bare.
+- **Sitting**: the upright seat is a correction on top of clips that were not made for it — arms hang beside the body (no hands on the
+  table or the knees), the head still moves a lot in the talk clip; at the desk the player sits with the back to the camera; sitting
+  down takes about 3 s and getting up about 3.5 s; a seated person's feet are not checked against the furniture in front; on the bed
+  the parent's lower legs cross the bed frame's corner in some frames — `sit_talk_home-room_1280.png`.
 - **People**: the parent stands in the library's idle with the arms a little out; feet slide as in the shop (no foot lock);
   the friend's wave was only checked as "the clip plays", it was not watched frame by frame.
 - **Hebrew labels** (box labels, the note on the wall) are tiny at phone size and were read by their author only.

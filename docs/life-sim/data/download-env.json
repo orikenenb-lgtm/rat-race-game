@@ -1,11 +1,11 @@
 {
  "home-room/rich/low": {
   "totalMB": 2.43,
-  "bytes": 2544094,
+  "bytes": 2548446,
   "files": 24,
   "models": {
-   "hero-n-anims.glb": 269424,
    "hero-n-lo.glb": 463244,
+   "hero-n-anims.glb": 269424,
    "parent-f-lo.glb": 453692,
    "parent-f-anims.glb": 283956
   },
@@ -16,14 +16,14 @@
   },
   "shadowMap": 0,
   "drawCalls": 12,
-  "triangles": 18302,
+  "triangles": 18446,
   "geometries": 12,
   "textures": 8,
   "programs": 8
  },
  "home-room/rich/medium": {
   "totalMB": 3.87,
-  "bytes": 4053978,
+  "bytes": 4058330,
   "files": 29,
   "models": {
    "hero-n-md.glb": 879628,
@@ -43,14 +43,14 @@
   },
   "shadowMap": 1024,
   "drawCalls": 26,
-  "triangles": 99302,
+  "triangles": 99590,
   "geometries": 24,
   "textures": 14,
-  "programs": 13
+  "programs": 14
  },
  "home-room/rich/high": {
-  "totalMB": 5.28,
-  "bytes": 5539670,
+  "totalMB": 5.29,
+  "bytes": 5544022,
   "files": 35,
   "models": {
    "hero-n.glb": 1162288,
@@ -61,13 +61,13 @@
    "old_laptop.glb": 111716,
    "desk_chair.glb": 108376,
    "wardrobe.glb": 151724,
-   "backpack.glb": 160444,
    "guitar.glb": 149424,
+   "backpack.glb": 160444,
    "rug.glb": 86564,
-   "bookshelf.glb": 303420,
    "armchair.glb": 118844,
-   "parent-f.glb": 1128736,
-   "parent-f-anims.glb": 283956
+   "bookshelf.glb": 303420,
+   "parent-f-anims.glb": 283956,
+   "parent-f.glb": 1128736
   },
   "props": {
    "wanted": 11,
@@ -76,14 +76,14 @@
   },
   "shadowMap": 2048,
   "drawCalls": 38,
-  "triangles": 171124,
+  "triangles": 171412,
   "geometries": 40,
   "textures": 20,
-  "programs": 15
+  "programs": 16
  },
  "home-room/middle/low": {
   "totalMB": 2.43,
-  "bytes": 2544094,
+  "bytes": 2548446,
   "files": 24,
   "models": {
    "hero-n-lo.glb": 463244,
@@ -98,24 +98,24 @@
   },
   "shadowMap": 0,
   "drawCalls": 12,
-  "triangles": 17988,
+  "triangles": 18144,
   "geometries": 12,
   "textures": 8,
   "programs": 8
  },
  "home-room/middle/medium": {
   "totalMB": 3.87,
-  "bytes": 4053978,
+  "bytes": 4058330,
   "files": 29,
   "models": {
    "hero-n-md.glb": 879628,
    "hero-n-anims.glb": 269424,
    "single_bed.glb": 209420,
-   "desk_chair.glb": 108376,
-   "parent-f-md.glb": 819460,
    "teen_desk.glb": 108788,
-   "guitar.glb": 149424,
+   "desk_chair.glb": 108376,
    "wardrobe.glb": 151724,
+   "guitar.glb": 149424,
+   "parent-f-md.glb": 819460,
    "parent-f-anims.glb": 283956
   },
   "props": {
@@ -125,28 +125,28 @@
   },
   "shadowMap": 1024,
   "drawCalls": 26,
-  "triangles": 98678,
+  "triangles": 98990,
   "geometries": 24,
   "textures": 14,
-  "programs": 13
+  "programs": 14
  },
  "home-room/middle/high": {
   "totalMB": 4.88,
-  "bytes": 5117406,
+  "bytes": 5121758,
   "files": 33,
   "models": {
-   "hero-n-anims.glb": 269424,
    "hero-n.glb": 1162288,
+   "hero-n-anims.glb": 269424,
    "single_bed.glb": 209420,
-   "old_laptop.glb": 111716,
    "nightstand_lamp.glb": 112768,
-   "wardrobe.glb": 151724,
+   "old_laptop.glb": 111716,
    "desk_chair.glb": 108376,
    "teen_desk.glb": 108788,
+   "wardrobe.glb": 151724,
    "backpack.glb": 160444,
    "guitar.glb": 149424,
-   "parent-f.glb": 1128736,
    "rug.glb": 86564,
+   "parent-f.glb": 1128736,
    "parent-f-anims.glb": 283956
   },
   "props": {
@@ -156,18 +156,18 @@
   },
   "shadowMap": 2048,
   "drawCalls": 34,
-  "triangles": 147678,
+  "triangles": 147990,
   "geometries": 36,
   "textures": 18,
-  "programs": 14
+  "programs": 15
  },
  "home-room/poor/low": {
   "totalMB": 2.43,
-  "bytes": 2544094,
+  "bytes": 2548446,
   "files": 24,
   "models": {
-   "hero-n-anims.glb": 269424,
    "hero-n-lo.glb": 463244,
+   "hero-n-anims.glb": 269424,
    "parent-f-lo.glb": 453692,
    "parent-f-anims.glb": 283956
   },
@@ -177,15 +177,15 @@
    "failed": 0
   },
   "shadowMap": 0,
-  "drawCalls": 12,
-  "triangles": 17730,
-  "geometries": 12,
-  "textures": 8,
+  "drawCalls": 13,
+  "triangles": 17660,
+  "geometries": 13,
+  "textures": 9,
   "programs": 8
  },
  "home-room/poor/medium": {
-  "totalMB": 3.72,
-  "bytes": 3904554,
+  "totalMB": 3.73,
+  "bytes": 3908906,
   "files": 28,
   "models": {
    "hero-n-md.glb": 879628,
@@ -203,27 +203,27 @@
    "failed": 0
   },
   "shadowMap": 1024,
-  "drawCalls": 24,
-  "triangles": 92568,
-  "geometries": 22,
-  "textures": 13,
-  "programs": 13
+  "drawCalls": 25,
+  "triangles": 92426,
+  "geometries": 23,
+  "textures": 14,
+  "programs": 15
  },
  "home-room/poor/high": {
   "totalMB": 4.55,
-  "bytes": 4768650,
+  "bytes": 4773002,
   "files": 30,
   "models": {
    "hero-n.glb": 1162288,
    "hero-n-anims.glb": 269424,
-   "single_bed.glb": 209420,
-   "teen_desk.glb": 108788,
    "old_laptop.glb": 111716,
+   "single_bed.glb": 209420,
    "desk_chair.glb": 108376,
+   "teen_desk.glb": 108788,
+   "backpack.glb": 160444,
    "wardrobe.glb": 151724,
-   "parent-f-anims.glb": 283956,
    "parent-f.glb": 1128736,
-   "backpack.glb": 160444
+   "parent-f-anims.glb": 283956
   },
   "props": {
    "wanted": 6,
@@ -231,100 +231,15 @@
    "failed": 0
   },
   "shadowMap": 2048,
-  "drawCalls": 28,
-  "triangles": 134340,
-  "geometries": 28,
-  "textures": 15,
-  "programs": 13
+  "drawCalls": 29,
+  "triangles": 134198,
+  "geometries": 29,
+  "textures": 16,
+  "programs": 15
  },
  "flat-first/moving-in/low": {
   "totalMB": 2.39,
-  "bytes": 2504686,
-  "files": 24,
-  "models": {
-   "hero-n-lo.glb": 463244,
-   "hero-n-anims.glb": 269424,
-   "friend-m-anims.glb": 286020,
-   "friend-m-lo.glb": 412236
-  },
-  "props": {
-   "wanted": 0,
-   "loaded": 0,
-   "failed": 0
-  },
-  "shadowMap": 0,
-  "drawCalls": 13,
-  "triangles": 18052,
-  "geometries": 13,
-  "textures": 9,
-  "programs": 8
- },
- "flat-first/moving-in/medium": {
-  "totalMB": 3.88,
-  "bytes": 4072122,
-  "files": 32,
-  "models": {
-   "hero-n-md.glb": 879628,
-   "hero-n-anims.glb": 269424,
-   "kitchenette.glb": 162016,
-   "mini_fridge.glb": 50612,
-   "washing_machine.glb": 125288,
-   "mattress_floor.glb": 130972,
-   "floor_lamp.glb": 95608,
-   "folding_chair.glb": 106556,
-   "moving_boxes.glb": 46212,
-   "friend-m-md.glb": 771864,
-   "dining_table_two.glb": 74160,
-   "friend-m-anims.glb": 286020
-  },
-  "props": {
-   "wanted": 8,
-   "loaded": 8,
-   "failed": 0
-  },
-  "shadowMap": 1024,
-  "drawCalls": 35,
-  "triangles": 107646,
-  "geometries": 37,
-  "textures": 18,
-  "programs": 14
- },
- "flat-first/moving-in/high": {
-  "totalMB": 4.71,
-  "bytes": 4941334,
-  "files": 35,
-  "models": {
-   "hero-n.glb": 1162288,
-   "hero-n-anims.glb": 269424,
-   "kitchenette.glb": 162016,
-   "gas_hob.glb": 119896,
-   "mini_fridge.glb": 50612,
-   "floor_lamp.glb": 95608,
-   "mattress_floor.glb": 130972,
-   "coffee_table.glb": 67408,
-   "washing_machine.glb": 125288,
-   "dining_table_two.glb": 74160,
-   "folding_chair.glb": 106556,
-   "moving_boxes.glb": 46212,
-   "suitcase.glb": 121752,
-   "friend-m.glb": 1049360,
-   "friend-m-anims.glb": 286020
-  },
-  "props": {
-   "wanted": 11,
-   "loaded": 11,
-   "failed": 0
-  },
-  "shadowMap": 2048,
-  "drawCalls": 41,
-  "triangles": 155892,
-  "geometries": 45,
-  "textures": 21,
-  "programs": 16
- },
- "flat-first/settled/low": {
-  "totalMB": 2.39,
-  "bytes": 2504686,
+  "bytes": 2509038,
   "files": 24,
   "models": {
    "hero-n-lo.glb": 463244,
@@ -338,25 +253,110 @@
    "failed": 0
   },
   "shadowMap": 0,
-  "drawCalls": 12,
-  "triangles": 18376,
-  "geometries": 12,
-  "textures": 8,
+  "drawCalls": 14,
+  "triangles": 18018,
+  "geometries": 14,
+  "textures": 10,
   "programs": 8
  },
- "flat-first/settled/medium": {
-  "totalMB": 3.88,
-  "bytes": 4072122,
+ "flat-first/moving-in/medium": {
+  "totalMB": 3.89,
+  "bytes": 4076474,
   "files": 32,
   "models": {
    "hero-n-md.glb": 879628,
    "hero-n-anims.glb": 269424,
    "kitchenette.glb": 162016,
    "mini_fridge.glb": 50612,
-   "floor_lamp.glb": 95608,
-   "dining_table_two.glb": 74160,
    "washing_machine.glb": 125288,
    "mattress_floor.glb": 130972,
+   "floor_lamp.glb": 95608,
+   "dining_table_two.glb": 74160,
+   "folding_chair.glb": 106556,
+   "moving_boxes.glb": 46212,
+   "friend-m-anims.glb": 286020,
+   "friend-m-md.glb": 771864
+  },
+  "props": {
+   "wanted": 8,
+   "loaded": 8,
+   "failed": 0
+  },
+  "shadowMap": 1024,
+  "drawCalls": 36,
+  "triangles": 107576,
+  "geometries": 38,
+  "textures": 19,
+  "programs": 14
+ },
+ "flat-first/moving-in/high": {
+  "totalMB": 4.72,
+  "bytes": 4945686,
+  "files": 35,
+  "models": {
+   "hero-n.glb": 1162288,
+   "hero-n-anims.glb": 269424,
+   "kitchenette.glb": 162016,
+   "gas_hob.glb": 119896,
+   "mini_fridge.glb": 50612,
+   "mattress_floor.glb": 130972,
+   "washing_machine.glb": 125288,
+   "coffee_table.glb": 67408,
+   "moving_boxes.glb": 46212,
+   "dining_table_two.glb": 74160,
+   "suitcase.glb": 121752,
+   "folding_chair.glb": 106556,
+   "floor_lamp.glb": 95608,
+   "friend-m.glb": 1049360,
+   "friend-m-anims.glb": 286020
+  },
+  "props": {
+   "wanted": 11,
+   "loaded": 11,
+   "failed": 0
+  },
+  "shadowMap": 2048,
+  "drawCalls": 42,
+  "triangles": 155822,
+  "geometries": 46,
+  "textures": 22,
+  "programs": 16
+ },
+ "flat-first/settled/low": {
+  "totalMB": 2.39,
+  "bytes": 2509038,
+  "files": 24,
+  "models": {
+   "hero-n-lo.glb": 463244,
+   "hero-n-anims.glb": 269424,
+   "friend-m-lo.glb": 412236,
+   "friend-m-anims.glb": 286020
+  },
+  "props": {
+   "wanted": 0,
+   "loaded": 0,
+   "failed": 0
+  },
+  "shadowMap": 0,
+  "drawCalls": 13,
+  "triangles": 18414,
+  "geometries": 13,
+  "textures": 9,
+  "programs": 8
+ },
+ "flat-first/settled/medium": {
+  "totalMB": 3.89,
+  "bytes": 4076474,
+  "files": 32,
+  "models": {
+   "hero-n-md.glb": 879628,
+   "hero-n-anims.glb": 269424,
+   "kitchenette.glb": 162016,
+   "mini_fridge.glb": 50612,
+   "washing_machine.glb": 125288,
+   "mattress_floor.glb": 130972,
+   "floor_lamp.glb": 95608,
+   "dining_table_two.glb": 74160,
    "folding_chair.glb": 106556,
    "moving_boxes.glb": 46212,
    "friend-m-md.glb": 771864,
@@ -368,15 +368,15 @@
    "failed": 0
   },
   "shadowMap": 1024,
-  "drawCalls": 34,
-  "triangles": 108300,
-  "geometries": 36,
-  "textures": 17,
+  "drawCalls": 35,
+  "triangles": 108374,
+  "geometries": 37,
+  "textures": 18,
   "programs": 14
  },
  "flat-first/settled/high": {
-  "totalMB": 4.81,
-  "bytes": 5046394,
+  "totalMB": 4.82,
+  "bytes": 5050746,
   "files": 35,
   "models": {
    "hero-n.glb": 1162288,
@@ -384,12 +384,12 @@
    "kitchenette.glb": 162016,
    "gas_hob.glb": 119896,
    "mini_fridge.glb": 50612,
-   "mattress_floor.glb": 130972,
    "washing_machine.glb": 125288,
+   "mattress_floor.glb": 130972,
    "floor_lamp.glb": 95608,
-   "coffee_table.glb": 67408,
-   "dining_table_two.glb": 74160,
    "folding_chair.glb": 106556,
+   "dining_table_two.glb": 74160,
+   "coffee_table.glb": 67408,
    "moving_boxes.glb": 46212,
    "potted_plant.glb": 226812,
    "friend-m-anims.glb": 286020,
@@ -401,10 +401,10 @@
    "failed": 0
   },
   "shadowMap": 2048,
-  "drawCalls": 40,
-  "triangles": 159146,
-  "geometries": 43,
-  "textures": 20,
+  "drawCalls": 41,
+  "triangles": 159220,
+  "geometries": 44,
+  "textures": 21,
   "programs": 15
  }
 }
