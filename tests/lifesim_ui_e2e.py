@@ -23,7 +23,7 @@ AXE = os.path.join(HERE, 'vendor', 'axe-core', 'axe.min.js')
 LIFE = BASE + 'life.html?ff=lifesim'
 KEY = 'rr2-life:main'
 TO = 60000
-RULES_NOW = 4        # js/lifesim/content/economy.js ECON.rules
+RULES_NOW = 5        # js/lifesim/content/economy.js ECON.rules
 results = []; SINKS = []; ERRS = []
 def log(*a): print(*a, flush=True)
 def check(cond, msg):

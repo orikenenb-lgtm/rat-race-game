@@ -119,7 +119,19 @@ Why 2a and 2d are not met, in one paragraph each: 03-ECONOMY §19.3.
 
 ## 6. Mutation spot-checks of the new tests (each number put back to its rules-4 value, one at a time, then restored)
 
-MUTATIONS
+`tests/lifesim_balance.test.mjs` (37 checks), on the final tree; every mutation was seen and the file restored (`git status` clean after):
+
+| Mutation | Checks that failed |
+|---|---|
+| `roomLiving` back to 2900 / 4200 | B2 (1) |
+| `overdraftBase` back to 1500 | A rules-5 golden, B1, D (3) |
+| `creepExtraBp` back to 0 | A rules-5 golden (1) |
+| `prop` back to 55/25/−25 ±60 | A rules-5 golden, B4 × 3 (4) |
+| `bizDemandBp` back to 10000 everywhere | A rules-5 golden, B5 × 2 (3) |
+| `fundNoiseBp` 450 → 900 (the rejected lever switched on) | A rules-5 golden, B4 × 3 (4) |
+| `sim/business.js`: the demand read without the rules gate | A rules-3 and rules-4 golden, B5 × 2 (4) |
+| `sim/credit.js`: the room table read without the rules gate | B2 (1) |
+| `sim/invest.js`: `ECON.v5` read without the rules gate | A rules-3 and rules-4 golden, B4 × 5 (7) |
 
 ## 7. What is still not good
 
