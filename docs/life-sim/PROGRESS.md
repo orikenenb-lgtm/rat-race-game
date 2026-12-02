@@ -865,3 +865,41 @@ Browser, one at a time: ui_e2e 228/0, int_e2e 56/0, int2_e2e 96/0 (new), 3d_e2e 
 env_e2e 614/1. The two failures are timing: scene3d `phone` "both react to the answer" (the player's clip had ended — section
 rerun 9/0), env `walk` "meet-room 1280: a real tap on the floor walks there" (failed in the full run and in one rerun of the
 section, passed in a second rerun 73/0; passed on the env2 tree 73/0) — not root-caused.
+
+## life-int2 b — the two flakes root-caused, one download unit, the name line never cut (branch `work/life-int2`, 2026-12-03)
+
+Not pushed, no PR, not deployed; `lifesim` flag still off by default; no edit to `sim/**`, `ui/views/status.js`,
+`ui/views/board.js`, content numbers or `character.js`.
+
+- **env `walk` "meet-room 1280: a real tap on the floor walks there" (failed 2 of 3)** — a product bug. `tap-guard.js` claimed
+  *any* pointerup within 450 ms of a marker's tap (`claimed()` with no event, called by both stages' `onUp`). In that test the
+  last marker (cooler / window) is beside the player and acts at once, so `arrive()` returns after one step and the floor tap
+  can come < 450 ms later: it was swallowed and the player stayed at the cooler (2, −3.89) — the failure's position. Reproduced
+  with a standalone script (floor tap right after a real tap on `pt-cooler`: 1 of 3 stayed at (2, −3.9)); diagnostics showed
+  the tap on the canvas, nothing under the pointer, the camera unchanged, the guard not holding. Fix (`40b5db8`): the guard
+  claims the release it answered (`claimed(e)` is true for that very pointerup event) and the click after it; a pointer
+  released without a marker ends the claim. Tests: `lifesim_int2.test.mjs` T (3 fail on the old guard), env_e2e `tap`
+  "a real tap on the floor at once after a tap on …" (meet-room failed 2 of 2 on the old code). `walk` section: 10 of 10 runs
+  73/0 after the fix.
+- **scene3d `phone` "both react to the answer"** — the test read the clips after the confirm dialog while the stage ran on the
+  real clock; a busy machine let the one-shot reaction end (with a 2.5 s wait inserted: both "idle", fails). The stage clock is
+  now frozen from the offer to the read (`debug.freeze`), so the read is 0.6 s of scene time after the reaction starts. Section:
+  5 of 5 runs 11/0.
+- **One download unit: MiB (2^20 bytes)** for every lifesim budget: `lifesim_int_e2e.py` moves off 2.5e6 bytes; int and int2
+  report each place's in-game download and assert all are tier low and ≤ 2.5 MiB; env / scene3d messages and 04-VISUAL, 04b,
+  04c, 04d say MiB (the `totalMB` / `entryMB` keys of `download-*.json` are MiB). In the game, tier low, on `9034c4e`:
+  shop 2.38, home-room 2.346 (390) / 2.384 (1280), flat-first 2.364, café 2.390, office 2.368, meeting room 2.426,
+  Lisbon 2.390 / 2.400 / 2.443 (m / f / n). Nothing over 2.5 MiB; no bytes needed back.
+- **Name line** (`.s3-name`, both stages): no `nowrap` / ellipsis; it wraps to two balanced lines beside the chip when it fits
+  there, else in a row under the chip (`data-row=2`), and shrinks to fit two lines, never under 12 px; markers keep clear of a
+  two-line tag. Test: int2_e2e `tags` (home, flat, café, office ×2, meeting room, Lisbon, and the café with a long name, at
+  360×640 and 390×844) and scene3d `phone` (the shop owner at 360 / 390): whole label, no ellipsis, nothing clipped, ≤ 2 lines,
+  ≥ 12 px, inside the picture. Shots: `/home/claude/audit/int2b-runs/final/shots/int2_e2e/tag_*`, `…/scene3d_e2e/*_owner_tag.png`.
+
+Final run on `9034c4e` (logs `/home/claude/audit/int2b-runs/final/`): node — balance 37, board_story 53, chapters 73, clock 83,
+core 173, env 1334, fixes 176, flow 68, golden 30, int 55, int2 70, invest 49, property 84, recovery 90, review 167,
+scene_nav 68, shop 73, story 109, story_ch23 200, study 58, time 75, view3d 277, flags 19, preload 221, saves 156,
+contrast 847, fallback_reasons 152/152 — 0 failed; guard_lint 0 violations; `build-edge --check` exit 0. Browser, one at a
+time: ui_e2e 228/0, int_e2e 57/0, int2_e2e 113/0, scene3d_e2e 124/0, env_e2e 617/0, 3d_e2e 132/0, globe_e2e 102/0.
+`download-env.json` committed (+2,038 bytes of stage code per place, `15e20a7`); `download-scene3d.json` restored (key order
+and the timing-dependent entry snapshot only).
