@@ -837,3 +837,37 @@ Known and not fixed:
 - Turns 4 and 6 of a new life offer only the small choice. News, refund, calm and street-meeting squares are still one line.
 - `lifesim_scene3d_e2e` and `lifesim_env_e2e` rewrite `docs/life-sim/data/download-*.json`; the scene file's rewrite is a
   key reorder and was not committed, the env file's is +122 bytes of room code and was.
+
+## The depth pass — `work/life-int` after 4f291a3 (rules 5 changed again; rules 3 and 4 byte-identical)
+
+Worktree `/home/claude/wt-life-int`. No push, no PR, no deploy. Tables: 03-ECONOMY §21–§25, data/balance-log.md §9.
+- **Credit outside the bank** (`sim/nonbank.js`): the card company, a business loan with a personal guarantee, a second
+  mortgage — only when the bank's own limit is reached; every term, the total cost and a risk line before the click
+  (plan screen `#lsNb`, realty desk `buy-second`, confirmation sheet); called after 2 missed payments; a forced sale at
+  80 %; the bank's mortgage first; the rest a bill that was not paid. Greed's worst tenth is now below the cautious one.
+- **The enforced arrangement** after the write-off ceiling: frozen balance, 30 % of the pay above ₪4,500, no credit, the
+  minimum covered (energy −1), out after 48 paid months or the balance. An idle life's debt: ₪43K after 5–15 years.
+- **Chapter 3's growth goal** in the household's own costs, at least the opening net worth, family money not counted.
+- **12 one-line squares** ask (two ways each). **A shared room** is re-let once a year (₪700, +3 % over the index).
+- **friend-f** (`char_young_woman.glb`, `[life-int]`): CAST line in `view3d/character.js` and the cast choice in
+  `view3d/env-flat.js` (`castOf` by the friend's form — a second one-line view3d edit, needed to use the model).
+- **Second review:** S7, S8 (rest), S11, S12, S16 (rest) fixed; NIT: the scene tab names the place. S5: see §21.1.
+- **Obligations** on the status screen: loans by kind and the instalments still to come (`story.obligations`).
+- **Not done:** a standing order to savings (07-STORY §8 row 4b: needs a savings account in the state); the greedy median
+  above the cautious one; a rich background still completes chapter 3 in 92.5–100 % on four careful tracks.
+- Final suite run: `/home/claude/audit/depth-runs/verify/summary.txt` (node) and `verify/*.log` (browser).
+
+### Hand-off to the environment engineer (3D, not done here)
+- **S14 — two identical 🤝 markers** in the shop (`view3d/stage.js` `ICON.offer`): the scene gives two points of kind
+  `offer` — `pt-offer` ("להציע מחיר", anchor `counter-deal`, `scenes/shop.js` line ~356) and `pt-buy-cash` (anchor
+  `contract`). Suggest a kind `buy` with its own icon (e.g. 🧾 or ✍️) in `ICON`, and the scene emitting `kind: 'buy'` for
+  the two buy actions (a one-word change in `shop.js` once the icon exists; `scenes/contract.js` must accept the kind).
+  The free look-around (`inspect-look`, 0 ₪) is only in the overflow list: give it a point (kind `inspect`, anchor
+  `shelves`) so the free check is as visible as the paid ones. The realty desk's new `buy-second` is deliberately NOT a
+  point (list only), so the room keeps one 🤝.
+- **S15 — no owned-shop scene:** `env-shop.js` already has the `after-purchase` variant (`place.variant`), but the board
+  squares of a shop the player owns print one line ("יש לך כבר חנות משלך"). Needed: a level-B visit to the owned shop
+  (the month's results from `business.monthResult`, the lease, the staff; actions: close the shop — the existing board
+  decision `close-business` — and "talk to the employee"), with `place.variant = 'after-purchase'`. The engine side is
+  small (a scene definition with `view()` over `business.businessOf`); the room, its dressing and the employee cast are
+  the 3D work.

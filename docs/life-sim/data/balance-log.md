@@ -180,3 +180,14 @@ measurement, with its tables: 03-ECONOMY §20.
 | L12 | a shop counts against a write-off and is closed before one; at most ₪40,000 written off in a life | seed 7: ₪106,803 → ₪43,978 | **shipped** — an idle life's debt is no longer bounded |
 | L13 | the first instalment of a loan the month after the payout | — | **shipped** |
 | L14–L17 | own share of a flat bought to let 40 % / 50 % · rate-rise episodes · trouble clustered in a slowdown · the bank counts 50 % of the rent | greedy 10th percentile ₪224–266K → ₪176–278K at most, still above the cautious one (₪90–176K) | **all rejected** — none makes greed risky; left at the rules-4 values |
+
+## 9. The depth pass (branch `work/life-int`, after 4f291a3) — rules 5 changed again (unreleased; rules 3 and 4 byte-identical)
+
+| # | Change | Before → after (200 seeds, story on) | Decision |
+|---|---|---|---|
+| L18 | credit outside the bank, offered only at the bank's limit; called after 2 missed payments; forced sale at 80 % (§21) | greedy p10, middle, borrowing tracks: ₪229–319K → ₪41–161K, all below cautious; poor: ₪150–210K → ₪−15–15K | **shipped**; greedy median now below cautious (not met) |
+| L19 | the enforced arrangement after the write-off ceiling (§22) | idle life's debt after 5 years: median ≈ ₪240K, growing → ₪43K, frozen (5 / 10 / 15 years) | **shipped** |
+| L20 | growth goal: 14 months of the household's own costs (≥ a frugal room), at least the opening net worth, family money not counted (§23) | careful completion: rich 90–100 → 82.5–100 %, middle 54–73 → 55.5–76 %, poor 32.5–61 → 44.5–68 % | **shipped**; rich still above ~85 % on three tracks |
+| L21 | the one-line squares become two-way choices (§24) | a decision on the square landed on: 0.39 → 0.80 a turn (careful, first 24 turns) | **shipped** |
+| L22 | a shared room: a flatmate leaves once a year — ₪700 and the room 3 % above the index (§25); the cautious harness style takes a room at the end of the family discount | cautious − random (middle): −6 / −22 / −9.5 / −6 → −0.5 / −1.5 / +2.5 / −3 points (career+, assets, business, mixed) | **shipped** (10 % measured and dropped) |
+| L23 | levers measured and dropped: calls only after missed payments in a row; forced 85 % with 5 % costs; a third missed payment; the card for the fund | — | dropped (tables: /home/claude/audit/depth-runs/sw1–2.txt, sweep runs) |

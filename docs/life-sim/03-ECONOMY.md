@@ -1096,3 +1096,87 @@ and cautious in 0–35 %, and random's goals are measured in a cheaper outgo. Th
 The rest was the style definition: the cautious player never ran short, so it never took a room, and moved back to a
 place of its own as soon as three months were in hand. Changed in the harness (rules ≥ 5): cautious takes a room when the
 family discount ends, and moves back only with six months of the dearer place in hand and a fifth to spare.
+
+### 21.1 Measured — 200 seeds × 3 backgrounds × 5 tracks × 5 styles, story on (`data/chapters-200-r5.json`; before: the record of commit 4f291a3)
+
+Terms as shipped: card prime + 10 % (≤ 10 net pays), guarantee prime + 8 %, second mortgage prime + 6.5 % (≤ 45 % of the
+price, ≤ 95 % with the bank's), fee 2.5 %, lender's limit 60 %, called after 2 missed payments, +10 % collection costs,
+forced sale at 80 %. Tried and dropped (100 seeds, greedy middle/poor, `/home/claude/audit/depth-runs/sw*.txt`): a call
+after 2 missed payments IN A ROW (greedy worst tenth ₪127–165K middle, still above cautious on two tracks); forced sale 85 %
+with 5 % costs (p10 18–65K but medians ₪244–358K); a third missed payment (p10 57–119K); a card loan for the fund in the
+greedy style (it loses on average: removed); a shared room re-let 10 % above the index (every life in a room poorer).
+₪ thousands:
+
+| style | bg | track | median before → after | p10 before → after | p90 − p10 before → after | chapter 3 done % before → after |
+|---|---|---|---|---|---|---|
+| greedy | middle | career | 343 → 343 | 250 → 250 | 175 → 176 | 75.5 → 76.5 |
+| greedy | middle | career+ | 416 → 339 | 267 → 41 | 330 → 530 | 60.5 → 5.5 |
+| greedy | middle | assets | 396 → 294 | 229 → 58 | 328 → 446 | 78 → 19.5 |
+| greedy | middle | business | 526 → 390 | 319 → 116 | 499 → 606 | 84 → 20.5 |
+| greedy | middle | mixed | 446 → 386 | 270 → 161 | 361 → 450 | 83.5 → 48.5 |
+| greedy | poor | career | 277 → 275 | 204 → 200 | 136 → 140 | 62 → 69 |
+| greedy | poor | career+ | 344 → 195 | 208 → 6 | 301 → 452 | 31 → 3.5 |
+| greedy | poor | assets | 289 → 152 | 150 → -15 | 310 → 393 | 39 → 6.5 |
+| greedy | poor | business | 415 → 287 | 210 → 15 | 437 → 521 | 69 → 8 |
+| greedy | poor | mixed | 341 → 265 | 203 → 10 | 322 → 472 | 64 → 22 |
+| greedy | rich | career | 458 → 458 | 370 → 370 | 492 → 492 | 83 → 73.5 |
+| greedy | rich | career+ | 634 → 594 | 421 → 150 | 770 → 1047 | 97 → 28.5 |
+| greedy | rich | assets | 580 → 533 | 360 → 267 | 732 → 839 | 94.5 → 70 |
+| greedy | rich | business | 781 → 685 | 474 → 286 | 969 → 1121 | 99.5 → 44 |
+| greedy | rich | mixed | 650 → 627 | 387 → 309 | 775 → 851 | 98 → 85 |
+| cautious | middle | career | 289 → 350 | 153 → 174 | 271 → 276 | 60.5 → 70 |
+| cautious | middle | career+ | 322 → 390 | 165 → 187 | 318 → 315 | 72.5 → 78 |
+| cautious | middle | assets | 234 → 373 | 88 → 90 | 307 → 459 | 50 → 68 |
+| cautious | middle | business | 360 → 410 | 134 → 152 | 458 → 491 | 74 → 83.5 |
+| cautious | middle | mixed | 348 → 398 | 156 → 185 | 376 → 391 | 73 → 78 |
+| cautious | poor | career | 233 → 318 | 150 → 212 | 177 → 241 | 33 → 87 |
+| cautious | poor | career+ | 264 → 355 | 157 → 245 | 211 → 250 | 53.5 → 97.5 |
+| cautious | poor | assets | 220 → 298 | 81 → 199 | 260 → 222 | 41 → 86.5 |
+| cautious | poor | business | 287 → 362 | 118 → 218 | 390 → 313 | 60 → 93 |
+| cautious | poor | mixed | 270 → 372 | 154 → 256 | 256 → 290 | 57 → 97.5 |
+| cautious | rich | career | 434 → 481 | 298 → 363 | 594 → 536 | 89 → 83 |
+| cautious | rich | career+ | 482 → 531 | 333 → 409 | 628 → 560 | 100 → 93 |
+| cautious | rich | assets | 436 → 566 | 276 → 392 | 758 → 660 | 97.5 → 99.5 |
+| cautious | rich | business | 609 → 642 | 355 → 438 | 703 → 667 | 99 → 96 |
+| cautious | rich | mixed | 553 → 596 | 353 → 425 | 794 → 729 | 100 → 100 |
+| steady | middle | career | 286 → 286 | 155 → 155 | 271 → 271 | 60.5 → 64.5 |
+| steady | middle | career+ | 326 → 326 | 171 → 171 | 302 → 302 | 72.5 → 75.5 |
+| steady | middle | assets | 231 → 231 | 80 → 80 | 319 → 319 | 54 → 55.5 |
+| steady | middle | business | 338 → 338 | 126 → 126 | 419 → 411 | 72.5 → 76 |
+| steady | middle | mixed | 351 → 351 | 176 → 176 | 374 → 374 | 73 → 74.5 |
+| steady | poor | career | 232 → 230 | 151 → 148 | 176 → 179 | 32.5 → 44.5 |
+| steady | poor | career+ | 263 → 260 | 168 → 162 | 205 → 210 | 56.5 → 66 |
+| steady | poor | assets | 219 → 205 | 74 → 74 | 270 → 253 | 42.5 → 47 |
+| steady | poor | business | 273 → 266 | 115 → 108 | 354 → 340 | 61 → 64 |
+| steady | poor | mixed | 271 → 267 | 164 → 162 | 252 → 253 | 60.5 → 68 |
+| steady | rich | career | 441 → 441 | 303 → 303 | 590 → 590 | 90 → 82.5 |
+| steady | rich | career+ | 492 → 492 | 333 → 333 | 627 → 627 | 99.5 → 92.5 |
+| steady | rich | assets | 437 → 437 | 271 → 271 | 848 → 848 | 98.5 → 98 |
+| steady | rich | business | 581 → 575 | 353 → 353 | 698 → 690 | 99 → 95 |
+| steady | rich | mixed | 567 → 567 | 345 → 345 | 904 → 904 | 100 → 100 |
+| random | middle | career | 222 → 218 | 99 → 96 | 244 → 246 | 52 → 53 |
+| random | middle | career+ | 269 → 262 | 134 → 132 | 249 → 249 | 78.5 → 78.5 |
+| random | middle | assets | 258 → 254 | 108 → 102 | 295 → 297 | 72 → 69.5 |
+| random | middle | business | 313 → 306 | 95 → 95 | 494 → 491 | 83.5 → 81 |
+| random | middle | mixed | 270 → 270 | 134 → 134 | 280 → 279 | 79 → 81 |
+| random | poor | career | 166 → 160 | 73 → 70 | 192 → 193 | 33.5 → 36.5 |
+| random | poor | career+ | 199 → 197 | 98 → 96 | 209 → 207 | 56.5 → 61.5 |
+| random | poor | assets | 197 → 183 | 90 → 82 | 220 → 217 | 46.5 → 41 |
+| random | poor | business | 233 → 223 | 71 → 63 | 404 → 397 | 71 → 74 |
+| random | poor | mixed | 207 → 206 | 107 → 102 | 219 → 221 | 62 → 66 |
+| random | rich | career | 335 → 332 | 205 → 203 | 536 → 537 | 67 → 44.5 |
+| random | rich | career+ | 389 → 389 | 251 → 251 | 543 → 543 | 96 → 70.5 |
+| random | rich | assets | 404 → 401 | 247 → 241 | 725 → 730 | 97.5 → 94.5 |
+| random | rich | business | 544 → 529 | 266 → 263 | 820 → 816 | 97 → 91.5 |
+| random | rich | mixed | 420 → 423 | 265 → 260 | 747 → 752 | 99 → 98.5 |
+
+Against the targets (borrowing tracks career+, assets, business, mixed):
+- greedy p10 below cautious p10: **met** on all eight (middle ₪41 / 58 / 116 / 161K against ₪187 / 90 / 152 / 185K; poor
+  ₪6 / −15 / 15 / 10K against ₪245 / 199 / 218 / 256K). In ₪0–60K for a middle background on two of four tracks.
+- greedy p90 − p10 at least 1.5 × cautious: middle 1.68 / 0.97 / 1.23 / 1.15 — **met on one of four**; poor 1.81 / 1.77 /
+  1.67 / 1.62 — met on all four.
+- greedy median above cautious: **not met** on any track (middle ₪339 / 294 / 390 / 386K against ₪390 / 373 / 410 / 398K).
+  Part of the gap is goal 3: the cautious style now keeps a cheap room and its median rose ₪50–140K.
+- forced sales by a lender in 28–50 % of greedy lives (middle), 36–75 % (poor); a debt arrangement in 21–37 % / 27–53 %.
+- careful (steady) play: median net worth within ₪0–14K of before on every cell; chapter-3 completion moved by the growth
+  goal (§23), not by the lenders (steady never borrows outside the bank).
