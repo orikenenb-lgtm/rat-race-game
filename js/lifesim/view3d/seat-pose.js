@@ -26,7 +26,7 @@ function frame(out, d, n) { _x.copy(d).normalize(); _z.crossVectors(_x, n).norma
  *     table.in   how far past that edge the wrists rest (m; 0.08 when omitted — less on a small round table)
  */
 export function createSeatPose(rig, anim) {
-  const { bone, rest, group } = rig, S = { table: null, sip: false, sipT: 0, sipW: 0, mode: ['lap', 'lap'], reach: [0, 0], k: 0 };
+  const { bone, rest, group } = rig, S = { latch: [null, null], table: null, sip: false, sipT: 0, sipW: 0, mode: ['lap', 'lap'], reach: [0, 0], k: 0 };
   const scale = rig.height / 1.72;
   const arms = ['Left', 'Right'].map((side, i) => {
     const names = [side + 'Arm', side + 'ForeArm', side + 'Hand'], b = names.map((n) => bone[n]), leg = [bone[side + 'UpLeg'], bone[side + 'Leg']];
@@ -46,7 +46,7 @@ export function createSeatPose(rig, anim) {
     _q.multiply(_qc.invert()); ctx.addDelta(a.b[j], _q, w);
   }
   function layer(ctx) {
-    const W = ctx.seat; S.k = W; if (W <= 0.002) { S.sipT = 0; S.sipW = 0; return; }
+    const W = ctx.seat; S.k = W; if (W <= 0.002) { S.sipT = 0; S.sipW = 0; S.latch[0] = S.latch[1] = null; return; }
     group.updateMatrixWorld(true);
     // -- face where the person looks: the chest takes most of its turn out, the head the rest (the clips lean and twist against a pelvis that is not the sitting one)
     for (const [seen, at, k, want] of [[bone.Spine02, bone.Spine, 0.85, ctx.look * 0.2], [bone.Head, bone.neck, 1, ctx.look * 0.9]]) {
@@ -66,7 +66,8 @@ export function createSeatPose(rig, anim) {
         _t.set(out * 0.15 * scale, S.table.h + 0.035 * scale, S.table.edge + S.table.in * scale);
         const far = Math.hypot(_t.z - _s.z, _t.y - _s.y, _t.x - _s.x), reach = (a.L1 + a.L2) * 0.97;
         if (far > reach) { const dy = _t.y - _s.y, flat = Math.sqrt(Math.max(0.0001, reach * reach - dy * dy)), fx = _t.x - _s.x, fz = _t.z - _s.z, l = Math.hypot(fx, fz) || 1; _t.x = _s.x + fx / l * flat; _t.z = _s.z + fz / l * flat; }
-        onTable = _t.z >= S.table.edge + 0.015 && Math.abs(_t.y - _s.y) < reach;                             // the wrist really reaches past the edge: else the hands stay on the thighs
+        // the wrist really reaches past the edge: else the hands stay on the thighs. Decided once per seat (a sway of the body must not move a hand from the table to the lap)
+        if (S.latch[i] == null) S.latch[i] = _t.z >= S.table.edge + 0.015 && Math.abs(_t.y - _s.y) < reach; onTable = S.latch[i];
       }
       if (onTable) { _hd.set(-out * 0.42, 0, 1).normalize(); _hn.set(0, -1, 0); _pole.set(out * 0.75, -1, -0.35); }
       else {

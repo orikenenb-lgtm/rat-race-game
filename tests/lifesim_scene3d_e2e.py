@@ -236,8 +236,8 @@ async def sec_tap(b):
     await ev(pg, f"{ST}.debug.tap.grace(-1)"); await ev(pg, f"{ST}.debug.freeze(false)"); await arrive(pg); await adv(pg, 0.4)
     pts = [p for p in await ev(pg, f"{ST}.debug.points()") if p['shown']]
     if pts:
-        C = pts[-1]; before = {p['id']: (p['x'], p['y'], p['shown']) for p in await ev(pg, f"{ST}.debug.points()")}
-        await pg.mouse.move(box['x'] + C['x'], box['y'] + C['y']); await pg.mouse.down(); held = await ev(pg, f"{ST}.debug.tap.held()"); await adv(pg, 1.0)
+        C = pts[-1]
+        await pg.mouse.move(box['x'] + C['x'], box['y'] + C['y']); await pg.mouse.down(); held = await ev(pg, f"{ST}.debug.tap.held()"); before = {p['id']: (p['x'], p['y'], p['shown']) for p in await ev(pg, f"{ST}.debug.points()")}; await adv(pg, 1.0)
         during = {p['id']: (p['x'], p['y'], p['shown']) for p in await ev(pg, f"{ST}.debug.points()")}; await pg.mouse.up(); s2 = await ev(pg, f"{ST}.debug.tap.stats()")
         check(held and during == before and s2['last']['id'] == C['id'] and s2['fired'] == s1['fired'] + 1, f'tap: while a pointer is held down the {len(before)} markers of the street stand still, and the release is the tap of the marker it came down on ({C["id"]})')
     await ctx.close()

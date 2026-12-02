@@ -226,8 +226,7 @@ one other person), `sit_talk`, `open_door`, `thinking`, `texting`, the turn clip
 | `espresso_machine.glb` | 180,892 | 288,472 | 5,000 | 0.321 × 0.52 × 0.455 | medium, high | café: on the back counter; saturation 82 % |
 | `filing_cabinet.glb` | 68,852 | 109,488 | 2,000 | 0.401 × 1.32 × 0.516 | medium, high | office: back wall |
 | `meeting_chair.glb` | 87,972 | 175,388 | 3,000 | 0.582 × 0.851 × 0.638 | medium, high | meeting room: four chairs — two are seats; saturation 80 % |
-| `meeting_table.glb` | 97,004 | 250,792 | 3,000 | 2.2 × 0.705 × 1.363 | medium, high | meeting room: the table (0.75 of its length and width, full height) |
-| `menu_board.glb` | 84,748 | 224,268 | 1,500 | 1.097 × 1.003 × 0.282 | high | café: on the back counter; the menu is drawn in the engine in front of it |
+| `meeting_table.glb` | 97,004 | 250,792 | 3,000 | 2.2 × 0.705 × 1.363 | medium, high | meeting room: the table, at its own size (uniform scale 1) |
 | `mop_bucket.glb` | 285,544 | 461,924 | 6,000 | 1.113 × 1.304 × 0.841 | high | café: at the end of the staff aisle (scale 0.6; saturation 70 %) |
 | `office_chair.glb` | 151,020 | 221,192 | 5,000 | 0.776 × 1.1 × 0.763 | medium, high | office: two chairs — both are seats (scale 0.82) |
 | `office_partition.glb` | 65,764 | 187,832 | 1,500 | 0.925 × 1.501 × 0.601 | medium, high | office: the screen behind the player's desk; saturation 80 % |
@@ -241,25 +240,24 @@ one other person), `sit_talk`, `open_door`, `thinking`, `texting`, the turn clip
 | `whiteboard.glb` | 97,288 | 151,736 | 2,500 | 1.696 × 1.902 × 0.682 | medium, high | meeting room: the chart is drawn in the engine in front of it |
 | `workstation_desk.glb` | 242,624 | 333,820 | 6,998 | 1.597 × 1.252 × 1.4 | medium, high | office: two workstations (the second mirrored) |
 
-22 files. The LOW tier downloads none of them (kit stand-ins: `js/lifesim/view3d/work-kit.js`).
+21 files. The LOW tier downloads none of them (kit stand-ins: `js/lifesim/view3d/work-kit.js`). Removed on `work/life-env2` in the polish round (2026-12-02): `menu_board.glb` — the café's menu is a framed board drawn on the wall (`menuDraw`), no easel stands on the counter.
 
 ### 5.3 Props of the Lisbon street (`assets/lifesim/lisbon/`) — `--prop <file> ../lisbon/<name>`
 
 | File | Bytes | Source bytes | Triangles | Size as produced (m) | Tier that downloads it | In the scene |
 |---|---|---|---|---|---|---|
 | `balcony_railing.glb` | 396,460 | 667,228 | 8,000 | 1.6 × 1.337 × 0.494 | high | Lisbon: on the first floor of the third house (scale 0.8) |
-| `cafe_parasol.glb` | 146,352 | 320,584 | 3,000 | 2.188 × 2.497 × 2.188 | high | Lisbon: the terrace parasol; saturation 70 % (its texture is blotchy) |
 | `cobble_planter.glb` | 215,100 | 582,404 | 4,000 | 1.398 × 0.673 × 1.4 | high | Lisbon: the stone planter |
 | `laundry_line.glb` | 209,836 | 407,868 | 5,000 | 3.002 × 1.357 × 0.2 | high | Lisbon: across the side street (1.2 of its length) |
 | `lemon_tree.glb` | 244,576 | 428,848 | 6,000 | 1.429 × 1.6 × 0.821 | high | Lisbon: by the house door |
 | `lisbon_lamp.glb` | 120,304 | 263,492 | 3,000 | 0.782 × 3.407 × 0.716 | medium, high | Lisbon: three lamps |
 | `street_kiosk.glb` | 280,708 | 443,612 | 6,000 | 2.532 × 3.099 × 2.217 | medium, high | Lisbon: the kiosk (scale 0.72) |
-| `tiled_cafe_table.glb` | 140,952 | 379,884 | 2,500 | 0.894 × 0.72 × 0.896 | medium, high | Lisbon: the terrace table |
+| `tiled_cafe_table.glb` | 140,952 | 379,884 | 2,500 | 0.894 × 0.72 × 0.896 | high | Lisbon: the terrace table |
 | `townhouse_facade_a.glb` | 382,628 | 733,716 | 8,000 | 3.996 × 6.185 × 0.886 | medium, high | Lisbon: four house fronts from one file — two mirrored, three with their own tone |
 | `tram_stop_shelter.glb` | 182,056 | 308,792 | 5,000 | 3.573 × 2.501 × 1.933 | high | Lisbon: the tram stop (scale 0.8) |
 | `tram_yellow.glb` | 555,364 | 903,548 | 11,998 | 8.385 × 4.797 × 2.914 | high | Lisbon: far up the side street, standing |
 
-11 files; with §5.2: 33 files, 6,158,708 bytes (the same files were 11,076,220 bytes as produced). Also used by the street, unchanged: `work/cafe_chair.glb` (high) and
+10 files; with §5.2: 31 files, 5,927,608 bytes. Removed in the polish round: `cafe_parasol.glb` (blotchy texture) — the terrace parasol is the kit's pole with a striped canopy drawn in code (`parasolTop`, `street-env.js`) on every tier. Also used by the street, unchanged: `work/cafe_chair.glb` (high) and
 `rooms/suitcase.glb` (high; the player's suitcase by the tram stop). The LOW tier downloads none (kit stand-ins: `js/lifesim/view3d/street-env.js`).
 Not used, and why: `ficus_tree` (grade B — `rubber_plant` stands in), `townhouse_facade_b` (a wide front with an open back; the row is `townhouse_facade_a` four times),
 `cafe_counter` (the café's service line is the pastry display and the kit's counter with the till), `pastel_de_nata`, `delivery_scooter`, `sack_truck`, `balcony_chair`,
