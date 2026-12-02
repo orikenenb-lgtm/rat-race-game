@@ -28,6 +28,13 @@ hold the fixes in place.
   the value is **5**). The new events are a separate list (`LATER_EVENTS`); `EVENTS`, `ROLES` and `TURNS` are untouched. For a
   life on rules ≤ 4 the pool, the cast, the turns and therefore every draw are what they were: the golden fixtures of
   schemas 1–5 pass unchanged.
+- **After the merge (branch `work/life-int`): the story is live.** `RULES[5]` exists and a new life is on rules 5, so it gets
+  the later story with nothing set by hand; the suite no longer sets the rules number; `tests/lifesim_story.test.mjs` and
+  `tests/lifesim_board_story.test.mjs` were adjusted as listed below; `story.js` reads `credit.livingTable(st)` for its
+  estimate of the monthly outgo on rules ≥ 5; `card()` names a default that is on the card for a later-rules life (item 11
+  of §8 is done — a life on rules ≤ 4 gets the declared id, as before) and marks a bill that cannot be paid (`bill`,
+  `unpaid`), which the card explains in Hebrew; eight cards open in a 3D room (04b-ENV-ROOMS §8). What follows is the
+  note as it was written before the merge.
 - **On this branch `ECON.rules` is still 4 and there is no `RULES[5]`**, so no new life gets the later story yet. The tests
   give a life `rules = 5` by hand (the simulation then reads the newest rules it has).
 - **Reconciliation at the merge with the balance branch** (which introduces rules 5): nothing to edit in the story. Once

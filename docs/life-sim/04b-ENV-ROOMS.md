@@ -116,3 +116,33 @@ Still not good:
 - The player heroes have no `wave` (their files were not rebuilt), so nobody waves back.
 - Frame times were not recorded for the rooms (draw calls and triangles are, in `download-env.json`).
 - `auto` quality steps down by measurement exactly as in the street stage; on this machine it starts at low, so the step was not exercised.
+
+## 8. Hooked up to the game (branch `work/life-int`)
+
+The rooms are wired to STORY CARDS, not to the flow machine: a card that happens at home is still a card on the board,
+answered through the plan; the room is a second way to look at it.
+
+| File | What |
+|---|---|
+| `js/lifesim/content/story_places.js` | which card happens where: four cards a room (data) |
+| `js/lifesim/story_place.js` | `storyPlace(state, card)` → a scene view of the contract's shape (place, cast, actions, points), or null. Pure |
+| `js/lifesim/ui/views/story3d.js` | mounts `stage-room.js` in a slot inside the card; the plain card under it is the accessible list and the fallback |
+
+- **home-room**: `first_payslip`, `home_chores_deal` (the parent the life started with, `family`), `c2_parent_repays`,
+  `c3_parent_pension` (the other parent, `parentb`). The model is `parent-m` or `parent-f` by that person's own form
+  (`person.g`); the dressing is the life's background. Only while the life lives in the family home.
+- **flat-first**: `friend_pays_part`, `stand_without_you`, `c2_guarantee_after`, `c2_guarantee_quiet`, with the friend.
+  Only while the life rents (a place of its own or a room), `moving-in` for six months after the move, then `settled`.
+  **Only a friend whose form is masculine**: the cast has no `friend-f`, so a life whose friend is a woman gets the plain
+  card (about half of the lives).
+- **Parity**: the picture has two points — the person ("לענות ל…": the focus goes to the card's choices) and the door
+  ("לסגור את התמונה"). Each is also a button of the card; the choices exist only in the list. Nothing is decided,
+  charged or timed in 3D.
+- **The plain card** is shown when the card has no room, the life is not at the place, "מצב קל" is on, the device has no
+  WebGL 2 (checked before three.js is asked for), the files do not arrive, the context is lost, or the picture was closed.
+- **Downloads** (software rendering, tier low): home-room 2.43–2.47 MB, flat-first 2.45 MB — inside the 2.5 MB limit of
+  §4; asserted for the tier the page got in `tests/lifesim_int_e2e.py` (`home`, `flat`).
+
+Not done: the other cards that mention a home (`c2_home_share` is told in the kitchen, the family dinners in the living
+room — rooms that do not exist); a first-flat scene of the flow machine; a female friend; the medium and high tiers of
+the story scene were not measured in the game (only on the QA page, §4).

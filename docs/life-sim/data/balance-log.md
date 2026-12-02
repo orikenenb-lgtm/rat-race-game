@@ -166,3 +166,17 @@ Why 2a and 2d are not met, in one paragraph each: 03-ECONOMY §19.3.
 
 Not run: `lifesim_3d_e2e.py`, `lifesim_globe_e2e.py`, `lifesim_scene3d_e2e.py` (nothing they read was touched).
 
+## 8. The integration (branch `work/life-int`) — what changed in rules 5 after this log was written
+
+Rules 5 were still unreleased, so they were changed in place; the lives of rules 3 and 4 are byte-identical. Every
+measurement, with its tables: 03-ECONOMY §20.
+
+| # | Change | Before → after | Decision |
+|---|---|---|---|
+| L8 | chapter 3's growth goal 9 → 15 months of outgo, the sentence written from the same field | careful middle 65–86 % → 54–73 %, poor 61–86 % → 32.5–61 %; human-like cells inside 40–70 %: 7 → 15 of 45 | **shipped** |
+| L9 | the first bills day of a struggling-family background: pro-rating / an advance / a higher opening cash, one at a time | careful: unpaid 11.5 % → 8.0 %, in the red 92 % → 33.5 % with an advance of half the first net pay | **the advance, 50 %** (40 % is the smallest that meets the target; pro-rating and opening cash rejected) |
+| L10 | the first six turns scheduled; a want is a pay-or-skip choice; an errand is never a debt | a decision on turns 2–6: 31, 10, 17.5, 31, 20 % → 100 % on each (two of the five are the small choice) | **shipped** |
+| L11 | chapter 1's sixth goal: own decisions of two kinds, and it cannot be skipped | roll-only play completes chapter 1: 33 / 33 / 40 of 40 → 0 / 0 / 0 | **shipped** |
+| L12 | a shop counts against a write-off and is closed before one; at most ₪40,000 written off in a life | seed 7: ₪106,803 → ₪43,978 | **shipped** — an idle life's debt is no longer bounded |
+| L13 | the first instalment of a loan the month after the payout | — | **shipped** |
+| L14–L17 | own share of a flat bought to let 40 % / 50 % · rate-rise episodes · trouble clustered in a slowdown · the bank counts 50 % of the rent | greedy 10th percentile ₪224–266K → ₪176–278K at most, still above the cautious one (₪90–176K) | **all rejected** — none makes greed risky; left at the rules-4 values |

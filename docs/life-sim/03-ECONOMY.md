@@ -819,3 +819,196 @@ the measured rows are 300 seeds × 144 months through the engine (`/home/claude/
 | Consumer loan / overdraft / unpaid bills | prime + 4.5 % (3 % with a guarantor) / + 6.5 % / + 9 % | about prime + 2–8 % / + 5–10 % | in range |
 | Unemployment | 3.2–6.2 % | about 3–5 %, higher in recessions | in range |
 | Unplanned expense | 8 % of the months, ₪500–8,000 | — | a game device |
+
+## 20. Rules 5 after the integration (branch `work/life-int`) **[built, schema 6]**
+
+Rules 5 had not shipped to anyone, so the integration changed them in place; a life on rules ≤ 4 is byte-identical
+(`tests/fixtures/lifesim/golden-rules3|4.json`: 720 of 720 hashes each; `golden-rules5.json` was recorded again). The
+story of chapters 2–3 is live on rules 5, and every table of this section is measured with it. Raw data of every run:
+`/home/claude/audit/int-runs/` (not in the repository); the final table is `data/chapters-200-r5.json`, the first board
+turns `data/first10-200-r5.json`.
+
+### 20.1 Chapter 3's growth goal: 15 months of outgo (was 9)
+
+`content/chapters/ch3.js`: `months: 9, months5: 15`, and the sentence of the goal is written from the same field
+(`{months}` — "בתשעה" on rules ≤ 4, "ב־15" on rules 5). Median net worth at year 12, ₪ thousands (10th percentile) ·
+chapter 3 completed, %:
+
+| style · background | measurement | career | career+ | assets | business | mixed |
+|---|---|---|---|---|---|---|
+| steady · rich | balance branch, 9 months, 200 seeds | 436 (302) · 93 % | 490 (335) · 100 % | 435 (267) · 100 % | 621 (349) · 100 % | 565 (344) · 100 % |
+| | merged tree before B, 9 months, 100 seeds | 438 (303) · 91 % | 490 (333) · 99 % | 442 (273) · 100 % | 550 (345) · 100 % | 558 (342) · 100 % |
+| | **final, 15 months, 200 seeds** | 441 (303) · 90 % | 492 (333) · 99.5 % | 437 (271) · 98.5 % | 581 (353) · 99 % | 567 (345) · 100 % |
+| steady · middle | balance branch, 9 months, 200 seeds | 282 (150) · 79.5 % | 322 (168) · 83.5 % | 230 (81) · 65 % | 338 (109) · 86 % | 355 (171) · 83.5 % |
+| | merged tree before B, 9 months, 100 seeds | 291 (148) · 82 % | 333 (171) · 85 % | 248 (82) · 67 % | 338 (126) · 83 % | 356 (176) · 84 % |
+| | **final, 15 months, 200 seeds** | 286 (155) · 60.5 % | 326 (171) · 72.5 % | 231 (80) · 54 % | 338 (126) · 72.5 % | 351 (176) · 73 % |
+| steady · poor | balance branch, 9 months, 200 seeds | 228 (150) · 73 % | 262 (169) · 86 % | 219 (71) · 61 % | 278 (106) · 81 % | 269 (162) · 86 % |
+| | merged tree before B, 9 months, 100 seeds | 233 (155) · 75 % | 269 (171) · 84 % | 231 (77) · 63 % | 270 (105) · 75 % | 271 (161) · 84 % |
+| | **final, 15 months, 200 seeds** | 232 (151) · 32.5 % | 263 (168) · 56.5 % | 219 (74) · 42.5 % | 273 (115) · 61 % | 271 (164) · 60.5 % |
+| cautious · rich | balance branch, 9 months, 200 seeds | 435 (292) · 92 % | 483 (328) · 100 % | 432 (274) · 100 % | 621 (352) · 100 % | 552 (351) · 100 % |
+| | merged tree before B, 9 months, 100 seeds | 434 (306) · 91 % | 481 (335) · 100 % | 439 (278) · 100 % | 581 (339) · 100 % | 547 (352) · 100 % |
+| | **final, 15 months, 200 seeds** | 434 (298) · 89 % | 482 (333) · 100 % | 436 (276) · 97.5 % | 609 (355) · 99 % | 553 (353) · 100 % |
+| cautious · middle | balance branch, 9 months, 200 seeds | 289 (149) · 77 % | 322 (151) · 84 % | 232 (85) · 63 % | 362 (117) · 84.5 % | 346 (151) · 83 % |
+| | merged tree before B, 9 months, 100 seeds | 293 (163) · 79 % | 327 (173) · 86 % | 249 (90) · 67 % | 354 (135) · 81 % | 354 (176) · 85 % |
+| | **final, 15 months, 200 seeds** | 289 (153) · 60.5 % | 322 (165) · 72.5 % | 234 (88) · 50 % | 360 (134) · 74 % | 348 (156) · 73 % |
+| cautious · poor | balance branch, 9 months, 200 seeds | 230 (148) · 68 % | 259 (152) · 81 % | 217 (77) · 58 % | 288 (105) · 78.5 % | 269 (150) · 79.5 % |
+| | merged tree before B, 9 months, 100 seeds | 238 (155) · 74 % | 267 (152) · 84 % | 230 (82) · 61 % | 271 (104) · 75 % | 270 (152) · 85 % |
+| | **final, 15 months, 200 seeds** | 233 (150) · 33 % | 264 (157) · 53.5 % | 220 (81) · 41 % | 287 (118) · 60 % | 270 (154) · 57 % |
+| random · rich | balance branch, 9 months, 200 seeds | 337 (218) · 69.5 % | 389 (262) · 99 % | 410 (250) · 99.5 % | 556 (282) · 99 % | 415 (270) · 100 % |
+| | merged tree before B, 9 months, 100 seeds | 345 (225) · 70 % | 401 (251) · 97 % | 421 (241) · 99 % | 546 (290) · 99 % | 437 (265) · 100 % |
+| | **final, 15 months, 200 seeds** | 335 (205) · 67 % | 389 (251) · 96 % | 404 (247) · 97.5 % | 544 (266) · 97 % | 420 (265) · 99 % |
+| random · middle | balance branch, 9 months, 200 seeds | 222 (98) · 62 % | 265 (122) · 90 % | 260 (115) · 79.5 % | 308 (97) · 90.5 % | 269 (136) · 89.5 % |
+| | merged tree before B, 9 months, 100 seeds | 231 (133) · 63 % | 273 (156) · 93 % | 265 (124) · 82 % | 328 (113) · 90 % | 274 (144) · 91 % |
+| | **final, 15 months, 200 seeds** | 222 (99) · 52 % | 269 (134) · 78.5 % | 258 (108) · 72 % | 313 (95) · 83.5 % | 270 (134) · 79 % |
+| random · poor | balance branch, 9 months, 200 seeds | 168 (79) · 52 % | 204 (104) · 78.5 % | 204 (90) · 66 % | 261 (80) · 85.5 % | 216 (111) · 83.5 % |
+| | merged tree before B, 9 months, 100 seeds | 172 (93) · 49 % | 209 (108) · 74 % | 207 (83) · 67 % | 246 (85) · 83 % | 222 (109) · 80 % |
+| | **final, 15 months, 200 seeds** | 166 (73) · 33.5 % | 199 (98) · 56.5 % | 197 (90) · 46.5 % | 233 (71) · 71 % | 207 (107) · 62 % |
+| greedy · rich | balance branch, 9 months, 200 seeds | 463 (378) · 85 % | 623 (425) · 97.5 % | 582 (359) · 99 % | 807 (483) · 98.5 % | 643 (383) · 99 % |
+| | merged tree before B, 9 months, 100 seeds | 458 (388) · 83 % | 630 (408) · 97 % | 581 (339) · 99 % | 770 (454) · 99 % | 625 (388) · 98 % |
+| | **final, 15 months, 200 seeds** | 458 (370) · 83 % | 634 (421) · 97 % | 580 (360) · 94.5 % | 781 (474) · 99.5 % | 650 (387) · 98 % |
+| greedy · middle | balance branch, 9 months, 200 seeds | 343 (243) · 81.5 % | 417 (273) · 86.5 % | 406 (235) · 91.5 % | 520 (323) · 96 % | 455 (269) · 97 % |
+| | merged tree before B, 9 months, 100 seeds | 358 (245) · 81 % | 417 (252) · 88 % | 405 (226) · 90 % | 538 (273) · 95 % | 449 (257) · 95 % |
+| | **final, 15 months, 200 seeds** | 343 (250) · 75.5 % | 416 (267) · 60.5 % | 396 (229) · 78 % | 526 (319) · 84 % | 446 (270) · 83.5 % |
+| greedy · poor | balance branch, 9 months, 200 seeds | 278 (205) · 79 % | 340 (208) · 77.5 % | 286 (171) · 74.5 % | 405 (225) · 92.5 % | 353 (211) · 89 % |
+| | merged tree before B, 9 months, 100 seeds | 285 (211) · 77 % | 355 (227) · 76 % | 290 (164) · 73 % | 407 (208) · 92 % | 348 (220) · 92 % |
+| | **final, 15 months, 200 seeds** | 277 (204) · 62 % | 344 (208) · 31 % | 289 (150) · 39 % | 415 (210) · 69 % | 341 (203) · 64 % |
+| spender · middle | balance branch, 9 months, 200 seeds | 12 (-8) · 0 % | 28 (-2) · 9 % | 10 (-13) · 1 % | 16 (-9) · 6 % | 35 (-3) · 8.5 % |
+| | merged tree before B, 9 months, 100 seeds | 10 (-8) · 0 % | 29 (-5) · 8 % | 11 (-12) · 1 % | 12 (-7) · 11 % | 34 (-6) · 15 % |
+| | **final, 15 months, 200 seeds** | 9 (-13) · 0 % | 15 (-10) · 2.5 % | 10 (-13) · 0 % | 16 (-10) · 2 % | 16 (-10) · 3.5 % |
+
+| | balance branch (9 months, 200 seeds) | merged tree before the change (9 months, 100 seeds) | final (15 months, 200 seeds) |
+|---|---|---|---|
+| careful — completed, rich · middle · poor | 93–100 · 65–86 · 61–86 | 91–100 · 67–85 · 63–84 | 90–100 · 54–73 · 32.5–61 |
+| cautious | 92–100 · 63–84.5 · 58–81 | 91–100 · 67–86 · 61–85 | 89–100 · 50–74 · 33–60 |
+| random | 69.5–100 · 62–90.5 · 52–85.5 | 70–100 · 63–93 · 49–83 | 67–99 · 52–83.5 · 33.5–71 |
+| greedy | 85–99 · 81.5–97 · 74.5–92.5 | 83–99 · 81–95 · 73–92 | 83–99.5 · 60.5–84 · 31–69 |
+| human-like cells inside 40–70 % (of 45) | 7 | 6 | **15** |
+| careful cells over 85 % (of 15) | 8 | 5 | 5 (all of them the rich background) |
+| careful cells under 30 % | 0 | 0 | 0 (lowest: 32.5 %, poor on the career track) |
+| careful median net worth, middle · rich, ₪K | 230–355 · 435–621 | 248–356 · 438–558 | 231–351 · 437–581 |
+
+Not met, and stated: a rich background completes the chapter in 90–100 % of careful lives (the goal is an absolute sum,
+so capital decides it); the cautious style is still behind the random one on four tracks (−6…−22 points, middle).
+Fifteen months is harder on a struggling-family background than the what-if of §19.3 predicted (32.5–61 % against
+40–61 %): the story of chapters 2–3 is on now, and the own-decisions goal, the advance and the write-off ceiling of this
+section are in the same run.
+
+### 20.2 The first bills day of a struggling-family background — one lever at a time
+
+`node tools/lifesim-first10.mjs --seeds=200 --turns=12`, each lever set in memory (`/home/claude/audit/int-runs/exp-c.mjs`).
+"As built" is rules 5 of the balance branch (the overdraft frame of ₪3,000).
+
+| lever | poor careful: unpaid on the first bills day (turn 8) | overdraft or unpaid on it | in the red at any turn before the first pay (1–11) | cash at turn 6 → 8 → 12, median | easy: unpaid · red | passive: unpaid · red | middle careful cash at turn 12 | poor careful cash at 12 as % of middle |
+|---|---|---|---|---|---|---|---|---|
+| as built (overdraft frame 3000) | 11.5 % | 91.5 % | 92.0 % | ₪2300 → ₪0 → ₪6710 | 66.0 % · 100.0 % | 25.5 % · 99.0 % | ₪16337 | 41 % |
+| pro-rate 75 % | 5.0 % | 74.0 % | 77.5 % | ₪2300 → ₪0 → ₪6710 | 25.5 % · 99.0 % | 8.5 % · 89.5 % | ₪17370 | 39 % |
+| pro-rate 50 % | 4.5 % | 49.0 % | 51.5 % | ₪2300 → ₪150 → ₪6771 | 7.0 % · 83.0 % | 5.0 % · 61.5 % | ₪18502 | 37 % |
+| pro-rate 25 % | 3.5 % | 32.0 % | 32.0 % | ₪2300 → ₪689 → ₪6870 | 4.5 % · 46.0 % | 4.5 % · 36.0 % | ₪19419 | 35 % |
+| advance 30 % (9 days of 30) | 6.5 % | 47.5 % | 51.0 % | ₪2300 → ₪150 → ₪4817 | 28.0 % · 92.0 % | 25.5 % · 99.0 % | ₪16337 | 29 % |
+| advance 50 % | 6.0 % | 32.0 % | 33.0 % | ₪2300 → ₪1352 → ₪4653 | 21.5 % · 70.0 % | 25.5 % · 99.0 % | ₪16337 | 28 % |
+| opening cash +1000 | 5.5 % | 69.0 % | 70.5 % | ₪3300 → ₪0 → ₪6710 | 34.0 % · 99.0 % | 9.5 % · 85.5 % | ₪16337 | 41 % |
+| opening cash +2000 | 4.0 % | 36.0 % | 39.0 % | ₪4300 → ₪258 → ₪6765 | 14.5 % · 91.5 % | 4.5 % · 62.0 % | ₪16337 | 41 % |
+| opening cash +3000 | 3.5 % | 14.5 % | 18.5 % | ₪5300 → ₪764 → ₪6996 | 5.5 % · 69.0 % | 3.5 % · 26.0 % | ₪16337 | 43 % |
+| advance 30 % + pro-rate 75 % | 4.5 % | 32.0 % | 34.5 % | ₪2300 → ₪745 → ₪5347 | 11.0 % · 72.5 % | 8.5 % · 89.5 % | ₪17370 | 31 % |
+| advance 30 % + cash +1000 | 4.0 % | 28.0 % | 30.0 % | ₪3300 → ₪1007 → ₪5633 | 14.0 % · 76.5 % | 9.5 % · 85.5 % | ₪16337 | 34 % |
+| advance 50 % + cash +1000 | 3.5 % | 23.5 % | 24.5 % | ₪3300 → ₪2349 → ₪5633 | 12.5 % · 44.5 % | 9.5 % · 85.5 % | ₪16337 | 34 % |
+| advance 30 % + pro-rate 50 % | 3.5 % | 18.5 % | 20.0 % | ₪2300 → ₪1390 → ₪6088 | 4.5 % · 40.0 % | 5.0 % · 61.5 % | ₪18502 | 33 % |
+| advance 35 % | 6.5 % | 41.0 % | 42.5 % | ₪2300 → ₪345 → ₪4672 | 24.0 % · 86.0 % | 25.5 % · 99.0 % | ₪16337 | 29 % |
+| advance 40 % | 6.0 % | 39.0 % | 40.5 % | ₪2300 → ₪681 → ₪4653 | 22.5 % · 82.0 % | 25.5 % · 99.0 % | ₪16337 | 28 % |
+| advance 45 % | 6.0 % | 34.0 % | 35.5 % | ₪2300 → ₪1016 → ₪4653 | 22.0 % · 76.5 % | 25.5 % · 99.0 % | ₪16337 | 28 % |
+
+**Chosen: the advance.** A new worker who has not been paid yet gets half of the first net pay on the bills day of the
+hiring month, and the first pay slip is smaller by exactly that sum (`ECON.v5.advanceBp = 5000`, `sim/work.js`
+`stepAdvance`). It is the only lever that adds no money to a life — the same pay arrives twenty days earlier — so the
+background stays as tight as it was: cash at the first pay 28 % of a middle background's (41 % with a higher opening
+cash). 40 % is the smallest advance that meets the target (6.0 % / 39.0 %), with one point to spare; half was taken for
+the margin and because it is a sentence a player understands. Pro-rating has no story behind it (the first bills come
+forty days into the life) and helps the player who does nothing most; a higher opening cash is a gift.
+
+Final tree (with the scheduled first turns of §20.3), careful play, struggling-family background, 200 seeds: **8.0 %**
+end the first bills day with a bill that was not paid (was 11.5–13.5 %; target ≤ 10), **33.5 %** in overdraft or unpaid
+(was 92 %; target ≤ 40). The ones still in the red are almost all lives that were not hired on the first pay day (about
+one in five) and renters of the `p2` template. Easy-going play: 22 % / 72 %; a player who touches nothing: 30.5 % / 99 %
+— the advance is for someone who went to work. The second review's probe (`poor.mjs`: 120 struggling-family openings,
+frugal, best-chance job, 75 days, story off): 103 → **41** with an unpaid bill or an overdraft; of the 97 hired on the
+first pay day, 80 → **20**.
+
+### 20.3 The first six board turns are scheduled; a small spend is a choice; chapter 1 needs own decisions
+
+- **Scheduled turns** (`content/board.js` `first`, `board.js` `rollTurn`): the first six turns of a life land on a street
+  meeting (while the first application is decided), the college, the bank, a small spend that is a choice, the shop
+  street and one more small choice. The dice shown are the ones that lead there; the three draws of the `board` stream
+  are made as always. From the seventh turn the dice are dice.
+- **An errand is never a debt** (`board.js` `shortEffect`): a want — the gift, the meal out — is a sheet with two
+  buttons, "לשלם" (and +1 energy) or "הפעם לא"; without the money it is passed over. A need is paid from the account
+  only: with too little a cheaper way is found, with nothing it waits. Nothing is charged to the overdraft or left as a
+  bill that was not paid (the second review, M3: "ארוחה בחוץ עם חברים" at ₪0 became a debt).
+- **Chapter 1 has a sixth goal that cannot be the one that is skipped** (`content/chapters/ch1.js` `own`, `sim/goals.js`):
+  own decisions of at least two different kinds — a job application · a plan of the month · an answer to a card (not its
+  default) · a decision at a place on the board or a question to the advisor. Five of six goals complete the chapter and
+  `own` must be among them, so a player who decides needs what they needed before (four of the other five), and a
+  player who only rolls cannot complete it.
+
+A meaningful decision that can be afforded, % of careful lives, by turn (200 seeds × 3 backgrounds; the same for each):
+
+| turn | 1 | 2 | 3 | 4 | 5 | 6 | 7–12 |
+|---|---|---|---|---|---|---|---|
+| rules 4 / rules 5 before | 100 | 31 | 10 | 17.5 | 31 | 20 | 57–71 |
+| final: job · card · scene | 100 | 100 | 100 | 0 | 100 | 0 | 100 |
+| final, with the small choice counted | 100 | 100 | 100 | 100 | 100 | 100 | 100 |
+
+Turns 4 and 6 are the small choice only — a real decision of the kind the game is about, and a light one; the tool
+reports it apart (`small`). From the first pay day a story card is on the table in every life (the street meeting of
+turn 1 brings it). The second review's probe (`passive.mjs`, 40 seeds a background, roll only with one application
+standing, 60 months): chapter 1 completed in 33 / 33 / 40 of 40 (poor / middle / rich) → **0 / 0 / 0**.
+
+### 20.4 A shop and a write-off; the ceiling of a life
+
+On rules 5 a shop counts against a write-off at what closing it would bring (`debtCover`), it is closed — stock and
+equipment sold, the money to the debt — before anything is written off (`capArrangement`), and over a whole life at most
+`ECON.v5.writeOffLife` (₪40,000 at the start prices) is written off; the rest stays a debt. The review's life (seed 7,
+a kiosk on the seller's credit, never works, 48 months): ₪106,803 written off with the shop still owned → **₪43,978**,
+shop closed, ₪94,615 still owed. **What got worse, on purpose:** the debt of a life that never pays is no longer
+bounded — rules 3–4 held it under twelve months of the household's costs for ever; on rules 5 an idle life owes a median
+of about ₪240K after five years. Also on rules 5: the first instalment of a loan is due the month after it is paid out.
+
+### 20.5 The downside of leverage — four levers, one at a time: none makes greed risky
+
+100 seeds × 5 tracks × greedy, cautious, steady × middle and poor backgrounds = 3,000 lives a run, 0 unhealthy in each;
+every lever is an `ECON.v5` number set in memory (`/home/claude/audit/int-runs/exp-e.mjs`). ₪ thousands by track
+(career · career+ · assets · business · mixed); `e0` = no lever. `i40` / `i50`: own share of a flat bought to let 25 % →
+40 % / 50 %. `ii` / `ii400`: rate-rise episodes that do not follow the economy (70 % chance every 48 / 36 months, +2.5 % /
++4 % for 12–24 months — prime reaches 9–10 %). `iii`: in a slowdown a tenant stops paying four times as often and
+something breaks two and a half times as often. `iv`: the bank counts 50 % of the expected rent instead of 70 %.
+
+| lever | bg | greedy p10 ₪K (5 tracks) | greedy median | greedy p90−p10 | cautious p10 | cautious p90−p10 | spread ratio greedy/cautious | greedy done3 % | steady median | steady p10 | steady done3 % | written % max |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| e0 | middle | 245 · 252 · 224 · 266 · 261 | 358 · 422 · 392 · 541 · 442 | 187 · 338 · 329 · 597 · 369 | 163 · 173 · 90 · 135 · 176 | 261 · 310 · 305 · 429 · 356 | 0.72 · 1.09 · 1.08 · 1.39 · 1.04 | 76 · 65 · 77 · 87 · 85 | 291 · 334 · 248 · 338 · 351 | 148 · 171 · 82 · 126 · 176 | 62 · 75 · 58 · 70 · 74 | 0 |
+| e0 | poor | 204 · 204 · 140 · 197 · 209 | 281 · 347 · 293 · 428 · 346 | 144 · 307 · 301 · 423 · 318 | 155 · 154 · 82 · 104 · 153 | 173 · 214 · 261 · 423 · 258 | 0.83 · 1.43 · 1.15 · 1.00 · 1.23 | 64 · 32 · 43 · 64 · 60 | 233 · 268 · 230 · 266 · 271 | 155 · 163 · 75 · 104 · 162 | 36 · 57 · 46 · 57 · 61 | 0 |
+| i40 | middle | 245 · 255 · 206 · 256 · 247 | 358 · 410 · 379 · 522 · 427 | 187 · 341 · 366 · 595 · 371 | 163 · 173 · 90 · 135 · 176 | 261 · 310 · 305 · 429 · 356 | 0.72 · 1.10 · 1.20 · 1.39 · 1.04 | 76 · 81 · 83 · 94 · 83 | 291 · 334 · 248 · 338 · 351 | 148 · 171 · 82 · 126 · 176 | 62 · 75 · 58 · 70 · 74 | 0 |
+| i40 | poor | 204 · 206 · 160 · 213 · 188 | 281 · 317 · 260 · 404 · 305 | 144 · 272 · 240 · 422 · 279 | 155 · 154 · 82 · 104 · 153 | 173 · 214 · 261 · 423 · 258 | 0.83 · 1.27 · 0.92 · 1.00 · 1.08 | 64 · 61 · 65 · 87 · 68 | 233 · 268 · 230 · 266 · 271 | 155 · 163 · 75 · 104 · 162 | 36 · 57 · 46 · 57 · 61 | 0 |
+| i50 | middle | 245 · 249 · 209 · 261 · 218 | 358 · 402 · 350 · 523 · 375 | 187 · 313 · 344 · 576 · 380 | 163 · 173 · 90 · 135 · 176 | 261 · 310 · 305 · 429 · 356 | 0.72 · 1.01 · 1.13 · 1.34 · 1.07 | 76 · 90 · 87 · 97 · 95 | 291 · 334 · 248 · 338 · 351 | 148 · 171 · 82 · 126 · 176 | 62 · 75 · 58 · 70 · 74 | 0 |
+| i50 | poor | 204 · 216 · 164 · 223 · 187 | 281 · 314 · 245 · 397 · 285 | 144 · 216 · 218 · 401 · 237 | 155 · 154 · 82 · 104 · 153 | 173 · 214 · 261 · 423 · 258 | 0.83 · 1.01 · 0.84 · 0.95 · 0.92 | 64 · 76 · 74 · 92 · 77 | 233 · 268 · 230 · 266 · 271 | 155 · 163 · 75 · 104 · 162 | 36 · 57 · 46 · 57 · 61 | 0 |
+| iv | middle | 245 · 252 · 224 · 266 · 261 | 358 · 422 · 391 · 541 · 442 | 187 · 338 · 329 · 597 · 367 | 163 · 173 · 90 · 135 · 176 | 261 · 310 · 305 · 429 · 356 | 0.72 · 1.09 · 1.08 · 1.39 · 1.03 | 76 · 65 · 76 · 87 · 85 | 291 · 334 · 248 · 338 · 351 | 148 · 171 · 82 · 126 · 176 | 62 · 75 · 58 · 70 · 74 | 0 |
+| iv | poor | 204 · 204 · 140 · 197 · 212 | 281 · 347 · 289 · 428 · 346 | 144 · 307 · 301 · 423 · 315 | 155 · 154 · 82 · 104 · 153 | 173 · 214 · 261 · 423 · 258 | 0.83 · 1.43 · 1.15 · 1.00 · 1.22 | 64 · 32 · 41 · 64 · 61 | 233 · 268 · 230 · 266 · 271 | 155 · 163 · 75 · 104 · 162 | 36 · 57 · 46 · 57 · 61 | 0 |
+| iii | middle | 245 · 235 · 187 · 260 · 235 | 358 · 408 · 401 · 526 · 429 | 187 · 354 · 364 · 585 · 396 | 163 · 173 · 90 · 135 · 176 | 261 · 309 · 301 · 429 · 356 | 0.72 · 1.14 · 1.21 · 1.36 · 1.11 | 76 · 61 · 76 · 82 · 85 | 291 · 334 · 240 · 335 · 349 | 148 · 170 · 82 · 126 · 176 | 62 · 75 · 57 · 70 · 74 | 0 |
+| iii | poor | 204 · 197 · 123 · 193 · 197 | 281 · 333 · 284 · 393 · 327 | 144 · 300 · 313 · 428 · 316 | 155 · 154 · 82 · 104 · 153 | 173 · 214 · 260 · 423 · 258 | 0.83 · 1.40 · 1.20 · 1.01 · 1.23 | 64 · 25 · 40 · 62 · 59 | 233 · 266 · 232 · 262 · 270 | 155 · 163 · 75 · 104 · 157 | 36 · 57 · 46 · 57 · 60 | 0 |
+| ii | middle | 245 · 252 · 206 · 263 · 248 | 358 · 401 · 387 · 526 · 420 | 187 · 327 · 344 · 591 · 369 | 163 · 172 · 90 · 135 · 175 | 261 · 309 · 303 · 427 · 357 | 0.72 · 1.06 · 1.13 · 1.39 · 1.03 | 76 · 64 · 73 · 87 · 84 | 291 · 334 · 244 · 336 · 346 | 148 · 169 · 82 · 126 · 175 | 62 · 76 · 57 · 70 · 75 | 0 |
+| ii | poor | 204 · 187 · 118 · 188 · 202 | 281 · 328 · 265 · 403 · 322 | 144 · 308 · 305 · 439 · 298 | 155 · 153 · 82 · 105 · 152 | 173 · 214 · 258 · 422 · 257 | 0.83 · 1.44 · 1.18 · 1.04 · 1.16 | 64 · 29 · 34 · 62 · 55 | 233 · 264 · 226 · 265 · 270 | 155 · 162 · 75 · 105 · 160 | 36 · 57 · 47 · 57 · 62 | 0 |
+| ii400 | middle | 245 · 241 · 176 · 278 · 234 | 358 · 393 · 355 · 519 · 439 | 187 · 337 · 358 · 552 · 381 | 163 · 170 · 90 · 135 · 174 | 261 · 310 · 303 · 427 · 353 | 0.72 · 1.09 · 1.18 · 1.29 · 1.08 | 76 · 62 · 71 · 84 · 82 | 291 · 333 · 245 · 335 · 350 | 148 · 168 · 82 · 128 · 174 | 62 · 76 · 57 · 70 · 75 | 0 |
+| ii400 | poor | 204 · 179 · 115 · 183 · 196 | 281 · 326 · 257 · 381 · 309 | 144 · 309 · 302 · 430 · 289 | 155 · 153 · 82 · 105 · 153 | 173 · 213 · 258 · 422 · 257 | 0.83 · 1.45 · 1.17 · 1.02 · 1.13 | 64 · 26 · 36 · 64 · 49 | 233 · 263 · 229 · 264 · 270 | 155 · 162 · 75 · 105 · 160 | 36 · 57 · 47 · 57 · 61 | 0 |
+
+**Verdict: none of them works, and none was switched on** (`letDownBp 2500`, `rentCountsBp 7000`, `slowDefaultX 100`,
+`slowRepairX 100`, `primeEpisode.chanceBp 0` — the values of rules 4; the code paths stay so that the measurement can be
+repeated). The target was a greedy 10th percentile well below the cautious one and a clearly wider spread. Measured: the
+greedy worst tenth ends at ₪224–266K (middle) with no lever and at ₪176–278K with the strongest one — **above** the
+cautious worst tenth (₪90–176K) on every track, in every run. The spread ratio stays between 0.72 and 1.45.
+- (i) A bigger own share makes the greedy player SAFER, not poorer: less debt, more of the chapter completed (poor
+  background 32–64 % → 61–87 % at 40 %). It is more realistic and it is the opposite of the target.
+- (ii) Rate episodes take ₪0–48K off the worst tenth of the borrowing tracks and nothing off the median that matters.
+- (iii) Clustered trouble takes ₪6–37K off it.
+- (iv) Counting less rent changes nothing: the greedy player's pay alone carries the payment the bank allows.
+Why: the bank limits the payment to 35 % of net pay, so a leveraged player always has a salary that covers the debt, and
+property that falls 11 % at the median comes back within the twelve years. A believable ruin would need a mechanic that
+does not exist — losing the job while the flat is empty and under water, with a forced sale at a loss that the salary
+cannot refill. That is a design decision, not a number.
