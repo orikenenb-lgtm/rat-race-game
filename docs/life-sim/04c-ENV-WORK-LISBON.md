@@ -1,5 +1,7 @@
 # 04c — the work and Lisbon environments: `work-cafe`, `meet-room`, `office-open`, `lisbon-street` (branch `work/life-env2`, 2026-12-02)
 
+**Polish round of 2026-12-02: `04d-ENV-POLISH.md`** — seated arms, marker taps, phone frames, the café menu, the office seating, the meeting table, the Lisbon parasol and plates, extras, and the current list of what does not look good. §4–§5 below describe the state BEFORE that round.
+
 Companion of `04b-ENV-ROOMS.md` (the rooms are the reference; everything said there about the camera, walking, seats, markers and
 shadows holds here). Measured on **software rendering** only; no phone was measured. Nothing is wired into the game: no scene
 logic, no story, no `game.js`, no `ui/views/scene.js`. The four places open on the QA page and are tested there.
@@ -15,7 +17,7 @@ logic, no story, no `game.js`, no `ui/views/scene.js`. The four places open on t
 | `js/lifesim/view3d/work-kit.js` | kit stand-ins of the work props (what low shows) and `decal(…)`: the things drawn on a canvas (menu, chart, clock, prints, notices) |
 | `js/lifesim/view3d/street-env.js` | `lisbonShell` (pavement pattern, rails, house bodies, side street, haze) and the kit stand-ins of the street props |
 | `js/lifesim/view3d/env-views-more.js` | the four scene views for the QA page and the tests, and the table `ENV2` (module, who, player model); imports nothing |
-| `assets/lifesim/work/` (22), `assets/lifesim/lisbon/` (11), `assets/lifesim/cast/` (+35) | `ASSETS.md` §5 |
+| `assets/lifesim/work/` (21), `assets/lifesim/lisbon/` (10), `assets/lifesim/cast/` (+35) | `ASSETS.md` §5 |
 
 Existing files touched, each at a marked point (`[life-env2]`): `stage-room.js` (takes an environment as `opts.def`; `LIGHT.shadow` / `name` / `fog*`; the plan view's height),
 `room-env.js` (`NAV.walk`, `footAt`, `DEF.SHELL`, `dress.decals`, a per-copy `tint` of a prop, decal texts in `dressed()`), `character.js` (seven `CAST` entries),
@@ -30,7 +32,7 @@ const ENV_MODS = { 'work-cafe': 'env-cafe.js', 'meet-room': 'env-meet.js', 'offi
 Promise.all([import('../../view3d/stage-room.js'), import('../../view3d/' + ENV_MODS[env])]).then(([m, e]) => m.createStage(host, { env, def: e.DEF, cast: view.cast[0], hero, quality, … }));
 ```
 
-`hero` on the Lisbon street is `hero-<form>-30`. `points[].anchor` ∈ café: `till`, `espresso`, `clear`, `break` (seat), `locker`, `manager`, `door` · meeting: `mentor`, `chair` (seat),
+`hero` on the Lisbon street is `hero-<form>-30`. `place.variant === 'with-rival'` dresses the meeting room with the rival. `points[].anchor` ∈ café: `till`, `espresso`, `clear`, `break` (seat), `locker`, `manager`, `door` · meeting: `mentor`, `chair` (seat),
 `papers`, `whiteboard`, `cooler`, `window`, `door` · office: `desk` (seat), `colleague`, `printer`, `files`, `binders`, `clock`, `door` · Lisbon: `local`, `table` (seat), `kiosk`,
 `tramstop`, `lemon`, `suitcase`, `door` (the house door — the way out). `cast[0].pose === 'sit'` seats the other person opposite the player's seat.
 
