@@ -288,12 +288,18 @@ async def sec_walls(b):
     cnt = await ev(pg, f"{ST}.debug.counters")
     check(not bad and cnt['recoveries'] == 0, f'walls: taps on the owner\'s side, on shelves, on the fridge and outside the scene never put the character off the floor ({bad}; recoveries {cnt["recoveries"]}, replans {cnt["replans"]})')
     # the camera stays in its box in every frame of a walk from the back of the shop to the far end of the street
-    await ev(pg, f"{ST}.tapGround(-5.5, 2.0)"); cams = []
+    # The scene also runs in real time between two steps of the test, so the NUMBER of samples depends on how busy the machine is
+    # (13 on a quiet run, 9 under load). What the check needs is that the samples cover the walk: the character moved at least
+    # 3 m between the first and the last one, and no two neighbouring samples are more than 1.5 m apart.
+    h0 = await ev(pg, f"{ST}.debug.hero()"); await ev(pg, f"{ST}.tapGround(-5.5, 2.0)"); cams = []; hs = [(h0['x'], h0['z'])]
     for _ in range(80):
-        h = await adv(pg, 0.25); cm = await ev(pg, f"{ST}.debug.camera()"); cams.append(cm['pos'])
+        h = await adv(pg, 0.25); cm = await ev(pg, f"{ST}.debug.camera()"); cams.append(cm['pos']); hs.append((h['x'], h['z']))
         if not h['travelling']: break
     bx = (await ev(pg, f"{ST}.debug.camera()"))['box']
-    check(all(bx[0] <= p[0] <= bx[3] and bx[1] <= p[1] <= bx[4] and bx[2] <= p[2] <= bx[5] for p in cams) and len(cams) > 10, f'walls: over {len(cams)} frames of a walk out of the shop the camera never left its box (always south of the front wall: z ≥ {min(p[2] for p in cams):.1f} m, y ≥ {min(p[1] for p in cams):.1f} m)')
+    dist = lambda a, c: ((a[0] - c[0]) ** 2 + (a[1] - c[1]) ** 2) ** 0.5
+    span = dist(hs[0], hs[-1]); gap = max(dist(hs[i], hs[i + 1]) for i in range(len(hs) - 1))
+    check(all(bx[0] <= p[0] <= bx[3] and bx[1] <= p[1] <= bx[4] and bx[2] <= p[2] <= bx[5] for p in cams) and len(cams) >= 5 and span >= 3.0 and gap <= 1.5,
+          f'walls: over {len(cams)} frames of a walk out of the shop ({span:.1f} m, the widest step between two samples {gap:.2f} m) the camera never left its box (always south of the front wall: z ≥ {min(p[2] for p in cams):.1f} m, y ≥ {min(p[1] for p in cams):.1f} m)')
     # stuck recovery: put the character inside the counter — it is put back on the floor at once
     await ev(pg, f"{ST}.debug.place(0.9, -3.2, 0)"); h = await adv(pg, 0.2); cnt = await ev(pg, f"{ST}.debug.counters")
     check(h['onFloor'] and cnt['recoveries'] >= 1, f'walls: a character that ends up where it cannot stand is put back on the floor (recoveries {cnt["recoveries"]}, "{cnt["lastRecover"]}")')
