@@ -698,7 +698,7 @@ async def sec_world3(b):
 
 # ---------------------------------------------------------------- bargaining: the insult rule, the risk, ended and hardened talks
 async def sec_insult(b):
-    for seed, want in ((11, 'end'), (10, 'harden')):
+    for seed, want in ((11, 'end'), (15, 'harden')):      # (seeds whose owner answers that way on the day a rules-5 life reaches the street)
         ctx, pg = await new_page(b, P390, name='insult-' + want)
         fx = await fixture(pg, kind='insult', seed=seed)
         await pg.goto(LIFE); await pg.wait_for_selector('#lsDecBar'); await sec(pg, 'offer')
