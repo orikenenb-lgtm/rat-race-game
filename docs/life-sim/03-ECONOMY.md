@@ -1084,8 +1084,10 @@ has the two labels as its buttons (≤ 40 characters):
 | פגישה ברחוב (people) | לשבת לקפה ביחד — ₪25, energy +1 | להגיד שלום ולהמשיך |
 A way that cannot be paid from the account is not offered (the square applies the second way in one line); nothing
 becomes a debt; the meeting is a signal to the story either way. Measured (`tools/lifesim-first10.mjs --seeds=60
---turns=24`): a decision on the square landed on, per turn, careful play: 0.39 → 0.80 (rich and middle), 0.38 → 0.76
-(poor); a scene 0.25 in both; any decision on the table 0.91 → 0.97.
+--turns=24`): a decision on the square landed on, per turn, careful play: 0.39 → 0.76 (rich and middle), 0.38 → 0.72
+(poor); a scene 0.25 in both; any decision on the table 0.91 → 0.97. The six scheduled turns of the first month keep
+their one-line squares (`board.js` `firstPlain`: the street meeting of turn 1 is a moment, not a choice — the first turns
+stay short).
 
 ## 25. A room in a shared flat does not stay cheap (rules 5) — `ECON.v5.room`, `sim/month.js`
 

@@ -102,9 +102,13 @@ export function smallChoice(st, type, detail) {
   return { a: { ...C.a, cost: costA }, b: { ...C.b, earn }, title: BOARD.types[type].name + (base.memo ? ' — ' + base.memo : ''), lines: [base.text, ...say] };
 }
 /** rules ≥ 5: is the short square of this turn a CHOICE (a want that can be paid for, or a square with two ways)? → the effect, or null */
-export const shortChoice = (st, turn) => { const t = BOARD.types[turn.type]; if (!t || t.level !== 'A') return null; const sc = smallChoice(st, turn.type, turn.detail); if (sc) return { ...shortEffect(st, turn.type, turn.detail), choice: true, two: sc }; const e = shortEffect(st, turn.type, turn.detail); return e.choice ? e : null; };
+/** The scheduled turns of a life's first month (BOARD.first) keep their one-line squares: the street meeting of turn 1 is a
+ *  moment while the first application is decided, not a choice — the first turns stay short. The turn is marked `plain`. */
+const firstPlain = (st) => !!rulesOf(st).v5 && st.board.laps === 0 && st.board.turn < BOARD.first.length;
+const twoWay = (st, turn) => !turn.plain && smallChoice(st, turn.type, turn.detail);
+export const shortChoice = (st, turn) => { const t = BOARD.types[turn.type]; if (!t || t.level !== 'A') return null; if (firstPlain(st)) turn.plain = true; const sc = twoWay(st, turn); if (sc) return { ...shortEffect(st, turn.type, turn.detail), choice: true, two: sc }; const e = shortEffect(st, turn.type, turn.detail); return e.choice ? e : null; };
 /** What giving up a want leaves in the turn record (nothing is paid, nothing changes); for a square with two ways, its second way. */
-export const skipShort = (st, turn, turnId = turn.id) => { if (smallChoice(st, turn.type, turn.detail)) return applyShort(st, turnId, turn, 'b'); const e = shortEffect(st, turn.type, turn.detail); return { type: e.type, text: `${e.memo}: הפעם לא. לא שולם כלום.`, amount: 0, skipped: true }; };
+export const skipShort = (st, turn, turnId = turn.id) => { if (twoWay(st, turn)) return applyShort(st, turnId, turn, 'b'); const e = shortEffect(st, turn.type, turn.detail); return { type: e.type, text: `${e.memo}: הפעם לא. לא שולם כלום.`, amount: 0, skipped: true }; };
 const energyBy = (st, d) => { if (!d || !st.time || !Number.isInteger(st.time.energy)) return 0; const was = st.time.energy; st.time.energy = Math.max(0, Math.min(ECON.time.energyMax, was + d)); return st.time.energy - was; };
 /** Apply one way of a square with two ways (once — the caller keeps turn.applied). */
 function applyTwo(st, key, turn, way, turnId) {
@@ -122,7 +126,7 @@ function applyTwo(st, key, turn, way, turnId) {
 }
 export function applyShort(st, turnId, turn, way = 'a') {
   if (turn.applied) return turn.applied;
-  if (smallChoice(st, turn.type, turn.detail)) { const key = 'm' + st.month + ':board:' + turnId; turn.applied = applyTwo(st, key, turn, way === 'b' ? 'b' : 'a', turnId); return turn.applied; }
+  if (twoWay(st, turn)) { const key = 'm' + st.month + ':board:' + turnId; turn.applied = applyTwo(st, key, turn, way === 'b' ? 'b' : 'a', turnId); return turn.applied; }
   const e = shortEffect(st, turn.type, turn.detail), key = 'm' + st.month + ':board:' + turnId, res = { type: e.type, text: e.text, amount: e.amount };
   if (e.amount < 0) { const r = pay(st, key, 'board', e.memo, BOARD.types[turn.type].account, -e.amount); res.unpaid = r.unpaid; }
   if (e.choice && e.energy && st.time && Number.isInteger(st.time.energy)) {      // rules ≥ 5: a want that was paid for is also a rest
