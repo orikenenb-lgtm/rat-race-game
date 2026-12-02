@@ -35,7 +35,7 @@ export const CH2_BASE = Object.freeze([
         effects: [{ in: ['extra', 'trial', 'תוספת על חודש ניסיון'] }, { time: 1 }, { energy: -1 }, { trust: ['employer', 1] }, { mem: ['employer', 'took_shift'] }, { follow: { id: 'c2_trial_result', after: [2, 3] } }] },
       { id: 'terms', kind: 'other', label: 'להסכים, בתנאי ששני ערבים בשבוע נשארים שלך (תוספת של {amt:half})', later: 'מי שמציב תנאי מקבל פחות כסף, ולפעמים יותר כבוד.',
         effects: [{ in: ['extra', 'half', 'תוספת על חודש ניסיון חלקי'] }, { mem: ['employer', 'negotiated'] }, { follow: { id: 'c2_trial_result', after: [2, 3] } }] },
-      { id: 'study', kind: 'decline', label: 'לומר תודה, ושהשנה הערבים הולכים ללימודים', later: 'מעסיקים זוכרים גם מי ידע מה חשוב לו.',
+      { id: 'study', kind: 'decline', label: 'לומר תודה, ושהשנה הערבים הולכים ללימודים', later: 'מעסיקים זוכרים גם תשובה ברורה.',
         effects: [{ flag: 'study_first' }, { mem: ['employer', 'declined_shift'] }] },
     ], wait: 1, default: 'study' },
 
@@ -180,7 +180,7 @@ export const CH2_BASE = Object.freeze([
     choices: [
       { id: 'cash', kind: 'money', label: 'לנסוע, ולהעביר את הכסף עוד היום ({amt:trip})',
         effects: [{ out: ['leisure', 'trip', 'חופשה באילת'] }, { energy: 2 }, { rel: ['friend', 1] }, { mem: ['friend', 'paid_on_time'] }] },
-      { id: 'card', kind: 'other', label: 'לנסוע על הכרטיס של {name:friend}, ולהחזיר אחר כך', later: 'חוב לחבר לא נושא ריבית. הוא נושא משהו אחר.',
+      { id: 'card', kind: 'other', label: 'לנסוע על הכרטיס של {name:friend}, ולהחזיר אחר כך', later: 'חוב {g.friend:לחבר|לחברה} לא נושא ריבית. הוא נושא משהו אחר.',
         effects: [{ energy: 2 }, { rel: ['friend', 1] }, { flag: 'owes_friend' }, { mem: ['friend', 'owed'] }, { follow: { id: 'c2_trip_owed', after: [1, 2] } }] },
       { id: 'short', kind: 'money', label: 'להצטרף רק לסוף השבוע, בתקציב שנקבע מראש ({amt:short})',
         effects: [{ out: ['leisure', 'short', 'סוף שבוע באילת'] }, { energy: 1 }, { mem: ['friend', 'came_short'] }] },

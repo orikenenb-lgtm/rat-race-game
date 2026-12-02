@@ -24,7 +24,7 @@ export const LATER_ROLES = Object.freeze([
 export const LATER_TURNS = Object.freeze([
   // ---- the parent the life started with: is consulted · stops telling · says it out loud
   { id: 'family_consults', person: 'family', need: ['chapter>=2', 'mem:family:paid_share|mem:family:home_deal|mem:family:took_bill'], effects: [{ rel: ['family', 1] }, { flag: 'family_consults' }],
-    text: '{name:family} כבר לא {g.family:מבקש|מבקשת} ממך "להשתתף". {g.family:הוא מתייעץ|היא מתייעצת}: איזה מסלול לבחור בחשבון החשמל, אם להחליף ספק. בבית הזה, מי שמתייעצים איתו על חשבונות כבר לא נחשב ילד.' },
+    text: '{name:family} כבר לא {g.family:מבקש|מבקשת} ממך "להשתתף". {g.family:הוא מתייעץ|היא מתייעצת}: איזה מסלול לבחור בחשבון החשמל, אם להחליף ספק. בבית הזה, על חשבונות לא מתייעצים עם ילדים.' },
   { id: 'family_stops_telling', person: 'family', need: ['mem:family:declined_share', 'mem:family:declined_help'], effects: [{ trust: ['family', -1] }, { flag: 'family_quiet' }],
     text: '{name:family} {g.family:הפסיק|הפסיקה} לספר לך כשמשהו בבית נשבר. לא מכעס: {g.family:הוא למד|היא למדה} שאין טעם להדאיג אותך. את החדשות מהבית שומעים עכשיו מאחותך, ובאיחור.' },
   { id: 'family_says_it', person: 'family', need: ['chapter>=3', 'mem:family:helped_money|mem:family:lent|mem:family:helped_time', 'trust:family>=4'], effects: [{ rel: ['family', 1] }, { flag: 'family_equal' }],
