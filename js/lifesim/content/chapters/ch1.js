@@ -8,7 +8,7 @@
 // salary counts and every goal is a milestone. sim/goals.js chapterStatus(st).rows gives the right wording with the numbers.
 export const CHAPTER1_GOALS = Object.freeze([
   { id: 'work', track: 'career', tracks: ['career', 'business'], keep: 'once', text: 'תשעה חודשים של פרנסה: עבודה בשכר או עסק פעיל', legacy: 'תשעה חודשי עבודה' },
-  { id: 'cushion', track: 'stability', tracks: ['stability'], keep: 'held', text: 'כרית ביטחון של חודשיים הוצאות בחשבון, בלי מינוס', legacy: 'כרית של חודשיים הוצאות בחשבון' },
+  { id: 'cushion', track: 'stability', tracks: ['stability'], keep: 'held', text: 'כרית ביטחון של חודשיים הוצאות בחשבון, בלי מינוס', legacy: 'כרית ביטחון של חודשיים הוצאות בחשבון' },
   { id: 'self', track: 'career', tracks: ['career', 'business'], keep: 'once', text: 'ארבעה חודשים רצופים שבהם ההכנסה מעבודה או מעסק מכסה את כל ההוצאות', legacy: 'ארבעה חודשים רצופים שבהם השכר נטו מכסה את כל ההוצאות' },
   { id: 'clean', track: 'stability', tracks: ['stability'], keep: 'held', text: 'תשעה חודשים רצופים בלי חשבון שלא שולם ובלי פיגור בהלוואה', legacy: 'תשעה חודשים רצופים בלי חשבון שלא שולם ובלי פיגור בהלוואה' },
   { id: 'grow', track: 'assets', tracks: ['assets'], keep: 'held', text: 'השווי הנקי גדל בשלושה חודשי הוצאות מאז גיל 18', legacy: 'השווי הנקי גדל בשלושה חודשי הוצאות מאז גיל 18' },

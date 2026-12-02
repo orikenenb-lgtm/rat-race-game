@@ -90,7 +90,7 @@ export function ruleAnswer(st, topic, view) {
     const nCh = ch ? ch.chapter : 1, left = ch ? Math.max(0, ch.need - (rows.length - miss.length)) : 0;
     if (b.card) options.push(`לענות לכרטיס שמחכה ("${b.card.title}") לפני יום המשכורת — בלי תשובה הוא ייסגר לפי ברירת המחדל שלו.`);
     if (st.arrears.balance > 0) options.push(`לשלם קודם את החשבונות שלא שולמו (${fmt(st.arrears.balance)}): הם צוברים ריבית ומקרבים הסדר חוב.`);
-    if (!st.job && !(Array.isArray(st.assets) && st.assets.some((a) => a.status === 'active'))) options.push(nCh === 1 ? 'להגיש מועמדות לעבודה בתוכנית החודשית: בלי הכנסה מעבודה או מעסק, שני יעדים של הפרק לא מתקדמים.' : 'להגיש מועמדות לעבודה בתוכנית החודשית: בלי הכנסה מעבודה או מעסק קשה לשמור על הרזרבה ועל חודשים נקיים.');
+    if (!st.job && !(Array.isArray(st.assets) && st.assets.some((a) => a.status === 'active'))) options.push(nCh === 1 ? 'להגיש מועמדות לעבודה בתוכנית החודשית: בלי הכנסה מעבודה או מעסק, שני יעדים של הפרק לא מתקדמים.' : 'להגיש מועמדות לעבודה בתוכנית החודשית: בלי הכנסה מעבודה או מעסק קשה לשמור על כרית הביטחון ועל חודשים נקיים.');
     if (miss.length && nCh > 1) options.push(`להתקדם ביעד החסר הקרוב של פרק ${nCh}: ${miss[0].text} (${miss[0].progress}).`);
     if (b.openScene) options.push(`לחזור להצעה הפתוחה (${b.openScene.title}, עוד ${b.openScene.daysLeft} ימים): חזרה עולה יום אחד, ואפשר רק לבדוק בלי לקנות.`);
     if (months != null && months < 1) options.push('לעבור לרמת חיים חסכונית עד שיש בחשבון לפחות חודש של הוצאות.');
