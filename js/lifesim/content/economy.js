@@ -112,6 +112,14 @@ export const ECON = Object.freeze({
     // decision the player must have taken — a job application, a plan of the month, an answer to a card, a decision at
     // one of the places on the board. A player who only keeps an application standing has one.
     ownKinds: 2,
+    // THE DOWNSIDE OF LEVERAGE (03-ECONOMY §20.5; each lever was measured alone — data/balance-log.md §8). A value that
+    // equals the rules-4 number means "off". Read only by a life on rules ≥ 5:
+    //   letDownBp      the smallest own share of a one-room flat bought with a mortgage (content/property: 2500 on rules ≤ 4)
+    //   rentCountsBp   how much of the expected rent the bank counts when it limits the payment (7000 on rules ≤ 4)
+    //   slowDefaultX / slowRepairX   in a slowdown: the chance that a tenant stops paying, and that something breaks, × this / 100
+    //   primeEpisode   rate-rise episodes that do not follow the state of the economy: in each `every` months, with chance
+    //                  `chanceBp`, the central rate target is `addBp` higher for `months` months (fixed by the life's seed)
+    letDownBp: 2500, rentCountsBp: 7000, slowDefaultX: 100, slowRepairX: 100, primeEpisode: { every: 48, chanceBp: 0, addBp: 250, months: [12, 24] },
     // A SHOP SELLS WITH THE ECONOMY: the month's turnover × this, by the state of the economy (10000 = no effect)
     bizDemandBp: { boom: 10500, normal: 10000, slow: 8500 },
   },

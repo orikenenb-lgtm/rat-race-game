@@ -20,7 +20,7 @@
 import { S, pctBp, mulDiv, indexed, annuity, fmt } from '../money.js';
 import { post } from '../ledger.js';
 import { hashStr } from '../rng.js';
-import { ECON } from '../content/economy.js';
+import { ECON, rulesOf } from '../content/economy.js';
 import { PROPERTY } from '../content/property/market.js';
 import { pay, loanPayments, toArrangement, settleArrangement, addToArrangement } from './credit.js';
 import { netPay } from './work.js';
@@ -60,6 +60,10 @@ export function payInspection(st, offer, fee = inspectFee(st, offer)) {
  * your own money toward the price; default all of it), months (of the mortgage), manage: 'self'|'agent'}. Changes nothing.
  * → {ok, price, priceLocal, tax, lawyer, fx, down, owed, months, rateBp, payment, cash (everything that leaves the account now), manage} | {ok:false, reason, text}
  */
+/** The smallest own share (bp of the price) the bank asks for this kind of property, for this life (rules ≥ 5: ECON.v5.letDownBp for the one-room flat). */
+export const minDownOf = (st, kind) => (rulesOf(st).v5 && kind === 'studio' ? ECON.v5.letDownBp : P.kinds[kind].minDownBp);
+/** How much of the expected rent the bank counts toward the payment it accepts (bp). */
+export const rentCountsOf = (st) => (rulesOf(st).v5 ? ECON.v5.rentCountsBp : P.mortgage.rentCountsBp);
 export function buyQuote(st, offer, opt = {}) {
   const K = P.kinds[offer.kind], price = opt.price == null ? offer.price : opt.price, no = (reason, text) => ({ ok: false, reason, text });
   if (st.arrangement) return no('arrangement', 'בזמן הסדר חוב אי אפשר לקנות נכס.');
@@ -70,14 +74,14 @@ export function buyQuote(st, offer, opt = {}) {
   let rateBp = 0, payment = 0, months = 0;
   if (owed > 0) {
     if (!K.maxMonths) return no('no-mortgage', 'לנכס הזה אין משכנתה: קונה מחוץ למדינה משלם את כל המחיר.');
-    if (down < pctBp(priceLocal, K.minDownBp)) return no('down', `ההון העצמי המינימלי לנכס הזה הוא ${fmt(pctBp(priceLocal, K.minDownBp))}.`);
+    if (down < pctBp(priceLocal, minDownOf(st, offer.kind))) return no('down', `ההון העצמי המינימלי לנכס הזה הוא ${fmt(pctBp(priceLocal, minDownOf(st, offer.kind)))}.`);
     months = opt.months | 0; if (months < 12 || months > K.maxMonths) return no('months', `תקופת המשכנתה היא בין 12 ל־${K.maxMonths} חודשים.`);
     if (st.arrears.balance > 0 || st.loans.some((l) => l.missed > 0)) return no('arrears', 'הבנק לא נותן משכנתה כשיש חשבון שלא שולם או תשלום הלוואה שלא שולם.');
     if (st.record && st.record.lastEnd != null && st.month - st.record.lastEnd < ECON.arrangement.coolMonths) return no('record', 'אחרי הסדר חוב צריך לחכות לפני שהבנק נותן אשראי חדש.');
     if (!st.job || st.job.ending || st.month - st.job.since < P.mortgage.minIncomeMonths) return no('income', `משכנתה דורשת עבודה של ${P.mortgage.minIncomeMonths} חודשים לפחות.`);
     if (st.loans.length >= ECON.credit.maxLoans + 1) return no('too-many-loans', 'יש כבר יותר מדי הלוואות פתוחות.');
     rateBp = st.macro.primeBp + P.mortgage.spreadBp; payment = annuity(owed, rateBp, months);
-    const room = pctBp(netPay(st.job.gross) + pctBp(localOf(st, offer, offer.rent), P.mortgage.rentCountsBp), P.mortgage.dtiBp) - loanPayments(st);
+    const room = pctBp(netPay(st.job.gross) + pctBp(localOf(st, offer, offer.rent), rentCountsOf(st)), P.mortgage.dtiBp) - loanPayments(st);
     if (payment > room) return no('dti', `ההחזר החודשי (${fmt(payment)}) גבוה ממה שהבנק מאשר לפי ההכנסה שלך (${fmt(Math.max(0, room))}).`);
   }
   const cash = down + tax + lawyer + conv.fee;
@@ -202,7 +206,7 @@ export function stepProperty(st) {
     if (p.status === 'sold' || p.last === st.month) continue;
     p.last = st.month; p.months += 1;
     const K = P.kinds[p.kind], u = (t) => draw(st, 'prop:' + p.id + ':' + t + ':' + st.month), key = (s) => 'm' + st.month + ':prop:' + p.id + ':' + s, agent = p.manage === 'agent';
-    let net = 0;
+    let net = 0; const hard = !!rulesOf(st).v5 && st.macro.regime === 'slow';      // rules ≥ 5: trouble comes together in a slowdown (ECON.v5.slowDefaultX / slowRepairX)
     /** An expense in the property's currency: converted (rounded up, with the spread) when abroad. */
     const spend = (tag, acct, memo, amount) => {
       if (amount <= 0) return 0;
@@ -213,11 +217,11 @@ export function stepProperty(st) {
     // 1. something breaks (the defect that came with it, or wear)
     if (!p.request) {
       if (p.defect && st.month >= p.defect.m) { p.request = { since: st.month, cost: p.defect.cost, why: 'defect' }; ev(st, p, 'repair-asked', { cost: localOf(st, p, p.defect.cost), why: 'defect', known: p.defect.known }); p.defect = null; }
-      else if (u('wear') * 10000 < K.repairBp) { const cost = mulDiv(step(K.repair, u('wear-cost')) * 100, st.macro.cpiPpm, 1000000); p.request = { since: st.month, cost, why: 'wear' }; ev(st, p, 'repair-asked', { cost: localOf(st, p, cost), why: 'wear' }); }
+      else if (u('wear') * 10000 < K.repairBp * (hard ? ECON.v5.slowRepairX : 100) / 100) { const cost = mulDiv(step(K.repair, u('wear-cost')) * 100, st.macro.cpiPpm, 1000000); p.request = { since: st.month, cost, why: 'wear' }; ev(st, p, 'repair-asked', { cost: localOf(st, p, cost), why: 'wear' }); }
     }
     // 2. the tenant, or the empty month
     if (p.lease) {
-      if (u('default') * 10000 < P.rent.defaultBp[p.manage]) {
+      if (u('default') * 10000 < P.rent.defaultBp[p.manage] * (hard ? ECON.v5.slowDefaultX : 100) / 100) {
         p.lease.late += 1; ev(st, p, 'rent-missed', { late: p.lease.late });
         if (p.lease.late >= 2) { p.lease = null; p.vacant = 0; ev(st, p, 'tenant-out', { why: 'unpaid' }); }
       } else {

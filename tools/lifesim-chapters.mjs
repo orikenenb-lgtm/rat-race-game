@@ -166,7 +166,7 @@ function decide(st, track, mem, style = 'steady') {
     mem.lastOffer = st.month; mem.offerN = (mem.offerN || 0) + 2;
     for (const [kind, n] of [['studio', mem.offerN], ['storage', mem.offerN - 1]]) {
       if (kind === 'storage' && owned.some((p) => p.kind === 'storage')) continue;                // one storage unit at most: after it, only the studio (the bigger loan)
-      const o = P.genOffer(st, kind, n), K = L.PROPERTY.kinds[kind], q = P.buyQuote(st, o, { down: L.money.pctBp(o.price, K.minDownBp), months: K.maxMonths, manage: agentRun });
+      const o = P.genOffer(st, kind, n), K = L.PROPERTY.kinds[kind], q = P.buyQuote(st, o, { down: L.money.pctBp(o.price, P.minDownOf(st, kind)), months: K.maxMonths, manage: agentRun });
       if (q.ok && cash() >= q.cash + cushion(st, 2)) { P.buy(st, o, { down: q.down, months: q.months, manage: agentRun }); break; }
     }
   }

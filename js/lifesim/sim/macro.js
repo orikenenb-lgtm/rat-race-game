@@ -2,9 +2,22 @@
 // player did (docs/life-sim/03-ECONOMY.md §6). Pure: state in, state mutated.
 import { next, int } from '../rng.js';
 import { mulDiv } from '../money.js';
-import { ECON } from '../content/economy.js';
+import { ECON, rulesOf } from '../content/economy.js';
+import { mix32, hashStr } from '../rng.js';
 import { clamp } from './util.js';
 
+/**
+ * Rules ≥ 5 (ECON.v5.primeEpisode): what a rate-rise episode adds to the central rate's target this month. An episode does
+ * not follow the state of the economy and consumes no random stream: every `every` months of a life one may happen, and
+ * whether, when and for how long is fixed by the life's seed. 0 when there is none (and always on rules ≤ 4).
+ */
+export function primeEpisodeBp(st) {
+  const E = rulesOf(st).v5 ? ECON.v5.primeEpisode : null; if (!E || !(E.chanceBp > 0)) return 0;
+  const k = Math.floor(st.month / E.every), u = (t) => mix32((st.seed >>> 0) ^ mix32(hashStr('prime:' + k + ':' + t))) / 4294967296;
+  if (u('on') * 10000 >= E.chanceBp) return 0;
+  const len = E.months[0] + Math.floor(u('len') * (E.months[1] - E.months[0] + 1)), start = k * E.every + Math.floor(u('at') * (E.every - len + 1));
+  return st.month >= start && st.month < start + len ? E.addBp : 0;
+}
 export function stepMacro(st) {
   const M = ECON.macro, m = st.macro;
   const row = M.trans[m.regime]; let r = Math.floor(next(st, 'macro') * 1000);
@@ -15,7 +28,7 @@ export function stepMacro(st) {
   m.unempBp = clamp(toward(m.unempBp, t.unempBp, M.unempStepBp) + int(st, 'macro', -M.noiseBp, M.noiseBp), 150, 1500);
   m.cpiPpm += mulDiv(m.cpiPpm, m.inflBp, 120000);
   if (st.month % M.primeEvery === 0) {
-    const want = Math.round((m.inflBp + M.primeOverInflBp) / M.primeStepBp) * M.primeStepBp;
+    const want = Math.round((m.inflBp + M.primeOverInflBp + primeEpisodeBp(st)) / M.primeStepBp) * M.primeStepBp;
     m.primeBp = clamp(toward(m.primeBp, want, M.primeStepBp), M.primeMinBp, M.primeMaxBp);
   }
 }

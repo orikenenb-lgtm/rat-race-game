@@ -178,7 +178,7 @@ const priceNow = (inst) => inst.data.offer.price - inst.data.discount;
 const buyOpt = (st, inst, how) => {
   const o = inst.data.offer, K = R.kinds[o.kind], price = priceNow(inst);
   if (how === 'cash') return { price, checked: !!inst.data.checked.eng };
-  const months = how === 'long' ? K.maxMonths : Math.min(K.maxMonths, 120), down = how === 'long' ? pctBp(price, K.minDownBp) : Math.max(pctBp(price, K.minDownBp), pctBp(price, 5000));
+  const months = how === 'long' ? K.maxMonths : Math.min(K.maxMonths, 120), down = how === 'long' ? pctBp(price, property.minDownOf(st, o.kind)) : Math.max(pctBp(price, property.minDownOf(st, o.kind)), pctBp(price, 5000));
   return { price, down, months, checked: !!inst.data.checked.eng };
 };
 export const realty = desk({
@@ -206,7 +206,7 @@ export const realty = desk({
     work: { label: 'כמה עבודה זה דורש ממני?', answer: () => `אפשר לטפל לבד — בלי עלות, אבל תיקון מחכה כשאין לך כוח. או לתת לחברת ניהול: ${pc(R.agent.feeBp)} משכר הדירה, חודש שכירות על כל שוכר חדש, ותיקונים ב־${pc(R.agent.repairMarkBp)} יותר.` },
     empty: { label: 'מה קורה כשהשוכר עוזב?', answer: (st, inst) => { const K = R.kinds[inst.data.offer.kind]; return `הנכס ריק עד שנמצא שוכר: בחודש רגיל הסיכוי למצוא הוא ${pc(K.findBp.normal)}, בהאטה ${pc(K.findBp.slow)}. בינתיים ההוצאות ממשיכות, וגם המשכנתה.`; } },
     sell: { label: 'ואם ארצה למכור?', answer: () => { const m = R.sale.months; return `מכירה לוקחת ${m.normal[0]} עד ${m.normal[1]} חודשים בשוק רגיל, ו־${m.slow[0]} עד ${m.slow[1]} בהאטה. יורדים דמי תיווך ${pc(R.sale.agentBp)}, עורך דין ${pc(R.sale.lawyerBp)} ומס של ${pc(R.sale.gainTaxBp)} על רווח. מכירה מהירה בתוך חודש — ב־${pc(R.sale.quickBp)} מהשווי.`; } },
-    bank: { label: 'מה הבנק דורש למשכנתה?', answer: (st, inst) => { const K = R.kinds[inst.data.offer.kind]; return `הון עצמי של ${pc(K.minDownBp)} לפחות, עבודה של ${R.mortgage.minIncomeMonths} חודשים, והחזר שלא עובר ${pc(R.mortgage.dtiBp)} מהשכר נטו ועוד ${pc(R.mortgage.rentCountsBp)} משכר הדירה. הריבית: פריים ועוד ${pc(R.mortgage.spreadBp)}, והיא זזה עם הפריים.`; } },
+    bank: { label: 'מה הבנק דורש למשכנתה?', answer: (st, inst) => { const K = R.kinds[inst.data.offer.kind]; return `הון עצמי של ${pc(property.minDownOf(st, inst.data.offer.kind))} לפחות, עבודה של ${R.mortgage.minIncomeMonths} חודשים, והחזר שלא עובר ${pc(R.mortgage.dtiBp)} מהשכר נטו ועוד ${pc(property.rentCountsOf(st))} משכר הדירה. הריבית: פריים ועוד ${pc(R.mortgage.spreadBp)}, והיא זזה עם הפריים.`; } },
   },
   acts(st, inst) {
     const o = inst.data.offer, K = R.kinds[o.kind], fee = property.inspectFee(st, o), eng = inst.data.checked.eng != null, cut = pctBp(o.defect, 8000), out = [];
@@ -218,7 +218,7 @@ export const realty = desk({
     out.push({ id: 'buy-full', type: 'buy', label: `לקנות במזומן: ${fmt(priceNow(inst))} ועוד מיסים ושכר טרחה`, money: cash.ok ? cash.cash : 0, confirm: true, essential: true, exit: true, args: { how: 'cash' }, block: block(cash) });
     if (K.maxMonths) for (const how of ['half', 'long']) {
       const opt = buyOpt(st, inst, how), q = property.buyQuote(st, o, opt);
-      if (how === 'half' && opt.down <= pctBp(opt.price, K.minDownBp)) continue;
+      if (how === 'half' && opt.down <= pctBp(opt.price, property.minDownOf(st, o.kind))) continue;
       out.push({ id: 'buy-' + how, type: 'buy', label: `לקנות עם משכנתה: ${fmt(opt.down)} הון עצמי, השאר ב־${opt.months} חודשים`, money: q.ok ? q.cash : 0, confirm: true, essential: true, exit: true, args: { how }, block: block(q) });
     }
     return out;
