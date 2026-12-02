@@ -19,7 +19,7 @@
 //     (rules 1: the game ends · rules ≥ 2: a debt arrangement and the life goes on), ledger compaction
 // The streams are consumed the same number of times every month whatever the player chose, so the ECONOMY of a seed is the
 // same for every player (macro path, shock months); only "did my application succeed" depends on what was applied for.
-import { mulDiv } from '../money.js';
+import { mulDiv, pctBp } from '../money.js';
 import { compact, post } from '../ledger.js';
 import { netWorth, netWorthBook } from '../state.js';
 import { next, mix32, hashStr, ensureStream } from '../rng.js';
@@ -196,6 +196,10 @@ export function tickClose(st, choice = {}) {
   yearlyRaise(st);
   if (h.housing.kind !== 'family' && m > h.housing.since && (m - h.housing.since) % ECON.rentIndexEvery === 0) {   // a year after moving in, never in the month of the move
     h.housing.cost = mulDiv(h.housing.cost, st.macro.cpiPpm, h.housing.cpiAt); h.housing.cpiAt = st.macro.cpiPpm;
+    if (rulesOf(st).v5 && h.housing.kind === 'room') {           // rules ≥ 5: a flatmate moves out once a year — the cost of finding the next one, and the room re-let at the market (ECON.v5.room)
+      const R5 = ECON.v5.room; h.housing.cost += pctBp(h.housing.cost, R5.riseBp);
+      pay(st, K('room-churn'), 'housing', 'שותף עזב: מודעה וחודש שבו החדר עמד ריק', 'X:housing:move', indexed(S(R5.churn), st.macro.cpiPpm)); note(st, 'room-churn', h.housing.cost);
+    }
   }
   if (rulesOf(st).v4 && h.housing.kind === 'family') {            // rules ≥ 4: the family home is not free for ever
     if (m >= familyFullMonth(st)) {                               // from here the life pays like any renter: market rent, a renter's living costs, and it may move to a room

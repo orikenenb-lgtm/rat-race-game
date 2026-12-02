@@ -32,6 +32,17 @@ export const BOARD = Object.freeze({
     bank: { level: 'B', name: 'הבנק', scene: 'bank' },
     career: { level: 'A', name: 'שיחה בעבודה' },
   }),
+  // RULES ≥ 5 — A SMALL REAL CHOICE ON THE ONE-LINE SQUARES (03-ECONOMY §24): a quiet day, money that comes back, the
+  // economic news and a meeting in the street each offer two ways, with a trade-off the game already models — energy,
+  // money, people, knowing. `a` is the first button, `b` the second (both cost no days: a turn is CAL.turnDays whatever
+  // is chosen). Amounts in whole ₪ at the start price level. A choice that cannot be paid from the account is not offered:
+  // the square then does `b` and says so in one line. Labels ≤ 40 characters (tests/lifesim_depth.test.mjs).
+  choices: Object.freeze({
+    calm: Object.freeze({ a: { label: 'לנוח בבית', energy: 1 }, b: { label: 'עבודה קטנה מהצד', energy: -1, earn: [80, 240, 10] } }),
+    refund: Object.freeze({ a: { label: 'להשאיר את הכסף בחשבון' }, b: { label: 'לפנק את עצמך בזה', energy: 1, spendAll: true } }),
+    news: Object.freeze({ a: { label: 'לקרוא ניתוח מלא', cost: 30, learn: true }, b: { label: 'רק את הכותרת' } }),
+    people: Object.freeze({ a: { label: 'לשבת לקפה ביחד', cost: 25, energy: 1 }, b: { label: 'להגיד שלום ולהמשיך' } }),
+  }),
   // RULES ≥ 5 — THE FIRST SIX TURNS OF A LIFE ARE SCHEDULED, NOT ROLLED (03-ECONOMY §20.3): the pawn visits, in order, a
   // meeting in the street (while the first job application is decided), the college, the bank, a small spend that is a
   // choice, the shop street and one more small choice — so each of the first thirty days has something to decide. The

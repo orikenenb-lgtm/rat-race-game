@@ -118,6 +118,12 @@ export function makeFlow({ scenes = {}, handlers = {}, boardDecisions = {} } = {
         if (w.status !== 'active') { toReturn(w); return { ok: true, time: c.time, ended: true }; }
         if (c.level === 'A') {
           const ch = board.shortChoice(w, c);                       // rules ≥ 5: a small spend that is a want is the player's choice
+          if (ch && ch.two) {                                       // rules ≥ 5: a one-line square with two ways (board.smallChoice) — yes = the first, no = the second
+            const t = ch.two;
+            c.pending = { id: 'short:' + c.id, scene: 'board', instance: 'square-' + c.to, kind: 'short', label: t.title, yes: t.a.label, no: t.b.label, lines: t.lines, cost: { money: t.a.cost || 0, days: 0 }, confirm: true, exit: true, scope: 'short', two: true };
+            w.flow.state = 'confirm';
+            return { ok: true, time: c.time, choice: { id: c.pending.id, label: t.title, amount: -(t.a.cost || 0) } };
+          }
           if (ch) {
             c.pending = { id: 'short:' + c.id, scene: 'board', instance: 'square-' + c.to, kind: 'short', label: ch.memo, no: 'הפעם לא',
               lines: [`${ch.memo}: המחיר ${fmtMoney(-ch.amount)}.`, 'אפשר לשלם וליהנות מזה, ואפשר לוותר הפעם. ויתור לא עולה כלום.', ch.energy ? `מי שהולך על זה מקבל גם קצת מנוחה: אנרגיה +${ch.energy}.` : null].filter(Boolean),

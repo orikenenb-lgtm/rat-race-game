@@ -211,7 +211,7 @@ const ctx = {
 function dialogModel() {
   const st = store && store.state;
   if (ui.ask) return { ...ui.ask, engine: false };
-  if (ui.screen === 'game' && st && st.flow.state === 'confirm') { const p = st.flow.cur.pending; return { id: p.id, title: p.label, lines: p.lines, cost: p.cost, time: p.time || null, oddsBp: p.oddsBp, no: p.no || null, yes: p.scope === 'short' ? 'לשלם' : p.insult ? 'להציע בכל זאת' : p.kind === 'consult' ? (p.question === 0 ? 'לפתוח את התשובה השמורה' : 'לשאול (שאלה אחת)') : 'לאשר', engine: true, exit: p.exit, insult: p.insult || null, question: p.kind === 'consult' && p.scope === 'board' ? p.question : null }; }
+  if (ui.screen === 'game' && st && st.flow.state === 'confirm') { const p = st.flow.cur.pending; return { id: p.id, title: p.label, lines: p.lines, cost: p.cost, time: p.time || null, oddsBp: p.oddsBp, no: p.no || null, yes: p.yes ? p.yes : p.scope === 'short' ? 'לשלם' : p.insult ? 'להציע בכל זאת' : p.kind === 'consult' ? (p.question === 0 ? 'לפתוח את התשובה השמורה' : 'לשאול (שאלה אחת)') : 'לאשר', engine: true, exit: p.exit, insult: p.insult || null, question: p.kind === 'consult' && p.scope === 'board' ? p.question : null }; }
   return null;
 }
 function confirmYes() {

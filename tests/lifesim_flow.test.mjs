@@ -131,7 +131,10 @@ const snapshots = {};      // one real state per flow state, taken on the way (u
   let st = null, turn = null;
   for (let seed = 1; seed <= 60 && !st; seed++) { const s = L.generateOpening(seed); s.board.turn = 6; send(s, 'roll'); if (s.flow.cur.type === 'refund') { st = s; turn = clone(s.flow.cur); } }
   ok(!!st, 'G a turn that lands on "כסף שחוזר" was found');
-  const cash0 = st.household.cash; send(st, 'skip'); const r = send(st, 'land'), gain = st.household.cash - cash0;
+  // [life-depth] on rules 5 the square is a small choice (BOARD.choices.refund): landing asks; keeping the money is the first way
+  const cash0 = st.household.cash; send(st, 'skip'); let r = send(st, 'land');
+  ok(st.flow.state === 'confirm' && st.flow.cur.pending.two === true && st.household.cash === cash0, 'G [life-depth] the refund square asks first (keep it / treat yourself) and pays nothing before the answer');
+  send(st, 'confirm', { id: st.flow.cur.pending.id }); r = send(st, 'apply'); const gain = st.household.cash - cash0;
   eq([r.state, gain > 0, r.landed.amount, send(st, 'land').reason], ['returning', true, gain, 'not-allowed'], 'G the square pays once; landing again is not an action');
   const before = J(st), again = L.board.applyShort(st, st.flow.cur.id, st.flow.cur);
   eq([again.amount, J(st) === before], [gain, true], 'G the board engine itself returns the stored result for the same turn and pays nothing');
@@ -167,7 +170,8 @@ const snapshots = {};      // one real state per flow state, taken on the way (u
   // what resume does from each state
   const steps = {}; for (const s of L.FLOW_STATES) { const st = clone(snapshots[s]); const r = G.resume(st); steps[s] = [r.state, r.steps.join('+')]; if (L.problems(st).length) differ.push('resume ' + s); }
   eq([steps['board-ready'], steps.rolling, steps.moving, steps.landing, steps['scene-loading'], steps['scene-active'], steps.dialogue, steps.confirm[0], steps.applying[1].startsWith('apply'), steps.returning, differ],
-    [['board-ready', ''], ['landing', 'skip'], ['landing', 'skip'], ['landing', ''], ['scene-loading', ''], ['scene-active', ''], ['scene-active', 'closeDialogue'], 'scene-active', true, ['board-ready', 'returned'], []],
+    // (the first `confirm` met may be a small choice of a square — [life-depth]: it stays on the table, by design; a scene's sheet is closed)
+    [['board-ready', ''], ['landing', 'skip'], ['landing', 'skip'], ['landing', ''], ['scene-loading', ''], ['scene-active', ''], ['scene-active', 'closeDialogue'], snapshots.confirm.flow.cur.pending.scope === 'short' ? 'confirm' : 'scene-active', true, ['board-ready', 'returned'], []],
     'H resume(): animations are skipped, an open sheet is closed, a confirmed decision is applied, a return is completed — every result is a safe state');
   // refresh during the scene never re-generates the offer
   const a = inShop(33), model = J(a.scenes.list['shop-1']); let same = true; for (let i = 0; i < 5; i++) { const b = reload(a); if (J(b.scenes.list['shop-1']) !== model || b.scenes.n !== 1) same = false; }

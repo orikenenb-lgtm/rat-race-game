@@ -111,11 +111,17 @@ function monthlyPlan(st, track, mem, style, opt = {}) {
   // optimiser's route: measured once, see docs/life-sim/data/balance-log.md) · --room=off: nobody moves (the rules-4 tables)
   if (opt.room !== false && st.household.housing.kind !== 'family' && !st.arrangement && st.job && style !== 'spender' && (style !== 'random' || whim(st, 'room', Math.floor(st.month / 6)) < 0.5)) {
     const v = L.view(st), h = st.household.housing;
-    if (h.kind === 'rent') { if (opt.room === 'always' ? v.netPay - v.outgo < v.netPay / 10 : v.netPay + v.support < v.outgo || st.household.cash < v.outgo) out.move = 'room'; }
+    // cautious (rules ≥ 5, [life-depth] goal 3): when the family-home discount ends it takes the cheapest roof the game
+    // offers — a room in a shared flat — rather than a place of its own (it was measured never to move before: it never ran short)
+    if (h.kind === 'rent' && style === 'cautious' && L.rulesOf(st).v5 && h.full != null && !mem.roomFirst) { mem.roomFirst = true; out.move = 'room'; }
+    else if (h.kind === 'rent') { if (opt.room === 'always' ? v.netPay - v.outgo < v.netPay / 10 : v.netPay + v.support < v.outgo || st.household.cash < v.outgo) out.move = 'room'; }
     else if (opt.room !== 'always' && opt.room !== 'stay' && st.month - h.since >= 6) {
       const ix = (x) => L.money.indexed(S(x), st.macro.cpiPpm), ls = st.household.lifestyle, table = L.rulesOf(st).v5 ? L.ECON.v5.roomLiving : L.ECON.living.room;
       const own = v.outgo + ix(L.ECON.housing.rent.rent) - h.cost + ix(L.ECON.living.rent[ls] - table[ls]);      // what the same month would cost in a place of one's own
-      if (st.household.cash >= own * 3 + ix(L.ECON.housing.rent.cost) && v.netPay + v.support >= own + Math.floor(own / 20)) out.move = 'rent';
+      // cautious (rules ≥ 5, [life-depth] goal 3): afraid of every mistake — it does not give up a cheap room for a dearer
+      // place until twice the careful buffer is in hand and the pay covers the dearer month with a fifth to spare
+      const k = style === 'cautious' && L.rulesOf(st).v5 ? { months: 6, spare: 5 } : { months: 3, spare: 20 };
+      if (st.household.cash >= own * k.months + ix(L.ECON.housing.rent.cost) && v.netPay + v.support >= own + Math.floor(own / k.spare)) out.move = 'rent';
     }
   }
   // greedy leverage: a bank loan for the fund — the largest the bank agrees to, when no consumer loan is open, once a property is owned

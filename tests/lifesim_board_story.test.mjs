@@ -56,7 +56,7 @@ function live(st, days, { answer = true, seen = [] } = {}) {
   // the streams of the economy do not depend on the story
   eq([a.rng.macro, a.rng.job, a.rng.shock, a.rng.story, a.rng.board], [b.rng.macro, b.rng.job, b.rng.shock, b.rng.story, b.rng.board], 'A with and without the story every random stream is at the same position');
   // resume() and advance() of the game use the same default
-  const r = L.generateOpening(8); send(r, 'roll'); G.resume(r); eq([r.flow.state, must(send(r, 'land'), 'land').ok && must(send(r, 'returned'), 'returned').ok, r.board.turn], ['landing', true, 1], 'A resume() skips the animation of a rolled turn; the turn then lands and ends');
+  const r = L.generateOpening(8); send(r, 'roll'); G.resume(r); eq([r.flow.state, must(send(r, 'land'), 'land').ok && (r.flow.state !== 'confirm' || must(send(r, 'cancel'), 'the small choice of the square [life-depth]').ok) && must(send(r, 'returned'), 'returned').ok, r.board.turn], ['landing', true, 1], 'A resume() skips the animation of a rolled turn; the turn then lands and ends');
   const v = L.generateOpening(9); G.advance(v, 40); eq([v.story.v, v.story.months], [1, 1], 'A game.advance() runs the story on pay day');
   ok('card' in G.boardView(v) && Array.isArray(G.boardView(v).storyEvents), 'A the board view carries the card on the table and the last story events');
 }
@@ -172,8 +172,8 @@ function live(st, days, { answer = true, seen = [] } = {}) {
   // a meeting in the street
   const sq = L.generateOpening(5, { bg: 'middle' }); G.advance(sq, 35);
   sq.flow = { state: 'landing', cur: { id: 't1', kind: 'turn', dice: [2, 2], steps: 4, from: 0, to: 4, lap: false, type: 'people', level: 'A', detail: 0, timed: false, moved: false, applied: null, time: null, scene: null, dialogue: false, pending: null, last: null } };
-  must(send(sq, 'land'), 'land'); must(send(sq, 'returned'), 'returned');
-  ok(sq.signals.some((s) => s.type === 'board.people'), 'E (the pawn landed on "פגישה ברחוב")');
+  must(send(sq, 'land'), 'land'); if (sq.flow.state === 'confirm') must(send(sq, 'cancel'), 'the small choice of the square [life-depth]'); must(send(sq, 'returned'), 'returned');
+  ok(sq.signals.some((s) => s.type === 'board.people'), 'E (the pawn landed on "פגישה ברחוב"; the meeting happens whichever way is chosen)');
   const seenSq = live(sq, 62, { answer: false });
   ok(seenSq.includes('street_meet') || sq.story.pending.some((p) => p.id === 'street_meet') || sq.story.last.events.some((e) => e.type === 'dropped' && e.id === 'street_meet'), 'E the meeting becomes a card with the friend (or waits behind the card that is on the table)');
 }

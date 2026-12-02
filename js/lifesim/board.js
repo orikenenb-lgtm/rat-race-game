@@ -4,7 +4,7 @@
 // here through the ledger; level B / C squares open a scene (flow.js + scenes/*).
 // The dice choose circumstances; nothing in a scene reads them.
 import { next, int, ensureStream } from './rng.js';
-import { S, indexed, fmt } from './money.js';
+import { S, indexed, fmt, annuity } from './money.js';
 import { post } from './ledger.js';
 import { pay } from './sim/credit.js';
 import { note } from './sim/util.js';
@@ -78,12 +78,51 @@ export function shortEffect(st, type, detail) {
  * Apply a level-A square, once: `turn.applied` is set and the ledger key carries the turn id, so a second call changes
  * nothing and returns the stored result. → {type, text, amount, paid?, unpaid?}
  */
-/** rules ≥ 5: is the short square of this turn a CHOICE (a want that can be paid for)? → the effect, or null */
-export const shortChoice = (st, turn) => { const t = BOARD.types[turn.type]; if (!t || t.level !== 'A') return null; const e = shortEffect(st, turn.type, turn.detail); return e.choice ? e : null; };
-/** What giving up a want leaves in the turn record (nothing is paid, nothing changes). */
-export const skipShort = (st, turn) => { const e = shortEffect(st, turn.type, turn.detail); return { type: e.type, text: `${e.memo}: הפעם לא. לא שולם כלום.`, amount: 0, skipped: true }; };
-export function applyShort(st, turnId, turn) {
+/* ---------------------------------------------------------------- rules ≥ 5: the small choice of a one-line square (BOARD.choices) */
+const pcT = (bp) => (bp / 100).toFixed(2).replace(/\.?0+$/, '') + '%';
+/** What a 1 % rise of prime would add to this life's monthly payments, and the rest of what the analysis tells (the `learn` of the news). */
+export function newsLesson(st) {
+  const linked = st.loans.filter((l) => l.balance > 0 && l.called == null && l.monthsLeft > 0);
+  const now = linked.reduce((a, l) => a + l.payment, 0), up = linked.reduce((a, l) => a + annuity(l.balance, l.rateBp + 100, Math.max(1, l.monthsLeft)), 0);
+  const out = [linked.length ? `אצלך: עלייה של אחוז אחד בפריים מעלה את ההחזרים מ־${fmt(now)} ל־${fmt(up)} בחודש (${fmt(up - now)} יותר).` : 'אין לך הלוואה שצמודה לפריים, ולכן עלייה בריבית לא משנה לך היום את ההחזרים.'];
+  out.push(st.macro.regime === 'slow' ? 'בהאטה קשה יותר למצוא עבודה ושוכרים, ונכסים נמכרים לאט יותר.' : st.macro.regime === 'boom' ? 'בצמיחה קל יותר למצוא עבודה, אבל המחירים עולים מהר יותר.' : 'במשק יציב אין הפתעות גדולות — וזה הזמן לבנות כרית ביטחון.');
+  return out;
+}
+/** The two ways of a one-line square for this life, or null (older rules, or not one of these squares). → {a, b, title, lines} */
+export function smallChoice(st, type, detail) {
+  if (!rulesOf(st).v5 || !BOARD.choices || !BOARD.choices[type]) return null;
+  const C = BOARD.choices[type], base = shortEffect(st, type, detail), cash = st.household.cash, ix = (x) => indexed(S(x), st.macro.cpiPpm);
+  const costA = C.a.cost ? ix(C.a.cost) : 0;
+  if (costA > cash) return null;                                     // the first way cannot be paid from the account: not offered
+  const earn = C.b.earn ? ix(amountBy(C.b.earn, detail)) : 0, e = (d) => (d > 0 ? `אנרגיה +${d}` : `אנרגיה −${-d}`);
+  const say = { calm: [`${C.a.label}: ${e(C.a.energy)}, בלי כסף.`, `${C.b.label}: ${fmt(earn)} לחשבון, ${e(C.b.energy)}.`],
+    refund: [`${C.a.label}: ${fmt(base.amount)} נכנסים לחשבון ונשארים בו.`, `${C.b.label}: הסכום נכנס ויוצא על משהו נחמד — ${e(C.b.energy)}, ובחשבון לא נשאר ממנו כלום.`],
+    news: [`${C.a.label}: ${fmt(costA)} על הגיליון, ומבינים מה זה אומר לכסף שלך.`, `${C.b.label}: בחינם, רק המספרים.`],
+    people: [`${C.a.label}: ${fmt(costA)}, ${e(C.a.energy)} — ושיחה של ממש.`, `${C.b.label}: בלי עלות. הפגישה קצרה.`] }[type];
+  return { a: { ...C.a, cost: costA }, b: { ...C.b, earn }, title: BOARD.types[type].name + (base.memo ? ' — ' + base.memo : ''), lines: [base.text, ...say] };
+}
+/** rules ≥ 5: is the short square of this turn a CHOICE (a want that can be paid for, or a square with two ways)? → the effect, or null */
+export const shortChoice = (st, turn) => { const t = BOARD.types[turn.type]; if (!t || t.level !== 'A') return null; const sc = smallChoice(st, turn.type, turn.detail); if (sc) return { ...shortEffect(st, turn.type, turn.detail), choice: true, two: sc }; const e = shortEffect(st, turn.type, turn.detail); return e.choice ? e : null; };
+/** What giving up a want leaves in the turn record (nothing is paid, nothing changes); for a square with two ways, its second way. */
+export const skipShort = (st, turn, turnId = turn.id) => { if (smallChoice(st, turn.type, turn.detail)) return applyShort(st, turnId, turn, 'b'); const e = shortEffect(st, turn.type, turn.detail); return { type: e.type, text: `${e.memo}: הפעם לא. לא שולם כלום.`, amount: 0, skipped: true }; };
+const energyBy = (st, d) => { if (!d || !st.time || !Number.isInteger(st.time.energy)) return 0; const was = st.time.energy; st.time.energy = Math.max(0, Math.min(ECON.time.energyMax, was + d)); return st.time.energy - was; };
+/** Apply one way of a square with two ways (once — the caller keeps turn.applied). */
+function applyTwo(st, key, turn, way, turnId) {
+  const sc = smallChoice(st, turn.type, turn.detail), o = sc[way], base = shortEffect(st, turn.type, turn.detail), parts = [o.label], res = { type: turn.type, amount: 0, way };
+  if (turn.type === 'refund') { post(st, key, 'board', base.memo, [['A:cash', base.amount], ['I:other', -base.amount]]); st.household.cash += base.amount; res.amount = base.amount;
+    if (o.spendAll) { pay(st, key + ':treat', 'board', 'פינוק מהכסף שחזר', 'X:errand', base.amount); res.amount = 0; parts.push(`${fmt(base.amount)} נכנסו ויצאו`); } else parts.push(`${fmt(base.amount)} לחשבון`); }
+  if (o.cost) { pay(st, key, 'board', o.label, 'X:errand', o.cost); res.amount = -o.cost; parts.push(fmt(o.cost)); }
+  if (o.earn) { post(st, key, 'board', o.label, [['A:cash', o.earn], ['I:other', -o.earn]]); st.household.cash += o.earn; res.amount = o.earn; parts.push(`+${fmt(o.earn)}`); }
+  const d = energyBy(st, o.energy); if (d) { res.energy = d; parts.push(`אנרגיה ${d > 0 ? '+' : '−'}${Math.abs(d)}`); }
+  if (o.learn) { res.lesson = newsLesson(st); parts.push(...res.lesson); }
+  res.text = (turn.type === 'news' ? base.text + ' · ' : '') + parts.join(' · ');
+  if (turn.type === 'people') signal(st, 'board:' + turnId, 'board.people', { turn: turnId });      // the meeting happened either way (the story reads it)
+  if (res.amount) note(st, 'board-' + turn.type, res.amount);
+  return res;
+}
+export function applyShort(st, turnId, turn, way = 'a') {
   if (turn.applied) return turn.applied;
+  if (smallChoice(st, turn.type, turn.detail)) { const key = 'm' + st.month + ':board:' + turnId; turn.applied = applyTwo(st, key, turn, way === 'b' ? 'b' : 'a', turnId); return turn.applied; }
   const e = shortEffect(st, turn.type, turn.detail), key = 'm' + st.month + ':board:' + turnId, res = { type: e.type, text: e.text, amount: e.amount };
   if (e.amount < 0) { const r = pay(st, key, 'board', e.memo, BOARD.types[turn.type].account, -e.amount); res.unpaid = r.unpaid; }
   if (e.choice && e.energy && st.time && Number.isInteger(st.time.energy)) {      // rules ≥ 5: a want that was paid for is also a rest
