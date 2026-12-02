@@ -583,6 +583,182 @@ const HEALTHY = [];
   console.log(`   ${cardsN} cards in ${months} months (${laterN} from the later chapters, ${turnsN} later turns) · never met: ${LATER_EVENTS.map((e) => e.id).filter((id) => !seen.has(id)).join(' ') || '—'}`);
 }
 
+/* ------------------------------------------------------------------ I. the review of the layer: every finding that can be tested */
+{
+  const turn = (st, answer, u = {}) => { st.month += 1; return Story.step(st, { u: U(u), answer }); };
+  /** Let months pass until the named card is on the table (at most `max` months). → the rendered card, or null. */
+  const until = (st, id, u = {}, max = 14) => { for (let i = 0; i < max; i++) { if (st.story.current && st.story.current.id === id) return Story.card(st); if (st.story.current) st.story.current = null; turn(st, null, u); } return st.story.current && st.story.current.id === id ? Story.card(st) : null; };
+  const rich = (st) => { st.household.cash = 6000000; return st; };
+  const textOf = (ev) => textsOf(ev).join('\n');
+  const paid = (r) => r.effects.filter((e) => e.type === 'pay').reduce((n, e) => n + e.amount, 0), got = (r) => r.effects.filter((e) => e.type === 'receive').reduce((n, e) => n + e.amount, 0);
+
+  // ---- 1. what the rival says after the fund is about the FUND, not about the chapter-2 signals group
+  { const st = rich(life(41, {}, 2)), S = st.story;
+    force(st, 'c2_rival_signals'); turn(st, { id: 'c2_rival_signals', choice: 'join' });
+    ok(S.people.rival.memory.some((x) => x.tag === 'joined_signals') && !S.people.rival.memory.some((x) => x.tag === 'joined_fund') && S.flags.was_in_fund == null, 'I rival: the signals group has its own memory, and is not "the fund"');
+    S.pending = []; S.current = null; openCh(st, 3);
+    force(st, 'c3_rival_shortcut', 'here'); turn(st, { id: 'c3_rival_shortcut', choice: 'no' }, { followUp: 0 });
+    const c = until(st, 'c3_rival_after');
+    ok(c && c.variant === 'out' && /רק ממך שמעתי שאלות/.test(c.context) && !/הכסף שלך/.test(c.context), 'I rival: joined the signals group in chapter 2, refused the fund in chapter 3 → the rival does NOT say "your money"'); }
+  const fund = (choice, uVariant) => { const st = rich(life(43, {}, 3)); force(st, 'c3_rival_shortcut', 'here'); turn(st, { id: 'c3_rival_shortcut', choice });
+    const res = until(st, 'c3_shortcut_result', { variant: uVariant }); if (!res) return null; const r = turn(st, { id: 'c3_shortcut_result', choice: 'close' }); return { res, back: got(r), after: until(st, 'c3_rival_after'), st }; };
+  { const lost = fund('big', 0), part = fund('small', 0.7), lucky = fund('big', 0.95);
+    ok(lost && lost.res.variant === 'frozen_big' && lost.back === 0 && lost.after && lost.after.variant === 'lost' && /את הכסף שלך הכנסתי לשם/.test(lost.after.context), 'I rival: in the fund and lost everything → "I put your money in there too"');
+    ok(part && part.res.variant === 'part_small' && part.back === 40000 && part.after && part.after.variant === 'lost', 'I rival: in the fund and got a part back → still the money that was put in');
+    ok(lucky && lucky.res.variant === 'lucky_big' && lucky.back === 540000 && lucky.after && lucky.after.variant === 'lucky' && /יצא משם בזמן/.test(lucky.after.context) && !/את הכסף שלך הכנסתי/.test(lucky.after.context), 'I rival: got out with luck → the rival speaks to someone who got out');
+    ok(lucky.st.story.flags.was_in_fund != null && lucky.st.story.flags.in_fund == null, 'I rival: "was in the fund" stays for ever; "is in the fund" is cleared by the result');
+    const v = byId.c3_rival_after.variants, st = life(3, {}, 3);
+    const fits = (flags) => { st.story.flags = flags; return v.filter((x) => x.need.every((n) => Story.test(n, st, st.story, {}))).map((x) => x.id); };
+    eq([fits({}), fits({ was_in_fund: 1 }), fits({ was_in_fund: 1, fund_lucky: 1 })], [['out'], ['lost'], ['lucky']], 'I rival: never in / lost / lucky exit — exactly one variant each');
+    ok(!JSON.stringify(v).includes('joined') && !needsOf(byId.c3_rival_after).some((n) => /mem:rival/.test(n)), 'I rival: no variant of the call keys on a memory tag that another card could write'); }
+
+  // ---- 2. the home that asked for help: the follow-up's opening line is true in every home
+  { const bad = [];
+    for (const t of TEMPLATES) for (const v of byId.c3_family_back.variants) { const st = life(5, { bg: t.bg, tpl: t.id }, 3); force(st, 'c3_family_back', v.id); const c = Story.card(st);
+      if (/חזר(ה|ו)? לעבוד|חזרה לעבודה|מצא(ה)? עבודה/.test(c.title + ' ' + c.context)) bad.push(t.id + '/' + v.id); }
+    eq(bad, [], 'I family: in no home and no variant does c3_family_back say that somebody went back to work (in the established home nobody lost a job)');
+    ok(!(byId.c3_family_back.variants || []).some((v) => (v.need || []).some((n) => /tpl:/.test(n))) && /בכוחות עצמו/.test(byId.c3_family_back.context), 'I family: one opening line for all three homes');
+    // a loan to the home does not always come back whole on the date
+    const st = rich(life(47, { bg: 'middle', tpl: 'm2' }, 3)), S = st.story; force(st, 'c3_family_needs_help', 'm'); turn(st, { id: 'c3_family_needs_help', choice: 'lend' });
+    const c = until(st, 'c3_family_back', { variant: 0.9 });
+    ok(c && c.variant === 'lent_half' && S.lent.home === 350000, 'I family: two times in five the loan comes back as a half and a new date');
+    const r = turn(st, { id: 'c3_family_back', choice: 'wait' }); const rest = until(st, 'c3_family_rest');
+    const r2 = rest ? turn(st, { id: 'c3_family_rest', choice: 'ok' }) : null;
+    ok(got(r) === 175000 && rest && r2 && got(r2) === 175000 && S.lent.home === 0, 'I family: the second half comes with its own card, three to five months later'); }
+
+  // ---- 3. money: instalments are instalments, a fee is gone, a debt is not erased
+  { const wm = byId.c2_washing_machine, pay = wm.choices.find((c) => c.id === 'payments');
+    ok(wm.amounts.pay * 3 === wm.amounts.total && wm.amounts.total > wm.amounts.new && /\{amt:total\}/.test(pay.later) && /\{amt:new\}/.test(pay.later) && /\{amt:pay\}/.test(pay.later), 'I machine: three equal payments, their total printed beside the cash price before the click');
+    const st = rich(life(51, {}, 2)), S = st.story; let total = 0; force(st, 'c2_washing_machine'); total += paid(turn(st, { id: 'c2_washing_machine', choice: 'payments' }));
+    const a = until(st, 'c2_machine_rest', {}, 2), ma = st.month; total += paid(turn(st, { id: 'c2_machine_rest', choice: 'pay' }));
+    const b = until(st, 'c2_machine_last', {}, 2); total += paid(turn(st, { id: 'c2_machine_last', choice: 'pay' }));
+    ok(a && b && st.month - ma <= 2 && total === wm.amounts.total * 100 && S.flags.owes_machine == null && !S.pending.length, `I machine: the engine collects exactly the stated total (${L.money.fmt(total)}) in three monthly payments, and then nothing is owed`);
+    // selling a used machine pays PART of what is owed: the difference still leaves the account
+    const st2 = rich(life(51, {}, 2)); force(st2, 'c2_washing_machine'); turn(st2, { id: 'c2_washing_machine', choice: 'payments' }); until(st2, 'c2_machine_rest', {}, 2);
+    const r = turn(st2, { id: 'c2_machine_rest', choice: 'sell' }); for (let i = 0; i < 5; i++) turn(st2);
+    ok(paid(r) === byId.c2_machine_rest.amounts.loss * 100 && paid(r) > 0 && st2.story.flags.owes_machine == null && st2.story.seen.c2_machine_last == null, 'I machine: selling it costs the difference, and the last payment never comes');
+    ok(!LATER_EVENTS.some((e) => /להחזיר את המכונה|להחזיר (אותה|אותו) לחנות/.test(textOf(e))), 'I machine: no card says that a used machine can be returned to the shop'); }
+  { const ph = byId.c2_phone_payments, rest = byId.c2_phone_rest, pay = ph.choices.find((c) => c.id === 'pay4');
+    ok(ph.amounts.pay * 4 === ph.amounts.total && rest.amounts.pay === ph.amounts.pay && rest.max === 3 && /\{amt:total\}/.test(pay.later) && pay.effects.filter((e) => e.follow && e.follow.id === 'c2_phone_rest').length === 3, 'I phone: four equal payments — one on the card and three bill cards');
+    const st = rich(life(53, {}, 2)), S = st.story; let total = paid((force(st, 'c2_phone_payments'), turn(st, { id: 'c2_phone_payments', choice: 'pay4' }))); const seen = [], m0 = st.month;
+    for (let i = 0; i < 3; i++) { const c = until(st, 'c2_phone_rest', {}, 2); seen.push(c ? c.variant + '@' + (st.month - m0) : null); total += paid(turn(st, { id: 'c2_phone_rest', choice: 'pay' })); }
+    eq(seen, ['p2@1', 'p3@2', 'p4@3'], 'I phone: payments 2, 3 and 4 come one month apart');
+    ok(total === ph.amounts.total * 100 && S.flags.owes_phone == null && !S.pending.length && Story.problems(st).length === 0, `I phone: four payments of ${L.money.fmt(ph.amounts.pay * 100)} make ${L.money.fmt(total)}, the price on the sticker, and the debt is closed`);
+    const st2 = rich(life(53, {}, 2)); force(st2, 'c2_phone_payments'); turn(st2, { id: 'c2_phone_payments', choice: 'pay4' }); until(st2, 'c2_phone_rest', {}, 2); turn(st2, { id: 'c2_phone_rest', choice: 'pay' });
+    const c3 = until(st2, 'c2_phone_rest', {}, 2), r = turn(st2, { id: 'c2_phone_rest', choice: 'sell' }); let more = 0; for (let i = 0; i < 6; i++) more += paid(turn(st2));
+    ok(c3.variant === 'p3' && paid(r) === 30000 && more === 0 && st2.story.flags.owes_phone == null && Story.problems(st2).length === 0, 'I phone: sold before the third payment → the difference is paid, and no further payment is charged'); }
+  { const chain = ['c2_rival_signals', 'c2_signals_result', 'c2_signals_again'].map((id) => byId[id]), txt = chain.map(textOf).join('\n');
+    ok(!/חזרו אליך|למשוך|לעוד סיבוב|סיבוב שני|להשאיר את הכסף|מחזיר את עצמו|דמי כניסה|איתות/.test(txt), 'I signals: nothing says that the fee comes back, can be withdrawn or stays in for another round');
+    ok(/דמי המנוי לא חוזרים/.test(byId.c2_rival_signals.choices[0].later) && /שולמו והלכו/.test(byId.c2_signals_result.context), 'I signals: the card says before the click, and again after, that the subscription fee is gone');
+    const st = rich(life(57, {}, 2)); force(st, 'c2_rival_signals'); const r = turn(st, { id: 'c2_rival_signals', choice: 'join' });
+    ok(paid(r) === 120000 && r.effects.filter((e) => e.type === 'pay').map((e) => e.amount).sort((a, b) => a - b).join() === '40000,80000', 'I signals: two payments leave the account — the fee, and the deposit into the player\'s own trading account');
+    const res = until(st, 'c2_signals_result', { variant: 0.99 }), r2 = turn(st, { id: 'c2_signals_result', choice: 'again' });
+    ok(res.variant === 'lucky' && got(r2) === 0 && paid(r2) === 40000, 'I signals: staying another month means paying the fee again, and takes nothing out');
+    ok(chain.every((e) => e.choices.every((c) => !c.effects.some((x) => x.in && x.in[1] === 'fee'))), 'I signals: no effect ever returns the fee'); }
+  { // setting money aside is real: it leaves the account, and half a year later the same sum is back
+    const st = rich(life(59, {}, 2)), S = st.story; force(st, 'c2_pay_yourself'); const r = turn(st, { id: 'c2_pay_yourself', choice: 'order' });
+    const c = until(st, 'c2_half_year'), r2 = turn(st, { id: 'c2_half_year', choice: 'tell' });
+    ok(paid(r) === 60000 && S.flags.pays_self_first != null && c && c.variant === 'kept' && got(r2) === 60000 && S.lent.aside === 0, 'I savings: "set aside" takes ₪600 out now and returns exactly ₪600 with the follow-up');
+    const fit = (chose, cash) => { const x = life(59, {}, 2); x.story.chose.c2_pay_yourself = chose; x.household.cash = cash; return byId.c2_half_year.variants.filter((v) => v.need.every((n) => Story.test(n, x, x.story, {}))).map((v) => v.id); };
+    eq([fit('order', 0), fit('order', 9000000), fit('later', 9000000), fit('ask', 0)], [['kept'], ['kept'], ['has'], ['not']], 'I savings: the follow-up answers the choice — who set money aside is told so whatever else is in the account'); }
+  { const st = life(61, {}, 2); st.overdraft.balance = 50000; force(st, 'c2_overdraft_call'); const c = Story.card(st), d = c.choices.find((x) => x.id === c.default);
+    ok(d && d.id === 'ignore' && d.now.cash === 0 && d.now.blocks === 0 && byId.c2_overdraft_call.choices.find((x) => x.id === 'bigger').effects.some((e) => e.follow && e.follow.id === 'c2_frame_fee'), 'I overdraft: not answering is "ignore the message", and a bigger overdraft has a price that comes later'); }
+
+  // ---- 4. the other parent goes quiet after a PATTERN, never after one refusal
+  { const fires = (tags) => { const st = life(63, {}, 3), S = st.story; for (const t of [...TURNS, ...LATER_TURNS]) if (t.id !== 'parentb_withdraws') S.turns[t.id] = 0;
+      for (const tag of tags) S.people.parentb.memory.push({ m: 0, tag }); let f = false; for (let i = 0; i < 3; i++) if (turn(st).events.some((e) => e.id === 'parentb_withdraws')) f = true; return f; };
+    eq([fires(['stepped_back']), fires(['declined', 'stepped_back']), fires(['shrugged']), fires(['stepped_back', 'shrugged']), fires(['stepped_back', 'stepped_back'])], [false, false, false, true, true], 'I parent: one refusal alone, or a shrug alone, changes nothing; a refusal and a shrug, or two refusals, do');
+    const st = life(65, {}, 3), S = st.story; force(st, 'c3_parent_pension'); turn(st, { id: 'c3_parent_pension', choice: 'no' }); let f = false; for (let i = 0; i < 6; i++) if (turn(st).events.some((e) => e.id === 'parentb_withdraws')) f = true;
+    ok(!f && S.flags.parentb_quiet == null && S.people.parentb.memory.filter((x) => x.tag === 'stepped_back').length === 1, 'I parent: saying no to the pension meeting, once, does not close the parent');
+    const writers = LATER_EVENTS.flatMap((e) => e.choices.filter((c) => c.effects.some((x) => x.mem && x.mem[0] === 'parentb' && x.mem[1] === 'stepped_back')).map((c) => e.id + '.' + c.id));
+    eq(writers, ['c2_parent_car.stay', 'c3_parent_pension.no'], 'I parent: "stepped back" is written by exactly the two refusals');
+    // a month with no free time is not a forced refusal
+    const starved = [];
+    for (const id of ['c3_parent_pension', 'c2_mentor_books']) { const x = life(67, {}, 3); force(x, id); const c = Story.card(x, { freeBlocks: 0 });
+      const open = c.choices.filter((ch) => ch.enabled && ch.kind !== 'decline'), src = (ch) => byId[id].choices.find((y) => y.id === ch.id);
+      if (!open.some((ch) => !src(ch).effects.some((e) => e.mem && /declined|stepped_back|passed/.test(e.mem[1])))) starved.push(id); }
+    eq(starved, [], 'I time: with no free time block the pension card and the receipts card still offer an answer that is not a refusal');
+    const phone = byId.c3_parent_pension.choices.find((c) => c.id === 'phone');
+    ok(phone && phone.kind !== 'decline' && phone.kind !== 'postpone' && !phone.effects.some((e) => e.time || e.out) && phone.effects.some((e) => e.follow && e.follow.id === 'c3_parent_thanks'), 'I parent: the pension card has a positive choice that costs no time block and can still lead to the thanks'); }
+
+  // ---- 5. a follow-up answers the choice that was made
+  { ok(!LATER_EVENTS.some((e) => (e.variants || []).some((v) => (v.need || []).some((n) => /lent:/.test(n)))), 'I follow-ups: no variant is chosen by a sum in `lent` (another loan to the same person could move it)');
+    const keys = LATER_EVENTS.flatMap((e) => e.choices.flatMap((c) => c.effects.filter((x) => x.lend).map((x) => x.lend[0]))).sort();
+    eq(keys, ['aside', 'bail', 'cart', 'crew', 'home', 'parentb'], 'I follow-ups: every loan of the later chapters has a key of its own (none is booked on "friend" or "family", where chapter 1 keeps its loans)');
+    // the guarantee, with another loan to the same friend still open
+    const g = (choice) => { const st = rich(life(69, {}, 2)), S = st.story; S.lent.friend = 50000; S.flags.guarantor = 0; force(st, 'c2_guarantee_called', 'open'); const r = turn(st, { id: 'c2_guarantee_called', choice }); return { st, r, c: until(st, 'c2_guarantee_after') }; };
+    const pay = g('pay'), find = g('find'), ask = g('mentor');
+    eq([pay.c && pay.c.variant, find.c && find.c.variant, ask.c && ask.c.variant], ['covered', 'open', 'asked'], 'I guarantee: paid → "you paid my debt"; found the friend first → the friend closes it; asked the mentor → the answer is part of what happens next');
+    ok(/בכתב/.test(ask.c.context) && /בכתב/.test(byId.c2_guarantee_called.choices.find((c) => c.id === 'mentor').later), 'I guarantee: asking the mentor what a guarantor owes gets an answer (in writing, the sum against what was signed), said as a rule of thumb');
+    turn(pay.st, { id: 'c2_guarantee_after', choice: 'plan' }); until(pay.st, 'c2_guarantee_paid'); turn(pay.st, { id: 'c2_guarantee_paid', choice: 'ok' });
+    ok(pay.st.story.lent.bail === 0 && pay.st.story.lent.friend === 50000, 'I guarantee: its repayment closes the guarantee and leaves the other loan to the friend as it was');
+    // the tax letter
+    const tax = (choice) => { const st = life(71, {}, 3); st.story.chose.c3_tax_letter = choice; force(st, 'c3_no_refund'); return Story.card(st).choices.map((c) => c.id); };
+    eq([tax('check'), tax('firm')], [['file', 'thanks', 'again'], ['file', 'ask']], 'I tax: "thank the mentor for the hour" is offered only to who sat with the mentor');
+    // the newcomers
+    const crew = (trained) => { const st = life(73, {}, 3); st.job = { id: 'service', gross: 720000, since: 0, raises: 0, ending: false }; st.story.people.employer.present = true; if (trained) st.story.flags.lead_trained = 0; force(st, 'c3_team_crisis', trained ? 'trained' : 'raw'); return Story.card(st).choices.map((c) => c.id); };
+    ok(crew(true).includes('advance') && !crew(false).includes('advance'), 'I team: the workshop (or the hour with the mentor) buys a fourth answer that the untrained do not have');
+    // the trial month and the raise
+    const tr = (choice) => { const st = life(75, {}, 2); st.story.chose.c2_team_trial = choice; return byId.c2_trial_result.variants.filter((v) => v.need.every((n) => Story.test(n, st, st.story, {}))).map((v) => v.id); };
+    eq([tr('take'), tr('terms')], [['grant', 'thanks'], ['terms_ok', 'terms_no']], 'I trial: a full month and a month with conditions end differently');
+    ok(/בסוף משמרת/.test(byId.c2_raise_talk.choices.find((c) => c.id === 'ask').label) && /בסוף משמרת/.test(byId.c2_raise_answer.variants.find((v) => v.id === 'ay').context) && !/באמצע משמרת/.test(textOf(byId.c2_raise_answer)), 'I raise: asked at the end of a shift, answered about the end of a shift');
+    const chosen = ['c2_trial_result', 'c2_raise_answer', 'c2_guarantee_after', 'c2_half_year', 'c3_counter_answer', 'c3_bulk_result', 'c3_lisbon_pay', 'c3_cart_year', 'c3_family_back', 'c3_refund'];
+    eq(chosen.filter((id) => !byId[id].variants.every((v) => (v.need || []).some((n) => /chose:/.test(n)))), [], 'I follow-ups: ten result cards have every variant keyed by the recorded choice'); }
+
+  // ---- 6. the rewritten cards: real trade-offs
+  { const stats = (res, from, choice, cost, key) => { const st = life(3, {}, 3); st.story.chose[from] = choice; const fit = res.variants.filter((v) => v.need.every((n) => Story.test(n, st, st.story, {})));
+      const W = fit.reduce((n, v) => n + (v.w || 1), 0); return { ev: fit.reduce((n, v) => n + (v.w || 1) * (v.amounts[key] - cost), 0) / W, worst: Math.min(...fit.map((v) => v.amounts[key] - cost)), best: Math.max(...fit.map((v) => v.amounts[key] - cost)), n: fit.length, fit }; };
+    const A = byId.c3_bulk_deal.amounts, big = stats(byId.c3_bulk_result, 'c3_bulk_deal', 'big', A.stock, 'back'), half = stats(byId.c3_bulk_result, 'c3_bulk_deal', 'half', A.half, 'back'), no = stats(byId.c3_bulk_result, 'c3_bulk_deal', 'no', 0, 'back');
+    console.log(`   stock ahead of the season — expected / worst / best against what was paid: big ₪${Math.round(big.ev)} / ₪${big.worst} / ₪${big.best} (${(100 * big.ev / A.stock).toFixed(1)} %) · half ₪${Math.round(half.ev)} / ₪${half.worst} / ₪${half.best} (${(100 * half.ev / A.half).toFixed(1)} %) · none ₪${Math.round(no.ev)} / ₪${no.worst} / ₪${no.best}`);
+    ok(big.ev > half.ev && half.ev > no.ev && no.ev > 0 && big.ev / A.stock > half.ev / A.half, 'I stock: the bigger the order, the bigger the expected gain — in ₪ and in % (the half order no longer beats the full one)');
+    ok(big.worst < half.worst && half.worst < no.worst && no.worst === 0 && big.best > half.best && half.best > no.best, 'I stock: and the more there is to lose — no order is better than another on both, and declining can never lose');
+    ok(byId.c3_bulk_deal.choices.every((c) => follows(c).some((t) => t.id === 'c3_bulk_result')) && no.fit.some((v) => v.amounts.back > 0) && /קופה/.test(no.fit.find((v) => v.amounts.back > 0).context), 'I stock: declining has an upside that is told — the cash in the till takes a chance that came');
+    ok(big.fit.some((v) => v.id === 'squeeze_big' && /מזומן/.test(v.context) && v.amounts.back < A.stock) && /לא יהיה בקופה/.test(byId.c3_bulk_deal.context), 'I stock: the risk the card names (cash that is on a shelf when something breaks) is one of the results');
+    // the competitor's offer: three ways to use it, three different answers
+    const co = (c) => stats(byId.c3_counter_answer, 'c3_counter_offer', c, 0, 'grant');
+    const show = co('show'), number = co('number'), bluff = co('bluff');
+    console.log(`   the competitor's offer — expected grant: shown ₪${Math.round(show.ev)} · a number without the paper ₪${Math.round(number.ev)} · a bluff ₪${Math.round(bluff.ev)} (best ₪${bluff.best})`);
+    ok(show.n === 2 && number.n === 2 && bluff.n === 2 && show.ev > bluff.ev && bluff.ev > number.ev && bluff.best > show.best, 'I offer: showing it has the best expectation, a bluff the biggest prize and worse odds, a bare number the smallest');
+    const lose = (id) => byId.c3_counter_answer.choices[0].effects.some((e) => e.trust && e.trust[1] < 0 && e.if.some((c) => c.split(':')[1].split(',').includes(id)));
+    ok(lose('bluff_called') && lose('show_cold') && !lose('number_no') && !lose('number_ok') && byId.c3_counter_offer.choices.find((c) => c.id === 'number').effects.some((e) => e.time), 'I offer: a bluff that is called and an offer that lands cold cost trust; a bare number costs an evening and no trust');
+    ok(/שעה וחצי/.test(byId.c3_counter_offer.context) && !byId.c3_counter_offer.choices.some((c) => /לעבור|לקבל את ההצעה/.test(c.label)), 'I offer: the card says why moving is not on the table, instead of hiding the choice');
+    // the flat that had to be signed today: cancelling is the player's decision
+    ok(!/וביקשת לבטל/.test(byId.c3_hold_result.context) && byId.c3_hold_result.choices.map((c) => c.id).join() === 'cancel,check' && /מתווך|איש מכירות/.test(byId.c3_broker_pressure.context) && !/סוכן נדל"ן/.test(textOf(byId.c3_broker_pressure)) && byId.c3_broker_pressure.when.need.includes('cash>=20000'), 'I flat: the form is read, and then the player decides — cancel, or pay for a proper check');
+    { const st = rich(life(77, {}, 3)); force(st, 'c3_broker_pressure'); turn(st, { id: 'c3_broker_pressure', choice: 'hold' }); const c = until(st, 'c3_hold_result', { variant: 0.99 });
+      const r = turn(st, { id: 'c3_hold_result', choice: 'check' }); const ap = until(st, 'c3_appraisal', { variant: 0.99 }), r2 = turn(st, { id: 'c3_appraisal', choice: 'file' });
+      ok(c.variant === 'kept' && paid(r) === 140000 && ap && ap.variant === 'fair_kept' && got(r2) === 0 && st.story.flags.paid_hold == null, 'I flat: a form that keeps the money keeps it also after a fair report — the check is paid for, and nothing comes back');
+      const st2 = rich(life(77, {}, 3)); force(st2, 'c3_broker_pressure'); turn(st2, { id: 'c3_broker_pressure', choice: 'hold' }); until(st2, 'c3_hold_result', { variant: 0.99 }); turn(st2, { id: 'c3_hold_result', choice: 'check' });
+      const lo = until(st2, 'c3_appraisal', { variant: 0 }), r3 = turn(st2, { id: 'c3_appraisal', choice: 'file' });
+      ok(lo.variant === 'low' && got(r3) === 200000, 'I flat: a report that shows the price was inflated brings the money back'); }
+    // Lisbon: the pay is real, it arrives in euro at the end, and the flight can pay for itself
+    const lp = (c) => stats(byId.c3_lisbon_pay, 'c3_lisbon_after', c, 0, 'pay'), take = lp('take'), terms = lp('terms'), one = lp('one'), trip = byId.c3_lisbon_offer.amounts.trip;
+    console.log(`   Lisbon — expected pay: taken unseen ₪${Math.round(take.ev)} (worst ₪${take.worst}) · after the flight (₪${trip}) ₪${Math.round(terms.ev)} (worst ₪${terms.worst}) · one client ₪${Math.round(one.ev)}`);
+    ok(terms.ev - trip > 0 && terms.worst - trip > take.worst && take.ev > terms.ev - trip && one.ev > 0, 'I Lisbon: the flight costs less than the work pays, and buys a floor the video calls do not have; staying home keeps more money on average');
+    ok(['take', 'terms', 'one'].every((c) => lp(c).fit.some((v) => /האירו ירד/.test(v.context)) && lp(c).fit.some((v) => /האירו עלה/.test(v.context))) && !byId.c3_lisbon_after.choices.some((c) => c.effects.some((e) => e.in)), 'I Lisbon: the same work is worth more or less in ₪ by the rate of the day it is paid — as the card promised');
+    ok(/מדווחים עליה כאן/.test(byId.c3_lisbon_pay.choices[0].later) && /ככלל/.test(byId.c3_lisbon_pay.choices[0].later), 'I Lisbon: income from abroad is reported here — said as a general rule');
+    const la = (saw) => { const st = life(79, {}, 3); if (saw) st.story.flags.saw_lisbon = 0; force(st, 'c3_lisbon_after', saw ? 'saw' : 'calls'); return Story.card(st).choices.map((c) => c.id); };
+    eq([la(true), la(false)], [['terms', 'one', 'no'], ['take', 'one', 'no']], 'I Lisbon: who flew can take the work without the flat that does not pay; who did not, cannot');
+    // the dream's month: every dream has its own pair, named for what it is; nothing is spent without an answer
+    const dt = byId.dream_tradeoff, labels = dt.choices.map((c) => c.label).join('\n');
+    ok(!/אילת/.test(textOf(dt)) && !/מקרב|החלום/.test(labels) && !/ההזמנה (הראשונה|השנייה)/.test(labels), 'I dream: no Eilat in the dream\'s month, and no label says which choice "brings the dream closer"');
+    const pairs = dt.variants.map((v) => dt.choices.filter((c) => (c.need || []).includes('variant:' + v.id)).map((c) => c.id));
+    ok(pairs.every((p) => p.length === 2) && new Set(pairs.flat()).size === 12 && new Set(dt.variants.map((v) => v.context)).size === 6, 'I dream: six dreams, six different trade-offs, two named choices each (and "a little of both")');
+    const home = dt.choices.filter((c) => ['deposit', 'fund', 'rest'].includes(c.id));
+    ok(home.every((c) => !c.effects.some((e) => e.energy < 0 || e.out || e.time)), 'I dream: staying with the plan, at home, costs no energy, no money and no time');
+    const spends = []; for (const d of DREAMS) { const st = life(4, { dream: d.id }, 2); st.household.cash = 5000000; force(st, 'dream_tradeoff', d.id); st.story.current.shown = st.month - 5; const r = turn(st); if (paid(r) > 0 || r.effects.some((e) => e.type === 'time')) spends.push(d.id); }
+    eq(spends, [], 'I dream: an unanswered card takes, for every dream, the choice that spends no money and no time block'); }
+
+  // ---- 7. consistency
+  { const allEv = LATER_EVENTS, txt = [...allEv.map(textOf), ...LATER_TURNS.map((t) => t.text)].join('\n');
+    ok(!/לקוח (צעיר )?שלי|השנה הראשונה בעסק|בעסק (שלו|שלה)|העסק שלי|איך עסק נראה מבפנים/.test(txt) && /שעה בחודש/.test(ROLES.find((r) => r.id === 'mentor').limit), 'I mentor: no card gives the mentor clients or a business — the lines fit a teacher, a lawyer, a neighbour ("שעה בחודש" stands)');
+    const napkin = allEv.flatMap((e) => [[e.id, null, [e.title, e.context, ...e.choices.flatMap((c) => [c.label, c.later])].filter(Boolean).join(' ')], ...(e.variants || []).map((v) => [e.id, v.id, v.context])]).filter(([, , t]) => /מפית/.test(t)).map(([id, v]) => id + '/' + v);
+    eq(napkin, ['dream_price/home', 'dream_first_step/home_ahead', 'dream_first_step/home_behind'], 'I dream: the napkin exists only where the mentor wrote on one (the "home" dream)');
+    ok(!/להסיע|ברכב שלך/.test(textOf(byId.c2_parent_car)) && /לתחנה/.test(byId.c2_parent_car.choices.find((c) => c.id === 'drive').label), 'I car: no choice assumes that the player has a car');
+    ok(!/המשכורות שלכם/.test(textOf(byId.c3_friend_gap)) && byId.c3_friend_gap.when.need.includes('cashMonths>=3'), 'I friend: the card about the gap comes only to who has a cushion, and does not claim who earns more');
+    ok(!/בשישית|בחמישית|של חמישית|ברבע(?!ון)|רבע ממה/.test(txt) && !/תקן/.test(txt.replace(/תקנ|מתקן|תתקן|לתקן|תיקון|תיקנת|מתוקן|יתוקן/g, '')), 'I register: no fractions in words ("גבוה בשישית") and no "תקן"');
+    ok(/ומי מפקח עליהם/.test(byId.c3_shortcut_papers.context) && byId.c3_shortcut_papers.title === 'ארבע שאלות', 'I fund: the mentor\'s questions include who supervises, and where that can be checked'); }
+}
+
 console.log(`rules gate ${LATER_RULES} (RULES[${LATER_RULES}] ${HAS5 ? 'exists' : 'does not exist on this tree: test lives carry the number by hand'}) · ${BASE2.length} + ${BASE3.length} base events, ${FOL.length} follow-ups, ${DREAM_THREAD.length} dream beats, ${LATER_TURNS.length} turns`);
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

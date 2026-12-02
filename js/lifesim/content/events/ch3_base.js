@@ -38,8 +38,8 @@ export const CH3_BASE = Object.freeze([
     choices: [
       { id: 'show', kind: 'other', label: 'להראות את ההצעה ל{name:employer}', later: 'לפעמים זה מביא הצעה נגדית. לפעמים זה רק משנה את האופן שבו מסתכלים עליך.',
         effects: [{ mem: ['employer', 'showed_offer'] }, { follow: { id: 'c3_counter_answer', after: [1, 1] } }] },
-      { id: 'number', kind: 'check', label: 'לבקש שיחת שכר עם המספר, בלי הנייר', later: 'מספר בלי מסמך הוא טענה. אולי יספיק. אולי השאלה הבאה תהיה מאיפה הוא.',
-        effects: [{ flag: 'knows_worth' }, { mem: ['employer', 'asked_goal'] }, { follow: { id: 'c3_counter_answer', after: [1, 2] } }] },
+      { id: 'number', kind: 'check', label: 'לבקש שיחת שכר עם המספר, בלי הנייר', later: 'ערב של הכנה. מספר בלי מסמך הוא טענה: לפעמים היא מספיקה, ולפעמים השאלה הבאה היא מאיפה הוא.',
+        effects: [{ time: 1 }, { flag: 'knows_worth' }, { mem: ['employer', 'asked_goal'] }, { follow: { id: 'c3_counter_answer', after: [1, 2] } }] },
       { id: 'bluff', kind: 'other', label: 'לומר שכמעט חתמת שם', later: 'בלוף עובד עד שמבקשים לראות את הנייר. ובנייר כתוב גם איפה הם יושבים.',
         effects: [{ mem: ['employer', 'bluffed'] }, { follow: { id: 'c3_counter_answer', after: [1, 1] } }] },
       { id: 'keep', kind: 'decline', label: 'לשמור את ההצעה במגירה', later: 'שקט בעבודה. והמספר יחכה לשיחת השכר הבאה.', effects: [{ flag: 'knows_worth' }, { flag: 'stayed_loyal' }] },

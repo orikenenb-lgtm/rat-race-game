@@ -181,8 +181,8 @@ export const CH2_BASE = Object.freeze([
         effects: [{ time: 1 }, { energy: -1 }, { flag: 'mapped_spending' }, { follow: { id: 'c2_subscriptions', after: [1, 2] } }] },
       { id: 'mentor', kind: 'check', label: 'לעבור על החיובים עם {name:mentor}', need: ['present:mentor'], later: 'להראות למישהו את דף החשבון שלך דורש אומץ. {name:mentor} {g.mentor:ראה|ראתה} גרועים ממנו.',
         effects: [{ time: 1 }, { trust: ['mentor', 1] }, { mem: ['mentor', 'asked_advice'] }, { flag: 'mapped_spending' }, { follow: { id: 'c2_subscriptions', after: [1, 2] } }] },
-      { id: 'bigger', kind: 'other', label: 'להגדיל את המסגרת. זה פותר את החודש', later: 'מסגרת גדולה יותר היא לא כסף. היא מקום לחוב גדול יותר, ובדרך כלל גם עמלה על עצם ההגדלה.',
-        effects: [{ flag: 'bigger_frame' }, { follow: { id: 'c2_frame_fee', after: [3, 5] } }] },
+      { id: 'bigger', kind: 'other', label: 'להגדיל את המסגרת. זה פותר את החודש', later: 'הלילה ישנים טוב יותר. מסגרת גדולה יותר היא לא כסף: היא מקום לחוב גדול יותר, ובדרך כלל גם עמלה על עצם ההגדלה.',
+        effects: [{ energy: 1 }, { flag: 'bigger_frame' }, { follow: { id: 'c2_frame_fee', after: [3, 5] } }] },
       { id: 'ignore', kind: 'postpone', label: 'להתעלם מההודעה', later: 'המסגרת נשארת כמו שהיא. גם המינוס.', effects: [{ flag: 'ignored_frame' }] },
     ], wait: 1, default: 'ignore' },
 
