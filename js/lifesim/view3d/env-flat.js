@@ -19,10 +19,10 @@ const LABEL = { bg: 0xf7f3e8, fg: 0x2b2f38, border: 0x2b2f38 };
 /** marks: [wall, along, y, w, h, colour, frame?] · signs: [text, w, h, [x, y, z], yaw, style] (labels on the boxes: drawn here, Hebrew) */
 export const DRESSINGS = Object.freeze({
   'moving-in': { id: 'moving-in', label: 'ימים ראשונים', look: LOOK,
-    marks: [['back', -0.2, 2.25, 0.5, 0.16, 0xdcd3bf, null, 'soft'], ['east', -3.2, 1.3, 0.4, 0.3, 0xdfd7c6]],
+    marks: [['back', -0.2, 2.25, 0.9, 0.4, 0x7d6c4e, null, 'soft'], ['east', -3.2, 1.3, 0.4, 0.3, 0xdfd7c6]],
     signs: [['מטבח', 0.26, 0.13, [1.99, 0.46, -0.2], 0, LABEL], ['שביר', 0.22, 0.12, [-0.2, 0.2, -2.285], 0, { bg: 0xf7f3e8, fg: 0xc8452f, border: 0xc8452f }]] },
   settled: { id: 'settled', label: 'אחרי כמה חודשים', look: LOOK, curtain: RPAL.curtain,
-    marks: [['back', -0.2, 2.25, 0.5, 0.16, 0xdcd3bf, null, 'soft'], ['east', -3.2, 1.3, 0.4, 0.3, 0xdfd7c6], ['west', -1.3, 1.5, 0.6, 0.42, 0xc98f6a, 0x7b5636], ['east', -1.5, 1.55, 0.36, 0.46, 0x7f9a9c, 0xfaf4e8]],
+    marks: [['back', -0.2, 2.25, 0.9, 0.4, 0x7d6c4e, null, 'soft'], ['east', -3.2, 1.3, 0.4, 0.3, 0xdfd7c6], ['west', -1.3, 1.5, 0.6, 0.42, 0xc98f6a, 0x7b5636, 'view'], ['east', -1.5, 1.55, 0.36, 0.46, 0x7f9a9c, 0xfaf4e8, 'poster']],
     signs: [['לוח שנה', 0.3, 0.2, [0.1, 1.55, -3.988], 0, { bg: 0xf7f3e8, fg: 0x3a3f4a, border: 0xc8452f }]] },
 });
 
@@ -51,8 +51,8 @@ export const FLAT = Object.freeze({
     { key: 'lamp', kit: (b) => floorLampKit(b), at: [-1.98, -2.7], foot: [0.3, 0.3], prop: 'floor_lamp' },
     { key: 'low-table', kit: (b) => coffeeTableKit(b), at: [-0.88, -1.1], yaw: PI / 2, foot: [1.0, 0.64], prop: 'coffee_table' },
     { key: 'table', kit: (b) => tableTwoKit(b), at: [1.55, -1.4], yaw: PI / 2, foot: [1.1, 0.86], prop: 'dining_table_two' },
-    { key: 'chair-a', kit: (b) => foldingChairKit(b), at: [0.62, -1.4], yaw: PI / 2, foot: [0.42, 0.4], prop: 'folding_chair', propYaw: PI },
-    { key: 'chair-b', kit: (b) => foldingChairKit(b), at: [1.55, -2.36], yaw: 0, foot: [0.42, 0.4], prop: 'folding_chair', propYaw: PI },
+    { key: 'chair-a', kit: (b) => foldingChairKit(b), at: [0.7, -1.4], yaw: PI / 2, foot: [0.42, 0.4], prop: 'folding_chair', propYaw: PI },
+    { key: 'chair-b', kit: (b) => foldingChairKit(b), at: [1.55, -2.43], yaw: 0, foot: [0.42, 0.4], prop: 'folding_chair', propYaw: PI },
     { key: 'boxes-a', kit: (b) => boxStackKit(b, { n: 3 }), at: [1.99, -0.42], foot: [0.58, 0.42], prop: 'moving_boxes' },
     { key: 'boxes-c', in: ['moving-in'], kit: (b) => boxStackKit(b, { n: 1 }), at: [-0.2, -2.5], yaw: -0.1, foot: [0.58, 0.42] },
     { key: 'suitcase', in: ['moving-in'], kit: (b) => suitcaseKit(b), at: [-1.75, -0.17], yaw: 0.3, foot: [0.32, 0.26], prop: 'suitcase' },
@@ -67,7 +67,7 @@ export const FLAT = Object.freeze({
     kitchen: { pos: [-1.6, 1.45, -3.7], stand: [-1.4, -3.05], face: PI, range: 0.9 },
     fridge: { pos: [-0.2, 1.1, -3.68], stand: [-0.2, -3.05], face: PI, range: 0.9 },
     washer: { pos: [0.52, 1.1, -3.68], stand: [0.52, -3.05], face: PI, range: 0.9 },
-    table: { pos: [1.55, 1.05, -1.4], stand: [0.98, -0.52], face: PI / 2, range: 0.9, seat: { at: [1.0, -1.4], face: PI / 2 } },
+    table: { pos: [1.55, 1.05, -1.4], stand: [0.98, -0.52], face: PI / 2, range: 0.9, seat: { at: [1.08, -1.4], face: PI / 2 } },
     mattress: { pos: [-1.74, 0.6, -1.9], stand: [-0.95, -2.1], face: -PI / 2, range: 0.9 },
   }),
   NPC: Object.freeze({

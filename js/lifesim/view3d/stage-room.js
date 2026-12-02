@@ -164,7 +164,7 @@ export function createStage(host, opts = {}) {
     env.group.traverse((q) => { if (q.isMesh && !tier.shadow) q.castShadow = false; });
     buildNav();
     const list = roomProps(DEF, d, S.tier), mine = env; S.props = { wanted: list.length, loaded: 0, failed: 0 };
-    for (const [key] of list) loadRoomProp(O.base, DEF.FILES[key], WORLD_TINT).then((obj) => {
+    for (const [key] of list) loadRoomProp(O.base, d.files && d.files[key] ? { ...DEF.FILES[key], ...d.files[key] } : DEF.FILES[key], WORLD_TINT).then((obj) => {
       if (S.disposed || token.aborted || env !== mine) { obj.traverse((q) => { if (q.isMesh) { q.geometry.dispose(); if (q.material.map) q.material.map.dispose(); q.material.dispose(); } }); return; }
       if (!TIERS[S.tier].shadow) obj.traverse((q) => { q.castShadow = false; }); env.addProp(key, obj); S.props.loaded++; S.dirty = true; start();
     }, () => { if (env === mine) S.props.failed++; });
@@ -200,7 +200,7 @@ export function createStage(host, opts = {}) {
     const T = DEF.NPC, want = sit && T.seat ? 'sit' : 'stand'; if (!npc || npc.pose === want) return; npc.pose = want;
     const p = [npc.anim.position.x, npc.anim.position.z];
     if (want === 'sit') {
-      if (instant || S.reduced) { npc.anim.place(T.seat.at[0], T.seat.at[1], T.seat.face); npc.anim.play('sit', { seat: false, hold: true }); npc.seat = 'sat'; }
+      if (instant || S.reduced) { npc.anim.place(T.seat.at[0], T.seat.at[1], T.seat.face); npc.anim.play('sit', { seat: false, hold: true, upright: true }); npc.seat = 'sat'; }
       else { const path = nav.path(p, T.seat.stand) || [T.seat.stand]; npc.anim.rest(); npc.anim.walkPath([...path.slice(0, -1), T.seat.at], T.seat.face); npc.seat = 'going'; }   // the last leg goes straight to the seat's own spot (a waypoint 4 cm before the end makes the walk stop short)
     } else {
       const back = () => { const path = nav.path(T.seat.stand, T.spot.pos) || [T.spot.pos]; return [T.seat.stand, ...path.slice(0, -1), T.spot.pos]; };
@@ -294,13 +294,13 @@ export function createStage(host, opts = {}) {
   function sitAt(anchor, s) {
     const p = heroXZ(), far = Math.hypot(p[0] - s.stand[0], p[1] - s.stand[1]) > 0.15; S.seat = { anchor, at: s.seat.at, face: s.seat.face, back: s.stand, stage: 'approach', t: 0 };
     hero.anim.setBounds(null);
-    if (S.reduced) { hero.anim.place(s.seat.at[0], s.seat.at[1], s.seat.face); hero.anim.play('sit', { seat: false, hold: true }); S.seat.stage = 'sat'; }
+    if (S.reduced) { hero.anim.place(s.seat.at[0], s.seat.at[1], s.seat.face); hero.anim.play('sit', { seat: false, hold: true, upright: true }); S.seat.stage = 'sat'; }
     else hero.anim.walkPath(far ? [s.stand, s.seat.at] : [s.seat.at], s.seat.face);
     host.dataset.seated = '1'; S.dirty = true; start();
   }
   function seatStep(dt) {
     const st = S.seat; if (!st) return; st.t += dt;
-    if (st.stage === 'approach' && (!hero.anim.travelling || st.t > 6)) { if (st.t > 6) hero.anim.place(st.at[0], st.at[1], st.face); hero.anim.play('sit', { seat: false, hold: true }); st.stage = 'sat'; }
+    if (st.stage === 'approach' && (!hero.anim.travelling || st.t > 6)) { if (st.t > 6) hero.anim.place(st.at[0], st.at[1], st.face); hero.anim.play('sit', { seat: false, hold: true, upright: true }); st.stage = 'sat'; }
     else if (st.stage === 'leaving') { const p = heroXZ(); if (floor.walkable(p[0], p[1]) && Math.hypot(p[0] - st.at[0], p[1] - st.at[1]) > 0.25) { S.seat = null; host.dataset.seated = '0'; hero.anim.setBounds((x, z) => floor.walkable(x, z)); } }
   }
   function recover(why) {
@@ -366,7 +366,7 @@ export function createStage(host, opts = {}) {
     hero.anim.update(dt); travel(dt); seatStep(dt);
     if (npc) {
       npc.anim.update(dt);
-      if (npc.seat === 'going' && !npc.anim.travelling) { npc.anim.play('sit', { seat: false, hold: true }); npc.seat = 'sat'; if (S.flow === 'dialogue') npc.anim.play('talk', { hold: true }); }
+      if (npc.seat === 'going' && !npc.anim.travelling) { npc.anim.play('sit', { seat: false, hold: true, upright: true }); npc.seat = 'sat'; if (S.flow === 'dialogue') npc.anim.play('talk', { hold: true }); }
       // heads turn to each other when near; a friend waves once when the player first comes close
       const h = hero.anim.position, n = npc.anim.position, d = Math.hypot(h.x - n.x, h.z - n.z);
       npc.anim.setLook(d < 3.2 && !npc.anim.travelling ? wrap(Math.atan2(h.x - n.x, h.z - n.z) - npc.anim.yaw) : 0);
@@ -542,6 +542,7 @@ export function createStage(host, opts = {}) {
       hero() { return hero ? { x: +hero.anim.position.x.toFixed(3), z: +hero.anim.position.z.toFixed(3), yaw: +hero.anim.yaw.toFixed(3), zone: 'in', travelling: hero.anim.travelling, clip: hero.anim.clip, onFloor: !!S.seat || floor.walkable(hero.anim.position.x, hero.anim.position.z), pending: S.pending, seat: S.seat ? S.seat.stage : null, sit: hero.anim.info().sitPhase } : null; },
       npc() { return npc ? { ready: true, x: +npc.anim.position.x.toFixed(3), z: +npc.anim.position.z.toFixed(3), yaw: +npc.anim.yaw.toFixed(3), clip: npc.anim.clip, label: npc.label, cast: S.npcCast, pose: npc.pose || 'stand', seat: npc.seat, sit: npc.anim.info().sitPhase, travelling: npc.anim.travelling, height: +npc.rig.height.toFixed(3), heroHeight: +hero.rig.height.toFixed(3), hero: S.heroCast } : null; },
       owner() { return api.debug.npc(); },
+      anims() { return [hero, npc].map((c) => (c ? c.anim.info() : null)); },
       points() { layoutPoints(); return [...points.values()].map((p) => { const s = p.spot; return { id: p.id, action: p.action, kind: p.kind, anchor: p.anchor, state: p.a.state, shown: p.shown, inMenu: !!p.inMenu, offered: !!p.offered, x: Math.round(p.x), y: Math.round(p.y), ax: Math.round(p.ax), ay: Math.round(p.ay), inRange: !!p.inRange, label: p.label, stand: s ? s.stand : null }; }); },
       people() { layoutPoints(); return (S.people || []).map((b) => ({ id: b.id, head: b.head.map(Math.round), body: b.body.map(Math.round) })); },
       screenOf(x, z, y = 0) { _v.set(x, y, z).project(camera); return { x: (_v.x + 1) / 2 * stageEl.clientWidth, y: (1 - _v.y) / 2 * stageEl.clientHeight, visible: _v.z < 1 && Math.abs(_v.x) <= 1 && Math.abs(_v.y) <= 1 }; },

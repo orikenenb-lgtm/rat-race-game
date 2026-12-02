@@ -24,17 +24,17 @@ const LOOKS = {
   poor: { wall: 0xe3d7bf, wallSide: 0xdccfb5, floor: 0xcdc2ad, floorLine: 0xb5a991, tiles: 0.6, skirt: 0xb9ab90, door: 0xc9b99c, frame: 0xe2d8c4, hallWall: 0x66533f,
     floorMarks: [[-0.3, -0.9, 0.58, 0.58, 0xbfb39c], [0.9, -2.1, 0.58, 0.58, 0xc4b8a2], [-0.9, -2.7, 0.58, 0.58, 0xbcae96]] },
 };
-/** The three dressings. marks: [wall, along, y, w, h, colour, frame?] · signs: [text, w, h, [x, y, z], yaw, style] */
+/** The three dressings. marks: [wall, along, y, w, h, colour, frame?, 'soft' | 'poster' | 'view' | 'mat'] · files: per-dressing look of a prop file · signs: [text, w, h, [x, y, z], yaw, style] */
 export const DRESSINGS = Object.freeze({
   rich: { id: 'rich', label: 'מבוסס', look: LOOKS.rich, blanket: RPAL.blanket, curtain: RPAL.curtainRich,
-    marks: [['back', -1.75, 1.5, 0.42, 0.56, 0xa9c0c4, 0x7b5636], ['west', -2.5, 1.62, 0.5, 0.38, 0xd9b48a, 0x7b5636], ['east', -2.9, 1.6, 0.4, 0.5, 0xb7c3a5, 0xfaf4e8], ['back', 1.95, 1.75, 0.36, 0.36, 0xe0c9a0, 0x7b5636]],
+    marks: [['back', -1.75, 1.5, 0.42, 0.56, 0xa9c0c4, 0x7b5636, 'mat'], ['west', -2.5, 1.62, 0.5, 0.38, 0xd9b48a, 0x7b5636, 'view'], ['east', -2.9, 1.6, 0.4, 0.5, 0xb7c3a5, 0xfaf4e8, 'mat'], ['back', 1.95, 1.75, 0.36, 0.36, 0xe0c9a0, 0x7b5636, 'mat']],
     signs: [['תעודת הצטיינות', 0.36, 0.24, [-0.97, 1.5, -3.588], 0, { bg: 0xfaf4e8, fg: 0x4a4034, border: 0xb9975b }]] },
   middle: { id: 'middle', label: 'ביניים', look: LOOKS.middle, blanket: RPAL.blanket, curtain: RPAL.curtain,
-    marks: [['back', -1.72, 1.6, 0.44, 0.6, 0x4f7f86], ['west', -2.4, 1.6, 0.56, 0.4, 0xc98f6a], ['west', -0.8, 1.5, 0.4, 0.52, 0x8c6f9c], ['east', -2.9, 1.5, 0.3, 0.3, 0xe7d9bd]],
+    marks: [['back', -1.72, 1.6, 0.44, 0.6, 0x4f7f86, null, 'poster'], ['west', -2.4, 1.6, 0.56, 0.4, 0xc98f6a, null, 'view'], ['west', -0.8, 1.5, 0.4, 0.52, 0x8c6f9c, null, 'poster'], ['east', -2.9, 1.5, 0.3, 0.3, 0xe7d9bd, 0x7b5636, 'mat']],
     signs: [['מערכת שעות', 0.34, 0.24, [-0.97, 1.5, -3.588], 0, { bg: 0xf7f3e8, fg: 0x3a3f4a }]] },
-  poor: { id: 'poor', label: 'מתקשה', look: LOOKS.poor, blanket: RPAL.blanketGrey, worn: true,
+  poor: { id: 'poor', label: 'מתקשה', look: LOOKS.poor, blanket: RPAL.blanketGrey, worn: true, files: { single_bed: { tint: [0.92, 0.9, 0.9], sat: 0.28 }, wardrobe: { tint: [0.84, 0.86, 0.9], sat: 0.38 } },
     // a damp stain under the ceiling, a patch of newer plaster, a hairline crack — and one small picture
-    marks: [['back', -1.75, 2.36, 0.8, 0.22, 0xd3c6ab, null, 'soft'], ['west', -1.0, 2.38, 0.6, 0.2, 0xd3c6ab, null, 'soft'], ['east', -2.9, 1.2, 0.62, 0.5, 0xe9dfc9], ['back', 1.95, 1.9, 0.012, 0.9, 0xb9aa8c], ['west', -2.4, 1.5, 0.3, 0.24, 0xa9bfc4]],
+    marks: [['back', -1.75, 2.3, 1.1, 0.5, 0x7d6c4e, null, 'soft'], ['west', -1.0, 2.32, 0.9, 0.46, 0x7d6c4e, null, 'soft'], ['east', -2.9, 1.2, 0.62, 0.5, 0xe9dfc9], ['back', 1.95, 1.9, 0.012, 0.9, 0xb9aa8c], ['west', -2.4, 1.5, 0.3, 0.24, 0xa9bfc4]],
     signs: [['מערכת שעות', 0.34, 0.24, [-0.97, 1.5, -3.588], 0, { bg: 0xf1ebdc, fg: 0x3a3f4a }]] },
 });
 
@@ -49,7 +49,7 @@ export const HOME = Object.freeze({
   /** Generated props (assets/lifesim/rooms/, docs/life-sim/ASSETS.md §4): the lowest tier that downloads each. */
   FILES: Object.freeze({
     single_bed: { file: R + 'single_bed.glb', tier: 'medium' }, teen_desk: { file: R + 'teen_desk.glb', tier: 'medium' }, desk_chair: { file: R + 'desk_chair.glb', tier: 'medium' },
-    wardrobe: { file: R + 'wardrobe.glb', tier: 'medium' }, nightstand_lamp: { file: R + 'nightstand_lamp.glb', tier: 'high' }, guitar: { file: R + 'guitar.glb', tier: 'medium' },
+    wardrobe: { file: R + 'wardrobe.glb', tier: 'medium', tint: [0.9, 0.94, 1], sat: 0.62 }, nightstand_lamp: { file: R + 'nightstand_lamp.glb', tier: 'high' }, guitar: { file: R + 'guitar.glb', tier: 'medium' },
     backpack: { file: R + 'backpack.glb', tier: 'high' }, old_laptop: { file: R + 'old_laptop.glb', tier: 'high' }, rug: { file: R + 'rug.glb', tier: 'high', tint: [0.9, 0.9, 0.92], sat: 0.7 },
     bookshelf: { file: R + 'bookshelf.glb', tier: 'high' }, armchair: { file: R + 'armchair.glb', tier: 'high', tint: [0.8, 0.78, 0.76], sat: 0.4 },
   }),

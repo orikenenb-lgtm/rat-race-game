@@ -7,7 +7,7 @@
 // x −w/2 … w/2, z −d … 0. The south wall is not built: the camera looks in through it (a dark cut line marks it).
 //
 // An item:  { key, kit(b, dress), at: [x, z], y?, yaw?, foot?: [w, d] (its footprint, local; omitted = nothing to walk around),
-//             prop?: a key of the environment's FILES, propYaw? (the file's own front is not +Z), scale?: n | [x, y, z], in?: [dressing ids] }
+//             prop?: a key of the environment's FILES (a dressing may restyle a file: dress.files[key] = { tint?, sat? }), propYaw? (the file's own front is not +Z), scale?: n | [x, y, z], in?: [dressing ids] }
 // A FILES entry: { file, tier: 'medium' | 'high', tint?: [r, g, b], sat?: 0…1 } — the lowest tier that downloads the file; the
 // LOW tier downloads none: every item is its kit stand-in there, merged into the room's few meshes.
 import * as THREE from 'three';
@@ -61,6 +61,18 @@ function lightPatch(x, z, w, len, lean) {
   m.name = 'daylight'; m.renderOrder = 2; m.frustumCulled = false; return m;
 }
 
+/** A damp stain on a wall: a few soft blotches that darken the paint (one small texture, no straight outline). */
+function stainPatch(wl, a, y, w, h, colour, W, D) {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d'), col = new THREE.Color(colour), rgb = `${Math.round(col.r * 255)},${Math.round(col.g * 255)},${Math.round(col.b * 255)}`;
+  for (const [x, yy, r, k] of [[46, 26, 34, 0.5], [78, 30, 30, 0.42], [100, 24, 20, 0.3], [24, 30, 20, 0.28], [62, 40, 22, 0.3]]) {
+    const gr = g.createRadialGradient(x, yy, r * 0.15, x, yy, r); gr.addColorStop(0, `rgba(${rgb},${k})`); gr.addColorStop(0.7, `rgba(${rgb},${k * 0.45})`); gr.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = gr; g.fillRect(0, 0, 128, 64);
+  }
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0.44, toneMapped: false }));
+  if (wl === 'back') m.position.set(a, y, -D + 0.004); else { m.position.set((wl === 'west' ? -1 : 1) * (W / 2 - 0.004), y, a); m.rotation.y = wl === 'west' ? Math.PI / 2 : -Math.PI / 2; }
+  m.name = 'stain'; m.renderOrder = 1; return m;
+}
+
 /**
  * Build a room for one dressing. → { group, addProp(fileKey, object), props(), dressed(), stats(), dispose() }
  * `mats` = createMaterials(); `tier` = a quality tier; `dress` = an entry of DEF.DRESSINGS.
@@ -87,12 +99,18 @@ export function buildRoom(DEF, mats, tier, dress) {
   for (const sx of [-1, 1]) b.box('matte', [sx * (W / 2 - 0.012), 0.05, -D / 2], [0.024, 0.1, D], L.skirt, { ao: 1 });
   b.box('matte', [0, 0.04, 0.1], [W + 0.4, 0.08, 0.2], L.cut || PAL.wallDark, { ao: 1 });
   b.floor('matte', [0, -0.02, -D / 2 + 1], [W + 9, D + 9], L.ground || 0x6f665a);                          // what is around the room: dark ground, so the room does not hang in the air
-  // wall marks: stains, patches, posters, frames — thin boxes a few millimetres off a wall. [wall, along, y, w, h, colour, frame?, 'soft'?]
+  // wall marks: patches, posters, framed pictures — thin boxes a few millimetres off a wall; a stain is a soft texture.
+  // [wall, along, y, w, h, colour, frame?, kind?]  kind: 'soft' (a stain) · 'poster' / 'view' (something on the sheet) · 'mat' (a framed picture with a mount)
+  const softMarks = [];
   for (const mk of dress.marks || []) {
-    const [wl, a, y, mw, mh, col, frame, soft] = mk, t = 0.008;
-    const put = (dw, dh, c, off) => { if (wl === 'back') b.box('matte', [a, y, -D + off], [dw, dh, t], c, { ao: 1 }); else b.box('matte', [(wl === 'west' ? -1 : 1) * (W / 2 - off), y, a], [t, dh, dw], c, { ao: 1 }); };
-    if (frame != null) put(mw + 0.06, mh + 0.06, frame, 0.006); put(mw, mh, col, frame != null ? 0.012 : 0.005);
-    if (soft) { put(mw * 0.62, mh * 1.7, col, 0.0055); put(mw * 1.3, mh * 0.5, col, 0.0045); }                      // a stain has no straight outline
+    const [wl, a, y, mw, mh, col, frame, kind] = mk, t = 0.008;
+    if (kind === 'soft') { softMarks.push(stainPatch(wl, a, y, mw, mh, col, W, D)); continue; }
+    const put = (dw, dh, c, off, du = 0, dv = 0) => { if (wl === 'back') b.box('matte', [a + du, y + dv, -D + off], [dw, dh, t], c, { ao: 1 }); else b.box('matte', [(wl === 'west' ? -1 : 1) * (W / 2 - off), y + dv, a + (wl === 'west' ? -du : du)], [t, dh, dw], c, { ao: 1 }); };
+    const base = frame != null ? 0.012 : 0.005; if (frame != null) put(mw + 0.06, mh + 0.06, frame, 0.006); put(mw, mh, col, base);
+    const sh = (k) => new THREE.Color(col).multiplyScalar(k).getHex(), li = (k) => new THREE.Color(col).lerp(new THREE.Color(0xfff6e6), k).getHex();
+    if (kind === 'poster') { put(mw * 0.56, mw * 0.56, li(0.55), base + 0.002, 0, mh * 0.12); put(mw * 0.3, mw * 0.3, sh(0.72), base + 0.004, 0, mh * 0.12); put(mw * 0.7, mh * 0.07, li(0.75), base + 0.002, 0, -mh * 0.34); }
+    if (kind === 'view') { put(mw, mh * 0.42, sh(0.78), base + 0.002, 0, -mh * 0.29); put(mw * 0.5, mh * 0.24, sh(0.62), base + 0.004, -mw * 0.14, -mh * 0.02); put(mw * 0.16, mw * 0.16, li(0.7), base + 0.002, mw * 0.26, mh * 0.24); }
+    if (kind === 'mat') { put(mw, mh, 0xf6f0e4, base); put(mw * 0.62, mh * 0.62, col, base + 0.002); put(mw * 0.62, mh * 0.22, sh(0.8), base + 0.004, 0, -mh * 0.2); }
   }
   /* ---- openings: a door with what is behind it, a window with the sky behind it and a patch of daylight in front */
   const glassPanes = [];
@@ -126,6 +144,7 @@ export function buildRoom(DEF, mats, tier, dress) {
   const shell = b.build(mats, 'room'); root.add(shell.group); tris += shell.triangles; blobs.push(...shell.blobs);
   for (const p of glassPanes) root.add(p);
   const layer = blobLayer(blobs); root.add(layer); own.push(layer);
+  for (const m of softMarks) { root.add(m); own.push(m); tris += 2; }
   /* ---- Hebrew labels drawn here (never baked into a texture): [text, w, h, [x, y, z], yaw, style] */
   for (const s of dress.signs || []) { const m = signBoard(s[0], s[1], s[2], s[5] || {}); m.position.set(s[3][0], s[3][1], s[3][2]); m.rotation.y = s[4] || 0; root.add(m); own.push(m); tris += 2; }
 

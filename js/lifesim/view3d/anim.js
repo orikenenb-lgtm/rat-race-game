@@ -41,7 +41,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const wrap = (a) => { a = (a + Math.PI) % TAU; return (a < 0 ? a + TAU : a) - Math.PI; };
 const approach = (v, to, max) => (Math.abs(to - v) <= max ? to : v + Math.sign(to - v) * max);
-const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _g = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), ID = new THREE.Quaternion();
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion(), _g = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), ID = new THREE.Quaternion(), _up = new THREE.Quaternion();
 
 /**
  * @param rig    createRig(model)
@@ -98,7 +98,7 @@ export function createAnimator(rig, opts = {}) {
         : [{ type: 'turn', yaw: 140 * DEG }, { type: 'wait', t: 0.5 }, { type: 'turn', yaw: 0 }];
       setClip(name); return true;
     }
-    if (name === 'sit') { loco.script = [{ type: 'walk', to: [loco.pos.x, loco.pos.z] }]; st.noSeat = o.seat === false; st.sitWant = true; st.sitHold = !!o.hold; st.sitT = 0; setClip('sit'); return true; }
+    if (name === 'sit') { loco.script = [{ type: 'walk', to: [loco.pos.x, loco.pos.z] }]; st.noSeat = o.seat === false; st.upright = !!o.upright; st.sitWant = true; st.sitHold = !!o.hold; st.sitT = 0; setClip('sit'); return true; }
     if (name === 'stand') { if (st.sitPhase === 'none') { st.sitWant = true; st.sitHold = false; st.sitT = 0; st.standAfter = true; } else standUp(); setClip('stand'); return true; }
     return false;
   }
@@ -155,6 +155,12 @@ export function createAnimator(rig, opts = {}) {
   // be taken off again before the next mixer step, or it would pile up frame after frame on a bone that holds still.
   const touched = new Map();
   const untouch = () => { for (const [b, q] of touched) b.quaternion.copy(q); touched.clear(); };
+  /** [life-env] Take the tilt of `seen` (how far its up axis is from where the rest pose has it) out by turning `at`, a bone below it. */
+  function level(seen, at, w) {
+    if (!seen || !at || !rig.rest[seen.name] || w <= 0.001) return;
+    group.getWorldQuaternion(_g); seen.getWorldQuaternion(_up).premultiply(_g.invert()).multiply(_q2.copy(rig.rest[seen.name].wq).invert());
+    _b.set(0, 1, 0).applyQuaternion(_up); _up.setFromUnitVectors(_b, _a.set(0, 1, 0)); addDelta(at, _up, w);
+  }
   function addDelta(b, d, w) {
     if (!b || w <= 0.001) return;
     if (!touched.has(b)) touched.set(b, b.quaternion.clone());
@@ -189,9 +195,12 @@ export function createAnimator(rig, opts = {}) {
       // the lower body sits; a gesture replaces the upper body of the sitting clip (its upper-only copy has no leg tracks, so
       // the sitting clip keeps weight 1 and the gesture is added with its own weight — the mixer normalises per bone)
       // sit_down → sit_idle → stand_up: three weights that follow the phase, so ANY switch (also getting up half-way down) is a cross-fade
+      const upK = st.upright ? 40 : 3;
       const sw = st.sw; let tot = 0; for (const k of ['down', 'idle', 'up']) { sw[k] = approach(sw[k], st.sitPhase === k ? 1 : 0, dt / 0.4); tot += smooth(sw[k]); }
       W.sit_down = sitW * smooth(sw.down) / tot; W.sit_idle = sitW * smooth(sw.idle) / tot; W.stand_up = sitW * smooth(sw.up) / tot;
-      for (const g of Object.keys(GESTURE_CLIP)) if (act[g + ':upper']) W[g + ':upper'] = smooth(st.w[g]) * gK * sitW * 3;     // ×3: dominate the sitting clip's upper body
+      for (const g of Object.keys(GESTURE_CLIP)) if (act[g + ':upper']) W[g + ':upper'] = smooth(st.w[g]) * gK * sitW * upK;     // ×3: dominate the sitting clip's upper body ([life-env] ×40 when the seat is `upright`)
+      // [life-env] play('sit', { upright: true }): while no gesture plays, the upper body is the upright `listen` clip instead of the library's slouch (chin on the hand)
+      if (st.upright && act['listen:upper']) W['listen:upper'] += sitW * upK * (1 - Math.min(1, gSum)) * (1 - smooth(sw.up));
       W.idle = (1 - sitW);
     } else {
       let used = 0; for (const g of Object.keys(GESTURE_CLIP)) { if (!act[GESTURE_CLIP[g]]) continue; W[GESTURE_CLIP[g]] = smooth(st.w[g]) * gK; used += W[GESTURE_CLIP[g]]; }
@@ -213,6 +222,9 @@ export function createAnimator(rig, opts = {}) {
     // standing idle: bring the upper arms in from the library's half A-pose (per character; nothing while walking, sitting or gesturing)
     const armW = armsIn * (st.aw.idle || 0) * (ownIdle ? 1 : 0); if (armW > 0.01) { _q.setFromAxisAngle(_a.set(0, 0, 1), -armW); addDelta(bone.LeftArm, _q, 1); _q.setFromAxisAngle(_a.set(0, 0, 1), armW); addDelta(bone.RightArm, _q, 1); }
     if (st.w.listen > 0.001) { _q.setFromAxisAngle(_a.set(1, 0, 0), (0.05 + 0.045 * Math.sin(st.t * 2.1)) * st.ambient); addDelta(bone.Head, _q, st.w.listen); }   // listening: a slow nod
+    // [life-env] an `upright` seat: the standing clips lean against their own pelvis and the sitting clip has another one, so the
+    // chest and the head are levelled — most of the tilt from the rest pose is taken out at the spine and at the neck (a turn stays)
+    if (st.upright && seated) { const uw = sitW * (1 - smooth(st.sw.up)); if (uw > 0.01) { level(bone.Spine02, bone.Spine, 0.8 * uw); level(bone.Head, bone.neck, 0.65 * uw); } }
     st.look = approach(st.look, st.lookTarget, 1.6 * dt);
     if (Math.abs(st.look) > 0.002) { _q.setFromAxisAngle(_a.set(0, 1, 0), st.look * 0.45); addDelta(bone.neck, _q, 1); addDelta(bone.Head, _q, 1); }
     group.updateMatrixWorld(true);
