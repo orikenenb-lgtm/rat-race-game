@@ -47,16 +47,16 @@ Promise.all([import('../../view3d/stage-room.js'), import('../../view3d/' + ENV_
 - **Hebrew**: the menu, the chart title and the door plates are drawn at 512 px on boards 0.5–1.4 m wide.
 - **Seats**: every seated pair faces each other and is seen from the side (`upright` seat as in the rooms).
 
-## 4. Measured: downloads (uncompressed; `data/download-env.json`, full run on `de59659`)
+## 4. Measured: downloads (uncompressed; `data/download-env.json`, full run on `de59659`; MiB = 2^20 bytes, the `totalMB` keys too)
 
 | Environment | low | medium | high | props (medium / high) | draw calls · triangles a frame (low / medium / high) |
 |---|---|---|---|---|---|
-| `work-cafe` | 2.46 MB (27 files) | 3.89 MB (32) | 5.26 MB (36) | 5 / 9 | 18 · 20,378 / 38 · 112,768 / 46 · 186,400 |
-| `meet-room` | 2.44 MB (27) | 3.56 MB (31) | 4.29 MB (32) | 4 / 5 | 16 · 18,642 / 34 · 99,956 / 36 · 140,420 |
-| `office-open` | 2.42 MB (27) | 3.80 MB (33) | 4.88 MB (36) | 6 / 9 | 15 · 19,178 / 35 · 123,396 / 41 · 178,408 |
-| `lisbon-street` | 2.45 MB (28) | 3.98 MB (32) | 6.62 MB (41) | 4 / 13 | 12 · 25,328 / 33 · 155,256 / 52 · 277,568 |
+| `work-cafe` | 2.46 MiB (27 files) | 3.89 MiB (32) | 5.26 MiB (36) | 5 / 9 | 18 · 20,378 / 38 · 112,768 / 46 · 186,400 |
+| `meet-room` | 2.44 MiB (27) | 3.56 MiB (31) | 4.29 MiB (32) | 4 / 5 | 16 · 18,642 / 34 · 99,956 / 36 · 140,420 |
+| `office-open` | 2.42 MiB (27) | 3.80 MiB (33) | 4.88 MiB (36) | 6 / 9 | 15 · 19,178 / 35 · 123,396 / 41 · 178,408 |
+| `lisbon-street` | 2.45 MiB (28) | 3.98 MiB (32) | 6.62 MiB (41) | 4 / 13 | 12 · 25,328 / 33 · 155,256 / 52 · 277,568 |
 
-Limits asserted: low ≤ 2.5 MB, medium ≤ 4 MB. Headroom is thin: the street's medium tier is 23 KB under its limit, the café's low tier 44 KB.
+Limits asserted: low ≤ 2.5 MiB, medium ≤ 4 MiB. Headroom is thin: the street's medium tier is 23 KB under its limit, the café's low tier 44 KB.
 
 ## 5. What does not look good yet (looked at in `/home/claude/audit/shots/life-env2/`)
 
@@ -109,6 +109,7 @@ trade and family jobs (no such place). **The `with-rival` dressing is not used**
 with the mentor (`c3_rival_shortcut` is the rival alone at a café, `c3_shortcut_papers` the mentor alone), and the rival
 exists only as a recoloured second body of the mentor's model (04d §5), so it cannot be shown without the mentor.
 
-Downloads in the game (tier low, software rendering, `tests/lifesim_int2_e2e.py`; MB = 2^20 bytes as in §4 and the env
-suite): café 2.39 MB, office 2.37, meeting room 2.42, Lisbon 2.39–2.44 (by the player's form) — the same files as the QA
+Downloads in the game (tier low, software rendering, `tests/lifesim_int2_e2e.py`; MiB = 2^20 bytes, the one unit of every
+lifesim download budget — env, scene3d, int and int2 suites, `download-*.json`, these docs), on `06c7712`: café 2.390 MiB,
+office 2.368, meeting room 2.426, Lisbon 2.390 / 2.400 / 2.443 (player's form m / f / n) — the same files as the QA
 page less its own code.

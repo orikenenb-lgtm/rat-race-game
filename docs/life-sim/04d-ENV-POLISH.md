@@ -51,20 +51,20 @@ Companion of `04b-ENV-ROOMS.md` and `04c-ENV-WORK-LISBON.md`; where this file an
 
 ## 4. Measured: downloads
 
-Before → after this round (uncompressed; `data/download-env.json`, full run on `b773d10`: 615 passed, 0 failed). Limits: low ≤ 2.5 MB, medium ≤ 4 MB.
+Before → after this round (uncompressed; `data/download-env.json`, full run on `b773d10`: 615 passed, 0 failed; MiB = 2^20 bytes). Limits: low ≤ 2.5 MiB, medium ≤ 4 MiB.
 
 | Environment / dressing | low | medium | high | headroom low / medium (KB) | draw calls · triangles (low / medium / high) |
 |---|---|---|---|---|---|
-| `home-room/rich` | 2.44 → 2.46 MB (27) | 3.88 → 3.90 MB (32) | 5.30 → 5.32 MB (38) | 62 → 36 / 123 → 97 | 12 · 18,614 / 26 · 99,590 / 38 · 171,412 |
-| `home-room/middle` | 2.44 → 2.46 MB (27) | 3.88 → 3.90 MB (32) | 4.89 → 4.92 MB (36) | 62 → 36 / 123 → 97 | 12 · 18,312 / 26 · 98,990 / 34 · 147,990 |
-| `home-room/poor` | 2.44 → 2.46 MB (27) | 3.74 → 3.76 MB (31) | 4.56 → 4.59 MB (33) | 62 → 36 / 269 → 243 | 14 · 17,830 / 26 · 92,428 / 30 · 134,200 |
-| `flat-first/moving-in` | 2.40 → 2.42 MB (27) | 3.90 → 3.92 MB (35) | 4.73 → 4.75 MB (38) | 100 → 77 / 105 → 82 | 14 · 18,150 / 36 · 107,576 / 42 · 155,822 |
-| `flat-first/settled` | 2.40 → 2.42 MB (27) | 3.90 → 3.92 MB (35) | 4.83 → 4.85 MB (38) | 100 → 77 / 105 → 82 | 13 · 18,546 / 35 · 108,374 / 41 · 159,220 |
-| `work-cafe/shift` | 2.46 → 2.47 MB (28) | 3.89 → 3.91 MB (33) | 5.26 → 5.19 MB (36) | 42 → 25 / 113 → 96 | 20 · 28,294 / 40 · 126,600 / 46 · 205,400 |
-| `meet-room/meeting` | 2.44 → 2.46 MB (28) | 3.56 → 3.57 MB (32) | 4.29 → 4.31 MB (33) | 63 → 45 / 455 → 437 | 14 · 19,360 / 32 · 99,956 / 34 · 140,420 |
-| `meet-room/with-rival` | new: 2.46 MB (28) | new: 3.57 MB (32) | new: 4.31 MB (33) | — → 45 / — → 437 | 16 · 27,362 / 34 · 113,958 / 36 · 162,422 |
-| `office-open/workday` | 2.42 → 2.43 MB (28) | 3.80 → 3.82 MB (34) | 4.88 → 4.90 MB (37) | 86 → 69 / 201 → 184 | 15 · 19,644 / 37 · 133,398 / 43 · 188,410 |
-| `lisbon-street/evening` | 2.45 → 2.47 MB (29) | 3.98 → 3.86 MB (32) | 6.62 → 6.50 MB (41) | 49 → 28 / 22 → 139 | 20 · 33,434 / 44 · 165,026 / 63 · 302,017 |
+| `home-room/rich` | 2.44 → 2.46 MiB (27) | 3.88 → 3.90 MiB (32) | 5.30 → 5.32 MiB (38) | 62 → 36 / 123 → 97 | 12 · 18,614 / 26 · 99,590 / 38 · 171,412 |
+| `home-room/middle` | 2.44 → 2.46 MiB (27) | 3.88 → 3.90 MiB (32) | 4.89 → 4.92 MiB (36) | 62 → 36 / 123 → 97 | 12 · 18,312 / 26 · 98,990 / 34 · 147,990 |
+| `home-room/poor` | 2.44 → 2.46 MiB (27) | 3.74 → 3.76 MiB (31) | 4.56 → 4.59 MiB (33) | 62 → 36 / 269 → 243 | 14 · 17,830 / 26 · 92,428 / 30 · 134,200 |
+| `flat-first/moving-in` | 2.40 → 2.42 MiB (27) | 3.90 → 3.92 MiB (35) | 4.73 → 4.75 MiB (38) | 100 → 77 / 105 → 82 | 14 · 18,150 / 36 · 107,576 / 42 · 155,822 |
+| `flat-first/settled` | 2.40 → 2.42 MiB (27) | 3.90 → 3.92 MiB (35) | 4.83 → 4.85 MiB (38) | 100 → 77 / 105 → 82 | 13 · 18,546 / 35 · 108,374 / 41 · 159,220 |
+| `work-cafe/shift` | 2.46 → 2.47 MiB (28) | 3.89 → 3.91 MiB (33) | 5.26 → 5.19 MiB (36) | 42 → 25 / 113 → 96 | 20 · 28,294 / 40 · 126,600 / 46 · 205,400 |
+| `meet-room/meeting` | 2.44 → 2.46 MiB (28) | 3.56 → 3.57 MiB (32) | 4.29 → 4.31 MiB (33) | 63 → 45 / 455 → 437 | 14 · 19,360 / 32 · 99,956 / 34 · 140,420 |
+| `meet-room/with-rival` | new: 2.46 MiB (28) | new: 3.57 MiB (32) | new: 4.31 MiB (33) | — → 45 / — → 437 | 16 · 27,362 / 34 · 113,958 / 36 · 162,422 |
+| `office-open/workday` | 2.42 → 2.43 MiB (28) | 3.80 → 3.82 MiB (34) | 4.88 → 4.90 MiB (37) | 86 → 69 / 201 → 184 | 15 · 19,644 / 37 · 133,398 / 43 · 188,410 |
+| `lisbon-street/evening` | 2.45 → 2.47 MiB (29) | 3.98 → 3.86 MiB (32) | 6.62 → 6.50 MiB (41) | 49 → 28 / 22 → 139 | 20 · 33,434 / 44 · 165,026 / 63 · 302,017 |
 
 The round added about 38 KB of code to every place (`seat-pose.js` 10, `tap-guard.js` 5, `extras.js` 6, `stage-room.js` +13, data) and took 20 KB back from the four data
 environments and 9–11 KB from the rooms (`env-home.js` / `env-flat.js` on demand). **Headroom on the low tier is thinner than before the round** (café 42 → 25 KB, Lisbon

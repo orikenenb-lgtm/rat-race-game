@@ -63,18 +63,18 @@ optional `pose: 'sit'`) — no cast, nobody in the room; `points[].anchor` ∈ h
 - **Walls**: marks are `[wall, along, y, w, h, colour, frame?, kind?]` — `poster` / `view` put simple shapes on the sheet, `mat` is a framed
   picture with a mount, `soft` is a damp stain drawn as one small soft texture (no outline).
 
-## 4. Measured: downloads (uncompressed, as the test server sends them; `data/download-env.json`)
+## 4. Measured: downloads (uncompressed, as the test server sends them; `data/download-env.json`; MiB = 2^20 bytes, the `totalMB` keys too)
 
 Everything the QA page downloads for the room — three.js, the code, the player, the other person, the props. Limits asserted in
-`tests/lifesim_env_e2e.py` (`budget`): low ≤ 2.5 MB, medium ≤ 4 MB.
+`tests/lifesim_env_e2e.py` (`budget`): low ≤ 2.5 MiB, medium ≤ 4 MiB.
 
 | Environment / dressing | low | medium | high | props (medium / high) | draw calls · triangles a frame (low / medium / high) |
 |---|---|---|---|---|---|
-| `home-room` / `rich` | 2.43 MB (24 files) | 3.87 MB (29) | 5.29 MB (35) | 5 / 11 | 12 · 18,446 / 26 · 99,590 / 38 · 171,412 |
-| `home-room` / `middle` | 2.43 MB (24 files) | 3.87 MB (29) | 4.88 MB (33) | 5 / 9 | 12 · 18,144 / 26 · 98,990 / 34 · 147,990 |
-| `home-room` / `poor` | 2.43 MB (24 files) | 3.73 MB (28) | 4.55 MB (30) | 4 / 6 | 13 · 17,660 / 25 · 92,426 / 29 · 134,198 |
-| `flat-first` / `moving-in` | 2.39 MB (24 files) | 3.89 MB (32) | 4.72 MB (35) | 8 / 11 | 14 · 18,018 / 36 · 107,576 / 42 · 155,822 |
-| `flat-first` / `settled` | 2.39 MB (24 files) | 3.89 MB (32) | 4.82 MB (35) | 8 / 11 | 13 · 18,414 / 35 · 108,374 / 41 · 159,220 |
+| `home-room` / `rich` | 2.43 MiB (24 files) | 3.87 MiB (29) | 5.29 MiB (35) | 5 / 11 | 12 · 18,446 / 26 · 99,590 / 38 · 171,412 |
+| `home-room` / `middle` | 2.43 MiB (24 files) | 3.87 MiB (29) | 4.88 MiB (33) | 5 / 9 | 12 · 18,144 / 26 · 98,990 / 34 · 147,990 |
+| `home-room` / `poor` | 2.43 MiB (24 files) | 3.73 MiB (28) | 4.55 MiB (30) | 4 / 6 | 13 · 17,660 / 25 · 92,426 / 29 · 134,198 |
+| `flat-first` / `moving-in` | 2.39 MiB (24 files) | 3.89 MiB (32) | 4.72 MiB (35) | 8 / 11 | 14 · 18,018 / 36 · 107,576 / 42 · 155,822 |
+| `flat-first` / `settled` | 2.39 MiB (24 files) | 3.89 MiB (32) | 4.82 MiB (35) | 8 / 11 | 13 · 18,414 / 35 · 108,374 / 41 · 159,220 |
 
 (The table is rewritten from `download-env.json` after the last full run — 2026-12-02, commit `0b287d0`; triangles include the shadow pass on medium and high.)
 
@@ -143,7 +143,9 @@ answered through the plan; the room is a second way to look at it.
 - **The plain card** is shown when the card has no room, the life is not at the place, "מצב קל" is on, the device has no
   WebGL 2 (checked before three.js is asked for), the files do not arrive, the context is lost, or the picture was closed.
 - **Downloads** (software rendering, tier low): home-room 2.43–2.47 MB, flat-first 2.45 MB — inside the 2.5 MB limit of
-  §4; asserted for the tier the page got in `tests/lifesim_int_e2e.py` (`home`, `flat`).
+  §4; asserted for the tier the page got in `tests/lifesim_int_e2e.py` (`home`, `flat`). [life-int2] Those figures were in
+  10^6 bytes; every lifesim download budget is now in MiB (2^20 bytes), and the suite asserts in MiB: home-room 2.346 MiB
+  (390) / 2.384 MiB (1280), flat-first 2.364 MiB, on `06c7712`.
 
 Not done: the other cards that mention a home (`c2_home_share` is told in the kitchen, the family dinners in the living
 room — rooms that do not exist); a first-flat scene of the flow machine; a female friend; the medium and high tiers of
