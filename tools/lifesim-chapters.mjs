@@ -119,8 +119,11 @@ function monthlyPlan(st, track, mem, style, opt = {}) {
       const ix = (x) => L.money.indexed(S(x), st.macro.cpiPpm), ls = st.household.lifestyle, table = L.rulesOf(st).v5 ? L.ECON.v5.roomLiving : L.ECON.living.room;
       const own = v.outgo + ix(L.ECON.housing.rent.rent) - h.cost + ix(L.ECON.living.rent[ls] - table[ls]);      // what the same month would cost in a place of one's own
       // cautious (rules ≥ 5, [life-depth] goal 3): afraid of every mistake — it does not give up a cheap room for a dearer
-      // place until twice the careful buffer is in hand and the pay covers the dearer month with a fifth to spare
-      const k = style === 'cautious' && L.rulesOf(st).v5 ? { months: 6, spare: 5 } : { months: 3, spare: 20 };
+      // place until twice the careful buffer is in hand and the pay covers the dearer month with the careful twentieth to
+      // spare ([life-tune] L24: "a fifth to spare" was out of reach for a background without family help — a cautious poor
+      // life spent 65 % of its months in a room and 75 % ended in one, which made it ₪70–110K richer than the careful
+      // player and completed chapter 3 in 86–97 %; balance-log §10)
+      const k = style === 'cautious' && L.rulesOf(st).v5 ? { months: 6, spare: 20 } : { months: 3, spare: 20 };
       if (st.household.cash >= own * k.months + ix(L.ECON.housing.rent.cost) && v.netPay + v.support >= own + Math.floor(own / k.spare)) out.move = 'rent';
     }
   }
