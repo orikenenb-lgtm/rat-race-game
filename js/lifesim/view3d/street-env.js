@@ -11,9 +11,9 @@ import { PAL } from './kit.js';
 
 export const LPAL = Object.freeze({
   stoneLight: 0xe4d9c2, stoneDark: 0x6a6763, setts: 0x9a9388, rail: 0x8f979d, plaster: 0xe9d3a8, plasterRose: 0xe3bfa8, tile: 0x8fa7b8, tileDeep: 0x6f8ca3, trim: 0xf1e6cf, plinth: 0xb7ab97,
-  shutter: 0x2f4f44, doorGreen: 0x2a4a40, iron: 0x2a2c2e, roof: 0xb0694a, kiosk: 0x2f4f44, kioskCream: 0xe9dfc2, slate: 0x4a5258, shelter: 0x2c4a44, shelterGlass: 0xc9dcd8, benchOrange: 0xc98a4a,
-  lampGlow: 0xffe3a0, tileTop: 0x9fb4c8, parasol: 0xd98f5c, parasolDark: 0xc27a4a, stone: 0xa9a59c, grass: 0x6f9a55, pot: 0xb5673f, lemon: 0xe8c84a, leaf: 0x4f7f45, leafDark: 0x3a6238,
-  linen: 0xf1ede4, red: 0xb5483a, navy: 0x2f3f56, tram: 0xe0b23a, tramCream: 0xf1e6cf, tramDark: 0x3a3f44, flower: 0xd9627a, haze: 0xf6c890,
+  shutter: 0x2f4f44, doorGreen: 0x2a4a40, iron: 0x2a2c2e, roof: 0xb0694a, kiosk: 0x2f4f44, kioskCream: 0xe9dfc2, slate: 0x4a5258, shelter: 0x2c4a44, shelterGlass: 0xc9dcd8, benchOrange: 0xc0926a,
+  lampGlow: 0xffe3a0, tileTop: 0x9fb4c8, parasol: 0xd4a384, parasolDark: 0xbd8d70, stone: 0xa9a59c, grass: 0x6f9a55, pot: 0xb07a5c, lemon: 0xe8c84a, leaf: 0x4f7f45, leafDark: 0x3a6238,
+  linen: 0xf1ede4, red: 0xb5483a, navy: 0x2f3f56, tram: 0xd6b25e, tramCream: 0xf1e6cf, tramDark: 0x3a3f44, flower: 0xd9627a, haze: 0xf6c890,
 });
 const PI = Math.PI;
 

@@ -20,8 +20,8 @@ const has = (it, dress) => !it.in || it.in.includes(dress.id);
 export const roomItems = (DEF, dress) => DEF.ITEMS.filter((it) => has(it, dress));
 /** World rectangle [x0, z0, x1, z1] an item stands on (its footprint turned by its yaw). */
 export function footRect(it) {
-  const [w, d] = it.foot, c = Math.abs(Math.cos(it.yaw || 0)), s = Math.abs(Math.sin(it.yaw || 0)), hx = (w * c + d * s) / 2, hz = (w * s + d * c) / 2;
-  return [+(it.at[0] - hx).toFixed(3), +(it.at[1] - hz).toFixed(3), +(it.at[0] + hx).toFixed(3), +(it.at[1] + hz).toFixed(3)];
+  const [w, d] = it.foot, c = Math.abs(Math.cos(it.yaw || 0)), s = Math.abs(Math.sin(it.yaw || 0)), hx = (w * c + d * s) / 2, hz = (w * s + d * c) / 2, o = it.footAt || it.at;   // [life-env2] footAt: the footprint's own middle, for a piece that is not solid all over (an L-shaped desk)
+  return [+(o[0] - hx).toFixed(3), +(o[1] - hz).toFixed(3), +(o[0] + hx).toFixed(3), +(o[1] + hz).toFixed(3)];
 }
 /** The walking area of a dressing: the floor pulled in from the walls, and everything with a footprint as an obstacle. */
 export function roomNav(DEF, dress, extra = []) {

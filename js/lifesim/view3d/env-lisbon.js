@@ -17,7 +17,7 @@ const PI = Math.PI, L = 'assets/lifesim/lisbon/';
 export const DRESSINGS = Object.freeze({
   evening: { id: 'evening', label: 'אחר הצהריים', look: {}, marks: [], signs: [],
     decals: [
-      { text: 'קיוסק', make: () => decal(0.9, 0.3, noticeDraw('קיוסק', [' '], { bg: '#e9dfc2', head: '#2a4a40' })), at: [-3.75, 1.74, -2.78] },
+      { text: 'קיוסק', make: () => decal(0.9, 0.3, noticeDraw('קיוסק', [' '], { bg: '#e9dfc2', head: '#2a4a40' })), at: [-3.3, 1.74, -2.78] },
       { text: 'תחנת החשמלית', make: () => decal(1.3, 0.34, noticeDraw('תחנת החשמלית', [' '], { bg: '#2c4a44', head: '#f1e6cf' })), at: [3.67, 1.86, -2.8], yaw: -PI / 2 },
     ] },
 });
@@ -36,14 +36,14 @@ export const DEF = Object.freeze({
     townhouse_facade_a: { file: L + 'townhouse_facade_a.glb', tier: 'medium' }, street_kiosk: { file: L + 'street_kiosk.glb', tier: 'medium' }, tiled_cafe_table: { file: L + 'tiled_cafe_table.glb', tier: 'medium' }, lisbon_lamp: { file: L + 'lisbon_lamp.glb', tier: 'medium' },
     cafe_chair: { file: 'assets/lifesim/work/cafe_chair.glb', tier: 'high' }, tram_stop_shelter: { file: L + 'tram_stop_shelter.glb', tier: 'high' }, cafe_parasol: { file: L + 'cafe_parasol.glb', tier: 'high', sat: 0.7 },
     cobble_planter: { file: L + 'cobble_planter.glb', tier: 'high' }, lemon_tree: { file: L + 'lemon_tree.glb', tier: 'high' }, laundry_line: { file: L + 'laundry_line.glb', tier: 'high' }, balcony_railing: { file: L + 'balcony_railing.glb', tier: 'high' },
-    tram_yellow: { file: L + 'tram_yellow.glb', tier: 'high' }, suitcase: { file: 'assets/lifesim/rooms/suitcase.glb', tier: 'high', sat: 0.8 },
+    tram_yellow: { file: L + 'tram_yellow.glb', tier: 'high', sat: 0.78 }, suitcase: { file: 'assets/lifesim/rooms/suitcase.glb', tier: 'high', sat: 0.8 },
   }),
   ITEMS: Object.freeze([
     { key: 'house-a', kit: (b) => houseKit(b, { colour: 0xb9a7a0 }), at: [-5.6, -5.44], prop: 'townhouse_facade_a', scale: [-1, 1, 1], tint: [1.0, 0.9, 0.86] },
     { key: 'house-b', kit: (b) => houseKit(b), at: [-1.6, -5.44], prop: 'townhouse_facade_a' },
     { key: 'house-c', kit: (b) => houseKit(b, { colour: 0xc9b98f }), at: [6.0, -5.44], prop: 'townhouse_facade_a', scale: [-1, 1, 1], tint: [1.0, 0.95, 0.78] },
     { key: 'house-d', kit: (b) => houseKit(b, { colour: LPAL.tileDeep }), at: [10.0, -5.44], prop: 'townhouse_facade_a', tint: [0.92, 0.96, 1.0] },
-    { key: 'kiosk', kit: (b) => kioskKit(b, { s: 0.72 }), at: [-3.75, -3.45], foot: [1.82, 1.6], prop: 'street_kiosk', scale: 0.72 },
+    { key: 'kiosk', kit: (b) => kioskKit(b, { s: 0.72 }), at: [-3.3, -3.45], foot: [1.82, 1.6], prop: 'street_kiosk', scale: 0.72 },
     { key: 'table', kit: (b) => tiledTableKit(b), at: [-1.4, -2.0], foot: [0.89, 0.89], prop: 'tiled_cafe_table' },
     { key: 'chair-w', kit: (b) => cafeChairKit(b), at: [-2.31, -2.0], yaw: PI / 2, foot: [0.45, 0.45], prop: 'cafe_chair' },
     { key: 'chair-e', kit: (b) => cafeChairKit(b), at: [-0.49, -2.0], yaw: -PI / 2, foot: [0.45, 0.45], prop: 'cafe_chair' },
@@ -52,9 +52,9 @@ export const DEF = Object.freeze({
     { key: 'planter', kit: (b) => planterKit(b), at: [0.76, -3.76], foot: [1.4, 1.4], prop: 'cobble_planter' },
     { key: 'lamp-a', kit: (b) => lisbonLampKit(b), at: [0.16, -4.66], foot: [0.26, 0.26], prop: 'lisbon_lamp' },
     { key: 'lamp-b', kit: (b) => lisbonLampKit(b), at: [3.78, -4.6], foot: [0.3, 0.3], prop: 'lisbon_lamp' },
-    { key: 'lamp-c', kit: (b) => lisbonLampKit(b), at: [-3.3, -4.62], foot: [0.3, 0.3], prop: 'lisbon_lamp' },
+    { key: 'lamp-c', kit: (b) => lisbonLampKit(b), at: [-4.75, -4.62], foot: [0.3, 0.3], prop: 'lisbon_lamp' },
     { key: 'shelter', kit: (b) => shelterKit(b, { s: 0.8 }), at: [4.45, -2.8], yaw: -PI / 2, foot: [2.86, 1.54], prop: 'tram_stop_shelter', scale: 0.8 },
-    { key: 'suitcase', kit: (b) => suitcaseKit(b), at: [2.0, -1.35], yaw: 0.4, foot: [0.32, 0.28], prop: 'suitcase' },
+    { key: 'suitcase', kit: (b) => suitcaseKit(b), at: [1.95, -2.05], yaw: 0.4, foot: [0.32, 0.28], prop: 'suitcase' },
     { key: 'laundry', kit: (b) => laundryKit(b, { w: 3.6 }), at: [2.2, -5.5], y: 2.5, prop: 'laundry_line', scale: [1.2, 1, 1] },
     { key: 'railing', kit: (b) => railingKit(b), at: [6.0, -4.72], y: 2.6, prop: 'balcony_railing', scale: [0.8, 0.8, 0.8] },
     { key: 'tram', kit: (b) => tramKit(b), at: [2.2, -15.0], yaw: PI / 2, prop: 'tram_yellow' },
@@ -62,10 +62,10 @@ export const DEF = Object.freeze({
   ANCHORS: Object.freeze({
     local: { npc: true, pos: [-0.2, 2.0, -1.1], stand: [0.65, -1.2], face: -1.45, range: 1.3 },
     table: { pos: [-1.4, 1.05, -2.0], stand: [-2.0, -1.2], face: PI / 2, range: 0.9, seat: { at: [-1.89, -2.0], face: PI / 2 } },
-    kiosk: { pos: [-3.75, 2.3, -2.85], stand: [-3.75, -2.3], face: PI, range: 1.0 },
+    kiosk: { pos: [-3.3, 2.3, -2.85], stand: [-3.3, -2.3], face: PI, range: 1.0 },
     tramstop: { pos: [4.2, 2.3, -2.8], stand: [3.3, -2.8], face: PI / 2, range: 1.0 },
     lemon: { pos: [-0.45, 1.75, -4.5], stand: [-0.45, -3.85], face: PI, range: 0.9 },
-    suitcase: { pos: [2.0, 0.95, -1.35], stand: [2.65, -1.35], face: -PI / 2, range: 0.9 },
+    suitcase: { pos: [1.95, 0.95, -2.05], stand: [2.6, -2.05], face: -PI / 2, range: 0.9 },
     door: { pos: [-1.6, 2.75, -5.0], stand: [-1.6, -4.2], face: PI, range: 1.0 },
   }),
   NPC: Object.freeze({
@@ -81,7 +81,7 @@ export const DEF = Object.freeze({
   }),
   CAMERA_BOX: Object.freeze([-10, 1.6, 0.5, 10, 20, 34]),
   /** Late afternoon in Lisbon: a peach sky, a low amber sun from the south-west, a cool fill from the east. Not the shop street's light. */
-  LIGHT: Object.freeze({ name: 'lisbon-evening', bg: 0xf3cf9e, fog: 0xf3cf9e, fogNear: 30, fogFar: 70, exposure: 1.02, shadow: 11, hemi: [0xffe6c2, 0xb39672, 1.05], key: [0xffc07a, 2.5, [-7.5, 6.5, 6]], fill: [0xb9cde6, 0.42, [5, 3, 4]] }),
+  LIGHT: Object.freeze({ name: 'lisbon-evening', bg: 0xf3cf9e, fog: 0xf3cf9e, fogNear: 30, fogFar: 70, exposure: 1.02, shadow: 11, hemi: [0xffe6c2, 0xb39672, 1.05], key: [0xffd3a0, 2.3, [-7.5, 6.5, 6]], fill: [0xb9cde6, 0.42, [5, 3, 4]] }),
   HINT: 'הקישו על המדרכה כדי ללכת, או על נקודה.',
   DRESSINGS,
   dressOf() { return DRESSINGS.evening; },
