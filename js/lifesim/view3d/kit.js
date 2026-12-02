@@ -9,6 +9,7 @@
 //     ambient-occlusion gradient), and a soft dark blob lies under furniture (one instanced quad, one small texture).
 //   • Repeated props (goods on shelves, moving boxes) are instanced.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 /** The palette (sRGB). Names say what a colour is for; a dressing swaps accents only. */
@@ -41,13 +42,6 @@ export function createMaterials() {
  * Positions are the CENTRE of the part, in the builder's current frame (b.at(x, y, z, rotY, () => { … }) nests frames).
  * `ao` (0–1, default 0.78) is how dark the foot of the part gets; 1 = no gradient.
  */
-/** [life-env3] Every part of a batch is non-indexed with position, normal and colour: merging them is joining three arrays (this replaced
- *  three's BufferGeometryUtils — 32 KB that every scene downloaded for this one call). */
-function mergeFlat(list) {
-  let n = 0; for (const g of list) n += g.attributes.position.count; const out = new THREE.BufferGeometry();
-  for (const name of ['position', 'normal', 'color']) { const a = new Float32Array(n * 3); let o = 0; for (const g of list) { a.set(g.attributes[name].array, o); o += g.attributes[name].count * 3; } out.setAttribute(name, new THREE.BufferAttribute(a, 3)); }
-  return out;
-}
 export function createBuilder() {
   const batches = new Map(), stack = [new THREE.Matrix4()], blobs = [];
   const top = () => stack[stack.length - 1];
@@ -75,7 +69,7 @@ export function createBuilder() {
     build(mats, name = 'env') {
       const group = new THREE.Group(); group.name = name; let triangles = 0; const meshes = {};
       for (const [batch, list] of batches) {
-        const geo = mergeFlat(list); for (const g of list) g.dispose();
+        const geo = mergeGeometries(list, false); for (const g of list) g.dispose();
         const mesh = new THREE.Mesh(geo, mats[batch] || mats.matte); mesh.name = name + ':' + batch; mesh.castShadow = batch !== 'glow'; mesh.receiveShadow = batch !== 'glow';
         triangles += geo.attributes.position.count / 3; group.add(mesh); meshes[batch] = mesh;
       }

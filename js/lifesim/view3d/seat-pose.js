@@ -66,8 +66,8 @@ export function createSeatPose(rig, anim) {
         _t.set(out * 0.15 * scale, S.table.h + 0.035 * scale, S.table.edge + S.table.in * scale);
         const far = Math.hypot(_t.z - _s.z, _t.y - _s.y, _t.x - _s.x), reach = (a.L1 + a.L2) * 0.97;
         if (far > reach) { const dy = _t.y - _s.y, flat = Math.sqrt(Math.max(0.0001, reach * reach - dy * dy)), fx = _t.x - _s.x, fz = _t.z - _s.z, l = Math.hypot(fx, fz) || 1; _t.x = _s.x + fx / l * flat; _t.z = _s.z + fz / l * flat; }
-        // the wrist really reaches past the edge: else the hands stay on the thighs. Decided once per seat (a sway of the body must not move a hand from the table to the lap)
-        if (S.latch[i] == null) S.latch[i] = _t.z >= S.table.edge + 0.015 && Math.abs(_t.y - _s.y) < reach; onTable = S.latch[i];
+        // the wrist really reaches past the edge: else the hands stay on the thighs. Decided while sitting down and kept for the seat (a sway of the body must not move a hand from the table to the lap)
+        if (S.latch[i] == null || W < 0.995) S.latch[i] = _t.z >= S.table.edge + 0.015 && Math.abs(_t.y - _s.y) < reach; onTable = S.latch[i];
       }
       if (onTable) { _hd.set(-out * 0.42, 0, 1).normalize(); _hn.set(0, -1, 0); _pole.set(out * 0.75, -1, -0.35); }
       else {

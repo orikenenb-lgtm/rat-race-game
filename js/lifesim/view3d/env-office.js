@@ -43,7 +43,7 @@ export const DEF = Object.freeze({
     { key: 'desk-a', kit: (b) => workDeskKit(b), at: [-1.4, -1.8], yaw: -PI / 2, foot: [1.6, 0.6], footAt: [-1.0, -1.8], prop: 'workstation_desk' },
     { key: 'desk-a-wing', kit: () => {}, at: [-1.68, -1.3], foot: [0.74, 0.6] },
     { key: 'chair-a', kit: (b) => officeChairKit(b), at: [-1.62, -2.0], yaw: PI / 2, foot: [0.5, 0.5], prop: 'office_chair', scale: 0.82 },
-    { key: 'chair-v', kit: (b) => officeChairKit(b), at: [-0.24, -2.0], yaw: -PI / 2, foot: [0.44, 0.44], prop: 'office_chair', scale: 0.82 },   // the visitor's chair, pulled up to the player's desk: where the colleague sits to talk
+    { key: 'chair-v', kit: (b) => officeChairKit(b), at: [-0.3, -2.0], yaw: -PI / 2, foot: [0.44, 0.44], prop: 'office_chair', scale: 0.82 },   // the visitor's chair, pulled up to the player's desk: where the colleague sits to talk
     { key: 'desk-b', kit: (b) => workDeskKit(b), at: [1.6, -2.2], yaw: PI / 2, foot: [1.6, 0.6], footAt: [1.2, -2.2], prop: 'workstation_desk' },
     { key: 'desk-b-wing', kit: () => {}, at: [1.88, -2.7], foot: [0.74, 0.6] },
     { key: 'chair-b', kit: (b) => officeChairKit(b), at: [2.12, -2.0], yaw: -PI / 2, foot: [0.5, 0.5], prop: 'office_chair', scale: 0.82 },
@@ -66,7 +66,7 @@ export const DEF = Object.freeze({
     door: { pos: [-0.25, 2.3, -4.4], stand: [-0.3, -3.78], face: PI, range: 1.0 },
   }),
   NPC: Object.freeze({
-    spot: { pos: [1.7, -0.8], yaw: -1.2 }, seat: { stand: [-0.3, -2.8], at: [-0.66, -2.0], face: -PI / 2, table: { h: 0.75, edge: 0.04, in: 0.1 } }, centre: [0.4, -1.4], greet: true,
+    spot: { pos: [1.7, -0.8], yaw: -1.2 }, seat: { stand: [-0.3, -2.8], at: [-0.72, -2.0], face: -PI / 2, table: { h: 0.75, edge: -0.02, in: 0.06 } }, centre: [0.4, -1.4], greet: true,
     castOf: () => 'colleague-m',
     label: (c) => (c && c.name ? c.name + ' · ' : '') + 'עמית לעבודה',
   }),

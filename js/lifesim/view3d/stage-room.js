@@ -24,14 +24,13 @@ import { createAnimator } from './anim.js';
 import { createNav } from './nav.js';
 import { createMaterials, disposeKit } from './kit.js';
 import { buildRoom, roomNav, roomProps, loadRoomProp, roomItems, footRect } from './room-env.js';
-import { HOME } from './env-home.js';
-import { FLAT } from './env-flat.js';
 import { createTapGuard } from './tap-guard.js';   // [life-env3] a tap lands on the marker it was aimed at
 import { createSeatPose } from './seat-pose.js';
 import { recolour } from './extras.js';   // [life-env3] people who are only there: recoloured second bodies of a loaded model   // [life-env3] the arms and the facing of a seated person
 
-/** The environments this stage plays, by `place.env`. */
-export const ROOM_ENVS = Object.freeze({ [HOME.id]: HOME, [FLAT.id]: FLAT });
+/** The environments this stage finds by itself, by `place.env`: [module, export]. [life-env3] The module is fetched when the stage opens (boot) — a place
+ *  that arrives as data (opts.def) downloads neither of them (20 KB less for the work and Lisbon environments, 9–11 KB less for a room). */
+export const ROOM_ENVS = Object.freeze({ 'home-room': Object.freeze(['./env-home.js', 'HOME']), 'flat-first': Object.freeze(['./env-flat.js', 'FLAT']) });
 const ICON = { talk: '💬', inspect: '🔍', paper: '📄', offer: '🤝', consult: '📞', exit: '🚪' };
 const LOAD_TIMEOUT_MS = 25000, INTRO_S = 1.3, EXIT_S = 0.9, CAM_S = 0.7, ADAPT_AFTER_MS = 3000, ADAPT_BAD_MS = 50;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -40,8 +39,8 @@ const wrap = (a) => { a = (a + Math.PI) % (Math.PI * 2); return (a < 0 ? a + Mat
 const el = (tag, cls, attrs) => { const e = document.createElement(tag); if (cls) e.className = cls; if (attrs) for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 
 export function createStage(host, opts = {}) {
-  const O = { base: '', quality: 'auto', reducedMotion: 'auto', intro: true, start: null, env: HOME.id, background: null, variant: null, cast: null, hero: 'hero-n', onAction: null, onSay: null, onLost: null, onTier: null, ...opts };
-  const DEF = O.def || ROOM_ENVS[O.env] || HOME;   // [life-env2] an environment that is not one of the two above arrives as data (opts.def: env-cafe.js, env-meet.js, env-office.js, env-lisbon.js) — its module is fetched by the caller, never by this file
+  const O = { base: '', quality: 'auto', reducedMotion: 'auto', intro: true, start: null, env: 'home-room', background: null, variant: null, cast: null, hero: 'hero-n', onAction: null, onSay: null, onLost: null, onTier: null, ...opts };
+  let DEF = O.def || null; const envId = DEF ? DEF.id : (ROOM_ENVS[O.env] ? O.env : 'home-room');   // [life-env2] an environment that is not one of the two above arrives as data (opts.def: env-cafe.js, env-meet.js, env-office.js, env-lisbon.js) — its module is fetched by the caller, never by this file
   const S = { status: 'loading', reason: null, phase: 'loading', tier: null, gl: null, disposed: false, paused: false, hidden: false, off: false, reduced: false, zone: 'in', cam: 'room',
     flow: null, view: null, pending: null, goal: null, seat: null, keys: new Set(), recoveries: 0, replans: 0, fired: 0, refused: 0, renders: 0, lost: false, load: { ms: 0, bytes: 0, firstFrameMs: 0 }, autoStepped: 0, waved: false, top: false };
   let extras = [];   // [life-env3]
@@ -53,7 +52,7 @@ export function createStage(host, opts = {}) {
   const _v = new THREE.Vector3(), _w = new THREE.Vector3(), ray = new THREE.Raycaster(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
   /* ---------------------------------------------------------------- DOM (the classes of the street stage: css/lifesim-3d.css) */
-  host.classList.add('s3'); host.dataset.status = 'loading'; host.dataset.phase = 'loading'; host.dataset.env = DEF.id; host.dataset.zone = 'in';
+  host.classList.add('s3'); host.dataset.status = 'loading'; host.dataset.phase = 'loading'; host.dataset.env = envId; host.dataset.zone = 'in';
   const stageEl = el('div', 's3-stage');
   const pointsEl = el('div', 's3-points', { role: 'group', 'aria-label': 'נקודות בסצנה. כל הפעולות נמצאות גם ברשימת הפעולות שמתחת לסצנה.' });
   const nameEl = el('p', 's3-name'); nameEl.hidden = true;
@@ -166,6 +165,7 @@ export function createStage(host, opts = {}) {
       S.gl = probeWebGL(); if (!S.gl.ok) throw Object.assign(new Error('no webgl'), { reason: 'no-webgl' });
       S.tier = O.quality === 'auto' ? autoTier(S.gl, envOf()) : O.quality; if (!TIERS[S.tier]) throw Object.assign(new Error('no tier'), { reason: 'no-webgl' });
       host.dataset.tier = S.tier; setLoad('טוענים את החדר…', 0);
+      if (!DEF) { const [mod, name] = ROOM_ENVS[envId]; DEF = (await import(mod))[name]; if (!DEF) throw new Error('stage-room: no environment ' + envId); if (S.disposed) throw Object.assign(new Error('aborted'), { reason: 'aborted' }); }   // [life-env3]
       try { buildRenderer(); } catch (e) { throw Object.assign(new Error('renderer'), { reason: 'no-webgl' }); }
       const tier = TIERS[S.tier], token = loadToken = { aborted: false };
       const o = { signal: token, timeoutMs: LOAD_TIMEOUT_MS, onProgress: (p) => { if (!token.aborted) setLoad(p.total ? `טוענים את הדמות… ${Math.round(p.loaded / p.total * 100)}%` : 'טוענים את הדמות…', p.total ? p.loaded / p.total : null); } };
@@ -264,10 +264,10 @@ export function createStage(host, opts = {}) {
     if (want === 'sit') {
       npc.arms.set({ table: T.seat.table, sip: !!T.seat.sip });   // [life-env3] where the hands rest on this seat
       if (instant || S.reduced) { npc.anim.place(T.seat.at[0], T.seat.at[1], T.seat.face); npc.anim.play('sit', { seat: false, hold: true, upright: true }); npc.seat = 'sat'; }
-      else { const path = nav.path(p, T.seat.stand) || [T.seat.stand]; npc.anim.rest(); npc.anim.walkPath([...path.slice(0, -1), T.seat.at], T.seat.face); npc.seat = 'going'; }   // the last leg goes straight to the seat's own spot (a waypoint 4 cm before the end makes the walk stop short)
+      else { const path = nav.path(p, T.seat.stand) || [T.seat.stand]; npc.anim.rest(); npc.anim.walkPath([...path.slice(0, -1), T.seat.at], T.seat.face); npc.seat = 'going'; npc.aim = { to: T.seat.at, yaw: T.seat.face, tries: 0 }; }   // the last leg goes straight to the seat's own spot (a waypoint 4 cm before the end makes the walk stop short)
     } else {
       const back = () => { const path = nav.path(T.seat.stand, T.spot.pos) || [T.spot.pos]; return [T.seat.stand, ...path.slice(0, -1), T.spot.pos]; };
-      if (instant || S.reduced) { npc.anim.place(T.spot.pos[0], T.spot.pos[1], T.spot.yaw); npc.seat = null; } else { npc.anim.rest(); npc.anim.walkPath(back(), T.spot.yaw); npc.seat = null; }
+      if (instant || S.reduced) { npc.anim.place(T.spot.pos[0], T.spot.pos[1], T.spot.yaw); npc.seat = null; } else { npc.anim.rest(); npc.anim.walkPath(back(), T.spot.yaw); npc.seat = null; npc.aim = { to: T.spot.pos, yaw: T.spot.yaw, tries: 0 }; }
     }
     buildNav(); S.dirty = true; start();
   }
@@ -430,6 +430,8 @@ export function createStage(host, opts = {}) {
     hero.anim.update(dt); travel(dt); seatStep(dt); extrasStep(dt);
     if (npc) {
       npc.anim.update(dt);
+      // [life-env3] a walk that ended beside its end (a short last leg after a turn can overshoot) is finished with one more step
+      if (npc.aim && !npc.anim.travelling) { const a = npc.aim, off = Math.hypot(npc.anim.position.x - a.to[0], npc.anim.position.z - a.to[1]); if (off > 0.06 && a.tries < 2 && npc.anim.info().sitPhase === 'none') { a.tries++; npc.anim.walkPath([a.to], a.yaw); } else npc.aim = null; }
       if (npc.seat === 'going' && !npc.anim.travelling) { npc.anim.play('sit', { seat: false, hold: true, upright: true }); npc.seat = 'sat'; if (S.flow === 'dialogue') npc.anim.play('talk', { hold: true }); }
       // heads turn to each other when near; a friend waves once when the player first comes close
       const h = hero.anim.position, n = npc.anim.position, d = Math.hypot(h.x - n.x, h.z - n.z);
@@ -448,7 +450,7 @@ export function createStage(host, opts = {}) {
     if (!hero) return;
     for (let rem = Math.min(dt, 0.5); rem > 1e-5;) { const step = Math.min(rem, 1 / 30); sim(step); rem -= step; }
     for (const c of [hero, npc, ...extras]) if (c) { const b = c.rig.bone.Hips; if (b) { b.getWorldPosition(_w); c.blob.position.set(_w.x, 0.018, _w.z + 0.04); } }   // the blob stays under the body, also on a seat
-    const moving = hero.anim.moving || (npc && npc.anim.moving) || extras.some((x) => x.anim.moving) || camAnim || beat || S.keys.size;
+    const moving = hero.anim.moving || (npc && npc.anim.moving) || (!S.reduced && extras.some((x) => x.anim.moving)) || camAnim || beat || S.keys.size;
     if (!(force || S.dirty || moving)) return;
     if (renderer.getContext().isContextLost()) { onLost(); return; }
     renderer.info.reset(); renderer.render(scene, camera); S.dirty = false; S.renders++;
@@ -546,8 +548,8 @@ export function createStage(host, opts = {}) {
   }
 
   const api = {
-    ready: null, env: DEF.id,
-    state() { return { status: S.status, reason: S.reason, phase: S.phase, tier: S.tier, env: DEF.id, dress: dress ? dress.id : null, zone: S.zone, camera: S.cam, mode: 'fixed', flow: S.flow, locked: locked(), reducedMotion: S.reduced, paused: S.paused || S.hidden || S.off, software: S.gl ? S.gl.software : null, renderer: S.gl ? S.gl.renderer : null, load: { ...S.load } }; },
+    ready: null, env: envId,
+    state() { return { status: S.status, reason: S.reason, phase: S.phase, tier: S.tier, env: envId, dress: dress ? dress.id : null, zone: S.zone, camera: S.cam, mode: 'fixed', flow: S.flow, locked: locked(), reducedMotion: S.reduced, paused: S.paused || S.hidden || S.off, software: S.gl ? S.gl.software : null, renderer: S.gl ? S.gl.renderer : null, load: { ...S.load } }; },
     /** Draw this view under this flow state. Cheap when nothing changed. */
     sync(view, flow) {
       S.view = view; const was = S.flow; S.flow = flow; host.dataset.flow = flow || '';

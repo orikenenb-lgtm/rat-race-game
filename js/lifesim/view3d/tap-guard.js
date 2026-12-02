@@ -12,7 +12,8 @@
 //      pointer (keyboard, assistive technology) is never swallowed.
 // This file imports nothing and knows no stage: it is given the markers and a function to call.
 export const GRACE_MS = 150;
-const HIT = 27, HOLD_AFTER_MS = 90, CLAIM_MS = 450, DRAG_PX = 10;
+const HIT = 23,   // a marker is a 44 px disc: a pointer further than this from its middle is on the floor beside it
+   HOLD_AFTER_MS = 90, CLAIM_MS = 450, DRAG_PX = 10;
 
 /**
  * @param host   the stage's host element (pointer events are read here, in the capture phase)

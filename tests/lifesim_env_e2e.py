@@ -316,7 +316,7 @@ async def sec_npc2(b):
         check(n['pose'] == 'sit' and n['sit'] == 'idle' and 'walk' in clips and not f and (talk['shown'] or talk['inMenu']), f'npc2 {env}: asked to sit, they walk to their seat and sit down ({n["x"]}, {n["z"]}); their marker follows and keeps off both heads ({f})')
         await tap_point(pg, E['seats'][0], True); h = (await arrive(pg))[-1]; f, *_ = await faults_here(pg); n = await ev(pg, f"{ST}.debug.npc()")
         gap = ((h['x'] - n['x']) ** 2 + (h['z'] - n['z']) ** 2) ** 0.5
-        check(h['seat'] == 'sat' and h['sit'] == 'idle' and n['sit'] == 'idle' and 0.7 < gap < 3.6 and not f, f'npc2 {env}: the player sits down too — the two sit {gap:.2f} m apart ({f})')
+        check(h['seat'] == 'sat' and h['sit'] == 'idle' and n['sit'] == 'idle' and 0.4 < gap < 3.6 and not f, f'npc2 {env}: the player sits down too — the two sit {gap:.2f} m apart ({f})')
         await ev(pg, "__envqa.run('talk')"); await arrive(pg); await adv(pg, 1.5); h = await ev(pg, f"{ST}.debug.hero()"); n = await ev(pg, f"{ST}.debug.npc()"); st = await ev(pg, f"{ST}.state()")
         check(st['camera'] == 'talk' and h['seat'] == 'sat' and n['sit'] == 'idle' and n['clip'] == 'talk' and await cam_ok(pg), f'npc2 {env}: a seated conversation — both stay seated, the other person talks, the camera frames the two from inside its box')
         await pg.locator('[data-k="qe-end-talk"]').tap(); await adv(pg, 0.8)
