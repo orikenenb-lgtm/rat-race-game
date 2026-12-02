@@ -164,7 +164,7 @@ const until = (seed, n, { bg = 'middle', max = 80, cash = 0 } = {}) => { const s
   // without a flat abroad: 6 of 7 is enough
   const st = afterBills(employed(21, { cash: 40000000, months: 6 })); forceChapter(st, 3); const g = st.world.goals[3];
   for (const id of ['lead', 'sources', 'reserve', 'clean', 'grow', 'depth']) g.done[id] = st.month; g.c.clean = 12; g.c.sources = 6; g.c.lead = 6; st.world.career.top = 3; st.world.career.senior = 24; st.world.lastM = st.month - 1;
-  const o = P.genOffer(st, 'storage', 1); P.buy(st, o, {}); give(st, 20000000); CH.updateChapters(st, 100, false);       // (the gift covers what buying cost, so the net worth goal holds)
+  const o = P.genOffer(st, 'storage', 1); P.buy(st, o, {}); give(st, Math.max(20000000, L.chapters.growNeed(st, L.chapters.chapterOf(3).goals.find((x) => x.id === 'grow'), g) - L.netWorth(st) + 100000)); CH.updateChapters(st, 100, false);       // (the gift covers what buying cost and the growth the goal asks — on rules 5 at least the opening net worth, 03-ECONOMY §23 — so the net worth goal holds)
   eq([g.completed, g.c.abroad, st.world.props.every((p) => p.country === 'il')], [st.month, 0, true], 'H the chapter completes with no asset abroad at all: owning in the new country is one goal, never a condition');
   // a salary alone reaches four of the six
   const reach3 = rows3.filter((r) => r.kind === 'lead' || r.kind === 'reserve' || r.kind === 'clean' || r.kind === 'grow').length;
