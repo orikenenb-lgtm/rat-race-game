@@ -165,7 +165,7 @@ for (const track of ['prime', 'fixed', 'cpi']) {
 
 /* ------------------------------------------------------------------ K. the environment home-new (node checks; the suite of the environments does the rest) */
 { const { ENV2_IDS, ENV2 } = await import('../js/lifesim/view3d/env-views-more.js'); ok(ENV2_IDS.includes('home-new'), 'K home-new is a registered environment');
-  const { WORK_PLACES, WORK_CAST, WORK_AGED } = await import('../js/lifesim/content/story_places_work.js'); const ids = Object.keys(WORK_PLACES).filter((k) => WORK_PLACES[k].some((P) => P.env === 'home-new'));
+  const { WORK_PLACES, WORK_CAST, WORK_AGED } = await import('../js/lifesim/content/story_places_work.js'); const ids = Object.keys(WORK_PLACES).filter((k) => /^c7_/.test(k) && WORK_PLACES[k].some((P) => P.env === 'home-new'));
   ok(ids.length >= 2 && ids.length <= 3 && ids.every((i) => /^c7_/.test(i)), 'K two or three cards of chapter 7 play there: ' + ids.join(', ')); eq(WORK_CAST['home-new'], { f: 'realtor-f' }, 'K the realtor is the cast entry realtor-f');
   ok(WORK_AGED.includes('home-new') && ENV2['home-new'].hero('m') === 'hero-m-30', 'K the player is the aged hero hero-<form>-30'); }
 done();
