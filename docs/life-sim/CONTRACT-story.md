@@ -270,3 +270,7 @@ On rules ≤ 5 every op answers `{ok:false, reason:'rules'}` and writes nothing.
 those are board decisions (`home-buy`, `home-refi`, `home-sell`, …) with a propose → confirm → apply sheet. Conditions: `hom:own · listed · viewed · decided · rent · prime · fixed · cpi · rise · defect · refi · loan`; the number `homeMonths`
 (months in the own home). On rules ≤ 5 every op answers `{ok:false, reason:'rules'}`. The offers, the defect and its date are hashes of the life (G7): a reload never re-rolls them.
 
+
+## 12. Addendum v1.6 — the overseas client of chapter 8 (no schema change; nothing above changed)
+
+`ctx.xport` (js/lifesim/sim/export.js) = `{check, skip}`. A card names it with the effect `{exp: [op, ...args]}`: `check` (asks for the client's references: the record `rec` of the next offer becomes visible) and `skip` (turns the offer on the table down). A card never orders, hedges or cancels: those are board decisions (`export-order`, `export-hedge`, `export-cancel`, `export-skip`) with a propose → confirm → apply sheet. Conditions: `exp:open · prod · due · late · unpaid · hedged · paid · checked · ninety · rise · drop`; the number `expOrders`. On rules ≤ 5 every op answers `{ok:false, reason:'rules'}`. Offers, the credit outcome and the euro's path are hashes of the life (G7): a reload never re-rolls them.

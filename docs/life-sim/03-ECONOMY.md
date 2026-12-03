@@ -1331,3 +1331,20 @@ Record: `docs/life-sim/data/chapters-200-r6.json`. 180 months (not 144) so a lif
 - A renter completes: the assets/mixed tracks, which never buy, finish 43–90 %. The plain-career track, which buys with the money it has, finishes 4–43 %: a stretched purchase costs the growth goal.
 - Knobs: `ECON.v6.home`, `CHAPTER7_GOALS` (`grow` months 6, `baseBp5` 3500; `reserve` 3 months; `clean` 12; `home` 12 months, `shareBp` 3500, `cushion` 2).
 - Records: /tmp-only logs; rerun the command above (about 10 minutes per style).
+
+## Chapter 8 — a client overseas (balance, rules 6, `--ch8=on`)
+
+`node tools/lifesim-chapters.mjs --ch8=on --seeds=200 --styles=cautious,greedy --story=on` (chapters 5–7 stand in as copies of 4; chapter 8 opens at the end of 4; about 7 minutes).
+
+| style | rich | middle | poor | target |
+|---|---|---|---|---|
+| cautious, career | 52 % | 48 % | 31 % | careful 40–70 middle/poor, ≤ 85 rich: met (poor n=16) |
+| cautious, career+ / assets / business | 78–92 % | 68–79 % | 49–58 % | middle/poor met on assets, business, career+ poor; career+ middle 79 and rich assets/mixed 92: over |
+| cautious, mixed | 92 % | 84 % | 54 % | middle 84, rich 92: over |
+| greedy, career | 29 % | 34 % | 38 % | 25–60: met |
+| greedy, assets/business/mixed | 9–21 % | n ≤ 9 | n ≤ 3 | under 25 (the greedy rarely reaches chapter 8 on these tracks, and then misses growth and clean months) |
+
+- Six goals, five of six needed (`needBp` 8000); `export` is the `must` (3 orders paid in full under protected terms, a written-off order never counts). Greedy reaches it in 70–90 % of the lives that reach the chapter and always misses `expo`, so it needs all five others.
+- Orders per life 6–35; write-offs in 21–71 % of lives (greedy highest). Goal knobs in `CHAPTER8_GOALS`: `reserve` 6 months, `clean` 24, `sources` 9 months, `grow` months 6 with `baseBp5` 7500, `expo` 6 months at 4 months of household spending.
+- Money knobs in `ECON.v6.exp` (packs, shipping, risk by terms, `rec`, macro stress, haircut 10 % / 50 %, `chaseDays` 60, hedge 1.5 %, letter of credit 1.2 %). Credit outcomes are hashes of the life (G7).
+- Known miss: careful is a little easy on the middle/rich business and mixed tracks, greedy a little hard off the career track; the same trade-off as chapter 7, not tuned further.

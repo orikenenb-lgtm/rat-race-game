@@ -991,3 +991,11 @@ Worktree `/home/claude/wt-life-ch`. No chapter content; not pushed, no PR, not d
 - 3D: `home-new` (`env-home-new.js`, `home-kit.js`, four new props, cast `realtor-f`), three cards (open house, second look, keys); the player is `hero-<form>-30`.
 - Tests: ch7 130, chapters 83, contracts 174, fixes 176, env 1589, recovery 90, ui_e2e 227+world3, int2_e2e 132, env_e2e home-new all sections; golden6 720×4, golden7 8/8; budget low 2.33 / medium 3.60 MiB; chapters seam `--ch7=on` in `tools/lifesim-chapters.mjs`; balance table in 03-ECONOMY. Chapters 5/6 are not here: lives open chapter 7 through `withChapters` + `seamOpen`.
 
+
+## life-ch8 — chapter 8 "לקוח מעבר לים" (branch `work/life-ch8` from `work/life-ch7`, rules 6; not pushed, flag `lifesim` still off)
+
+- Engine `sim/export.js` (contract kind `export`: euro price, advance and 30/60/90 days, sea/air, letter of credit, forward "לקבע שער", cancel in production); clock items `export-stage` / `export-fwd`; ledger kinds export, export-fee, export-fwd, export-writeoff, export-tax; receivables on the status screen and in `debtCover`; net worth counts them with a 10 % / 50 % haircut.
+- Goals `content/chapters/ch8.js`: 6, need 5, `must` = 3 protected orders paid in full. Board square `exp` on errand square 19. Words in `content/export.js`.
+- Story: 14 base + 5 follow-ups (`ch8_base.js`, `ch8_followups.js`), effect `{exp:[…]}`, `ctx.xport` (CONTRACT-story v1.6). 3D: three cards in the meeting room with the aged hero; the buyer is an npc on the mentor model.
+- Tests: ch8 216, contracts 174, story 109, story_ch23 200, fixes 176, recovery 90, int2 80, flags 19, saves 156, preload 221, guard_lint 0, build-edge --check 0, golden6 720x3 rules, golden7 8/8.
+- Balance in 03-ECONOMY (careful mostly met, greedy met on career only). Gaps: no ch5 employee reaction card (ch5 not built); no new Athens place.
