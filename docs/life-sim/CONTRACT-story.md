@@ -264,6 +264,8 @@ Conditions: `ptn:active · written · open · ended · shop · venture · disput
 On rules ≤ 5 every op answers `{ok:false, reason:'rules'}` and writes nothing. The partner's wishes and every roll are hashes of the life (G7): a reload never re-rolls them.
 
 
+`ctx.staff` (chapter 5, js/lifesim/sim/staff.js; part of v1.4) = `{act(op, a, b), view()}`: ops `hire` (slot f|m; a slot can be filled again after its person left — at most twice in a life, two months after the end, a fee every time) · `dismiss` · `raise` · `mood` · `release` · `stall`. Same rules: never writes state, rolls are hashes of the life.
+
 ## 11. Addendum v1.5 — the second branch of chapter 6 (a stake asset of type 'branch'; nothing above changed)
 
 `ctx.branch` (js/lifesim/sim/branch.js) = `{act(op, a, b)}`; a card names it with the effect `{branch: [op, a, b]}` and never writes state or posts to the ledger.
