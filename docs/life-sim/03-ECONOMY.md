@@ -1378,3 +1378,26 @@ Record: `docs/life-sim/data/chapters-200-r6.json` (75 cells, 15,000 lives, 0 unh
 - Costs in `ECON.v6.fam`: child 1,600 / 3,200 / 2,000 / 1,700 ₪ by age band, allowance 170 ₪, leave up to 4 months at 60 % pay, a hash-drawn pause of the pay slip in 40 % of households (4 months at 50 %), policies 3.5 % / 7 % of the household month (cover 50 % / 75 % of the missing net pay for 3 / 6 months after a 6-month wait), child deposit 4–12 %, early withdrawal fee 5 %, the paper 15 %, the parents' help 5 / 9 / 14 %.
 - Exploit probes (tests I): buying and ending a policy in a loop and a deposit and early take-out loop never beat the same life without them; a reload cannot re-roll the pause.
 - Known miss: the cautious poor lives are a little hard (36 %), the greedy poor lives are hard (8 %): they never keep the two-month cushion the policy path needs.
+
+## Chapters 4–9 in the real order (rules 6; `data/chapters-200-r6.json`)
+
+`node tools/lifesim-chapters.mjs --seeds=200 --months=216 --styles=<style>` (story on, all 5 tracks; % of lives that reached the chapter and completed it; n in brackets in the JSON). Chapter 6 now has a second route for lives with no free blocks (12 months of a team led at work at level 3 or an agent-run property in profit, only for lives with no real shop; cushion needs no branch); a hired slot can be filled again once. One lever on the merge: chapter 7 growth base 3500 → 1000 bp.
+
+| style | bg | ch4 | ch5 | ch6 | ch7 | ch8 | ch9 |
+|---|---|---|---|---|---|---|---|
+| steady | rich | 70% | 85.3% | 81.5% | 51.1% | 64.2% | 67.3% |
+| steady | middle | 67.2% | 77.9% | 73.2% | 44.6% | 59.8% | 61.7% |
+| steady | poor | 60.2% | 61.5% | 56.9% | 33.1% | 46.4% | 61.5% |
+| cautious | rich | 90.3% | 79.7% | 79.4% | 74.3% | 77.4% | 82% |
+| cautious | middle | 87.6% | 67.3% | 76.5% | 63.9% | 69.3% | 70.7% |
+| cautious | poor | 80.2% | 53.8% | 70.6% | 44.8% | 52.7% | 62.7% |
+| random | rich | 72.7% | 59.8% | 56.4% | 39.6% | 56.5% | 12.5% |
+| random | middle | 68.7% | 45.9% | 45.6% | 30.4% | 57.9% | 4.6% |
+| random | poor | 65.6% | 35.3% | 39.9% | 31.9% | 31.8% | 0% |
+| greedy | rich | 63.9% | 57% | 62.2% | 21.7% | 8.7% | 50% |
+| greedy | middle | 54.9% | 44.7% | 42.5% | 13.4% | 27.3% | 33.3% |
+| greedy | poor | 43.9% | 34.9% | 27.3% | 11.1% | 0% | — |
+
+- Targets (careful 40–70 middle/poor, ≤85 rich; greedy 25–60): MET for steady ch4–6 (ch5 middle 78 and ch6 middle 73 a little over), ch8, ch9; cautious ch5, ch7, ch8 (ch4 88/80 and ch6 77/71 over: the careful style is easy there).
+- NOT met: steady ch7 poor 33; greedy ch7 (22/13/11) and ch8 (few lives reach it); cautious ch4 middle/poor; random ch9. Greedy ch5–6 met.
+- Spender never gets past chapter 3 (0 % in chapter 4, as in the earlier record).

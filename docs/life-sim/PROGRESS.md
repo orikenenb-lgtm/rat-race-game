@@ -1035,3 +1035,9 @@ Worktree `/home/claude/wt-life-ch`. No chapter content; not pushed, no PR, not d
 - 3D: `home-new` gets a `family` dressing (bunk bed `rooms/bunk_bed.glb`, toys, parents), three cards there, aged hero. The Greek buyer of chapter 8 has its own cast entry (`buyer-m`).
 - Tests: ch9 130, ch8 216, ch7 130, ch4 121, contracts 174, story 109, story_ch23 200, fixes 176, recovery 90, core 173, view3d 283, int2 80, env 1674, golden 30, flags 19, saves 156, preload 221, guard_lint 0, build-edge --check 0, golden6 720x3, golden7 8/8.
 - Balance in 03-ECONOMY. Gaps: chapter 9 opens at the end of 4 in the seam; the bots do not grow net worth, so `grow` is almost never met.
+
+## life-ch — merge of chapters 7–9 into chapters 4–6 (2026-12-04, branch `work/life-ch`; not pushed, flag `lifesim` still off)
+- Ch6 fixes: second route of the `runs` lesson (12 months of a team led at work or an agent-run property; recorded in the chapter's `c.path6`), cushion needs no branch, re-hire into an ended staff slot (max 2 per slot, 2 months wait, fee each time), board panel for visits / close (`branch-visit`, `branch-close`), download-env.json without the reorder.
+- Merged `work/life-ch9` (chain 7 → 8 → 9): chapters 4–9 built in order; ring squares 1/6/10/14/19/23; story contract renumbered v1.4 partner+staff, v1.5 branch, v1.6 home, v1.7 xport, v1.8 fam; CAST, ledger kinds, chapter lists, ctx members, harness (steps act when their chapter is open; seams `--ch7/8/9=on` kept).
+- Balance in 03-ECONOMY (chapter 7 growth base 1000 bp); record `data/chapters-200-r6.json` (216 months).
+- Not done: ch5 employee reaction card in ch8/ch9; staff panel on the board.
