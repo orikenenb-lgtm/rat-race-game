@@ -1646,7 +1646,7 @@ details.shsec .shb{padding-bottom:12px}
 @media (orientation:landscape) and (max-height:500px) and (max-width:1000px){
   body.dlg-open #toast{left:calc(100vw - var(--rx) - var(--rw) / 2);width:var(--rw);max-width:var(--rw);bottom:var(--rb);box-sizing:border-box;border-radius:16px;text-align:start;line-height:1.35}
   body.dlg-open #toast.act{padding:6px 6px 6px 12px}
-  body.hm-open:not(.dlg-open) #toast{top:var(--rt);bottom:auto;left:calc(100vw - var(--rx) - var(--rw) / 2);width:var(--rw);max-width:var(--rw);box-sizing:border-box;border-radius:16px;text-align:start;line-height:1.35}
+  body.hm-open:not(.dlg-open) #toast,body.hm-open:not(.dlg-open):has(#hist:not([hidden])) #toast{top:var(--rt);bottom:auto;left:calc(100vw - var(--rx) - var(--rw) / 2);width:var(--rw);max-width:var(--rw);box-sizing:border-box;border-radius:16px;text-align:start;line-height:1.35}
 }
 
 /* ============================================================ short portrait phones (360×640, 375×667): more board between the HUD and the bar

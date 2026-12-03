@@ -434,6 +434,10 @@ async def run_rail(b, size, kind='3d'):
         check(sc, 'the board tools (🎯 · auto camera · overview · 📋) are one vertical column at the rail edge', sorted(tb) == ['autoCamBtn', 'camBtn', 'homeViewBtn', 'tilesBtn']
               and len({x['r'][0] for x in rail if x['id'] in tb}) == 1 and all(min(g['hud'][0], g['bar'][0]) - x['r'][2] <= 16 for x in rail if x['id'] in tb), [(x['id'], x['r']) for x in rail])
     else:
+        await pg.evaluate("() => import('/js/ui.js').then(u => u.toast('הודעה ארוכה לבדיקה: מזומן בקופה לא נחשב לקרן החירום, מעבירים אליה במשכורת'))"); await pg.wait_for_timeout(500)
+        tt = await pg.evaluate(TOASTOV)
+        check(sc, '2D board: a toast stands over the city, not over a tile', tt and not tt['tiles'] and not tt['rail'], tt)
+        await shot(pg, f'{size}_2d_toast')
         d2 = await pg.evaluate("""() => { const e = document.querySelector('#board2d .b2d-board'); const r = e ? e.getBoundingClientRect() : null; return r ? [r.left, r.top, r.right, r.bottom].map(Math.round) : null; }""")
         check(sc, '2D board: drawn beside the rail and the tools, inside the viewport', d2 and d2[0] >= -1 and d2[1] >= -1 and d2[3] <= H + 1 and d2[2] <= min(g['hud'][0], g['bar'][0]) - 44, (d2, g['hud']))
     live0 = await pg.evaluate(LIVE)
@@ -540,7 +544,8 @@ RAILFIT = """() => import('/js/ui.js').then(u => { const vis = (e) => !!e && !e.
   for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) if (ov(all[i].r, all[j].r)) over.push(all[i].n + ' × ' + all[j].n);
   const hit = (e) => { const r = e.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!t && (t === e || e.contains(t)); };
   const ctl = [...document.querySelectorAll('#homeBtn, #hudMoreBtn, #hGoalBtn, #voiceBtn, #roll, #sheetBtn, #hubBtn, #bar .ctrls button, #mentor button, #boardTools > .ibtn')].filter(vis);
-  const bad = ctl.filter(e => !hit(e)).map(e => e.id || e.className);
+  const who = (e) => { const r = e.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); const c = t && t.closest('[id]'); return c ? c.id : (t ? t.tagName : 'none'); };
+  const bad = ctl.filter(e => !hit(e)).map(e => (e.id || e.className) + ' under ' + who(e));
   const W = innerWidth, H = innerHeight; const outVp = ctl.filter(e => { const r = R(e); return r[0] < -0.5 || r[1] < -0.5 || r[2] > W + 0.5 || r[3] > H + 0.5; }).map(e => e.id || e.className);
   const m = document.querySelector('#mentor'), mr = R(m); const inM = (s) => { const e = m.querySelector(s); if (!vis(e)) return false; const r = R(e); return r[0] >= mr[0] - 0.5 && r[1] >= mr[1] - 0.5 && r[2] <= mr[2] + 0.5 && r[3] <= mr[3] + 0.5 && hit(e); };
   const t = document.querySelector('#mText'); const clampOk = t.scrollHeight <= t.clientHeight + 2 || m.classList.contains('more');
@@ -551,6 +556,16 @@ RAILFIT = """() => import('/js/ui.js').then(u => { const vis = (e) => !!e && !e.
   return { over, bad, outVp, n: ctl.length, mentor: { av: inM('.av'), name: inM('.mt>b'), voice: inM('#voiceBtn'), lines: m.style.getPropertyValue('--mlines'), clampOk }, mapOk, hist, practice: !!document.querySelector('#practiceChip') }; })"""
 LONG = 'זה משפט ארוך מאוד של המנטור כדי לבדוק שהמסילה לא גולשת: הכנסה פסיבית היא כסף שנכנס בלי שתעבוד בשבילו כל חודש, ולכן כדאי לבנות אותה מוקדם ככל האפשר, צעד אחר צעד, נכס אחר נכס, עד שהיא מכסה את כל ההוצאות שלך.'
 
+TOASTOV = """() => { const e = document.querySelector('#toast.on'); if (!e) return null; const R = (x) => { const r = x.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
+  const vis = (x) => !!x && !x.hidden && x.getClientRects().length > 0 && getComputedStyle(x).visibility !== 'hidden';
+  const ov = (a, b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 1 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 1; const t = R(e);
+  const any = (sel) => [...document.querySelectorAll(sel)].filter(vis).some(x => ov(t, R(x)));
+  return { r: t.map(Math.round), more: any('#hudMore'), hist: any('#hist'), rail: any('#bar > *, #boardTools > .ibtn'), tiles: any('#board2d .b2d-tile') }; }"""
+async def calm(pg, timeout=9.0):
+    """transient overlays (a decision's verdict, a toast) leave by themselves: wait them out before a steady-state layout check"""
+    t0 = time.time()
+    while time.time() - t0 < timeout and await pg.evaluate("() => !!document.querySelector('#verdict.on, #toast.on.act')"): await pg.wait_for_timeout(250)
+
 async def run_railfit(b, size, world):
     """landscape phone: the rail keeps a strict height budget in every world (an extra rail button + a long mentor line)"""
     sc = f'railfit-{size}-{world}'
@@ -558,7 +573,7 @@ async def run_railfit(b, size, world):
     await start_world(pg, world); await pg.wait_for_timeout(2500); await to_roll(pg)
     # the worst case: a world's extra button ("💡 שאלת רגע") and a long mentor line
     await pg.evaluate("""(t) => import('/js/ui.js').then(u => { if (!document.querySelector('#practiceChip')) u.practiceChip({ q: 'בדיקה', answers: ['א', 'ב'] }, async () => null); u.mentor(t); })""", LONG)
-    await pg.wait_for_timeout(2600)
+    await pg.wait_for_timeout(2600); await calm(pg)
     r = await pg.evaluate(RAILFIT)
     check(sc, 'no rail element overlaps another (HUD cards, mentor, controls, board tools)', not r['over'], r['over'])
     check(sc, f"every rail control's centre is hit-testable ({r['n']} controls) and inside the viewport", not r['bad'] and not r['outVp'], (r['bad'], r['outVp']))
@@ -569,15 +584,31 @@ async def run_railfit(b, size, world):
     await pg.click('#hudMoreBtn'); await pg.wait_for_timeout(400)
     pc = await pg.evaluate("() => { const e = document.querySelector('#practiceChip'); const r = e.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { h: Math.round(r.height), top: !!t && (t === e || e.contains(t)) }; }")
     check(sc, 'drawer open: "💡 שאלת רגע" is there, ≥ 44 px, tappable', pc['top'] and pc['h'] >= 44, pc)
+    await pg.evaluate("() => import('/js/ui.js').then(u => u.toast('הודעה ארוכה לבדיקה: מזומן בקופה לא נחשב לקרן החירום, מעבירים אליה במשכורת'))"); await pg.wait_for_timeout(500)
+    tt = await pg.evaluate(TOASTOV)
+    check(sc, 'drawer open: a toast does not cover the drawer (it goes to the rail\'s top)', tt and not tt['more'], tt)
     await shot(pg, f'railfit_{size}_{world}_more')
     await pg.click('#hudMore .hm-x'); await pg.wait_for_timeout(300)
     if r['hist']:
         check(sc, 'history panel: not stretched, covers neither the safe rect nor a rail control / board tool', not r['hist']['tall'] and not r['hist']['overSafe'] and not r['hist']['overRail'], r['hist'])
+        await pg.wait_for_timeout(4500)
+        await pg.evaluate("() => import('/js/ui.js').then(u => u.toast('הודעה ארוכה לבדיקה: מזומן בקופה לא נחשב לקרן החירום, מעבירים אליה במשכורת'))"); await pg.wait_for_timeout(500)
+        tt = await pg.evaluate(TOASTOV)
+        check(sc, 'history world: a toast stands beside the history panel (no overlap), on the board, clear of the rail', tt and not tt['hist'] and not tt['rail'], tt)
     elif world == 'h':
         info(sc, 'history panel not shown yet at this point')
     await shot(pg, f'railfit_{size}_{world}')
+    if world == 'w1':   # a decision's verdict: above the mentor, opaque — never over the mentor or the roll button
+        await pg.evaluate("() => import('/js/ui.js').then(u => u.verdict({ score: 72, why: 'החלטה סבירה: שמרת על כרית ביטחון, אבל אפשר היה להשקיע קצת יותר.' }))"); await pg.wait_for_timeout(700)
+        v = await pg.evaluate("""() => { const e = document.querySelector('#verdict.on'); if (!e) return null; const R = (x) => { const r = x.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
+          const ov = (a, b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 1 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 1; const vr = R(e);
+          return { r: vr.map(Math.round), mentor: ov(vr, R(document.querySelector('#mentor'))), roll: ov(vr, R(document.querySelector('#roll'))), board: vr[0] < Math.min(R(document.querySelector('#hud'))[0], R(document.querySelector('#bar'))[0]) - 1,
+            inVp: vr[1] >= 0, bg: getComputedStyle(e).backgroundColor }; }""")
+        check(sc, 'a verdict stands above the mentor in the rail (not over the mentor, the roll button or the board), opaque, inside the viewport', v and not v['mentor'] and not v['roll'] and not v['board'] and v['inVp'] and not v['bg'].startswith('rgba'), v)
+        await shot(pg, f'railfit_{size}_{world}_verdict')
+        await pg.click('#verdict'); await pg.wait_for_timeout(400)
     # one roll later the budget still holds (the HUD may have grown)
-    await pg.click('#roll'); await to_roll(pg); await pg.wait_for_timeout(1500)
+    await pg.click('#roll'); await to_roll(pg); await pg.wait_for_timeout(1500); await calm(pg)
     r2 = await pg.evaluate(RAILFIT)
     check(sc, 'after a roll: still no overlap, every control hit-testable', not r2['over'] and not r2['bad'], (r2['over'], r2['bad']))
     if r2['hist']: check(sc, 'after a roll: the history panel still clear of the safe rect and the rail', not r2['hist']['tall'] and not r2['hist']['overSafe'] and not r2['hist']['overRail'], r2['hist'])
