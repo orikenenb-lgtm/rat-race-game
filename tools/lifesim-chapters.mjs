@@ -39,6 +39,9 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import * as L from '../js/lifesim/index.js';
 import * as PT from '../js/lifesim/sim/partnership.js';
+import * as HM from '../js/lifesim/sim/home.js';                       // [ch7]
+import * as CHAP from '../js/lifesim/content/chapters/index.js';      // [ch7] the seam: chapters 5 and 6 are built on other branches
+import { seamOpen } from '../js/lifesim/sim/chapters.js';            // [ch7]
 
 const G = L.game, P = L.property, S = (x) => x * 100;
 /** A fixed number in [0, 1) for a seed, a tag and a month — the "whim" of a human-like style. */
@@ -266,37 +269,65 @@ function partnerStep(st, style) {
     D.decide(st, a.id, o);
   }
 }
+
+/** [ch7] CHAPTER 7 — what each style does with the home sheet (sim/home.js), reading only what the board shows (HM.view): cautious looks twice, has the engineer check it and buys on a fixed rate only with eight months in hand
+ *  (else writes down that it keeps renting); steady buys on a fixed rate with five months left over, or writes the decision down after three looks; spender with two months, fixed; greedy the prime-linked track,
+ *  the longest term, the smallest own share, no check, one month left over; random by whim. Whoever owns refinances once (cautious/steady: when the prime has risen a point; greedy never), repairs now (cautious, steady)
+ *  or lets it wait (greedy, random half). */
+function homeStep(st, style, mem) {
+  const w = st.world; if (!w.opened || w.opened[7] == null) return;
+  const v = HM.view(st), outgo = Math.max(1, L.view(st).outgo), K = L.ECON.v6.home;
+  if (v.owner) {
+    if (v.request && (style === 'cautious' || style === 'steady' || style === 'spender' || (style === 'random' && whim(st, 'rep') < 0.5))) HM.repairNow(st);
+    if (!v.refiUsed && v.loan && v.loan.track === 'prime' && (style === 'cautious' || style === 'steady') && st.macro.primeBp >= (v.primeAt || 0) + 100) { const q = HM.refiQuote(st, 'fixed'); if (q.ok && st.household.cash >= q.fee + outgo * 3) HM.refinance(st, 'fixed'); }
+    return;
+  }
+  if (v.decision) return;
+  if (v.canView && (mem.looks || 0) < 6 && (style !== 'cautious' || st.month % 2 === 0) && !(style === 'random' && whim(st, 'look') < 0.4)) { HM.viewing(st); mem.looks = (mem.looks || 0) + 1; }
+  const o = HM.currentOffer(st), look = style === 'cautious' || (style === 'steady' && whim(st, 'look7') < 0.5);
+  if (look && !v.inspected) HM.inspect(st);
+  const opt = style === 'greedy' ? { track: 'prime', months: 300, downBp: HM.minDownBp(st) } : { track: 'fixed', months: 240, checked: look };
+  const q = HM.quote(st, o, opt), left = q.ok ? st.household.cash - q.cash : 0, need = { cautious: 8, steady: 5, spender: 2, greedy: 1, random: 2 }[style] || 5;
+  if (q.ok && left >= outgo * need && !(style === 'random' && whim(st, 'buy7') < 0.5)) { HM.buy(st, o, opt); mem.bought = true; return; }
+  const waited = mem.looks || 0;
+  if (waited >= 3 && style !== 'greedy' && !(style === 'random' && whim(st, 'rent7') < 0.5)) HM.decideRent(st);
+  else if (waited >= 6 && style === 'greedy') HM.decideRent(st);
+}
 /** One life. → {opened:{2: month|null, 3: month|null}, done3: month|null, healthy, end:{…}}. opt.story: the story hook of the
  *  game runs every pay day (the default since rules 5); false: the economy alone (`hooks: {}`), the comparison column. */
 export function life(seed, bg, track, months, style = 'steady', opt = {}) {
   const st = L.generateOpening(seed, { bg, ...(opt.rules ? { rules: opt.rules } : {}) }), mem = {}, story = opt.story !== false, env = story ? undefined : { hooks: {} };
   let bad = 0, low = st.household.cash;
-  for (let m = 0; m < months && st.status === 'active'; m++) {
+  const T7 = opt.ch7 ? CHAP.CHAPTERS.map((c) => (c.n === 5 || c.n === 6 ? Object.freeze({ ...c, status: 'built', goals: CHAP.CHAPTERS[3].goals, fromRules: 6 }) : c)) : null, seam = (fn) => (T7 ? CHAP.withChapters(T7, fn) : fn());      // [ch7] opt.ch7: chapters 5 and 6 stand as copies of chapter 4's goals and chapter 7 opens when chapter 4 is done
+  for (let m = 0; m < months && st.status === 'active'; m++) seam(() => {
     delete st.plan.move; Object.assign(st.plan, monthlyPlan(st, track, mem, style, opt));
-    if (story) { answerCard(st, style, mem); partnerStep(st, style); }
+    if (T7 && st.world.opened[7] == null && st.world.goals[4] && st.world.goals[4].completed != null) { seamOpen(st, 7); mem.open7 = st.month; }      // [ch7]
+    if (story) { answerCard(st, style, mem); partnerStep(st, style); if (T7) homeStep(st, style, mem); }
     decide(st, track, mem, style, opt);
     G.advance(st, L.CAL.monthDays, env);
     if (st.household.cash < low) low = st.household.cash;
     if (m % 12 === 11 && L.problems(st).length) bad++;
-  }
+  });
   const w = st.world, g3 = w.goals[3];
   if (opt.peek) opt.peek(st, mem);
-  const g4 = w.goals[4];
+  const g4 = w.goals[4], g7 = w.goals[7];
   return { opened4: w.opened[4] == null ? null : w.opened[4], done4: g4 && g4.completed != null ? g4.completed : null, partnered: PT.view(st).proposals.length + (st.contracts || []).filter((c) => c.kind === 'partnership' && c.status !== 'proposed' && c.status !== 'declined').length, g4: g4 ? Object.keys(g4.done) : [],
-    opened2: w.opened[2] == null ? null : w.opened[2], opened3: w.opened[3] == null ? null : w.opened[3], done3: g3 && g3.completed != null ? g3.completed : null, bad: bad + (L.problems(st).length ? 1 : 0),
+    opened2: w.opened[2] == null ? null : w.opened[2], opened3: w.opened[3] == null ? null : w.opened[3], done3: g3 && g3.completed != null ? g3.completed : null, bad: bad + (seam(() => L.problems(st).length) ? 1 : 0),
     nw: L.netWorth(st), written: st.record.written || 0, top: w.career.top, cert: Object.keys(w.certs).length > 0, props: w.props.length, sold: w.props.filter((p) => p.status === 'sold').length, fund: w.fund.units > 0, arr: st.record.arrangements, nb: mem.nb || 0, forced: w.props.filter((p) => p.sold && p.sold.lender).length, enforced: st.record.enforced || 0, debt: L.liabilities(st),
-    g2: w.goals[2] ? Object.keys(w.goals[2].done) : [], g3: g3 ? Object.keys(g3.done) : [] };
+    g2: w.goals[2] ? Object.keys(w.goals[2].done) : [], g3: g3 ? Object.keys(g3.done) : [],
+    opened7: w.opened[7] == null ? null : w.opened[7], done7: g7 && g7.completed != null ? g7.completed : null, g7: g7 ? Object.keys(g7.done) : [], bought7: !!mem.bought, home7: (w.props || []).some((p) => p.home && p.status !== 'sold') };      // [ch7]
 }
 const median = (a) => { if (!a.length) return null; const s = a.slice().sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
 const pctl = (a, q) => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * q))] : null; };
 export const STYLES = ['steady', 'spender', ...HUMAN];
-export function run({ seeds = 500, months = 144, from = 1, styles = STYLES, tracks = TRACKS, bgs = BGS, story = true, rules = 0, room = true, nonbank = true } = {}) {
+export function run({ seeds = 500, months = 144, from = 1, styles = STYLES, tracks = TRACKS, bgs = BGS, story = true, rules = 0, room = true, nonbank = true, ch7 = false } = {}) {
   const out = { note: 'chapters 1–3, scripted lives through the real engine (tools/lifesim-chapters.mjs)', seeds, months, story: story ? 'on' : 'off', rules: rules || L.ECON.rules, rows: [], unhealthy: 0, lives: 0 };
   for (const style of styles) for (const track of tracks) for (const bg of bgs) {
-    const r = []; for (let s = from; s < from + seeds; s++) r.push(life(s, bg, track, months, style, { story, rules, room, nonbank }));
+    const r = []; for (let s = from; s < from + seeds; s++) r.push(life(s, bg, track, months, style, { story, rules, room, nonbank, ch7 }));
     const pctOf = (f, g) => { const d = r.filter(g); return d.length ? Math.round(d.filter(f).length * 1000 / d.length) / 10 : null; }, pct = (f) => Math.round(r.filter(f).length * 1000 / r.length) / 10, miss = (key, ids) => Object.fromEntries(ids.map((id) => [id, Math.round(r.filter((x) => x.opened2 != null && (key === 'g2' || x.opened3 != null) && !x[key].includes(id)).length * 1000 / Math.max(1, r.filter((x) => x.opened2 != null && (key === 'g2' || x.opened3 != null)).length)) / 10]));
     out.unhealthy += r.reduce((s, x) => s + x.bad, 0); out.lives += r.length;
-    out.rows.push({ style, track, bg, story: out.story, ch2: pct((x) => x.opened2 != null), ch3: pct((x) => x.opened3 != null), ch4: pct((x) => x.opened4 != null), done4: pctOf((x) => x.done4 != null, (x) => x.opened4 != null), partnered: pctOf((x) => x.partnered > 0, (x) => x.opened4 != null), n4: r.filter((x) => x.opened4 != null).length, done3: pct((x) => x.done3 != null),
+    const r7 = r.filter((x) => x.opened7 != null), g7 = (id) => (r7.length ? Math.round(r7.filter((x) => !x.g7.includes(id)).length * 1000 / r7.length) / 10 : null);      // [ch7]
+    out.rows.push({ ...(ch7 ? { n7: r7.length, done7: r7.length ? Math.round(r7.filter((x) => x.done7 != null).length * 1000 / r7.length) / 10 : null, home7: r7.length ? Math.round(r7.filter((x) => x.home7).length * 1000 / r7.length) / 10 : null, bought7: r7.length ? Math.round(r7.filter((x) => x.bought7).length * 1000 / r7.length) / 10 : null, missing7: Object.fromEntries(['home', 'lead', 'sources', 'reserve', 'clean', 'grow'].map((id) => [id, g7(id)])) } : {}), style, track, bg, story: out.story, ch2: pct((x) => x.opened2 != null), ch3: pct((x) => x.opened3 != null), ch4: pct((x) => x.opened4 != null), done4: pctOf((x) => x.done4 != null, (x) => x.opened4 != null), partnered: pctOf((x) => x.partnered > 0, (x) => x.opened4 != null), n4: r.filter((x) => x.opened4 != null).length, done3: pct((x) => x.done3 != null),
       m2: median(r.filter((x) => x.opened2 != null).map((x) => x.opened2)), m3: median(r.filter((x) => x.opened3 != null).map((x) => x.opened3)), mDone3: median(r.filter((x) => x.done3 != null).map((x) => x.done3)),
       nw: Math.round(median(r.map((x) => x.nw)) / 100), nwP10: Math.round(pctl(r.map((x) => x.nw), 0.1) / 100), nwP90: Math.round(pctl(r.map((x) => x.nw), 0.9) / 100), written: pct((x) => x.written > 0), cert: pct((x) => x.cert), lvl2: pct((x) => x.top >= 2), lvl3: pct((x) => x.top >= 3), prop: pct((x) => x.props > 0), arr: pct((x) => x.arr > 0), nb: pct((x) => x.nb > 0), forced: pct((x) => x.forced > 0), enforced: pct((x) => x.enforced > 0),
       missing2: miss('g2', ['step', 'second', 'reserve', 'clean', 'grow']), missing3: miss('g3', ['lead', 'abroad', 'sources', 'reserve', 'clean', 'grow', 'depth']),
@@ -316,10 +347,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const sa = process.argv.find((x) => x.startsWith('--styles=')), ta = process.argv.find((x) => x.startsWith('--out='));
   const list = (k, d) => { const a = process.argv.find((x) => x.startsWith('--' + k + '=')); return a ? a.split('=')[1].split(',') : d; };
   const sm = (process.argv.find((x) => x.startsWith('--story=')) || '--story=on').split('=')[1];      // on (the default measurement) | off (the economy alone)
-  const t0 = Date.now(), out = run({ seeds: arg('seeds', 500), months: arg('months', 144), from: arg('from', 1), styles: sa ? sa.split('=')[1].split(',') : STYLES, tracks: list('tracks', TRACKS), bgs: list('bgs', BGS), story: sm !== 'off', rules: arg('rules', 0), nonbank: !process.argv.includes('--nonbank=off'), room: process.argv.includes('--room=off') ? false : process.argv.includes('--room=always') ? 'always' : process.argv.includes('--room=stay') ? 'stay' : true });
+  const t0 = Date.now(), out = run({ seeds: arg('seeds', 500), months: arg('months', 144), from: arg('from', 1), styles: sa ? sa.split('=')[1].split(',') : STYLES, tracks: list('tracks', TRACKS), bgs: list('bgs', BGS), story: sm !== 'off', rules: arg('rules', 0), ch7: process.argv.includes('--ch7=on'), nonbank: !process.argv.includes('--nonbank=off'), room: process.argv.includes('--room=off') ? false : process.argv.includes('--room=always') ? 'always' : process.argv.includes('--room=stay') ? 'stay' : true });
   if (ta) writeFileSync(ta.split('=')[1], JSON.stringify(out) + '\n');
   console.log(table(out));
   for (const r of out.rows) console.log(r.style.padEnd(9) + r.track.padEnd(10) + r.bg.padEnd(8) + 'missing in ch2 (% of lives in it): ' + JSON.stringify(r.missing2) + '  ch3: ' + JSON.stringify(r.missing3) + '  ch4: ' + JSON.stringify(r.missing4));
+  if (out.rows.some((r) => r.n7 != null)) { console.log('CHAPTER 7 (--ch7=on: chapter 7 opens at the end of chapter 4; chapters 5 and 6 are stand-ins). style track bg: lives that reached it · % done · % own a home at the end · % that bought · % missing each goal'); for (const r of out.rows) console.log(r.style.padEnd(9) + r.track.padEnd(10) + r.bg.padEnd(8) + String(r.n7).padStart(4) + ' ' + String(r.done7).padStart(6) + ' ' + String(r.home7).padStart(6) + ' ' + String(r.bought7).padStart(6) + '  ' + JSON.stringify(r.missing7)); }
   console.log(((Date.now() - t0) / 1000).toFixed(1) + ' s');
   if (process.argv.includes('--write')) { const dir = new URL('../docs/life-sim/data/', import.meta.url); mkdirSync(dir, { recursive: true }); writeFileSync(new URL('chapters-' + out.seeds + '-r' + out.rules + (out.story === 'off' ? '-storyoff' : '') + '.json', dir), JSON.stringify(out, null, 1) + '\n'); console.log('written'); }
   if (process.argv.includes('--quiet')) process.exit(out.unhealthy ? 1 : 0);

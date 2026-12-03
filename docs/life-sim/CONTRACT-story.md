@@ -263,3 +263,10 @@ A card names it with the effect `{ptn: [op, ...args]}`; the hook runs it through
 Conditions: `ptn:active · written · open · ended · shop · venture · dispute · ending`; the number `ptnMonths` (months of the running partnership).
 On rules ≤ 5 every op answers `{ok:false, reason:'rules'}` and writes nothing. The partner's wishes and every roll are hashes of the life (G7): a reload never re-rolls them.
 
+## 11. Addendum v1.5 — the home of chapter 7 (no schema change; nothing above changed)
+
+`ctx.home` (js/lifesim/sim/home.js) = `{view, inspect, rent, repair, quotes, leave}`. A card names it with the effect `{hom: [op, ...args]}`: `view` (a viewing: the next apartment comes to the table, once a month), `inspect`
+(an engineer's check of the apartment on the table, once per apartment), `rent` (writes down the decision to keep renting), `repair` / `quotes` / `leave` (what to do with the repair that waits). A card never buys, refinances or sells:
+those are board decisions (`home-buy`, `home-refi`, `home-sell`, …) with a propose → confirm → apply sheet. Conditions: `hom:own · listed · viewed · decided · rent · prime · fixed · cpi · rise · defect · refi · loan`; the number `homeMonths`
+(months in the own home). On rules ≤ 5 every op answers `{ok:false, reason:'rules'}`. The offers, the defect and its date are hashes of the life (G7): a reload never re-rolls them.
+

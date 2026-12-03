@@ -983,3 +983,11 @@ Worktree `/home/claude/wt-life-ch`. No chapter content; not pushed, no PR, not d
 - 3D: `partner-f` / `partner-m` cast (lean md/lo tiers via `--lean`), three meeting-room cards; low tier 2.44 MiB.
 - Tests: `tests/lifesim_ch4.test.mjs` 121 pass; chapters 81, contracts 174, story_ch23 200, env 1445, int2 80; golden7 8/8; golden6 720/720 (rules-6 lives that opened ch4 exempt); build-edge --check 0; browser ui_e2e 227+world3, int2_e2e 133.
 - Balance table in 03-ECONOMY. Not done: cautious style above its band (76–89 %); no browser test of the board partnership panel (checked by a one-off script).
+
+## life-ch7 — chapter 7 "בית" (branch `work/life-ch7` from `work/life-ch`, rules 6; not pushed, flag `lifesim` still off)
+- Engine `sim/home.js`: the home is a property with `home:true` (forced sale, arrangement, net worth, ledger for free); 3 mortgage tracks (prime + X %, fixed, CPI-linked), 15/20/25 years, one purchase-tax rate, lawyer, agent, moving; one refinancing with a fee; sale; repairs; housing kind `own`. `ECON.v6.home`.
+- Goals `content/chapters/ch7.js`: 6 goals, need 5, one `must` (a documented decision, a year within 35 % of net income with a 3-month cushion); a renter completes. Board square `hom` on errand square 14, panel in `ui/views/board.js`, decisions `home-*` in `game.js`.
+- Story: 14 base + 5 follow-ups (`ch7_base.js`, `ch7_followups.js`), effect `{hom:[…]}` and `ctx.home` (CONTRACT-story v1.5). The friend's guarantee reuses the chapter 2 follow-ups.
+- 3D: `home-new` (`env-home-new.js`, `home-kit.js`, four new props, cast `realtor-f`), three cards (open house, second look, keys); the player is `hero-<form>-30`.
+- Tests: `tests/lifesim_ch7.test.mjs` 130; chapters seam `--ch7=on` in `tools/lifesim-chapters.mjs`; balance table in 03-ECONOMY. Chapters 5/6 are not here: lives open chapter 7 through `withChapters` + `seamOpen`.
+

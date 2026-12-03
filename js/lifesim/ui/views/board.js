@@ -161,7 +161,7 @@ function sidePanels(ctx, bv) {
           hv.request ? h('button', { k: 'home-repair', disabledWhy: why, act: ready ? () => ctx.propose('home-repair', {}) : null }, 'לתקן עכשיו…') : null,
           l && !hv.refiUsed ? hv.refi.filter((r) => r.ok).map((r) => h('button', { k: 'home-refi-' + r.track, disabledWhy: why, act: ready ? () => ctx.propose('home-refi', { track: r.track }) : null }, 'למחזר ל' + trackName(r.track, r.spreadBp) + '…')) : null,
           hv.status === 'listed' ? h('button', { k: 'home-unlist', disabledWhy: why, act: ready ? () => ctx.propose('home-unlist', {}) : null }, 'להוריד מהשוק…')
-            : [h('button', { k: 'home-sell', class: 'ls-link', disabledWhy: why, act: ready ? () => ctx.propose('home-sell', { quick: false }) : null }, 'למכור…'), h('button', { k: 'home-sell-quick', class: 'ls-link', disabledWhy: why, act: ready ? () => ctx.propose('home-sell', { quick: true }) : null }, 'מכירה מהירה…')]))));
+            : [h('button', { k: 'home-sell', class: 'ls-link', disabledWhy: why, act: ready ? () => ctx.propose('home-sell', { quick: false }) : null }, 'למכור…'), h('button', { k: 'home-sell-quick', class: 'ls-link', disabledWhy: why, act: ready ? () => ctx.propose('home-sell', { quick: true }) : null }, 'מכירה מהירה…')])));
     }
   }
   if (bv.partnership) {                                                  // chapter 4: the partnership — the sheet to sign, the quarter's decision, a dispute, the exit
