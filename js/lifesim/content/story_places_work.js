@@ -13,6 +13,7 @@
 //   pose     'sit' | 'stand'
 // Every place is for lives on the later rules only (LATER_RULES): a life on rules 4 never gets one of these pictures.
 const BUYER = { name: 'הלקוח מיוון', role: 'קונה מאתונה', g: 'm', model: 'buyer-m' };      // [ch9] model: his own cast entry (buyer-m), not the mentor's      // [ch8] the client is a company's buyer: the one person of the call (no story person, G12)
+const SUPPLIER = { name: 'הספק מוולנסיה', role: 'איש מכירות', g: 'm', model: 'colleague-m' };      // [ch10] the supplier's salesman: the one person of the call (no story person, G12); colleague-m (char_young_man): no recurring person of the chapter uses it
 const CAFE = 'work-cafe', OFFICE = 'office-open', MEET = 'meet-room', LISBON = 'lisbon-street', HOME = 'home-new';   // [ch7] HOME
 export const WORK_PLACES = Object.freeze({
   // the first job, when it is a shift job: the employer is the shift manager of the café (chapter 2)
@@ -42,6 +43,10 @@ export const WORK_PLACES = Object.freeze({
   c9_grandparents: Object.freeze([{ env: HOME, dress: 'family', who: 'family', role: 'הורה', answer: 'לענות להורה', pose: 'stand', aged: true }]),
   c9_parents_ask: Object.freeze([{ env: HOME, dress: 'family', who: 'family', role: 'הורה', answer: 'לענות להורה', pose: 'stand', aged: true }]),
   c9_grand_rules: Object.freeze([{ env: HOME, dress: 'family', who: 'family', role: 'הורה', answer: 'לענות להורה', pose: 'stand', aged: true }]),
+  // chapter 10 [ch10]: the video call with the supplier in Valencia, the container held in port, the hour with the mentor on safety stock — the meeting room, the player thirty (`aged`)
+  c10_first_call: Object.freeze([{ env: MEET, who: null, npc: SUPPLIER, answer: 'לענות לספק', pose: 'sit', aged: true }]),
+  c10_container_port: Object.freeze([{ env: MEET, who: null, npc: SUPPLIER, answer: 'לענות לספק', pose: 'sit', aged: true }]),
+  c10_mentor_safety: Object.freeze([{ env: MEET, who: 'mentor', pose: 'sit', aged: true }]),
   // chapter 8 [ch8]: the video call with the buyer in Athens, the ninety days he asks for, the hour with the mentor on currency — the meeting room, the player thirty (`aged`)
   c8_video_call: Object.freeze([{ env: MEET, who: null, npc: BUYER, answer: 'לענות ללקוח', pose: 'sit', aged: true }]),
   c8_ninety_days: Object.freeze([{ env: MEET, who: null, npc: BUYER, answer: 'לענות ללקוח', pose: 'sit', aged: true }]),

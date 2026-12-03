@@ -9,13 +9,13 @@
 // The other five are the line's own profit (two months of the household's own costs, after freight, conversion, write-offs and tax), the cushion (eight months), the clean months, two sources of income (the line
 // that sold counts) and the growth (four months). Every number is relative to the household's own month (`growUnit`, `unitOf`) — no goal names a shekel amount. Texts are impersonal (G11).
 export const CHAPTER10_GOALS = Object.freeze([
-  { id: 'chain', kind: 'chain', must: true, tracks: ['stability', 'career', 'business', 'assets'], keep: 'once', months: 12,
+  { id: 'chain', kind: 'chain', must: true, tracks: ['stability', 'career', 'business', 'assets'], keep: 'once', months: 15,
     text: 'שנה של מכירות מהקו מספרד בלי מדף ריק: 12 חודשים ברצף בלי חוסר במלאי, כשהמלאי בסוף כל חודש הוא עד שלושה חודשי מכירות, או עד שישה חודשי מכירות עם שישה חודשי הוצאות של הבית בחשבון' },
-  { id: 'margin', kind: 'margin', tracks: ['business', 'assets'], keep: 'once', units: 2,
+  { id: 'margin', kind: 'margin', tracks: ['business', 'assets'], keep: 'once', units: 3,
     text: 'הקו מספרד הרוויח: רווח מצטבר של חודשיים של הוצאות הבית, אחרי שילוח, המרה, פריטים שלא נמכרו ומס' },
-  { id: 'reserve', kind: 'reserve', tracks: ['stability'], keep: 'held', months: 8, propMonths: 1,
+  { id: 'reserve', kind: 'reserve', tracks: ['stability'], keep: 'held', months: 10, propMonths: 1,
     text: 'כרית ביטחון: שמונה חודשי הוצאות בחשבון, ועוד חודש של עלויות קבועות לכל נכס להשכרה, בלי מינוס' },
-  { id: 'clean', kind: 'clean', tracks: ['stability'], keep: 'held', months: 18, regain: 3,
+  { id: 'clean', kind: 'clean', tracks: ['stability'], keep: 'held', months: 24, regain: 3,
     text: '18 חודשים רצופים בפרק הזה בלי חשבון שלא שולם ובלי פיגור בהלוואה' },
   { id: 'sources', kind: 'sources', tracks: ['assets', 'business', 'stability'], keep: 'once', sources: 2, months: 6, strong4: { months: 12, bp: 10000 },
     text: 'הכנסה שלא עומדת על רגל אחת: שישה חודשים עם שני מקורות הכנסה שונים (משכורת, עסק, מכירות מהקו מספרד, שכר דירה), או שנה שבה מקור אחד מכסה את ההוצאות פי 1.2' },

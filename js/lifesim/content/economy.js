@@ -201,7 +201,7 @@ export const ECON = Object.freeze({
       ship: { sea: { bp: 400, transit: 25 }, air: { bp: 1100, transit: 7 } }, prod: [26, 16], rec: [0, 1, 2], recCut: [3000, 8000],
       delay: { chanceBp: 2800, minDays: 7, maxDays: 35, recBp: [5000, 10000, 16000], cheapBp: 14000, stress: { boom: 14000, normal: 10000, slow: 8000 } },
       defect: { chanceBp: 1200, minBp: 1500, maxBp: 4000, recBp: [4000, 10000, 20000], cheapBp: 18000, staffBp: 5000, claim: { std: { okBp: 6500, refundBp: 7000 }, cheap: { okBp: 2500, refundBp: 5000 }, days: 90 } },
-      forfeitBp: 3000, cheapForfeitBp: 5000, cheapShare: 2500, maxOpen: 3, stockBp: 8000, transitBp: 7500, lesson: 12, leanM10: 30, cushM10: 60, cashM: 6, idleMonths: 6,
+      forfeitBp: 3000, cheapForfeitBp: 5000, cheapShare: 2500, maxOpen: 3, stockBp: 8000, transitBp: 7500, lesson: 15, leanM10: 30, cushM10: 60, cashM: 6, idleMonths: 6,
     },
     // chapter 9 (sim/family.js, sim/family_cost.js): a household with a child. GAME ASSUMPTIONS, not law or advice; the shekel amounts are in shekels (indexed to prices), the rest relative to the household's own month (`unit`).   [ch9]
     //   bands   the child's monthly cost by age in months (`to` = the first month of the next band): a baby, daycare, kindergarten, school; `blocks` = the time blocks the child takes from the month;  lifeBp = by lifestyle

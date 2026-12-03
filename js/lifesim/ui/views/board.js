@@ -6,6 +6,7 @@ import { SQUARE_ICON, gg, jobNameOf } from '../text.js';
 import { renderStoryCard } from './story.js';
 import { trackName, pct, TRACK_TEXT, MONTHS_NAME } from '../../content/home.js';          // [ch7]
 import { eur, PACK_LINE, SHIP_LINE, SHIP_NAME, HEDGE_LINE, LC_LINE } from '../../content/export.js';          // [ch8]
+import { SIZE_LINE, TERMS_LINE, SHIP_LINE as SP_SHIP_LINE, HEDGE_LINE as SP_HEDGE_LINE } from '../../content/supply.js';          // [ch10]
 
 const SIDE = 7;
 /** Square index → [row, column] on a 7×7 ring; column 1 is the start side (right, in RTL). */
@@ -214,6 +215,34 @@ function sidePanels(ctx, bv) {
       r.dueInDays != null ? ' · עוד ' + num(r.dueInDays) + ' ימים' + (r.stage === 'prod' ? ' למשלוח ולתשלום' : ' לתשלום') : r.lateInDays != null ? ' · עוד ' + num(r.lateInDays) + ' ימים' : '', r.hedged ? ' · שער קבוע' : '', r.lc ? ' · מכתב אשראי' : '',
       r.canHedge ? h('button', { k: 'xp-hedge-' + r.id, class: 'ls-link', disabledWhy: why0(ready), act: ready ? () => ctx.propose('export-hedge', { id: r.id }) : null }, 'לקבע שער…') : null,
       r.canCancel ? h('button', { k: 'xp-cancel-' + r.id, class: 'ls-link', disabledWhy: why0(ready), act: ready ? () => ctx.propose('export-cancel', { id: r.id }) : null }, 'לבטל…') : null)))));
+  if (bv.supply && bv.supply.on) {                                       // [ch10] chapter 10: the supplier far away — an offer on the table (size, terms, freight, rate), the line's stock, the orders
+    const sv = bv.supply, SU = (ctx.ui.supply = ctx.ui.supply || { size: 'a', terms: 'std', ship: 'sea', hedge: 0 }), why = ready ? null : 'אפשר להחליט כשהלוח מוכן.', o = sv.offer, cheap = o.kind === 'cheap', sel = (k, v) => () => { SU[k] = v; ctx.redraw(); };
+    const tk = cheap ? 'p' : SU.terms === 'credit' ? 'c' : 's', q = sv.quotes[SU.size + tk + SU.ship[0] + SU.hedge], tog = (k, v, label) => h('button', { k: 'sp-' + k + '-' + v, class: SU[k] === v ? 'on' : '', 'aria-pressed': String(SU[k] === v), act: sel(k, v) }, label), ln = sv.line;
+    out.push(h('section', { class: 'ls-panel ls-supply', 'aria-labelledby': 'lsSpH', id: 'lsSupply' },
+      h('h2', { id: 'lsSpH' }, 'הספק מספרד: ', o.sup),
+      h('p', null, o.goods, ' · ', o.kindText, ' · שער היום ', sv.rate.text, o.recText ? ' · ' + o.recText : ' · ההיסטוריה שלו עוד לא נבדקה (שיחה בלוח, או הפניות)'),
+      ln ? h('p', { class: 'note' }, 'במחסן: ', money(ln.stock), ' (', num(Math.round(ln.coverBp / 100) / 100), ' חודשי מכירות) · בדרך: ', num(ln.inboundM10 / 10), ' חודשי מכירות · רצף בלי מדף ריק: ', num(ln.streak), ' מתוך ', num(ln.need)) : h('p', { class: 'note' }, 'עוד לא נכנסה סחורה. מהרגע שהסחורה מגיעה, הקו מספרד מוכר כל חודש, ומה שלא במחסן לא נמכר.'),
+      h('div', { class: 'acts', role: 'group', 'aria-label': 'גודל ההזמנה' }, sv.sizes.map((s) => tog('size', s.id, s.name))),
+      h('p', { class: 'note' }, SIZE_LINE[SU.size]),
+      cheap ? h('p', { class: 'note' }, TERMS_LINE.prepay) : h('div', { class: 'acts', role: 'group', 'aria-label': 'תנאי תשלום' }, sv.terms.map((t) => tog('terms', t.id, t.name))),
+      cheap ? null : h('p', { class: 'note' }, TERMS_LINE[SU.terms]),
+      h('div', { class: 'acts', role: 'group', 'aria-label': 'שילוח' }, tog('ship', 'sea', 'שילוח בים'), tog('ship', 'air', 'שילוח אווירי')),
+      h('p', { class: 'note' }, SP_SHIP_LINE[SU.ship]),
+      h('div', { class: 'acts', role: 'group', 'aria-label': 'שער' }, tog('hedge', 0, 'בלי קיבוע שער'), tog('hedge', 1, 'קיבוע שער')),
+      h('p', { class: 'note' }, cheap ? 'הכול משולם מראש, ולכן אין יתרה באירו.' : SU.hedge ? SP_HEDGE_LINE.on : SP_HEDGE_LINE.off),
+      q && q.ok ? h('p', null, h('b', null, eur(q.eur)), ' · יוצא מהחשבון עכשיו ', money(q.outlayNow), ' · בהמשך ', money(q.later), ' · הסחורה מגיעה בערך אחרי ', num(q.leadDays), ' ימים · תרחיש אחד, לא הבטחה: ', money(q.scenario), ' אחרי הכול, לפני מס') : null,
+      h('div', { class: 'acts' },
+        h('button', { k: 'sp-order', disabledWhy: !ready ? why : q && q.why ? q.why : null, act: ready && q && q.ok && !q.why ? () => ctx.propose('supply-order', { size: SU.size, terms: SU.terms, ship: SU.ship, hedge: !!SU.hedge }) : null }, 'לשלוח את ההזמנה…'),
+        h('button', { k: 'sp-skip', disabledWhy: why, act: ready ? () => ctx.propose('supply-skip', {}) : null }, 'לדחות את ההצעה…'))));
+  } else if (bv.supply && bv.supply.line) out.push(h('section', { class: 'ls-panel ls-supply', 'aria-labelledby': 'lsSpH', id: 'lsSupply' }, h('h2', { id: 'lsSpH' }, 'הקו מספרד'),
+    h('p', { class: 'note' }, 'במחסן: ', money(bv.supply.line.stock), ' · רצף בלי מדף ריק: ', num(bv.supply.line.streak), ' מתוך ', num(bv.supply.line.need))));
+  if (bv.supply && bv.supply.rows.length) out.push(h('section', { class: 'ls-panel ls-supply', 'aria-labelledby': 'lsSoH', id: 'lsSorders' },        // [ch10]
+    h('h2', { id: 'lsSoH' }, 'הזמנות מספרד'),
+    h('ul', { class: 'ls-lines' }, bv.supply.rows.map((r) => h('li', { 'data-order': r.id }, r.text,
+      r.shipInDays != null ? ' · עוד ' + num(r.shipInDays) + ' ימים ליציאה' : r.arriveInDays != null ? ' · עוד ' + num(r.arriveInDays) + ' ימים להגעה' : r.dueInDays != null ? ' · עוד ' + num(r.dueInDays) + ' ימים לתשלום' : '', r.hedged ? ' · שער קבוע' : '', r.defect > 0 ? ' · פריטים שלא עמדו בבדיקה: ' + money(r.defect) : '',
+      r.canHedge ? h('button', { k: 'sp-hedge-' + r.id, class: 'ls-link', disabledWhy: why0(ready), act: ready ? () => ctx.propose('supply-hedge', { id: r.id }) : null }, 'לקבע שער…') : null,
+      r.canCancel ? h('button', { k: 'sp-cancel-' + r.id, class: 'ls-link', disabledWhy: why0(ready), act: ready ? () => ctx.propose('supply-cancel', { id: r.id }) : null }, 'לבטל…') : null,
+      r.canClaim ? h('button', { k: 'sp-claim-' + r.id, class: 'ls-link', disabledWhy: why0(ready), act: ready ? () => ctx.propose('supply-claim', { id: r.id }) : null }, 'לפנות לספק…') : null)))));
   if (bv.partnership) {                                                  // chapter 4: the partnership — the sheet to sign, the quarter's decision, a dispute, the exit
     const pv = bv.partnership, a = pv.active, MODE = { shop: 'שותפות בחנות', venture: 'מיזם משותף' };
     for (const pr of pv.proposals) out.push(h('section', { class: 'ls-panel ls-ptn', 'aria-labelledby': 'lsPtnH' + pr.id, 'data-ptn': pr.id },

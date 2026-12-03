@@ -143,6 +143,10 @@ export function renderStatus(ctx) {
         h('h2', { id: 'stOweH' }, 'מה חייבים לך'),
         h('ul', { class: 'ls-lines' }, bv.xport.rows.filter((r) => r.stage !== 'closed' && r.stage !== 'cancelled').map((r) => h('li', null, r.text, r.locked != null ? ' · שער קבוע, שווה ' + money(r.locked) : '', r.dueInDays != null ? ' · לתשלום בעוד ' + num(r.dueInDays) + ' ימים' : ''))),
         h('p', { class: 'note' }, 'כסף שחייבים לך הוא לא כסף בחשבון. בשער של היום הוא שווה ', money(bv.xport.owedNow), ', והשווי זז עם היורו. הוא נכנס לשווי הנקי רק בחלקו, כי לא כל חשבון משולם.')) : null,
+      bv.supply && bv.supply.line && (bv.supply.line.stock > 0 || bv.supply.prepaidNow > 0 || bv.supply.owedNow > 0 || bv.supply.rows.some((r) => r.stage === 'sea' || r.stage === 'port' || r.stage === 'prod')) ? h('section', { class: 'ls-panel', 'aria-labelledby': 'stSupH', id: 'lsSupplyHold' },      // [ch10] what the line holds: money tied up in stock, deposits and goods on the way, and what is owed to the supplier
+        h('h2', { id: 'stSupH' }, 'מה תקוע בקו מספרד'),
+        h('ul', { class: 'ls-lines' }, h('li', null, 'במחסן: ', money(bv.supply.line.stock)), bv.supply.prepaidNow > 0 ? h('li', null, 'מקדמות אצל ספקים: ', money(bv.supply.prepaidNow)) : null, bv.supply.owedNow > 0 ? h('li', null, 'חוב לספקים בשער של היום: ', money(bv.supply.owedNow)) : null),
+        h('p', { class: 'note' }, 'כסף במלאי ובמקדמות הוא לא כסף בחשבון. הוא נכנס לשווי הנקי רק בחלקו, כי מה שלא נמכר נשאר, ומקדמה שמבטלים חוזרת רק בחלקה.')) : null,
       h('section', { class: 'ls-panel', 'aria-labelledby': 'stFlowH' },
         h('h2', { id: 'stFlowH' }, 'תזרים חודשי'),
         h('div', { class: 'grid' },
