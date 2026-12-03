@@ -146,7 +146,7 @@ function receive(st, c, cents, line) {
 function deliver(st, c) {
   const e = c.ex, memo = 'משלוח הגיע ללקוח — ' + e.client, recv = toLocal(e.balEur, spot(st)), gs = e.book, adv = e.adv;
   post(st, key(st, c, 1, 'inv'), 'export', memo, [['A:export:' + c.id, recv - gs], ['L:export:' + c.id, adv], ['I:export:sales', -(adv + recv)], ['X:export:cogs', gs]]);
-  e.book = recv; e.adv = 0; e.open = e.balEur; e.stage = 'due'; hist(st, c, 'deliver', recv);
+  e.book = recv; e.adv = 0; e.open = e.balEur; e.stage = 'due'; e.rateInv = spot(st); hist(st, c, 'deliver', recv);
   if (e.balEur <= 0) { e.stage = 'paid'; e.outcome = 'ontime'; tryClose(st, c); }
 }
 /** How the client pays, fixed by hashes of the seed and the order, the terms and the economy of the day. → 'ontime' | 'late' | 'part' | 'lost' */
