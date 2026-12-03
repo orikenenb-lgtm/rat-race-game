@@ -9,19 +9,21 @@ import { post } from './ledger.js';
 import { pay } from './sim/credit.js';
 import { note } from './sim/util.js';
 import { signal } from './clock.js';
-import { BOARD } from './content/board.js';
+import { BOARD, ringFor } from './content/board.js';
 import { promoQuote } from './sim/career.js';
 import { ECON, rulesOf } from './content/economy.js';
 
 export const SIZE = BOARD.ring.length;
 export const LEVELS = BOARD.levels;
 /** {pos, type, level, name, scene|null} */
-export function squareAt(pos) {
-  const p = ((pos % SIZE) + SIZE) % SIZE, type = BOARD.ring[p], t = BOARD.types[type];
+export function squareAt(pos, st = null, ring = null) {
+  const p = ((pos % SIZE) + SIZE) % SIZE, type = (ring || ringFor(st))[p], t = BOARD.types[type];
   return { pos: p, type, level: t.level, name: t.name, scene: t.scene || null };
 }
+/** The square a turn was rolled for: the type is the one stored in the turn record, so a chapter that opens between the roll and the landing cannot change it. */
+export const squareOfTurn = (turn) => { const t = BOARD.types[turn.type]; return { pos: turn.to, type: turn.type, level: t.level, name: t.name, scene: t.scene || null }; };
 /** Every square, for the board view. */
-export const squares = () => BOARD.ring.map((_, i) => squareAt(i));
+export const squares = (st = null) => { const ring = ringFor(st); return ring.map((_, i) => squareAt(i, st, ring)); };
 
 /** Roll for the next turn: exactly 3 draws. Nothing moves yet. → {dice:[a,b], steps, from, to, lap, type, level, detail} */
 export function rollTurn(st) {
@@ -31,12 +33,12 @@ export function rollTurn(st) {
   if (plan) {                                                     // rules ≥ 5: a scheduled turn of the first month (content/board.js `first`)
     const steps = plan.to - from;
     if (steps >= 2 && steps <= 2 * BOARD.sides) {
-      const d1 = Math.min(BOARD.sides, Math.ceil(steps / 2)), sq = squareAt(plan.to), n = BOARD.types.errand.memos.length;
+      const d1 = Math.min(BOARD.sides, Math.ceil(steps / 2)), sq = squareAt(plan.to, st), n = BOARD.types.errand.memos.length;
       const det = plan.memo == null ? detail : Math.min(999999 - ((999999 - plan.memo) % n), detail - (detail % n) + plan.memo);
       return { dice: [d1, steps - d1], steps, from, to: sq.pos, lap: false, type: sq.type, level: sq.level, detail: det, planned: true };
     }
   }
-  const raw = from + a + b, sq = squareAt(raw);
+  const raw = from + a + b, sq = squareAt(raw, st);
   return { dice: [a, b], steps: a + b, from, to: sq.pos, lap: raw >= SIZE, type: sq.type, level: sq.level, detail };
 }
 /** Put the pawn on the square of the turn (idempotent). */

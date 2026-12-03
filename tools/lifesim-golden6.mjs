@@ -5,6 +5,7 @@
 //   node tools/lifesim-golden6.mjs --write=5    record lives on rules 5 — run once, when the numbers of rules 5 were final.
 //                                               Refused when ECON.rules is not 5, and when the record already exists
 //                                               (add --again to replace it on purpose: only while rules 5 are unreleased).
+//   node tools/lifesim-golden6.mjs --write=6    record lives on rules 6 (chapters 4–9 infrastructure; equal to rules 5 until a chapter adds content)
 //   node tools/lifesim-golden6.mjs              play every recorded life with the current code and compare
 // Every life goes through the game's own clock (game.advance, story ON) for 96 months with a FROZEN scripted player kept
 // in this file (it must never follow the balance harness: tools/lifesim-chapters.mjs changes, this does not). The players
@@ -19,11 +20,13 @@ export const FIXTURE = (n) => new URL(`../tests/fixtures/lifesim/golden-rules${n
 export const readFixture = (n) => JSON.parse(readFileSync(FIXTURE(n), 'utf8'));
 export const hasFixture = (n) => existsSync(FIXTURE(n));
 export const SEEDS = 40, MONTHS = 96, MARKS = [12, 48, 96], BGS = ['rich', 'middle', 'poor'], PLAYERS = ['builder', 'spender'];
-const sha = (st) => createHash('sha256').update(JSON.stringify(st)).digest('hex');
+const sha = (st) => createHash('sha256').update(JSON.stringify(st.rules >= 6 ? st : sha6(st))).digest('hex');      // a life on rules ≤ 5 is hashed as schema 6 stored it (toSchema6)
+let sha6 = (st) => st;
 const S = (x) => x * 100;
 
 /** One frozen life. → {12: hash, 48: hash, 96: hash} */
 export function goldenLife(L, seed, bg, rules, player, peek = null) {
+  sha6 = L.toSchema6;
   const G = L.game, P = L.property, st = L.generateOpening(seed, { bg, rules }), out = {};
   const policy = L.POLICIES[player === 'spender' ? 'spender' : 'steady'];
   for (let m = 0; m < MONTHS && st.status === 'active'; m++) {
@@ -77,8 +80,9 @@ export function goldenRun(L, rules) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const L = await import('../js/lifesim/index.js'), wa = process.argv.find((x) => x.startsWith('--write='));
   if (wa) {
-    const which = wa.split('=')[1], list = which === '34' ? [3, 4] : which === '5' ? [5] : null;
-    if (!list) { console.error('--write=34 or --write=5'); process.exit(2); }
+    const which = wa.split('=')[1], list = which === '34' ? [3, 4] : which === '5' ? [5] : which === '6' ? [6] : null;
+    if (!list) { console.error('--write=34, --write=5 or --write=6'); process.exit(2); }
+    if (which === '6' && L.ECON.rules !== 6) { console.error('refused: rules 6 are recorded by the code whose current rules are 6'); process.exit(2); }
     if (which === '34' && L.ECON.rules !== 4) { console.error('refused: rules 3 and 4 are recorded by the code whose current rules are 4'); process.exit(2); }
     if (which === '5' && L.ECON.rules !== 5) { console.error('refused: rules 5 are recorded by the code whose current rules are 5'); process.exit(2); }
     for (const n of list) {
@@ -89,7 +93,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }
   } else {
     let bad = 0;
-    for (const n of [3, 4, 5]) { if (!hasFixture(n)) continue; const f = readFixture(n), g = goldenRun(L, n), diff = Object.keys(f.runs).filter((k) => g.runs[k] !== f.runs[k]); bad += diff.length; console.log(`rules ${n}: ${Object.keys(f.runs).length - diff.length}/${Object.keys(f.runs).length} hashes identical` + (diff.length ? ' — first ' + diff[0] : '')); }
+    for (const n of [3, 4, 5, 6]) { if (!hasFixture(n)) continue; const f = readFixture(n), g = goldenRun(L, n), diff = Object.keys(f.runs).filter((k) => g.runs[k] !== f.runs[k]); bad += diff.length; console.log(`rules ${n}: ${Object.keys(f.runs).length - diff.length}/${Object.keys(f.runs).length} hashes identical` + (diff.length ? ' — first ' + diff[0] : '')); }
     process.exit(bad ? 1 : 0);
   }
 }

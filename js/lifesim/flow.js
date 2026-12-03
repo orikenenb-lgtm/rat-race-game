@@ -48,7 +48,7 @@ const clone = (x) => JSON.parse(JSON.stringify(x));
 /** A lookup that never answers with something inherited ('__proto__', 'constructor', 'toString' are not kinds). */
 const own = (obj, key) => (typeof key === 'string' && Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : null);
 const commit = (st, work) => { for (const k of Object.keys(st)) delete st[k]; Object.assign(st, work); };
-const publicTurn = (c) => (c && c.kind === 'turn' ? { id: c.id, dice: c.dice, steps: c.steps, from: c.from, to: c.to, type: c.type, level: c.level, name: board.squareAt(c.to).name } : null);
+const publicTurn = (c) => (c && c.kind === 'turn' ? { id: c.id, dice: c.dice, steps: c.steps, from: c.from, to: c.to, type: c.type, level: c.level, name: board.squareOfTurn(c).name } : null);
 const timeRows = (sum) => (sum && sum.ok ? { from: sum.from, to: sum.to, days: sum.days, ended: sum.ended, lines: clock.describe(sum) } : null);
 
 /**
@@ -133,7 +133,7 @@ export function makeFlow({ scenes = {}, handlers = {}, boardDecisions = {} } = {
           }
           const res = board.applyShort(w, c.id, c); toReturn(w); return { ok: true, time: c.time, landed: res };
         }
-        const sq = board.squareAt(c.to), scene = scenes[sq.scene]; if (!scene) throw new Error('flow: square ' + c.to + ' needs scene ' + sq.scene);
+        const sq = board.squareOfTurn(c), scene = scenes[sq.scene]; if (!scene) throw new Error('flow: square ' + c.to + ' needs scene ' + sq.scene);
         const r = scene.enter(w, { turnId: c.id });
         if (!r.ok) { c.applied = { type: c.type, text: r.text, amount: 0, none: true }; toReturn(w); return { ok: true, time: c.time, landed: c.applied }; }
         c.scene = { id: scene.id, instance: r.instance, lite: false, fails: 0, created: r.created };

@@ -12,14 +12,22 @@ import { parse } from '../storage.js';
 import { startArrangement } from './credit.js';
 import { note } from './util.js';
 
-const S3_KEYS = ['clock', 'cycle', 'plan', 'board', 'flow', 'scenes', 'assets', 'signals'], S4_KEYS = ['chapter'], S5_KEYS = ['study', 'world'];
+const S3_KEYS = ['clock', 'cycle', 'plan', 'board', 'flow', 'scenes', 'assets', 'signals'], S4_KEYS = ['chapter'], S5_KEYS = ['study', 'world'], S7_KEYS = ['contracts'];
 /** The state as schema 2 would have stored it (a copy): for a life that never used the board, a scene or an asset. */
 export function toSchema2(st) {
   const s = JSON.parse(JSON.stringify(st));
   s.schema = 2;
-  for (const k of [...S3_KEYS, ...S4_KEYS, ...S5_KEYS]) delete s[k];
+  for (const k of [...S3_KEYS, ...S4_KEYS, ...S5_KEYS, ...S7_KEYS]) delete s[k];
   if (s.rng) delete s.rng.board;
   if (s.person) delete s.person.gender;
+  return s;
+}
+/** The state as schema 6 stored it (a copy): schema 7 only added `contracts` (08-CHAPTERS-4-9 G3). The golden tests hash a life on
+ *  rules ≤ 5 through this, so that "byte-identical" is checked against the fixtures recorded before the bump. */
+export function toSchema6(st) {
+  const s = JSON.parse(JSON.stringify(st));
+  s.schema = 6;
+  for (const k of S7_KEYS) delete s[k];
   return s;
 }
 /** The state as schema 1 would have stored it (a copy). Only meaningful for a life on rules 1. */

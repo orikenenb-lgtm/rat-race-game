@@ -2,7 +2,7 @@
 // setting (₪, monthly pay, prime-linked loans). They are NOT real statistics and are not legal / tax advice.
 // docs/life-sim/03-ECONOMY.md explains every block and how the balance targets are measured. Amounts in whole ₪, rates in bp.
 export const ECON = Object.freeze({
-  rules: 5,                                   // bump when a number here changes outcomes (a save keeps its own rules number; see RULES below)
+  rules: 6,                                   // bump when a number here changes outcomes (a save keeps its own rules number; see RULES below)
   startAgeMonths: 18 * 12,
   // --- pay slip (one deduction line in the ledger): social 7 % of gross + 10 % of the part above ₪7,500
   tax: { socialBp: 700, threshold: 7500, aboveBp: 1000 },
@@ -147,6 +147,13 @@ export const ECON = Object.freeze({
     // its rent rises `riseBp` above the price index. A life can always move back to a place of its own.
     room: { churn: 700, riseBp: 300 },
   },
+  // rules 6 — the constants chapters 4–9 build on (08-CHAPTERS-4-9 G1). Chapter teams add their own keys here.
+  //   contracts  the generic obligation of sim/contracts.js: `breachMonths` instalments in a row that were not paid breach it;
+  //              `maxNoticeMonths` / `maxActive` bound what a contract (or a card) can ask for; `kinds` are the ones the ledger and the save accept
+  v6: {
+    contracts: { breachMonths: 3, maxNoticeMonths: 12, maxActive: 12, maxHistory: 24, penaltyMaxMonths: 12,
+      kinds: ['partnership', 'employment', 'lease', 'supply', 'mortgage', 'credit', 'support', 'insurance', 'custom'] },
+  },
 });
 /** What each rules number switches on. A life keeps the number it started with (a schema-1 save stays on rules 1 until the
  *  player accepts the new rules — sim/legacy.js upgradeRules). */
@@ -168,5 +175,8 @@ export const RULES = Object.freeze({
   // rules 5 (the balance pass with the story on): docs/life-sim/03-ECONOMY.md §19
   //   v5       the numbers of ECON.v5 — everything of rules 4 stays switched on
   5: Object.freeze({ time: true, arrangement: true, tracks: true, fairOpen: true, debtCap: true, wear: true, grants: true, v4: true, v5: true }),
+  // rules 6 (chapters 4–9, docs/life-sim/08-CHAPTERS-4-9.md G1): everything of rules 5 stays switched on and behaves as before;
+  //   v6       the numbers of ECON.v6 and the chapters whose `fromRules` is 6. Until a chapter adds content a rules-6 life plays like rules 5.
+  6: Object.freeze({ time: true, arrangement: true, tracks: true, fairOpen: true, debtCap: true, wear: true, grants: true, v4: true, v5: true, v6: true }),
 });
 export const rulesOf = (st) => RULES[st.rules] || RULES[ECON.rules];

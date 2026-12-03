@@ -1,4 +1,4 @@
-// מסלול חיים — the life board. DATA ONLY. GAME ASSUMPTIONS (amounts in whole ₪ at the start price level).
+// מסלול חיים — the life board. DATA ONLY (+ `ringFor`, a pure lookup). GAME ASSUMPTIONS (amounts in whole ₪ at the start price level).
 // Square types come in the three levels of brief v2 §11:
 //   A  short action        income, payment or update; a short animation, no scene            (seconds)
 //   B  decision scene      a focused talk or inspection with a few options                   (about ½–2 minutes)
@@ -6,6 +6,8 @@
 // Only types whose logic is built and tested are on the ring. Level C has its contract (scenes/contract.js) and no square yet.
 // The dice decide WHERE the player lands and the small detail of a short square (which errand, how much) — never whether a
 // decision succeeds. A turn costs CAL.turnDays days whatever the dice showed.
+import { CHAPTERS } from './chapters/index.js';
+import { rulesOf } from './economy.js';
 export const BOARD = Object.freeze({
   dice: 2, sides: 6,
   levels: Object.freeze({
@@ -53,3 +55,26 @@ export const BOARD = Object.freeze({
   ring: Object.freeze(['calm', 'errand', 'news', 'refund', 'people', 'career', 'errand', 'shop', 'college', 'refund', 'errand', 'news',
     'bank', 'people', 'errand', 'realty', 'refund', 'shop', 'news', 'errand', 'calm', 'people', 'refund', 'errand']),
 });
+
+/** RULES ≥ 6 (08-CHAPTERS-4-9 §0 "The board"): the ring squares that a chapter turns into its own place. Chapter n introduces the
+ *  errand square `CHAPTER_SQUARES[n]`; from the month it is opened the square is that chapter's `place` (a key of BOARD.types
+ *  that the chapter's team registers) and stays so. Nothing else of the ring, and none of the three draws of a roll, changes. */
+export const CHAPTER_SQUARES = Object.freeze({ 4: 1, 5: 6, 6: 10, 7: 14, 8: 19, 9: 23 });
+/**
+ * The ring this life plays on. → BOARD.ring itself (the same array) when nothing is changed — always for a life on rules ≤ 5,
+ * for a life with no opened chapter ≥ 4, and for the scheduled first six turns of a life (BOARD.first) — else a new frozen array.
+ * `chapters` / `types` are only for tests (a fake chapter); the game reads the real ones.
+ */
+export function ringFor(st, chapters = CHAPTERS, types = BOARD.types) {
+  const ring = BOARD.ring;
+  if (!st || !rulesOf(st).v6 || !st.world || !st.world.opened) return ring;
+  if (st.board && st.board.laps === 0 && st.board.turn < BOARD.first.length) return ring;
+  let out = null;
+  for (const c of chapters) {
+    const at = CHAPTER_SQUARES[c.n];
+    if (at == null || c.status !== 'built' || !c.place || !types[c.place] || (c.fromRules != null && st.rules < c.fromRules) || st.world.opened[c.n] == null) continue;
+    if (ring[at] !== 'errand') continue;                                   // only an errand square is ever replaced
+    out = out || ring.slice(); out[at] = c.place;
+  }
+  return out ? Object.freeze(out) : ring;
+}

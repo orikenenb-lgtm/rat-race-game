@@ -61,7 +61,7 @@ function absorb(a, r, events) {
   else if (t === 'moveDone' || t === 'skip') ui.pawnAt = null;
   else if (t === 'land' || t === 'revisit') {
     if (t === 'revisit') ui.turnNotes = [];
-    const turn = st.flow.cur, name = t === 'land' && turn && turn.to != null ? L.board.squareAt(turn.to).name : null;
+    const turn = st.flow.cur, name = t === 'land' && turn && turn.to != null ? (turn.type ? L.board.squareOfTurn(turn) : L.board.squareAt(turn.to, st)).name : null;
     ui.last = { title: t === 'revisit' ? 'חזרת להצעה הפתוחה' : 'נחתת על: ' + name, text: r.landed ? r.landed.text : r.scene ? 'נכנסים לסצנה.' : r.choice ? 'יש כאן בחירה קטנה: ' + r.choice.label + '.' : null, amount: r.landed ? r.landed.amount : 0,
       time: r.time ? r.time.lines : [], events, story: ui.turnNotes, dice: t === 'land' ? ui.dice : null, lines: r.landed && r.landed.unpaid > 0 ? ['לא היה מספיק בחשבון: ' + L.money.fmt(r.landed.unpaid) + ' נשארו כחוב שלא שולם.'] : [] };
     if (r.scene) { ui.sceneLast = null; ui.lastLine = null; ui.tab = 'board'; ui.sceneTab = 'known'; wantFocus = '#lsH'; }

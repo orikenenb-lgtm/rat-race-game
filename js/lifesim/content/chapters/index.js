@@ -12,7 +12,7 @@ import { CHAPTER2_GOALS } from './ch2.js';
 import { CHAPTER3_GOALS } from './ch3.js';
 
 export { TRACKS };
-const planned = (n, name, country, adds) => Object.freeze({ n, name, country, status: 'planned', needBp: 8000, goals: null, adds: Object.freeze([adds]), opens: Object.freeze([]) });
+const planned = (n, name, country, adds, fromRules = null) => Object.freeze({ n, name, country, status: 'planned', needBp: 8000, goals: null, adds: Object.freeze([adds]), opens: Object.freeze([]), ...(fromRules ? { fromRules } : {}) });
 export const CHAPTERS = Object.freeze([
   Object.freeze({ n: 1, name: 'השנה הראשונה', country: 'il', status: 'built', needBp: 8000, goals: CHAPTER1_GOALS,
     adds: Object.freeze(['פרנסה ראשונה, חשבון בנק, הוצאות חודשיות והחלטות על זמן.']), opens: Object.freeze([]) }),
@@ -21,12 +21,12 @@ export const CHAPTERS = Object.freeze([
   Object.freeze({ n: 3, name: 'מעבר לים', country: 'pt', status: 'built', needBp: 8000, goals: CHAPTER3_GOALS,
     adds: Object.freeze(['מדינה שנייה ומטבע שני: דירה באירו, שמנוהלת רק דרך סוכן מקומי, וכל תשלום מומר בשער של אותו יום.', 'מקור הכנסה אחד כבר לא מספיק.']),
     opens: Object.freeze(['flat_pt']) }),
-  planned(4, 'שותף אמיתי', 'il', 'הסכם שותפות: החלטות משותפות, חלוקת רווח, וסעיף יציאה שצריך לכבד.'),
-  planned(5, 'עובדים', 'il', 'גיוס ושכר: עובדים שאפשר לאבד, ומנהל שהעסק תלוי בו.'),
-  planned(6, 'סניף שני', 'il', 'מקום שני: מלאי שמתחלק, זמן נסיעה, ומי מחליט כשלא נמצאים.'),
-  planned(7, 'בית', 'il', 'בית למגורים: חוב ארוך וסיכון ריבית מול שכירות.'),
-  planned(8, 'לקוח מעבר לים', 'gr', 'מכירה לחו"ל: תנאי תשלום, אשראי ללקוח וחשיפה למטבע.'),
-  planned(9, 'משפחה', 'il', 'אנשים שתלויים בך: ביטוחים, זמן, והחלטות שכבר אינן רק שלך.'),
+  planned(4, 'שותף אמיתי', 'il', 'הסכם שותפות: החלטות משותפות, חלוקת רווח, וסעיף יציאה שצריך לכבד.', 6),
+  planned(5, 'עובדים', 'il', 'גיוס ושכר: עובדים שאפשר לאבד, ומנהל שהעסק תלוי בו.', 6),
+  planned(6, 'סניף שני', 'il', 'מקום שני: מלאי שמתחלק, זמן נסיעה, ומי מחליט כשלא נמצאים.', 6),
+  planned(7, 'בית', 'il', 'בית למגורים: חוב ארוך וסיכון ריבית מול שכירות.', 6),
+  planned(8, 'לקוח מעבר לים', 'gr', 'מכירה לחו"ל: תנאי תשלום, אשראי ללקוח וחשיפה למטבע.', 6),
+  planned(9, 'משפחה', 'il', 'אנשים שתלויים בך: ביטוחים, זמן, והחלטות שכבר אינן רק שלך.', 6),
   planned(10, 'ספק רחוק', 'es', 'שרשרת אספקה: מקדמות, עיכובי משלוח ומלאי ביטחון.'),
   planned(11, 'שנה קשה', 'il', 'מיתון: קווי אשראי, פיטורים, ומשא ומתן מחדש על חוזים.'),
   planned(12, 'רישיון', 'de', 'רגולציה: רישיונות, ביקורת ועלות העמידה בכללים.'),
@@ -44,5 +44,9 @@ export const CHAPTERS = Object.freeze([
 /** The counted goals of a chapter for a life on rules number `rules`: a goal that carries `rules: n` exists from rules n on
  *  (a life keeps the goals it started with until the player accepts the new rules). */
 export const goalsFor = (ch, rules) => (ch && ch.goals ? ch.goals.filter((g) => g.rules == null || rules >= g.rules) : []);
-export const chapterOf = (n) => CHAPTERS.find((c) => c.n === n) || null;
-export const lastBuilt = () => CHAPTERS.filter((c) => c.status === 'built').reduce((m, c) => Math.max(m, c.n), 1);
+/** A chapter that exists only from a rules number on (`fromRules`, 08-CHAPTERS-4-9 G2) is a plan for a life on older rules:
+ *  the same entry with status 'planned' and no goals — so a rules-5 life that completes chapter 3 never opens chapter 4.
+ *  Called without `rules` it returns the entry as written. */
+const asPlanned = (c) => Object.freeze({ ...c, status: 'planned', goals: null, opens: Object.freeze([]) });
+export const chapterOf = (n, rules) => { const c = CHAPTERS.find((x) => x.n === n) || null; return c && c.fromRules != null && rules != null && rules < c.fromRules && c.status === 'built' ? asPlanned(c) : c; };
+export const lastBuilt = (rules) => CHAPTERS.filter((c) => c.status === 'built' && !(c.fromRules != null && rules != null && rules < c.fromRules)).reduce((m, c) => Math.max(m, c.n), 1);

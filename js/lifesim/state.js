@@ -13,7 +13,7 @@ import { PROPERTY } from './content/property/market.js';
 import { chapterOf, goalsFor } from './content/chapters/index.js';
 import { CHAPTER1_GOALS } from './content/chapters/ch1.js';
 
-export const SCHEMA = 6;
+export const SCHEMA = 7;
 export const FLOW_STATES = Object.freeze(['board-ready', 'rolling', 'moving', 'landing', 'scene-loading', 'scene-active', 'dialogue', 'confirm', 'applying', 'returning']);
 export const STATUSES = ['active', 'bankrupt'];
 
@@ -41,8 +41,12 @@ export function blankState(seed, rules = ECON.rules) {
     ...{ world: schema6World(schema5Fields(0).world) },
     log: [],                                   // short human-readable month notes [{m, t, d}] (capped)
     ledger: newLedger(),
+    ...schema7Fields(),
   };
 }
+
+/** What schema 7 added (also what the migration from schema 6 creates): `contracts` — the generic obligations of sim/contracts.js (chapters 4–9). Empty for every life until a chapter of rules 6 opens one. */
+function schema7Fields() { return { contracts: [] }; }
 
 /** What schema 2 added (also what the migration from schema 1 creates). */
 function schema2Fields() {
@@ -154,7 +158,7 @@ export const BANDS = Object.freeze({ fundPpm: [10000, 2000000000], propPpm: [100
  * silent reset) and by the tests after every simulated month.
  */
 export function problems(st) {
-  const p = []; const bad = (m) => p.push(m);
+  const p = []; const bad = (m) => p.push(m); const ck0 = st && st.clock && typeof st.clock === 'object' ? st.clock : {};
   if (!st || typeof st !== 'object') return ['not an object'];
   if (st.schema !== SCHEMA) bad('schema ' + st.schema);
   if (!isInt(st.seed) || st.seed <= 0) bad('seed');
@@ -294,7 +298,7 @@ export function problems(st) {
   const w = st.world;
   if (!w || typeof w !== 'object' || !Array.isArray(w.props) || !w.fund || !w.market || !w.opened || !w.goals || !Array.isArray(w.countries) || !Array.isArray(w.history) || !w.career || !w.certs) bad('world');
   else {
-    const built = chapterOf(w.chapter);
+    const built = chapterOf(w.chapter, st.rules);
     if (!isInt(w.chapter) || w.chapter < 1 || !built || built.status !== 'built') bad('world chapter ' + w.chapter);
     else for (let n = 1; n <= w.chapter; n++) { if (!isInt(w.opened[n]) || w.opened[n] > st.month) bad('chapter ' + n + ' is played but was never opened'); if (n > 1 && (!w.goals[n] || typeof w.goals[n].done !== 'object' || !w.goals[n].base)) bad('chapter ' + n + ' has no goals memory'); }
     for (const k of Object.keys(w.opened)) if (Number(k) > w.chapter) bad('chapter ' + k + ' is opened but not played');
@@ -351,7 +355,7 @@ export function problems(st) {
     }
     // goals: only chapters that are built and were opened carry a memory, and only goals those chapters have
     for (const k of Object.keys(w.goals)) {
-      const n = Number(k), c = chapterOf(n);
+      const n = Number(k), c = chapterOf(n, st.rules);
       if (!c || c.status !== 'built' || n < 2 || n > w.chapter || w.opened[n] == null) { bad('goals of chapter ' + k + ', which is not a played chapter'); continue; }
       const ids = new Set(goalsFor(c, st.rules).map((g) => g.id)), gw = w.goals[k];
       for (const part of ['done', 'lost']) if (gw && gw[part] && typeof gw[part] === 'object') for (const id of Object.keys(gw[part])) { if (!ids.has(id)) bad('chapter ' + k + ' has no goal ' + id); else if (!isInt(gw[part][id]) || gw[part][id] > st.month) bad('chapter ' + k + ' goal ' + id + ' in a later month'); }
@@ -378,6 +382,36 @@ export function problems(st) {
       if (k.startsWith('I:') && v > 0) bad('income account ' + k + ' is a debit');
       if (k.startsWith('X:') && v < 0) bad('expense account ' + k + ' is a credit');
     }
+  }
+  // ---- schema 7: contracts (sim/contracts.js) — ids unique, amounts integer agorot ≥ 0, known kinds and statuses, parties that exist
+  if (!Array.isArray(st.contracts)) bad('contracts');
+  else {
+    const C = ECON.v6.contracts, seen = new Set(), people = st.story && st.story.people && typeof st.story.people === 'object' ? st.story.people : {};
+    const partyOk = (x) => typeof x === 'string' && (['bank', 'lender', 'client'].includes(x) || Object.prototype.hasOwnProperty.call(people, x) || Object.values(people).some((q) => q && q.id === x));
+    const nn = (v) => isInt(v) && v >= 0;
+    for (const c of st.contracts) {
+      if (!c || typeof c !== 'object') { bad('contract shape'); continue; }
+      const id = typeof c.id === 'string' ? c.id : '?', b = (m) => bad('contract ' + id + ' ' + m);
+      if (!/^c[a-z0-9]{1,12}$/.test(id)) b('id'); else if (seen.has(id)) b('duplicate id'); else seen.add(id);
+      if (!C.kinds.includes(c.kind)) b('kind ' + c.kind);
+      if (!partyOk(c.party)) b('party ' + c.party);
+      if (!['proposed', 'declined', 'active', 'ended', 'breached'].includes(c.status)) b('status ' + c.status);
+      const T = c.terms;
+      if (!T || typeof T !== 'object') { b('terms'); continue; }
+      if (T.dir !== 'pay' && T.dir !== 'receive') b('terms.dir');
+      for (const k of ['monthly', 'upfront', 'exitPenalty']) if (!nn(T[k])) b('terms.' + k + ' is not an integer of agorot ≥ 0');
+      if (!nn(T.shareBp) || T.shareBp > 10000) b('terms.shareBp');
+      if (!nn(T.noticeMonths) || T.noticeMonths > C.maxNoticeMonths) b('terms.noticeMonths');
+      if (!nn(c.k) || !nn(c.missed)) b('counters');
+      if (c.status === 'proposed' || c.status === 'declined') { if (c.start != null || c.k !== 0) b('a proposal has started'); }
+      else {
+        if (!nn(c.start)) b('start'); else if (isInt(ck0.day) && c.start > ck0.day) b('starts after today');
+        if (c.end != null && (!nn(c.end) || c.end < c.start)) b('end');
+        if (c.ending != null && (typeof c.ending !== 'object' || !nn(c.ending.at) || typeof c.ending.reason !== 'string')) b('ending');
+      }
+      if (!Array.isArray(c.history) || c.history.length > C.maxHistory || c.history.some((r) => !Array.isArray(r) || r.length !== 3 || !isInt(r[0]) || typeof r[1] !== 'string' || !isInt(r[2]))) b('history');
+    }
+    if (st.contracts.filter((c) => c && c.status === 'active').length > C.maxActive) bad('too many active contracts');
   }
   return p;
 }
@@ -433,6 +467,12 @@ export function problems(st) {
  *               the schema-5 collapse) loses the dangling loan id; `folded` records the month when an arrangement runs
  *   fixture     tests/fixtures/lifesim/golden-schema5.json → saves[] (ten complete schema-5 save texts written by the
  *               untouched 9979282 code; tests/lifesim_fixes.test.mjs section G loads, checks and plays each one)
+ *
+ * 6 → 7 (chapters 4–9, docs/life-sim/08-CHAPTERS-4-9.md G3): ONE bump for all six chapters, and nothing else at the top level
+ *   field map   nothing is renamed or removed; every schema-6 field keeps its value; `rules` stays as it was (upgradeRules → 6 on request)
+ *   defaults    contracts = []  (sim/contracts.js: {id, kind, party, status, start, end, terms, k, missed, history …})
+ *   fixture     tests/fixtures/lifesim/golden-schema6.json → saves[] (complete schema-6 save texts written by the untouched 622a01a code;
+ *               tests/lifesim_contracts.test.mjs loads, checks and plays each one)
  */
 export const MIGRATIONS = {
   1: (st) => ({ ...st, schema: 2, work: { ...st.work, partMonths: 0 }, ...schema2Fields() }),
@@ -440,6 +480,7 @@ export const MIGRATIONS = {
   3: migrate3,
   4: (st) => ({ ...st, schema: 5, ...schema5Fields(Number.isInteger(st.month) && st.month > 0 ? st.month : 0) }),
   5: migrate5,
+  6: (st) => ({ ...st, schema: 7, ...schema7Fields() }),
 };
 function migrate5(st) {
   const out = { ...st, schema: 6 };

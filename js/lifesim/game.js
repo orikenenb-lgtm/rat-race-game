@@ -123,7 +123,7 @@ export function boardView(st) {
   return {
     date: clock.dateOf(st.clock.day), dateText: clock.dateText(st.clock.day), age: ageYears(st), status: st.status,
     flow: st.flow.state, allowed: allowed(st), turn: st.board.turn, pos: st.board.pos, laps: st.board.laps,
-    squares: board.squares(), current: st.flow.cur ? { id: st.flow.cur.id, kind: st.flow.cur.kind, dice: st.flow.cur.dice || null, to: st.flow.cur.to == null ? null : st.flow.cur.to } : null,
+    squares: board.squares(st), current: st.flow.cur ? { id: st.flow.cur.id, kind: st.flow.cur.kind, dice: st.flow.cur.dice || null, to: st.flow.cur.to == null ? null : st.flow.cur.to } : null,
     cash: st.household.cash, netWorth: netWorth(st), netWorthBook: netWorthBook(st), outgo: v.outgo, job: st.job ? st.job.id : null,
     // netWorth is the conservative number (assets at what they would fetch today); netWorthBook carries them at what was paid
     assets: st.assets.filter((a) => a.status === 'active').map((a) => ({ id: a.id, kind: a.kind, name: a.name, book: a.book, realisable: realisable(a) })),

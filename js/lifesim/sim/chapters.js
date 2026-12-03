@@ -74,7 +74,7 @@ const HOLDS = {
   grow: (st, g, gw) => netWorth(st) >= growNeed(st, g, gw),
 };
 function openChapter(st, n) {
-  const w = st.world, c = chapterOf(n);
+  const w = st.world, c = chapterOf(n, st.rules);
   w.chapter = n; w.opened[n] = st.month; w.goals[n] = newGoals(st);
   if (!w.countries.includes(c.country)) w.countries.push(c.country);
   remember(st, c.country, null, 'chapter-open', { n });       // never st.log: a life on older rules keeps its log byte for byte (golden tests)
@@ -90,10 +90,10 @@ export function updateChapters(st, netSalary, missedNow, more = {}) {
   if (netSalary > 0 && (more.level | 0) >= 2) w.career.senior = (w.career.senior | 0) + 1;      // a salary month at level 2 or above (the depth goal), whatever chapter is played
   if (w.month && w.month.m === st.month && w.month.rent) w.rentN = (w.rentN | 0) + 1;            // a month in which a tenant paid (the depth goal), whatever chapter is played
   if (w.chapter === 1) {
-    if (st.goals.completedMonth != null && w.opened[2] == null && chapterOf(2).status === 'built') { openChapter(st, 2); out.opened = 2; }
+    if (st.goals.completedMonth != null && w.opened[2] == null && chapterOf(2, st.rules).status === 'built') { openChapter(st, 2); out.opened = 2; }
     return out;
   }
-  const ch = chapterOf(w.chapter), gw = w.goals[w.chapter]; if (!ch || !ch.goals || !gw) return out;
+  const ch = chapterOf(w.chapter, st.rules), gw = w.goals[w.chapter]; if (!ch || !ch.goals || !gw) return out;
   const mo = w.month && w.month.m === st.month ? w.month : { rent: false, abroad: false, delegated: false }, biz = w.bizRan === st.month;
   const now = { clean: st.arrears.balance === 0 && !missedNow };
   gw.c.clean = now.clean ? gw.c.clean + 1 : 0;
@@ -112,7 +112,7 @@ export function updateChapters(st, netSalary, missedNow, more = {}) {
   const need = goalsNeeded(goals.length, ch.needBp), holding = goals.filter((g) => gw.done[g.id] != null).length >= need;
   if (gw.completed == null && holding && st.arrears.balance === 0 && !st.arrangement) {
     gw.completed = st.month; remember(st, ch.country, null, 'chapter-done', { n: ch.n });
-    const next = chapterOf(ch.n + 1);
+    const next = chapterOf(ch.n + 1, st.rules);
     if (next && next.status === 'built' && w.opened[next.n] == null) { openChapter(st, next.n); out.opened = next.n; }
   }
   return out;
@@ -152,7 +152,7 @@ const PROGRESS = {
  * {chapter, name, total, need, done:[ids], missing:[ids], holding, completedMonth, opened, rows:[…], tracks, rule}
  */
 export function goalsOf(st, n) {
-  const ch = chapterOf(n), w = st.world; if (!ch || ch.status !== 'built' || w.opened[n] == null) return null;
+  const ch = chapterOf(n, st.rules), w = st.world; if (!ch || ch.status !== 'built' || w.opened[n] == null) return null;
   if (n === 1) { const s = chapterStatus(st); return { ...s, name: ch.name, opened: 0 }; }
   const gw = w.goals[n], goals = goalsOfLife(st, ch), total = goals.length, need = goalsNeeded(total, ch.needBp);
   const rows = goals.map((g) => ({ id: g.id, track: g.tracks[0], tracks: g.tracks.slice(), trackNames: g.tracks.map((t) => TRACKS[t]), text: textOf(st, g), keep: g.keep, done: gw.done[g.id] != null,
@@ -168,8 +168,8 @@ export function goalsOf(st, n) {
  */
 export function chapterList(st) {
   const w = st.world;
-  return CHAPTERS.map((c) => {
-    const completed = c.n === 1 ? st.goals.completedMonth : w.goals[c.n] ? w.goals[c.n].completed : null;
+  return CHAPTERS.map((c0) => {
+    const c = chapterOf(c0.n, st.rules), completed = c.n === 1 ? st.goals.completedMonth : w.goals[c.n] ? w.goals[c.n].completed : null;
     const status = c.status !== 'built' ? 'planned' : w.opened[c.n] == null ? 'locked' : completed != null ? 'done' : 'current';
     return { n: c.n, name: c.name, country: c.country, status, built: c.status === 'built', opened: w.opened[c.n] == null ? null : w.opened[c.n], completed: status === 'done' ? completed : null, adds: c.adds.slice(), current: c.n === w.chapter };
   });
