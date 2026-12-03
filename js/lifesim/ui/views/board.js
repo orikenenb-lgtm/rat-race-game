@@ -139,12 +139,12 @@ function sidePanels(ctx, bv) {
     const hv = bv.home, HU = (ctx.ui.home = ctx.ui.home || { months: 240, down: 0 }), why = ready ? null : 'אפשר להחליט כשהלוח מוכן.';
     if (!hv.owner) {
       const o = hv.offer, sel = (k, v) => () => { HU[k] = v; ctx.redraw(); };
-      out.push(h('section', { class: 'ls-panel ls-home', 'aria-labelledby': 'lsHomeH', id: 'lsHome' },
+      out.push(h('section', { class: 'ls-panel ls-ch7home', 'aria-labelledby': 'lsHomeH', id: 'lsHome' },
         h('h2', { id: 'lsHomeH' }, 'הבית: ', o.name),
         h('p', null, 'מחיר ', h('b', null, money(o.price)), hv.inspected && o.defect > 0 ? ' · נמצא ליקוי בבדיקה, ו־80% מעלות התיקון יורדים מהמחיר' : hv.inspected ? ' · הבדיקה לא מצאה ליקוי' : ' · עוד לא נבדקה', ' · שכר הדירה היום ', money(hv.rentNow), ' · עלויות הבית (ועד בית, ארנונה, ביטוח) ', money(o.run), ' לחודש'),
         hv.decision ? h('p', { class: 'note' }, hv.decision.choice === 'rent' ? 'נרשמה החלטה: להמשיך לשכור. אפשר לחזור לזה בכל חודש.' : 'נרשמה החלטה: קנייה.') : h('p', { class: 'note' }, 'החלטה על בית נרשמת בלוח: לקנות, או להמשיך לשכור. שתיהן החלטות.'),
         h('div', { class: 'acts', role: 'group', 'aria-label': 'תקופת המשכנתה' }, [180, 240, 300].map((m) => h('button', { k: 'home-months-' + m, class: HU.months === m ? 'on' : '', 'aria-pressed': String(HU.months === m), act: sel('months', m) }, MONTHS_NAME[m]))),
-        h('ul', { class: 'ls-home-tracks' }, hv.compare.filter((c) => c.months === HU.months).map((c) => h('li', { 'data-track': c.track },
+        h('ul', { class: 'ls-ch7home-tracks' }, hv.compare.filter((c) => c.months === HU.months).map((c) => h('li', { 'data-track': c.track },
           h('b', null, trackName(c.track, c.spreadBp)), ' — ', c.rateBp ? ['ריבית ', pct(c.rateBp), ', החזר ', money(c.payment), ' בחודש, מראש ', money(c.cash)] : '', c.ok ? '' : [' · ', c.text || ''],
           h('br'), h('span', { class: 'note' }, TRACK_TEXT[c.track]),
           c.ok ? h('div', { class: 'acts' }, h('button', { k: 'home-buy-' + c.track, disabledWhy: why, act: ready ? () => ctx.propose('home-buy', { track: c.track, months: HU.months, downBp: HU.down || null, checked: hv.inspected }) : null }, 'לקנות במסלול הזה…')) : null))),
@@ -153,7 +153,7 @@ function sidePanels(ctx, bv) {
           h('button', { k: 'home-rent', disabledWhy: why, act: ready ? () => ctx.propose('home-rent', {}) : null }, 'להמשיך לשכור…'))));
     } else {
       const l = hv.loan;
-      out.push(h('section', { class: 'ls-panel ls-home', 'aria-labelledby': 'lsHomeH', id: 'lsHome' },
+      out.push(h('section', { class: 'ls-panel ls-ch7home', 'aria-labelledby': 'lsHomeH', id: 'lsHome' },
         h('h2', { id: 'lsHomeH' }, 'הבית: ', hv.name),
         h('p', null, num(hv.months), ' חודשים בבית · הבית עולה ', num(Math.round(hv.share / 100)), '% מההכנסה נטו · עלויות הבית ', money(hv.running), ' לחודש', hv.status === 'listed' ? ' · מוצע למכירה' : ''),
         l ? h('p', null, 'משכנתה — ', trackName(l.track, l.track === 'prime' ? l.rateBp - hv.prime : 0), ': נשאר ', money(l.balance), ', ריבית ', pct(l.rateBp), ', החזר ', money(l.payment), ' בחודש, עוד ', num(l.monthsLeft), ' חודשים',
@@ -212,7 +212,7 @@ function sidePanels(ctx, bv) {
   if (bv.xport && bv.xport.rows.length) out.push(h('section', { class: 'ls-panel ls-xport', 'aria-labelledby': 'lsXoH', id: 'lsXorders' },        // [ch8]
     h('h2', { id: 'lsXoH' }, 'הזמנות מעבר לים'),
     h('ul', { class: 'ls-lines' }, bv.xport.rows.map((r) => h('li', { 'data-order': r.id }, r.text,
-      r.dueInDays != null ? ' · עוד ' + num(r.dueInDays) + ' ימים' + (r.stage === 'prod' ? ' למשלוח ולתשלום' : ' לתשלום') : r.lateInDays != null ? ' · עוד ' + num(r.lateInDays) + ' ימים' : '', r.hedged ? ' · שער קבוע' : '', r.lc ? ' · מכתב אשראי' : '',
+      r.dueInDays != null ? [' · עוד ', num(r.dueInDays), ' ימים', r.stage === 'prod' ? ' למשלוח ולתשלום' : ' לתשלום'] : r.lateInDays != null ? [' · עוד ', num(r.lateInDays), ' ימים'] : null, r.hedged ? ' · שער קבוע' : '', r.lc ? ' · מכתב אשראי' : '',
       r.canHedge ? h('button', { k: 'xp-hedge-' + r.id, class: 'ls-link', disabledWhy: why0(ready), act: ready ? () => ctx.propose('export-hedge', { id: r.id }) : null }, 'לקבע שער…') : null,
       r.canCancel ? h('button', { k: 'xp-cancel-' + r.id, class: 'ls-link', disabledWhy: why0(ready), act: ready ? () => ctx.propose('export-cancel', { id: r.id }) : null }, 'לבטל…') : null)))));
   if (bv.supply && bv.supply.on) {                                       // [ch10] chapter 10: the supplier far away — an offer on the table (size, terms, freight, rate), the line's stock, the orders
