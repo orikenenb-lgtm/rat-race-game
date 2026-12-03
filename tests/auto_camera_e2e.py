@@ -548,7 +548,7 @@ async def start_world(pg, world):
 RAILFIT = """() => import('/js/ui.js').then(u => { const vis = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
   const R = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
   const ov = (a, b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 1 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 1;
-  const blocks = [['home', '#homeBtn'], ['map', '#hWorld'], ['more', '#hudMoreBtn'], ['stats', '#hud .hstats'], ['meter', '#hGoal'], ['mentor', '#mentor'], ['controls', '#bar .ctrls']]
+  const blocks = [['home', '#homeBtn'], ['map', '#hWorld'], ['more', '#hudMoreBtn'], ['stats', '#hud .hstats'], ['meter', '#hGoal'], ['mentor', '#mentor'], ['controls', '#bar .ctrls'], ['note', '#rnote']]
     .map(([n, s]) => [n, document.querySelector(s)]).filter(([, e]) => vis(e)).map(([n, e]) => ({ n, r: R(e) }));
   const tools = [...document.querySelectorAll('#boardTools > .ibtn')].filter(vis).map(e => ({ n: e.id, r: R(e) }));
   const all = [...blocks, ...tools]; const over = [];
