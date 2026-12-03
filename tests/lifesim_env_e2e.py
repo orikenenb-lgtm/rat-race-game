@@ -508,7 +508,7 @@ async def sec_budget(b):
                 pg.on('response', lambda r: asyncio.ensure_future(on_resp(r)))
                 await pg.goto(f"{QA}env={env}&q={q}&{E['key']}={dress}&who={who}"); await stage_ready(pg, npc=True); await pg.wait_for_timeout(600); await adv(pg, 0.5)
                 st = await ev(pg, f"{ST}.stats()"); t = sum(sizes.values()) / 1048576; glb = {k: v for k, v in sizes.items() if k.endswith('.glb')}
-                hero = [k for k in glb if k.startswith('hero-n') and 'anims' not in k]; other = [k for k in glb if k.startswith(('parent-', 'friend-', 'manager-', 'mentor-', 'colleague-', 'local-')) and 'anims' not in k]
+                hero = [k for k in glb if k.startswith('hero-n') and 'anims' not in k]; other = [k for k in glb if k.startswith(('parent-', 'friend-', 'manager-', 'mentor-', 'colleague-', 'local-', 'realtor-')) and 'anims' not in k]
                 rightfiles = len(hero) == 1 and len(other) == 1 and all(k.endswith(suffix[q]) and (q != 'high' or not k.endswith(('-lo.glb', '-md.glb'))) for k in hero + other) and (who != 'friend-f' or other[0].startswith('friend-f-') or other[0] == 'friend-f.glb')
                 out[key] = {'totalMB': round(t, 2), 'bytes': sum(sizes.values()), 'files': len(sizes), 'models': glb, 'props': st['props'], 'shadowMap': st['shadowMap'], 'drawCalls': st['drawCalls'], 'triangles': st['triangles'], 'geometries': st['geometries'], 'textures': st['textures'], 'programs': st['programs']}
                 check(t <= LIMIT[q] and rightfiles, f'budget {env} / {dress} / {q}{"" if who == E["who"] else " / " + who}: {t:.2f} MiB in {len(sizes)} files in all — three.js, the code, the player, the other person, {st["props"]["wanted"]} props; uncompressed, as this server sends them{"" if LIMIT[q] > 50 else f" (limit {LIMIT[q]} MiB)"}; models: {", ".join(sorted(hero + other))}')
@@ -574,7 +574,7 @@ async def fail_any(b):
         await shot(pg, f'fail_props_{env}_390'); await ctx.close()
     for env in [e for e in NEW if e in ENVS]:
         # [life-env2] the environment's own module, the player's model, the other person's files: each failure ends in a usable list or a stand-in
-        E = ENVS[env]; ctx, pg = await new_page(b, P390, name='fail-def-' + env, touch=True); await pg.route('**/view3d/env-*.js', lambda r: r.abort() if 'env-views' not in r.request.url and 'env-home' not in r.request.url and 'env-flat' not in r.request.url else r.continue_())
+        E = ENVS[env]; ctx, pg = await new_page(b, P390, name='fail-def-' + env, touch=True); await pg.route('**/view3d/env-*.js', lambda r: r.abort() if 'env-views' not in r.request.url and not r.request.url.split('?')[0].endswith(('/env-home.js', '/env-flat.js')) else r.continue_())
         await pg.goto(f"{QA}env={env}&q=low"); await pg.wait_for_selector('#qaApp[data-status="failed"]')
         check(await pg.locator('#qeActions .qe-act:not([disabled])').count() == E['acts'] and await pg.locator('canvas').count() == 0 and await pg.locator('[data-k="qe-retry"]').count() == 1, f'fail ({env}): when the environment\'s own module does not arrive the page falls back to the list of {E["acts"]} actions and offers to try again')
         await ctx.close()

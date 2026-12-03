@@ -7,15 +7,15 @@
 // and writes its decision down. The other five are the reserve, the clean months, the growth and two that a life reaches its own way (responsibility for others, income that is not one leg).
 // Every number is relative to the player's own month (`growUnit`) or to the household's net income — no goal names a shekel amount. Texts are impersonal (G11).
 export const CHAPTER7_GOALS = Object.freeze([
-  { id: 'home', kind: 'home', must: true, tracks: ['assets', 'stability', 'career', 'business'], keep: 'once', months: 18, shareBp: 3500, cushion: 4,
+  { id: 'home', kind: 'home', must: true, tracks: ['assets', 'stability', 'career', 'business'], keep: 'once', months: 12, shareBp: 3500, cushion: 2,
     text: 'החלטה על בית שנעשתה עם המספרים, ושנה אחריה: מה שהבית עולה בחודש (שכירות, או החזר משכנתה ועלויות הבית) לא עובר 35% מההכנסה נטו, ובחשבון כרית של שלושה חודשי הוצאות' },
   { id: 'lead', kind: 'lead', tracks: ['career', 'business'], keep: 'once', level: 3, months: 6,
     text: 'אחריות על אחרים: דרגה 3 בעבודה, או שישה חודשים שבהם נכס או עסק שלך נוהל בידי מישהו אחר והשאיר רווח' },
   { id: 'sources', kind: 'sources', tracks: ['assets', 'business', 'stability'], keep: 'once', sources: 2, months: 6, strong4: { months: 12, bp: 12000 },
     text: 'הכנסה שלא עומדת על רגל אחת: שישה חודשים עם שני מקורות הכנסה שונים (משכורת, עסק, שכר דירה), או שנה שבה מקור אחד מכסה את ההוצאות פי 1.2' },
-  { id: 'reserve', kind: 'reserve', tracks: ['stability'], keep: 'held', months: 6, propMonths: 2,
+  { id: 'reserve', kind: 'reserve', tracks: ['stability'], keep: 'held', months: 3, propMonths: 1,
     text: 'כרית ביטחון: חמישה חודשי הוצאות בחשבון, ועוד חודשיים של עלויות קבועות לכל נכס להשכרה, בלי מינוס' },
-  { id: 'clean', kind: 'clean', tracks: ['stability'], keep: 'held', months: 18, regain: 4,
+  { id: 'clean', kind: 'clean', tracks: ['stability'], keep: 'held', months: 12, regain: 3,
     text: '12 חודשים רצופים בפרק הזה בלי חשבון שלא שולם ובלי פיגור בהלוואה' },
   { id: 'grow', kind: 'grow', tracks: ['assets', 'career'], keep: 'held', months: 6, months5: 6, words: { 6: 'שישה' }, floor5: true, ownOnly5: true, unit5: 'own', baseBp5: 3500,
     text: 'השווי הנקי גדל ב{months} חודשי הוצאות מאז שהפרק נפתח', text5: 'השווי הנקי גדל מאז שהפרק נפתח ב{months} חודשי הוצאות, ולא פחות ממה שהיה כשהפרק נפתח' },
