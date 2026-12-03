@@ -35,6 +35,8 @@ export const BOARD = Object.freeze({
     career: { level: 'A', name: 'שיחה בעבודה' },
     // chapter 4 (08 §0 "The board"): the errand square 1 becomes the partners' table from the month chapter 4 opens (RULES ≥ 6 only; `ringFor`)
     ptn: { level: 'A', name: 'שולחן השותפים' },
+    // chapter 7: the errand square 14 becomes the home (viewings and the decision of the chapter) from the month chapter 7 opens   [ch7]
+    hom: { level: 'A', name: 'הבית' },
   }),
   // RULES ≥ 5 — A SMALL REAL CHOICE ON THE ONE-LINE SQUARES (03-ECONOMY §24): a quiet day, money that comes back, the
   // economic news and a meeting in the street each offer two ways, with a trade-off the game already models — energy,
@@ -48,7 +50,7 @@ export const BOARD = Object.freeze({
     people: Object.freeze({ a: { label: 'לשבת לקפה ביחד', cost: 25, energy: 1 }, b: { label: 'להגיד שלום ולהמשיך' } }),
   }),
   /** the two ways of a chapter's own square (RULES ≥ 6) — kept apart so that the squares of rules 5 are exactly the four above */
-  chapterChoices: Object.freeze({ ptn: Object.freeze({ a: { label: 'לשבת עם השותף על המספרים', energy: -1, sync: true }, b: { label: 'להשאיר את זה לטלפון' } }) }),
+  chapterChoices: Object.freeze({ hom: Object.freeze({ a: { label: 'לצאת לראות דירה', energy: -1, view: true }, b: { label: 'להשאיר את זה לטלפון' } }), ptn: Object.freeze({ a: { label: 'לשבת עם השותף על המספרים', energy: -1, sync: true }, b: { label: 'להשאיר את זה לטלפון' } }) }),
   // RULES ≥ 5 — THE FIRST SIX TURNS OF A LIFE ARE SCHEDULED, NOT ROLLED (03-ECONOMY §20.3): the pawn visits, in order, a
   // meeting in the street (while the first job application is decided), the college, the bank, a small spend that is a
   // choice, the shop street and one more small choice — so each of the first thirty days has something to decide. The

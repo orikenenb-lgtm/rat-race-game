@@ -29,6 +29,7 @@ import { monthlyOutgo, livingCost } from './credit.js';
 import { remember } from './history.js';
 import { carryCost } from './property.js';
 import { lessonHeld, partnerBestMonths } from './partnership.js';
+import { tickMonths as homeTick, shareBp as homeShare, stateOf as homeRecord, homeOf } from './home.js';      // [ch7]
 import { render, formOf } from '../lang.js';
 
 export { CHAPTERS, chapterOf, TRACKS, remember, goalsFor };
@@ -75,6 +76,7 @@ const HOLDS = {
   clean: (st, g, gw, now) => (gw.done.clean != null ? now.clean : gw.c.clean >= (gw.lost.clean != null ? g.regain : g.months)),
   grow: (st, g, gw) => netWorth(st) >= growNeed(st, g, gw),
   partner: (st) => lessonHeld(st),                                 // chapter 4 (sim/partnership.js): the `must` goal
+  home: (st, g, gw) => (gw.c.home | 0) >= g.months,                // [ch7] chapter 7 (sim/home.js): the `must` goal — a documented decision, held a year within the share of the income, with a cushion
 };
 function openChapter(st, n) {
   const w = st.world, c = chapterOf(n, st.rules);
@@ -106,6 +108,7 @@ export function updateChapters(st, netSalary, missedNow, more = {}) {
   // one strong source: what work and business brought this month covered everything the household spent, 1.2 times over
   const sg = ch.goals.find((g) => g.strong4); if (sg && v4(st)) { const earned = netSalary + (more.bizNet | 0), spent = spentIn(st, st.month); if (earned > 0 && earned * 10000 >= spent * sg.strong4.bp) gw.c.strong = (gw.c.strong | 0) + 1; }
   if (mo.delegated || (w.bizProfit === st.month)) gw.c.lead += 1;
+  if (ch.goals.some((g) => g.kind === 'home')) gw.c.home = homeTick(st, gw.c.home | 0, now);      // [ch7]
   const goals = goalsOfLife(st, ch);
   for (const g of goals) {
     const ok = !!HOLDS[g.kind](st, g, gw, now);
@@ -129,6 +132,9 @@ export function markBusiness(st, ran, profit) {
 }
 
 const PROGRESS = {
+  home: (st, g, gw) => { const have = gw.c.home | 0, rec = homeRecord(st), own = homeOf(st), sh = Math.round(homeShare(st) / 100);
+    return { have, need: g.months, unit: 'months', progress: `${rec && rec.decision ? (rec.decision.choice === 'buy' ? 'החלטה: קנייה' : 'החלטה: להמשיך לשכור') : 'עוד לא נרשמה החלטה'} · חודשים בתוך המסגרת: ${Math.min(have, g.months)} מתוך ${g.months} · הבית עולה ${sh}% מההכנסה נטו${own ? '' : ' (שכירות)'}`,
+      counts: `נספר חודש שבו נרשמה החלטה על בית (קנייה, או להמשיך לשכור — עם המספרים של דירה אמיתית שהוצעה), מה שהבית עולה בחודש לא עובר ${g.shareBp / 100}% מההכנסה נטו, בחשבון יש ${g.cushion} חודשי הוצאות, ואין חשבון שלא שולם או הסדר חוב. ${g.months} חודשים כאלה ברצף, ונספר` }; },
   partner: (st, g) => { const have = partnerBestMonths(st); return { have, need: g.months, unit: 'months', progress: `שותפות בכתב: ${Math.min(have, g.months)} מתוך ${g.months} חודשים` + (lessonHeld(st) ? ' · נספר' : ''),
     counts: `נספר כשהייתה שותפות כתובה, עם סעיף יציאה, שנמשכה ${g.months} חודשים בלי מחלוקת שלא נסגרה בזמן; או כשסעיף היציאה שלה כובד עד הסוף אחרי ${g.lessonMonths} חודשים. שותפות בעל פה, בלי נייר, לא נספרת. זה היעד שאי אפשר להשלים את הפרק בלעדיו, ויש לו דרך לכל מסלול: שותף בחנות, או מיזם משותף שאפשר להיכנס אליו בעבודה בלבד.` }; },
   step: (st, g) => ({ have: st.world.career.top, need: g.level, unit: 'level', progress: `דרגה ${Math.max(1, st.world.career.top)} מתוך ${g.level}` + (Object.keys(st.world.certs).length ? ' · יש תעודה' : ' · אין תעודה') + ` · עסק: ${Math.min(bizMonths(st), g.bizMonths)} מתוך ${g.bizMonths} חודשים`,
@@ -182,3 +188,15 @@ export function chapterList(st) {
 }
 /** True when the last built chapter was completed and the next one is only a plan. */
 export const atEndOfBuilt = (st) => { const l = chapterList(st), cur = l.find((c) => c.n === st.world.chapter); return !!cur && cur.status === 'done' && !l.some((c) => c.status === 'current'); };
+
+/**
+ * TEST SEAM [ch7]: open chapter `n` of this life NOW, as if every chapter before it was played and completed this month. The real order is 4 → 5 → 6 → 7; until the
+ * chapters in between exist this is how the chapter is tested and balanced (tests/lifesim_ch7.test.mjs, tools/lifesim-chapters.mjs). Call it inside `withChapters` with a table in
+ * which the chapters between are `built` (a life that is saved and loaded is checked against the table that is current then). Nothing in the game calls it. → true when it opened
+ */
+export function seamOpen(st, n) {
+  const w = st.world; if (!w || w.opened[n] != null || n <= w.chapter) return false;
+  for (let k = w.chapter + 1; k < n; k++) { w.opened[k] = st.month; w.goals[k] = { ...newGoals(st), completed: st.month }; }
+  const cur = w.goals[w.chapter]; if (cur && cur.completed == null) cur.completed = st.month;
+  openChapter(st, n); return true;
+}

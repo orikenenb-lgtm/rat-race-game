@@ -9,7 +9,8 @@ import { BOARD } from './content/board.js';
 import { propsRealisable, propsBook } from './sim/property.js';
 import { fundRealisable, fundBook } from './sim/invest.js';
 import { MARKET } from './content/invest/fund.js';
-import { PROPERTY } from './content/property/market.js';
+import { PROPERTY, HOME_KIND } from './content/property/market.js';
+import { homeProblems } from './sim/home.js';                   // [ch7]
 import { chapterOf, goalsFor } from './content/chapters/index.js';
 import { CHAPTER1_GOALS } from './content/chapters/ch1.js';
 
@@ -169,7 +170,7 @@ export function problems(st) {
   if (!st.rng || typeof st.rng !== 'object') bad('rng'); else for (const n of STREAMS) if (!isInt(st.rng[n]) || st.rng[n] < 0 || st.rng[n] > 0xffffffff) bad('rng.' + n);
   const h = st.household || {};
   if (!isInt(h.cash)) bad('cash not an integer'); else if (h.cash < 0) bad('cash below zero');
-  if (!h.housing || !['family', 'rent', 'room'].includes(h.housing.kind) || !isInt(h.housing.cost) || h.housing.cost < 0) bad('housing');
+  if (!h.housing || !['family', 'rent', 'room', 'own'].includes(h.housing.kind) || !isInt(h.housing.cost) || h.housing.cost < 0) bad('housing');
   if (!ECON.lifestyles.includes(h.lifestyle)) bad('lifestyle');
   if (!st.person || typeof st.person !== 'object') bad('person');
   else if (!['m', 'f', 'n'].includes(st.person.gender)) bad('person gender');
@@ -332,7 +333,7 @@ export function problems(st) {
     const loans = Array.isArray(st.loans) ? st.loans : [], secures = new Set();
     for (const p of w.props) {
       if (!p || typeof p.id !== 'string') continue;
-      const K = PROPERTY.kinds[p.kind];
+      const K = p.home === true ? HOME_KIND : PROPERTY.kinds[p.kind];      // [ch7] the home is not one of the kinds on offer
       if (!K) { bad('property ' + p.id + ' kind'); continue; }
       if (p.loanId != null) {
         const l = loans.find((x) => x && x.id === p.loanId);
@@ -365,6 +366,7 @@ export function problems(st) {
     }
     if (st.goals && st.goals.done && typeof st.goals.done === 'object') for (const id of Object.keys(st.goals.done)) if (!CHAPTER1_GOALS.some((g) => g.id === id)) bad('chapter 1 has no goal ' + id);
     if (!isInt(w.career.senior) || w.career.senior < 0 || !isInt(w.bizRanN) || w.bizRanN < 0 || !isInt(w.bizProfitN) || w.bizProfitN < 0 || w.bizProfitN > w.bizRanN || !isInt(w.rentN) || w.rentN < 0) bad('world depth counters');
+    for (const m of homeProblems(st)) bad(m);                      // [ch7] the home the player lives in: its record, its mortgage track, the housing it replaces
   }
   // ---- the books agree with the state
   if (!st.ledger || !st.ledger.bal) bad('ledger'); else {

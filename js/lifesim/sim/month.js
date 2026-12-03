@@ -35,6 +35,7 @@ import { updateGoals, markOwn } from './goals.js';
 import { openStake, yieldStake, closeStake } from './business.js';
 import * as contracts from './contracts.js';
 import * as partnership from './partnership.js';
+import * as home from './home.js';                                // [ch7]
 import { milestones } from '../advisor.js';
 import { stepMarket, stepFund, draw } from './invest.js';
 import { S, indexed, fmt } from '../money.js';
@@ -128,6 +129,8 @@ function storyCtx(st, choice, rec, card, followUp) {
       propose: (args) => partnership.propose(st, args), sign: (tag) => partnership.signTag(st, tag), decline: (tag) => partnership.declineTag(st, tag), signKind: (w) => partnership.signKind(st, w), declineAll: () => partnership.declineAll(st),
       leaves: () => partnership.leavesNow(st), paper: () => partnership.paperNow(st), resolve: (how) => partnership.resolveNow(st, how), view: () => partnership.view(st),
     }),
+    // v1.5 — chapter 7 [ch7]: the home (sim/home.js). A card asks for a viewing, an inspection, the written decision to keep renting, or what to do with a repair; a purchase, a refinancing and a sale are board decisions.
+    home: Object.freeze({ view: () => home.viewing(st), inspect: () => home.inspect(st), rent: () => home.decideRent(st), repair: () => home.repairNow(st), quotes: () => home.quotes(st), leave: () => home.leave(st) }),
     day: st.clock ? st.clock.day : null,
     note: (t, d = null) => note(st, String(t), d),
   };

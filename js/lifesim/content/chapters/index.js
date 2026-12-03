@@ -11,6 +11,7 @@ import { CHAPTER1_GOALS, TRACKS } from './ch1.js';
 import { CHAPTER2_GOALS } from './ch2.js';
 import { CHAPTER3_GOALS } from './ch3.js';
 import { CHAPTER4_GOALS } from './ch4.js';
+import { CHAPTER7_GOALS } from './ch7.js';                       // [ch7]
 
 export { TRACKS };
 const planned = (n, name, country, adds, fromRules = null) => Object.freeze({ n, name, country, status: 'planned', needBp: 8000, goals: null, adds: Object.freeze([adds]), opens: Object.freeze([]), ...(fromRules ? { fromRules } : {}) });
@@ -26,7 +27,8 @@ export const CHAPTERS = Object.freeze([
     adds: Object.freeze(['הסכם שותפות: החלטות משותפות, חלוקת רווח, וסעיף יציאה שצריך לכבד.']), opens: Object.freeze([]) }),
   planned(5, 'עובדים', 'il', 'גיוס ושכר: עובדים שאפשר לאבד, ומנהל שהעסק תלוי בו.', 6),
   planned(6, 'סניף שני', 'il', 'מקום שני: מלאי שמתחלק, זמן נסיעה, ומי מחליט כשלא נמצאים.', 6),
-  planned(7, 'בית', 'il', 'בית למגורים: חוב ארוך וסיכון ריבית מול שכירות.', 6),
+  Object.freeze({ n: 7, name: 'בית', country: 'il', status: 'built', needBp: 8000, goals: CHAPTER7_GOALS, fromRules: 6, place: 'hom',      // [ch7]
+    adds: Object.freeze(['בית למגורים: חוב ארוך וסיכון ריבית מול שכירות.']), opens: Object.freeze([]) }),
   planned(8, 'לקוח מעבר לים', 'gr', 'מכירה לחו"ל: תנאי תשלום, אשראי ללקוח וחשיפה למטבע.', 6),
   planned(9, 'משפחה', 'il', 'אנשים שתלויים בך: ביטוחים, זמן, והחלטות שכבר אינן רק שלך.', 6),
   planned(10, 'ספק רחוק', 'es', 'שרשרת אספקה: מקדמות, עיכובי משלוח ומלאי ביטחון.'),

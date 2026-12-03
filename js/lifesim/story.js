@@ -101,7 +101,7 @@ export function init(st, opts = {}) {
 /* ---------------------------------------------------------------- the condition language (data → boolean, on state only) */
 // the estimate of a month's outgo behind `cashMonths`. A life on rules ≥ 5 reads the table bills day really charges
 // (credit.livingTable: a room in a shared flat costs more than ECON.living.room says); an older life keeps its estimate.
-const outgoOf = (st) => { const h = st.household, table = (st.rules | 0) >= 5 ? livingTable(st) : ECON.living[h.housing.kind]; return h.housing.cost + table[h.lifestyle] * AG + (h.obligation ? h.obligation.amount : 0); };
+const outgoOf = (st) => { const h = st.household, table = (st.rules | 0) >= 5 ? livingTable(st) : ECON.living[h.housing.kind === 'own' ? 'rent' : h.housing.kind]; return h.housing.cost + table[h.lifestyle] * AG + (h.obligation ? h.obligation.amount : 0); };
 const memCount = (p, tag) => p.memory.reduce((n, x) => n + (x.tag === tag ? 1 : 0), 0);
 /** '@shop' = a shop the player runs right now (sim/business.js); any other id = a share the story itself opened. */
 const shopActive = (st) => Array.isArray(st.assets) && st.assets.some((a) => a && a.kind === 'business' && a.status === 'active');
@@ -115,6 +115,12 @@ const ptnOf = (st) => (Array.isArray(st.contracts) ? st.contracts.find((c) => c 
 const ptnTest = (st, a) => { const c = ptnOf(st), all = Array.isArray(st.contracts) ? st.contracts.filter((x) => x && x.kind === 'partnership' && x.pt) : [];
   switch (a) { case 'active': return !!c; case 'written': return !!c && c.pt.written; case 'open': return all.some((x) => x.status === 'proposed'); case 'ended': return all.some((x) => x.status === 'ended' || x.status === 'breached');
     case 'shop': return !!c && c.pt.mode === 'shop'; case 'venture': return !!c && c.pt.mode === 'venture'; case 'dispute': return !!c && !!c.pt.dispute; case 'ending': return !!c && !!c.ending; default: throw new Error('story: unknown ptn condition ' + a); } };
+/** [ch7] chapter 7 conditions: hom:own · hom:listed · hom:viewed (a viewing happened) · hom:decided · hom:rent (the decision is to keep renting) · hom:prime (a prime-linked mortgage) · hom:rise (the prime is 50 bp or more above the day it was signed)
+ *  · hom:defect (a repair waits) · hom:refi (refinanced) · hom:fixed · hom:cpi. Numbers: homeMonths (months in the home). */
+const homTest = (st, a) => { const w = st.world, p = w && Array.isArray(w.props) ? w.props.find((x) => x && x.home && x.status !== 'sold') || null : null, r = w && w.home ? w.home : null, l = p && p.loanId != null ? st.loans.find((x) => x.id === p.loanId) : null;
+  switch (a) { case 'own': return !!p; case 'listed': return !!p && p.status === 'listed'; case 'viewed': return !!r && r.n > 1; case 'decided': return !!r && !!r.decision; case 'rent': return !!r && !!r.decision && r.decision.choice === 'rent' && !p;
+    case 'prime': return !!l && l.track === 'prime'; case 'fixed': return !!l && l.track === 'fixed'; case 'cpi': return !!l && l.track === 'cpi'; case 'rise': return !!l && l.track === 'prime' && st.macro.primeBp >= p.h.primeAt + 50;
+    case 'defect': return !!p && !!p.request; case 'refi': return !!p && p.h.refi >= 1; case 'loan': return !!l; default: throw new Error('story: unknown hom condition ' + a); } };
 const working = (st) => !!st.job && !st.job.ending;                 // in the notice month the employer no longer asks for anything
 const castOk = (st, S, pid) => { const p = S.people[pid]; return !!p && p.present && p.met && (pid !== 'employer' || working(st)); };
 function value(key, st, S, x) {
@@ -134,6 +140,7 @@ function value(key, st, S, x) {
     case 'count': return S.count[a] || 0;
     case 'lent': return Math.floor((S.lent[a] || 0) / AG);
     case 'staked': return S.assets[a] && S.assets[a].status === 'active' ? Math.floor(S.assets[a].stake / AG) : 0;
+    case 'homeMonths': { const w = st.world, p = w && Array.isArray(w.props) ? w.props.find((x) => x && x.home && x.status !== 'sold') : null; return p ? Math.max(0, st.month - p.sinceM) : 0; }      // [ch7]
     case 'ptnMonths': { const c = ptnOf(st); return c ? Math.max(0, st.month - c.pt.since) : 0; }          // chapter 4: months of the running partnership
     case 'energy': return st.time && Number.isInteger(st.time.energy) ? st.time.energy : 7;
     default: throw new Error('story: unknown number "' + key + '"');
@@ -159,6 +166,7 @@ function atom(c, st, S, x) {
     case 'asset': return assetActive(st, S, a);
     case 'biz': return shopActive(st);
     case 'ptn': return ptnTest(st, a);
+    case 'hom': return homTest(st, a);                                  // [ch7]
     case 'shop': return !!S.shop && a.split(',').includes(S.shop.state);
     case 'opp': return a === 'idle' ? S.opp.started == null || S.opp.ended != null : a === 'active' ? S.opp.started != null && S.opp.ended == null : S.opp.id === a;
     case 'variant': return !!x.variant && a.split(',').includes(x.variant);
@@ -233,6 +241,7 @@ function run(st, S, ev, vr, src, list, r5, out) {
       if (e.payout) { asset('close', id, { back, stake }, memo); A.stake = 0; A.status = 'sold'; A.ended = m; }
       else { asset('yield', id, { value: back, stake }, memo); if (back < stake) A.stake = back; }
     }
+    else if (e.hom) out.push({ type: 'hom', op: e.hom[0], args: e.hom.slice(1), tag: tag(), src });           // [ch7] chapter 7: the story asks the home module (ctx.home)
     else if (e.ptn) out.push({ type: 'ptn', op: e.ptn[0], args: e.ptn.slice(1), tag: tag(), src });           // chapter 4: the story asks the partnership module (ctx.partner)
     else if (e.meet) S.people[e.meet].met = true;
     else if (e.leave) { const p = S.people[e.leave]; p.present = false; p.left = m; S.flags[e.leave + '_left'] = m; }
@@ -573,6 +582,7 @@ export function hook(st, ctx) {
     else if (e.type === 'receive') ctx.receive(e.tag, e.memo, e.amount, e.account);
     else if (e.type === 'time') { if (e.blocks > 0 && ctx.spendBlocks) ctx.spendBlocks(e.blocks, e.label); }
     else if (e.type === 'energy') { if (ctx.addEnergy) ctx.addEnergy(e.delta, e.label); }
+    else if (e.type === 'hom') { if (ctx.home && typeof ctx.home[e.op] === 'function') ctx.home[e.op](...e.args); }      // [ch7]
     else if (e.type === 'ptn') { if (ctx.partner && typeof ctx.partner[e.op] === 'function') ctx.partner[e.op](...e.args); }
     else if (e.type === 'asset') {
       if (ctx.asset) {                                          // CONTRACT-story v1.2: a real asset in the simulation's books

@@ -158,6 +158,19 @@ export const ECON = Object.freeze({
     partner: { quarterMonths: 3, avgMonths: 6, capK: [6, 8, 10], ventureK: [5, 6, 8], shareBps: [2000, 2500, 3000], notices: [3, 3, 6], multiples: [6, 9, 12],
       drawBp: 3500, workRevBp: 400, capRevBp: 250, capLiqBp: 8000, mediationBp: 2500, handshakePremiumBp: 5000, workShareBp: 6500, lastingMonths: 12, lessonMonths: 6,
       rateMinBp: -70, rateSpan: 281, maxProfits: 6 },
+    // chapter 7 (sim/home.js): a home to live in. GAME ASSUMPTIONS, not law: prices at the start price level (they follow the property market like every flat of the
+    // game), one flat purchase-tax rule, one agent fee, three mortgage tracks. Amounts are whole ₪ unless a name ends in Bp.   [ch7]
+    //   kinds     the two flats on offer (offer n is one of them, fixed by the seed): price range [lo, hi, step], the monthly running cost (building committee, municipal tax, building insurance)
+    //   downBp    the smallest own share — of a first home / when another property is owned;   taxBp  the purchase tax: first home / another property (PROPERTY.buy.taxBp)
+    //   tracks    prime: prime + spreadBp, moves with prime · fixed: prime + overBp on the day it is signed (clamped), never moves · cpi: a real rate (prime − underBp, clamped), the balance follows the CPI
+    //   refi      one refinancing per home, not before `minMonths` after the purchase: fee = feeBp of the balance + fee ₪
+    home: {
+      kinds: { small: { name: 'דירת 3 חדרים', price: [400000, 500000, 10000], run: 650 }, regular: { name: 'דירת 4 חדרים', price: [520000, 640000, 10000], run: 800 } },
+      places: ['בשכונה ותיקה ליד הפארק', 'בבניין חדש בקצה העיר', 'ברחוב שקט עם עצים', 'ליד התחנה, בקומה שלישית', 'בשכונה עם גינה משותפת', 'על הגבעה, עם נוף לעיר'],
+      months: [180, 240, 300], downBp: 2500, downOtherBp: 5000, taxBp: 100, lawyerBp: 100, agentBp: 200, move: 5000, inspect: 1400, defectBp: 4500, defect: [6000, 22000, 500],
+      tracks: { prime: { spreadBp: 90 }, fixed: { overBp: 120, min: 450, max: 900 }, cpi: { underBp: 250, min: 220, max: 500 } },
+      dtiBp: 3500, minIncomeMonths: 3, refi: { feeBp: 50, fee: 1500, minMonths: 6 }, wearBp: 300, wear: [1500, 5000, 100], deferMonths: 3, deferMarkBp: 3000, riseBp: 200, cpiYearBp: 400,
+      cushionMonths: 3, shareBp: 3500, viewEnergy: 1 },
   },
 });
 /** What each rules number switches on. A life keeps the number it started with (a schema-1 save stays on rules 1 until the

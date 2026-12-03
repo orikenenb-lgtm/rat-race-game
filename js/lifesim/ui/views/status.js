@@ -98,7 +98,7 @@ function recoveryPanel(ctx, v) {
     h('ul', { class: 'ls-lines' },
       h('li', null, 'אין מינוס ואין הלוואה חדשה — עד שההסדר נגמר, ועוד ', num(A.coolMonths), ' חודשים אחריו.'),
       h('li', null, 'רמת החיים ירדה לחסכונית, ו"נוחה" לא זמינה.'),
-      st.household.housing.kind !== 'family' ? h('li', null, 'מי שגר בשכירות עבר לחדר זול יותר, ואי אפשר לעבור לדירה יקרה יותר.') : null,
+      st.household.housing.kind !== 'family' && st.household.housing.kind !== 'own' ? h('li', null, 'מי שגר בשכירות עבר לחדר זול יותר, ואי אפשר לעבור לדירה יקרה יותר.') : null,
       h('li', null, 'פרק לא מושלם כל עוד הסדר חוב פעיל; היעד "חודשים נקיים" חוזר להיספר אחרי שלושה חודשים בלי חשבון שלא שולם.'),
       a.capped ? h('li', null, 'החוב הזה כבר לא יכול לגדול: מה שמעל התקרה נמחק ונרשם.') : h('li', null, 'חודש שלא משלמים בו מוסיף את הריבית שלו לחוב ומאריך את ההסדר בחודש.')),
     aa && (aa.assetRules.length || aa.assetLines.length) ? [h('h3', { id: 'stArrOwnH' }, 'מה קורה למה שבבעלותך'),

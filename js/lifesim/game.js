@@ -25,6 +25,7 @@ import { DESKS } from './scenes/desk.js';
 import * as invest from './sim/invest.js';
 import * as contracts from './sim/contracts.js';
 import * as partnership from './sim/partnership.js';
+import * as home from './sim/home.js';                                              // [ch7]
 import { OPTION_NAME, OPTION_LINE } from './content/partnership.js';
 import { DECISIONS as WORLD_DECISIONS } from './globe/decisions.js';
 import { worldView } from './globe/model.js';
@@ -105,6 +106,45 @@ const answerLines = (a) => [a.snapshot, a.upside, a.risk, 'מה חסר כדי ל
  * once, and the answer is kept in state.advisor.answered. The id of the question is the topic and the situation it is asked
  * in: asking again while nothing changed opens the stored answer and costs nothing; cancelling costs nothing.
  */
+/** Chapter 7 (sim/home.js) [ch7]: the home's decisions — a purchase, the written decision to keep renting, an inspection, a refinancing, a sale, a repair. Each one propose → confirm → apply once. */
+const HOM_ARGS = (a) => ({ track: ['prime', 'fixed', 'cpi'].includes(a && a.track) ? a.track : 'prime', months: [180, 240, 300].includes(a && a.months) ? a.months : 240, downBp: Number.isSafeInteger(a && a.downBp) ? a.downBp : null, checked: !!(a && a.checked) });
+const homProposal = (id, kind, args, label, lines) => ({ ok: true, proposal: { id, scene: 'board', instance: 'home', kind, args, label, lines, cost: { money: 0, days: 0 }, confirm: true, exit: false } });
+BOARD_DECISIONS['home-buy'] = {
+  propose(st, args) { const a = HOM_ARGS(args), o = home.currentOffer(st), q = home.quote(st, o, a); if (!q.ok) return { ok: false, reason: q.reason, text: q.text };
+    return homProposal('hbuy:' + o.n + ':' + a.track + ':' + a.months + ':' + q.downBp + ':' + (a.checked ? 1 : 0), 'home-buy', { ...a, n: o.n }, 'לקנות את הדירה', home.sheet.buy(q)); },
+  apply(st, p) { const o = home.currentOffer(st); if (o.n !== p.args.n) return { ok: false, reason: 'stale', text: 'הדירה שעל השולחן כבר לא אותה דירה.' }; const r = home.buy(st, o, p.args); return r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text }; },
+};
+BOARD_DECISIONS['home-rent'] = {
+  propose(st) { const o = home.currentOffer(st), q = home.quote(st, o, {}); if (!q.offer) return { ok: false, reason: q.reason, text: q.text };
+    return homProposal('hrent:' + o.n, 'home-rent', { n: o.n }, 'להמשיך לשכור', home.sheet.rent(q)); },
+  apply(st, p) { const o = home.currentOffer(st); if (o.n !== p.args.n) return { ok: false, reason: 'stale', text: 'הדירה שעל השולחן כבר לא אותה דירה.' }; const r = home.decideRent(st); return r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: 'אי אפשר להחליט כך עכשיו.' }; },
+};
+BOARD_DECISIONS['home-inspect'] = {
+  propose(st) { const o = home.currentOffer(st), fee = home.inspectionFee(st), done = st.world.home && st.world.home.insp === o.n;
+    if (done) return { ok: false, reason: 'done', text: 'הדירה הזאת כבר נבדקה.' };
+    return homProposal('hinsp:' + o.n, 'home-inspect', { n: o.n }, 'בדיקת מהנדס', [`בדיקה של ${o.name}: ${fmt(fee)}.`, 'הבדיקה מראה אם יש ליקוי בדירה. ליקוי שנמצא לפני הקנייה מוריד 80% מעלות התיקון מהמחיר; ליקוי שלא נבדק יוצא בחודשים שאחרי הקנייה.']); },
+  apply(st, p) { const o = home.currentOffer(st); if (o.n !== p.args.n) return { ok: false, reason: 'stale', text: 'הדירה שעל השולחן כבר לא אותה דירה.' }; const r = home.inspect(st, o.n); return r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text }; },
+};
+BOARD_DECISIONS['home-refi'] = {
+  propose(st, args) { const t = ['prime', 'fixed', 'cpi'].includes(args && args.track) ? args.track : 'prime', q = home.refiQuote(st, t); if (!q.ok) return { ok: false, reason: q.reason, text: q.text };
+    return homProposal('hrefi:' + t + ':' + q.balance, 'home-refi', { track: t }, 'למחזר את המשכנתה', home.sheet.refi(q)); },
+  apply(st, p) { const r = home.refinance(st, p.args.track); return r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text }; },
+};
+BOARD_DECISIONS['home-sell'] = {
+  propose(st, args) { const quick = !!(args && args.quick), q = home.sellQuote(st, quick); if (!q.ok) return { ok: false, reason: q.reason, text: q.text };
+    return homProposal('hsell:' + (quick ? 'q' : 'n'), 'home-sell', { quick }, quick ? 'למכור מהר' : 'למכור', home.sheet.sell(q, { quick, range: q.range })); },
+  apply(st, p) { const r = home.sell(st, !!p.args.quick); return r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text }; },
+};
+BOARD_DECISIONS['home-unlist'] = {
+  propose(st) { const p = home.homeOf(st); if (!p || p.status !== 'listed') return { ok: false, reason: 'not-listed', text: 'הדירה לא מוצעת למכירה.' };
+    return homProposal('hunl:' + p.id + ':' + p.listing.since, 'home-unlist', {}, 'להוריד מהשוק', ['הדירה יורדת מהשוק ונשארת שלך. מכירה חדשה תהיה החלטה חדשה.']); },
+  apply(st) { const r = home.unlistHome(st); return r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text }; },
+};
+BOARD_DECISIONS['home-repair'] = {
+  propose(st) { const p = home.homeOf(st); if (!p || !p.request) return { ok: false, reason: 'no-request', text: 'אין תיקון שמחכה.' };
+    return homProposal('hrep:' + p.id + ':' + p.request.since, 'home-repair', {}, 'לתקן עכשיו', [`התיקון עולה ${fmt(p.request.cost)}.`, p.care === 'prompt' ? 'אם לא מתקנים עכשיו, התיקון משולם ביום החיובים הבא.' : 'תיקון שמחכה יותר מדי עולה 30% יותר.']); },
+  apply(st) { const r = home.repairNow(st); return r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: 'אין תיקון שמחכה.' }; },
+};
 BOARD_DECISIONS.consult = {
   propose(st, args) {
     const topic = args.topic, T = typeof topic === 'string' && Object.prototype.hasOwnProperty.call(advisor.TOPICS, topic) ? advisor.TOPICS[topic] : null;
@@ -172,6 +212,7 @@ export function boardView(st) {
     advisor: { left: advisor.left(st), quota: st.advisor.quota, used: st.advisor.used, topics: Object.keys(advisor.TOPICS).map((id) => ({ id, label: advisor.TOPICS[id].label, question: advisor.TOPICS[id].question })),
       answers: Object.keys(st.advisor.answered).map((id) => ({ id, topic: st.advisor.answered[id].topic, month: st.advisor.answered[id].m, answer: st.advisor.answered[id].answer })).slice(-6),
       milestones: advisor.milestoneList(st), help: advisor.helpTopics() },
+    ...(st.world && st.world.opened && st.world.opened[7] != null ? { home: home.view(st) } : {}),      // [ch7]
     ...(Array.isArray(st.contracts) && st.contracts.length ? (() => { const pv = partnership.view(st); return pv.active || pv.proposals.length ? { partnership: pv } : {}; })() : {}),
     chapter: currentChapter(st),           // the goals of the chapter BEING PLAYED with what exactly is counted (rows[]); .chapter is its number
     chapters: st.world ? chapterList(st).filter((c) => c.opened != null).map((c) => ({ n: c.n, name: c.name, status: c.status, opened: c.opened, completed: c.completed })) : [{ n: 1, name: 'השנה הראשונה', status: 'current', opened: 0, completed: null }],

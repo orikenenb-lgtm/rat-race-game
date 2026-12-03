@@ -12,6 +12,7 @@ export const LEDGER_KINDS = Object.freeze({
   'arrangement-garnish': 'הסדר כפוי — חלק מהשכר', 'arrangement-discharge': 'הסדר כפוי — סיום', minimum: 'כיסוי המינימום', saving: 'הוראת קבע לחיסכון',
   contract: 'הסכם', 'contract-upfront': 'הסכם — תשלום מראש', 'contract-penalty': 'הסכם — קנס או החזר',
   partnership: 'שותפות', 'partnership-buyout': 'שותפות — סיום ופיצוי', 'partnership-fee': 'שותפות — גישור', 'partnership-capital': 'שותפות — הון',
+  'home-move': 'מעבר דירה', 'home-repair': 'תיקון בבית', 'home-refi': 'מחזור משכנתה', 'loan-index': 'הצמדה למדד',      // [ch7]
   test: 'בדיקה פנימית',
 });
 export const OTHER = 'תנועה אחרת';
