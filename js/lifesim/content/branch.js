@@ -12,8 +12,8 @@
 // The branch is an asset of kind 'stake', type 'branch' (A:business:<id>), the lease a contract, the manager an employee of sim/staff.js.
 export const BRANCH = Object.freeze({
   sites: Object.freeze({
-    near: Object.freeze({ id: 'near', revBp: 10500, rentBp: 12000, travel: 0, cannibalBp: 1300, rampStartBp: 5200, rampMonths: 5, fit: 14000, shared: 450, name: 'ברחוב ליד החנות' }),
-    far: Object.freeze({ id: 'far', revBp: 13500, rentBp: 14500, travel: 1, cannibalBp: 150, rampStartBp: 3500, rampMonths: 8, fit: 20000, shared: 1300, name: 'בשכונה אחרת, עם חניה' }),
+    near: Object.freeze({ id: 'near', revBp: 11200, rentBp: 11600, travel: 0, cannibalBp: 1300, rampStartBp: 5200, rampMonths: 5, fit: 14000, shared: 450, name: 'ברחוב ליד החנות' }),
+    far: Object.freeze({ id: 'far', revBp: 15000, rentBp: 14500, travel: 1, cannibalBp: 150, rampStartBp: 3500, rampMonths: 7, fit: 20000, shared: 1300, name: 'בשכונה אחרת, עם חניה' }),
   }),
   rentMin: 2600,                // ₪ at the start price level: the rent is never below it
   depositMonths: 3, stockMonths: 1,       // the deposit is rents, the first stock is a month of goods at the full turnover

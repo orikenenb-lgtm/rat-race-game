@@ -295,16 +295,17 @@ function branchStep(st, style) {
   if (!a) {
     if (!st.assets.some((x) => x.kind === 'business' && x.status === 'active')) return;
     const w = st.world.branch; if (w && w.round >= 1 && sty !== 'greedy') return;       // the careful styles try once; greedy tries again
-    const r = { cautious: 12, steady: 6, greedy: 1, random: 3 }[sty], site = sty === 'greedy' && BR.canOpen(st, 'far').ok ? 'far' : 'near';
+    const r = { cautious: 12, steady: 6, greedy: 0, random: 3 }[sty], site = sty === 'greedy' && BR.canOpen(st, 'far').ok ? 'far' : 'near';
     if (sty === 'random' && whim(st, 'br') >= 0.12) return;
     const q = BR.quote(st, site); if (!q.ok || cash < q.total + r * out) return;
     if (BR.act(st, 'open', site, 'even').ok) { const x = BR.branchOf(st); BR.setVisit(st, sty === 'greedy' ? 2 : 1); if (sty !== 'greedy') BR.act(st, 'mgr', SF.activeStaff(st).some((e) => e.slot === 'f') ? 'f' : 'm'); x.br.visit = sty === 'greedy' ? 2 : 1; }
     return;
   }
-  if (!a.br.mgr && (sty !== 'greedy' || a.months >= 3) && BR.storyAtom('brCanMgr:f', st)) BR.act(st, 'mgr', 'f'); else if (!a.br.mgr && (sty !== 'greedy' || a.months >= 3) && BR.storyAtom('brCanMgr:m', st)) BR.act(st, 'mgr', 'm');
+  if (!a.br.mgr && BR.storyAtom('brCanMgr:f', st)) BR.act(st, 'mgr', 'f'); else if (!a.br.mgr && BR.storyAtom('brCanMgr:m', st)) BR.act(st, 'mgr', 'm');
+  if (sty === 'greedy' && a.br.mgr) { const e = st.world.staff ? st.world.staff.list.find((x) => x.slot === a.br.mgr.slot) : null; if (e && e.status === 'active' && e.morale <= 2 && cash >= 3 * out) SF.raise(st, a.br.mgr.slot); }   // greedy keeps the one who runs the branch
   if (a.br.rival && !a.br.rival.how && a.months >= a.br.rival.from) BR.answerRival(st, sty === 'greedy' ? 'ignore' : 'price');
   if (a.br.visit > 0 && sty !== 'greedy' && a.months >= 8 && a.br.mgr) BR.setVisit(st, 1);
-  if (a.months >= 14 && sty === 'greedy' && a.br.mgr && a.br.visit > 1) BR.setVisit(st, 1);
+  if (a.months >= 6 && sty === 'greedy' && a.br.visit > 1) BR.setVisit(st, 1);
   const red = BR.storyValue('brRed', st), limit = { cautious: 6, steady: 9 }[sty]; if (limit && red >= limit) BR.closeBranch(st, 'player');
   if (a.months >= 3 && !a.br.promo && sty !== 'greedy' && a.months <= 5) BR.promo(st);
   void age;

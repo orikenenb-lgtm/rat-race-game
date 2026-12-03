@@ -9,6 +9,10 @@ import * as Story from '../js/lifesim/story.js';
 import { storyPlace } from '../js/lifesim/story_place.js';
 import { capital } from './lifesim-pilot.mjs';
 import * as PT from '../js/lifesim/sim/partnership.js';
+import * as W from '../tests/lib/lifesim_world.mjs';
+import { startChapter6 } from '../tests/lib/lifesim_ch6_seam.mjs';
+import * as SF from '../js/lifesim/sim/staff.js';
+import * as BR from '../js/lifesim/sim/branch.js';
 import { fileURLToPath } from 'node:url';
 
 const G = L.game;
@@ -66,6 +70,12 @@ export function saves() {
     const st = openCh(life(80 + ['m', 'f', 'n'].indexOf(g), { bg: 'middle', tpl: 'm1', gender: g }, 16), 3); capital(st, 2000000);
     st.story.flags.saw_lisbon = st.month - 3; st.story.chose.c3_lisbon_offer = 'fly'; put('lisbon_' + g, table(st, 'c3_lisbon_after', 'saw', ['c3_lisbon_offer', 'fly']), 'lisbon-street: "ההצעה מליסבון, בכתב" (saw), the player ' + g);
   }
+  // 6. [ch6] the second branch: the same café, dressed as the new place; one life, three cards (the rival across the street, the manager alone, the regular)
+  { const st = W.employed(7, { bg: 'middle', months: 3, cash: 16000000 }); startChapter6(st); SF.openStall(st); SF.hire(st, 'f'); BR.act(st, 'open', 'near', 'even'); BR.act(st, 'mgr', 'f'); G.advance(st, 30 * 9);
+    const s1 = L.storage.parse(L.storage.serialize(st)).state, s2 = L.storage.parse(L.storage.serialize(st)).state, s3 = L.storage.parse(L.storage.serialize(st)).state;
+    put('branch_rival', table(s1, 'c6_rival'), 'work-cafe, dressed as the second branch: "מישהו פתח מולך" with the rival across the street');
+    put('branch_manager', table(s2, 'c6_manager_alone', 'f'), 'work-cafe, the second branch: the manager decides alone');
+    put('branch_regular', table(s3, 'c6_regular_branch'), 'work-cafe, the second branch: the regular customer comes to the new place'); }
   // 5. a life on rules 4 with the same café card on the table: never a picture
   { const st = withJob('service', { bg: 'middle', tpl: 'm1', gender: 'f', rules: 4 }, 14, 40, 'f', ['c2_team_trial']);
     table(st, 'c2_team_trial'); out.rules4_cafe = pack(st, 'rules 4: "חודש ניסיון" on the table — the plain card', { env: null, view: viewOf(st) }); }
