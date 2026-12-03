@@ -1378,3 +1378,17 @@ Record: `docs/life-sim/data/chapters-200-r6.json`. 180 months (not 144) so a lif
 - The bots: reorder-point rules (cautious 5–6 months of cover, greedy 4.5); greedy runs dry in 40 % of lives that order and loses the run.
 - Exploit probes (tests I): order + forward + cancel loops never beat the same life with no orders; a reload cannot re-roll the offer, the delay or the defect.
 - Known miss: rich cautious lives are above the 85 % ceiling and poor cautious lives are a little under 40 %: the relative goals separate the backgrounds less than the bots' habits do.
+
+## Chapter 11 — a hard year (balance, rules 6, `--ch11=on`)
+
+`node tools/lifesim-chapters.mjs --ch11=on --seeds=200 --months=216 --styles=cautious,greedy` (chapters 5–10 stand in as copies of 4; chapter 11 opens at the end of 4). Lives that reached it, share that met five of six goals:
+
+| style | rich | middle | poor | target |
+|---|---|---|---|---|
+| cautious | 92 % (n=883) | 70 % (n=732) | 40 % (n=656) | middle and poor inside 40–70; rich 92 (over 85) |
+| greedy | 33 % (n=596) | 25 % (n=425) | 13 % (n=280) | about 26 % pooled, at the low edge of 25–60 |
+
+- Six goals, five needed, `through` is the `must` (12 recession months with no unpaid bill and no enforced arrangement; or credit really used, at least half a month of costs, fully repaid, no enforced arrangement ever). Others: `ready` (a committed line, or four months of costs, on the day it starts), `reserve` (12 months), `clean` (30), `sources`, `grow`.
+- `ECON.v6.rec`: starts 3–4 months after the chapter opens, lasts 12; prime +350 bp target (about +100 bp reached), regime slow, bank limits cut to 55 % after 3 months; committed line a/b (opening fee 1.5 %, 0.25 % a month on the unused part, one per downturn, ends 3 months after); a request to wait (30 % of the rent for 6 months, paid back over 12 with a 4 % premium; answer by hash: 25 % no, 35 % half, 40 % full); the shop's worker (hours −25 %, or release with 3 months severance and a 2-month hiring cost); layoff draw 30 % once for a salaried life, severance a month of net pay per year (1–6, a game assumption).
+- Exploit probes (tests I): open + cancel loops, drawing the line, asking to wait, release then hours never end richer than a life that did nothing; a reload cannot re-roll the answer, the layoff or the downturn.
+- Known misses: rich cautious is above 85 % (the relative goals separate backgrounds less than the bots do); `grow` is almost never met by the bots; greedy is at the low edge.

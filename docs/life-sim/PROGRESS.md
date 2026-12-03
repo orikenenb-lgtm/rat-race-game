@@ -1015,3 +1015,11 @@ Worktree `/home/claude/wt-life-ch`. No chapter content; not pushed, no PR, not d
 - Board square `sup` on errand square 1, panels in ui/views/board.js and status.js; words in content/supply.js; story: 14 base + 5 follow-ups, effect `{sup:[…]}`, `ctx.supply` (CONTRACT-story v1.8).
 - 3D: three cards in the meeting room with the aged hero; the supplier is a cast entry of its own (`colleague-m`). No new room or prop (the low tier is at 2.44 MiB of 2.5).
 - Tests: see the report; balance in 03-ECONOMY. Gaps: chapters 5–6 are stand-ins; the int2 e2e save for the supplier card exists only where the table has them; rich cautious 91 %.
+
+## life-ch11 — chapter 11 "שנה קשה" (branch `work/life-ch11` from `work/life-ch10`, rules 6; not pushed, flag `lifesim` still off)
+
+- Engine `sim/recession.js` (record `world.rec`, clock item `rec-month`): a downturn from the seed (macro bend, tighter overdraft), a committed credit line, asking a landlord/lessor/contract to wait (hashed answer, a loan with a premium), the shop's worker (hours or release), a layoff draw with severance; words in content/recession.js.
+- Goals `content/chapters/ch11.js`: 6, need 5, `must` = `through`. Board square `rec` (generic ring rule: square 6), panel `ls-recession`; story: 14 base + 5 follow-ups, effect `{rec:[…]}`, `ctx.recession` (CONTRACT-story v1.9).
+- 3D: three cards in the meeting room, aged hero; bank adviser = `realtor-f`, landlord = `colleague-m` (no new model).
+- Also fixed: ch7 `ls-home` class collision (now `ls-ch7home`), ch8 orders panel no longer runs money through `num()`.
+- Tests: tests/lifesim_ch11.test.mjs (180); balance in 03-ECONOMY. Gaps: chapters 5–6 stand-ins; rich cautious 92 %; `grow` rarely met.
