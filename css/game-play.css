@@ -939,7 +939,7 @@ body:has(#evm:not([hidden])) #boardTools{display:none}
    ui.js chipSpan); a long one wraps to 2 lines and grows upward (never cut) */
 @media (max-width:520px){
   #turnChip{top:auto;bottom:calc(100% - var(--fr-y1, 100%) + 14px);max-width:calc(var(--tc-x1, var(--fr-x1, 100vw)) - var(--tc-x0, var(--fr-x0, 0px)) - 12px);
-    box-sizing:border-box;white-space:normal;text-wrap:balance;text-align:center}
+    width:max-content;box-sizing:border-box;white-space:normal;text-wrap:balance;text-align:center}   /* max-content: near the edge the shrink-to-fit width would wrap a short chip */
 }
 @media (prefers-reduced-motion:reduce){ :root:not([data-motion=full]) #turnChip{transition:none;transform:translate(-50%,0)} }
 :root[data-motion=reduce] #turnChip{transition:none;transform:translate(-50%,0)}
