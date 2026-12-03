@@ -11,6 +11,7 @@ import { note } from './sim/util.js';
 import { signal } from './clock.js';
 import { BOARD, ringFor } from './content/board.js';
 import { promoQuote } from './sim/career.js';
+import { activeOf as activePartnership } from './sim/partnership.js';
 import { ECON, rulesOf } from './content/economy.js';
 
 export const SIZE = BOARD.ring.length;
@@ -61,6 +62,7 @@ export function shortEffect(st, type, detail) {
     return cash > 0 ? { type, amount: -cash, memo, text: `${memo}: המחיר ${fmt(amt)}, ובחשבון היו רק ${fmt(cash)}. נמצא פתרון זול יותר ב־${fmt(cash)}. שום חוב לא נרשם.` }
       : { type, amount: 0, memo, text: `${memo} (${fmt(amt)}): אין כסף בחשבון, אז זה נדחה. שום חוב לא נרשם.` };
   }
+  if (type === 'ptn') { const c = activePartnership(st); return { type, amount: 0, memo: null, text: c ? 'שולחן השותפים: השותף מחכה עם הדפים של הרבעון.' : 'שולחן השותפים: אין היום שותפות פעילה, והשולחן ריק.' }; }
   if (type === 'refund') { const amt = indexed(S(amountBy(t.amount, detail)), st.macro.cpiPpm), memo = pickBy(t.memos, detail); return { type, amount: amt, memo, text: `${memo}: ${fmt(amt)}` }; }
   if (type === 'news') {
     const m = st.macro, pc = (bp) => (bp / 100).toFixed(2).replace(/\.?0+$/, '') + '%';
@@ -92,15 +94,18 @@ export function newsLesson(st) {
 }
 /** The two ways of a one-line square for this life, or null (older rules, or not one of these squares). → {a, b, title, lines} */
 export function smallChoice(st, type, detail) {
-  if (!rulesOf(st).v5 || !BOARD.choices || !BOARD.choices[type]) return null;
-  const C = BOARD.choices[type], base = shortEffect(st, type, detail), cash = st.household.cash, ix = (x) => indexed(S(x), st.macro.cpiPpm);
+  const CT = (BOARD.choices && BOARD.choices[type]) || (rulesOf(st).v6 && BOARD.chapterChoices && BOARD.chapterChoices[type]);
+  if (!rulesOf(st).v5 || !CT) return null;
+  if (type === 'ptn' && !activePartnership(st)) return null;
+  const C = CT, base = shortEffect(st, type, detail), cash = st.household.cash, ix = (x) => indexed(S(x), st.macro.cpiPpm);
   const costA = C.a.cost ? ix(C.a.cost) : 0;
   if (costA > cash) return null;                                     // the first way cannot be paid from the account: not offered
   const earn = C.b.earn ? ix(amountBy(C.b.earn, detail)) : 0, e = (d) => (d > 0 ? `אנרגיה +${d}` : `אנרגיה −${-d}`);
   const say = { calm: [`${C.a.label}: ${e(C.a.energy)}, בלי כסף.`, `${C.b.label}: ${fmt(earn)} לחשבון, ${e(C.b.energy)}.`],
     refund: [`${C.a.label}: ${fmt(base.amount)} נכנסים לחשבון ונשארים בו.`, `${C.b.label}: הסכום נכנס ויוצא על משהו נחמד — ${e(C.b.energy)}, ובחשבון לא נשאר ממנו כלום.`],
     news: [`${C.a.label}: ${fmt(costA)} על הגיליון, ומבינים מה זה אומר לכסף שלך.`, `${C.b.label}: בחינם, רק המספרים.`],
-    people: [`${C.a.label}: ${fmt(costA)}, ${e(C.a.energy)} — ושיחה של ממש.`, `${C.b.label}: בלי עלות. הפגישה קצרה.`] }[type];
+    people: [`${C.a.label}: ${fmt(costA)}, ${e(C.a.energy)} — ושיחה של ממש.`, `${C.b.label}: בלי עלות. הפגישה קצרה.`],
+    ptn: [`${C.a.label}: ${e(C.a.energy)}. שעה של שיחה על מה שהשותף רוצה לעשות עם הרווח — ובהחלטה המשותפת של הרבעון הוא ישמע מה שיש לך להגיד.`, `${C.b.label}: בלי עלות. ההחלטה של הרבעון תיפתח בלי שיחה מוקדמת, ואם תהיה מחלוקת היא תהיה מחלוקת.`] }[type];
   return { a: { ...C.a, cost: costA }, b: { ...C.b, earn }, title: BOARD.types[type].name + (base.memo ? ' — ' + base.memo : ''), lines: [base.text, ...say] };
 }
 /** rules ≥ 5: is the short square of this turn a CHOICE (a want that can be paid for, or a square with two ways)? → the effect, or null */
@@ -121,6 +126,7 @@ function applyTwo(st, key, turn, way, turnId) {
   if (o.earn) { post(st, key, 'board', o.label, [['A:cash', o.earn], ['I:other', -o.earn]]); st.household.cash += o.earn; res.amount = o.earn; parts.push(`+${fmt(o.earn)}`); }
   const d = energyBy(st, o.energy); if (d) { res.energy = d; parts.push(`אנרגיה ${d > 0 ? '+' : '−'}${Math.abs(d)}`); }
   if (o.learn) { res.lesson = newsLesson(st); parts.push(...res.lesson); }
+  if (o.sync) { const c = activePartnership(st); if (c) { c.pt.synced = st.month; parts.push('שיחה על המספרים עם השותף: בהחלטה של הרבעון הוא יקשיב'); } }
   res.text = (turn.type === 'news' ? base.text + ' · ' : '') + parts.join(' · ');
   if (turn.type === 'people') signal(st, 'board:' + turnId, 'board.people', { turn: turnId });      // the meeting happened either way (the story reads it)
   if (res.amount) note(st, 'board-' + turn.type, res.amount);

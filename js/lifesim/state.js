@@ -422,6 +422,7 @@ export function problems(st) {
       if (!['shop', 'venture'].includes(p.mode) || typeof p.written !== 'boolean' || !['joint', 'owner'].includes(p.decide) || !['distribute', 'reinvest'].includes(p.mode3)) b('shape');
       for (const k of ['qc', 'capLeft', 'pc', 'drawM', 'revBp', 'revAdd', 'multiple', 'q', 'disputes', 'mediated']) if (!nn(p[k])) b(k);
       if (!Array.isArray(p.profits) || p.profits.length > 6 || p.profits.some((x) => !isInt(x))) b('profits');
+      if (p.synced != null && !nn(p.synced)) b('synced');
       if (p.since != null && !nn(p.since)) b('since'); if (p.until != null && !nn(p.until)) b('until');
       if (c.status === 'active' && p.mode === 'shop') owed[c.id] = p.capLeft;
     }

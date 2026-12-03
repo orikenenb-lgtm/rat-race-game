@@ -110,6 +110,11 @@ const assetActive = (st, S, id) => {
   if (Array.isArray(st.assets)) { const a = st.assets.find((x) => x && x.id === id); if (a && (a.status === 'sold' || a.status === 'closed')) return false; }
   return !!S.assets[id] && S.assets[id].status === 'active';
 };
+/** chapter 4 conditions: ptn:active · ptn:written · ptn:open (a proposal waits) · ptn:ended · ptn:shop · ptn:venture · ptn:dispute · ptn:ending */
+const ptnOf = (st) => (Array.isArray(st.contracts) ? st.contracts.find((c) => c && c.kind === 'partnership' && c.pt && c.status === 'active') || null : null);
+const ptnTest = (st, a) => { const c = ptnOf(st), all = Array.isArray(st.contracts) ? st.contracts.filter((x) => x && x.kind === 'partnership' && x.pt) : [];
+  switch (a) { case 'active': return !!c; case 'written': return !!c && c.pt.written; case 'open': return all.some((x) => x.status === 'proposed'); case 'ended': return all.some((x) => x.status === 'ended' || x.status === 'breached');
+    case 'shop': return !!c && c.pt.mode === 'shop'; case 'venture': return !!c && c.pt.mode === 'venture'; case 'dispute': return !!c && !!c.pt.dispute; case 'ending': return !!c && !!c.ending; default: throw new Error('story: unknown ptn condition ' + a); } };
 const working = (st) => !!st.job && !st.job.ending;                 // in the notice month the employer no longer asks for anything
 const castOk = (st, S, pid) => { const p = S.people[pid]; return !!p && p.present && p.met && (pid !== 'employer' || working(st)); };
 function value(key, st, S, x) {
@@ -129,6 +134,7 @@ function value(key, st, S, x) {
     case 'count': return S.count[a] || 0;
     case 'lent': return Math.floor((S.lent[a] || 0) / AG);
     case 'staked': return S.assets[a] && S.assets[a].status === 'active' ? Math.floor(S.assets[a].stake / AG) : 0;
+    case 'ptnMonths': { const c = ptnOf(st); return c ? Math.max(0, st.month - c.pt.since) : 0; }          // chapter 4: months of the running partnership
     case 'energy': return st.time && Number.isInteger(st.time.energy) ? st.time.energy : 7;
     default: throw new Error('story: unknown number "' + key + '"');
   }
@@ -152,6 +158,7 @@ function atom(c, st, S, x) {
     case 'mem': return memCount(S.people[a], b) > 0;
     case 'asset': return assetActive(st, S, a);
     case 'biz': return shopActive(st);
+    case 'ptn': return ptnTest(st, a);
     case 'shop': return !!S.shop && a.split(',').includes(S.shop.state);
     case 'opp': return a === 'idle' ? S.opp.started == null || S.opp.ended != null : a === 'active' ? S.opp.started != null && S.opp.ended == null : S.opp.id === a;
     case 'variant': return !!x.variant && a.split(',').includes(x.variant);

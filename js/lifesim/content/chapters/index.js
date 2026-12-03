@@ -22,7 +22,7 @@ export const CHAPTERS = Object.freeze([
   Object.freeze({ n: 3, name: 'מעבר לים', country: 'pt', status: 'built', needBp: 8000, goals: CHAPTER3_GOALS,
     adds: Object.freeze(['מדינה שנייה ומטבע שני: דירה באירו, שמנוהלת רק דרך סוכן מקומי, וכל תשלום מומר בשער של אותו יום.', 'מקור הכנסה אחד כבר לא מספיק.']),
     opens: Object.freeze(['flat_pt']) }),
-  Object.freeze({ n: 4, name: 'שותף אמיתי', country: 'il', status: 'built', needBp: 8000, goals: CHAPTER4_GOALS, fromRules: 6,
+  Object.freeze({ n: 4, name: 'שותף אמיתי', country: 'il', status: 'built', needBp: 8000, goals: CHAPTER4_GOALS, fromRules: 6, place: 'ptn',
     adds: Object.freeze(['הסכם שותפות: החלטות משותפות, חלוקת רווח, וסעיף יציאה שצריך לכבד.']), opens: Object.freeze([]) }),
   planned(5, 'עובדים', 'il', 'גיוס ושכר: עובדים שאפשר לאבד, ומנהל שהעסק תלוי בו.', 6),
   planned(6, 'סניף שני', 'il', 'מקום שני: מלאי שמתחלק, זמן נסיעה, ומי מחליט כשלא נמצאים.', 6),

@@ -73,6 +73,11 @@ const byTag = (st, tag) => partnerships(st).find((c) => c.tag === 'ptn:' + tag) 
 /** The story's way in: a card names the proposal by the tag it proposed with (a card never sees a contract id). */
 export const signTag = (st, tag) => { const c = byTag(st, tag); return c ? confirm(st, c.id) : { ok: false, reason: 'no-contract' }; };
 export const declineTag = (st, tag) => { const c = byTag(st, tag); return c ? K.decline(st, c.id) : { ok: false, reason: 'no-contract' }; };
+/** A card names the version it means: the written proposal (true) or the one with no paper (false). */
+export const signKind = (st, written) => { const c = partnerships(st).find((x) => x.status === 'proposed' && x.pt.written === !!written); return c ? confirm(st, c.id) : { ok: false, reason: 'no-contract' }; };
+export const declineAll = (st) => { let n = 0; for (const c of partnerships(st)) if (c.status === 'proposed') { K.decline(st, c.id); n++; } return { ok: true, n }; };
+/** A card closes the open dispute of the running partnership (the same call as the board decision). */
+export const resolveNow = (st, how) => { const c = activeOf(st); return c ? resolve(st, c.id, how) : { ok: false, reason: 'not-active' }; };
 /** The running partnership's partner gives notice (the clause) — what a card of the story does. */
 export const leavesNow = (st) => { const c = activeOf(st); return c ? partnerLeaves(st, c.id) : { ok: false, reason: 'not-active' }; };
 
@@ -164,7 +169,8 @@ export function decide(st, id, option) {
   if (p.dec.answered) return { ok: true, repeat: true, applied: p.mode3 };
   if (!['distribute', 'reinvest', 'pass'].includes(option)) return { ok: false, reason: 'bad-option' };
   const o = option === 'pass' ? p.dec.pref : option;
-  if (p.decide === 'joint' && o !== p.dec.pref) { p.dispute = { q: p.dec.q, option: o }; p.dec.answered = 'dispute'; hist(st, c, 'dispute', 0); note(st, 'partnership-dispute', c.id); return { ok: true, dispute: true }; }
+  const talked = p.synced != null && p.synced >= p.since + (p.dec.q - 1) * PC().quarterMonths;       // an hour at the partners' table (board square) this quarter: the partner listens
+  if (p.decide === 'joint' && o !== p.dec.pref && !talked) { p.dispute = { q: p.dec.q, option: o }; p.dec.answered = 'dispute'; hist(st, c, 'dispute', 0); note(st, 'partnership-dispute', c.id); return { ok: true, dispute: true }; }
   p.mode3 = o; p.dec.answered = o; hist(st, c, 'decide:' + o, 0);
   return { ok: true, applied: o };
 }
