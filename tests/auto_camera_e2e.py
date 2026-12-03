@@ -176,6 +176,12 @@ async def drag(pg, dx=130, dy=0):
     await still_cam(pg)                # OrbitControls damping inertia runs on for a while after the gesture (longer on software GL)
     return True
 
+CHIPPLACE = """() => { const c = document.querySelector('#turnChip.on'); if (!c || !c.textContent) return null; const r = c.getBoundingClientRect(); const cs = getComputedStyle(document.documentElement);
+  const v = (k) => parseFloat(cs.getPropertyValue(k)); const ov = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+  const tools = [...document.querySelectorAll('#boardTools > .ibtn')].filter(b => !b.hidden && b.getClientRects().length).filter(b => ov(b.getBoundingClientRect(), r)).map(b => b.id);
+  const lh = parseFloat(getComputedStyle(c).lineHeight) || 18;
+  return { r: [r.left, r.top, r.right, r.bottom].map(Math.round), w: Math.round(r.width), tools, row: r.bottom <= v('--fr-y1') + 1 && r.bottom >= v('--fr-y1') - 60, lines: Math.round((r.height - 10) / lh),
+    cx: Math.round((r.left + r.right) / 2), fcx: Math.round((v('--fr-x0') + v('--fr-x1')) / 2), text: c.textContent }; }"""
 async def run_frame(b, size):
     """several rolls: the pawn stays inside the safe rect during the move and after it; nothing covers it; before/after shots"""
     sc = f'frame-{size}'; mobile = size != 'desk'
@@ -211,6 +217,10 @@ async def run_frame(b, size):
         samples, s = await roll_and_watch(pg, f'{size}_{k}a_move' if SHOTS and k <= 3 else None)
         chips += [x for x in samples if x.get('ct')]
         await settle(pg); chip = await pg.evaluate(CHIP); pc = await pg.evaluate(PROBE)
+        if chip and size not in LAND:   # the turn chip keeps its live place: the free rect's bottom row, centred (beside the tools on a phone)
+            cp = await pg.evaluate(CHIPPLACE)
+            check(sc, f'roll {k}: the turn chip is in the free rect\'s bottom row, on one line when short, not over a board tool' + (' — centred as in the live game' if size == 'desk' else ''),
+                  cp and not cp['tools'] and cp['row'] and (cp['lines'] <= 1 or cp['w'] > 150) and (size != 'desk' or abs(cp['cx'] - cp['fcx']) <= 2), cp)
         if chip and pc['pawn']:
             hit = [n for n in ('foot', 'mid', 'head') if chip['x0'] - 2 <= pc['pawn'][n]['x'] <= chip['x1'] + 2 and chip['y0'] - 2 <= pc['pawn'][n]['y'] <= chip['y1'] + 2]
             check(sc, f'roll {k}: the turn chip ("{chip["text"]}") is not on top of the pawn', not hit, (chip, pc['pawn']))
