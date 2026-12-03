@@ -29,12 +29,12 @@
    "hero-n-md.glb": 879628,
    "hero-n-anims.glb": 269424,
    "single_bed.glb": 209420,
+   "teen_desk.glb": 108788,
    "desk_chair.glb": 108376,
    "wardrobe.glb": 151724,
+   "parent-f-anims.glb": 283956,
    "guitar.glb": 149424,
-   "teen_desk.glb": 108788,
-   "parent-f-md.glb": 819460,
-   "parent-f-anims.glb": 283956
+   "parent-f-md.glb": 819460
   },
   "props": {
    "wanted": 5,
@@ -57,17 +57,17 @@
    "hero-n.glb": 1162288,
    "single_bed.glb": 209420,
    "old_laptop.glb": 111716,
-   "desk_chair.glb": 108376,
-   "backpack.glb": 160444,
-   "guitar.glb": 149424,
    "nightstand_lamp.glb": 112768,
    "teen_desk.glb": 108788,
    "wardrobe.glb": 151724,
+   "desk_chair.glb": 108376,
+   "guitar.glb": 149424,
    "rug.glb": 86564,
+   "backpack.glb": 160444,
    "bookshelf.glb": 303420,
+   "armchair.glb": 118844,
    "parent-f.glb": 1128736,
-   "parent-f-anims.glb": 283956,
-   "armchair.glb": 118844
+   "parent-f-anims.glb": 283956
   },
   "props": {
    "wanted": 11,
@@ -88,8 +88,8 @@
   "models": {
    "hero-n-lo.glb": 463244,
    "hero-n-anims.glb": 269424,
-   "parent-f-anims.glb": 283956,
-   "parent-f-lo.glb": 453692
+   "parent-f-lo.glb": 453692,
+   "parent-f-anims.glb": 283956
   },
   "props": {
    "wanted": 0,
@@ -108,13 +108,13 @@
   "bytes": 4097194,
   "files": 32,
   "models": {
-   "hero-n-anims.glb": 269424,
    "hero-n-md.glb": 879628,
+   "hero-n-anims.glb": 269424,
    "single_bed.glb": 209420,
    "teen_desk.glb": 108788,
    "desk_chair.glb": 108376,
-   "wardrobe.glb": 151724,
    "guitar.glb": 149424,
+   "wardrobe.glb": 151724,
    "parent-f-md.glb": 819460,
    "parent-f-anims.glb": 283956
   },
@@ -137,16 +137,16 @@
   "models": {
    "hero-n-anims.glb": 269424,
    "hero-n.glb": 1162288,
+   "nightstand_lamp.glb": 112768,
    "single_bed.glb": 209420,
    "teen_desk.glb": 108788,
-   "nightstand_lamp.glb": 112768,
    "old_laptop.glb": 111716,
-   "desk_chair.glb": 108376,
    "wardrobe.glb": 151724,
    "guitar.glb": 149424,
    "backpack.glb": 160444,
-   "parent-f.glb": 1128736,
+   "desk_chair.glb": 108376,
    "rug.glb": 86564,
+   "parent-f.glb": 1128736,
    "parent-f-anims.glb": 283956
   },
   "props": {
@@ -166,8 +166,8 @@
   "bytes": 2587310,
   "files": 27,
   "models": {
-   "hero-n-anims.glb": 269424,
    "hero-n-lo.glb": 463244,
+   "hero-n-anims.glb": 269424,
    "parent-f-lo.glb": 453692,
    "parent-f-anims.glb": 283956
   },
@@ -191,10 +191,10 @@
    "hero-n-md.glb": 879628,
    "hero-n-anims.glb": 269424,
    "single_bed.glb": 209420,
-   "teen_desk.glb": 108788,
    "desk_chair.glb": 108376,
-   "wardrobe.glb": 151724,
+   "teen_desk.glb": 108788,
    "parent-f-md.glb": 819460,
+   "wardrobe.glb": 151724,
    "parent-f-anims.glb": 283956
   },
   "props": {
@@ -214,8 +214,8 @@
   "bytes": 4811866,
   "files": 33,
   "models": {
-   "hero-n.glb": 1162288,
    "hero-n-anims.glb": 269424,
+   "hero-n.glb": 1162288,
    "single_bed.glb": 209420,
    "teen_desk.glb": 108788,
    "old_laptop.glb": 111716,
@@ -264,16 +264,16 @@
   "bytes": 4112627,
   "files": 35,
   "models": {
-   "hero-n-md.glb": 879628,
    "hero-n-anims.glb": 269424,
+   "hero-n-md.glb": 879628,
    "kitchenette.glb": 162016,
    "mini_fridge.glb": 50612,
    "washing_machine.glb": 125288,
    "mattress_floor.glb": 130972,
    "floor_lamp.glb": 95608,
    "dining_table_two.glb": 74160,
-   "folding_chair.glb": 106556,
    "moving_boxes.glb": 46212,
+   "folding_chair.glb": 106556,
    "friend-m-md.glb": 771864,
    "friend-m-anims.glb": 286020
   },
@@ -294,14 +294,14 @@
   "bytes": 4981839,
   "files": 38,
   "models": {
-   "hero-n-anims.glb": 269424,
    "hero-n.glb": 1162288,
+   "hero-n-anims.glb": 269424,
    "kitchenette.glb": 162016,
    "gas_hob.glb": 119896,
-   "floor_lamp.glb": 95608,
    "mini_fridge.glb": 50612,
    "washing_machine.glb": 125288,
    "mattress_floor.glb": 130972,
+   "floor_lamp.glb": 95608,
    "coffee_table.glb": 67408,
    "dining_table_two.glb": 74160,
    "folding_chair.glb": 106556,
@@ -352,15 +352,15 @@
    "hero-n-md.glb": 879628,
    "hero-n-anims.glb": 269424,
    "kitchenette.glb": 162016,
-   "mini_fridge.glb": 50612,
    "washing_machine.glb": 125288,
-   "mattress_floor.glb": 130972,
+   "mini_fridge.glb": 50612,
    "floor_lamp.glb": 95608,
+   "mattress_floor.glb": 130972,
    "dining_table_two.glb": 74160,
    "folding_chair.glb": 106556,
    "moving_boxes.glb": 46212,
-   "friend-f-anims.glb": 283764,
-   "friend-f-md.glb": 808348
+   "friend-f-md.glb": 808348,
+   "friend-f-anims.glb": 283764
   },
   "props": {
    "wanted": 8,
@@ -379,19 +379,19 @@
   "bytes": 5008284,
   "files": 38,
   "models": {
-   "hero-n.glb": 1162288,
    "hero-n-anims.glb": 269424,
+   "hero-n.glb": 1162288,
    "kitchenette.glb": 162016,
-   "gas_hob.glb": 119896,
    "mini_fridge.glb": 50612,
    "washing_machine.glb": 125288,
+   "gas_hob.glb": 119896,
    "floor_lamp.glb": 95608,
    "mattress_floor.glb": 130972,
    "coffee_table.glb": 67408,
-   "dining_table_two.glb": 74160,
    "folding_chair.glb": 106556,
-   "moving_boxes.glb": 46212,
    "suitcase.glb": 121752,
+   "dining_table_two.glb": 74160,
+   "moving_boxes.glb": 46212,
    "friend-f.glb": 1077984,
    "friend-f-anims.glb": 283764
   },
@@ -434,18 +434,18 @@
   "bytes": 4112627,
   "files": 35,
   "models": {
-   "hero-n-anims.glb": 269424,
    "hero-n-md.glb": 879628,
+   "hero-n-anims.glb": 269424,
    "kitchenette.glb": 162016,
-   "mattress_floor.glb": 130972,
-   "floor_lamp.glb": 95608,
    "mini_fridge.glb": 50612,
    "washing_machine.glb": 125288,
+   "mattress_floor.glb": 130972,
+   "floor_lamp.glb": 95608,
    "dining_table_two.glb": 74160,
-   "folding_chair.glb": 106556,
-   "moving_boxes.glb": 46212,
+   "friend-m-anims.glb": 286020,
    "friend-m-md.glb": 771864,
-   "friend-m-anims.glb": 286020
+   "moving_boxes.glb": 46212,
+   "folding_chair.glb": 106556
   },
   "props": {
    "wanted": 8,
@@ -471,14 +471,14 @@
    "mini_fridge.glb": 50612,
    "washing_machine.glb": 125288,
    "mattress_floor.glb": 130972,
+   "dining_table_two.glb": 74160,
    "floor_lamp.glb": 95608,
    "coffee_table.glb": 67408,
-   "dining_table_two.glb": 74160,
-   "moving_boxes.glb": 46212,
-   "friend-m-anims.glb": 286020,
    "folding_chair.glb": 106556,
+   "potted_plant.glb": 226812,
+   "moving_boxes.glb": 46212,
    "friend-m.glb": 1049360,
-   "potted_plant.glb": 226812
+   "friend-m-anims.glb": 286020
   },
   "props": {
    "wanted": 11,
@@ -497,8 +497,8 @@
   "bytes": 2566200,
   "files": 27,
   "models": {
-   "hero-n-lo.glb": 463244,
    "hero-n-anims.glb": 269424,
+   "hero-n-lo.glb": 463244,
    "friend-f-lo.glb": 435424,
    "friend-f-anims.glb": 283764
   },
@@ -525,9 +525,9 @@
    "mini_fridge.glb": 50612,
    "washing_machine.glb": 125288,
    "mattress_floor.glb": 130972,
+   "dining_table_two.glb": 74160,
    "floor_lamp.glb": 95608,
    "folding_chair.glb": 106556,
-   "dining_table_two.glb": 74160,
    "moving_boxes.glb": 46212,
    "friend-f-md.glb": 808348,
    "friend-f-anims.glb": 283764
@@ -551,18 +551,18 @@
   "models": {
    "hero-n.glb": 1162288,
    "hero-n-anims.glb": 269424,
-   "gas_hob.glb": 119896,
    "kitchenette.glb": 162016,
+   "gas_hob.glb": 119896,
    "mini_fridge.glb": 50612,
-   "washing_machine.glb": 125288,
    "mattress_floor.glb": 130972,
+   "washing_machine.glb": 125288,
    "floor_lamp.glb": 95608,
    "coffee_table.glb": 67408,
    "dining_table_two.glb": 74160,
    "folding_chair.glb": 106556,
-   "friend-f.glb": 1077984,
    "moving_boxes.glb": 46212,
    "potted_plant.glb": 226812,
+   "friend-f.glb": 1077984,
    "friend-f-anims.glb": 283764
   },
   "props": {
@@ -606,12 +606,12 @@
   "models": {
    "hero-n-md.glb": 879628,
    "hero-n-anims.glb": 269424,
-   "cafe-manager-f-md.glb": 820164,
    "espresso_machine.glb": 180892,
-   "pastry_display.glb": 215000,
    "cash_register.glb": 103280,
-   "cafe_table_round.glb": 78040,
+   "pastry_display.glb": 215000,
    "cafe_chair.glb": 133912,
+   "cafe_table_round.glb": 78040,
+   "cafe-manager-f-md.glb": 820164,
    "cafe-manager-f-anims.glb": 283976
   },
   "props": {
@@ -635,9 +635,9 @@
    "hero-n-anims.glb": 269424,
    "espresso_machine.glb": 180892,
    "pastry_display.glb": 215000,
-   "cafe_table_round.glb": 78040,
-   "mop_bucket.glb": 285544,
    "cash_register.glb": 103280,
+   "mop_bucket.glb": 285544,
+   "cafe_table_round.glb": 78040,
    "cafe_chair.glb": 133912,
    "staff_locker.glb": 288572,
    "stock_shelf.glb": 224284,
@@ -683,14 +683,14 @@
   "bytes": 3749387,
   "files": 32,
   "models": {
-   "hero-n-md.glb": 879628,
    "hero-n-anims.glb": 269424,
-   "meeting_chair.glb": 87972,
+   "hero-n-md.glb": 879628,
    "meeting_table.glb": 97004,
+   "mentor-m-anims.glb": 286184,
+   "meeting_chair.glb": 87972,
    "whiteboard.glb": 97288,
-   "water_cooler.glb": 104388,
    "mentor-m-md.glb": 783192,
-   "mentor-m-anims.glb": 286184
+   "water_cooler.glb": 104388
   },
   "props": {
    "wanted": 4,
@@ -709,11 +709,11 @@
   "bytes": 4521579,
   "files": 33,
   "models": {
-   "hero-n.glb": 1162288,
    "hero-n-anims.glb": 269424,
+   "hero-n.glb": 1162288,
    "meeting_table.glb": 97004,
-   "meeting_chair.glb": 87972,
    "whiteboard.glb": 97288,
+   "meeting_chair.glb": 87972,
    "water_cooler.glb": 104388,
    "rubber_plant.glb": 219504,
    "mentor-m.glb": 1053220,
@@ -760,11 +760,11 @@
   "models": {
    "hero-n-md.glb": 879628,
    "hero-n-anims.glb": 269424,
-   "meeting_chair.glb": 87972,
    "meeting_table.glb": 97004,
+   "meeting_chair.glb": 87972,
    "whiteboard.glb": 97288,
-   "mentor-m-md.glb": 783192,
    "water_cooler.glb": 104388,
+   "mentor-m-md.glb": 783192,
    "mentor-m-anims.glb": 286184
   },
   "props": {
@@ -837,10 +837,10 @@
    "hero-n-anims.glb": 269424,
    "workstation_desk.glb": 242624,
    "office_chair.glb": 151020,
-   "office_partition.glb": 65764,
    "filing_cabinet.glb": 68852,
-   "ac_unit.glb": 57276,
+   "office_partition.glb": 65764,
    "printer.glb": 126736,
+   "ac_unit.glb": 57276,
    "colleague-m-md.glb": 715368,
    "colleague-m-anims.glb": 286316
   },
@@ -861,8 +861,8 @@
   "bytes": 5141607,
   "files": 37,
   "models": {
-   "hero-n-anims.glb": 269424,
    "hero-n.glb": 1162288,
+   "hero-n-anims.glb": 269424,
    "workstation_desk.glb": 242624,
    "office_chair.glb": 151020,
    "office_partition.glb": 65764,
@@ -892,8 +892,8 @@
   "bytes": 2595070,
   "files": 29,
   "models": {
-   "hero-n-30-lo.glb": 459624,
    "hero-n-30-anims.glb": 286356,
+   "hero-n-30-lo.glb": 459624,
    "local-m-lo.glb": 396192,
    "local-m-anims.glb": 286272
   },
@@ -914,13 +914,13 @@
   "bytes": 4054894,
   "files": 32,
   "models": {
-   "hero-n-30-anims.glb": 286356,
    "hero-n-30-md.glb": 781756,
-   "local-m-md.glb": 750244,
-   "townhouse_facade_a.glb": 382628,
-   "lisbon_lamp.glb": 120304,
+   "hero-n-30-anims.glb": 286356,
    "street_kiosk.glb": 280708,
-   "local-m-anims.glb": 286272
+   "local-m-anims.glb": 286272,
+   "local-m-md.glb": 750244,
+   "lisbon_lamp.glb": 120304,
+   "townhouse_facade_a.glb": 382628
   },
   "props": {
    "wanted": 3,
@@ -943,14 +943,14 @@
    "hero-n-30-anims.glb": 286356,
    "townhouse_facade_a.glb": 382628,
    "street_kiosk.glb": 280708,
-   "cafe_chair.glb": 133912,
    "tiled_cafe_table.glb": 140952,
+   "cafe_chair.glb": 133912,
    "lemon_tree.glb": 244576,
    "cobble_planter.glb": 215100,
    "lisbon_lamp.glb": 120304,
+   "tram_stop_shelter.glb": 182056,
    "suitcase.glb": 121752,
    "laundry_line.glb": 209836,
-   "tram_stop_shelter.glb": 182056,
    "balcony_railing.glb": 396460,
    "tram_yellow.glb": 555364,
    "local-m.glb": 1022156,
