@@ -289,6 +289,8 @@ const withSide = (st, n) => { if (!st.time.last) st.time.last = { m: st.month, b
   ok(L.problems(st).length === 0, 'P the counters are integers (the save checks them)');
   const t = life(9, { hire: null }); t.job = t.job || { id: 'x', level: 3 }; t.job.level = 3; t.world.career.top = 3; const g2 = t.world.goals[6];
   for (let i = 0; i < 12; i++) tick6(t, g2, { delegated: false }); eq([g2.c.path6, g2.c.lead6Best], [3, 12], 'P twelve months leading a team at work (job level 3): held, recorded as the team path');
+  const ow = life(12, { hire: null }); const gO = ow.world.goals[6]; for (let i = 0; i < 3; i++) tick6(ow, gO, { delegated: true }); eq(gO.c.lead6 | 0, 3, 'P the small stall of chapter 5 is not a shop: the second route counts');
+  activeBusiness(ow).id = 'realshop'; tick6(ow, gO, { delegated: true }); eq(gO.c.lead6 | 0, 0, 'P the owner of a real shop must run the branch: the second route does not count');
   const nob = life(11, { hire: null }); nob.assets = nob.assets.filter((a) => a.kind !== 'business'); nob.world.goals[6].c.lead6Best = 12; months(nob, 1);
   ok(nob.world.goals[6].done.runs != null, 'P a life with no business and no branch holds the lesson by the team/rental path'); eq(goalsOf(nob, 6).rows.find((r) => r.id === 'runs').have >= 12, true, 'P the goal row shows the second route');
   // a manager when both slots have been used and ended
