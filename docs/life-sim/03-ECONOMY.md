@@ -1315,3 +1315,19 @@ Record: `docs/life-sim/data/chapters-200-r6.json`. 180 months (not 144) so a lif
 
 - The must goal (a written partnership with an exit clause that lasts, or a clause honoured to the end) is what separates the styles: greedy signs the handshake and gets the lesson only by writing it down later (`ptn paper`, six months).
 - Knobs used: `ECON.v6.partner` (shares 20–30 %, notice 3–6 months, multiples 6–12, lastingMonths 12, lessonMonths 6), reserve 4 months, `grow` as in chapter 3. A longer `lastingMonths` or a harder `grow` would pull cautious down but takes greedy-poor under 25 %; not changed.
+
+## Chapter 5 — עובדים (rules 6)
+
+Measured by `node tools/lifesim-ch5.mjs --seeds=200 --months=72` (story on). Chapter 4 is not on this branch: lives play chapters 1–3 in the
+chapters harness, stop the day chapter 3 is completed, and are put into chapter 5 by the test seam (`tests/lib/lifesim_ch5_seam.mjs`). "reached" is
+the share of lives that completed chapter 3 within 140 months; "done" is the share of those that completed chapter 5 within 72 months.
+- Constants (`content/staff.js`, "הנחת סימולציה"): employer extra 20 %, trial 3 months, notice 1 month, severance one gross month per full year from
+  month 12, late addition 10 %, absence 9 %/month, quit draw 40 % a month when morale <= 1 and out of the trial, morale -1 every 6 months with no raise.
+- Goals: payroll (must), tenure 12, cushion 8 months + 4 of payroll, clean 12, growth (net worth doubles + 14 months outgo), profit streak 9; need 5 of 6.
+- Growth is out of reach for the staffed shop in 72 months (94–99 % miss it), so in practice 5 of the other 5 are needed.
+- First run (200 seeds, quit 25 %, cushion 6+3, before the last tuning): careful rich 71 / middle 80 / poor 71 %; steady 70 / 73 / 68; greedy 48 / 49 / 51;
+  random 50 / 47 / 40. After raising the quit draw to 40 % and the cushion to 8+4 (60 seeds): careful 58 / 74 / 54; greedy 40 / 43 / 31.
+- Against the targets: careful middle 74 % is a little above 40–70 (poor 54 %, rich 58 % <= 85 %); greedy 31–43 % is inside 25–60 %.
+- Why careful still passes: it hires one person late with a large reserve, so only a quit (morale) or a thin-cash cushion stops it.
+- Exploit probes (tests): one hire per slot per life (no hire/fire loop), a reload re-draws nothing (draws are hashed), a dismissed employee costs
+  the notice and the severance. Problems: 0 in every cell.

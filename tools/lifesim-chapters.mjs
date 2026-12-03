@@ -39,6 +39,8 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import * as L from '../js/lifesim/index.js';
 import * as PT from '../js/lifesim/sim/partnership.js';
+import * as SF from '../js/lifesim/sim/staff.js';
+import { monthlyOutgo } from '../js/lifesim/sim/credit.js';
 
 const G = L.game, P = L.property, S = (x) => x * 100;
 /** A fixed number in [0, 1) for a seed, a tag and a month — the "whim" of a human-like style. */
@@ -170,7 +172,7 @@ function decide(st, track, mem, style = 'steady', opt = {}) {
   }
   // a shop that loses money three months in a row is closed
   const biz = L.business.activeBusiness(st);
-  if (biz && biz.history.length >= 3 && biz.history.slice(-3).every((r) => r[2] < 0)) L.business.closeBusiness(st, biz.id);
+  if (biz && !(st.world.staff && st.world.staff.list.some((e) => e.status === 'active')) && biz.history.length >= 3 && biz.history.slice(-3).every((r) => r[2] < 0)) L.business.closeBusiness(st, biz.id);
   // a storage unit, checked first (the engineer's fee), bought in cash with a cushion left
   const owned = P.ownedProps(st), agentRun = track === 'assets' || track === 'mixed' || (w.chapter >= 3 && w.career.top < 3) ? 'agent' : 'self';
   // greedy: the biggest property the bank will finance, at the smallest own share — the studio (even numbers at the
@@ -266,6 +268,22 @@ function partnerStep(st, style) {
     D.decide(st, a.id, o);
   }
 }
+/** Chapter 5: what each style does with the staff (sim/staff.js): a stall when it has none, then the hires (the same policies as the chapter 5 report).
+ *  cautious: a year of reserve for the stall, the younger employee only with six months of the whole payroll; steady: six months, three months, the
+ *  experienced one after a year with a year's payroll; greedy: as soon as the fee is there; random: by whim; spender: like greedy, with no reserve. */
+function staffStep(st, style) {
+  if (st.rules < 6 || !(st.world.opened && st.world.opened[5] != null)) return;
+  const pay = () => SF.activeStaff(st).reduce((t, e) => t + SF.monthCost(e), 0), cash = st.household.cash, out = monthlyOutgo(st), q = (sl) => (SF.quote(st, sl).monthly || 0);
+  const shop = st.assets.some((a) => a.kind === 'business' && a.status === 'active'), age = st.month - st.world.opened[5], sty = style === 'spender' ? 'greedy' : style;
+  if (!shop) { const r = { cautious: 12, steady: 6, greedy: 1, random: 4 }[sty]; if (cash >= 800000 + r * out && (sty !== 'random' || whim(st, 'stall') < 0.15)) SF.openStall(st); return; }
+  // a raise for whoever's morale has slipped (the staff screen shows it): the careful styles do it when there is room in the account, random by whim, greedy and spender never
+  if ((sty === 'cautious' || sty === 'steady' || (sty === 'random' && whim(st, 'raise') < 0.3))) for (const sl of ['f', 'm']) { const e = st.world.staff ? st.world.staff.list.find((x) => x.slot === sl) : null; if (e && e.status === 'active' && e.morale <= 2 && cash >= 4 * (out + pay())) SF.raise(st, sl); }
+  const want = (slot, months) => SF.canHire(st, slot).ok && cash >= SF.quote(st, slot).fee + months * (out + pay() + q(slot));
+  if (sty === 'cautious') { if (want('f', 6)) SF.hire(st, 'f'); }
+  else if (sty === 'steady') { if (want('f', 3)) SF.hire(st, 'f'); else if (age >= 12 && want('m', 12)) SF.hire(st, 'm'); }
+  else if (sty === 'greedy') { if (want('f', 1)) SF.hire(st, 'f'); if (want('m', 1)) SF.hire(st, 'm'); }
+  else if (whim(st, 'hire') < 0.2) { const slot = whim(st, 'slot') < 0.7 ? 'f' : 'm'; if (want(slot, 1)) SF.hire(st, slot); }
+}
 /** One life. → {opened:{2: month|null, 3: month|null}, done3: month|null, healthy, end:{…}}. opt.story: the story hook of the
  *  game runs every pay day (the default since rules 5); false: the economy alone (`hooks: {}`), the comparison column. */
 export function life(seed, bg, track, months, style = 'steady', opt = {}) {
@@ -273,16 +291,17 @@ export function life(seed, bg, track, months, style = 'steady', opt = {}) {
   let bad = 0, low = st.household.cash;
   for (let m = 0; m < months && st.status === 'active'; m++) {
     delete st.plan.move; Object.assign(st.plan, monthlyPlan(st, track, mem, style, opt));
-    if (story) { answerCard(st, style, mem); partnerStep(st, style); }
+    if (story) { answerCard(st, style, mem); partnerStep(st, style); staffStep(st, style); }
     decide(st, track, mem, style, opt);
     G.advance(st, L.CAL.monthDays, env);
+    if (opt.stop && opt.stop(st)) break;                     // [ch5] a caller that plays on from a state (tools/lifesim-ch5.mjs)
     if (st.household.cash < low) low = st.household.cash;
     if (m % 12 === 11 && L.problems(st).length) bad++;
   }
   const w = st.world, g3 = w.goals[3];
   if (opt.peek) opt.peek(st, mem);
-  const g4 = w.goals[4];
-  return { opened4: w.opened[4] == null ? null : w.opened[4], done4: g4 && g4.completed != null ? g4.completed : null, partnered: PT.view(st).proposals.length + (st.contracts || []).filter((c) => c.kind === 'partnership' && c.status !== 'proposed' && c.status !== 'declined').length, g4: g4 ? Object.keys(g4.done) : [],
+  const g4 = w.goals[4], g5 = w.goals[5];
+  return { opened5: w.opened[5] == null ? null : w.opened[5], done5: g5 && g5.completed != null ? g5.completed : null, g5: g5 ? Object.keys(g5.done) : [], hired5: w.staff ? w.staff.c.hired : 0, opened4: w.opened[4] == null ? null : w.opened[4], done4: g4 && g4.completed != null ? g4.completed : null, partnered: PT.view(st).proposals.length + (st.contracts || []).filter((c) => c.kind === 'partnership' && c.status !== 'proposed' && c.status !== 'declined').length, g4: g4 ? Object.keys(g4.done) : [],
     opened2: w.opened[2] == null ? null : w.opened[2], opened3: w.opened[3] == null ? null : w.opened[3], done3: g3 && g3.completed != null ? g3.completed : null, bad: bad + (L.problems(st).length ? 1 : 0),
     nw: L.netWorth(st), written: st.record.written || 0, top: w.career.top, cert: Object.keys(w.certs).length > 0, props: w.props.length, sold: w.props.filter((p) => p.status === 'sold').length, fund: w.fund.units > 0, arr: st.record.arrangements, nb: mem.nb || 0, forced: w.props.filter((p) => p.sold && p.sold.lender).length, enforced: st.record.enforced || 0, debt: L.liabilities(st),
     g2: w.goals[2] ? Object.keys(w.goals[2].done) : [], g3: g3 ? Object.keys(g3.done) : [] };
@@ -296,7 +315,7 @@ export function run({ seeds = 500, months = 144, from = 1, styles = STYLES, trac
     const r = []; for (let s = from; s < from + seeds; s++) r.push(life(s, bg, track, months, style, { story, rules, room, nonbank }));
     const pctOf = (f, g) => { const d = r.filter(g); return d.length ? Math.round(d.filter(f).length * 1000 / d.length) / 10 : null; }, pct = (f) => Math.round(r.filter(f).length * 1000 / r.length) / 10, miss = (key, ids) => Object.fromEntries(ids.map((id) => [id, Math.round(r.filter((x) => x.opened2 != null && (key === 'g2' || x.opened3 != null) && !x[key].includes(id)).length * 1000 / Math.max(1, r.filter((x) => x.opened2 != null && (key === 'g2' || x.opened3 != null)).length)) / 10]));
     out.unhealthy += r.reduce((s, x) => s + x.bad, 0); out.lives += r.length;
-    out.rows.push({ style, track, bg, story: out.story, ch2: pct((x) => x.opened2 != null), ch3: pct((x) => x.opened3 != null), ch4: pct((x) => x.opened4 != null), done4: pctOf((x) => x.done4 != null, (x) => x.opened4 != null), partnered: pctOf((x) => x.partnered > 0, (x) => x.opened4 != null), n4: r.filter((x) => x.opened4 != null).length, done3: pct((x) => x.done3 != null),
+    out.rows.push({ style, track, bg, story: out.story, ch5: pct((x) => x.opened5 != null), n5: r.filter((x) => x.opened5 != null).length, done5: pctOf((x) => x.done5 != null, (x) => x.opened5 != null), hired5: pctOf((x) => x.hired5 > 0, (x) => x.opened5 != null), missing5: Object.fromEntries(['payroll', 'tenure', 'cushion', 'clean', 'grow', 'steady'].map((id) => [id, (() => { const d = r.filter((x) => x.opened5 != null); return d.length ? Math.round(d.filter((x) => !x.g5.includes(id)).length * 1000 / d.length) / 10 : null; })()])), ch2: pct((x) => x.opened2 != null), ch3: pct((x) => x.opened3 != null), ch4: pct((x) => x.opened4 != null), done4: pctOf((x) => x.done4 != null, (x) => x.opened4 != null), partnered: pctOf((x) => x.partnered > 0, (x) => x.opened4 != null), n4: r.filter((x) => x.opened4 != null).length, done3: pct((x) => x.done3 != null),
       m2: median(r.filter((x) => x.opened2 != null).map((x) => x.opened2)), m3: median(r.filter((x) => x.opened3 != null).map((x) => x.opened3)), mDone3: median(r.filter((x) => x.done3 != null).map((x) => x.done3)),
       nw: Math.round(median(r.map((x) => x.nw)) / 100), nwP10: Math.round(pctl(r.map((x) => x.nw), 0.1) / 100), nwP90: Math.round(pctl(r.map((x) => x.nw), 0.9) / 100), written: pct((x) => x.written > 0), cert: pct((x) => x.cert), lvl2: pct((x) => x.top >= 2), lvl3: pct((x) => x.top >= 3), prop: pct((x) => x.props > 0), arr: pct((x) => x.arr > 0), nb: pct((x) => x.nb > 0), forced: pct((x) => x.forced > 0), enforced: pct((x) => x.enforced > 0),
       missing2: miss('g2', ['step', 'second', 'reserve', 'clean', 'grow']), missing3: miss('g3', ['lead', 'abroad', 'sources', 'reserve', 'clean', 'grow', 'depth']),
@@ -320,6 +339,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (ta) writeFileSync(ta.split('=')[1], JSON.stringify(out) + '\n');
   console.log(table(out));
   for (const r of out.rows) console.log(r.style.padEnd(9) + r.track.padEnd(10) + r.bg.padEnd(8) + 'missing in ch2 (% of lives in it): ' + JSON.stringify(r.missing2) + '  ch3: ' + JSON.stringify(r.missing3) + '  ch4: ' + JSON.stringify(r.missing4));
+  for (const r of out.rows) console.log(r.style.padEnd(9) + r.track.padEnd(10) + r.bg.padEnd(8) + 'ch5 in: ' + String(r.ch5).padEnd(6) + 'n5 ' + String(r.n5).padEnd(5) + 'done5 % ' + String(r.done5).padEnd(6) + 'hired % ' + String(r.hired5).padEnd(6) + 'missing5: ' + JSON.stringify(r.missing5));
   console.log(((Date.now() - t0) / 1000).toFixed(1) + ' s');
   if (process.argv.includes('--write')) { const dir = new URL('../docs/life-sim/data/', import.meta.url); mkdirSync(dir, { recursive: true }); writeFileSync(new URL('chapters-' + out.seeds + '-r' + out.rules + (out.story === 'off' ? '-storyoff' : '') + '.json', dir), JSON.stringify(out, null, 1) + '\n'); console.log('written'); }
   if (process.argv.includes('--quiet')) process.exit(out.unhealthy ? 1 : 0);

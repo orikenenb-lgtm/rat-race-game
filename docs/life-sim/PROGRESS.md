@@ -988,3 +988,12 @@ Worktree `/home/claude/wt-life-ch`. No chapter content; not pushed, no PR, not d
 - New cast entry `cafe-manager-f` (`char_employee_f.glb`, green apron) for the café's shift manager; `friend-f` keeps `char_young_woman`. `manager-f` stays on disk, unused.
 - Tool: `--lo-tris=N` (default 8000) — this entry's low tier is 6,500 tris so the café low download stays ≤ 2.5 MiB (2.407 MiB in lifesim_int2_e2e).
 - Verified: node env 1410 / view3d 277 / int2 70 / auto_camera 60 / saves 156 / flags 19; browser int2_e2e 115, env_e2e work-cafe 98, auto_camera_e2e 546 (2 desktop chip rolls flaked once under load, pass alone), game_e2e w1 ok.
+
+## Chapter 5 "עובדים" (work/life-ch5, from work/life-ch 43464b1; chapter 4 is built elsewhere)
+- Engine: contract kind `employment` (sim/staff.js, content/staff.js, sim/staff_check.js, sim/staff_goals.js); payroll through the ledger; hooks `[ch5]` in business.js, month.js, game.js, story.js, state.js, chapters.js.
+- Content: 6 goals (need 5, `must: true` on payroll), 14 cards + 5 follow-ups (content/events/ch5_*.js), board square `staffday`, people staffa / staffb / regular.
+- 3D: employee-f / employee-m / customer-f; 4 staff cards are work-cafe places (content/story_places_ch5.js). Screenshot: /home/claude/audit/shots/ch5/staff_card_390.png.
+- Seam: tests/lib/lifesim_ch5_seam.mjs (fake built chapter 4 until the real one is merged). Balance: tools/lifesim-ch5.mjs; result in 03-ECONOMY.
+- Tests: tests/lifesim_ch5.test.mjs 907 passed, 1 SKIP (the `must` mechanism of G4 belongs to the chapter-4 branch).
+- Merge notes: tests that list planned chapters (contracts B, fixes K, ui_e2e world3) now say chapter 5 is built; chapter 4's branch will touch the same lines.
+

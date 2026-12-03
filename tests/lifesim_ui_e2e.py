@@ -664,7 +664,7 @@ async def sec_world3(b):
     eur = await text(pg, '[data-f="t-eur"]'); here = await text(pg, '.gl-card[data-country="il"] [data-f="chapters-here"]')
     import re as _re
     check(_re.search(r'₪\d\.\d\d', eur) is not None and m['eur'] in eur, f'world3: the euro rate is shown with agorot ({eur.strip()!r})')
-    check('פרקים שמתרחשים כאן: 1, 2, 4 ·' in here and 'מתוכננים לכאן, ועוד לא נבנו: 5, 6, 7' in here, f'world3: Israel\'s card lists chapters 1, 2, 4 as happening and the planned ones apart ({here.strip()[:90]!r})')
+    check('פרקים שמתרחשים כאן: 1, 2, 4, 5 ·' in here and 'מתוכננים לכאן, ועוד לא נבנו: 6, 7' in here, f'world3: Israel\'s card lists chapters 1, 2, 4, 5 as happening and the planned ones apart ({here.strip()[:90]!r})')
     await shot(pg, 'world3_04_globe_list')
     # the summary
     await pg.click('[data-tab="status"]'); await pg.wait_for_selector('#lsChapter')

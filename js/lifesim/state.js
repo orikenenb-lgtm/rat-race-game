@@ -11,6 +11,7 @@ import { fundRealisable, fundBook } from './sim/invest.js';
 import { MARKET } from './content/invest/fund.js';
 import { PROPERTY } from './content/property/market.js';
 import { chapterOf, goalsFor } from './content/chapters/index.js';
+import { problems as staffProblems } from './sim/staff_check.js';       // [ch5]
 import { CHAPTER1_GOALS } from './content/chapters/ch1.js';
 
 export const SCHEMA = 7;
@@ -428,6 +429,7 @@ export function problems(st) {
     }
     for (const c of st.contracts) if (c && c.pt && c.status === 'active' && c.pt.mode === 'shop' && -balance(st, 'L:partner:' + c.id) !== c.pt.capLeft) bad('ledger partner capital ' + c.id);
     for (const k in (st.ledger && st.ledger.bal) || {}) if (k.startsWith('L:partner:') && st.ledger.bal[k] !== 0 && owed[k.slice(10)] == null) bad('ledger has a partner debt the state does not: ' + k);
+    for (const t of staffProblems(st)) bad(t);                                  // [ch5] state.world.staff (sim/staff_check.js)
   }
   return p;
 }

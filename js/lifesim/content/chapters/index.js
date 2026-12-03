@@ -11,10 +11,15 @@ import { CHAPTER1_GOALS, TRACKS } from './ch1.js';
 import { CHAPTER2_GOALS } from './ch2.js';
 import { CHAPTER3_GOALS } from './ch3.js';
 import { CHAPTER4_GOALS } from './ch4.js';
+import { CHAPTER5_GOALS } from './ch5.js';       // [ch5]
 
 export { TRACKS };
 const planned = (n, name, country, adds, fromRules = null) => Object.freeze({ n, name, country, status: 'planned', needBp: 8000, goals: null, adds: Object.freeze([adds]), opens: Object.freeze([]), ...(fromRules ? { fromRules } : {}) });
-export const CHAPTERS = Object.freeze([
+// [ch5] chapter 5 is built (rules ≥ 6): its entry replaces the plan of the same number; nothing else of the table moves.
+const CH5 = Object.freeze({ n: 5, name: 'עובדים', country: 'il', status: 'built', needBp: 8000, goals: CHAPTER5_GOALS, fromRules: 6, place: 'staffday',
+  adds: Object.freeze(['גיוס ושכר: עובדים שאפשר לאבד, ומנהל שהעסק תלוי בו.', 'משכורת היא הבטחה עם תאריך.']), opens: Object.freeze([]) });
+const withCh5 = (list) => list.map((c) => (c.n === 5 ? CH5 : c));
+export const CHAPTERS = Object.freeze(withCh5([
   Object.freeze({ n: 1, name: 'השנה הראשונה', country: 'il', status: 'built', needBp: 8000, goals: CHAPTER1_GOALS,
     adds: Object.freeze(['פרנסה ראשונה, חשבון בנק, הוצאות חודשיות והחלטות על זמן.']), opens: Object.freeze([]) }),
   Object.freeze({ n: 2, name: 'אחריות', country: 'il', status: 'built', needBp: 8000, goals: CHAPTER2_GOALS,
@@ -42,7 +47,7 @@ export const CHAPTERS = Object.freeze([
   planned(20, 'צוות רחוק', 'in', 'צוות באזור זמן אחר: האצלה בלי לראות.'),
   planned(21, 'מחזור', 'au', 'ענף מחזורי: שנים טובות ושנים רעות שאי אפשר לתזמן.'),
   planned(22, 'להחזיר', 'za', 'ירושה ונתינה: חניכה, קרן, ומי ממשיך אחריך.'),
-]);
+]));
 /** The counted goals of a chapter for a life on rules number `rules`: a goal that carries `rules: n` exists from rules n on
  *  (a life keeps the goals it started with until the player accepts the new rules). */
 export const goalsFor = (ch, rules) => (ch && ch.goals ? ch.goals.filter((g) => g.rules == null || rules >= g.rules) : []);

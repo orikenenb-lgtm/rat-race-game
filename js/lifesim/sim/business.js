@@ -17,6 +17,7 @@ import { taxOn } from './work.js';
 import { note } from './util.js';
 import { endForAsset } from './contracts.js';             // (a cycle: used inside functions only)
 import { cutOf, splitShop } from './partnership.js';     // (a cycle: used inside functions only) chapter 4: a partner's share of the shop's month
+import { shopAdjust } from './staff.js';                  // [ch5] (a cycle: used inside functions only)
 
 const RUN = SHOP.run;
 const must = (r) => { if (!r.ok) throw new Error('business: could not schedule (' + r.reason + ')'); return r; };
@@ -36,10 +37,11 @@ export function monthResult(st, a, k = a.months + 1) {
   const idx = (x) => mulDiv(x, st.macro.cpiPpm, a.cpiAt), season = seasonBp(a.sub, k), effort = effortBp(st, a);
   const demand = rulesOf(st).v5 ? ECON.v5.bizDemandBp[st.macro.regime] || 10000 : 10000;      // rules ≥ 5: a shop sells with the economy
   const cut = rulesOf(st).v6 ? cutOf(st, a) : null;                   // chapter 4: a partner of the shop (sim/partnership.js)
-  let rev = pctBp(pctBp(pctBp(idx(a.model.rev), season), effort), demand); if (cut && cut.revBp) rev = pctBp(rev, 10000 + cut.revBp);
-  const goods = pctBp(rev, a.model.cogsBp), rent = a.model.rent, wages = idx(a.model.wages), other = idx(a.model.other);
-  const profit0 = rev - goods - rent - wages - other, draw = cut ? idx(cut.drawM) : 0, profitPre = profit0 - draw, share = cut && profitPre > 0 ? pctBp(profitPre, cut.shareBp) : 0;
-  const profit = profitPre - share, tax = profit > 0 ? taxOn(profit) : 0;
+  const sx = shopAdjust(st, a);                                       // [ch5] employees: longer hours, the owner's time free, the payroll (sim/staff.js) — null for every life without one
+  let rev = pctBp(pctBp(pctBp(idx(a.model.rev), season), sx && sx.relief ? Math.max(effort, 10000) : effort), demand); if (cut && cut.revBp) rev = pctBp(rev, 10000 + cut.revBp); if (sx) rev = pctBp(rev, sx.bp);
+  const goods = pctBp(rev, a.model.cogsBp), rent = a.model.rent, wages = sx && sx.replaces ? 0 : idx(a.model.wages), other = idx(a.model.other);
+  const profit0 = rev - goods - rent - wages - other - (sx ? sx.cost : 0), draw = cut ? idx(cut.drawM) : 0, profitPre = profit0 - draw, share = cut && profitPre > 0 ? pctBp(profitPre, cut.shareBp) : 0;
+  const profit = profitPre - share, tax = profit > 0 ? taxOn(profit) : 0;       // [ch5] the payroll is posted by staff-month; it is already in the profit the tax is computed on
   return { k, rev, goods, rent, wages, other, profit, tax, net: profit - tax, seasonBp: season, effortBp: effort, ...(cut ? { partner: cut.id, draw, share, profitPre } : {}) };
 }
 

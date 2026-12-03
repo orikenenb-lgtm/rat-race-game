@@ -28,6 +28,8 @@ export const CAST = Object.freeze({
   'manager-f': { role: 'manager', g: 'f', arms: 10 }, 'cafe-manager-f': { role: 'manager', g: 'f', arms: 10 }, 'mentor-m': { role: 'mentor', g: 'm', arms: 8 }, 'colleague-m': { role: 'colleague', g: 'm', arms: 8 }, 'local-m': { role: 'local', g: 'm', arms: 8 },
   // [life-ch] the partner of chapter 4 in the meeting room (char_partner_f / char_partner_m)
   'partner-f': { role: 'partner', g: 'f', arms: 8 }, 'partner-m': { role: 'partner', g: 'm', arms: 8 },
+  // [ch5] the people of chapter 5: the two employees of the shop and the regular customer (env-cafe.js, content/story_places_ch5.js)
+  'employee-f': { role: 'employee', g: 'f', arms: 10 }, 'employee-m': { role: 'employee', g: 'm', arms: 8 }, 'customer-f': { role: 'customer', g: 'f', arms: 10 },
   'hero-m-30': { role: 'player', g: 'm', arms: 13 }, 'hero-f-30': { role: 'player', g: 'f', arms: 8 }, 'hero-n-30': { role: 'player', g: 'n', arms: 10 },
 });
 const TIER_SUFFIX = { high: '', medium: '-md', low: '-lo' };
