@@ -335,7 +335,7 @@ function supplyStep(st, style, mem) {
   const v = SP.view(st); if (!v.on) return;
   const o = v.offer, outgo = Math.max(1, L.view(st).outgo), cover = v.line ? v.line.coverBp / 10000 + v.line.inboundM10 / 10 : 0 + 0;
   for (const r of v.rows) if (r.canClaim) SP.claim(st, r.id);
-  const open = v.rows.filter((r) => r.stage === 'prod' || r.stage === 'sea' || r.stage === 'port').length, rp = { cautious: 4.5, steady: 4, spender: 4, greedy: 2.5, random: 3 + whim(st, 'spr') * 2 }[style] || 4;
+  const open = v.rows.filter((r) => r.stage === 'prod' || r.stage === 'sea' || r.stage === 'port').length, rp = { cautious: 4.5, steady: 4, spender: 4, greedy: 4.5, random: 3 + whim(st, 'spr') * 2 }[style] || 4;
   if (style === 'cautious' && !o.checked) SP.check(st);
   const cur = SP.currentOffer(st), rec = style === 'cautious' ? cur.rec : 1, need = { cautious: 4, steady: 2.5, spender: 1.5, greedy: 0.3, random: 1.5 }[style] || 2;
   if ((style === 'cautious' && (cur.kind === 'cheap' || rec === 2)) || (style === 'steady' && cur.kind === 'cheap') || (style === 'random' && whim(st, 'sps' + cur.n) < 0.2)) { SP.skip(st, cur.n); return; }
