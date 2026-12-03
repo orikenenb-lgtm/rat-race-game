@@ -233,6 +233,9 @@ Nothing was edited by hand: every file below is the output of `tools/lifesim-her
 | `hero-m-30` | 1,021,324 / 765,004 / 404,792 | 286,156 | 1.76 m · 0.702 m/s | `char_hero_m_30.glb` 2,645,660 B, SHA-256 `62d52fb26349dbc6…` | 12 clips |
 | `hero-f-30` | 997,956 / 737,872 / 416,812 | 283,944 | 1.66 m · 0.69 m/s | `char_hero_f_30.glb` 2,627,972 B, SHA-256 `237f72e45b0100eb…` | 12 clips |
 | `hero-n-30` | 1,076,636 / 781,756 / 459,624 | 286,356 | 1.7 m · 0.65 m/s | `char_hero_n_30.glb` 2,719,604 B, SHA-256 `8c6f272fe306cfd1…` | 12 clips |
+| `employee-f` [ch5] | 1,098,436 / 820,164 / 406,680 (low tier rebuilt lean, `--lo-tris=5500`, so the work-cafe stays <= 2.5 MiB) | 283,976 | | `char_employee_f.glb` (meshy_assets/cast) |
+| `employee-m` [ch5] | 962,864 / 694,160 / 405,348 | 286,344 | | `char_employee_m.glb` |
+| `customer-f` [ch5] | 1,114,612 / 847,600 / 456,592 | 283,960 | | `char_customer_f.glb` |
 
 Used for: `manager-f` the shift manager of `work-cafe` · `mentor-m` the mentor of `meet-room` · `colleague-m` the colleague of `office-open` · `local-m` the neighbour at the café
 table of `lisbon-street` (the same source as `shop-owner-m`, in the producer's regenerated version, with `wave`) · `hero-m-30` / `hero-f-30` / `hero-n-30` the player ten years

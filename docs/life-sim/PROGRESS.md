@@ -975,3 +975,12 @@ Worktree `/home/claude/wt-life-ch`. No chapter content; not pushed, no PR, not d
 - **Board** (§0): `ringFor(st)` + `CHAPTER_SQUARES` in `content/board.js`; `squareAt(pos, st)`, a turn lands on the type stored in its record (`squareOfTurn`). Today's ring until a chapter ≥ 4 is built.
 - **Story v1.3** (G9): `ctx.contract.propose / confirm / decline / view`; on rules ≤ 5 they answer `rules`.
 - Tests: `tests/lifesim_contracts.test.mjs` (A–L, 50 seeds × 60 months). Not done here: chapter `must` goals (G4), `textOf` render (G11), a refundable deposit on contracts.
+
+## Chapter 5 "עובדים" (work/life-ch5, from work/life-ch 43464b1; chapter 4 is built elsewhere)
+- Engine: contract kind `employment` (sim/staff.js, content/staff.js, sim/staff_check.js, sim/staff_goals.js); payroll through the ledger; hooks `[ch5]` in business.js, month.js, game.js, story.js, state.js, chapters.js.
+- Content: 6 goals (need 5, `must: true` on payroll), 14 cards + 5 follow-ups (content/events/ch5_*.js), board square `staffday`, people staffa / staffb / regular.
+- 3D: employee-f / employee-m / customer-f; 4 staff cards are work-cafe places (content/story_places_ch5.js). Screenshot: /home/claude/audit/shots/ch5/staff_card_390.png.
+- Seam: tests/lib/lifesim_ch5_seam.mjs (fake built chapter 4 until the real one is merged). Balance: tools/lifesim-ch5.mjs; result in 03-ECONOMY.
+- Tests: tests/lifesim_ch5.test.mjs 907 passed, 1 SKIP (the `must` mechanism of G4 belongs to the chapter-4 branch).
+- Merge notes: tests that list planned chapters (contracts B, fixes K, ui_e2e world3) now say chapter 5 is built; chapter 4's branch will touch the same lines.
+

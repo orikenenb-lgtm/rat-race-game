@@ -16,7 +16,7 @@ export const CH5_BASE = Object.freeze([
     choices: [
       { id: 'open', kind: 'money', label: 'לקנות את הדוכן', later: 'הדוכן לא מרוויח מעצמו. הוא צריך זמן, ובשלב מסוים גם עוד זוג ידיים.', effects: [{ staff: ['stall'] }, { flag: 'stall_open' }] },
       { id: 'count', kind: 'check', label: 'לבלות יום מול הדוכן ולספור לקוחות', later: 'יום אחד לא מספר הכול. הוא כן מראה אם יש מי שעובר שם.', effects: [{ time: 1 }, { flag: 'stall_counted' }] },
-      { id: 'no', kind: 'decline', label: 'לא עכשיו', later: 'ההצעה תחכה, או שמישהו אחר יקנה. שני הצדדים נורמליים.', effects: [] },
+      { id: 'no', kind: 'decline', label: 'לא עכשיו', later: 'ההצעה נשארת פתוחה, או שמישהו אחר יקנה. שני הצדדים נורמליים.', effects: [] },
     ], wait: 1, default: 'no' },
 
   // ---------------------------------------------------------------- hiring
@@ -56,16 +56,16 @@ export const CH5_BASE = Object.freeze([
     when: { need: ['chapter>=5', 'biz'] }, weight: 5, max: 1, cast: ['regular'], amounts: { order: 250 },
     context: '{name:regular} באה כל יום חמישי, קונה אותו דבר ומספרת מה קורה בשכונה. היום היא שואלת אם אפשר להזמין לה משהו שלא מחזיקים: "אני לא ממהרת. רק שיהיה שם."',
     choices: [
-      { id: 'order', kind: 'money', label: 'להזמין לה, ולכתוב את שמה על החבילה', later: '{amt:order} על הזמנה אחת. ייתכן שתבוא בכל מקרה, וייתכן שבפעם הבאה תבקש עוד.',
+      { id: 'order', kind: 'money', label: 'להזמין לה, ולכתוב את שמה על החבילה', later: '{amt:order} על הזמנה אחת. ייתכן שהיא עוד באה בכל מקרה, וייתכן שבפעם הבאה היא מזמינה יותר.',
         effects: [{ out: ['shop', 'order', 'הזמנה מיוחדת ללקוחה'] }, { rel: ['regular', 1] }, { mem: ['regular', 'ordered'] }, { follow: { id: 'c5_regular_back', after: [2, 3] } }] },
       { id: 'staff', kind: 'other', label: 'לבקש מעובד בחנות לטפל בזה', need: ['staff>=1'], later: 'מי שמטפל בלקוחה קבועה לומד את החנות. ומי שנשאר לבד עם בקשה כזאת לומד גם מה לא סומכים עליו.',
         effects: [{ staff: ['mood', 'f', 1], if: ['staff:f'] }, { staff: ['mood', 'm', 1], if: ['!staff:f', 'staff:m'] }, { mem: ['regular', 'served_by_staff'] }, { follow: { id: 'c5_regular_back', after: [2, 3] } }] },
-      { id: 'honest', kind: 'decline', label: 'להגיד בכנות שזה לא משהו שמחזיקים', later: 'היא תמצא את זה במקום אחר. ואולי תחזור בשבילכם בכל זאת.', effects: [{ mem: ['regular', 'told_no'] }, { follow: { id: 'c5_regular_back', after: [3, 4] } }] },
+      { id: 'honest', kind: 'decline', label: 'להגיד בכנות שזה לא משהו שמחזיקים', later: 'היא קונה את זה במקום אחר. ואולי היא חוזרת בכל זאת.', effects: [{ mem: ['regular', 'told_no'] }, { follow: { id: 'c5_regular_back', after: [3, 4] } }] },
     ], wait: 1, default: 'honest' },
 
   { id: 'c5_mistake', kind: 'story', base: true, tone: 'neutral', feel: 'doubt', title: 'הזמנה כפולה', tags: ['staff-event'],
     when: { need: ['chapter>=5', 'staff>=1', 'staffMonths>=2'], notWithin: { self: 8 } }, weight: 6, max: 2, cast: [], amounts: { loss: 650, back: 300 },
-    context: 'ההזמנה של סוף השבוע הגיעה כפולה, ורק כשהמשלוח נפרק מישהו שם לב. סחורה בסך {amt:loss} שאין לה מקום על המדף.',
+    context: '',   // [ch5] the variants carry the whole text (the engine joins the base and the variant)
     variants: [
       { id: 'f', need: ['staff:f'], context: 'ההזמנה של סוף השבוע הגיעה כפולה: {name:staffa} {g.staffa:הקליד|הקלידה} אותה פעמיים, ורק כשהמשלוח נפרק מישהו שם לב. סחורה בסך {amt:loss} שאין לה מקום על המדף. {g.staffa:הוא יודע|היא יודעת}, ולא אמר כלום.' },
       { id: 'm', need: ['!staff:f', 'staff:m'], context: 'ההזמנה של סוף השבוע הגיעה כפולה: {name:staffb} {g.staffb:אישר|אישרה} אותה בלי לבדוק מול המלאי, ורק כשהמשלוח נפרק מישהו שם לב. סחורה בסך {amt:loss} שאין לה מקום על המדף.' },
@@ -99,7 +99,7 @@ export const CH5_BASE = Object.freeze([
   // ---------------------------------------------------------------- asks and goodbyes
   { id: 'c5_raise_request', kind: 'story', base: true, tone: 'neutral', feel: 'doubt', title: 'בקשה לעלייה בשכר', tags: ['staff-event'],
     when: { need: ['chapter>=5', 'staff>=1', 'staffMonths>=6', 'staffMorale>=2'], notWithin: { self: 8 } }, weight: 6, max: 2, cast: ['staffa', 'staffb'],
-    context: 'אחד מהעובדים מבקש רגע לשיחה. "עברו כמה חודשים, ואני רוצה לדבר על השכר."',
+    context: '',   // [ch5] the variants carry the whole text (the engine joins the base and the variant)
     variants: [
       { id: 'f', need: ['staff:f'], context: '{name:staffa} {g.staffa:מבקש|מבקשת} רגע לשיחה. "עברו כמה חודשים. אני {g.staffa:רוצה|רוצה} לדבר על השכר, ולא רק להמשיך להסתדר."' },
       { id: 'm', need: ['!staff:f', 'staff:m'], context: '{name:staffb} {g.staffb:מבקש|מבקשת} רגע לשיחה. "המשרה גדלה מאז שהתחלתי. אני {g.staffb:רוצה|רוצה} שהשכר ישקף את זה."' },
@@ -115,7 +115,7 @@ export const CH5_BASE = Object.freeze([
 
   { id: 'c5_wants_leave', kind: 'story', base: true, tone: 'hard', feel: 'loss', title: 'מישהו שוקל לעזוב', tags: ['staff-event'],
     when: { need: ['chapter>=5', 'staffLow:f|staffLow:m', 'staffMonths>=4'], notWithin: { self: 8 } }, weight: 9, max: 2, cast: ['staffa', 'staffb'],
-    context: 'אחד העובדים נשאר אחרי הסגירה. "לא פשוט להגיד את זה, אבל יש לי כיוון אחר."',
+    context: '',   // [ch5] the variants carry the whole text (the engine joins the base and the variant)
     variants: [
       { id: 'f', need: ['staffLow:f'], context: '{name:staffa} {g.staffa:נשאר|נשארה} אחרי הסגירה. "לא פשוט להגיד, אבל אני {g.staffa:מחפש|מחפשת} משהו אחר. לא בגלל אנשים, בגלל שאין לי לאן לגדול כאן."' },
       { id: 'm', need: ['!staffLow:f', 'staffLow:m'], context: '{name:staffb} {g.staffb:נשאר|נשארה} אחרי הסגירה. "קיבלתי הצעה. אני לא {g.staffb:מבקש|מבקשת} שתתחרה בה. {g.staffb:רציתי|רציתי} שתשמע ממני קודם."' },
@@ -154,7 +154,7 @@ export const CH5_BASE = Object.freeze([
     when: { need: ['chapter>=5', 'staff>=1', 'present:mentor'] }, weight: 5, max: 1, cast: ['mentor'],
     context: '{name:mentor} {g.mentor:מביט|מביטה} בחוזה העסקה שהכנת. "יש בו שלושה דברים שאנשים מפספסים: תקופת ניסיון, הודעה מראש, ופיצויים אחרי שנה. זה לא סוד, אבל מי שלא שאל, שילם על זה אחר כך." כל הכללים כאן הם הנחת סימולציה, לא הלכה.',
     choices: [
-      { id: 'sit', kind: 'time', label: 'לעבור על החוזה ביחד, סעיף סעיף (שעה)', later: 'שעה אחת. תצא עם רשימה של מה שכדאי לשאול איש מקצוע ומה אפשר לקבוע לבד.', effects: [{ time: 1 }, { trust: ['mentor', 1] }, { mem: ['mentor', 'asked_advice'] }, { flag: 'knows_contract' }] },
+      { id: 'sit', kind: 'time', label: 'לעבור על החוזה ביחד, סעיף סעיף (שעה)', later: 'שעה אחת. בסופה יש רשימה של מה שכדאי לשאול איש מקצוע ומה אפשר לקבוע לבד.', effects: [{ time: 1 }, { trust: ['mentor', 1] }, { mem: ['mentor', 'asked_advice'] }, { flag: 'knows_contract' }] },
       { id: 'read', kind: 'check', label: 'לקרוא לבד ולחזור עם שאלות', later: 'לא עולה זמן עכשיו. השאלות יצטברו.', effects: [{ flag: 'knows_contract' }] },
       { id: 'skip', kind: 'decline', label: 'להשאיר את זה לפעם אחרת', later: 'החוזה מחכה. {name:mentor} לא ישאל שוב.', effects: [{ mem: ['mentor', 'ignored_advice'] }] },
     ], wait: 2, default: 'skip' },

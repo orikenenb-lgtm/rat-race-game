@@ -337,5 +337,8 @@ register('data:text/javascript,' + encodeURIComponent(`
   ok(c.e.status === 'active' ? c.m > a.m || a.e.status !== 'active' : true, 'P a raise in the middle keeps morale higher');
 }
 
+// Q the engine joins the base context and the variant's: a card with variants must not say the same thing twice
+{ for (const e of CH5_EVENTS) if (e.variants) for (const v of e.variants) { const base = (e.context || '').trim(); ok(base === '' || !v.context.includes(base.slice(0, 24)), 'Q ' + e.id + '/' + v.id + ': the variant does not repeat the base text'); } }
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
