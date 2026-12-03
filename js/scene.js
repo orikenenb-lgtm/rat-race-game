@@ -325,7 +325,9 @@ function followGoal() {
   o.restDist = followDist; o.maxDist = Math.max(followDist, overviewDist);
   // a phone (either orientation) pulls back at most AUTO_CAM.phoneZoomOut during a move: the tile labels stay legible; a landing
   // tile beyond that comes into view as the pawn walks (frameGoal's "too far apart" branch, re-run on every hop)
-  const phone = Math.min(o.W, o.H) <= 520;
+  // reduced motion keeps the wide limit: its one cut per roll must hold the start AND the landing (the pawn teleports hop by hop
+  // with no camera cut per tile) — a tighter limit let the pawn leave the frame until the landing cut
+  const phone = !reduced && Math.min(o.W, o.H) <= 520;
   o.zoomOut = phone ? AUTO_CAM.phoneZoomOut : AUTO_CAM.zoomOut; o.zoomFrom = phone ? followDist : null;
   if (move.on && reduced) {       // reduced motion: one cut that holds the start and the landing; no cut per tile
     o.token[0] = move.from[0]; o.token[1] = move.from[1]; o.dest = move.dest; o.path = move.path; o.pathFrom = 0; o.bias = 0.5;
