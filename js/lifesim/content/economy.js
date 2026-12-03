@@ -203,6 +203,21 @@ export const ECON = Object.freeze({
       defect: { chanceBp: 1200, minBp: 1500, maxBp: 4000, recBp: [4000, 10000, 20000], cheapBp: 18000, staffBp: 5000, claim: { std: { okBp: 6500, refundBp: 7000 }, cheap: { okBp: 2500, refundBp: 5000 }, days: 90 } },
       forfeitBp: 3000, cheapForfeitBp: 5000, cheapShare: 2500, maxOpen: 3, stockBp: 8000, transitBp: 7500, lesson: 24, leanM10: 40, cushM10: 60, cashM: 6, idleMonths: 6,
     },
+    // chapter 11 (sim/recession.js): a hard year. GAME ASSUMPTIONS, not law or advice; shekel amounts relative to the household's own month (`unit`). Every roll is a hash of the seed and a tag (G7).   [ch11]
+    //   lead/len   the downturn starts `lead` months (a hash) after the chapter opens and lasts `len` months: the regime is `slow`, prime's target is raised by primeAddBp, the bank's limits shrink to tightBp for the months of the downturn and `tightAfter` months more
+    //   line       a committed credit line negotiated BEFORE the downturn starts (units of the household's month: a / b): an opening fee that never comes back, a fee on the unused part every month, the limit is not cut when the bank tightens; ends `after` months after the downturn
+    //   ren        asking a landlord or a supplier to wait: `cutBp` of the payment for `months` months, paid back over `back` months with `premBp` on what was deferred; the answer is a hash of the target: none / half / all (odds in bp), never while a bill is unpaid; once per target
+    //   staff      the shop's worker: hours cut by agreement (wages × (1 − hoursCutBp), revenue × (1 − hoursRevBp)) · let go (severance `sevMonths` of wages, no wages, revenue × (1 − releaseRevBp)) · back after the downturn (hiring and training `rehireMonths` of wages)
+    //   lay        a salaried job: one draw (a hash) of `chanceBp` × the job's stability, `at` + 0…`span` months into the downturn; severance = `perYear` months of net pay per year of work (at least `minMonths`, at most `maxMonths`) — a game assumption
+    //   goal       the lesson: every one of the `len` months with no unpaid bill and no enforced arrangement — or (a greedy life) credit of at least `creditBp` of the unit that was used and fully repaid by the end
+    rec: {
+      lead: [3, 4], len: 12, primeAddBp: 350, tightBp: 5500, tightAfter: 3,
+      line: { sizes: { a: 2, b: 4 }, openBp: 150, commitBp: 25, after: 3 },
+      ren: { cutBp: 3000, months: 6, back: 12, premBp: 400, noBp: 2500, halfBp: 3500, halves: 'months' },
+      staff: { hoursCutBp: 2500, hoursRevBp: 300, sevMonths: 3, releaseRevBp: 1500, rehireMonths: 2 },
+      lay: { chanceBp: 3000, at: 1, span: 5, perYear: 1, minMonths: 1, maxMonths: 6 },
+      goal: { creditBp: 5000 },
+    },
     // chapter 9 (sim/family.js, sim/family_cost.js): a household with a child. GAME ASSUMPTIONS, not law or advice; the shekel amounts are in shekels (indexed to prices), the rest relative to the household's own month (`unit`).   [ch9]
     //   bands   the child's monthly cost by age in months (`to` = the first month of the next band): a baby, daycare, kindergarten, school; `blocks` = the time blocks the child takes from the month;  lifeBp = by lifestyle
     //   leave   parental leave: up to `maxMonths` months, booked while the child is younger than `maxAge` months, from next month; the pay slip is `payBp` of the usual gross in those months (reduced income, no illness)

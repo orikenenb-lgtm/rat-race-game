@@ -39,6 +39,7 @@ import * as home from './home.js';                                // [ch7]
 import * as xp from './export.js';                                // [ch8]
 import * as fm from './family.js';                                // [ch9]
 import * as sp from './supply.js';                                // [ch10]
+import * as rc from './recession.js';                            // [ch11]
 import { milestones } from '../advisor.js';
 import { stepMarket, stepFund, draw } from './invest.js';
 import { S, indexed, fmt } from '../money.js';
@@ -140,6 +141,8 @@ function storyCtx(st, choice, rec, card, followUp) {
     fam: Object.freeze({ support: (lvl) => fm.support(st, lvl | 0), leave: (n) => fm.leave(st, n | 0), doc: () => fm.signDoc(st) }),
     // v1.8 — chapter 10: the supplier far away (sim/supply.js). A card asks for the supplier's record (a reference), leaves an offer, or disputes the unsellable part of the last order; an order, a forward and a cancellation are board decisions only.   [ch10]
     supply: Object.freeze({ check: () => sp.check(st), skip: () => sp.skip(st, sp.currentOffer(st).n), claim: () => { const c = sp.ordersOf(st).find((x) => x.po.defect && !x.po.defect.claimed); return c ? sp.claim(st, c.id) : { ok: false, reason: 'none' }; } }),
+    // v1.9 — chapter 11: the hard year (sim/recession.js). A card can ask the landlord or the shop's landlord to wait (`ask`: 'home' | 'shop'), agree with the worker to cut hours (`hours`) or open the committed line of the size the card names (`line`: 'a' | 'b'); the rest are board decisions only.   [ch11]
+    recession: Object.freeze({ ask: (id) => rc.ask(st, String(id)), hours: () => rc.staff(st, 'hours'), line: (size) => rc.openLine(st, size === 'b' ? 'b' : 'a') }),
     day: st.clock ? st.clock.day : null,
     note: (t, d = null) => note(st, String(t), d),
   };

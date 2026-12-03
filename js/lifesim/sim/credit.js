@@ -14,6 +14,7 @@ import { assetsRealisable } from '../state.js';
 import { closeBusiness, closeQuote } from './business.js';        // (a cycle, like the two above: used inside functions only)
 import { stepNonbank, accrueCalled } from './nonbank.js';       // (a cycle: used inside functions only)
 import { receivables } from './export.js';                  // [ch8] (a cycle: used inside functions only)
+import { limitFor as recLimitFor, tightBp as recTight } from './recession.js';          // [ch11] (a cycle: used inside functions only)
 import { cover as supplyCover } from './supply.js';          // [ch10] (a cycle: used inside functions only)
 import { indexLoan } from './home.js';                          // [ch7] (a cycle: used inside functions only)
 
@@ -58,10 +59,11 @@ export function loanOffer(st, amount, months) {
   const tenure = st.month - st.job.since;
   if (tenure < ECON.job.tenureForLoan && !st.household.guarantor) return { ok: false, reason: 'tenure' };
   const np = netPay(st.job.gross);
-  if (amount > np * C.maxSalaryMultiple) return { ok: false, reason: 'too-large' };
+  const tight = st.world && st.world.rec ? recTight(st) : 10000;      // [ch11] the bank is tight in the hard year
+  if (amount > (tight === 10000 ? np * C.maxSalaryMultiple : pctBp(np * C.maxSalaryMultiple, tight))) return { ok: false, reason: 'too-large' };
   const rateBp = st.macro.primeBp + (st.household.guarantor ? C.spreadGuarBp : C.spreadBp);
   const payment = annuity(amount, rateBp, months);
-  const maxPayment = pctBp(np, C.maxDtiBp) - loanPayments(st);
+  const maxPayment = pctBp(np, tight === 10000 ? C.maxDtiBp : pctBp(C.maxDtiBp, tight)) - loanPayments(st);
   if (payment > maxPayment) return { ok: false, reason: 'dti', maxPayment };
   return { ok: true, rateBp, payment, fee: pctBp(amount, C.feeBp), maxPayment };
 }
@@ -213,7 +215,7 @@ export function stepSettle(st, K) {
 /** Step 8 (part) — the overdraft limit follows the pay; the unpaid-bills streak. */
 export function monthEndCredit(st) {
   const m = st.month;
-  st.overdraft.limit = st.arrangement ? 0 : Math.max(S(rulesOf(st).v5 ? ECON.v5.overdraftBase : C.overdraftBase), st.job && st.job.since < m ? pctBp(netPay(st.job.gross), C.overdraftSalaryBp) : 0);
+  st.overdraft.limit = st.arrangement ? 0 : recLimitFor(st, Math.max(S(rulesOf(st).v5 ? ECON.v5.overdraftBase : C.overdraftBase), st.job && st.job.since < m ? pctBp(netPay(st.job.gross), C.overdraftSalaryBp) : 0));      // [ch11] the hard year: tighter, plus the committed line (a life with no record: the same number)
   st.arrears.streak = st.arrears.balance > 0 ? st.arrears.streak + 1 : 0;
 }
 /** Collapse: unpaid bills worth three ordinary months, or one loan missed three months in a row. */

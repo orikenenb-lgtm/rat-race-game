@@ -28,6 +28,7 @@ import * as partnership from './sim/partnership.js';
 import * as home from './sim/home.js';                                              // [ch7]
 import * as xp from './sim/export.js';                                              // [ch8]
 import * as sp from './sim/supply.js';                                              // [ch10]
+import * as rec from './sim/recession.js';                                         // [ch11]
 import * as fam from './sim/family.js';                                             // [ch9]
 import * as FT from './content/family.js';                                          // [ch9]
 import { OPTION_NAME, OPTION_LINE } from './content/partnership.js';
@@ -35,7 +36,7 @@ import { DECISIONS as WORLD_DECISIONS } from './globe/decisions.js';
 import { worldView } from './globe/model.js';
 
 export const SCENES = Object.freeze({ shop, ...DESKS });                       // + the three desks of the first year (scenes/desk.js)
-export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers, ...invest.handlers, ...contracts.handlers, ...partnership.handlers, ...xp.handlers, ...sp.handlers, ...fam.handlers });      // [ch8] [ch9]
+export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers, ...invest.handlers, ...contracts.handlers, ...partnership.handlers, ...xp.handlers, ...sp.handlers, ...fam.handlers, ...rec.handlers });      // [ch8] [ch9] [ch11]
 
 /** Board-level decisions that need a confirmation (the same confirm → applying path as a scene decision). */
 const BOARD_DECISIONS = {
@@ -151,6 +152,13 @@ for (const [k, fn, label] of [['hedge', 'hedgeSheet', 'לקבע שער'], ['canc
     apply(st, p) { const r = sp[k](st, p.args.id); return r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text }; },
   };
 }
+/** Chapter 11 (sim/recession.js) [ch11]: the hard year's decisions — a committed credit line (before the downturn), closing it, asking a landlord or a supplier to wait, the shop's worker. Each one propose → confirm → apply once. */
+const rProposal = (id, kind, args, label, lines) => ({ ok: true, proposal: { id, scene: 'board', instance: 'recession', kind, args, label, lines, cost: { money: 0, days: 0 }, confirm: true, exit: false } });
+const rRes = (r) => (r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text });
+BOARD_DECISIONS['rec-line'] = { propose(st, args) { const size = args && args.size === 'b' ? 'b' : 'a', q = rec.lineQuote(st, size); if (!q.ok) return rRes(q); const bad = rec.canLine(st, q); if (bad) return rRes({ ok: false, ...bad }); return rProposal('rline:' + size, 'rec-line', { size }, 'לפתוח את המסגרת', rec.lineSheet(st, q)); }, apply(st, p) { return rRes(rec.openLine(st, p.args.size)); } };
+BOARD_DECISIONS['rec-line-end'] = { propose(st) { const lines = rec.cancelSheet(st); return lines ? rProposal('rlend:' + rec.lineLimit(st), 'rec-line-end', {}, 'לסגור את המסגרת', lines) : rRes({ ok: false, reason: 'in-use', text: 'אי אפשר לסגור את המסגרת עכשיו.' }); }, apply(st) { return rRes(rec.cancelLine(st)); } };
+BOARD_DECISIONS['rec-ask'] = { propose(st, args) { const id = args && typeof args.id === 'string' ? args.id : '', q = rec.askQuote(st, id); return q.ok ? rProposal('rask:' + id, 'rec-ask', { id }, 'לפנות ולבקש', rec.askSheet(st, q)) : rRes(q); }, apply(st, p) { return rRes(rec.ask(st, p.args.id)); } };
+BOARD_DECISIONS['rec-staff'] = { propose(st, args) { const mode = args && ['hours', 'release', 'restore'].includes(args.mode) ? args.mode : '', lines = rec.staffSheet(st, mode); return lines ? rProposal('rstaff:' + mode, 'rec-staff', { mode }, mode === 'restore' ? 'להחזיר הכול' : mode === 'hours' ? 'לקצר משמרות בהסכמה' : 'לסיים את העבודה של העובד', lines) : rRes({ ok: false, reason: 'late', text: 'אין החלטה כזאת עכשיו.' }); }, apply(st, p) { return rRes(rec.staff(st, p.args.mode)); } };
 /** Chapter 9 (sim/family.js) [ch9]: the household's decisions — a leave, a policy, the child's monthly deposit and taking it out, the family paper, ending a policy or the parents' help. Each one propose → confirm → apply once. */
 const fProposal = (id, kind, args, label, lines) => ({ ok: true, proposal: { id, scene: 'board', instance: 'family', kind, args, label, lines, cost: { money: 0, days: 0 }, confirm: true, exit: false } });
 const fRes = (r) => (r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text });
@@ -268,6 +276,7 @@ export function boardView(st) {
       milestones: advisor.milestoneList(st), help: advisor.helpTopics() },
     ...(st.world && st.world.opened && st.world.opened[7] != null ? { home: home.view(st) } : {}),      // [ch7]
     ...(fam.stateOf(st) ? { family: fam.view(st) } : {}),      // [ch9]
+    ...(rec.stateOf(st) ? { recession: rec.view(st) } : {}),      // [ch11]
     ...(sp.opened(st) || (Array.isArray(st.contracts) && st.contracts.some((c) => c && c.kind === 'import')) ? { supply: sp.view(st) } : {}),      // [ch10]
     ...(xp.opened(st) || (Array.isArray(st.contracts) && st.contracts.some((c) => c && c.kind === 'export')) ? { xport: xp.view(st) } : {}),      // [ch8]
     ...(Array.isArray(st.contracts) && st.contracts.length ? (() => { const pv = partnership.view(st); return pv.active || pv.proposals.length ? { partnership: pv } : {}; })() : {}),

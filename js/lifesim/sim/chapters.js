@@ -35,6 +35,7 @@ import { start as famStart, tickMonths as famTick, planParts, savedMonths, saved
 import { famCost } from './family_cost.js';
 import { lessonRun as supRun, profit as supProfit, monthPaid as supPaid, stateOf as supState, stockMonthsBp } from './supply.js';      // [ch10]
 import { unitOf } from './partnership.js';      // [ch10]
+import { start as recStart, through as recThrough, ready as recReady, stateOf as recState } from './recession.js';      // [ch11]
 import { render, formOf } from '../lang.js';
 
 export { CHAPTERS, chapterOf, TRACKS, remember, goalsFor };
@@ -84,6 +85,8 @@ const HOLDS = {
   export: (st, g) => xpDone(st) >= g.orders,                       // [ch8] chapter 8 (sim/export.js): the `must` goal — three orders paid in full under terms that protected
   expo: (st, g, gw) => (gw.c.expo | 0) >= g.months,                // [ch8] a limit on what is owed without protection
   chain: (st, g) => supRun(st) >= g.months,                        // [ch10] chapter 10 (sim/supply.js): the `must` goal — a year of selling with no empty shelf, lean or cushioned
+  through: (st) => recThrough(st),                                 // [ch11] chapter 11 (sim/recession.js): the `must` goal — the twelve months of the hard year with no unpaid bill and no enforced arrangement, or credit that was used and repaid
+  ready: (st) => recReady(st),                                     // [ch11] a committed line, or six months of the household's costs, on the day the downturn started
   margin: (st, g) => supProfit(st) >= g.units * unitOf(st),         // [ch10] the line's own profit, after every cost, relative to the household's own month
   plan: (st, g, gw) => (gw.c.fam | 0) >= g.months,                 // [ch9] chapter 9 (sim/family.js): the `must` goal — a household plan held for a year
   kidsave: (st, g) => savedMonths(st) >= g.fundMonths,             // [ch9] the child's savings covers months of the child's own cost
@@ -109,6 +112,7 @@ export function updateChapters(st, netSalary, missedNow, more = {}) {
     if (st.goals.completedMonth != null && w.opened[2] == null && chapterOf(2, st.rules).status === 'built') { openChapter(st, 2); out.opened = 2; }
     return out;
   }
+  if (w.opened[11] != null) recStart(st);                          // [ch11] the hard year's record and its first month (once)
   if (w.opened[9] != null) famStart(st);                           // [ch9] the household record and its first month (once)
   const ch = chapterOf(w.chapter, st.rules), gw = w.goals[w.chapter]; if (!ch || !ch.goals || !gw) return out;
   const mo = w.month && w.month.m === st.month ? w.month : { rent: false, abroad: false, delegated: false }, biz = w.bizRan === st.month;
@@ -146,6 +150,10 @@ export function markBusiness(st, ran, profit) {
 }
 
 const PROGRESS = {
+  through: (st, g) => { const r = recState(st), done = r ? r.done : 0, ok = recThrough(st); return { have: r ? r.done - r.dirty : 0, need: g.months, unit: 'months', progress: r ? `חודשי האטה שעברו: ${done} מתוך ${g.months} · בלי חשבון שלא שולם: ${r.done - r.dirty}` + (ok ? ' · נספר' : '') : 'ההאטה עוד לא התחילה',      // [ch11]
+    counts: `נספר כשעברו ${g.months} חודשי ההאטה, וכל אחד מהם בלי חשבון שלא שולם ובלי הסדר חוב כפוי. דרך שנייה: אשראי של ממש (לפחות חצי חודש של הוצאות הבית) שנלקח ואוחזר כולו עד סוף ההאטה, בלי הסדר חוב כפוי בשום שלב ובלי חשבון שלא שולם בסוף.` }; },
+  ready: (st) => { const r = recState(st); return { have: r && r.ready ? 1 : 0, need: 1, unit: 'count', progress: !r || r.ready == null ? 'ההאטה עוד לא התחילה' : r.ready ? 'היה מוכן' : 'לא הייתה מסגרת מסוכמת וגם לא כרית של שישה חודשים',      // [ch11]
+    counts: 'נספר אם ביום שלפני תחילת ההאטה הייתה מסגרת אשראי מחויבת שסוכמה מראש, או שבחשבון (בלי מינוס) היו שישה חודשי הוצאות של הבית. נשאר לתמיד.' }; },
   plan: (st, g, gw) => { const p = planParts(st), have = gw.c.fam | 0, yes = (b) => (b ? 'כן' : 'עוד לא');
     return { have, need: g.months, unit: 'months', progress: `חודשים שהתוכנית החזיקה: ${Math.min(have, g.months)} מתוך ${g.months} · מסמך הסדרים: ${yes(p.doc)} · הפקדה לילד החודש: ${yes(p.funded)} · הגנה: ${p.protect ? (p.large && !(p.policy && p.small) ? 'כרית גדולה' : 'פוליסה וכרית') : 'עוד לא'} · כרית עכשיו: ${p.cushionM} חודשי הוצאות`,
       counts: `נספר חודש שבו כל אלה נכונים יחד: מסמך ההסדרים המשפחתי נחתם; הופקד החודש (או בחודש שלפניו) חיסכון לילד; ויש הגנה על ההכנסה — פוליסה שכבר בתוקף (אחרי תקופת ההמתנה) וכרית של חודשיים הוצאות, או כרית של שישה חודשי הוצאות בלי פוליסה; בלי מינוס, בלי חשבון שלא שולם ובלי הסדר חוב. חודשיים רצופים שבהם זה לא נכון מתחילים את הספירה מחדש. ${g.months} חודשים נספרים והיעד נשאר.` }; },
