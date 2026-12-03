@@ -25,7 +25,7 @@ export const CAST = Object.freeze({
   'parent-f': { role: 'parent', g: 'f', arms: 10 }, 'parent-m': { role: 'parent', g: 'm', arms: 8 }, 'friend-m': { role: 'friend', g: 'm', arms: 8 },
   'friend-f': { role: 'friend', g: 'f', arms: 8 },                // [life-int] the friend, form f (char_young_woman.glb)
   // [life-env2] the people of the work and Lisbon environments, and the player ten years on (chapter 3)
-  'manager-f': { role: 'manager', g: 'f', arms: 10 }, 'mentor-m': { role: 'mentor', g: 'm', arms: 8 }, 'colleague-m': { role: 'colleague', g: 'm', arms: 8 }, 'local-m': { role: 'local', g: 'm', arms: 8 },
+  'manager-f': { role: 'manager', g: 'f', arms: 10 }, 'cafe-manager-f': { role: 'manager', g: 'f', arms: 10 }, 'mentor-m': { role: 'mentor', g: 'm', arms: 8 }, 'colleague-m': { role: 'colleague', g: 'm', arms: 8 }, 'local-m': { role: 'local', g: 'm', arms: 8 },
   'hero-m-30': { role: 'player', g: 'm', arms: 13 }, 'hero-f-30': { role: 'player', g: 'f', arms: 8 }, 'hero-n-30': { role: 'player', g: 'n', arms: 10 },
 });
 const TIER_SUFFIX = { high: '', medium: '-md', low: '-lo' };

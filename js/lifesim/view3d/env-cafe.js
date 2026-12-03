@@ -72,7 +72,7 @@ export const DEF = Object.freeze({
   }),
   NPC: Object.freeze({
     spot: { pos: [1.7, -2.3], yaw: -0.6 }, seat: { stand: [1.37, -0.6], at: [1.24, -1.3], face: -PI / 2, table: { h: 0.74, edge: -0.09, in: 0.03 } }, centre: [0.4, -2.0], greet: false,
-    castOf: () => 'manager-f',
+    castOf: () => 'cafe-manager-f',
     label: (c) => (c && c.name ? c.name + ' · ' : '') + 'מנהלת המשמרת',
   }),
   /** [life-env3] A customer at the west table (extras.js): a second body of the shift manager's model in other clothes, darker hair, a little taller; she lifts her cup now and then. */

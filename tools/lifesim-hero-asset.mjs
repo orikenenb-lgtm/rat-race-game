@@ -57,6 +57,7 @@ const CLIP_FILES = [
   ['agree', ['happy', 'agree'], false, { from: 0.2, to: 4.3, step: 1, only: 'agree' }], ['confused', ['disappointed', 'confused'], false, { from: 0.3, to: 4.0, step: 1, only: 'confused' }]];
 const EXTRA = (args.find((a) => a.startsWith('--also=')) || '').slice(7).split(',').filter(Boolean);   // e.g. --also=texting to look at a clip that is not shipped
 for (const e of EXTRA) CLIP_FILES.push([e, [e], true, null, true]);
+const LO_TRIS = Number((args.find((a) => a.startsWith('--lo-tris=')) || '').slice(10)) || 8000;   // [life-rc] target triangles of the low tier (default 8000 = every earlier entry)
 const KEY_STEP = 2;                                      // keep every 2nd key: 30 → 15 per second
 const sha = (buf) => createHash('sha256').update(buf).digest('hex');
 const matOf = (p) => (p.getMaterial() ? p.getMaterial().getName() : '');
@@ -191,7 +192,7 @@ if (args.includes('--cast')) {
   const { MeshoptSimplifier } = await load('meshoptimizer'); await MeshoptSimplifier.ready;
   const { KHRMeshQuantization } = await load('@gltf-transform/extensions'); const sharp = (await load('sharp')).default;
   /** One model per quality tier: [suffix, target triangles (null = as produced), texture size]. */
-  const TIER_FILES = [['', null, 1024], ['-md', 14000, 1024], ['-lo', 8000, 512]], models = {};
+  const TIER_FILES = [['', null, 1024], ['-md', 14000, 1024], ['-lo', LO_TRIS, 512]], models = {};
   let doc = null, glb = null;
   for (const [suffix, tris, tex] of TIER_FILES) {
     const d = await io.read(file), r = d.getRoot();

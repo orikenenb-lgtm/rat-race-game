@@ -963,3 +963,9 @@ Notes for the candidate (contents, how to open, downloads, known gaps, suites): 
   label, wave, seated with the hands at rest), `seat` (player m with friend-f), `budget` (the flat with friend-f on each tier);
   int_e2e `flat_f` in MiB and in the place table; int2_e2e `tags` in the flat with friend-f.
 
+
+### [life-rc] 2026-12-03 — café manager look + auto-camera merge
+- Merged `work/auto-camera` (d036556) into `work/life-rc`: no conflicts; life mode untouched.
+- New cast entry `cafe-manager-f` (`char_employee_f.glb`, green apron) for the café's shift manager; `friend-f` keeps `char_young_woman`. `manager-f` stays on disk, unused.
+- Tool: `--lo-tris=N` (default 8000) — this entry's low tier is 6,500 tris so the café low download stays ≤ 2.5 MiB (2.407 MiB in lifesim_int2_e2e).
+- Verified: node env 1410 / view3d 277 / int2 70 / auto_camera 60 / saves 156 / flags 19; browser int2_e2e 115, env_e2e work-cafe 98, auto_camera_e2e 546 (2 desktop chip rolls flaked once under load, pass alone), game_e2e w1 ok.
