@@ -45,12 +45,14 @@ ENVS = {'home-room': {'dress': ['rich', 'middle', 'poor'], 'key': 'bg', 'who': '
         'office-open': {'dress': ['workday'], 'key': 'variant', 'who': 'colleague', 'seats': ['pt-desk'], 'mid': (0.9, -0.7), 'far': (-0.3, -0.5), 'other': 'printer', 'acts': 7, 'npc0': True, 'at': (0, -1.2), 'cast': 'colleague-m', 'label': 'עמית לעבודה', 'height': 1.8,
                         'main': [(-1.0, -1.8, 0.75), (1.2, -2.2, 0.75), (-1.62, -2.0, 0.6), (2.12, -2.0, 0.6), (-1.6, -3.72, 1.0), (0.92, -4.14, 1.0), (1.78, -4.09, 1.2), (-2.1, -0.6, 0.5)], 'signs': ['שעון נוכחות', 'לוח מודעות', 'יעדי הרבעון'], 'items': ['desk-a', 'desk-b', 'chair-a', 'chair-b', 'chair-v', 'partition', 'filing', 'binders', 'printer', 'ac', 'time-clock']},
         'lisbon-street': {'dress': ['evening'], 'key': 'variant', 'who': 'local', 'seats': ['pt-table'], 'mid': (1.0, -0.9), 'far': (-3.5, -0.8), 'other': 'kiosk', 'acts': 7, 'npc0': True, 'at': (0.9, -1.6), 'cast': 'local-m', 'label': 'שכן מהרחוב', 'height': 1.74,
-                          'extras': ['passer'], 'main': [(-1.4, -2.0, 0.72), (-0.63, -2.0, 0.5), (0.76, -3.76, 0.4), (-0.45, -4.5, 1.0), (2.2, -5.0, 0.1), (1.95, -2.05, 0.4), (-3.3, -3.45, 1.0), (-1.6, -5.0, 5.9), (2.2, -5.5, 5.0)], 'signs': ['קיוסק', 'תחנת החשמלית'], 'items': ['house-a', 'house-b', 'house-c', 'kiosk', 'table', 'chair-w', 'chair-e', 'parasol', 'planter', 'lemon', 'lamp-a', 'lamp-b', 'shelter', 'suitcase', 'laundry', 'railing', 'tram']}}
-NEW = ('work-cafe', 'meet-room', 'office-open', 'lisbon-street')
+                          'extras': ['passer'], 'main': [(-1.4, -2.0, 0.72), (-0.63, -2.0, 0.5), (0.76, -3.76, 0.4), (-0.45, -4.5, 1.0), (2.2, -5.0, 0.1), (1.95, -2.05, 0.4), (-3.3, -3.45, 1.0), (-1.6, -5.0, 5.9), (2.2, -5.5, 5.0)], 'signs': ['קיוסק', 'תחנת החשמלית'], 'items': ['house-a', 'house-b', 'house-c', 'kiosk', 'table', 'chair-w', 'chair-e', 'parasol', 'planter', 'lemon', 'lamp-a', 'lamp-b', 'shelter', 'suitcase', 'laundry', 'railing', 'tram']},
+        'home-new': {'dress': ['viewing', 'moving-in'], 'key': 'variant', 'who': 'realtor', 'seats': ['pt-table'], 'mid': (-0.3, -1.0), 'far': (1.0, -0.6), 'other': 'island', 'acts': 6, 'npc0': True, 'at': (0.9, -0.8), 'cast': 'realtor-f', 'label': 'מתווכת', 'height': 1.68,
+                     'main': [(-1.75, -4.2, 0.9), (-0.45, -4.47, 0.8), (0.9, -4.44, 1.1), (1.0, -2.1, 0.7), (-2.55, -1.5, 0.5)], 'signs': [], 'items': ['island', 'fridge', 'inner-door', 'dining', 'sofa', 'low-table', 'lamp']}}
+NEW = ('work-cafe', 'meet-room', 'office-open', 'lisbon-street', 'home-new')   # [ch7] home-new
 if OPT.get('envs'): ENVS = {k: v for k, v in ENVS.items() if k in OPT['envs'].split(',')}
 OLD_ON = 'home-room' in ENVS and 'flat-first' in ENVS
 MAIN = lambda ppl: [q for q in ppl if q['id'] in ('hero', 'npc')]   # [life-env3] the player and the other person (the extras of a place are people too, for the markers)
-is3d = lambda u: '/vendor/three/' in u or '/view3d/stage' in u or '/view3d/env-home' in u or '/view3d/kit' in u or '.glb' in u or any(n in u for n in ('/view3d/env-cafe', '/view3d/env-meet', '/view3d/env-office', '/view3d/env-lisbon', '/view3d/work-kit', '/view3d/street-env'))
+is3d = lambda u: '/vendor/three/' in u or '/view3d/stage' in u or '/view3d/env-home' in u or '/view3d/kit' in u or '.glb' in u or any(n in u for n in ('/view3d/env-cafe', '/view3d/env-meet', '/view3d/env-office', '/view3d/env-lisbon', '/view3d/env-home-new', '/view3d/home-kit', '/view3d/work-kit', '/view3d/street-env'))
 
 async def new_page(b, vp, reduced='no-preference', name='', touch=False, scheme='light'):
     ctx = await b.new_context(**FB.new_context_kwargs(), viewport=vp, reduced_motion=reduced, has_touch=touch, color_scheme=scheme)
@@ -217,6 +219,7 @@ async def sec_walk(b):
             if (await qstate(pg))['out']: break
             await ev(pg, f"{HAS} ? {ST}.debug.advance(0.3) : null")
             await pg.wait_for_timeout(60)
+        log('DEBUG exit', json.dumps(await ev(pg, f"({ST}.where ? {ST}.where() : null)")), json.dumps(await qstate(pg)))
         check((await qstate(pg))['out'] and await pg.locator('canvas').count() == 0 and await pg.locator('[data-k="qe-retry"]').count() == 1, f'{tag}: the exit point walks to the door and leaves: the stage is gone and the page says so')
         (await pg.locator('[data-k="qe-retry"]').tap()) if touch else (await pg.click('[data-k="qe-retry"]')); await stage_ready(pg, npc=True)
         check((await ev(pg, f"{ST}.debug.hero()"))['onFloor'] and not (await qstate(pg))['out'], f'{tag}: coming back in builds the room again')
