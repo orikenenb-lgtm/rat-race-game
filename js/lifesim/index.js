@@ -11,6 +11,7 @@ export * as flow from './flow.js';
 export * as game from './game.js';
 export * as lang from './lang.js';
 export * as business from './sim/business.js';
+export * as contracts from './sim/contracts.js';
 export * as study from './sim/study.js';
 export * as career from './sim/career.js';
 export * as property from './sim/property.js';

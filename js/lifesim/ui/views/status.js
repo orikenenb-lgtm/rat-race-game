@@ -119,7 +119,7 @@ export function renderStatus(ctx) {
   const job = st.job ? L.jobById(st.job.id) : null, income = v.netPay + v.support, biz = bv.business;
   const pv = L.clock.preview(st, 60), e = L.time.energyOf(st), plan = L.time.planMonth(st, st.plan.plan ? { plan: st.plan.plan } : {});
   const approx = (d) => (d.kind === 'payday' ? (income > 0 ? ['בערך ', money(income, { sign: true })] : 'אין הכנסה קבועה כרגע') : d.kind === 'bills' ? ['בערך ', money(-v.outgo, { sign: true })] : null);
-  const debts = st.loans.filter((l) => l.balance > 0), inst = story.obligations ? story.obligations(st) : [];
+  const debts = st.loans.filter((l) => l.balance > 0), inst = story.obligations ? story.obligations(st) : [], ctr = L.contracts.view(st);
   const people = story.peopleView(st).filter((p) => p.present && p.met);
   const notes = ctx.journal().items.slice().reverse(), hasAssets = bv.assets.length > 0;
   return h('div', { class: 'ls-status' },
@@ -160,8 +160,9 @@ export function renderStatus(ctx) {
       h('section', { class: 'ls-panel', 'aria-labelledby': 'stDueH' },
         h('h2', { id: 'stDueH' }, 'מה מגיע בקרוב'),
         pv.due.length ? h('ul', { class: 'ls-due', id: 'lsDue' }, pv.due.map((d) => h('li', null, h('span', { class: 'ls-due-when' }, 'בעוד ', rich(days(d.day - pv.from)), ' · ', rich(L.clock.dateText(d.day))), h('b', null, rich(d.text)), approx(d) ? h('span', { class: 'ls-due-amt' }, approx(d)) : null))) : h('p', { class: 'empty' }, 'שום דבר לא מתוכנן לחודשיים הקרובים.'),
-        debts.length || inst.length ? [h('h3', { id: 'stOblH' }, 'התחייבויות'), h('ul', { class: 'ls-lines', id: 'lsObligations' },
+        debts.length || inst.length || ctr.rows.length ? [h('h3', { id: 'stOblH' }, 'התחייבויות'), h('ul', { class: 'ls-lines', id: 'lsObligations' },
           debts.map((l) => h('li', null, h('span', { class: 'b' }, LOAN_KIND[l.kind === 'nonbank' ? 'nonbank' : l.kind] || 'הלוואה'), ' ', rich(l.label || 'הלוואה'), ': נשארו ', money(l.balance), ' · ', l.called != null ? 'הועמדה לפירעון מיידי' : [money(l.payment), ' לחודש · עוד ', num(l.monthsLeft), ' חודשים'], l.kind === 'nonbank' ? [' · פריים ועוד ', rich(pct(l.spreadBp))] : null)),
+          ctr.rows.map((x) => h('li', { 'data-contract': x.id }, h('span', { class: 'b' }, 'הסכם'), ' ', rich(L.lang.render(x.text, { player: L.lang.formOf(st) })), x.nextDay != null ? [' · התשלום הבא: ', rich(L.clock.dateText(x.nextDay))] : null)),
           inst.map((x) => h('li', null, h('span', { class: 'b' }, 'קנייה בתשלומים'), ' ', rich(x.title), ': ', money(x.amount), ' · ', x.month <= st.month + 1 ? 'ביום המשכורת הקרוב' : ['בעוד ', num(x.month - st.month), ' חודשים'])))] : null,
         h('p', { class: 'note' }, 'יום משכורת: ', num(1), ' בכל חודש. יום חיובים: ', num(10), ' בכל חודש. תור בלוח: ', rich(days(bv.turnDays)), '.')),
       chapterPanel(ctx, ch),

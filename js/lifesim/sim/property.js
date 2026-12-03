@@ -25,6 +25,7 @@ import { PROPERTY } from '../content/property/market.js';
 import { pay, loanPayments, toArrangement, settleArrangement, addToArrangement } from './credit.js';
 import { netPay } from './work.js';
 import { note } from './util.js';
+import { endForAsset } from './contracts.js';             // (a cycle: used inside functions only)
 import { draw, feeBp, payCost, receiveNet, toLocal } from './invest.js';
 import { remember } from './history.js';
 import { openSecond, afterSale } from './nonbank.js';        // (a cycle, like credit.js ↔ property.js: used inside functions only)
@@ -197,7 +198,7 @@ function closeSale(st, p, K) {
   h.cash += cash; if (short) { if (lender) st.arrears.balance += short; else addToArrangement(st, short); }
   const wasLender = !!p.listing.lender;
   p.sold = { m: st.month, day: st.clock.day, price: q.price, net: q.net, gain: q.gain, tax: q.tax, costs: q.agent + q.lawyer + q.fx, loan: q.loan, ...(toDebt || short ? { toDebt, short } : {}), ...(p.listing.forced ? { forced: true } : {}), ...(wasLender ? { lender: true } : {}) };
-  p.status = 'sold'; p.book = 0; p.lease = null; p.request = null; p.defect = null; p.listing = null; p.loanId = null;
+  p.status = 'sold'; endForAsset(st, p.id); p.book = 0; p.lease = null; p.request = null; p.defect = null; p.listing = null; p.loanId = null;
   if (rulesOf(st).v5) afterSale(st, p, K, cash, p.sold);
   ev(st, p, 'sold', { price: q.price, net: q.net, gain: q.gain, loan: q.loan, toDebt, short }); note(st, 'property-sold', q.net);
   settleArrangement(st);

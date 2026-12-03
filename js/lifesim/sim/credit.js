@@ -32,7 +32,9 @@ export const loanPayments = (st) => st.loans.reduce((s, l) => s + Math.min(l.pay
 /** This month's payment of a running debt arrangement (0 when there is none). */
 export const arrangementDue = (st) => { const a = st.arrangement; if (!a || a.enforced) return 0; const i = monthInterest(a.balance, a.rateBp); return Math.min(Math.max(a.payment, i + 1), a.balance + i); };
 /** What a normal month costs now: housing + living + family + loan payments (+ the payment of a debt arrangement). */
-export const monthlyOutgo = (st) => st.household.housing.cost + livingCost(st) + (st.household.obligation ? st.household.obligation.amount : 0) + loanPayments(st) + arrangementDue(st);
+/** What the contracts the player pays cost each month (sim/contracts.js; 0 for every life without one) — they count in the arrangement like any other outgo. */
+const contractOutgo = (st) => (Array.isArray(st.contracts) ? st.contracts.reduce((s, c) => s + (c && c.status === 'active' && c.terms.dir === 'pay' ? c.terms.monthly : 0), 0) : 0);
+export const monthlyOutgo = (st) => st.household.housing.cost + livingCost(st) + (st.household.obligation ? st.household.obligation.amount : 0) + loanPayments(st) + arrangementDue(st) + contractOutgo(st);
 /** How close a collapse is: unpaid bills as a share (bp) of the collapse threshold, the worst run of missed loan payments, out of how many. */
 export function collapseWarning(st) {
   const limit = monthlyOutgo(st) * C.collapseArrearsMonths;

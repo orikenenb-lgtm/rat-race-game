@@ -10,6 +10,7 @@ export const LEDGER_KINDS = Object.freeze({
   study: 'לימודים', invest: 'קרן השקעות', property: 'נכס', 'property-buy': 'קניית נכס', 'property-sale': 'מכירת נכס',
   'nonbank-new': 'אשראי חוץ־בנקאי', 'nonbank-called': 'הלוואה שהועמדה לפירעון', 'nonbank-seized': 'מימוש העסק לטובת ההלוואה', 'nonbank-settle': 'פירעון משכנתה שנייה מהמכירה',
   'arrangement-garnish': 'הסדר כפוי — חלק מהשכר', 'arrangement-discharge': 'הסדר כפוי — סיום', minimum: 'כיסוי המינימום', saving: 'הוראת קבע לחיסכון',
+  contract: 'הסכם', 'contract-upfront': 'הסכם — תשלום מראש', 'contract-penalty': 'הסכם — קנס או החזר',
   test: 'בדיקה פנימית',
 });
 export const OTHER = 'תנועה אחרת';

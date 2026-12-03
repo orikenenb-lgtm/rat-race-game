@@ -33,6 +33,7 @@ import { livingCost, loanPayments, monthlyOutgo, arrangementDue, collapseWarning
 import { nonbankView } from './nonbank.js';
 import { updateGoals, markOwn } from './goals.js';
 import { openStake, yieldStake, closeStake } from './business.js';
+import * as contracts from './contracts.js';
 import { milestones } from '../advisor.js';
 import { stepMarket, stepFund, draw } from './invest.js';
 import { S, indexed, fmt } from '../money.js';
@@ -112,6 +113,14 @@ function storyCtx(st, choice, rec, card, followUp) {
       open: (id, name, amount, memo) => { if (typeof id !== 'string' || !TAG.test(id)) throw new Error('story ctx: bad asset id ' + id); return openStake(st, { id, name: String(name), amount, memo: memo == null ? null : String(memo) }); },
       yield: (id, value, memo) => yieldStake(st, id, value, memo == null ? null : String(memo)),
       close: (id, back, memo) => closeStake(st, id, back, memo == null ? null : String(memo)),
+    }),
+    // v1.3 — an obligation a card opens (sim/contracts.js). A card never writes state: it proposes, and the player's answer confirms.
+    // Both are no-ops that answer {ok:false, reason:'rules'} for a life on rules ≤ 5. `tag` makes the proposal id (the same tag, the same proposal).
+    contract: Object.freeze({
+      propose: (spec) => contracts.propose(st, spec),
+      confirm: (id) => contracts.confirm(st, id),
+      decline: (id) => contracts.decline(st, id),
+      view: () => contracts.view(st),
     }),
     day: st.clock ? st.clock.day : null,
     note: (t, d = null) => note(st, String(t), d),

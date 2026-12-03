@@ -15,6 +15,7 @@ import { schedule, cancel, signal } from '../clock.js';
 import { pay } from './credit.js';
 import { taxOn } from './work.js';
 import { note } from './util.js';
+import { endForAsset } from './contracts.js';             // (a cycle: used inside functions only)
 
 const RUN = SHOP.run;
 const must = (r) => { if (!r.ok) throw new Error('business: could not schedule (' + r.reason + ')'); return r; };
@@ -157,7 +158,7 @@ export function closeStake(st, id, back, memo) {
   const lines = [['A:cash', back - tax], ['A:business:' + id, -a.book]];
   if (gain > 0) lines.push(['X:tax', tax], ['I:business:sale', -gain]); if (writeOff > 0) lines.push(['X:business:writeoff', writeOff]);
   post(st, 'm' + st.month + ':biz:' + id + ':out:' + a.round, 'business-close', memo || a.name, lines); st.household.cash += back - tax;
-  a.status = 'closed'; a.book = 0; a.liquidation = 0; a.closed = st.clock.day; a.total.in += back - tax; a.last = { m: st.month, day: st.clock.day, net: gain - tax, writeDown: writeOff };
+  a.status = 'closed'; endForAsset(st, a.id); a.book = 0; a.liquidation = 0; a.closed = st.clock.day; a.total.in += back - tax; a.last = { m: st.month, day: st.clock.day, net: gain - tax, writeDown: writeOff };
   if (st.chapter && gain > 0) { st.chapter.bizNet += gain - tax; st.chapter.bizRan += 1; }
   note(st, 'stake-closed', back - tax);
   return { back: back - tax, gain, tax, writeOff };
@@ -182,7 +183,7 @@ export function closeBusiness(st, id) {
   lines.push(q.writeOff >= 0 ? ['X:business:writeoff', q.writeOff] : ['I:business:sale', q.writeOff]);
   post(st, K, 'business-close', 'סגירת ' + a.name, lines); st.household.cash += q.proceeds;
   pay(st, K + '-lease', 'business', a.name + ' — סיום חוזה השכירות', 'X:business:rent', q.lease);
-  a.status = 'closed'; a.book = 0; a.closed = st.clock.day;
+  a.status = 'closed'; endForAsset(st, a.id); a.book = 0; a.closed = st.clock.day;
   // everything that was waiting for this shop leaves the queue: its monthly results, its hidden events, and the follow-up
   // signal the scene scheduled at the purchase (a 'signal' item carries the asset one level deeper)
   for (const it of st.clock.items.filter((x) => x.data && (x.data.asset === a.id || (x.data.data && x.data.data.asset === a.id)))) cancel(st, it.id);
