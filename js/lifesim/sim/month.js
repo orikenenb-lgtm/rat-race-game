@@ -38,6 +38,7 @@ import * as partnership from './partnership.js';
 import * as home from './home.js';                                // [ch7]
 import * as xp from './export.js';                                // [ch8]
 import * as fm from './family.js';                                // [ch9]
+import * as sp from './supply.js';                                // [ch10]
 import { milestones } from '../advisor.js';
 import { stepMarket, stepFund, draw } from './invest.js';
 import { S, indexed, fmt } from '../money.js';
@@ -137,6 +138,8 @@ function storyCtx(st, choice, rec, card, followUp) {
     xport: Object.freeze({ check: () => xp.check(st), skip: () => xp.skip(st, xp.currentOffer(st).n) }),
     // v1.7 — chapter 9: the household (sim/family.js). A card can ask for the parents' monthly help (a contract), a leave, or the family paper; a policy, the child's savings and the plan are board decisions only.   [ch9]
     fam: Object.freeze({ support: (lvl) => fm.support(st, lvl | 0), leave: (n) => fm.leave(st, n | 0), doc: () => fm.signDoc(st) }),
+    // v1.8 — chapter 10: the supplier far away (sim/supply.js). A card asks for the supplier's record (a reference), leaves an offer, or disputes the unsellable part of the last order; an order, a forward and a cancellation are board decisions only.   [ch10]
+    supply: Object.freeze({ check: () => sp.check(st), skip: () => sp.skip(st, sp.currentOffer(st).n), claim: () => { const c = sp.ordersOf(st).find((x) => x.po.defect && !x.po.defect.claimed); return c ? sp.claim(st, c.id) : { ok: false, reason: 'none' }; } }),
     day: st.clock ? st.clock.day : null,
     note: (t, d = null) => note(st, String(t), d),
   };

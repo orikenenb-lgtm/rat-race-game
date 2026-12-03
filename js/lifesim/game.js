@@ -27,6 +27,7 @@ import * as contracts from './sim/contracts.js';
 import * as partnership from './sim/partnership.js';
 import * as home from './sim/home.js';                                              // [ch7]
 import * as xp from './sim/export.js';                                              // [ch8]
+import * as sp from './sim/supply.js';                                              // [ch10]
 import * as fam from './sim/family.js';                                             // [ch9]
 import * as FT from './content/family.js';                                          // [ch9]
 import { OPTION_NAME, OPTION_LINE } from './content/partnership.js';
@@ -34,7 +35,7 @@ import { DECISIONS as WORLD_DECISIONS } from './globe/decisions.js';
 import { worldView } from './globe/model.js';
 
 export const SCENES = Object.freeze({ shop, ...DESKS });                       // + the three desks of the first year (scenes/desk.js)
-export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers, ...invest.handlers, ...contracts.handlers, ...partnership.handlers, ...xp.handlers, ...fam.handlers });      // [ch8] [ch9]
+export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers, ...invest.handlers, ...contracts.handlers, ...partnership.handlers, ...xp.handlers, ...sp.handlers, ...fam.handlers });      // [ch8] [ch9]
 
 /** Board-level decisions that need a confirmation (the same confirm → applying path as a scene decision). */
 const BOARD_DECISIONS = {
@@ -131,6 +132,25 @@ BOARD_DECISIONS['export-cancel'] = {
     return xProposal('xcancel:' + c.id, 'export-cancel', { id: c.id }, 'לבטל את ההזמנה', lines); },
   apply(st, p) { const r = xp.cancel(st, p.args.id); return r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text }; },
 };
+/** Chapter 10 (sim/supply.js) [ch10]: the supplier far away — an order (size, terms, freight, rate), a forward on the balance in euro, a cancellation before the goods ship, a dispute over the unsellable part. Each one propose → confirm → apply once. */
+const SA = (a) => ({ size: ['a', 'b', 'c'].includes(a && a.size) ? a.size : 'a', terms: a && a.terms === 'credit' ? 'credit' : 'std', ship: a && a.ship === 'air' ? 'air' : 'sea', hedge: !!(a && a.hedge) });
+const sProposal = (id, kind, args, label, lines) => ({ ok: true, proposal: { id, scene: 'board', instance: 'supply', kind, args, label, lines, cost: { money: 0, days: 0 }, confirm: true, exit: false } });
+BOARD_DECISIONS['supply-order'] = {
+  propose(st, args) { const a = SA(args), o = sp.currentOffer(st), q = sp.quote(st, o, a); if (!q.ok) return { ok: false, reason: q.reason, text: q.text }; const bad = sp.canOrder(st, q); if (bad) return { ok: false, reason: bad.reason, text: bad.text };
+    return sProposal('sord:' + o.n + ':' + a.size + q.terms[0] + a.ship[0] + (q.hedge ? 'h' : 'n'), 'supply-order', { ...a, n: o.n }, 'לשלוח את ההזמנה', sp.sheet(st, o, q)); },
+  apply(st, p) { const o = sp.currentOffer(st), had = st.contracts.find((c) => c.po && c.po.n === p.args.n); if (!had && o.n !== p.args.n) return { ok: false, reason: 'stale', text: 'ההצעה שעל השולחן כבר לא אותה הצעה.' }; const r = sp.order(st, had ? sp.offerOf(st, p.args.n) : o, p.args); return r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text }; },
+};
+BOARD_DECISIONS['supply-skip'] = {
+  propose(st) { const o = sp.currentOffer(st); if (!sp.opened(st)) return { ok: false, reason: 'closed', text: 'אין הצעה.' }; return sProposal('sskip:' + o.n, 'supply-skip', { n: o.n }, 'לדחות את ההצעה', ['ההצעה הזאת נשארת בלי תשובה, ואחריה תגיע הצעה אחרת מספק. לא נרשם שום חיוב.']); },
+  apply(st, p) { const r = sp.skip(st, p.args.n); return { ok: true, result: r }; },
+};
+for (const [k, fn, label] of [['hedge', 'hedgeSheet', 'לקבע שער'], ['cancel', 'cancelSheet', 'לבטל את ההזמנה'], ['claim', 'claimSheet', 'לפנות לספק על הפריטים']]) {
+  BOARD_DECISIONS['supply-' + k] = {
+    propose(st, args) { const c = args && typeof args.id === 'string' ? contracts.contractOf(st, args.id) : null, lines = c && c.kind === 'import' ? sp[fn](st, c) : null; if (!lines) return { ok: false, reason: 'late', text: 'אי אפשר לעשות את זה בהזמנה הזאת עכשיו.' };
+      return sProposal('s' + k + ':' + c.id, 'supply-' + k, { id: c.id }, label, lines); },
+    apply(st, p) { const r = sp[k](st, p.args.id); return r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text }; },
+  };
+}
 /** Chapter 9 (sim/family.js) [ch9]: the household's decisions — a leave, a policy, the child's monthly deposit and taking it out, the family paper, ending a policy or the parents' help. Each one propose → confirm → apply once. */
 const fProposal = (id, kind, args, label, lines) => ({ ok: true, proposal: { id, scene: 'board', instance: 'family', kind, args, label, lines, cost: { money: 0, days: 0 }, confirm: true, exit: false } });
 const fRes = (r) => (r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text });
@@ -248,6 +268,7 @@ export function boardView(st) {
       milestones: advisor.milestoneList(st), help: advisor.helpTopics() },
     ...(st.world && st.world.opened && st.world.opened[7] != null ? { home: home.view(st) } : {}),      // [ch7]
     ...(fam.stateOf(st) ? { family: fam.view(st) } : {}),      // [ch9]
+    ...(sp.opened(st) || (Array.isArray(st.contracts) && st.contracts.some((c) => c && c.kind === 'import')) ? { supply: sp.view(st) } : {}),      // [ch10]
     ...(xp.opened(st) || (Array.isArray(st.contracts) && st.contracts.some((c) => c && c.kind === 'export')) ? { xport: xp.view(st) } : {}),      // [ch8]
     ...(Array.isArray(st.contracts) && st.contracts.length ? (() => { const pv = partnership.view(st); return pv.active || pv.proposals.length ? { partnership: pv } : {}; })() : {}),
     chapter: currentChapter(st),           // the goals of the chapter BEING PLAYED with what exactly is counted (rows[]); .chapter is its number

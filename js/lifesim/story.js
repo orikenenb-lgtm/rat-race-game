@@ -43,6 +43,7 @@ import { EVENTS, OPPORTUNITIES, SIGNAL_EVENTS, SIGNAL_CARDS, ASSET_NAMES, LATER_
 import { LATER_RULES, LATER_ROLES, LATER_TURNS } from './content/people_later.js';
 import { livingTable } from './sim/credit.js';
 import { opened as xpOpened, currentOffer as xpOffer } from './sim/export.js';      // [ch8]
+import { opened as spOpened, currentOffer as spOffer, stockMonthsBp as spCover, openDefect as spDefect, stateOf as spState } from './sim/supply.js';      // [ch10]
 import { famOf, kidAge, activePolicy, activeSupport, planParts, inGap } from './sim/family.js';      // [ch9]
 
 export const STORY_V = 1;
@@ -123,6 +124,14 @@ const homTest = (st, a) => { const w = st.world, p = w && Array.isArray(w.props)
   switch (a) { case 'own': return !!p; case 'listed': return !!p && p.status === 'listed'; case 'viewed': return !!r && r.n > 1; case 'decided': return !!r && !!r.decision; case 'rent': return !!r && !!r.decision && r.decision.choice === 'rent' && !p;
     case 'prime': return !!l && l.track === 'prime'; case 'fixed': return !!l && l.track === 'fixed'; case 'cpi': return !!l && l.track === 'cpi'; case 'rise': return !!l && l.track === 'prime' && st.macro.primeBp >= p.h.primeAt + 50;
     case 'defect': return !!p && !!p.request; case 'refi': return !!p && p.h.refi >= 1; case 'loan': return !!l; default: throw new Error('story: unknown hom condition ' + a); } };
+/** [ch10] chapter 10 conditions: sup:open (an order that has not closed) · sup:prod (in production) · sup:sea (on the way) · sup:port (held in port) · sup:owed (supplier credit not yet paid) · sup:defect (an unsellable part that can still be disputed) · sup:cheap (the offer on the table is the cheaper supplier's)
+ *  · sup:checked (the supplier's record was asked for) · sup:line (stock has arrived: the line sells) · sup:empty (the shelf was empty last month) · sup:thin (under a month and a half of stock) · sup:full (over four months of stock) · sup:hedged (a fixed rate on an unpaid balance) · sup:placed (an order was placed) · sup:rise / sup:drop (the euro is 3 % above / below the day the first order was placed). Number: supOrders. */
+const supList = (st) => (Array.isArray(st.contracts) ? st.contracts.filter((c) => c && c.kind === 'import' && c.po) : []);
+const supTest = (st, a) => { const L = supList(st), w = spState(st), live = L.filter((c) => c.status === 'active'), first = L[0] ? L[0].po.rate0 : 0, now = st.world && st.world.market ? st.world.market.eurPpm : 0;
+  switch (a) { case 'open': return live.length > 0; case 'prod': return live.some((c) => c.po.stage === 'prod'); case 'sea': return live.some((c) => c.po.stage === 'sea'); case 'port': return live.some((c) => c.po.stage === 'port'); case 'owed': return live.some((c) => c.po.stage === 'owed');
+    case 'defect': return spDefect(st) > 0; case 'cheap': return spOpened(st) && spOffer(st).kind === 'cheap'; case 'checked': return !!w && spOpened(st) && w.chk === w.n; case 'line': return !!w && w.on; case 'empty': return !!w && !!w.last && w.last.out && w.last.m >= st.month - 1;
+    case 'thin': return !!w && w.on && spCover(st) < 15000; case 'full': return !!w && w.on && spCover(st) > 40000; case 'hedged': return live.some((c) => !!c.po.hedge && !c.po.hedge.settled); case 'placed': return L.length > 0;
+    case 'rise': return first > 0 && now * 100 >= first * 103; case 'drop': return first > 0 && now * 100 <= first * 97; default: throw new Error('story: unknown sup condition ' + a); } };
 /** [ch8] chapter 8 conditions: exp:open (an order that has not closed) · exp:prod (goods on the way) · exp:due (delivered, waiting for payment) · exp:late (the payment did not come on the day) · exp:unpaid (a part or all of a balance was not paid)
  *  · exp:hedged (a fixed rate on an open order) · exp:paid (an order was paid in full) · exp:checked (the client's record was asked for) · exp:ninety (the offer on the table asks for 90 days) · exp:rise / exp:drop (the euro is 3 % above / below the day the first order was placed). Number: expOrders. */
 const expList = (st) => (Array.isArray(st.contracts) ? st.contracts.filter((c) => c && c.kind === 'export' && c.ex) : []);
@@ -158,6 +167,7 @@ function value(key, st, S, x) {
     case 'lent': return Math.floor((S.lent[a] || 0) / AG);
     case 'staked': return S.assets[a] && S.assets[a].status === 'active' ? Math.floor(S.assets[a].stake / AG) : 0;
     case 'expOrders': return expList(st).length;      // [ch8]
+    case 'supOrders': return supList(st).length;      // [ch10]
     case 'famAge': return kidAge(st);      // [ch9]
     case 'famCushion': return Math.floor(planParts(st).cushionM);      // [ch9]
     case 'homeMonths': { const w = st.world, p = w && Array.isArray(w.props) ? w.props.find((x) => x && x.home && x.status !== 'sold') : null; return p ? Math.max(0, st.month - p.sinceM) : 0; }      // [ch7]
@@ -188,6 +198,7 @@ function atom(c, st, S, x) {
     case 'ptn': return ptnTest(st, a);
     case 'hom': return homTest(st, a);                                  // [ch7]
     case 'exp': return expTest(st, a);                                  // [ch8]
+    case 'sup': return supTest(st, a);                                  // [ch10]
     case 'fam': return famTest(st, a);                                  // [ch9]
     case 'shop': return !!S.shop && a.split(',').includes(S.shop.state);
     case 'opp': return a === 'idle' ? S.opp.started == null || S.opp.ended != null : a === 'active' ? S.opp.started != null && S.opp.ended == null : S.opp.id === a;
@@ -264,6 +275,7 @@ function run(st, S, ev, vr, src, list, r5, out) {
       else { asset('yield', id, { value: back, stake }, memo); if (back < stake) A.stake = back; }
     }
     else if (e.fam) out.push({ type: 'fam', op: e.fam[0], args: e.fam.slice(1), tag: tag(), src });           // [ch9] chapter 9: the story asks the household module (ctx.fam)
+    else if (e.sup) out.push({ type: 'sup', op: e.sup[0], args: e.sup.slice(1), tag: tag(), src });           // [ch10] chapter 10: the story asks the supplier module (ctx.supply)
     else if (e.exp) out.push({ type: 'exp', op: e.exp[0], args: e.exp.slice(1), tag: tag(), src });           // [ch8] chapter 8: the story asks the client module (ctx.xport)
     else if (e.hom) out.push({ type: 'hom', op: e.hom[0], args: e.hom.slice(1), tag: tag(), src });           // [ch7] chapter 7: the story asks the home module (ctx.home)
     else if (e.ptn) out.push({ type: 'ptn', op: e.ptn[0], args: e.ptn.slice(1), tag: tag(), src });           // chapter 4: the story asks the partnership module (ctx.partner)
@@ -607,6 +619,7 @@ export function hook(st, ctx) {
     else if (e.type === 'time') { if (e.blocks > 0 && ctx.spendBlocks) ctx.spendBlocks(e.blocks, e.label); }
     else if (e.type === 'energy') { if (ctx.addEnergy) ctx.addEnergy(e.delta, e.label); }
     else if (e.type === 'fam') { if (ctx.fam && typeof ctx.fam[e.op] === 'function') ctx.fam[e.op](...e.args); }      // [ch9]
+    else if (e.type === 'sup') { if (ctx.supply && typeof ctx.supply[e.op] === 'function') ctx.supply[e.op](...e.args); }      // [ch10]
     else if (e.type === 'exp') { if (ctx.xport && typeof ctx.xport[e.op] === 'function') ctx.xport[e.op](...e.args); }      // [ch8]
     else if (e.type === 'hom') { if (ctx.home && typeof ctx.home[e.op] === 'function') ctx.home[e.op](...e.args); }      // [ch7]
     else if (e.type === 'ptn') { if (ctx.partner && typeof ctx.partner[e.op] === 'function') ctx.partner[e.op](...e.args); }

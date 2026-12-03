@@ -152,7 +152,7 @@ export const ECON = Object.freeze({
   //              `maxNoticeMonths` / `maxActive` bound what a contract (or a card) can ask for; `kinds` are the ones the ledger and the save accept
   v6: {
     contracts: { breachMonths: 3, maxNoticeMonths: 12, maxActive: 12, maxHistory: 24, penaltyMaxMonths: 12,
-      kinds: ['partnership', 'employment', 'lease', 'supply', 'mortgage', 'credit', 'support', 'insurance', 'custom', 'export'] },      // [ch8] 'export'
+      kinds: ['partnership', 'employment', 'lease', 'supply', 'mortgage', 'credit', 'support', 'insurance', 'custom', 'export', 'import'] },      // [ch8] 'export'  [ch10] 'import'
     // chapter 4 (sim/partnership.js): a partner joins the shop or a joint venture. Every amount is a multiple of the household's own month (`unit`).
     //   capK / shareBps / notices / multiples are picked by a hash of the seed and the proposal's tag (no stream); avgMonths = the months the buy-out formula averages
     partner: { quarterMonths: 3, avgMonths: 6, capK: [6, 8, 10], ventureK: [5, 6, 8], shareBps: [2000, 2500, 3000], notices: [3, 3, 6], multiples: [6, 9, 12],
@@ -185,6 +185,24 @@ export const ECON = Object.freeze({
       risk: { 30: { late: 1200, part: 300, lost: 100 }, 60: { late: 1800, part: 500, lost: 250 }, 90: { late: 2600, part: 800, lost: 450 } },
       rec: [7000, 10000, 16000], recCut: [3000, 8000], stress: { slow: 15000, normal: 10000, boom: 7500 }, lateDays: 30, chaseDays: 60, partBp: [3000, 7000], maxOpen: 3, lesson: 3, checkFee: 0,
       goods: ['מארזי מתנה', 'כלי מטבח מעוצבים', 'ציוד קמפינג קל', 'משחקי קופסה', 'פריטי עיצוב לבית'], clients: ['אגאון סחר', 'פרוס יבוא', 'תאליה הום', 'אורמוס', 'נאוס בע"מ'] },
+    // chapter 10 (sim/supply.js): a supplier far away (Spain), purchase orders in euro. GAME ASSUMPTIONS, not law or advice; shekel amounts relative to the household's own month (`unit`).   [ch10]
+    //   line     the goods the household sells: monthly demand at cost = demBp of the unit (fixed at the first order, indexed to prices), a sale is cost × (1 + marginBp); season ±seasonBp (hash), economy (regime) and loyalty (stock-outs cost it: dropBp a month, recoverBp back)
+    //   sizes    an order covers `m10`/10 months of demand; a bigger order is cheaper per unit (priceBp) but ties up cash and costs storeBp of the stock a month;  cheap = the cheaper supplier's offer: priceBp, full prepayment, a weaker record
+    //   terms    std: advBp up front, the balance in euro when the goods ship · credit: advBp, the balance `days` after arrival at +priceBp (a credit line of capBp of the unit; +nonbankBp when a non-bank loan runs) · prepay: all of it up front
+    //   lead     prod days (base + hash span) + sea / air transit; a delay (hash, by the economy of the arrival day) holds the goods in port;  defect = a share of an order that cannot be sold (rec of the supplier, kind, a worker in the shop halves it)
+    //   cancel   before shipping only: the supplier keeps forfeitBp of the advance (cheapForfeitBp when it was a full prepayment), the rest comes back at the day's rate less the conversion spread
+    //   real     what the conservative net worth leaves of stock (stockBp), goods on the way (transitBp)
+    //   goal     the lesson: `lesson` months in a row with no stock-out and at most leanM10/10 months of stock — or at most cushM10/10 with cashM months of the household's cost in the account
+    sup: {
+      suppliers: ['אלמסן לוסרו', 'קאסה ורדה', 'ביוסקה', 'נרנחה סחר', 'מרקדו נורטה'], goods: ['כלי בית מקרמיקה', 'תיקי בד לשימוש יומיומי', 'מארזי שמן זית ומתנות', 'משחקי חצר', 'כלי אחסון לבית'],
+      demBp: 5500, marginBp: 4000, seasonBp: 1500, regime: { boom: 10800, normal: 10000, slow: 8800 }, dropBp: 1500, recoverBp: 800, loyFloorBp: 6000, storeBp: 100,
+      sizes: { a: { m10: 20, priceBp: 0 }, b: { m10: 30, priceBp: -200 }, c: { m10: 50, priceBp: -500 } }, cheapBp: -900,
+      terms: { std: { advBp: 3000 }, credit: { advBp: 1000, priceBp: 600, days: 60, capBp: 30000, nonbankBp: 300 }, prepay: { advBp: 10000 } },
+      ship: { sea: { bp: 400, transit: 25 }, air: { bp: 1100, transit: 7 } }, prod: [26, 16], rec: [0, 1, 2], recCut: [3000, 8000],
+      delay: { chanceBp: 2800, minDays: 7, maxDays: 35, recBp: [5000, 10000, 16000], cheapBp: 14000, stress: { boom: 14000, normal: 10000, slow: 8000 } },
+      defect: { chanceBp: 1200, minBp: 1500, maxBp: 4000, recBp: [4000, 10000, 20000], cheapBp: 18000, staffBp: 5000, claim: { std: { okBp: 6500, refundBp: 7000 }, cheap: { okBp: 2500, refundBp: 5000 }, days: 90 } },
+      forfeitBp: 3000, cheapForfeitBp: 5000, cheapShare: 2500, maxOpen: 3, stockBp: 8000, transitBp: 7500, lesson: 12, leanM10: 30, cushM10: 60, cashM: 6, idleMonths: 6,
+    },
     // chapter 9 (sim/family.js, sim/family_cost.js): a household with a child. GAME ASSUMPTIONS, not law or advice; the shekel amounts are in shekels (indexed to prices), the rest relative to the household's own month (`unit`).   [ch9]
     //   bands   the child's monthly cost by age in months (`to` = the first month of the next band): a baby, daycare, kindergarten, school; `blocks` = the time blocks the child takes from the month;  lifeBp = by lifestyle
     //   leave   parental leave: up to `maxMonths` months, booked while the child is younger than `maxAge` months, from next month; the pay slip is `payBp` of the usual gross in those months (reduced income, no illness)
