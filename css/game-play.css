@@ -1612,7 +1612,7 @@ details.shsec .shb{padding-bottom:12px}
   body #toast,body.has-life #toast,body.dlg-open #toast{top:auto;bottom:var(--rb);left:calc(var(--safe-l) + var(--rboard) / 2 + 4px);max-width:min(520px,calc(var(--rboard) - 8px))}
   body:not(.dlg-open):has(#hist:not([hidden])) #toast{left:calc(var(--safe-l) + 16px + var(--hw) + (var(--rboard) - var(--hw) - 16px) / 2);max-width:calc(var(--rboard) - var(--hw) - 28px)}
   body[data-renderer="2d"] #toast{bottom:auto;top:calc((var(--fr-y0, 0px) + var(--fr-y1, 100vh)) / 2 + 26px);left:calc((var(--fr-x0, 0px) + var(--fr-x1, 100vw)) / 2);
-    max-width:calc(var(--fr-x1, 100vw) - var(--fr-x0, 0px) - 120px)}
+    max-width:calc(min(var(--fr-x1, 100vw) - var(--fr-x0, 0px), var(--fr-y1, 100vh) - var(--fr-y0, 0px)) - 120px)}
   .debtc{top:calc(8px + var(--safe-t, 0px));left:calc(var(--safe-l) + var(--rboard) / 2 + 4px);max-width:calc(var(--rboard) - 16px)}
   body #verdict{left:auto!important;right:var(--rx);width:var(--rw);max-width:var(--rw);box-sizing:border-box;border-radius:16px;transform:translateY(10px);background:var(--paper)}
   body #verdict.on{transform:none}
@@ -1667,7 +1667,7 @@ details.shsec .shb{padding-bottom:12px}
    the middle of the board — over the city, never over the tiles the pawn walks on */
 @media (max-width:520px),(orientation:landscape) and (max-height:500px) and (max-width:1000px){
   body[data-renderer="2d"] #turnChip{top:calc((var(--fr-y0, 0px) + var(--fr-y1, 100vh)) / 2 - 16px);bottom:auto;left:calc((var(--fr-x0, 0px) + var(--fr-x1, 100vw)) / 2);right:auto;
-    max-width:calc(var(--fr-x1, 100vw) - var(--fr-x0, 0px) - 120px);transform:translate(-50%,6px)}
+    max-width:calc(min(var(--fr-x1, 100vw) - var(--fr-x0, 0px), var(--fr-y1, 100vh) - var(--fr-y0, 0px)) - 120px);transform:translate(-50%,6px)}
   body[data-renderer="2d"] #turnChip.on{transform:translate(-50%,0)}
   :root[data-motion=reduce] body[data-renderer="2d"] #turnChip{transform:translate(-50%,0)}
 }

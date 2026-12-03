@@ -11,7 +11,7 @@
 # Test copy (no lobby, built-in picker) on PORT_BASE+0, offline fake-backend guard, chrome --no-proxy-server, swiftshader.
 # Usage: SRC=<checkout> COPY_DIR=/tmp/cam PORT_BASE=15560 bash tests/serve_copies.sh
 #        python3 tests/auto_camera_e2e.py [--base=http://localhost:15560/index.html] [--shots=DIR --tag=after]
-#          [--sizes=p390,p360,land,land740,land915,desk] [--only=frame,toggle,persist,reduced,zoom,d2,rail,railfit,offfollow,histp,zoomcap] [--rolls=4]
+#          [--sizes=p390,p360,land,land740,land915,desk] [--only=frame,toggle,persist,reduced,zoom,d2,rail,railfit,offfollow,histp,zoomcap,rotfocus] [--rolls=4]
 # railfit: every world of the picker (w1–w4, history) at 844×390, 740×360, 915×412 with an extra rail button and a long mentor line —
 #   no rail element overlaps another, every control's centre is hit-testable, the mentor's avatar / name / 🔊 show, the history panel
 #   covers neither the safe rect nor a rail control. histp: the history panel at 390×844 / 1280×800 is not under the board tools.
@@ -434,7 +434,7 @@ async def run_rail(b, size, kind='3d'):
         check(sc, 'the board tools (🎯 · auto camera · overview · 📋) are one vertical column at the rail edge', sorted(tb) == ['autoCamBtn', 'camBtn', 'homeViewBtn', 'tilesBtn']
               and len({x['r'][0] for x in rail if x['id'] in tb}) == 1 and all(min(g['hud'][0], g['bar'][0]) - x['r'][2] <= 16 for x in rail if x['id'] in tb), [(x['id'], x['r']) for x in rail])
     else:
-        await pg.evaluate("() => import('/js/ui.js').then(u => u.toast('הודעה ארוכה לבדיקה: מזומן בקופה לא נחשב לקרן החירום, מעבירים אליה במשכורת'))"); await pg.wait_for_timeout(500)
+        await show_toast(pg)
         tt = await pg.evaluate(TOASTOV)
         check(sc, '2D board: a toast stands over the city, not over a tile', tt and not tt['tiles'] and not tt['rail'], tt)
         await shot(pg, f'{size}_2d_toast')
@@ -561,6 +561,13 @@ TOASTOV = """() => { const e = document.querySelector('#toast.on'); if (!e) retu
   const ov = (a, b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 1 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 1; const t = R(e);
   const any = (sel) => [...document.querySelectorAll(sel)].filter(vis).some(x => ov(t, R(x)));
   return { r: t.map(Math.round), more: any('#hudMore'), hist: any('#hist'), rail: any('#bar > *, #boardTools > .ibtn'), tiles: any('#board2d .b2d-tile') }; }"""
+async def show_toast(pg):
+    """a long test toast; toasts queue behind one already on screen — wait until ours is the one shown"""
+    await pg.evaluate("() => import('/js/ui.js').then(u => u.toast('הודעה ארוכה לבדיקה: מזומן בקופה לא נחשב לקרן החירום, מעבירים אליה במשכורת'))")
+    try: await pg.wait_for_function("() => { const t = document.querySelector('#toast.on'); return !!t && t.textContent.includes('הודעה ארוכה לבדיקה'); }", timeout=12000)
+    except Exception: pass
+    await pg.wait_for_timeout(350)
+
 async def calm(pg, timeout=9.0):
     """transient overlays (a decision's verdict, a toast) leave by themselves: wait them out before a steady-state layout check"""
     t0 = time.time()
@@ -584,7 +591,7 @@ async def run_railfit(b, size, world):
     await pg.click('#hudMoreBtn'); await pg.wait_for_timeout(400)
     pc = await pg.evaluate("() => { const e = document.querySelector('#practiceChip'); const r = e.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { h: Math.round(r.height), top: !!t && (t === e || e.contains(t)) }; }")
     check(sc, 'drawer open: "💡 שאלת רגע" is there, ≥ 44 px, tappable', pc['top'] and pc['h'] >= 44, pc)
-    await pg.evaluate("() => import('/js/ui.js').then(u => u.toast('הודעה ארוכה לבדיקה: מזומן בקופה לא נחשב לקרן החירום, מעבירים אליה במשכורת'))"); await pg.wait_for_timeout(500)
+    await show_toast(pg)
     tt = await pg.evaluate(TOASTOV)
     check(sc, 'drawer open: a toast does not cover the drawer (it goes to the rail\'s top)', tt and not tt['more'], tt)
     await shot(pg, f'railfit_{size}_{world}_more')
@@ -592,7 +599,7 @@ async def run_railfit(b, size, world):
     if r['hist']:
         check(sc, 'history panel: not stretched, covers neither the safe rect nor a rail control / board tool', not r['hist']['tall'] and not r['hist']['overSafe'] and not r['hist']['overRail'], r['hist'])
         await pg.wait_for_timeout(4500)
-        await pg.evaluate("() => import('/js/ui.js').then(u => u.toast('הודעה ארוכה לבדיקה: מזומן בקופה לא נחשב לקרן החירום, מעבירים אליה במשכורת'))"); await pg.wait_for_timeout(500)
+        await show_toast(pg)
         tt = await pg.evaluate(TOASTOV)
         check(sc, 'history world: a toast stands beside the history panel (no overlap), on the board, clear of the rail', tt and not tt['hist'] and not tt['rail'], tt)
     elif world == 'h':
@@ -677,6 +684,34 @@ async def run_offfollow(b, size):
     check(sc, 'OFF: no move framing — one fixed follow distance through all 10 turns (no zoom-out)', len(gds) <= 2 and (max(gds) - min(gds) < 0.05), sorted(gds)[:6])
     await ctx.close()
 
+async def run_rotfocus(b):
+    """the report open (keyboard) while the phone rotates: focus stays inside it (the trap is set again), Esc returns it to "הדוח שלי";
+    a desktop window shorter than 500 px but wider than 1000 px keeps the desktop layout (the rail is for phones)"""
+    sc = 'rotfocus'
+    ctx, pg = await page(b, sc, VP['p390'], mobile=True)
+    await start(pg, 'w1'); await pg.wait_for_timeout(2500); await to_roll(pg)
+    await pg.focus('#sheetBtn'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(700)
+    IN = "() => ({ inSheet: document.querySelector('#sheet').contains(document.activeElement), active: document.activeElement ? (document.activeElement.id || document.activeElement.className || document.activeElement.tagName) : null, open: document.querySelector('#sheet').classList.contains('open') })"
+    a0 = await pg.evaluate(IN)
+    for vp, tag in (({'width': 844, 'height': 390}, 'land'), ({'width': 390, 'height': 844}, 'portrait'), ({'width': 844, 'height': 390}, 'land again')):
+        await pg.set_viewport_size(vp); await pg.wait_for_timeout(900)
+        a = await pg.evaluate(IN)
+        tabs = []
+        for _ in range(12):
+            await pg.keyboard.press('Tab'); tabs.append(await pg.evaluate("() => document.querySelector('#sheet').contains(document.activeElement)"))
+        check(sc, f'rotated ({tag}) with the report open: focus is inside it and Tab stays inside (the trap is set again)', a0['inSheet'] and a['open'] and a['inSheet'] and all(tabs), (a0, a, tabs.count(False)))
+        if tag == 'land': await shot(pg, 'rotfocus_land_report')
+    await pg.keyboard.press('Escape'); await pg.wait_for_timeout(700)
+    a = await pg.evaluate(IN)
+    check(sc, 'Esc after the rotations closes the report and focus returns to "הדוח שלי"', not a['open'] and a['active'] == 'sheetBtn', a)
+    await ctx.close()
+    ctx, pg = await page(b, sc + '-wide', {'width': 1920, 'height': 480})
+    await start(pg, 'w1'); await pg.wait_for_timeout(2500); await to_roll(pg)
+    r = await pg.evaluate("() => ({ lrail: document.body.classList.contains('lrail'), more: getComputedStyle(document.querySelector('#hudMoreBtn') || document.body).display })")
+    check(sc, 'a 1920 × 480 desktop window keeps the desktop layout (no phone rail)', not r['lrail'], r)
+    await shot(pg, 'wide1920x480')
+    await ctx.close()
+
 async def main():
     FB.banner(MODE)
     async with async_playwright() as p:
@@ -698,6 +733,7 @@ async def main():
         if want('histp'):
             for size in [s for s in SIZES if s in ('p390', 'desk')]: await run_histp(b, size)
         if want('zoomcap') and 'p390' in SIZES: await run_zoomcap(b, 'p390')
+        if want('rotfocus'): await run_rotfocus(b)
         if want('offfollow'):
             for size in [s for s in SIZES if s in ('p390', 'desk')]: await run_offfollow(b, size)
         await b.close()
