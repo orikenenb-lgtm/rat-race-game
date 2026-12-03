@@ -114,7 +114,8 @@ function moveInside(cam, o, k, pad) {
  *       (tile centres of the move; those from index pathFrom on are still to pass — a move round a corner keeps the corner in
  *       view), W, H (viewport px), safe {x0,y0,x1,y1} (the unobstructed rect), fovDeg (vertical), dir [x, y, z] (unit, target →
  *       camera), sz (tile size), restDist (never closer than this: the resting follow distance), maxDist (never farther: the
- *       whole-board distance), ty (target height), bias, zoomOut (overrides of AUTO_CAM) }
+ *       whole-board distance), ty (target height), bias, zoomOut (overrides of AUTO_CAM), zoomFrom (optional: the zoom-out limit
+ *       is zoomFrom × zoomOut instead of rest × zoomOut, never below rest) }
  * Writes out = { tx, tz, dist, fits, k, rest } and returns it.
  *   o.centre [x, z] (optional, the board's middle): the frame is anchored AUTO_CAM.inset tiles inward of the pawn — read
  *   "the pawn" below as that anchor for the target; the pawn itself is always what must stay inside.
@@ -147,7 +148,10 @@ export function frameGoal(o, out = {}) {
   out.rest = rest; out.k = k;
   if (!dest) { out.tx = ax; out.tz = az; out.dist = rest; out.fits = true; return out; }
   // 2) the move: the pawn and the landing tile together, within the zoom-out limit
-  const bias = o.bias ?? AUTO_CAM.bias; const cap = Math.min(hi0, rest * (o.zoomOut ?? AUTO_CAM.zoomOut));
+  // the zoom-out limit counts from `rest` — or, with o.zoomFrom (a phone), from that fixed distance (the resting follow distance), so
+  // a pawn near a corner (a larger local rest) does not let a move pull back further; never closer than `rest` itself
+  const zo = o.zoomOut ?? AUTO_CAM.zoomOut;
+  const bias = o.bias ?? AUTO_CAM.bias; const cap = Math.min(hi0, o.zoomFrom != null ? Math.max(rest, o.zoomFrom * zo) : rest * zo);
   const ex = dest[0] - ax, ez = dest[1] - az;
   cam.tx = ax + ex * bias; cam.tz = az + ez * bias; cam.dist = cap;
   if (tokenInside(cam, o, k, pad) && moveInside(cam, o, k, pad)) {

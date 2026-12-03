@@ -1039,6 +1039,12 @@ export function renderSheet(m, ctx) {
     ${projLine(m.index.projection)}
     <div class="loans"><button data-act="invest">להשקיע / למכור</button></div>` : '';
   const ps = m.payslip && m.payslip.gross ? payslipHtml(m, ctx) : ''; const pen = pensionHtml(m, ctx); const inf = inflationHtml(m); const fund = fundHtml(m);
+  // a re-render (a HUD update, a rotation) replaces the focused control: focus the same one again, not <body> (keyboard / screen reader)
+  const fa = document.activeElement; let refocus = null;
+  if (fa && fa !== el && el.contains(fa)) {
+    const d = fa.closest('details.shsec');
+    refocus = fa.classList.contains('sh-close') ? '.sh-close' : fa.dataset.act ? `[data-act="${CSS.escape(fa.dataset.act)}"]` : fa.dataset.assetOpen ? `[data-asset-open="${CSS.escape(fa.dataset.assetOpen)}"]` : d && d.dataset.sec ? `details[data-sec="${CSS.escape(d.dataset.sec)}"] > summary` : '.sh-close';
+  }
   el.innerHTML = `<div class="sh-head"><div><h2>הדוח הכספי</h2><p class="sub">${esc(st.charName)} · ${esc(w.name)} · חודש ${m.month}${m.mode !== 'free' ? '/' + m.maxMonths : ''}</p></div><button class="ibtn sh-close" data-act="close" aria-label="סגירת הדוח">${ICON.close}</button></div>
   <div class="shsum" role="group" aria-label="בקצרה">${sumRows.join('')}${pens}${fixedDebt.length && !totLn ? `<p class="note debtfix">ℹ️ יש לך ${escI(fixedDebt.map((l) => l.label).join(', '))} — תשלום חוב קבוע של ${num(fmtM(fixedSum))} בחודש (בהוצאות).</p>` : ''}</div>
   ${sec('flow', '📋 הכנסות והוצאות', `תזרים ${sgn(m.cashflow)}`, flowBody, true)}
@@ -1055,6 +1061,7 @@ export function renderSheet(m, ctx) {
   ${sideHtml(m, st)}
   <p class="disclaimer">סימולציה חינוכית — לא ייעוץ השקעות. המספרים מפושטים; לפני החלטה בכסף אמיתי בודקים מקורות רשמיים ומתייעצים עם בעל רישיון.</p>`;
   el.scrollTop = top;
+  if (refocus) (el.querySelector(refocus) || el.querySelector('.sh-close'))?.focus({ preventScroll: true });
 }
 let sheetRelease = null;
 document.addEventListener('toggle', (e) => { const d = e.target; if (d && d.classList && d.classList.contains('shsec') && d.dataset.sec) sheetOpen.set(d.dataset.sec, d.open); }, true);

@@ -131,6 +131,14 @@ for (const [name, v] of Object.entries(VIEWS)) {
   const far = frameGoal({ ...base, token: tile(2), dest: tile(22), path: null }, {});
   ok(!far.fits && near(far.dist, far.rest * AUTO_CAM.zoomOut, 1e-6) && Math.hypot(far.tx - tile(2)[0], far.tz - tile(2)[1]) > 0.5, 'a move across the board: the zoom-out limit, the target as far toward the landing tile as the pawn allows');
   const out = {}; ok(frameGoal({ ...base, token: tile(0), dest: null, path: null }, out) === out, 'frameGoal writes into out');
+  // a phone: the zoom-out limit counts from a fixed distance (zoomFrom × phoneZoomOut), never below the local rest
+  const ph = frameGoal({ ...base, token: tile(2), dest: tile(22), path: null, zoomOut: AUTO_CAM.phoneZoomOut, zoomFrom: v.restDist }, {});
+  ok(AUTO_CAM.phoneZoomOut <= 1.3 && near(ph.dist, Math.max(ph.rest, v.restDist * AUTO_CAM.phoneZoomOut), 1e-6) && ph.dist < far.dist, `phone cap: a long move pulls back to ${ph.dist.toFixed(1)} (≤ ${AUTO_CAM.phoneZoomOut} × ${v.restDist.toFixed(1)}), not ${far.dist.toFixed(1)}`);
+  for (let i = 0; i < 40; i++) {
+    const g = frameGoal({ ...base, token: tile(i), dest: tile((i + 9) % 40), path: null, zoomOut: AUTO_CAM.phoneZoomOut, zoomFrom: v.restDist }, {});
+    if (g.dist > Math.max(g.rest, v.restDist * AUTO_CAM.phoneZoomOut) + 1e-6) { ok(false, 'phone cap exceeded at tile ' + i); break; }
+    if (i === 39) ok(true, 'phone cap: no move from any tile pulls back beyond max(rest, 1.3 × the follow distance)');
+  }
   // the inward anchor: with the board's centre given, the frame's middle sits 0.6 tile inward of the pawn, which stays inside
   for (const [vn, vv] of Object.entries(VIEWS)) {
     const b2 = { ...vv, fovDeg: 42, sz: SZ, ty: 0.3, centre: [0, 0] }; let bad = 0;

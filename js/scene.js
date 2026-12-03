@@ -310,7 +310,7 @@ function armInertiaFlush() {
   }, INERTIA_MS);
 }
 const move = { on: false, from: [0, 0], dest: [0, 0], path: [], at: 0 };
-const fgIn = { centre: [0, 0], token: [0, 0], dest: null, path: null, pathFrom: 0, W: 1, H: 1, safe: null, fovDeg: 42, dir: [0, 1, 0], sz: 2.25, restDist: 20, maxDist: 60, ty: 0.3, bias: AUTO_CAM.bias };
+const fgIn = { centre: [0, 0], token: [0, 0], dest: null, path: null, pathFrom: 0, W: 1, H: 1, safe: null, fovDeg: 42, dir: [0, 1, 0], sz: 2.25, restDist: 20, maxDist: 60, ty: 0.3, bias: AUTO_CAM.bias, zoomOut: AUTO_CAM.zoomOut, zoomFrom: null };
 const fgOut = { tx: 0, tz: 0, dist: 20, fits: true, k: 1 };
 let followDistL = 20, followOffL = { x: 0, y: 0 };   // the live follow camera's distance / view offset (from the free rect): auto camera off
 const curFollowOff = () => (autoCam ? followOff : followOffL);
@@ -325,7 +325,8 @@ function followGoal() {
   o.restDist = followDist; o.maxDist = Math.max(followDist, overviewDist);
   // a phone (either orientation) pulls back at most AUTO_CAM.phoneZoomOut during a move: the tile labels stay legible; a landing
   // tile beyond that comes into view as the pawn walks (frameGoal's "too far apart" branch, re-run on every hop)
-  o.zoomOut = Math.min(o.W, o.H) <= 520 ? AUTO_CAM.phoneZoomOut : AUTO_CAM.zoomOut;
+  const phone = Math.min(o.W, o.H) <= 520;
+  o.zoomOut = phone ? AUTO_CAM.phoneZoomOut : AUTO_CAM.zoomOut; o.zoomFrom = phone ? followDist : null;
   if (move.on && reduced) {       // reduced motion: one cut that holds the start and the landing; no cut per tile
     o.token[0] = move.from[0]; o.token[1] = move.from[1]; o.dest = move.dest; o.path = move.path; o.pathFrom = 0; o.bias = 0.5;
   } else {

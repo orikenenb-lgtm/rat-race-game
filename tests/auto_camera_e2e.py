@@ -636,28 +636,29 @@ async def run_histp(b, size):
     await shot(pg, f'histp_{size}')
     await ctx.close()
 
-PITCH = """() => import('/js/scene.js').then(s => import('/js/game.js').then(g => { const a = g.cityAudit(); const p = a.pawnTile ?? a.pos;
-  const q = (i) => s.projectTile(i); const d = (i) => { const u = q(i), v = q(i + 1); return Math.hypot(u.x - v.x, u.y - v.y); };   // tilePos wraps
-  return Math.min(d(p - 1), d(p)); }))"""
+# the board's scale where the pawn stands: the pawn's own pixel height (a vertical world length: independent of the board edge's
+# direction, so a move round a corner does not read as a zoom); the tile labels next to it scale the same way
+PITCH = "import('/js/scene.js').then(s => s.pawnScreen().px)"
 async def run_zoomcap(b, size):
     """a phone: a move pulls back at most 1.3× — the tiles (and their labels) around the pawn keep ≥ 1/1.3 of their resting size"""
     sc = f'zoomcap-{size}'
     ctx, pg = await page(b, sc, VP[size], mobile=True)
     await start(pg, 'w1'); await pg.wait_for_timeout(3000); await to_roll(pg); await settle(pg)
-    rest = await pg.evaluate(PITCH); worst = 1.0; mid = None
+    rest = await pg.evaluate(PITCH); worst = 1.0; mid = None; zmax = 1.0; d0 = (await pg.evaluate(CAM))['dist']
     for t in range(ROLLS):
         await pg.click('#roll'); t0 = time.time()
         while time.time() - t0 < 30:
             c = await pg.evaluate(CAM)
+            zmax = max(zmax, c['dist'] / d0)
             if c['move']:
                 pt = await pg.evaluate(PITCH); worst = min(worst, pt / rest)
                 if mid is None and t == 0: mid = True; await shot(pg, f'zoomcap_{size}_moving')
             s = await pg.evaluate(STATE)
             if (s['roll'] or s['card'] or s['gm']) and time.time() - t0 > 2: break
             await pg.wait_for_timeout(120)
-        await to_roll(pg); await settle(pg); rest = await pg.evaluate(PITCH)
-    info(sc, f'tile pitch at rest {rest:.1f} px; the smallest during a move = {worst * 100:.0f} % of it')
-    check(sc, 'during a move the tiles near the pawn stay ≥ 72 % of their resting size (zoom-out ≤ 1.3×; perspective included)', worst >= 0.72, round(worst, 3))
+        await to_roll(pg); await settle(pg); rest = await pg.evaluate(PITCH); d0 = (await pg.evaluate(CAM))['dist']
+    info(sc, f'the pawn is {rest:.1f} px tall at rest; the smallest during a move = {worst * 100:.0f} % of that; the largest camera distance = {zmax:.2f} × the resting one')
+    check(sc, 'during a move the camera pulls back ≤ 1.3× and the board near the pawn keeps ≥ 72 % of its resting scale (labels legible)', zmax <= 1.31 and worst >= 0.72, (round(zmax, 3), round(worst, 3)))
     await ctx.close()
 
 async def run_offfollow(b, size):
@@ -681,7 +682,8 @@ async def run_offfollow(b, size):
     auto = await pg.evaluate("import('/js/scene.js').then(s => s.autoCamera())")
     check(sc, 'OFF for 10 consecutive turns: the pawn (foot and body) is on screen in every sample, during the moves and at rest', not miss and auto is False, miss[:6])
     check(sc, 'OFF: after every turn the camera looks at the pawn\'s tile (the live follow camera)', all(rests), rests)
-    check(sc, 'OFF: no move framing — one fixed follow distance through all 10 turns (no zoom-out)', len(gds) <= 2 and (max(gds) - min(gds) < 0.05), sorted(gds)[:6])
+    # the live follow distance only changes with the free rect (a HUD card that appears); the auto camera's move framing pulls back ≥ 1.3×
+    check(sc, 'OFF: no move framing — the follow distance stays put through all 10 turns (≤ 10 % drift with the HUD, no zoom-out)', max(gds) / min(gds) <= 1.1, sorted(gds)[:8])
     await ctx.close()
 
 async def run_rotfocus(b):
