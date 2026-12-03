@@ -27,8 +27,8 @@ export const WORK_PLACES = Object.freeze({
   dream_price: Object.freeze([{ env: MEET, who: 'mentor', pose: 'sit' }]),
   c3_lisbon_offer: Object.freeze([{ env: MEET, who: 'mentor', pose: 'sit' }]),
   c3_shortcut_papers: Object.freeze([{ env: MEET, who: 'mentor', pose: 'sit' }]),
-  // chapter 4 [life-ch]: the partner at the table of the meeting room — the offer, the two wordings, the talk about the money
-  c4_partner_intro: Object.freeze([{ env: MEET, who: 'partner', role: 'השותף', roleF: 'השותפה', pose: 'sit' }]),
+  // chapter 4 [life-ch]: the partner at the table of the meeting room — the two wordings, the talk about the money, the warm year
+  c4_warm_year: Object.freeze([{ env: MEET, who: 'partner', role: 'השותף', roleF: 'השותפה', pose: 'sit' }]),
   c4_sheet: Object.freeze([{ env: MEET, who: 'partner', role: 'השותף', roleF: 'השותפה', pose: 'sit' }]),
   c4_money_disagree: Object.freeze([{ env: MEET, who: 'partner', role: 'השותף', roleF: 'השותפה', pose: 'sit' }]),
   // the written offer from Lisbon, for a life that flew there to see it (variant `saw`): the street, the agent who showed the flats
