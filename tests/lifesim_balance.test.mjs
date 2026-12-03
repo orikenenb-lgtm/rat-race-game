@@ -20,7 +20,7 @@ const on = (st, rules) => { const c = clone(st); c.rules = rules; return c; };
   for (const n of [3, 4, 5, 6]) {
     ok(hasFixture(n), `A the golden lives of rules ${n} are recorded (tests/fixtures/lifesim/golden-rules${n}.json)`);
     if (!hasFixture(n)) continue;
-    const f = readFixture(n), g = goldenRun(L, n), keys = Object.keys(f.runs), diff = keys.filter((k) => g.runs[k] !== f.runs[k]);
+    const f = readFixture(n), g = goldenRun(L, n), keys = Object.keys(f.runs), exempt = (k) => n === 6 && g.reached && g.reached.has(k.split('/').slice(0, 3).join('/')), diff = keys.filter((k) => g.runs[k] !== f.runs[k] && !exempt(k));   // [life-ch] rules 6: a life that opened chapter 4 plays a new chapter, the others are byte-identical
     eq([keys.length, diff.length], [720, 0], `A rules ${n}: 240 lives × 3 marks through game.advance with the story on — every state byte-identical to the record` + (diff.length ? ` (first: ${diff[0]})` : ''));
   }
   eq([L.ECON.rules, !!L.RULES[5].v5, !!L.RULES[5].v4, !!L.RULES[4].v5, !!L.RULES[6].v6, !!L.RULES[6].v5, !!L.RULES[5].v6], [6, true, true, false, true, true, false], 'A a new life starts on rules 6: everything of rules 5 (v4, v5) plus v6; rules 4 has no v5 and rules 5 no v6');
