@@ -624,7 +624,9 @@ function placeGoalPanel() {
   const hb = hud.getBoundingClientRect(), gb = g.getBoundingClientRect();
   if (landPhone()) {   // the side rail: the panel opens over the board, beside the rail (never over it)
     const sl = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-l')) || 0;
-    const right = Math.round(innerWidth - Math.min(hb.left, gb.left) + 8); const w = Math.max(220, Math.min(420, innerWidth - right - 8 - sl));
+    let edge = Math.min(hb.left, gb.left);
+    for (const b of document.querySelectorAll('#boardTools > .ibtn')) { const q = b.getBoundingClientRect(); if (q.width && q.left < edge) edge = q.left; }   // beside the tools column
+    const right = Math.round(innerWidth - edge + 8); const w = Math.max(220, Math.min(420, innerWidth - right - 8 - sl));
     el.style.top = Math.round(hb.top) + 'px'; el.style.right = right + 'px'; el.style.left = 'auto'; el.style.width = w + 'px';
     el.style.maxHeight = `calc(100dvh - ${Math.round(hb.top)}px - 6px - var(--safe-b, 0px))`;
     return;
@@ -2471,8 +2473,8 @@ export function verdict(d, { inCard = false } = {}) {
     el.onclick = hide;
     el.innerHTML = `<b class="vs num">${Math.round(d.score)}</b><div><small>${esc(v.label)}${v.pr ? ` · ${esc(v.pr)}` : ''}</small><span>${escI(v.why)}</span></div>`;
     const bar = $('#bar')?.getBoundingClientRect();
-    if (landPhone()) {   // the side rail: over the mentor (the rail's own message area), never over the board
-      const m = $('#mentor')?.getBoundingClientRect(); el.style.left = ''; el.style.bottom = m && m.height ? Math.round(innerHeight - m.bottom) + 'px' : '';
+    if (landPhone()) {   // the side rail: just above the mentor (over the HUD's lower cards for a few seconds), never over the mentor, the roll or the board
+      const m = $('#mentor')?.getBoundingClientRect(); el.style.left = ''; el.style.bottom = m && m.height ? Math.round(innerHeight - m.top + 6) + 'px' : '';
     } else if (bar) { el.style.bottom = Math.round(innerHeight - bar.top + 8) + 'px'; el.style.left = Math.round(bar.left + bar.width / 2) + 'px'; }
     el.className = 'on ' + v.c;
     clearTimeout(vdT);
@@ -2613,7 +2615,7 @@ export function freeRect() {
  *  is a side panel) and the goal / life panels. The follow camera keeps the pawn inside it (scene.frame(rect, safe)). Unlike
  *  freeRect() it never reports a band that is really under the HUD (a landscape phone). A landscape phone (the side rail): the
  *  board tools stand at the rail's edge and count as part of it; the "עוד" drawer is a #hud child (counted while it is open). */
-const SAFE_PARTS = '#hud > *, #bar > *, #hLifeMore, #goalPanel';
+const SAFE_PARTS = '#hud > *, #bar > *, #hLifeMore, #goalPanel, #hist';   // #hist: the history panel (מכונת הזמן) stands over the board
 export function safeRect() {
   const W = innerWidth, H = innerHeight; const bl = [];
   // a card / dialog / the lobby covers the board (and the HUD folds under some of them): not a layout to frame the pawn in —
@@ -2633,13 +2635,13 @@ export function safeRect() {
 }
 
 /* ============================================================ landscape phone: the side rail
-   css/game-play.css (@media (orientation:landscape) and (max-height:500px)) turns the HUD and the bar into one rail on the RTL start
+   css/game-play.css (@media (orientation:landscape) and (max-height:500px) and (max-width:1000px)) turns the HUD and the bar into one rail on the RTL start
    side (right): home · map · "עוד" / the money stats / the freedom meter / the mentor / dice + roll / report + money hub. The board
    gets the rest of the screen. What the rail has no room for — the near goal (#hNext), the life chips (#hLife), the ⚡ chip and the
    HUD tools row — moves into the "עוד" drawer (#hudMore, a #hud child, so it stays inert under the lobby like the HUD); the
    overview button joins the board tools, a vertical group at the rail's edge. Leaving the layout (rotation) puts every node back
    where it was. The drawer is a non-modal disclosure: ✕ / Esc / a tap outside / a roll close it, focus returns to its button. */
-export const LAND_Q = '(orientation: landscape) and (max-height: 500px)';
+export const LAND_Q = '(orientation: landscape) and (max-height: 500px) and (max-width: 1000px)';   // phones only (S6)
 const landMQ = typeof matchMedia === 'function' ? matchMedia(LAND_Q) : null;
 export const landPhone = () => !!(landMQ && landMQ.matches);
 let railOn = false, moreOpen = false, railWired = false;
@@ -2651,11 +2653,11 @@ function railEls() {
     btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', 'hudMore');
     btn.setAttribute('aria-label', 'עוד: היעד הקרוב, מצב החיים והכלים'); btn.title = 'עוד: היעד הקרוב, מצב החיים והכלים';
     btn.innerHTML = '<span class="hmb-i" aria-hidden="true">☰</span><span class="hmb-t" aria-hidden="true">עוד</span>';
-    hud.appendChild(btn);
+    const wc = $('#hWorld'); if (wc && wc.parentNode === hud) wc.insertAdjacentElement('afterend', btn); else hud.appendChild(btn);   // tab order = the visual order
     box = document.createElement('div'); box.id = 'hudMore'; box.className = 'hmore'; box.hidden = true;
     box.setAttribute('role', 'region'); box.setAttribute('aria-labelledby', 'hudMoreH');
     box.innerHTML = '<div class="hm-head"><h2 id="hudMoreH" tabindex="-1">עוד במשחק</h2><button type="button" class="ibtn hm-x" aria-label="לסגור את החלונית" title="סגירה">✕</button></div><div class="hm-body"></div>';
-    hud.appendChild(box);
+    btn.insertAdjacentElement('afterend', box);   // right after its button: Tab goes from "עוד" into the open drawer
   }
   return { hud, btn, box, body: box.querySelector('.hm-body') };
 }
@@ -2674,8 +2676,11 @@ export function hudMore(open, { focus = false } = {}) {
 export function railSync() {
   const on = landPhone(); const R = railEls(); if (!R) return;
   const hNext = $('#hNext'), life = $('#hLife'), en = $('#hEnergy'), tools = $('#hud .htools'), cam = $('#camBtn'), bt = $('#boardTools');
+  const pc = $('#practiceChip'), ctrls = $('#bar .ctrls');
   if (on) {
     for (const el of [hNext, en, life, tools]) if (el && el.parentNode !== R.body) R.body.appendChild(el);
+    // the rail's controls keep two rows (dice + roll / report + money hub): a world's extra button ("💡 שאלת רגע") waits in the drawer
+    if (pc && pc.parentNode !== R.body) R.body.insertBefore(pc, R.body.firstChild);
     if (cam && bt && cam.parentNode !== bt) { cam.classList.add('bt-cam'); bt.appendChild(cam); }
     if (bt) { bt.dataset.dock = 'rail'; bt.style.left = ''; bt.style.top = ''; }
   } else if (railOn || [hNext, life, en, tools].some((el) => el && el.parentNode === R.body)) {
@@ -2684,6 +2689,11 @@ export function railSync() {
     if (cam && tools && cam.parentNode !== tools) { cam.classList.remove('bt-cam'); const lite = $('#liteBtn'); if (lite && lite.parentNode === tools) tools.insertBefore(cam, lite); else tools.appendChild(cam); }
     if (bt && bt.dataset.dock === 'rail') delete bt.dataset.dock;
   }
+  if (!on && pc && ctrls && pc.parentNode === R.body) ctrls.insertBefore(pc, $('#sheetBtn'));
+  const extra = on && !!pc;   // "עוד" holds something new: a dot on it, and its name says so
+  R.btn.classList.toggle('dot', extra);
+  const nm = extra ? 'עוד: יש שאלת רגע, וגם היעד הקרוב, מצב החיים והכלים' : 'עוד: היעד הקרוב, מצב החיים והכלים';
+  if (R.btn.getAttribute('aria-label') !== nm) { R.btn.setAttribute('aria-label', nm); R.btn.title = nm; }
   const was = railOn; railOn = on;
   if (!on && moreOpen) hudMore(false);
   document.body.classList.toggle('lrail', on);
@@ -2695,8 +2705,34 @@ export function railSync() {
     R.btn.addEventListener('keydown', (e) => { if (e.key === 'Escape' && moreOpen) { e.stopPropagation(); hudMore(false, { focus: true }); } });
     document.addEventListener('pointerdown', (e) => { if (moreOpen && !e.target.closest('#hudMore, #hudMoreBtn, #hLifeMore, #gm, #evm')) hudMore(false); }, { passive: true });
     landMQ?.addEventListener?.('change', () => railSync());
+    if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(() => railFit()); ro.observe(R.hud); const c = $('#bar .ctrls'); if (c) ro.observe(c); }
   }
-  if (was !== on) { try { placeGoalPanel(); } catch (e) { /* no panel yet */ } }
+  railFit();
+  if (was !== on) {
+    try { placeGoalPanel(); } catch (e) { /* no panel yet */ }
+    // a rotation with the report open: the drawer / bottom sheet is a dialog in both layouts — trap and focus again (the trap is
+    // decided when it opens), so focus never falls to <body> and Esc hands it back to "הדוח שלי"
+    const sh = $('#sheet');
+    if (sh && sh.classList.contains('open')) { const a = document.activeElement; if (!a || a === document.body || sh.contains(a)) toggleSheet(true); }
+  }
+}
+/** landscape phone: the rail's height budget. The bar (mentor + controls) gets what the HUD leaves (css max-height from --hud-b),
+ *  never more, so it never grows under the freedom meter; the mentor's text gets as many lines as fit (1–4, --mlines) and
+ *  "הכול ▾" when it is cut (tap = all of it). */
+function railFit() {
+  const rs = document.documentElement.style, m = $('#mentor');
+  if (!railOn) { rs.removeProperty('--hud-b'); m?.style.removeProperty('--mlines'); return; }
+  const hud = $('#hud'), bar = $('#bar'), t = $('#mText'), c = $('#bar .ctrls'); if (!hud || !bar || !m || !t || !c) return;
+  try {
+    const hb = Math.ceil(hud.getBoundingClientRect().bottom); rs.setProperty('--hud-b', hb + 'px');
+    const bcs = getComputedStyle(bar), mcs = getComputedStyle(m), tcs = getComputedStyle(t);
+    const budget = innerHeight - (parseFloat(bcs.bottom) || 6) - hb - 6;
+    const lh = parseFloat(tcs.lineHeight) || 17;
+    const nameH = m.querySelector('.mt>b')?.getBoundingClientRect().height || 15;
+    const room = budget - c.getBoundingClientRect().height - (parseFloat(bcs.rowGap) || 6) - (parseFloat(mcs.paddingTop) || 0) - (parseFloat(mcs.paddingBottom) || 0) - nameH - (parseFloat(tcs.marginTop) || 0) - 1;
+    const n = String(Math.max(1, Math.min(innerHeight >= 380 ? 4 : 3, Math.floor(room / lh))));
+    if (m.style.getPropertyValue('--mlines') !== n) { m.style.setProperty('--mlines', n); if (!m.classList.contains('open')) markMore(); }
+  } catch (e) { /* layout not ready */ }
 }
 
 
@@ -2879,7 +2915,8 @@ export function practiceChip(q, onAnswer) {
   const b = document.createElement('button'); b.type = 'button'; b.className = 'chip practice'; b.id = 'practiceChip';
   b.setAttribute('aria-label', 'שאלת תרגול קצרה, לא חובה — 💡 שאלת רגע'); b.textContent = '💡 שאלת רגע';
   ctrls.insertBefore(b, $('#sheetBtn')); practiceEl = b;
-  announce('יש שאלת תרגול קצרה ליד כפתור ההטלה, לא חובה');
+  if (railOn) railSync();   // landscape phone: in the "עוד" drawer
+  announce(railOn ? 'יש שאלת תרגול קצרה בחלונית "עוד", לא חובה' : 'יש שאלת תרגול קצרה ליד כפתור ההטלה, לא חובה');
   b.onclick = async () => {
     hidePractice();
     let done = false;
@@ -2903,7 +2940,7 @@ export function practiceChip(q, onAnswer) {
       } });
   };
 }
-export function hidePractice() { if (practiceEl) { practiceEl.remove(); practiceEl = null; } const o = $('#practiceChip'); if (o) o.remove(); }
+export function hidePractice() { if (practiceEl) { practiceEl.remove(); practiceEl = null; } const o = $('#practiceChip'); if (o) o.remove(); if (railOn) railSync(); }
 
 /* ============================================================ T4: dream (E-7, feature-detected: game.js calls these when the engine sends dreams) */
 /** list = choose().dream [{id, title}]; dream = metrics().dream (icon + name for S-D16 / S-D17). */
@@ -3263,7 +3300,8 @@ export function boardTools({ onHome, onList, onAuto } = {}) {
     box = document.createElement('div'); box.id = 'boardTools'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', 'כלי הלוח');
     box.innerHTML = `<button id="homeViewBtn" class="ibtn" type="button" aria-label="מרכז עליי: המצלמה חוזרת למבט טוב על החייל" title="מרכז עליי"><span aria-hidden="true">🎯</span></button>
       <button id="tilesBtn" class="ibtn" type="button" aria-label="רשימת המשבצות בלוח" title="המשבצות בלוח"><span aria-hidden="true">📋</span></button>
-      <button id="autoCamBtn" class="ibtn acam" type="button" aria-pressed="true" aria-label="מצלמה אוטומטית" title="מצלמה אוטומטית: פועלת"><span class="acam-i" aria-hidden="true">🎥</span><span class="acam-l">מצלמה אוטומטית</span><span class="acam-s" aria-hidden="true"></span></button>`;
+      <button id="autoCamBtn" class="ibtn acam" type="button" aria-pressed="true" aria-label="מצלמה אוטומטית" aria-describedby="autoCamDesc" title="${ACAM_DESC}: פועלת"><span class="acam-i" aria-hidden="true">🎥</span><span class="acam-s" aria-hidden="true"></span></button>
+      <span id="autoCamDesc" class="sr">${ACAM_DESC}. כבויה: המצלמה רק עוקבת אחרי החייל.</span>`;
     document.body.appendChild(box);
   }
   railSync();   // a landscape phone: the overview button joins these tools at the rail's edge
@@ -3273,16 +3311,17 @@ export function boardTools({ onHome, onList, onAuto } = {}) {
   if (onAuto && a) a.onclick = () => { sfx('click'); onAuto(a.getAttribute('aria-pressed') !== 'true'); };
   return box;
 }
-/** The "מצלמה אוטומטית" toggle's state: aria-pressed (and the title). The visible "פועלת" / "כבויה" under the label is drawn by
- *  the stylesheet from aria-pressed, so the button's text and its accessible name are the same words (WCAG 2.5.3). */
+/** The "מצלמה אוטומטית" toggle's state: aria-pressed (the gold fill and the corner dot) and the title. Its name is
+ *  "מצלמה אוטומטית"; its description (aria-describedby) says what it does and what "off" means. */
+const ACAM_DESC = 'מצלמה אוטומטית — ממסגרת את המהלך';
 export function setAutoCam(on) {
   const a = $('#autoCamBtn'); if (!a) return;
-  a.setAttribute('aria-pressed', String(!!on)); a.title = on ? 'מצלמה אוטומטית: פועלת' : 'מצלמה אוטומטית: כבויה';
+  a.setAttribute('aria-pressed', String(!!on)); a.title = `${ACAM_DESC}: ${on ? 'פועלת' : 'כבויה (המצלמה רק עוקבת אחרי החייל)'}`;
 }
 /** Place the board tools and the turn chip inside the free board rect (game.js frame()). r = null keeps the last rect (HUD resize).
  *  wave 3a (review MINOR-1): the tools never sit under the HUD, the mentor bar or the report — a landscape phone has a short free
  *  rect, so the first free spot of a few candidates is used (bottom corner → just under the HUD → the other corner → beside it). */
-const BLOCKERS = '#hud, #bar, #sheet, #hLifeMore, #goalPanel, #toast';   // a long toast (a lesson with "לקרוא") also takes the spot
+const BLOCKERS = '#hud, #bar, #sheet, #hLifeMore, #goalPanel, #toast, #hist';   // a long toast (a lesson with "לקרוא") also takes the spot; the history panel too
 const COVERS = '#start, #evm, #gm, #loading, #coach, #story, #recover';
 let dockT = 0, dockN = 0;
 export function placeBoardUi(r, { kind = '3d', show = true } = {}) {
@@ -3323,7 +3362,21 @@ function dockTools(box) {
     dockN = 0;
     box.style.left = Math.round(pick[0]) + 'px'; box.style.top = Math.round(pick[1]) + 'px';
     box.dataset.dock = String(cands.indexOf(pick));
+    chipSpan(x0, x1, y1, pick[0], pick[1], W, H);
   } catch (e) { box.style.visibility = ''; }
+}
+/** The turn chip keeps its place (bottom centre of the free rect, as in the live game) unless the board tools stand in that row
+ *  across its middle (a phone: three tools from the corner): then it is centred in the part of the row beside them.
+ *  --tc-x0 / --tc-x1 = the row's span the chip is centred in (css #turnChip). */
+function chipSpan(x0, x1, y1, tx, ty, tw, th) {
+  try {
+    const s = document.documentElement.style; let a = x0, b = x1;
+    const rowTop = y1 - 46, rowBot = y1 - 8, cx = (x0 + x1) / 2, half = 75;   // the chip's row; a typical chip is ≤ 150 px wide
+    if (ty < rowBot && ty + th > rowTop && tx < cx + half && tx + tw > cx - half) {
+      if (tx + tw / 2 < cx) a = Math.max(x0, tx + tw + 8); else b = Math.min(x1, tx - 8);
+    }
+    s.setProperty('--tc-x0', Math.round(a) + 'px'); s.setProperty('--tc-x1', Math.round(b) + 'px');
+  } catch (e) { /* ignore */ }
 }
 /* wave 3a (review MAJOR-1): Esc closes the tile list / tile sheet wherever focus is (they are always the top dialog) */
 addEventListener('keydown', (e) => {

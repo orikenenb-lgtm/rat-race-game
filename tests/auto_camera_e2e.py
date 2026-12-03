@@ -1,5 +1,6 @@
 # Auto camera e2e (3D board): on every roll the camera frames the pawn and its landing tile inside the unobstructed safe rect;
-# a manual orbit is not fought; "מצלמה אוטומטית" off = the camera never moves by itself; on = back to the good framing on the
+# a manual orbit is not fought; "מצלמה אוטומטית" off = the live game's follow camera (it follows the pawn at the fixed distance,
+# keeps the user's orbit and zoom, never zooms out for a move; the pawn stays on screen for 10 turns); on = back to the good framing on the
 # next roll; "מרכז עליי" recentres on demand; the setting persists; reduced motion cuts; wheel / pinch zoom still work; the 2D
 # board has no camera tools. Viewports: 390×844, 360×640, 844×390 / 740×360 / 915×412 (landscape phones: the side rail), 1280×800.
 # Landscape phones (the side rail, css @media (orientation:landscape) and (max-height:500px)): the safe rect is ≥ 55 % of the
@@ -10,7 +11,11 @@
 # Test copy (no lobby, built-in picker) on PORT_BASE+0, offline fake-backend guard, chrome --no-proxy-server, swiftshader.
 # Usage: SRC=<checkout> COPY_DIR=/tmp/cam PORT_BASE=15560 bash tests/serve_copies.sh
 #        python3 tests/auto_camera_e2e.py [--base=http://localhost:15560/index.html] [--shots=DIR --tag=after]
-#          [--sizes=p390,p360,land,land740,land915,desk] [--only=frame,toggle,persist,reduced,zoom,d2,rail] [--rolls=4]
+#          [--sizes=p390,p360,land,land740,land915,desk] [--only=frame,toggle,persist,reduced,zoom,d2,rail,railfit,offfollow,histp,zoomcap] [--rolls=4]
+# railfit: every world of the picker (w1–w4, history) at 844×390, 740×360, 915×412 with an extra rail button and a long mentor line —
+#   no rail element overlaps another, every control's centre is hit-testable, the mentor's avatar / name / 🔊 show, the history panel
+#   covers neither the safe rect nor a rail control. histp: the history panel at 390×844 / 1280×800 is not under the board tools.
+# zoomcap: at 390×844 a move never shrinks the tiles below 1/1.3 of their resting size (the labels stay legible).
 import asyncio, json, os, sys, time
 from playwright.async_api import async_playwright
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import fakebackend as FB
@@ -179,12 +184,13 @@ async def run_frame(b, size):
     await to_roll(pg); await settle(pg)
     await shot(pg, f'{size}_0start')
     btn = await pg.evaluate("""() => { const a = document.querySelector('#autoCamBtn'), h = document.querySelector('#homeViewBtn'); const r = (e) => { const q = e.getBoundingClientRect(); return { w: q.width, h: q.height, vis: !e.hidden && e.getClientRects().length > 0, x: q.left, y: q.top }; };
-      return a && h ? { a: { ...r(a), tag: a.tagName, name: a.getAttribute('aria-label'), pressed: a.getAttribute('aria-pressed'), text: (a.innerText + ' ' + getComputedStyle(a.querySelector('.acam-s'), '::after').content.replace(/^"|"$/g, '').replace('none', '')).replace(/\\s+/g, ' ').trim(), tab: a.tabIndex, top: (e => e && (e === a || a.contains(e)))(document.elementFromPoint(r(a).x + r(a).w / 2, r(a).y + r(a).h / 2)) },
+      return a && h ? { a: { ...r(a), tag: a.tagName, name: a.getAttribute('aria-label'), pressed: a.getAttribute('aria-pressed'), text: a.title, desc: (document.getElementById(a.getAttribute('aria-describedby')) || {}).textContent || '', tab: a.tabIndex, top: (e => e && (e === a || a.contains(e)))(document.elementFromPoint(r(a).x + r(a).w / 2, r(a).y + r(a).h / 2)) },
         h: { ...r(h), name: h.getAttribute('aria-label'), tab: h.tabIndex } } : null; }""")
-    check(sc, 'the toggle is a <button> named "מצלמה אוטומטית", pressed (on by default), labelled in Hebrew, ≥ 44 px, in the tab order, not covered',
-          btn and btn['a']['tag'] == 'BUTTON' and btn['a']['name'] == 'מצלמה אוטומטית' and btn['a']['pressed'] == 'true' and (('מצלמה אוטומטית' in btn['a']['text'] and 'פועלת' in btn['a']['text']) or size in LAND)
-          and btn['a']['vis'] and btn['a']['h'] >= 44 and btn['a']['w'] >= 44 and btn['a']['tab'] >= 0 and btn['a']['top'], btn)
-    if size in LAND: info(sc, 'landscape phone: the toggle is folded to an icon + state dot (visible text: %r); the accessible name stays' % btn['a']['text'])
+    check(sc, 'the toggle is a compact <button> named "מצלמה אוטומטית", described "מצלמה אוטומטית — ממסגרת את המהלך…", pressed (on by default), 44 × 44 px, in the tab order, not covered',
+          btn and btn['a']['tag'] == 'BUTTON' and btn['a']['name'] == 'מצלמה אוטומטית' and btn['a']['desc'].startswith('מצלמה אוטומטית — ממסגרת את המהלך') and btn['a']['pressed'] == 'true' and 'פועלת' in btn['a']['text']
+          and btn['a']['vis'] and 44 <= btn['a']['h'] <= 46 and 44 <= btn['a']['w'] <= 46 and btn['a']['tab'] >= 0 and btn['a']['top'], btn)
+    tw = await pg.evaluate("() => { const r = document.querySelector('#boardTools').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; }")
+    if size not in LAND: check(sc, 'the board tools row stays compact: 3 icon buttons (≤ 156 px wide, 44 px tall)', tw[0] <= 156 and tw[1] <= 46, tw)
     check(sc, 'the recenter button is named "מרכז עליי…", visible, ≥ 44 px', btn and btn['h']['name'].startswith('מרכז עליי') and btn['h']['vis'] and btn['h']['w'] >= 44 and btn['h']['h'] >= 44, btn)
     p0 = await pg.evaluate(PROBE)
     check(sc, 'before the first roll: the pawn (foot and head) is inside the safe rect', inside(p0['pawn']['foot'], p0['safe']) and inside(p0['pawn']['head'], p0['safe']), p0)
@@ -261,25 +267,26 @@ async def run_toggle(b, size):
     check(sc, 'ON: "מרכז עליי" returns at once (no roll needed)', c4['user'] and abs(c4['az'] - c4['az0']) > 0.1 and abs(c5['az'] - c5['az0']) < 0.05 and not c5['user'] and inside(p5['pawn']['foot'], p5['safe']), (c4['az'], c5['az'], c5['az0']))
     # ---- OFF: keyboard (focus + Space) switches it off
     await pg.focus('#autoCamBtn'); await pg.keyboard.press('Space'); await pg.wait_for_timeout(300)
-    st = await pg.evaluate("""() => import('/js/scene.js').then(s => { const a = document.querySelector('#autoCamBtn'); return { pressed: a.getAttribute('aria-pressed'), text: (a.innerText + ' ' + getComputedStyle(a.querySelector('.acam-s'), '::after').content.replace(/^"|"$/g, '').replace('none', '')).replace(/\\s+/g, ' ').trim(), auto: s.autoCamera(), saved: JSON.parse(localStorage.getItem('rr2-settings') || '{}').autoCam, focus: document.activeElement === a }; })""")
-    check(sc, 'keyboard: Space on the focused toggle switches the auto camera off (aria-pressed=false, "כבויה", scene off, saved in rr2-settings)', st['pressed'] == 'false' and 'כבויה' in st['text'] and st['auto'] is False and st['saved'] is False and st['focus'], st)
+    st = await pg.evaluate("""() => import('/js/scene.js').then(s => { const a = document.querySelector('#autoCamBtn'); return { pressed: a.getAttribute('aria-pressed'), text: a.title, desc: (document.getElementById(a.getAttribute('aria-describedby')) || {}).textContent || '', auto: s.autoCamera(), saved: JSON.parse(localStorage.getItem('rr2-settings') || '{}').autoCam, focus: document.activeElement === a }; })""")
+    check(sc, 'keyboard: Space on the focused toggle switches the auto camera off (aria-pressed=false, title "כבויה", scene off, saved in rr2-settings)', st['pressed'] == 'false' and 'כבויה' in st['text'] and st['auto'] is False and st['saved'] is False and st['focus'], st)
+    c5b, _ = await settle(pg)
+    check(sc, 'OFF: switching off goes to the live follow framing (target = the pawn\'s tile, the fixed follow distance)', on_pawn(c5b), (c5b['target'], c5b['focus']))
     await drag(pg, 150, 30); c6 = await pg.evaluate(CAM)
     await shot(pg, f'{size}_t2_off_dragged')
-    samples, s = await roll_and_watch(pg); await pg.wait_for_timeout(1500); c7 = await pg.evaluate(CAM)
-    # "unchanged": to the 2 decimals cameraState reports (the drag's own inertia was flushed 1.2 s after the gesture: scene.js)
-    still = lambda a, b2: max(abs(x - y) for x, y in zip(a['target'], b2['target'])) < 0.011 and max(abs(x - y) for x, y in zip(a['pos'], b2['pos'])) < 0.021
-    mv = [x for x in samples if x['cam']['moving']]
-    check(sc, 'OFF: a roll does not move the camera at all (position and target unchanged through the whole turn)', still(c6, c7) and all(still(x['cam'], c6) for x in samples) and not mv, (c6['pos'], c7['pos'], c6['target'], c7['target'], len(mv)))
+    samples, s = await roll_and_watch(pg); c7, _ = await settle(pg)
+    # the live follow camera: no move framing (no zoom-out), the user's orbit and zoom kept, the camera chases the pawn's tile
+    gd = [x['cam']['goalDist'] for x in samples]
+    check(sc, 'OFF: a roll keeps the user\'s orbit and zoom (no reset, no zoom-out: the goal distance never changes)', c7['user'] and abs(c7['az'] - c6['az']) < 0.03
+          and (c7['zoom'] or 1) == (c6['zoom'] or 1) and max(gd) - min(gd) < 0.05, (c6['az'], c7['az'], c6['zoom'], c7['zoom'], min(gd), max(gd)))
+    check(sc, 'OFF: the camera follows the pawn (after the turn its target is the pawn\'s tile)', on_pawn(c7), (c7['target'], c7['focus']))
     await shot(pg, f'{size}_t3_off_after_roll')
     await to_roll(pg); await pg.wait_for_timeout(500)
-    # a HUD change / resize in OFF does not move it either
-    await pg.evaluate("import('/js/game.js').then(() => dispatchEvent(new Event('resize')))"); await pg.wait_for_timeout(700); c8 = await pg.evaluate(CAM)
-    check(sc, 'OFF: a resize event / HUD change leaves the camera where it is', still(c6, c8), (c6['pos'], c8['pos']))
-    # recenter still works on demand in OFF, and then the camera stays again
+    # a HUD change / resize in OFF keeps the user's orbit (as the live game did)
+    await pg.evaluate("import('/js/game.js').then(() => dispatchEvent(new Event('resize')))"); await pg.wait_for_timeout(700); c8, _ = await settle(pg)
+    check(sc, 'OFF: a resize event / HUD change keeps the user\'s orbit and zoom and stays on the pawn', c8['user'] and abs(c8['az'] - c7['az']) < 0.03 and on_pawn(c8), (c7['az'], c8['az'], c8['target']))
+    # recenter still works on demand in OFF
     await pg.click('#homeViewBtn'); c9, _ = await settle(pg); p9 = await pg.evaluate(PROBE)
-    check(sc, 'OFF: "מרכז עליי" still recentres on demand (default angle, pawn inside the safe rect)', abs(c9['az'] - c9['az0']) < 0.05 and inside(p9['pawn']['foot'], p9['safe']) and inside(p9['pawn']['head'], p9['safe']) and not c9['auto'], (c9['az'], c9['az0'], p9['pawn'], p9['safe']))
-    samples, s = await roll_and_watch(pg); await pg.wait_for_timeout(1200); c10 = await pg.evaluate(CAM)
-    check(sc, 'OFF: after that recenter the next roll again moves nothing', still(c9, c10), (c9['pos'], c10['pos']))
+    check(sc, 'OFF: "מרכז עליי" drops the user\'s orbit (default angle, pawn inside the safe rect)', abs(c9['az'] - c9['az0']) < 0.05 and not c9['user'] and inside(p9['pawn']['foot'], p9['safe']) and inside(p9['pawn']['head'], p9['safe']) and not c9['auto'], (c9['az'], c9['az0'], p9['pawn'], p9['safe']))
     await to_roll(pg); await pg.wait_for_timeout(300)
     # ---- back ON by click: recentres immediately
     await drag(pg, 120, 0)
@@ -293,16 +300,21 @@ async def run_toggle(b, size):
     check(sc, 'the overview button still switches to the whole board and a roll keeps it', c12['mode'] == 'overview' and c13['mode'] == 'overview' and abs(c13['target'][0]) < 0.1 and abs(c13['target'][2]) < 0.1, (c12['mode'], c13['mode'], c13['target']))
     await ctx.close()
 
+def on_pawn(c, tol=0.08):
+    """the live follow camera at rest: it looks at the pawn's tile (focus) — x / z, at the target height 0.3"""
+    return abs(c['target'][0] - c['focus'][0]) < tol and abs(c['target'][2] - c['focus'][2]) < tol
+
 async def run_persist(b, size):
     sc = f'persist-{size}'; mobile = size != 'desk'
     ctx, pg = await page(b, sc, VP[size], mobile=mobile)
     await start(pg, 'w1'); await pg.wait_for_timeout(2500); await to_roll(pg)
     await pg.click('#autoCamBtn'); await pg.wait_for_timeout(300)
     await pg.reload(); await start(pg, 'w1'); await pg.wait_for_timeout(2500); await to_roll(pg)
-    st = await pg.evaluate("""() => import('/js/scene.js').then(s => ({ pressed: document.querySelector('#autoCamBtn').getAttribute('aria-pressed'), text: (a => (a.innerText + ' ' + getComputedStyle(a.querySelector('.acam-s'), '::after').content.replace(/^"|"$/g, '').replace('none', '')).replace(/\\s+/g, ' ').trim())(document.querySelector('#autoCamBtn')), auto: s.autoCamera(), saved: JSON.parse(localStorage.getItem('rr2-settings') || '{}') }))""")
+    st = await pg.evaluate("""() => import('/js/scene.js').then(s => ({ pressed: document.querySelector('#autoCamBtn').getAttribute('aria-pressed'), text: document.querySelector('#autoCamBtn').title, auto: s.autoCamera(), saved: JSON.parse(localStorage.getItem('rr2-settings') || '{}') }))""")
     check(sc, 'OFF persists across a reload (button, scene, rr2-settings.autoCam=false; the other settings are kept)', st['pressed'] == 'false' and st['auto'] is False and st['saved'].get('autoCam') is False and 'כבויה' in st['text'], st)
-    c0 = await pg.evaluate(CAM); samples, s = await roll_and_watch(pg); await pg.wait_for_timeout(1200); c1 = await pg.evaluate(CAM)
-    check(sc, 'after the reload (OFF) a roll does not move the camera', max(abs(x - y) for x, y in zip(c0['pos'] + c0['target'], c1['pos'] + c1['target'])) < 0.011, (c0['pos'], c1['pos']))
+    samples, s = await roll_and_watch(pg); c1, _ = await settle(pg)
+    gd = [x['cam']['goalDist'] for x in samples]
+    check(sc, 'after the reload (OFF) a roll follows the pawn at the fixed distance (live follow camera)', on_pawn(c1) and max(gd) - min(gd) < 0.05, (c1['target'], c1['focus'], min(gd), max(gd)))
     await to_roll(pg)
     await pg.click('#autoCamBtn'); await pg.wait_for_timeout(300)
     await pg.reload(); await start(pg, 'w1'); await pg.wait_for_timeout(2500)
@@ -509,6 +521,131 @@ async def run_2d(b):
     check(sc, '2D board: a roll still completes', t1 == t0 + 1, (t0, t1))
     await ctx.close()
 
+async def start_world(pg, world):
+    if world != 'h': return await start(pg, world)
+    await pg.wait_for_selector('.fbworld.histw', timeout=120000); await pg.wait_for_timeout(800)
+    await pg.locator('.fbworld.histw').first.click()
+    await pg.wait_for_selector('#start', state='hidden', timeout=60000)
+    await pg.wait_for_function("() => !document.querySelector('#roll').disabled || !document.querySelector('#evm').hidden", timeout=180000)
+    await hide_coach(pg)
+
+# the rail's blocks (none may overlap another), its controls (each centre hit-testable) and the history panel
+RAILFIT = """() => import('/js/ui.js').then(u => { const vis = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+  const R = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
+  const ov = (a, b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 1 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 1;
+  const blocks = [['home', '#homeBtn'], ['map', '#hWorld'], ['more', '#hudMoreBtn'], ['stats', '#hud .hstats'], ['meter', '#hGoal'], ['mentor', '#mentor'], ['controls', '#bar .ctrls']]
+    .map(([n, s]) => [n, document.querySelector(s)]).filter(([, e]) => vis(e)).map(([n, e]) => ({ n, r: R(e) }));
+  const tools = [...document.querySelectorAll('#boardTools > .ibtn')].filter(vis).map(e => ({ n: e.id, r: R(e) }));
+  const all = [...blocks, ...tools]; const over = [];
+  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) if (ov(all[i].r, all[j].r)) over.push(all[i].n + ' × ' + all[j].n);
+  const hit = (e) => { const r = e.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!t && (t === e || e.contains(t)); };
+  const ctl = [...document.querySelectorAll('#homeBtn, #hudMoreBtn, #hGoalBtn, #voiceBtn, #roll, #sheetBtn, #hubBtn, #bar .ctrls button, #mentor button, #boardTools > .ibtn')].filter(vis);
+  const bad = ctl.filter(e => !hit(e)).map(e => e.id || e.className);
+  const W = innerWidth, H = innerHeight; const outVp = ctl.filter(e => { const r = R(e); return r[0] < -0.5 || r[1] < -0.5 || r[2] > W + 0.5 || r[3] > H + 0.5; }).map(e => e.id || e.className);
+  const m = document.querySelector('#mentor'), mr = R(m); const inM = (s) => { const e = m.querySelector(s); if (!vis(e)) return false; const r = R(e); return r[0] >= mr[0] - 0.5 && r[1] >= mr[1] - 0.5 && r[2] <= mr[2] + 0.5 && r[3] <= mr[3] + 0.5 && hit(e); };
+  const t = document.querySelector('#mText'); const clampOk = t.scrollHeight <= t.clientHeight + 2 || m.classList.contains('more');
+  const name = document.querySelector('#hWorldName'), ind = document.querySelector('#hInd');
+  const mapOk = !(vis(name) && vis(ind) && ov(R(name), R(ind))) && (!vis(ind) || ind.scrollHeight <= ind.clientHeight + 1 || getComputedStyle(ind).webkitLineClamp !== 'none');
+  const h = document.querySelector('#hist'); let hist = null;
+  if (vis(h)) { const hr = R(h); const sf = u.safeRect(); hist = { r: hr.map(Math.round), safe: sf && [sf.x0, sf.y0, sf.x1, sf.y1].map(Math.round), overSafe: !!sf && ov(hr, [sf.x0, sf.y0, sf.x1, sf.y1]), overRail: all.filter(x => ov(hr, x.r)).map(x => x.n), tall: hr[3] - hr[1] > H * 0.45 }; }
+  return { over, bad, outVp, n: ctl.length, mentor: { av: inM('.av'), name: inM('.mt>b'), voice: inM('#voiceBtn'), lines: m.style.getPropertyValue('--mlines'), clampOk }, mapOk, hist, practice: !!document.querySelector('#practiceChip') }; })"""
+LONG = 'זה משפט ארוך מאוד של המנטור כדי לבדוק שהמסילה לא גולשת: הכנסה פסיבית היא כסף שנכנס בלי שתעבוד בשבילו כל חודש, ולכן כדאי לבנות אותה מוקדם ככל האפשר, צעד אחר צעד, נכס אחר נכס, עד שהיא מכסה את כל ההוצאות שלך.'
+
+async def run_railfit(b, size, world):
+    """landscape phone: the rail keeps a strict height budget in every world (an extra rail button + a long mentor line)"""
+    sc = f'railfit-{size}-{world}'
+    ctx, pg = await page(b, sc, VP[size], mobile=True)
+    await start_world(pg, world); await pg.wait_for_timeout(2500); await to_roll(pg)
+    # the worst case: a world's extra button ("💡 שאלת רגע") and a long mentor line
+    await pg.evaluate("""(t) => import('/js/ui.js').then(u => { if (!document.querySelector('#practiceChip')) u.practiceChip({ q: 'בדיקה', answers: ['א', 'ב'] }, async () => null); u.mentor(t); })""", LONG)
+    await pg.wait_for_timeout(2600)
+    r = await pg.evaluate(RAILFIT)
+    check(sc, 'no rail element overlaps another (HUD cards, mentor, controls, board tools)', not r['over'], r['over'])
+    check(sc, f"every rail control's centre is hit-testable ({r['n']} controls) and inside the viewport", not r['bad'] and not r['outVp'], (r['bad'], r['outVp']))
+    check(sc, 'the mentor shows its avatar, its name and 🔊 (inside the card, not covered); its text is clamped to what fits ("הכול ▾" when cut)', r['mentor']['av'] and r['mentor']['name'] and r['mentor']['voice'] and r['mentor']['clampOk'], r['mentor'])
+    check(sc, 'the map card: the map name and the world indicator never overlap', r['mapOk'], r)
+    g = await pg.evaluate("() => ({ inMore: !!document.querySelector('#hudMore #practiceChip'), dot: document.querySelector('#hudMoreBtn').classList.contains('dot'), name: document.querySelector('#hudMoreBtn').getAttribute('aria-label') })")
+    check(sc, '"💡 שאלת רגע" waits in the "עוד" drawer (a dot on "עוד", named in its label)', g['inMore'] and g['dot'] and 'שאלת רגע' in g['name'], g)
+    await pg.click('#hudMoreBtn'); await pg.wait_for_timeout(400)
+    pc = await pg.evaluate("() => { const e = document.querySelector('#practiceChip'); const r = e.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { h: Math.round(r.height), top: !!t && (t === e || e.contains(t)) }; }")
+    check(sc, 'drawer open: "💡 שאלת רגע" is there, ≥ 44 px, tappable', pc['top'] and pc['h'] >= 44, pc)
+    await shot(pg, f'railfit_{size}_{world}_more')
+    await pg.click('#hudMore .hm-x'); await pg.wait_for_timeout(300)
+    if r['hist']:
+        check(sc, 'history panel: not stretched, covers neither the safe rect nor a rail control / board tool', not r['hist']['tall'] and not r['hist']['overSafe'] and not r['hist']['overRail'], r['hist'])
+    elif world == 'h':
+        info(sc, 'history panel not shown yet at this point')
+    await shot(pg, f'railfit_{size}_{world}')
+    # one roll later the budget still holds (the HUD may have grown)
+    await pg.click('#roll'); await to_roll(pg); await pg.wait_for_timeout(1500)
+    r2 = await pg.evaluate(RAILFIT)
+    check(sc, 'after a roll: still no overlap, every control hit-testable', not r2['over'] and not r2['bad'], (r2['over'], r2['bad']))
+    if r2['hist']: check(sc, 'after a roll: the history panel still clear of the safe rect and the rail', not r2['hist']['tall'] and not r2['hist']['overSafe'] and not r2['hist']['overRail'], r2['hist'])
+    await ctx.close()
+
+async def run_histp(b, size):
+    """portrait / desktop: the history panel is not under the board tools (they dock elsewhere) nor under the HUD / bar"""
+    sc = f'histp-{size}'
+    ctx, pg = await page(b, sc, VP[size], mobile=size != 'desk')
+    await start_world(pg, 'h'); await pg.wait_for_timeout(2500); await to_roll(pg)
+    for _ in range(2): await pg.click('#roll'); await to_roll(pg)
+    await pg.wait_for_timeout(1500)
+    r = await pg.evaluate("""() => { const vis = (e) => !!e && !e.hidden && e.getClientRects().length > 0; const R = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
+      const ov = (a, b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 1 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 1;
+      const h = document.querySelector('#hist'); if (!vis(h)) return null; const hr = R(h);
+      return { hist: hr.map(Math.round), tools: [...document.querySelectorAll('#boardTools > .ibtn')].filter(vis).filter(e => ov(R(e), hr)).map(e => e.id), bar: ov(R(document.querySelector('#bar')), hr) }; }""")
+    check(sc, 'the history panel is shown and no board tool stands on it', r and not r['tools'], r)
+    await shot(pg, f'histp_{size}')
+    await ctx.close()
+
+PITCH = """() => import('/js/scene.js').then(s => import('/js/game.js').then(g => { const a = g.cityAudit(); const p = a.pawnTile ?? a.pos;
+  const q = (i) => s.projectTile(i); const d = (i) => { const u = q(i), v = q(i + 1); return Math.hypot(u.x - v.x, u.y - v.y); };   // tilePos wraps
+  return Math.min(d(p - 1), d(p)); }))"""
+async def run_zoomcap(b, size):
+    """a phone: a move pulls back at most 1.3× — the tiles (and their labels) around the pawn keep ≥ 1/1.3 of their resting size"""
+    sc = f'zoomcap-{size}'
+    ctx, pg = await page(b, sc, VP[size], mobile=True)
+    await start(pg, 'w1'); await pg.wait_for_timeout(3000); await to_roll(pg); await settle(pg)
+    rest = await pg.evaluate(PITCH); worst = 1.0; mid = None
+    for t in range(ROLLS):
+        await pg.click('#roll'); t0 = time.time()
+        while time.time() - t0 < 30:
+            c = await pg.evaluate(CAM)
+            if c['move']:
+                pt = await pg.evaluate(PITCH); worst = min(worst, pt / rest)
+                if mid is None and t == 0: mid = True; await shot(pg, f'zoomcap_{size}_moving')
+            s = await pg.evaluate(STATE)
+            if (s['roll'] or s['card'] or s['gm']) and time.time() - t0 > 2: break
+            await pg.wait_for_timeout(120)
+        await to_roll(pg); await settle(pg); rest = await pg.evaluate(PITCH)
+    info(sc, f'tile pitch at rest {rest:.1f} px; the smallest during a move = {worst * 100:.0f} % of it')
+    check(sc, 'during a move the tiles near the pawn stay ≥ 72 % of their resting size (zoom-out ≤ 1.3×; perspective included)', worst >= 0.72, round(worst, 3))
+    await ctx.close()
+
+async def run_offfollow(b, size):
+    """auto camera OFF = the live follow camera: 10 consecutive turns, the pawn always on screen (sampled through every move)"""
+    sc = f'offfollow-{size}'; mobile = size != 'desk'
+    ctx, pg = await page(b, sc, VP[size], mobile=mobile)
+    await start(pg, 'w1'); await pg.wait_for_timeout(3000); await to_roll(pg); await settle(pg)
+    await pg.click('#autoCamBtn'); await pg.wait_for_timeout(300); await settle(pg)
+    W, H = VP[size]['width'], VP[size]['height']
+    on = lambda pt: pt and pt['front'] and 0 <= pt['x'] <= W and 0 <= pt['y'] <= H
+    miss = []; rests = []; gds = set()
+    for t in range(10):
+        samples, s = await roll_and_watch(pg)
+        for x in samples:
+            gds.add(round(x['cam']['goalDist'], 2))
+            if not (on(x['pawn']['foot']) and on(x['pawn']['mid'])): miss.append((t, 'move', x['pawn']['foot']))
+        await to_roll(pg); c, _ = await settle(pg); p = await pg.evaluate(PROBE)
+        if not (on(p['pawn']['foot']) and on(p['pawn']['head'])): miss.append((t, 'rest', p['pawn']['foot']))
+        rests.append(on_pawn(c))
+        if t in (0, 9): await shot(pg, f'offfollow_{size}_t{t}')
+    auto = await pg.evaluate("import('/js/scene.js').then(s => s.autoCamera())")
+    check(sc, 'OFF for 10 consecutive turns: the pawn (foot and body) is on screen in every sample, during the moves and at rest', not miss and auto is False, miss[:6])
+    check(sc, 'OFF: after every turn the camera looks at the pawn\'s tile (the live follow camera)', all(rests), rests)
+    check(sc, 'OFF: no move framing — one fixed follow distance through all 10 turns (no zoom-out)', len(gds) <= 2 and (max(gds) - min(gds) < 0.05), sorted(gds)[:6])
+    await ctx.close()
+
 async def main():
     FB.banner(MODE)
     async with async_playwright() as p:
@@ -524,6 +661,14 @@ async def main():
         if want('rail'):
             for size in [s for s in SIZES if s in LAND]: await run_rail(b, size)
             if 'land' in SIZES: await run_rail(b, 'land', kind='2d')
+        if want('railfit'):
+            for size in [s for s in SIZES if s in LAND]:
+                for w in OPT.get('worlds', 'w1,w2,w3,w4,h').split(','): await run_railfit(b, size, w)
+        if want('histp'):
+            for size in [s for s in SIZES if s in ('p390', 'desk')]: await run_histp(b, size)
+        if want('zoomcap') and 'p390' in SIZES: await run_zoomcap(b, 'p390')
+        if want('offfollow'):
+            for size in [s for s in SIZES if s in ('p390', 'desk')]: await run_offfollow(b, size)
         await b.close()
     for s in SINKS: FB.assert_clean(s)
     fails = [r for r in RESULTS if not r[2]]

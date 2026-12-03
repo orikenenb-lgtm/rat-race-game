@@ -496,8 +496,9 @@ function frame(force = true) {
   lastRect = k; scene.frame(r, safe);
   try { ui.placeBoardUi?.(r, { kind: scene.kind, show: true }); } catch (e) { console.warn(e); }   // wave 3a (NIT-3): the list is the board's text alternative — also with no renderer
 }
-/** auto camera: the "מצלמה אוטומטית" toggle (rr2-settings.autoCam, default on). On → every roll returns to the good framing (and
- *  turning it on recentres now); off → the camera stays where the user left it, only "מרכז עליי" moves it. */
+/** auto camera: the "מצלמה אוטומטית" toggle (rr2-settings.autoCam, default on). On → every roll returns to the good framing of
+ *  the move (and turning it on recentres now); off → the live game's follow camera: it follows the pawn at the fixed distance,
+ *  keeping the user's orbit and zoom. */
 function applyAutoCam() {
   const on = settings.autoCam !== false;
   try { scene.autoCamera?.(on); } catch (e) { console.warn(e); }
@@ -506,7 +507,7 @@ function applyAutoCam() {
 function setAutoCam(on) {
   settings.autoCam = !!on; writeSettings({ autoCam: !!on }); applyAutoCam();
   if (on) { const c = $('#camBtn'); if (c) { c.setAttribute('aria-pressed', 'false'); c.title = 'מבט על כל הלוח'; } }   // turning it on recentres on the pawn (follow)
-  ui.toast(on ? 'מצלמה אוטומטית פועלת: בכל הטלה היא חוזרת אליך' : 'מצלמה אוטומטית כבויה: המצלמה נשארת איפה ששמת אותה');
+  ui.toast(on ? 'מצלמה אוטומטית פועלת: בכל הטלה היא ממסגרת את המהלך' : 'מצלמה אוטומטית כבויה: המצלמה רק עוקבת אחרי החייל');
 }
 /** wave 1 (B1 G7): "מרכז עליי" (was "מבט ראשי") — the follow camera at its starting angle and distance (the overview toggle goes back to off) */
 function homeView() {
