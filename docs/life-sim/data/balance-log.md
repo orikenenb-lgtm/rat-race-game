@@ -203,14 +203,14 @@ spread p90 − p10 greedy / cautious; f = forced sales by a lender, %; d3 = gree
 | # | Lever | Result (100 seeds unless said) | Decision |
 |---|---|---|---|
 | L24 | cautious harness: move back from a room with 6 months in hand and a twentieth to spare (was a fifth) | cautious poor chapter 3: 87–97.5 → 57–74 % (14 months), 38.5–67 % (final, 16 months, 200 seeds); middle 70–83.5 → 58–76 %; also measured: 3 months / a twentieth (same as careful) 53–71 % poor; 6 / a tenth 65–77 %; no room at the end of the family discount 78–94 % poor (the move back is the cause) | **shipped** (6 / a twentieth) |
-| L25a | greedy harness: take a lender's offer only if the household's projected month at today's prime stays ≥ 0 | Δmed −29 / +31 / +83 / +7 → p10 93 / 84 / 97 / 151, f 44 / 36 / 21 / 28 | rejected: lifts the worst tenth out of the target, nb still 99–100 % |
+| L25a | greedy harness: take a lender's offer only if the household's projected month at today's prime stays ≥ 0 | Δmed −26 / +53 / +83 / +20, p10 93 / 84 / 97 / 151, f 44 / 36 / 21 / 28 | rejected: lifts the worst tenth out of the target, nb still 99–100 % |
 | L25b | … ≥ ₪1,000 | p10 162 / 139 / 160 / 163, f 29 / 27 / 13 / 22 | rejected (same) |
-| L25c | … counting the rent it will pay when the family discount ends (with / without family support) | Δmed −29 / +68 / +89 / +10, p10 93 / 87 / 97 / 149, ratio 2 of 4 ≥ 1.4, d3 8 / 35 / 26 / 46 (identical with support left out) | rejected |
+| L25c | … counting the rent it will pay when the family discount ends (with / without family support) | Δmed −29 / +68 / +89 / +10, p10 93 / 87 / 97 / 149, ratio 2 of 4 ≥ 1.4, d3 8 / 35 / 26 / 46 (with support left out: the same within 22K and 1 point) | rejected |
 | L25 | greedy harness: on the lenders' route it keeps the reserve the goals screen asks for once it has read it (`reserveFocus`; the bank route already did through `cushion()`) | Δmed +34 / +64 / +85 / +21, p10 127 / 103 / 152 / 165, f 29 / 42 / 11 / 32, d3 29 / 21 / 59 / 67 (was 6 / 17 / 21 / 46) | **shipped** — a definition fix; it still takes every offer |
 | L26 | second mortgage prime + 6.5 % → + 5 % (on L25) | Δmed +39 / +87 / +90 / +45, p10 110 / 74 / 166 / 181, ratio 1.52 / 1.41 / 1.44 / 1.22, f 27 / 41 / 10 / 25 | **shipped** |
 | L26b | + 4.5 % (old greedy style) | Δmed −2 / +55 / +69 / +45, f 44 / 44 / 21 / 27, d3 7 / 24 / 19 / 50 | not taken (style fix first) |
 | L26c | every lender − 1.5 points (card 8.5, guarantee 6.5, second 5; old greedy style) | same as + 5 % on the second alone within 7K and 3 points | rejected — the card and the guarantee are not what greed uses on the borrowing tracks |
-| L27a | forced sale 75 % (was 80 %; on L25 + L26) | p10 110 / 86 / 162 / 168 (±13K), median −2…−14K | rejected — a forced life has years to earn back |
+| L27a | forced sale 75 % (was 80 %; on L25 + L26) | p10 110 / 86 / 162 / 168 (±13K), median 0…−14K | rejected — a forced life has years to earn back |
 | L27b | collection costs 20 % (was 10 %) | p10 117 / 76 / 161 / 182 | rejected (same) |
 | L27c | a call after the 3rd missed payment (was 2nd; with L25c) | f 27 / 25 / 12 / 12, p10 125 / 137 / 122 / 177 | rejected — fewer catches, a higher worst tenth |
 | L28 | chapter 3 growth: 16 months (was 14); the sentence follows `months5` | human-like cells (steady, cautious, random × middle, poor) inside 40–70 %: 15 → 20 of 30 at 100 seeds; 14 → 16 of 30 in the final 200-seed table; poor careful career 50 → 36 % (100 seeds), 34 % (200) | **shipped** |
