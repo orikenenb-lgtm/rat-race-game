@@ -23,11 +23,12 @@ import { goalsOf, chapterList, atEndOfBuilt } from './sim/chapters.js';
 import { DESKS } from './scenes/desk.js';
 import * as invest from './sim/invest.js';
 import * as contracts from './sim/contracts.js';
+import * as staff from './sim/staff.js';                 // [ch5]
 import { DECISIONS as WORLD_DECISIONS } from './globe/decisions.js';
 import { worldView } from './globe/model.js';
 
 export const SCENES = Object.freeze({ shop, ...DESKS });                       // + the three desks of the first year (scenes/desk.js)
-export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers, ...invest.handlers, ...contracts.handlers });
+export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers, ...invest.handlers, ...contracts.handlers, ...staff.handlers });
 
 /** Board-level decisions that need a confirmation (the same confirm → applying path as a scene decision). */
 const BOARD_DECISIONS = {

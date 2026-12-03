@@ -11,6 +11,7 @@ export const LEDGER_KINDS = Object.freeze({
   'nonbank-new': 'אשראי חוץ־בנקאי', 'nonbank-called': 'הלוואה שהועמדה לפירעון', 'nonbank-seized': 'מימוש העסק לטובת ההלוואה', 'nonbank-settle': 'פירעון משכנתה שנייה מהמכירה',
   'arrangement-garnish': 'הסדר כפוי — חלק מהשכר', 'arrangement-discharge': 'הסדר כפוי — סיום', minimum: 'כיסוי המינימום', saving: 'הוראת קבע לחיסכון',
   contract: 'הסכם', 'contract-upfront': 'הסכם — תשלום מראש', 'contract-penalty': 'הסכם — קנס או החזר',
+  payroll: 'שכר עובדים', 'payroll-hire': 'דמי גיוס', 'payroll-severance': 'פיצויי פיטורים', 'payroll-penalty': 'תוספת הלנת שכר',      // [ch5]
   test: 'בדיקה פנימית',
 });
 export const OTHER = 'תנועה אחרת';

@@ -42,6 +42,8 @@ import { ROLES, NAMES, MENTOR_TITLES, TURNS } from './content/people.js';
 import { EVENTS, OPPORTUNITIES, SIGNAL_EVENTS, SIGNAL_CARDS, ASSET_NAMES, LATER_EVENTS } from './content/events/index.js';
 import { LATER_RULES, LATER_ROLES, LATER_TURNS } from './content/people_later.js';
 import { livingTable } from './sim/credit.js';
+import { CH5_RULES, CH5_ROLES } from './content/people_ch5.js';       // [ch5]
+import { storyValue as staffValue, storyAtom as staffAtom } from './sim/staff.js';       // [ch5]
 
 export const STORY_V = 1;
 export const CARD_BP = 4000;       // chance that a free month draws a base card at all (the rest are quiet months)
@@ -62,6 +64,15 @@ function castLater(S) {
     if (S.people[role.id]) continue;
     const g = S.people[role.mirror].g === 'm' ? 'f' : 'm';
     S.people[role.id] = { id: role.id, name: two(role.call, g), g, present: true, met: role.met, closeness: role.closeness, trust: role.trust, memory: [], left: null };
+  }
+}
+/** [ch5] The people of chapter 5 join an existing cast once the chapter is open (rules ≥ 6): a name that is a hash of the seed and the role, never one that is taken. */
+function castCh5(st, S) {
+  if ((st.rules | 0) < CH5_RULES || !st.world || !st.world.opened || st.world.opened[5] == null) return;
+  for (const role of CH5_ROLES) {
+    if (S.people[role.id]) continue;
+    const taken = new Set(Object.values(S.people).map((p) => p.name)), pool = NAMES.filter((n) => !taken.has(n));
+    S.people[role.id] = { id: role.id, name: pool[Math.floor(seedU(st.seed, 'cast5:' + role.id) * pool.length)], g: role.g, present: true, met: role.met, closeness: role.closeness, trust: role.trust, memory: [], left: null };
   }
 }
 export const eventById = (id) => BY_ID[id] || null;
@@ -130,7 +141,7 @@ function value(key, st, S, x) {
     case 'lent': return Math.floor((S.lent[a] || 0) / AG);
     case 'staked': return S.assets[a] && S.assets[a].status === 'active' ? Math.floor(S.assets[a].stake / AG) : 0;
     case 'energy': return st.time && Number.isInteger(st.time.energy) ? st.time.energy : 7;
-    default: throw new Error('story: unknown number "' + key + '"');
+    default: { const v = staffValue(key, st); if (v != null) return v; throw new Error('story: unknown number "' + key + '"'); }       // [ch5]
   }
 }
 function atom(c, st, S, x) {
@@ -159,7 +170,7 @@ function atom(c, st, S, x) {
     case 'shockRecent': return (!!st.shock && st.shock.quiet > 0) || (Array.isArray(st.log) && st.log.some((e) => e.t === 'shock' && st.month - e.m <= 2));
     case 'arrears': return st.arrears.balance > 0;
     case 'overdraft': return st.overdraft.balance > 0;
-    default: throw new Error('story: unknown condition "' + c + '"');
+    default: { const v = staffAtom(c, st); if (v != null) return v; throw new Error('story: unknown condition "' + c + '"'); }       // [ch5]
   }
 }
 /** One condition: alternatives separated by "|" ; a leading "!" negates an alternative. Before the story exists only the
@@ -229,6 +240,7 @@ function run(st, S, ev, vr, src, list, r5, out) {
     else if (e.meet) S.people[e.meet].met = true;
     else if (e.leave) { const p = S.people[e.leave]; p.present = false; p.left = m; S.flags[e.leave + '_left'] = m; }
     else if (e.back) { const p = S.people[e.back]; p.present = true; p.left = null; delete S.flags[e.back + '_left']; S.flags[e.back + '_back'] = m; }
+    else if (e.staff) out.push({ type: 'staff', op: e.staff[0], arg: e.staff[1], arg2: e.staff[2], src });       // [ch5] hire / raise / mood / dismiss / stall (sim/staff.js through ctx.staff)
     else if (e.oppEnd) { if (S.opp.ended == null) { S.opp.ended = m; S.opp.outcome = e.oppEnd; } }
     else if (e.follow) {                                    // {follow: {id, after:[lo,hi], chanceBp?, else?: {id, after}}}
       const f = e.follow, at = (a) => m + a[0] + Math.floor(r5 * (a[1] - a[0] + 1));
@@ -380,7 +392,7 @@ export function step(st, ctx = {}) {
   const events = [], effects = [];
   if (st.status !== 'active') return { events, effects };
   const S = init(st, ctx), m = st.month;
-  if (laterOn(st)) castLater(S);
+  if (laterOn(st)) { castLater(S); castCh5(st, S); }
   const u = ctx.u || {};
   for (const k of ['card', 'followUp', 'variant', 'delay']) if (!(u[k] >= 0 && u[k] < 1)) throw new Error('story.step: input.u.' + k + ' must be a number in [0,1)');
   const gate = CARD_BP / 10000, uPick = u.card < gate ? u.card / gate : 0;      // one number: "is there a card" and "which"
@@ -531,7 +543,7 @@ export function obligations(st) {
 export function peopleView(st, ctx = {}) {
   const S = st.story; if (!S || !S.people) return [];
   const form = ctx.form || formOf(st), T = (x) => renderText(x, st, { id: 'people' }, null, form);
-  return [...ROLES, ...LATER_ROLES].filter((role) => S.people[role.id]).map((role) => { const p = S.people[role.id]; return { id: p.id, role: two(role.name, p.g), name: p.name, present: castOk(st, S, p.id), met: p.met, left: p.left, closeness: p.closeness, trust: p.trust, title: p.title ? T('{title:' + p.id + '}') : null, wants: T(role.wants), limit: T(role.limit), helps: T(role.helps), remembers: T(role.remembers), memory: p.memory.slice(-5) }; });
+  return [...ROLES, ...LATER_ROLES, ...CH5_ROLES].filter((role) => S.people[role.id]).map((role) => { const p = S.people[role.id]; return { id: p.id, role: two(role.name, p.g), name: p.name, present: castOk(st, S, p.id), met: p.met, left: p.left, closeness: p.closeness, trust: p.trust, title: p.title ? T('{title:' + p.id + '}') : null, wants: T(role.wants), limit: T(role.limit), helps: T(role.helps), remembers: T(role.remembers), memory: p.memory.slice(-5) }; });
 }
 
 /** Every rule a healthy story state obeys. → list of problems ([] = healthy). */
@@ -565,6 +577,7 @@ export function hook(st, ctx) {
     else if (e.type === 'receive') ctx.receive(e.tag, e.memo, e.amount, e.account);
     else if (e.type === 'time') { if (e.blocks > 0 && ctx.spendBlocks) ctx.spendBlocks(e.blocks, e.label); }
     else if (e.type === 'energy') { if (ctx.addEnergy) ctx.addEnergy(e.delta, e.label); }
+    else if (e.type === 'staff') { if (ctx.staff) ctx.staff.act(e.op, e.arg, e.arg2); }       // [ch5]
     else if (e.type === 'asset') {
       if (ctx.asset) {                                          // CONTRACT-story v1.2: a real asset in the simulation's books
         if (e.op === 'open') ctx.asset.open(e.id, e.name, e.amount, e.memo); else if (e.op === 'yield') ctx.asset.yield(e.id, e.value, e.memo); else ctx.asset.close(e.id, e.back, e.memo);

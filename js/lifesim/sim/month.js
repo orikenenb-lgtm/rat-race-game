@@ -34,6 +34,7 @@ import { nonbankView } from './nonbank.js';
 import { updateGoals, markOwn } from './goals.js';
 import { openStake, yieldStake, closeStake } from './business.js';
 import * as contracts from './contracts.js';
+import * as staff from './staff.js';                                  // [ch5]
 import { milestones } from '../advisor.js';
 import { stepMarket, stepFund, draw } from './invest.js';
 import { S, indexed, fmt } from '../money.js';
@@ -122,6 +123,7 @@ function storyCtx(st, choice, rec, card, followUp) {
       decline: (id) => contracts.decline(st, id),
       view: () => contracts.view(st),
     }),
+    staff: Object.freeze({ act: (op, arg, arg2) => staff.act(st, op, arg, arg2), view: () => staff.view(st) }),      // [ch5] v1.4 — hire / raise / dismiss through the same functions the screens call
     day: st.clock ? st.clock.day : null,
     note: (t, d = null) => note(st, String(t), d),
   };
@@ -227,6 +229,7 @@ export function tickClose(st, choice = {}) {
     const season = st.assets.some((a) => a && a.status === 'active' && a.kind === 'stake' && a.season && m <= a.season.until);
     if (!tracks) w.bizSeen = ran0;
     markBusiness(st, ran || season, ran && shop && (tracks ? net0 > 0 : true));
+    if (w.staff) staff.sync(st);                                // [ch5] an employment that ended since the last payroll is settled on bills day
     updateChapters(st, netSalary, missedNow, { bizNet: tracks ? net0 : 0, level: payerLevel });
   }
   if (rulesOf(st).grants) for (const ms of milestones(st)) note(st, 'advisor-grant', ms.id);      // more questions at a milestone, once each
