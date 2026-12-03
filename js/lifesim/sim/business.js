@@ -36,7 +36,7 @@ export function monthResult(st, a, k = a.months + 1) {
   const demand = rulesOf(st).v5 ? ECON.v5.bizDemandBp[st.macro.regime] || 10000 : 10000;      // rules ≥ 5: a shop sells with the economy
   const sx = shopAdjust(st, a);                                  // [ch5] employees: longer hours, the owner's time free, the payroll (sim/staff.js) — null for every life without one
   const rev = pctBp(pctBp(pctBp(idx(a.model.rev), season), sx && sx.relief ? Math.max(effort, 10000) : effort), demand), revS = sx ? pctBp(rev, sx.bp) : rev;
-  const goods = pctBp(revS, a.model.cogsBp), rent = a.model.rent, wages = sx ? 0 : idx(a.model.wages), other = idx(a.model.other);
+  const goods = pctBp(revS, a.model.cogsBp), rent = a.model.rent, wages = sx && sx.replaces ? 0 : idx(a.model.wages), other = idx(a.model.other);
   const profit = revS - goods - rent - wages - other - (sx ? sx.cost : 0), tax = profit > 0 ? taxOn(profit) : 0;       // [ch5] the payroll is posted by staff-month; it is already in the profit the tax is computed on
   return { k, rev: revS, goods, rent, wages, other, profit, tax, net: profit - tax, seasonBp: season, effortBp: effort };
 }

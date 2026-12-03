@@ -33,6 +33,8 @@ export const BOARD = Object.freeze({
     realty: { level: 'B', name: 'משרד התיווך', scene: 'realty' },
     bank: { level: 'B', name: 'הבנק', scene: 'bank' },
     career: { level: 'A', name: 'שיחה בעבודה' },
+    // [ch5] the place of chapter 5 on errand square 6 (rules ≥ 6, only once the chapter is open): a short visit to the shop's team
+    staffday: { level: 'A', name: 'משמרת בחנות', texts: ['עברת בחנות באמצע משמרת. הקופה סגורה, המדפים מסודרים.', 'ביקור קצר בחנות: מישהו עומד מאחורי הדלפק, וזה לא את.', 'הלקוחות לא שאלו לאן נעלמת. הם התרגלו.'] },
   }),
   // RULES ≥ 5 — A SMALL REAL CHOICE ON THE ONE-LINE SQUARES (03-ECONOMY §24): a quiet day, money that comes back, the
   // economic news and a meeting in the street each offer two ways, with a trade-off the game already models — energy,
@@ -44,6 +46,7 @@ export const BOARD = Object.freeze({
     refund: Object.freeze({ a: { label: 'להשאיר את הכסף בחשבון' }, b: { label: 'לפנק את עצמך בזה', energy: 1, spendAll: true } }),
     news: Object.freeze({ a: { label: 'לקרוא ניתוח מלא', cost: 30, learn: true }, b: { label: 'רק את הכותרת' } }),
     people: Object.freeze({ a: { label: 'לשבת לקפה ביחד', cost: 25, energy: 1 }, b: { label: 'להגיד שלום ולהמשיך' } }),
+    staffday: Object.freeze({ a: { label: 'לשבת עם הצוות על קפה', cost: 30, energy: 1 }, b: { label: 'לבדוק את הקופה ולהמשיך' } }),      // [ch5]
   }),
   // RULES ≥ 5 — THE FIRST SIX TURNS OF A LIFE ARE SCHEDULED, NOT ROLLED (03-ECONOMY §20.3): the pawn visits, in order, a
   // meeting in the street (while the first job application is decided), the college, the bank, a small spend that is a

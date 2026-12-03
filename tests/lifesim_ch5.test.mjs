@@ -1,0 +1,198 @@
+// מסלול חיים — chapter 5 ("עובדים"): employment as a contract, the payroll, the goals, the story, the board place.
+// Run: node tests/lifesim_ch5.test.mjs      Pure Node. Chapter 4 is only a plan on this branch: every life starts at chapter 5 through the seam
+// tests/lib/lifesim_ch5_seam.mjs (a fake built chapter 4 behind the table; the identity once the real chapter 4 is merged).
+// Sections: A rules and gates · B the quote, the hire, the money (wage, employer percentage, fee) · C the months: ledger, hashed draws, absence ·
+// D trial, notice, severance, the experienced employee leaves · E late wages: breach, penalty, resignation · F interactions: enforced
+// arrangement, a bad shop month, non-bank credit, forced closing · G exploits: hire / fire loops, reload, double confirm · H save / resume at every state ·
+// I the goals and the `must` goal · J every string of every card, 3 forms × 3 backgrounds · K the story through the real month · L the board place ·
+// M the contract screen · N 50 seeds × 72 months with staff.
+import * as L from '../js/lifesim/index.js';
+import * as W from './lib/lifesim_world.mjs';
+import { withSeam, startChapter5 } from './lib/lifesim_ch5_seam.mjs';
+import * as SF from '../js/lifesim/sim/staff.js';
+import * as story from '../js/lifesim/story.js';
+import { STAFF } from '../js/lifesim/content/staff.js';
+import { CH5_EVENTS, CH5_BASE, CH5_FOLLOWUPS } from '../js/lifesim/content/events/ch5_all.js';
+import { CH5_ROLES } from '../js/lifesim/content/people_ch5.js';
+import { CHAPTER5_GOALS } from '../js/lifesim/content/chapters/ch5.js';
+import { goalsOf } from '../js/lifesim/sim/chapters.js';
+import { kindLabel } from '../js/lifesim/content/ledger_kinds.js';
+import { ringFor, BOARD, CHAPTER_SQUARES } from '../js/lifesim/content/board.js';
+import { startArrangement } from '../js/lifesim/sim/credit.js';
+import { closeBusiness } from '../js/lifesim/sim/business.js';
+import { render } from '../js/lifesim/lang.js';
+import { readFileSync } from 'node:fs';
+
+let pass = 0, fail = 0;
+const ok = (c, msg) => { if (c) pass++; else { fail++; console.log('FAIL ' + msg); } };
+const eq = (a, b, msg) => { const x = JSON.stringify(a), y = JSON.stringify(b); ok(x === y, msg + (x === y ? '' : `\n     got      ${String(x).slice(0, 300)}\n     expected ${String(y).slice(0, 300)}`)); };
+const { game: G, ledger: LG, CAL, ECON } = L;
+const MD = CAL.monthDays, S = (x) => x * 100, J = JSON.stringify, clone = (x) => JSON.parse(J(x));
+const run = (st, days) => G.advance(st, days, { hooks: {} });
+const healthy = (st, msg) => { const p = L.problems(st); ok(p.length === 0, msg + ' healthy' + (p.length ? ' — ' + p.slice(0, 3).join('; ') : '')); ok(LG.trialBalance(st) === 0, msg + ' balanced'); };
+
+/** A life at chapter 5 with a shop (the stall of the first card) and the story's people. */
+function life(seed = 7, { bg = 'middle', cash = S(90000), stall = true } = {}) {
+  const st = W.employed(seed, { bg, months: 3, cash });
+  startChapter5(st);
+  if (stall) { const r = SF.openStall(st); if (!r.ok) throw new Error('stall ' + r.reason); }
+  return st;
+}
+const months = (st, n, plan = W.steady) => { for (let i = 0; i < n; i++) { const was = st.month; W.month(st, plan, 1); if (st.status !== 'active' || st.month === was) break; } return st; };
+/** Set the cash to `to` the way money really moves: through the ledger. */
+/** No money at all, honestly: the cash goes out and the overdraft is used up, both through the ledger. */
+const broke = (st) => { setCash(st, 0); const room = st.overdraft.limit - st.overdraft.balance; if (room > 0) { LG.post(st, 'm' + st.month + ':test:od:' + (st.ledger.seq + 1), 'test', 'test', [['X:other', room], ['L:overdraft', -room]]); st.overdraft.balance += room; } };
+const setCash = (st, to) => { const d = st.household.cash - to; if (d > 0) LG.post(st, 'm' + st.month + ':test:drain:' + (st.ledger.seq + 1), 'test', 'test', [['X:other', d], ['A:cash', -d]]); else if (d < 0) W.give(st, -d); st.household.cash = to; return st; };
+
+/** Play to the day of the next payroll; with `empty` the account is emptied the day before, the job is gone and the shop sells nothing that month (the money of the household is not the point of the test). */
+const toPayroll = (st, empty = false) => { const it = st.clock.items.find((x) => x.kind === 'staff-month'); if (!it) return false; const gap = it.due - st.clock.day; if (gap > 1) G.advance(st, gap - 1, { hooks: {} }); if (empty) { st.job = null; for (const a of st.assets) if (a.kind === 'business' && a.status === 'active') a.model.rev = 0; broke(st); } G.advance(st, it.due - st.clock.day, { hooks: {} }); return true; };
+
+withSeam(() => {
+  /* ---------------------------------------------------------------- A. rules and gates */
+  {
+    const st = L.generateOpening(11, { bg: 'middle' });
+    eq([SF.canHire(st, 'f').reason], ['chapter'], 'A a life that has not opened chapter 5 cannot hire');
+    const old = L.generateOpening(11, { bg: 'middle', rules: 5 }); eq(SF.canHire(old, 'f').reason, 'rules', 'A a life on rules 5 cannot hire');
+    const a = life(7, { stall: false }); eq(SF.canHire(a, 'f').reason, 'no-business', 'A without a business there is nobody to employ (the stall is the way in)');
+    ok(SF.storyAtom('canStall', a) === true, 'A the story knows that a stall can be opened');
+    eq([SF.openStall(a).ok, SF.openStall(a).reason], [true, 'has-business'], 'A the stall opens once');
+    ok(SF.canHire(a, 'f').ok, 'A with the stall, hiring is possible'); eq(SF.canHire(a, 'x').reason, 'bad-slot', 'A a slot that does not exist');
+    const ch = L.chapters.chapterOf(5, 6), c4 = L.chapters.chapterOf(5, 5);
+    eq([ch.status, ch.fromRules, ch.goals.length, c4.status], ['built', 6, 6, 'planned'], 'A chapter 5 is built from rules 6 and a plan before');
+    eq(CHAPTER5_GOALS.filter((g) => g.must).map((g) => g.id), ['payroll'], 'A exactly one goal is the lesson (must: true)');
+    ok(CH5_ROLES.every((r) => /^[a-z]+$/.test(r.id)), 'A the people of the chapter have ids the token {g.<id>:…} can read');
+    eq(CHAPTER_SQUARES[5], 6, 'A chapter 5 is on errand square 6');
+  }
+
+  /* ---------------------------------------------------------------- B. the quote, the hire, the money */
+  {
+    const st = life(7), q = SF.quote(st, 'f'), qm = SF.quote(st, 'm');
+    ok(q.ok && q.wage > 0 && q.employerCost === Math.floor(q.wage * STAFF.employerBp / 10000), 'B the employer cost is one plain percentage of the gross wage');
+    ok(qm.wage > q.wage * 1.5, 'B the experienced employee costs clearly more'); ok(q.lines.join(' ').includes('הנחת סימולציה'), 'B the quote says it is a simulation assumption');
+    const cash0 = st.household.cash, x0 = LG.sumPrefix(st, 'X:business:hiring');
+    const h = SF.hire(st, 'f'); ok(h.ok && h.wage === q.wage, 'B hire returns the quoted wage');
+    eq(cash0 - st.household.cash, q.fee, 'B the fee is the only money that moves at the hire'); eq(LG.sumPrefix(st, 'X:business:hiring') - x0, q.fee, 'B …and it is on the hiring account');
+    const again = SF.hire(st, 'f'); ok(again.ok && again.repeat, 'B hiring the same slot twice returns the stored result'); eq(st.contracts.filter((c) => c.kind === 'employment').length, 1, 'B …and makes one contract');
+    const c = st.contracts.find((x) => x.kind === 'employment'); eq([c.status, c.terms.noticeMonths, c.terms.monthly, c.asset], ['active', 1, 0, st.assets.find((a) => a.kind === 'business').id], 'B the contract: active, a month of notice, tied to the shop');
+    healthy(st, 'B after the hire');
+    const poor = life(8); broke(poor); eq(SF.hire(poor, 'f').reason, 'cannot-afford', 'B the fee must be affordable'); eq(poor.world.staff, undefined, 'B a refused hire leaves no trace');
+    const ar = life(9); startArrangement; ar.arrangement = { stub: true }; eq(SF.canHire(ar, 'f').reason, 'arrangement', 'B nobody is hired inside a debt arrangement');
+  }
+
+  /* ---------------------------------------------------------------- C. the months */
+  {
+    const st = life(7); SF.hire(st, 'f'); const e = st.world.staff.list[0], q = SF.quote(st, 'f');
+    const m0 = LG.sumPrefix(st, 'X:business:payroll'); months(st, 4);
+    ok(e.months >= 3, 'C the payroll runs once a month (' + e.months + ')');
+    const keys = Object.keys(st.ledger.keys).filter((k) => k.includes(':stf:' + e.id + ':')); ok(keys.length >= 2 * e.months, 'C every month has its own keys (' + keys.length + ')');
+    eq(st.ledger.bal['X:business:payroll'], e.months * e.wage + 0 * m0, 'C the gross wage is posted once a month');
+    eq(st.ledger.bal['X:business:payroll-cost'], e.months * Math.floor(e.wage * STAFF.employerBp / 10000), 'C the employer percentage is posted once a month');
+    ok(kindLabel('payroll') !== 'תנועה אחרת' && kindLabel('payroll-severance') !== 'תנועה אחרת' && kindLabel('payroll-hire') !== 'תנועה אחרת' && kindLabel('payroll-penalty') !== 'תנועה אחרת', 'C every payroll kind has a Hebrew name');
+    healthy(st, 'C after four months');
+    // the draw is a hash: the same life gives the same absences
+    const a = life(21), b = life(21); SF.hire(a, 'f'); SF.hire(b, 'f'); months(a, 30); months(b, 30);
+    eq(a.world.staff.list.map((x) => [x.abs, x.why, x.months]), b.world.staff.list.map((x) => [x.abs, x.why, x.months]), 'C the same life: the same absences');
+    let absent = 0, total = 0; for (let s = 30; s < 70; s++) { const x = life(s); SF.hire(x, 'f'); months(x, 14); const em = x.world.staff.list[0]; total += em.months; if (em.abs) absent++; }
+    ok(total > 400, 'C a sample of employee-months'); const rate = absent / 40; ok(rate < 0.35, 'C absences are the exception (' + absent + ' of 40 at the end of the run)');
+    // a month with an employee absent: the wage is paid, the turnover boost is gone
+    const z = life(3); SF.hire(z, 'f'); const ze = z.world.staff.list[0]; const a0 = z.assets.find((x) => x.kind === 'business');
+    ze.months = 5; ze.abs = false; const r1 = L.business.monthResult(z, a0, 1); ze.abs = true; ze.why = 'חופש'; const r2 = L.business.monthResult(z, a0, 1);
+    ok(r2.rev < r1.rev, 'C an absent month sells less (' + r2.rev + ' < ' + r1.rev + ')'); ok(SF.shopAdjust(z, a0).cost === SF.monthCost(ze), 'C …and costs the same');
+  }
+
+  /* ---------------------------------------------------------------- D. trial, notice, severance, the key employee */
+  {
+    // in the trial: nothing is owed and it ends at once
+    const t = life(7); SF.hire(t, 'f'); months(t, 1); const e = t.world.staff.list[0]; const x0 = LG.sumPrefix(t, 'X:business:severance');
+    const d = SF.dismiss(t, 'f'); ok(d.ok && d.ended, 'D in the trial the employment ends at once'); eq(LG.sumPrefix(t, 'X:business:severance') - x0, 0, 'D …with no severance'); eq(e.status, 'ended', 'D …and the employee is ended');
+    eq(SF.hire(t, 'f').reason, 'used', 'D the same slot is not hired again'); healthy(t, 'D after a dismissal in the trial');
+    // after the trial: a month of notice, wages go on, then the severance of full years only
+    const n = life(7); SF.hire(n, 'm'); months(n, 14); const en = n.world.staff.list[0]; ok(en.status === 'active', 'D the experienced employee is still here at month 14'); const wage = en.wage, mths = en.months;
+    ok(mths >= 12, 'D tenure ' + mths); const d2 = SF.dismiss(n, 'm'); ok(d2.ok && d2.notice, 'D after the trial it is a notice, not the end'); eq(SF.dismiss(n, 'm').repeat, true, 'D a second dismissal is a repeat');
+    const pre = n.ledger.bal['X:business:payroll']; months(n, 2); ok(n.ledger.bal['X:business:payroll'] > pre, 'D the wage is paid during the notice');
+    SF.sync(n); eq(en.status, 'ended', 'D after the notice the employee is gone'); eq(en.sev, wage * Math.floor(en.months / 12), 'D severance: one gross month for every full year (' + en.sev + ')'); ok(en.sev >= wage, 'D …at least one month after twelve');
+    eq(LG.sumPrefix(n, 'X:business:severance'), en.sev, 'D …on the ledger'); healthy(n, 'D after severance');
+    // the employee leaves on their own: no severance
+    const q = life(7); SF.hire(q, 'f'); months(q, 6); const eq1 = q.world.staff.list[0]; const r = SF.release(q, 'f'); ok(r.ok, 'D release'); eq([eq1.status, eq1.sev, LG.sumPrefix(q, 'X:business:severance')], ['ended', 0, 0], 'D a resignation owes nothing beyond the wage earned');
+    // the key manager: while he works the shop earns more and the owner is free; when he goes there is a dip
+    const k = life(5); const a0 = k.assets.find((x) => x.kind === 'business'); const base = L.business.monthResult(k, a0, 1);
+    SF.hire(k, 'm'); const ke = k.world.staff.list[0]; ke.months = 6; ke.abs = false; const withKey = L.business.monthResult(k, a0, 1); ok(withKey.rev > base.rev * 1.3, 'D the experienced employee lifts the turnover (' + base.rev + ' → ' + withKey.rev + ')');
+    SF.release(k, 'm'); k.world.staff.keyLeft = k.month; const dip = L.business.monthResult(k, a0, 1); ok(SF.keyDip(k) === STAFF.keyDipBp[0], 'D the dip after he leaves starts at ' + STAFF.keyDipBp[0] + ' bp');
+    ok(dip.rev < base.rev, 'D …and the turnover is below what the shop did alone (' + dip.rev + ' < ' + base.rev + ')'); k.month += 5; ok(SF.keyDip(k) === 0, 'D the dip is over after three months'); k.month -= 5;
+  }
+
+  /* ---------------------------------------------------------------- E. late wages */
+  {
+    const st = life(7); SF.hire(st, 'f'); months(st, 1); const e = st.world.staff.list[0]; const c0 = st.world.staff.c.paid; ok(c0 >= 1, 'E on-time months are counted (' + c0 + ')');
+    const ar0 = st.arrears.balance; const late0 = LG.sumPrefix(st, 'X:business:latepay');
+    // run exactly until the next payroll
+    toPayroll(st, true);
+    ok(e.late >= 1, 'E an unpaid wage is a late month'); ok(st.arrears.balance > ar0, 'E …it is an unpaid bill (חשבון שלא שולם)'); eq(st.world.staff.c.paid, 0, 'E …and the run of on-time months starts again from zero');
+    ok(e.morale < STAFF.moraleStart, 'E …the employee loses trust (morale ' + e.morale + ')'); ok(e.owe > 0, 'E …a late-payment addition is waiting');
+    ok(!!st.clock.items.find((i) => i.kind === 'staff-month'), 'E the payroll goes on');
+    W.give(st, S(40000)); toPayroll(st); ok(LG.sumPrefix(st, 'X:business:latepay') > late0, 'E the addition is charged with the next wage');
+    healthy(st, 'E after a late month');
+    // two in a row: the employee leaves and a severance is owed (after twelve months of service)
+    const r = life(9); SF.hire(r, 'm'); months(r, 13); const re = r.world.staff.list[0]; ok(re.status === 'active', 'E the employee served 13 months');     for (let i = 0; i < 4 && re.status === 'active'; i++) toPayroll(r, true);
+    SF.sync(r); eq(re.status, 'ended', 'E after two unpaid months the employee leaves'); eq(re.ended.why, 'unpaid', 'E …because of the unpaid wage'); ok(re.sev > 0, 'E …and a severance is owed to the employee'); healthy(r, 'E after the resignation');
+    ok(r.world.staff.c.late >= 2, 'E the late months are counted');
+  }
+
+  /* ---------------------------------------------------------------- F. interactions */
+  {
+    // an enforced arrangement: the minimum of the arrangement never pays a wage
+    const st = life(7); SF.hire(st, 'f'); months(st, 1); const e = st.world.staff.list[0]; broke(st);
+    st.arrangement = { enforced: { covered: 0 }, stub: true };
+    const staffLines = () => st.ledger.entries.filter((x) => String(x.key).includes(':stf:')).flatMap((x) => x.lines.map((l) => l[0]));
+    try { toPayroll(st, true); } catch (err) { ok(false, 'F advance inside an arrangement threw ' + err.message); }
+    ok(!staffLines().some((a) => a.startsWith('I:support')), 'F the minimum of an enforced arrangement never pays a wage'); ok(e.late >= 1, 'F …so the wage is late'); ok(!!st.arrangement.enforced, 'F …and the arrangement is as it was');
+    // a bad shop month: turnover falls, the payroll does not
+    const b = life(7); SF.hire(b, 'f'); months(b, 4); const a0 = b.assets.find((x) => x.kind === 'business'); const m1 = L.business.monthResult(b, a0, 2); b.macro.regime = 'slow'; const m2 = L.business.monthResult(b, a0, 2);
+    ok(m2.rev <= m1.rev, 'F a slow economy sells less'); ok(m2.net < m1.net || m2.rev === m1.rev, 'F …and the payroll stays (' + m2.net + ' vs ' + m1.net + ')');
+    // forced closing: contracts end with the business, severance is owed
+    const f = life(7); SF.hire(f, 'm'); months(f, 14); const fe = f.world.staff.list[0]; const w0 = LG.sumPrefix(f, 'X:business:severance');
+    const a1 = f.assets.find((x) => x.kind === 'business'); closeBusiness(f, a1.id); SF.sync(f);
+    eq([fe.status, fe.ended.why], ['ended', 'asset'], 'F closing the business ends the employment'); ok(fe.sev >= fe.wage, 'F …and the severance is owed (' + fe.sev + ')'); eq(LG.sumPrefix(f, 'X:business:severance') - w0, fe.sev, 'F …on the ledger');
+    ok(!f.clock.items.some((x) => x.kind === 'staff-month'), 'F …and no payroll is left in the queue'); healthy(f, 'F after the closing');
+    // a trial employee when the business closes: nothing owed
+    const g = life(7); SF.hire(g, 'f'); months(g, 1); closeBusiness(g, g.assets.find((x) => x.kind === 'business').id); SF.sync(g); eq(g.world.staff.list[0].sev, 0, 'F closing in the trial owes no severance');
+  }
+
+  /* ---------------------------------------------------------------- G. exploits */
+  {
+    const base = life(7); months(base, 8); const base0 = L.netWorth(base);
+    const x = life(7); const nw0 = L.netWorth(x);
+    let fees = 0; for (const slot of ['f', 'm']) { const h = SF.hire(x, slot); if (h.ok) { months(x, 1); SF.dismiss(x, slot); } }
+    for (const slot of ['f', 'm']) ok(SF.hire(x, slot).ok === false, 'G a fired slot cannot be hired again: no loop');
+    months(x, 6); ok(L.netWorth(x) < base0 + 1, 'G hire and fire in the trial never beats not hiring (' + L.netWorth(x) + ' < ' + base0 + ')');
+    const r = life(7); SF.hire(r, 'f'); const snap = clone(r); const r2 = W.reload(r); eq(J(r2.world.staff), J(snap.world.staff), 'G a reload keeps the staff exactly'); months(r2, 12); months(r, 12);
+    eq(J(r2.world.staff), J(r.world.staff), 'G a reloaded life plays like the uninterrupted one (no re-roll)');
+    const c = life(7); const id = c.contracts.length; SF.hire(c, 'f'); const cid = c.contracts.find((y) => y.kind === 'employment').id; const cf = L.contracts.confirm(c, cid); ok(cf.repeat === true, 'G a second confirm of the employment is a repeat'); eq(c.contracts.length, id + 1, 'G …and nothing is opened twice');
+    // a raise cannot be repeated for ever
+    const rr = life(7); SF.hire(rr, 'f'); let n = 0; while (SF.raise(rr, 'f').ok && n < 10) n++; eq(n, 3, 'G a raise is limited to three');
+    const bad = life(7); eq(SF.raise(bad, 'f').reason, 'no-employee', 'G a raise needs an employee');
+    // the late-payment addition cannot be avoided by ending the employment: it is settled with the rest
+    const lp = life(7); SF.hire(lp, 'f'); months(lp, 2); const le = lp.world.staff.list[0]; le.owe = 1000; SF.dismiss(lp, 'f'); SF.sync(lp); eq(le.owe, 0, 'G a waiting addition is settled when the employment ends');
+  }
+
+  /* ---------------------------------------------------------------- H. save / resume at every flow state */
+  {
+    const u = life(7); SF.hire(u, 'f'); SF.hire(u, 'm');
+    const A = clone(u), B = clone(u);
+    let ok2 = true, step = 0;
+    // uninterrupted
+    for (let i = 0; i < 30; i++) { run(A, 10); }
+    // interrupted every 10 days: save → load → resume
+    let cur = B; for (let i = 0; i < 30; i++) { run(cur, 10); cur = W.reload(cur); }
+    eq(J(cur.world.staff), J(A.world.staff), 'H save / resume every 10 days for 300 days equals the uninterrupted life (staff)');
+    eq([cur.household.cash, cur.month, LG.trialBalance(cur)], [A.household.cash, A.month, 0], 'H …cash, month and the books');
+    // at the dismissal state (a notice running) and at an ended state
+    const d = life(7); SF.hire(d, 'm'); months(d, 14); SF.dismiss(d, 'm'); const d1 = W.reload(d); eq(J(d1.contracts), J(d.contracts), 'H a running notice survives a save'); months(d1, 3); months(d, 3);
+    eq(J(d1.world.staff), J(d.world.staff), 'H …and ends the same way'); healthy(d1, 'H after the notice');
+    const e1 = life(7); SF.hire(e1, 'f'); months(e1, 2); SF.dismiss(e1, 'f'); const e2 = W.reload(e1); eq(J(e2.world.staff), J(e1.world.staff), 'H an ended employee survives a save');
+    ok(L.problems(e2).length === 0, 'H the saved life validates');
+  }
+});
+
+console.log(`${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

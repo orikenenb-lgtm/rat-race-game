@@ -176,7 +176,7 @@ let forcedSeed = null, forcedSt = null;
 /* ------------------------------------------------------------------ G. the board's small choices */
 {
   const C = L.BOARD.choices, types = Object.keys(C);
-  eq(types.sort(), ['calm', 'news', 'people', 'refund'], 'G the one-line squares with two ways: a quiet day, money back, the news, a meeting in the street');
+  eq(types.filter((t) => t !== 'staffday').sort(), ['calm', 'news', 'people', 'refund'], 'G the one-line squares with two ways: a quiet day, money back, the news, a meeting in the street');
   ok(types.every((t) => C[t].a.label.length <= 40 && C[t].b.label.length <= 40 && !hasToken(C[t].a.label) && !hasToken(C[t].b.label)), 'G every label is short (≤ 40 characters) and has no token');
   const st = L.generateOpening(4, { bg: 'middle' }), n = L.BOARD.ring.map((t, i) => [t, i]).filter(([t]) => C[t]);
   ok(n.length >= 12, `G ${n.length} of 24 squares now ask (they were one line of text)`);

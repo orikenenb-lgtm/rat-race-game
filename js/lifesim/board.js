@@ -12,6 +12,7 @@ import { signal } from './clock.js';
 import { BOARD, ringFor } from './content/board.js';
 import { promoQuote } from './sim/career.js';
 import { ECON, rulesOf } from './content/economy.js';
+import { onBoardChoice } from './sim/staff.js';                           // [ch5]
 
 export const SIZE = BOARD.ring.length;
 export const LEVELS = BOARD.levels;
@@ -100,7 +101,8 @@ export function smallChoice(st, type, detail) {
   const say = { calm: [`${C.a.label}: ${e(C.a.energy)}, בלי כסף.`, `${C.b.label}: ${fmt(earn)} לחשבון, ${e(C.b.energy)}.`],
     refund: [`${C.a.label}: ${fmt(base.amount)} נכנסים לחשבון ונשארים בו.`, `${C.b.label}: הסכום נכנס ויוצא על משהו נחמד — ${e(C.b.energy)}, ובחשבון לא נשאר ממנו כלום.`],
     news: [`${C.a.label}: ${fmt(costA)} על הגיליון, ומבינים מה זה אומר לכסף שלך.`, `${C.b.label}: בחינם, רק המספרים.`],
-    people: [`${C.a.label}: ${fmt(costA)}, ${e(C.a.energy)} — ושיחה של ממש.`, `${C.b.label}: בלי עלות. הפגישה קצרה.`] }[type];
+    people: [`${C.a.label}: ${fmt(costA)}, ${e(C.a.energy)} — ושיחה של ממש.`, `${C.b.label}: בלי עלות. הפגישה קצרה.`],
+    staffday: [`${C.a.label}: ${fmt(costA)}, ${e(C.a.energy)}. מי שעובד אצלך שם לב שישבת איתו.`, `${C.b.label}: בלי עלות, בלי שיחה.`] }[type];      // [ch5]
   return { a: { ...C.a, cost: costA }, b: { ...C.b, earn }, title: BOARD.types[type].name + (base.memo ? ' — ' + base.memo : ''), lines: [base.text, ...say] };
 }
 /** rules ≥ 5: is the short square of this turn a CHOICE (a want that can be paid for, or a square with two ways)? → the effect, or null */
@@ -123,6 +125,7 @@ function applyTwo(st, key, turn, way, turnId) {
   if (o.learn) { res.lesson = newsLesson(st); parts.push(...res.lesson); }
   res.text = (turn.type === 'news' ? base.text + ' · ' : '') + parts.join(' · ');
   if (turn.type === 'people') signal(st, 'board:' + turnId, 'board.people', { turn: turnId });      // the meeting happened either way (the story reads it)
+  if (turn.type === 'staffday') onBoardChoice(st, way);                                                      // [ch5] the team feels it (sim/staff.js)
   if (res.amount) note(st, 'board-' + turn.type, res.amount);
   return res;
 }

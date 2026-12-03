@@ -16,7 +16,7 @@
 // UNCERTAINTY: a hash of the seed, the employee and the month (invest.js `draw`) — fixed per life, so a reload cannot re-roll.
 // Only a life on rules ≥ 6 whose chapter 5 was opened can hire.
 import { post } from '../ledger.js';
-import { schedule } from '../clock.js';
+import { schedule, cancel } from '../clock.js';
 import { CAL } from '../content/calendar.js';
 import { rulesOf } from '../content/economy.js';
 import { STAFF, WORDS } from '../content/staff.js';
@@ -126,6 +126,7 @@ export function sync(st) {
         const t = lastEnd(c);
         e.status = 'ended'; e.ended = { m: st.month, why: e.endWhy || (t === 'asset' ? 'asset' : t === 'exit' ? 'dismissed' : 'quit') };
         if (e.role === 'key' && e.ended.why !== 'asset') s.keyLeft = st.month;
+        cancel(st, 'stf:' + e.id + ':' + (e.months + 1));                  // its payroll leaves the queue with it
         note(st, 'staff-ended', e.ended.why);
       }
     }
@@ -175,6 +176,12 @@ export function dismiss(st, slot) {
   sync(st);
   return { ok: true, notice: !!r.ending && e.status === 'active', at: r.ending ? r.ending.at : null, ended: e.status === 'ended' };
 }
+/** The employee leaves on their own initiative and the owner accepts: no severance (nothing is owed beyond what was earned), the experienced one's leaving is a dip. */
+export function release(st, slot) {
+  const e = bySlot(st, slot); if (!e || e.status !== 'active') return { ok: false, reason: 'no-employee' };
+  e.endWhy = 'quit'; endContract(st, e.cid, 'party'); sync(st);
+  return { ok: true, ended: true };
+}
 /** A raise (basis points of the gross wage, once per employee per `raises` count): the employee's morale rises. */
 export function raise(st, slot, bp = STAFF.raiseBp) {
   const e = bySlot(st, slot); if (!e || e.status !== 'active') return { ok: false, reason: 'no-employee' };
@@ -205,6 +212,7 @@ export function act(st, op, arg, arg2) {
   if (op === 'dismiss') return dismiss(st, arg);
   if (op === 'raise') return raise(st, arg, arg2 || STAFF.raiseBp);
   if (op === 'mood') return { ok: mood(st, arg, arg2 | 0) };
+  if (op === 'release') return release(st, arg);
   if (op === 'stall') return openStall(st);
   return { ok: false, reason: 'bad-op' };
 }
@@ -216,7 +224,8 @@ export function act(st, op, arg, arg2) {
  */
 export function shopAdjust(st, a) {
   const s = staffOf(st); if (!s || !rulesOf(st).v6) return null;
-  const act = s.list.filter((e) => e.status === 'active' && e.shop === a.id); if (!act.length) return null;
+  const act = s.list.filter((e) => e.status === 'active' && e.shop === a.id);
+  if (!act.length) { const d = keyDip(st); return d > 0 ? { bp: 10000 - d, relief: false, cost: 0, replaces: false } : null; }       // nobody works there, but the dip after the experienced employee left is still felt
   let bp = 10000, relief = false, cost = 0;
   for (const e of act) {
     cost += monthCost(e);
@@ -250,6 +259,7 @@ export function storyAtom(c, st) {
   const [k, a] = c.split(':');
   switch (k) {
     case 'staff': { const e = bySlot(st, a); return !!e && e.status === 'active'; }
+    case 'staffLow': { const e = bySlot(st, a); return !!e && e.status === 'active' && e.morale <= 2; }
     case 'staffKey': return activeStaff(st).some((e) => e.role === 'key');
     case 'staffFree': return canHire(st, a, true).ok;
     case 'staffTrial': return activeStaff(st).some(inTrial);

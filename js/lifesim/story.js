@@ -42,6 +42,7 @@ import { ROLES, NAMES, MENTOR_TITLES, TURNS } from './content/people.js';
 import { EVENTS, OPPORTUNITIES, SIGNAL_EVENTS, SIGNAL_CARDS, ASSET_NAMES, LATER_EVENTS } from './content/events/index.js';
 import { LATER_RULES, LATER_ROLES, LATER_TURNS } from './content/people_later.js';
 import { livingTable } from './sim/credit.js';
+import { CH5_EVENTS } from './content/events/ch5_all.js';       // [ch5]
 import { CH5_RULES, CH5_ROLES } from './content/people_ch5.js';       // [ch5]
 import { storyValue as staffValue, storyAtom as staffAtom } from './sim/staff.js';       // [ch5]
 
@@ -52,10 +53,10 @@ export const DROP_GRACE = 2;       // a follow-up whose conditions do not hold w
 /** A number in [0,1) that depends only on the game seed and a tag (no stream is consumed). */
 export const seedU = (seed, tag) => mix32((seed >>> 0) ^ mix32(hashStr('story:' + tag))) / 4294967296;
 
-const BY_ID = Object.freeze(Object.fromEntries([...EVENTS, ...SIGNAL_EVENTS, ...LATER_EVENTS].map((e) => [e.id, e])));
+const BY_ID = Object.freeze(Object.fromEntries([...EVENTS, ...SIGNAL_EVENTS, ...LATER_EVENTS, ...CH5_EVENTS].map((e) => [e.id, e])));
 // THE LATER CHAPTERS (content/events/ch2_*.js, ch3_*.js, dream.js · content/people_later.js) exist only for a life on
 // rules >= LATER_RULES. An older life keeps its pool, its cast, its turns and therefore every draw, byte for byte.
-const ALL_EVENTS = Object.freeze([...EVENTS, ...LATER_EVENTS]), ALL_TURNS = Object.freeze([...TURNS, ...LATER_TURNS]);
+const ALL_EVENTS = Object.freeze([...EVENTS, ...LATER_EVENTS, ...CH5_EVENTS]), ALL_TURNS = Object.freeze([...TURNS, ...LATER_TURNS]);
 export const laterOn = (st) => (st.rules | 0) >= LATER_RULES;
 const poolOf = (st) => (laterOn(st) ? ALL_EVENTS : EVENTS), turnsOf = (st) => (laterOn(st) ? ALL_TURNS : TURNS);
 /** The people of the later chapters join an existing cast without a draw: a `mirror` role is the other parent of the life. */
