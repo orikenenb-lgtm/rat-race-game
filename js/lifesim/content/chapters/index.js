@@ -48,5 +48,9 @@ export const goalsFor = (ch, rules) => (ch && ch.goals ? ch.goals.filter((g) => 
  *  the same entry with status 'planned' and no goals — so a rules-5 life that completes chapter 3 never opens chapter 4.
  *  Called without `rules` it returns the entry as written. */
 const asPlanned = (c) => Object.freeze({ ...c, status: 'planned', goals: null, opens: Object.freeze([]) });
-export const chapterOf = (n, rules) => { const c = CHAPTERS.find((x) => x.n === n) || null; return c && c.fromRules != null && rules != null && rules < c.fromRules && c.status === 'built' ? asPlanned(c) : c; };
-export const lastBuilt = (rules) => CHAPTERS.filter((c) => c.status === 'built' && !(c.fromRules != null && rules != null && rules < c.fromRules)).reduce((m, c) => Math.max(m, c.n), 1);
+let table = CHAPTERS;
+/** TEST SEAM: run `fn` with another chapter table (a fake chapter with `fromRules`) behind chapterOf / lastBuilt. The table is put back, whatever fn does. */
+export const chapterTable = () => table;
+export function withChapters(list, fn) { const was = table; table = list; try { return fn(); } finally { table = was; } }
+export const chapterOf = (n, rules) => { const c = table.find((x) => x.n === n) || null; return c && c.fromRules != null && rules != null && rules < c.fromRules && c.status === 'built' ? asPlanned(c) : c; };
+export const lastBuilt = (rules) => table.filter((c) => c.status === 'built' && !(c.fromRules != null && rules != null && rules < c.fromRules)).reduce((m, c) => Math.max(m, c.n), 1);

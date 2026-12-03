@@ -22,7 +22,7 @@
 //   grow     held  conservative net worth ≥ the net worth when the chapter opened + months × the ordinary outgo
 import { fmt, S, indexed } from '../money.js';
 import { netWorth } from '../state.js';
-import { CHAPTERS, chapterOf, TRACKS, goalsFor } from '../content/chapters/index.js';
+import { CHAPTERS, chapterOf, chapterTable, TRACKS, goalsFor } from '../content/chapters/index.js';
 import { ECON, rulesOf } from '../content/economy.js';
 import { goalsNeeded, chapterStatus, spentIn } from './goals.js';
 import { monthlyOutgo, livingCost } from './credit.js';
@@ -168,7 +168,7 @@ export function goalsOf(st, n) {
  */
 export function chapterList(st) {
   const w = st.world;
-  return CHAPTERS.map((c0) => {
+  return chapterTable().map((c0) => {
     const c = chapterOf(c0.n, st.rules), completed = c.n === 1 ? st.goals.completedMonth : w.goals[c.n] ? w.goals[c.n].completed : null;
     const status = c.status !== 'built' ? 'planned' : w.opened[c.n] == null ? 'locked' : completed != null ? 'done' : 'current';
     return { n: c.n, name: c.name, country: c.country, status, built: c.status === 'built', opened: w.opened[c.n] == null ? null : w.opened[c.n], completed: status === 'done' ? completed : null, adds: c.adds.slice(), current: c.n === w.chapter };
