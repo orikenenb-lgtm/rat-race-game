@@ -1319,3 +1319,12 @@ Record: `docs/life-sim/data/chapters-200-r6.json` (75 cells, 15,000 lives, 0 unh
 - The harness now plays the staff like a player: stall + hires by style, raises for the careful styles when morale slips, and no longer closes a shop that carries staff (staff cost more than it earns by design: the owner's time is what is bought).
 - By track (steady, middle): business, career, career+ finish 84–91 %; assets and mixed lives hire late or not at all (22 / 50 %).
 - Lives that open chapter 5 late (month 140+) rarely finish within 180 months: this is why greedy and poor are low, not the goals.
+
+## Chapter 6 — the second branch (rules 6; `content/branch.js`, `sim/branch.js`, goals in `content/chapters/ch6.js`)
+- A branch is a stake asset of type `branch` whose model comes from the first shop: near (rev 112 %, rent 116 %, ramp 5 months from 52 %, cannibalises 13 % of the shop, no travel) or far (rev 150 %, rent 145 %, ramp 7 months from 35 %, 1 block of travel, shared overhead 13 %).
+- Opening = 3 months deposit through a `lease` contract (exit penalty 3 months, notice 2) + fit-out + one month of stock; the stock is split low / even / high between the places and a transfer costs 450 per move (never value from nothing).
+- The owner's visits (0–2 blocks) come out of the side blocks; a manager (a promoted ch5 employee or a new hire) is the dependency: without one the `runs` goal cannot count (the month needs `managed` and visits <= 1).
+- A manager decides alone now and then (costly decision: f 18 %, m 8 % a month, hashes of the life); the rival opens from month 7 for 6 months (answer: price / service / ignore).
+- Goals (6 counted, `runs` is the `must`): runs (6 months profitable in a row, <= 1 visit a month), both shops profitable 6 months, alive 12 months, cushion, clean 9, grow 9 months (5 % of own growUnit above 1000 bp).
+- Harness (200 seeds x 180 months, story on, business track, % of lives that reach chapter 6): steady 47–53 %, careful rich 60 / middle 49 / poor 40, random 35–48, greedy rich 27 (middle / poor reach chapter 6 in 2–6 % of the seeds, n 4–11: too few to judge). Mixed / career lives open a branch and do not finish (no free blocks for the visits).
+- Chapters 4 and 5 are identical across every run (they finish before chapter 6 opens); golden6 / golden7 are byte-identical.

@@ -1004,3 +1004,10 @@ Worktree `/home/claude/wt-life-ch`. No chapter content; not pushed, no PR, not d
 - Café low download 2.45–2.50 MiB with each person (manager 2.494, customer-f 2.497): no cut needed; the env suite now counts employee-f/m and customer-f.
 - Balance (03-ECONOMY): grow = 12 × own unit + 10 % of the start (was +100 %: unreachable), payroll 10, cushion 12+6, quit 30 %; careful 77/67/41, greedy 44/37/26; chapter 4 unchanged. `tools/lifesim-chapters.mjs` plays staff (ch5 columns). Record `data/chapters-200-r6.json`.
 - The `must` test of chapter 5 is no longer skipped. Not done: `tools/lifesim-ch5.mjs` still uses the test seam (superseded by the chapters harness).
+
+## [ch6] Chapter 6 "סניף שני" (branch work/life-ch)
+- Engine sim/branch.js (+ branch_check, branch_goals), lease contract, manager dependency, stock split, rival, close with exit penalty; ledger kinds branch / branch-open / branch-close.
+- Content: 14 cards + 5 follow-ups (events/ch6_*), people lessor / across, 6 goals (`runs` is the must), board square 10 (`branchday`).
+- 3D: work-cafe `branch` dressing (shelf end-cap, schedule board), cast shop-rival; cards c6_rival, c6_manager_alone, c6_manager_after, c6_regular_branch.
+- Tests: lifesim_ch6 (871), int2_e2e covers the three branch cards; balance numbers in 03-ECONOMY.
+- Open: a board panel for visits / close (today by cards and the chapter square only), real-device pass on the new cards.
