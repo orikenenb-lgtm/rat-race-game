@@ -200,18 +200,14 @@ withSeam(() => {
     ok(gw.done.payroll != null, 'I twelve on-time months with an employee count the must goal (month ' + gw.done.payroll + ')'); ok(gw.done.tenure != null, 'I an employee who stayed twelve months counts');
     const rows = goalsOf(st, 5).rows; eq(rows.length, 6, 'I six counted goals'); eq(goalsOf(st, 5).need, 5, 'I five are needed');
     ok(rows.every((r) => r.text && !/[{}]/.test(r.text) && r.counts && r.progress), 'I every goal has a sentence, a rule of what counts and a progress line, with no raw token');
-    ok(rows.find((r) => r.id === 'grow').text.includes('14'), 'I the growth sentence takes its number from the data');
+    ok(rows.find((r) => r.id === 'grow').text.includes('12'), 'I the growth sentence takes its number from the data');
     const grow = CHAPTER5_GOALS.find((g) => g.id === 'grow'); ok(grow.floor5 && grow.ownOnly5 && grow.baseBp5 > 0 && CHAPTER5_GOALS.every((g) => !/₪|\d{3,}/.test(g.text)), 'I the thresholds are relative: no goal names a shekel amount');
     // a late month starts the run again
     const l = life(7, { cash: S(150000) }); SF.hire(l, 'f'); months(l, 5); ok(l.world.staff.c.paid >= 4, 'I a run of ' + l.world.staff.c.paid); toPayroll(l, true); eq(l.world.staff.c.paid, 0, 'I a late wage starts the run again');
-    // the must mechanism belongs to the chapter-4 branch (G4): checked once it is merged
-    const has = /\.must\b/.test(readFileSync(new URL('../js/lifesim/sim/chapters.js', import.meta.url), 'utf8'));
-    if (!has) console.log('SKIP I the chapter cannot be completed without the `must` goal — the mechanism (G4) is built by the chapter-4 branch; this check runs after the merge');
-    else {
-      const m = life(8, { cash: S(150000) }); const g5 = m.world.goals[5];
+    // the `must` mechanism (G4, chapter 4's branch) is merged: five goals without the must goal do not complete the chapter
+    { const m = life(8, { cash: S(150000) }); const g5 = m.world.goals[5];
       for (const g of CHAPTER5_GOALS) if (g.id !== 'payroll') g5.done[g.id] = m.month;
-      months(m, 2); eq(g5.completed, null, 'I five goals without the must goal do not complete the chapter');
-    }
+      months(m, 2); eq(g5.completed, null, 'I five goals without the must goal do not complete the chapter'); }
     // the stall is the route for a life whose work is elsewhere
     const c = life(11, { cash: S(40000), stall: false }); ok(SF.openStall(c).ok, 'I a life that works for a salary opens the stall'); ok(SF.hire(c, 'f').ok, 'I …and employs someone');
   }

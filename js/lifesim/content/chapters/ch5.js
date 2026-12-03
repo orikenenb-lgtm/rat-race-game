@@ -7,15 +7,15 @@
 // openStall) — a career or an assets life reaches it its own way. Thresholds are relative (G5): a month is `growUnit`, the
 // growth is at least a share of the net worth the chapter opened with, the payroll month of the cushion is the payroll itself.
 export const CHAPTER5_GOALS = Object.freeze([
-  { id: 'payroll', kind: 'payroll', must: true, tracks: ['business', 'career', 'assets'], keep: 'once', months: 9,
-    text: 'כל המשכורות שולמו בזמן תשעה חודשים ברצף, עם עובד אחד לפחות בעסק' },
+  { id: 'payroll', kind: 'payroll', must: true, tracks: ['business', 'career', 'assets'], keep: 'once', months: 10,
+    text: 'כל המשכורות שולמו בזמן עשרה חודשים ברצף, עם עובד אחד לפחות בעסק' },
   { id: 'tenure', kind: 'tenure', tracks: ['business', 'career'], keep: 'once', months: 12,
     text: 'עובד שנשאר: מישהו עובד בעסק כבר 12 חודשים, אחרי תקופת הניסיון' },
-  { id: 'cushion', kind: 'cushion', tracks: ['stability'], keep: 'held', months: 8, payMonths: 4, propMonths: 3,
-    text: 'כרית ביטחון: שמונה חודשי הוצאות בחשבון ועוד ארבעה חודשים של שכר עובדים, בלי מינוס' },
+  { id: 'cushion', kind: 'cushion', tracks: ['stability'], keep: 'held', months: 12, payMonths: 6, propMonths: 3,
+    text: 'כרית ביטחון: 12 חודשי הוצאות בחשבון ועוד שישה חודשים של שכר עובדים, בלי מינוס' },
   { id: 'clean', kind: 'clean', tracks: ['stability'], keep: 'held', months: 9, regain: 3,
     text: 'תשעה חודשים רצופים בפרק הזה בלי חשבון שלא שולם ובלי פיגור בהלוואה' },
-  { id: 'grow', kind: 'grow', tracks: ['assets', 'career'], keep: 'held', months: 9, months5: 9, words: { 9: 'תשעה' }, floor5: true, ownOnly5: true, unit5: 'own', baseBp5: 1000,
+  { id: 'grow', kind: 'grow', tracks: ['assets', 'career'], keep: 'held', months: 9, months5: 12, words: { 9: 'תשעה', 12: '־12' }, floor5: true, ownOnly5: true, unit5: 'own', baseBp5: 1000,
     text: 'השווי הנקי גדל ב{months} חודשי הוצאות מאז שהפרק נפתח',
     text5: 'השווי הנקי גדל מאז שהפרק נפתח ב{months} חודשי הוצאות, ולא פחות מעשירית ממה שהיה כשהפרק נפתח' },
   { id: 'steady', kind: 'profit', tracks: ['business', 'career'], keep: 'once', months: 9, level: 3,
