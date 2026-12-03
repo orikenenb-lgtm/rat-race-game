@@ -316,7 +316,7 @@ function exportStep(st, style, mem) {
 function familyStep(st, style, mem) {
   const w = st.world; if (!w.opened || w.opened[9] == null) return;
   const v = FM.view(st); if (!v.on) return;
-  const cfg = { cautious: { doc: 1, save: 3, ins: 'p2', leave: 3, keep: 3 }, steady: { doc: 1, save: 2, ins: 'p1', leave: 2, keep: 2 }, spender: { doc: 0, save: 1, ins: null, leave: 1, keep: 1 }, greedy: { doc: 1, save: 1, ins: 'p1', leave: 0, keep: 1 },
+  const cfg = { cautious: { doc: 1, save: 3, ins: 'p2', leave: 3, keep: 3 }, steady: { doc: 1, save: 2, ins: 'p1', leave: 2, keep: 2 }, spender: { doc: 0, save: 1, ins: null, leave: 1, keep: 1 }, greedy: { doc: 1, save: 2, ins: 'p1', leave: 0, keep: 2 },
     random: { doc: whim(st, 'fd') < 0.5 ? 1 : 0, save: Math.floor(whim(st, 'fs') * 4), ins: whim(st, 'fi') < 0.4 ? 'p1' : whim(st, 'fi') < 0.6 ? 'p2' : null, leave: Math.floor(whim(st, 'fl') * 4), keep: 1.5 } }[style] || { doc: 1, save: 1, ins: 'p1', leave: 1, keep: 2 };
   const own = Math.max(1, v.own), cash = st.household.cash;
   if (cfg.leave && !v.leave.booked && v.leave.can) FM.leave(st, cfg.leave);
