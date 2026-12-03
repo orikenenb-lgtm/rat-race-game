@@ -32,7 +32,7 @@ import { cutOf } from './partnership.js';
 const MD = CAL.monthDays, ITEM = 'branch-month';
 export const branchOf = (st) => (Array.isArray(st.assets) ? st.assets.find((a) => a && a.type === 'branch' && a.status === 'active') || null : null);
 export const branchWorld = (st) => (st.world && st.world.branch) || null;
-const ensure = (st) => { const w = st.world; if (!w.branch) w.branch = { v: 1, round: 0, pending: null, c: { run: 0, best: 0, both: 0, bothBest: 0, open: 0, blunders: 0, lastBlunder: -1, closed: 0 } }; return w.branch; };
+const ensure = (st) => { const w = st.world; if (!w.branch) w.branch = { v: 1, round: 0, pending: null, c: { run: 0, best: 0, both: 0, bothBest: 0, open: 0, blunders: 0, lastBlunder: -1, closed: 0, red: 0 } }; return w.branch; };
 const opened = (st) => !!(rulesOf(st).v6 && st.world && st.world.opened && st.world.opened[6] != null);
 const ix = (st, shekels) => mulDiv(S(shekels), st.macro.cpiPpm, 1000000);
 const idx = (st, a, x) => mulDiv(x, st.macro.cpiPpm, a.cpiAt);
@@ -94,7 +94,7 @@ export function confirmOpen(st, pid) {
   if (partner === 'own') pay(st, K('own'), 'branch', 'השותף — הסניף נשאר רק שלך', 'X:partnership:share', ix(st, B.ownFee));
   const a = { id, kind: 'stake', type: 'branch', status: 'active', name: 'הסניף השני', sub: (hashStr(st.seed + ':br6sub:' + p.round) >>> 0) & 0xfffff, since: st.clock.day, price: book, book, liquidation: 0, cpiAt: st.macro.cpiPpm,
     model: { rev: q.rev, cogsBp: q.cogsBp, rent: q.rent, wages: q.wages, other: q.other }, breakLease: B.leaseExitMonths, months: 0, round: p.round, total: { in: 0, net: 0, rev: 0 }, last: null, history: [],
-    br: { site: p.site, split: p.split, splitAt: st.month - B.moveEvery, visit: 0, cid: pr.proposal.id, parts: { fit: q.fit, stock: q.stock, dep: q.dep }, mgr: null, mgrLeft: null, partner,
+    br: { site: p.site, split: p.split, splitAt: st.month, visit: 0, cid: pr.proposal.id, parts: { fit: q.fit, stock: q.stock, dep: q.dep }, mgr: null, mgrLeft: null, partner,
       rivalK: B.rival.from + ((hashStr(st.seed + ':br6rival:' + p.round) >>> 0) % B.rival.span), rival: null, sat: -1, mood: 0 } };
   a.liquidation = liquidOf(a);
   st.assets.push(a); w.round = p.round;
@@ -151,6 +151,12 @@ export function answerRival(st, how) {
   if (how === 'service') { r.bp = B.rival.serviceBp; a.br.serviceDebt = (a.br.serviceDebt | 0) + B.rival.serviceBlocks; }
   r.how = how; return { ok: true, how, bp: r.bp };
 }
+/** An opening promotion (once per branch): a small cost now, a little more turnover for `promoMonths`. */
+export function promo(st) {
+  const a = branchOf(st); if (!a) return { ok: false, reason: 'no-branch' };
+  if (a.br.promo != null) return { ok: false, reason: 'used' };
+  pay(st, 'm' + st.month + ':br:' + a.id + ':promo', 'branch', 'מבצע פתיחה בסניף', 'X:business:other', ix(st, B.promo.cost)); a.br.promo = a.months + 1; return { ok: true };
+}
 /** A lease rise the landlord asks for: the rent goes up by `bp` (the contract's monthly amount; the notice and the penalty follow it). */
 export function riseRent(st, bp = B.rentRiseBp) {
   const a = branchOf(st), c = a && contractOf(st, a.br.cid); if (!c || c.status !== 'active') return { ok: false, reason: 'no-branch' };
@@ -176,7 +182,8 @@ export function monthResult(st, a, k = a.months + 1) {
   }
   const dip = !e && br.mgrLeft != null && st.month - br.mgrLeft < B.mgrLeftDipBp.length ? B.mgrLeftDipBp[st.month - br.mgrLeft] : 0;
   const rv = br.rival && k >= br.rival.from && k <= br.rival.until ? br.rival.bp : 0;
-  let rev = pctBp(pctBp(pctBp(idx(st, a, a.model.rev), seasonBp(a.sub, k)), rampBp(T, k)), B.splits[br.split].fillBp);
+  const pr = br.promo != null && k >= br.promo && k < br.promo + B.promo.months ? B.promo.bp : 0;
+  let rev = pctBp(pctBp(pctBp(idx(st, a, a.model.rev), seasonBp(a.sub, k)), rampBp(T, k + 0)), B.splits[br.split].fillBp); rev = pr ? pctBp(rev, 10000 + pr) : rev;
   rev = pctBp(pctBp(pctBp(pctBp(rev, own + boost), demand), 10000 - dip), 10000 - rv);
   const goods = pctBp(rev, a.model.cogsBp), rent = rentOf(st, a), wages = e ? 0 : idx(st, a, a.model.wages), other = idx(st, a, a.model.other), staff = e ? monthCost(e) : 0;
   const profit0 = rev - goods - rent - wages - other - staff - blunder, shop = activeBusiness(st), cut = br.partner === 'all' && shop ? cutOf(st, shop) : null;
@@ -202,6 +209,7 @@ function onMonth(st, it) {
   c.run = ok && r.managed && r.visit <= B.maxVisit ? c.run + 1 : 0; if (c.run > c.best) c.best = c.run;
   c.both = ok && shop && shop.last && shop.last.net >= 0 ? c.both + 1 : 0; if (c.both > c.bothBest) c.bothBest = c.both;
   if (k > c.open) c.open = k;
+  c.red = r.net < 0 ? c.red + 1 : 0;
   if (r.blunder > 0) { c.blunders += 1; c.lastBlunder = st.month; }
   if (st.chapter) { st.chapter.bizNet += r.net; st.chapter.bizRan += 1; }
   schedule(st, { id: 'br:' + a.id + ':m' + (k + 1), due: it.due + MD, kind: ITEM, data: { asset: a.id, k: k + 1, label: 'תוצאות הסניף השני' } }, { late: true });
@@ -250,6 +258,7 @@ export function act(st, op, arg, arg2) {
   if (op === 'split') return setSplit(st, arg);
   if (op === 'rival') return answerRival(st, arg);
   if (op === 'rent') return riseRent(st, arg || B.rentRiseBp);
+  if (op === 'promo') return promo(st);
   if (op === 'close') return closeBranch(st, 'player');
   if (op === 'mood') { const a = branchOf(st), m = a && mgrOf(st, a); return { ok: !!m && moodStaff(st, m.slot, arg | 0) }; }
   return { ok: false, reason: 'bad-op' };
@@ -262,6 +271,7 @@ export function storyValue(key, st) {
     case 'brRun': return w ? w.c.run : 0;
     case 'brBlunderAgo': return w && w.c.lastBlunder >= 0 ? st.month - w.c.lastBlunder : 99;
     case 'brVisit': return a ? a.br.visit : 0;
+    case 'brRed': return w ? w.c.red : 0;
     default: return null;
   }
 }
@@ -271,7 +281,9 @@ export function storyAtom(c, st) {
   switch (k) {
     case 'branch': return !!a;
     case 'brFree': return canOpen(st, 'near').ok;
-    case 'brMgr': return !!a && !!mgrOf(st, a);
+    case 'brFreeFar': return canOpen(st, 'far').ok;
+    case 'brOpenable': return canOpen(st, 'near').reason === 'cannot-afford' || canOpen(st, 'near').ok;
+    case 'brMgr': { const m = a && mgrOf(st, a); return !!m && (x == null || m.slot === x); }
     case 'brNoMgr': return !!a && !mgrOf(st, a);
     case 'brRival': return !!a && !!a.br.rival && !a.br.rival.how && a.months >= a.br.rival.from;
     case 'brFar': return !!a && a.br.site === 'far';

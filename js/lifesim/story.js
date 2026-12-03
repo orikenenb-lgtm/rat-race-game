@@ -45,6 +45,9 @@ import { livingTable } from './sim/credit.js';
 import { CH5_EVENTS } from './content/events/ch5_all.js';       // [ch5]
 import { CH5_RULES, CH5_ROLES } from './content/people_ch5.js';       // [ch5]
 import { storyValue as staffValue, storyAtom as staffAtom } from './sim/staff.js';       // [ch5]
+import { CH6_EVENTS } from './content/events/ch6_all.js';       // [ch6]
+import { CH6_RULES, CH6_ROLES } from './content/people_ch6.js';       // [ch6]
+import { storyValue as branchValue, storyAtom as branchAtom } from './sim/branch.js';       // [ch6]
 
 export const STORY_V = 1;
 export const CARD_BP = 4000;       // chance that a free month draws a base card at all (the rest are quiet months)
@@ -53,10 +56,10 @@ export const DROP_GRACE = 2;       // a follow-up whose conditions do not hold w
 /** A number in [0,1) that depends only on the game seed and a tag (no stream is consumed). */
 export const seedU = (seed, tag) => mix32((seed >>> 0) ^ mix32(hashStr('story:' + tag))) / 4294967296;
 
-const BY_ID = Object.freeze(Object.fromEntries([...EVENTS, ...SIGNAL_EVENTS, ...LATER_EVENTS, ...CH5_EVENTS].map((e) => [e.id, e])));
+const BY_ID = Object.freeze(Object.fromEntries([...EVENTS, ...SIGNAL_EVENTS, ...LATER_EVENTS, ...CH5_EVENTS, ...CH6_EVENTS].map((e) => [e.id, e])));
 // THE LATER CHAPTERS (content/events/ch2_*.js, ch3_*.js, dream.js · content/people_later.js) exist only for a life on
 // rules >= LATER_RULES. An older life keeps its pool, its cast, its turns and therefore every draw, byte for byte.
-const ALL_EVENTS = Object.freeze([...EVENTS, ...LATER_EVENTS, ...CH5_EVENTS]), ALL_TURNS = Object.freeze([...TURNS, ...LATER_TURNS]);
+const ALL_EVENTS = Object.freeze([...EVENTS, ...LATER_EVENTS, ...CH5_EVENTS, ...CH6_EVENTS]), ALL_TURNS = Object.freeze([...TURNS, ...LATER_TURNS]);
 export const laterOn = (st) => (st.rules | 0) >= LATER_RULES;
 const poolOf = (st) => (laterOn(st) ? ALL_EVENTS : EVENTS), turnsOf = (st) => (laterOn(st) ? ALL_TURNS : TURNS);
 /** The people of the later chapters join an existing cast without a draw: a `mirror` role is the other parent of the life. */
@@ -74,6 +77,15 @@ function castCh5(st, S) {
     if (S.people[role.id]) continue;
     const taken = new Set(Object.values(S.people).map((p) => p.name)), pool = NAMES.filter((n) => !taken.has(n));
     S.people[role.id] = { id: role.id, name: pool[Math.floor(seedU(st.seed, 'cast5:' + role.id) * pool.length)], g: role.g, present: true, met: role.met, closeness: role.closeness, trust: role.trust, memory: [], left: null };
+  }
+}
+/** [ch6] The people of chapter 6 join an existing cast once the chapter is open (rules ≥ 6), by a hash of the seed and the role. */
+function castCh6(st, S) {
+  if ((st.rules | 0) < CH6_RULES || !st.world || !st.world.opened || st.world.opened[6] == null) return;
+  for (const role of CH6_ROLES) {
+    if (S.people[role.id]) continue;
+    const taken = new Set(Object.values(S.people).map((p) => p.name)), pool = NAMES.filter((n) => !taken.has(n));
+    S.people[role.id] = { id: role.id, name: pool[Math.floor(seedU(st.seed, 'cast6:' + role.id) * pool.length)], g: role.g, present: true, met: role.met, closeness: role.closeness, trust: role.trust, memory: [], left: null };
   }
 }
 export const eventById = (id) => BY_ID[id] || null;
@@ -148,7 +160,7 @@ function value(key, st, S, x) {
     case 'staked': return S.assets[a] && S.assets[a].status === 'active' ? Math.floor(S.assets[a].stake / AG) : 0;
     case 'ptnMonths': { const c = ptnOf(st); return c ? Math.max(0, st.month - c.pt.since) : 0; }          // chapter 4: months of the running partnership
     case 'energy': return st.time && Number.isInteger(st.time.energy) ? st.time.energy : 7;
-    default: { const v = staffValue(key, st); if (v != null) return v; throw new Error('story: unknown number "' + key + '"'); }       // [ch5]
+    default: { const v = staffValue(key, st); if (v != null) return v; const v6 = branchValue(key, st); if (v6 != null) return v6; throw new Error('story: unknown number "' + key + '"'); }       // [ch5] [ch6]
   }
 }
 function atom(c, st, S, x) {
@@ -178,7 +190,7 @@ function atom(c, st, S, x) {
     case 'shockRecent': return (!!st.shock && st.shock.quiet > 0) || (Array.isArray(st.log) && st.log.some((e) => e.t === 'shock' && st.month - e.m <= 2));
     case 'arrears': return st.arrears.balance > 0;
     case 'overdraft': return st.overdraft.balance > 0;
-    default: { const v = staffAtom(c, st); if (v != null) return v; throw new Error('story: unknown condition "' + c + '"'); }       // [ch5]
+    default: { const v = staffAtom(c, st); if (v != null) return v; const v6 = branchAtom(c, st); if (v6 != null) return v6; throw new Error('story: unknown condition "' + c + '"'); }       // [ch5] [ch6]
   }
 }
 /** One condition: alternatives separated by "|" ; a leading "!" negates an alternative. Before the story exists only the
@@ -249,6 +261,7 @@ function run(st, S, ev, vr, src, list, r5, out) {
     else if (e.meet) S.people[e.meet].met = true;
     else if (e.leave) { const p = S.people[e.leave]; p.present = false; p.left = m; S.flags[e.leave + '_left'] = m; }
     else if (e.back) { const p = S.people[e.back]; p.present = true; p.left = null; delete S.flags[e.back + '_left']; S.flags[e.back + '_back'] = m; }
+    else if (e.branch) out.push({ type: 'branch', op: e.branch[0], arg: e.branch[1], arg2: e.branch[2], src });       // [ch6] open / manager / visit / split / rival / rent / close (sim/branch.js through ctx.branch)
     else if (e.staff) out.push({ type: 'staff', op: e.staff[0], arg: e.staff[1], arg2: e.staff[2], src });       // [ch5] hire / raise / mood / dismiss / stall (sim/staff.js through ctx.staff)
     else if (e.oppEnd) { if (S.opp.ended == null) { S.opp.ended = m; S.opp.outcome = e.oppEnd; } }
     else if (e.follow) {                                    // {follow: {id, after:[lo,hi], chanceBp?, else?: {id, after}}}
@@ -401,7 +414,7 @@ export function step(st, ctx = {}) {
   const events = [], effects = [];
   if (st.status !== 'active') return { events, effects };
   const S = init(st, ctx), m = st.month;
-  if (laterOn(st)) { castLater(S); castCh5(st, S); }
+  if (laterOn(st)) { castLater(S); castCh5(st, S); castCh6(st, S); }
   const u = ctx.u || {};
   for (const k of ['card', 'followUp', 'variant', 'delay']) if (!(u[k] >= 0 && u[k] < 1)) throw new Error('story.step: input.u.' + k + ' must be a number in [0,1)');
   const gate = CARD_BP / 10000, uPick = u.card < gate ? u.card / gate : 0;      // one number: "is there a card" and "which"
@@ -552,7 +565,7 @@ export function obligations(st) {
 export function peopleView(st, ctx = {}) {
   const S = st.story; if (!S || !S.people) return [];
   const form = ctx.form || formOf(st), T = (x) => renderText(x, st, { id: 'people' }, null, form);
-  return [...ROLES, ...LATER_ROLES, ...CH5_ROLES].filter((role) => S.people[role.id]).map((role) => { const p = S.people[role.id]; return { id: p.id, role: two(role.name, p.g), name: p.name, present: castOk(st, S, p.id), met: p.met, left: p.left, closeness: p.closeness, trust: p.trust, title: p.title ? T('{title:' + p.id + '}') : null, wants: T(role.wants), limit: T(role.limit), helps: T(role.helps), remembers: T(role.remembers), memory: p.memory.slice(-5) }; });
+  return [...ROLES, ...LATER_ROLES, ...CH5_ROLES, ...CH6_ROLES].filter((role) => S.people[role.id]).map((role) => { const p = S.people[role.id]; return { id: p.id, role: two(role.name, p.g), name: p.name, present: castOk(st, S, p.id), met: p.met, left: p.left, closeness: p.closeness, trust: p.trust, title: p.title ? T('{title:' + p.id + '}') : null, wants: T(role.wants), limit: T(role.limit), helps: T(role.helps), remembers: T(role.remembers), memory: p.memory.slice(-5) }; });
 }
 
 /** Every rule a healthy story state obeys. → list of problems ([] = healthy). */
@@ -588,6 +601,7 @@ export function hook(st, ctx) {
     else if (e.type === 'energy') { if (ctx.addEnergy) ctx.addEnergy(e.delta, e.label); }
     else if (e.type === 'ptn') { if (ctx.partner && typeof ctx.partner[e.op] === 'function') ctx.partner[e.op](...e.args); }
     else if (e.type === 'staff') { if (ctx.staff) ctx.staff.act(e.op, e.arg, e.arg2); }       // [ch5]
+    else if (e.type === 'branch') { if (ctx.branch) ctx.branch.act(e.op, e.arg, e.arg2); }       // [ch6]
     else if (e.type === 'asset') {
       if (ctx.asset) {                                          // CONTRACT-story v1.2: a real asset in the simulation's books
         if (e.op === 'open') ctx.asset.open(e.id, e.name, e.amount, e.memo); else if (e.op === 'yield') ctx.asset.yield(e.id, e.value, e.memo); else ctx.asset.close(e.id, e.back, e.memo);

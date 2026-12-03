@@ -39,6 +39,7 @@ export const BRANCH = Object.freeze({
   maxRounds: 2,                           // a life opens a branch at most twice (a closed one can be tried again, once)
   maxVisit: 1,                            // the lesson: a branch that runs while the owner spends at most this many blocks a month
   rentRiseBp: 800,
+  promo: Object.freeze({ cost: 700, bp: 900, months: 2 }),   // an opening promotion, once: ₪ at the start price level · turnover bp · months
 });
 export const WORDS = Object.freeze({
   title: 'הסניף השני',

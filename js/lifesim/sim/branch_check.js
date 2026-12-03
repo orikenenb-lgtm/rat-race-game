@@ -5,7 +5,7 @@ export function problems(st) {
   const out = [], bad = (t) => out.push('branch: ' + t), isInt = Number.isSafeInteger, w = st.world && st.world.branch;
   if (w) {
     if (!isInt(w.round) || w.round < 0 || w.round > BRANCH.maxRounds || !w.c) bad('shape');
-    else for (const k of ['run', 'best', 'both', 'bothBest', 'open', 'blunders', 'closed']) if (!isInt(w.c[k]) || w.c[k] < 0) bad('c.' + k);
+    else for (const k of ['run', 'best', 'both', 'bothBest', 'open', 'blunders', 'closed', 'red']) if (!isInt(w.c[k]) || w.c[k] < 0) bad('c.' + k);
   }
   for (const a of Array.isArray(st.assets) ? st.assets : []) if (a && a.type === 'branch') {
     const b = a.br;
