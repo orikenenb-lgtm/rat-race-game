@@ -132,7 +132,7 @@ async def run_3d(b, size):
         check(sc, 'turn chip exists, aria-live polite', chip and chip['live'] == 'polite', chip)
         tb = await pg.evaluate("""() => [...document.querySelectorAll('#boardTools button')].map(b => ({ id: b.id, name: b.getAttribute('aria-label'), vis: !!b.getClientRects().length,
           w: b.getBoundingClientRect().width, h: b.getBoundingClientRect().height }))""")
-        check(sc, 'board tools: "מבט ראשי" + tile list buttons, named, ≥ 40 px', len([x for x in tb if x['vis']]) == 2 and all(x['name'] and x['w'] >= 40 and x['h'] >= 40 for x in tb if x['vis']), tb)
+        check(sc, 'board tools: "מרכז עליי" + tile list + "מצלמה אוטומטית" buttons, named, ≥ 40 px', len([x for x in tb if x['vis']]) == 3 and all(x['name'] and x['w'] >= 40 and x['h'] >= 40 for x in tb if x['vis']), tb)
     # --- tile tap → sheet
     t = await tile_point(pg)
     if t:
