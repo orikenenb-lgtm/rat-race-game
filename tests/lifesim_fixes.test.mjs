@@ -384,7 +384,7 @@ const loanOfProp = (st, p) => st.loans.find((l) => l.id === p.loanId) || null;
   const pt = wv.countries.find((c) => c.id === 'pt'), offerLine = pt.opportunities.find((o) => o.id === 'offer-flat_pt').lines.find((x) => /שער היום/.test(x));
   ok(/€1 = ₪\d\.\d\d\./.test(offerLine), 'K the offer abroad shows the rate with agorot: ' + offerLine);
   const il = wv.countries.find((c) => c.id === 'il'), gr = wv.countries.find((c) => c.id === 'gr');
-  ok(J(il.chapters) === '[1,2]' && il.chaptersPlanned.length >= 5 && !il.chapters.some((n) => n > 3) && J(gr.chapters) === '[]' && J(gr.chaptersPlanned) === '[8]', 'K a country lists the BUILT chapters that play in it; planned ones are listed apart, as planned');
+  ok(J(il.chapters) === '[1,2,5]' && il.chaptersPlanned.length >= 5 && !il.chapters.some((n) => n > 3 && n !== 5) && J(gr.chapters) === '[]' && J(gr.chaptersPlanned) === '[8]', 'K a country lists the BUILT chapters that play in it; planned ones are listed apart, as planned');
   P.buy(st, P.genOffer(st, 'storage', 1), {}); P.buy(st, P.genOffer(st, 'storage', 3), {}); I.buyFund(st, S(5000));
   const k = L.world.worldView(st).countries.find((c) => c.id === 'il').kindsText;
   ok(/2 נכסים מניבים/.test(k) && !/2 נכס מניב( |$)/.test(k) && /יחידות בקרן/.test(k) && !/1 יחידות/.test(k), 'K the plural: ' + k);
