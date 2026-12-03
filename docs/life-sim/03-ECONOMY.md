@@ -1348,3 +1348,18 @@ Record: `docs/life-sim/data/chapters-200-r6.json`. 180 months (not 144) so a lif
 - Orders per life 6–35; write-offs in 21–71 % of lives (greedy highest). Goal knobs in `CHAPTER8_GOALS`: `reserve` 6 months, `clean` 24, `sources` 9 months, `grow` months 6 with `baseBp5` 7500, `expo` 6 months at 4 months of household spending.
 - Money knobs in `ECON.v6.exp` (packs, shipping, risk by terms, `rec`, macro stress, haircut 10 % / 50 %, `chaseDays` 60, hedge 1.5 %, letter of credit 1.2 %). Credit outcomes are hashes of the life (G7).
 - Known miss: careful is a little easy on the middle/rich business and mixed tracks, greedy a little hard off the career track; the same trade-off as chapter 7, not tuned further.
+
+## Chapter 9 — a household with a child (balance, rules 6, `--ch9=on`)
+
+`node tools/lifesim-chapters.mjs --ch9=on --seeds=200 --months=216 --styles=cautious,greedy` (chapters 5–8 stand in as copies of 4; chapter 9 opens at the end of 4, which for career lives is around month 120, so the run is 216 months; about 9 minutes). Lives that reach the chapter, completion %, all tracks pooled per background:
+
+| style | rich | middle | poor | target |
+|---|---|---|---|---|
+| cautious | 82 % (n=883) | 59 % (n=732) | 36 % (n=656) | middle met, rich met (≤ 85), poor 36 (a little under 40) |
+| greedy | 44 % (n=596) | 26 % (n=425) | 8 % (n=280) | 25–60 pooled: 30 % met; poor greedy mostly misses the plan |
+
+- Six goals, five needed, `plan` is the `must` (paper + funded deposit + protection for 12 months). `grow` (3 months, 15 % of the opening net worth) is almost never met by the bots, so a pass means all five others at the same time; `reserve` 10 months of the household's own costs is the knob that separates rich from poor (9 months: middle 74–89 %, 12 months: poor 13–22 %).
+- Per track (cautious, pooled backgrounds): career 20–28 %, career+ 46–93 %, assets 20–94 %, business 37–92 %, mixed 42–95 %; the rich lives are over 90 % on every track but career (relative goals cannot separate them). `sources` has a second way for a salary track: one source that covers the whole household month for a year (`strong4` 100 %).
+- Costs in `ECON.v6.fam`: child 1,600 / 3,200 / 2,000 / 1,700 ₪ by age band, allowance 170 ₪, leave up to 4 months at 60 % pay, a hash-drawn pause of the pay slip in 40 % of households (4 months at 50 %), policies 3.5 % / 7 % of the household month (cover 50 % / 75 % of the missing net pay for 3 / 6 months after a 6-month wait), child deposit 4–12 %, early withdrawal fee 5 %, the paper 15 %, the parents' help 5 / 9 / 14 %.
+- Exploit probes (tests I): buying and ending a policy in a loop and a deposit and early take-out loop never beat the same life without them; a reload cannot re-roll the pause.
+- Known miss: the cautious poor lives are a little hard (36 %), the greedy poor lives are hard (8 %): they never keep the two-month cushion the policy path needs.
