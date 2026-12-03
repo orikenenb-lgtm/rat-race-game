@@ -127,7 +127,7 @@ export const CH11_BASE = Object.freeze([
     choices: [
       { id: 'thanks', kind: 'other', label: 'להודות, ולהשאיר את זה פתוח', later: '"תודה. {g:אני יודע|אני יודעת} שזה שם." לפעמים זה כל מה שצריך לשמוע, ועדיין לא צריך יותר.', effects: [{ rel: ['family', 1] }, { trust: ['family', 1] }, { flag: 'rc_family' }] },
       { id: 'tell', kind: 'check', label: 'לספר איך המצב באמת', later: 'שעה בשיחה. {name:family} {g.family:מקשיב|מקשיבה} ולא נבהל. לא יוצא מזה כסף, ויוצא משהו שקשה להסביר, שקט.', effects: [{ time: 1 }, { rel: ['family', 1] }, { trust: ['family', 1] }, { mem: ['family', 'helped_time'] }, { flag: 'rc_family' }] },
-      { id: 'no', kind: 'decline', label: 'להגיד שמסתדרים בינתיים, וזה נכון', later: '{name:family} משאיר את זה כך. "בסדר. ההצעה לא פגה."', effects: [{ flag: 'rc_family' }] },
+      { id: 'no', kind: 'decline', label: 'להגיד שמסתדרים בינתיים, וזה המצב', later: '{name:family} משאיר את זה כך. "בסדר. ההצעה לא פגה."', effects: [{ flag: 'rc_family' }] },
     ], wait: 1, default: 'no' },
 
   // ---------------------------------------------------------------- the end of it
