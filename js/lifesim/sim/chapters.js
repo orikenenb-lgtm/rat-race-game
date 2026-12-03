@@ -31,7 +31,7 @@ import { carryCost } from './property.js';
 import { lessonHeld, partnerBestMonths } from './partnership.js';
 import { render, formOf } from '../lang.js';
 import { CH5_HOLDS, CH5_PROGRESS } from './staff_goals.js';       // [ch5]
-import { CH6_HOLDS, CH6_PROGRESS } from './branch_goals.js';     // [ch6]
+import { CH6_HOLDS, CH6_PROGRESS, tick6 } from './branch_goals.js';     // [ch6]
 
 export { CHAPTERS, chapterOf, TRACKS, remember, goalsFor };
 /** The goals of chapter `ch` that this life counts (its rules number decides — content/chapters/index.js goalsFor). */
@@ -110,6 +110,7 @@ export function updateChapters(st, netSalary, missedNow, more = {}) {
   // one strong source: what work and business brought this month covered everything the household spent, 1.2 times over
   const sg = ch.goals.find((g) => g.strong4); if (sg && v4(st)) { const earned = netSalary + (more.bizNet | 0), spent = spentIn(st, st.month); if (earned > 0 && earned * 10000 >= spent * sg.strong4.bp) gw.c.strong = (gw.c.strong | 0) + 1; }
   if (mo.delegated || (w.bizProfit === st.month)) gw.c.lead += 1;
+  if (ch.n === 6 && rulesOf(st).v6) tick6(st, gw, mo);                                  // [ch6] the second route of its lesson
   const goals = goalsOfLife(st, ch);
   for (const g of goals) {
     const ok = !!HOLDS[g.kind](st, g, gw, now);

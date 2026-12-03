@@ -26,6 +26,7 @@ export const STAFF = Object.freeze({
   stall: Object.freeze({ id: 'stall5', price: 7500, rev: 13500, cogsBp: 5800, rent: 1800, wages: 2400, other: 600 }),   // ₪, start price level
   absentWhy: Object.freeze(['חופש', 'מילואים', 'סיבה אישית']),
   maxActive: 2,
+  maxHires: 2, rehireWait: 2,   // a slot can be hired again after its person left (at most `maxHires` times in a life, `rehireWait` months after the end) — a fee is paid every time, so a loop never makes money
 });
 /** The Hebrew words. A text with a {g:…} token reaches the screen through lang.render. */
 export const WORDS = Object.freeze({

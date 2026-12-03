@@ -106,7 +106,11 @@ withSeam(() => {
     // in the trial: nothing is owed and it ends at once
     const t = life(7); SF.hire(t, 'f'); months(t, 1); const e = t.world.staff.list[0]; const x0 = LG.sumPrefix(t, 'X:business:severance');
     const d = SF.dismiss(t, 'f'); ok(d.ok && d.ended, 'D in the trial the employment ends at once'); eq(LG.sumPrefix(t, 'X:business:severance') - x0, 0, 'D …with no severance'); eq(e.status, 'ended', 'D …and the employee is ended');
-    eq(SF.hire(t, 'f').reason, 'used', 'D the same slot is not hired again'); healthy(t, 'D after a dismissal in the trial');
+    eq(SF.hire(t, 'f').reason, 'too-soon', 'D the same slot is not hired again at once'); healthy(t, 'D after a dismissal in the trial');
+    // re-hire (so a life whose two slots are used up can still get a manager): after the wait, a fee again, at most STAFF.maxHires in a life, never a gain from the loop
+    months(t, 2); const c0 = t.household.cash, f0 = LG.sumPrefix(t, 'X:business:hiring'); const h2 = SF.hire(t, 'f'); ok(h2.ok && h2.id !== e.id, 'D after the wait the slot can be filled again'); ok(t.household.cash < c0, 'D …and a fee is paid again');
+    eq(SF.activeStaff(t).length, 1, 'D …one active employee in that slot'); eq(SF.dismiss(t, 'f').ended, true, 'D …who can be dismissed in the trial'); ok(LG.sumPrefix(t, 'X:business:hiring') > f0, 'D a hire-and-dismiss loop only costs (a fee every time)'); months(t, 2);
+    eq(SF.hire(t, 'f').reason, 'used', 'D a slot is hired at most twice in a life'); healthy(t, 'D after a re-hire');
     // after the trial: a month of notice, wages go on, then the severance of full years only
     const n = life(7); SF.hire(n, 'm'); months(n, 14); const en = n.world.staff.list[0]; ok(en.status === 'active', 'D the experienced employee is still here at month 14'); const wage = en.wage, mths = en.months;
     ok(mths >= 12, 'D tenure ' + mths); const d2 = SF.dismiss(n, 'm'); ok(d2.ok && d2.notice, 'D after the trial it is a notice, not the end'); eq(SF.dismiss(n, 'm').repeat, true, 'D a second dismissal is a repeat');

@@ -5,11 +5,12 @@ export function problems(st) {
   const s = st.world && st.world.staff; if (!s) return [];
   const out = [], bad = (t) => out.push('staff: ' + t), isInt = Number.isSafeInteger;
   if (!Array.isArray(s.list) || !s.c || !isInt(s.next)) { bad('shape'); return out; }
-  const ids = new Set(), slots = new Set();
+  const ids = new Set(), slots = new Set(), per = {};
   for (const e of s.list) {
     if (!e || typeof e.id !== 'string' || ids.has(e.id)) { bad('id'); continue; }
     ids.add(e.id);
-    if (!STAFF.slots[e.slot] || slots.has(e.slot)) bad('slot ' + e.id); slots.add(e.slot);
+    per[e.slot] = (per[e.slot] | 0) + 1;
+    if (!STAFF.slots[e.slot] || per[e.slot] > STAFF.maxHires || (e.status === 'active' && slots.has(e.slot))) bad('slot ' + e.id); if (e.status === 'active') slots.add(e.slot);
     for (const k of ['wage', 'months', 'morale', 'late', 'owe', 'sev', 'since', 'raises']) if (!isInt(e[k]) || e[k] < 0) bad(k + ' ' + e.id);
     if (e.morale > STAFF.moraleMax || e.status !== 'active' && e.status !== 'ended') bad('status ' + e.id);
     const c = Array.isArray(st.contracts) ? st.contracts.find((x) => x && x.id === e.cid) : null;

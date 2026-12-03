@@ -62,15 +62,17 @@ export function quote(st, slot) {
     `דמי גיוס: ${fmt(fee)}.`];
   return { ok: true, slot, role: sl.role, wage, employerBp: STAFF.employerBp, employerCost: extra, monthly: wage + extra, fee, trialMonths: STAFF.trialMonths, noticeMonths: STAFF.noticeMonths, boostBp: sl.boostBp, lines };
 }
-/** May this life hire into this slot now? → {ok:true} | {ok:false, reason: 'rules'|'chapter'|'bad-slot'|'inactive'|'arrangement'|'no-business'|'no-person'|'used'|'too-many'|'cannot-afford'} */
+/** May this life hire into this slot now? → {ok:true} | {ok:false, reason: 'rules'|'chapter'|'bad-slot'|'inactive'|'arrangement'|'no-business'|'no-person'|'used'|'too-soon'|'too-many'|'cannot-afford'} */
 export function canHire(st, slot, feePaid = false) {
   if (!rulesOf(st).v6) return { ok: false, reason: 'rules' };
   if (!opened(st)) return { ok: false, reason: 'chapter' };
   if (!STAFF.slots[slot]) return { ok: false, reason: 'bad-slot' };
   if (st.status !== 'active') return { ok: false, reason: 'inactive' };
   if (st.arrangement) return { ok: false, reason: 'arrangement' };
-  const s = staffOf(st), have = s && s.list.find((e) => e.slot === slot);
-  if (have) return { ok: false, reason: have.status === 'active' ? 'exists' : 'used' };         // one person for each slot, once in a life: nobody is hired, fired and hired again
+  const s = staffOf(st), had = s ? s.list.filter((e) => e.slot === slot) : [];
+  if (had.some((e) => e.status === 'active')) return { ok: false, reason: 'exists' };
+  if (had.length >= STAFF.maxHires) return { ok: false, reason: 'used' };                       // a slot can be filled again after its person left, but not for ever: `maxHires` in a life,
+  if (had.some((e) => !e.ended || st.month - e.ended.m < STAFF.rehireWait)) return { ok: false, reason: 'too-soon' };       // not at once, and a fee every time — a hire-and-dismiss loop only ever costs
   if (!shopOf(st)) return { ok: false, reason: 'no-business' };
   if (!peopleOf(st)[STAFF.slots[slot].person]) return { ok: false, reason: 'no-person' };
   if (activeStaff(st).length >= STAFF.maxActive) return { ok: false, reason: 'too-many' };
@@ -79,15 +81,15 @@ export function canHire(st, slot, feePaid = false) {
   return { ok: true };
 }
 /**
- * Hire (once per slot; a repeat returns the stored result). The contract is proposed and confirmed here, the fee is paid, the first
+ * Hire (a slot can be filled again after its person left — STAFF.maxHires, STAFF.rehireWait; a repeat returns the stored result). The contract is proposed and confirmed here, the fee is paid, the first
  * payroll is scheduled. → {ok:true, id, slot, wage, repeat?} | {ok:false, reason}
  */
 export function hire(st, slot, feePaid = false) {
-  const s0 = staffOf(st), have = s0 && s0.list.find((e) => e.slot === slot);
+  const s0 = staffOf(st), have = s0 && s0.list.find((e) => e.slot === slot && e.status === 'active');
   if (have && have.status === 'active') return { ok: true, repeat: true, id: have.id, slot, wage: have.wage };
   const can = canHire(st, slot, feePaid); if (!can.ok) return can;
   const a = shopOf(st), sl = STAFF.slots[slot], q = quote(st, slot), s = ensure(st);
-  const pr = propose(st, { tag: 'emp:' + slot, kind: 'employment', party: sl.person, dir: 'pay', monthly: 0, noticeMonths: STAFF.noticeMonths, asset: a.id, label: sl.title });
+  const pr = propose(st, { tag: 'emp:' + slot + (s.list.some((x) => x.slot === slot) ? ':' + s.list.filter((x) => x.slot === slot).length : ''), kind: 'employment', party: sl.person, dir: 'pay', monthly: 0, noticeMonths: STAFF.noticeMonths, asset: a.id, label: sl.title });
   if (!pr.ok) return { ok: false, reason: 'contract-' + pr.reason };
   const cf = confirm(st, pr.proposal.id); if (!cf.ok) return { ok: false, reason: 'contract-' + cf.reason };
   const e = { id: 'e' + s.next++, slot, role: sl.role, cid: pr.proposal.id, shop: a.id, wage: q.wage, since: st.month, months: 0, morale: STAFF.moraleStart, late: 0, owe: 0, abs: false, why: null,
@@ -100,7 +102,7 @@ export function hire(st, slot, feePaid = false) {
   return { ok: true, id: e.id, slot, wage: e.wage };
 }
 const byId = (st, id) => { const s = staffOf(st); return s ? s.list.find((e) => e.id === id) || null : null; };
-const bySlot = (st, slot) => { const s = staffOf(st); return s ? s.list.find((e) => e.slot === slot) || null : null; };
+const bySlot = (st, slot) => { const s = staffOf(st), l = s ? s.list.filter((e) => e.slot === slot) : []; return l.find((e) => e.status === 'active') || l[l.length - 1] || null; };
 
 /* ---------------------------------------------------------------- the payroll (the clock item) */
 // the arrangement's "minimum" is for the household: a payroll never uses it — so the bypass is only the flag, put back at once

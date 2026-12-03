@@ -3,11 +3,11 @@
 // What is NEW: a second place that has to run when the owner is somewhere else — and somebody who decides there. Six counted goals, five needed;
 // ONE is the lesson and carries `must: true` (G4): six months in a row in which the branch ended in profit, with a manager, while the owner gave it at
 // most one block a month. Its route for every track: a life whose work is elsewhere opened the small stall in chapter 5 and can open its branch;
-// a career life reaches the others its own way (career level 3 for the last goal). Thresholds are relative (G5): a month is `growUnit`, the
+// a career or mixed life has no free blocks for visits, so the SAME lesson has a second route (`leadMonths`): six months in a row in which something ran without them — a team they lead at work (job level `leadLevel`, delegation) or a property managed by an agent that left a profit (sim/branch_goals.js tick6; the path is recorded in the chapter's working memory, c.path6). Thresholds are relative (G5): a month is `growUnit`, the
 // growth is at least a share of the net worth the chapter opened with, the rent of the cushion is the branch's own rent.
 export const CHAPTER6_GOALS = Object.freeze([
-  { id: 'runs', kind: 'branchrun', must: true, tracks: ['business', 'career', 'assets'], keep: 'once', months: 6, maxVisit: 1,
-    text: 'הסניף עובד גם בלעדיך: שישה חודשים ברצף ברווח, עם מנהל, ובלי יותר מבלוק אחד בחודש שלך שם' },
+  { id: 'runs', kind: 'branchrun', must: true, tracks: ['business', 'career', 'assets'], keep: 'once', months: 6, maxVisit: 1, leadMonths: 6, leadLevel: 3,
+    text: 'הסניף עובד גם בלעדיך: שישה חודשים ברצף ברווח, עם מנהל, ובלי יותר מבלוק אחד בחודש שלך שם. או: שישה חודשים ברצף שבהם משהו רץ בלעדיך — צוות שאתה מוביל בעבודה (דרגה 3), או נכס שסוכן מנהל ומשאיר רווח' },
   { id: 'both', kind: 'bothprofit', tracks: ['business', 'career'], keep: 'once', months: 6, level: 3,
     text: 'שני המקומות ברווח: שישה חודשים ברצף שבהם גם החנות וגם הסניף הסתיימו ברווח אחרי כל העלויות, או דרגה 3 בעבודה' },
   { id: 'alive', kind: 'alive', tracks: ['business', 'assets'], keep: 'once', months: 12, level: 3,

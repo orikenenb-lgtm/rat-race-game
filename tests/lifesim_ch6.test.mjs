@@ -280,6 +280,21 @@ const withSide = (st, n) => { if (!st.time.last) st.time.last = { m: st.month, b
   }
   eq([bad, unbalanced], [0, 0], `N ${lives} lives × 72 months with two places: healthy, books balanced (closed ${closed}, costly decisions ${blunders})`);
 }
+/* ---------------------------------------------------------------- P. a life must never be stuck in chapter 6: the second route of the lesson (team at work / a property run by an agent), a manager after both slots ended */
+{
+  const { tick6 } = await import('../js/lifesim/sim/branch_goals.js');
+  const st = life(7, { hire: null }); const gw = st.world.goals[6]; gw.c.lead6 = 0;
+  for (let i = 0; i < 5; i++) tick6(st, gw, { delegated: true }); tick6(st, gw, { delegated: false }); eq([gw.c.lead6, gw.c.lead6Best], [0, 5], 'P a month with nothing that runs without the player resets the run, the best stays');
+  for (let i = 0; i < 6; i++) tick6(st, gw, { delegated: true }); eq([gw.c.lead6Best, gw.c.path6], [6, 2], 'P six months of a property run by an agent: held, recorded as the rental path');
+  ok(L.problems(st).length === 0, 'P the counters are integers (the save checks them)');
+  const t = life(9, { hire: null }); t.job = t.job || { id: 'x', level: 3 }; t.job.level = 3; t.world.career.top = 3; const g2 = t.world.goals[6];
+  for (let i = 0; i < 6; i++) tick6(t, g2, { delegated: false }); eq([g2.c.path6, g2.c.lead6Best], [3, 6], 'P six months leading a team at work (job level 3): held, recorded as the team path');
+  const nob = life(11, { hire: null }); nob.assets = nob.assets.filter((a) => a.kind !== 'business'); nob.world.goals[6].c.lead6Best = 6; months(nob, 1);
+  ok(nob.world.goals[6].done.runs != null, 'P a life with no business and no branch holds the lesson by the team/rental path'); eq(goalsOf(nob, 6).rows.find((r) => r.id === 'runs').have >= 6, true, 'P the goal row shows the second route');
+  // a manager when both slots have been used and ended
+  const u = life(7, { hire: 'f' }); SF.hire(u, 'm'); SF.dismiss(u, 'f'); SF.dismiss(u, 'm'); months(u, 3);
+  const o = BR.act(u, 'open', 'near', 'even'); ok(o.ok, 'P the branch opens'); const m1 = BR.act(u, 'mgr', 'f'); ok(m1.ok && m1.kind === 'hired', 'P a manager can be hired into a slot that ended earlier'); healthy(u, 'P after the re-hire');
+}
 /* ---------------------------------------------------------------- O. the 3D place: the branch cards in the work-cafe dressed as the second branch, the download budget */
 {
   const { statSync, readFileSync: rf } = await import('node:fs'), { join, dirname } = await import('node:path'), { fileURLToPath } = await import('node:url');
