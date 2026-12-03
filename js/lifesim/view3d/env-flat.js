@@ -51,8 +51,8 @@ export const FLAT = Object.freeze({
     { key: 'lamp', kit: (b) => floorLampKit(b), at: [-1.98, -2.7], foot: [0.3, 0.3], prop: 'floor_lamp' },
     { key: 'low-table', kit: (b) => coffeeTableKit(b), at: [-0.88, -1.1], yaw: PI / 2, foot: [1.0, 0.64], prop: 'coffee_table' },
     { key: 'table', kit: (b) => tableTwoKit(b), at: [1.55, -1.4], yaw: PI / 2, foot: [1.1, 0.86], prop: 'dining_table_two' },
-    { key: 'chair-a', kit: (b) => foldingChairKit(b), at: [0.66, -1.4], yaw: PI / 2, foot: [0.42, 0.4], prop: 'folding_chair', propYaw: PI },
-    { key: 'chair-b', kit: (b) => foldingChairKit(b), at: [1.55, -2.43], yaw: 0, foot: [0.42, 0.4], prop: 'folding_chair', propYaw: PI },
+    { key: 'chair-a', kit: (b) => foldingChairKit(b), at: [0.82, -1.4], yaw: PI / 2, foot: [0.42, 0.4], prop: 'folding_chair', propYaw: PI },
+    { key: 'chair-b', kit: (b) => foldingChairKit(b), at: [1.55, -2.255], yaw: 0, foot: [0.42, 0.4], prop: 'folding_chair', propYaw: PI },
     { key: 'boxes-a', kit: (b) => boxStackKit(b, { n: 3 }), at: [1.99, -0.42], foot: [0.58, 0.42], prop: 'moving_boxes' },
     { key: 'boxes-c', in: ['moving-in'], kit: (b) => boxStackKit(b, { n: 1 }), at: [-0.2, -2.5], yaw: -0.1, foot: [0.58, 0.42] },
     { key: 'suitcase', in: ['moving-in'], kit: (b) => suitcaseKit(b), at: [-1.75, -0.17], yaw: 0.3, foot: [0.32, 0.26], prop: 'suitcase' },
@@ -67,11 +67,11 @@ export const FLAT = Object.freeze({
     kitchen: { pos: [-1.6, 1.45, -3.7], stand: [-1.4, -3.05], face: PI, range: 0.9 },
     fridge: { pos: [-0.2, 1.1, -3.68], stand: [-0.2, -3.05], face: PI, range: 0.9 },
     washer: { pos: [0.52, 1.1, -3.68], stand: [0.52, -3.05], face: PI, range: 0.9 },
-    table: { pos: [1.55, 1.05, -1.4], stand: [0.98, -0.52], face: PI / 2, range: 0.9, seat: { at: [1.08, -1.4], face: PI / 2 } },
+    table: { pos: [1.55, 1.05, -1.4], stand: [0.98, -0.52], face: PI / 2, range: 0.9, seat: { at: [1.24, -1.4], face: PI / 2, table: { h: 0.75, edge: -0.12 } } },
     mattress: { pos: [-1.74, 0.6, -1.9], stand: [-0.95, -2.1], face: -PI / 2, range: 0.9 },
   }),
   NPC: Object.freeze({
-    spot: { pos: [2.0, -3.1], yaw: -0.6 }, seat: { stand: [1.0, -2.6], at: [1.55, -1.98], face: 0 }, centre: [0.4, -2.0], greet: true,
+    spot: { pos: [2.0, -3.1], yaw: -0.6 }, seat: { stand: [1.0, -2.6], at: [1.55, -1.835], face: 0, table: { h: 0.75, edge: -0.12 } }, centre: [0.4, -2.0], greet: true,
     castOf: (c) => (c && c.g === 'f' ? 'friend-f' : 'friend-m'),      // [life-int] the friend's own form
     label: (c) => (c && c.name ? c.name + ' · ' : '') + (c && c.g === 'f' ? 'חברה' : 'חבר'),
   }),
@@ -83,7 +83,7 @@ export const FLAT = Object.freeze({
   }),
   CAMERA_BOX: Object.freeze([-6, 1.6, 0.5, 6, 20, 30]),
   /** The same light as the shop's inside (stage.js STAGE_LIGHTS.interior): one small window, so no extra exposure. */
-  LIGHT: Object.freeze({ bg: 0x80776a, exposure: 1.0, hemi: [0xffecd6, 0x9a8870, 1.3], key: [0xffe4c0, 1.9, [1.6, 8, 5.5]], fill: [0xffe2c4, 0.5, [-4, 3, 3]] }),
+  LIGHT: Object.freeze({ bg: 0x80776a, exposure: 1.04, hemi: [0xffecd6, 0x9a8870, 1.3], key: [0xffe4c0, 1.9, [1.6, 8, 5.5]], fill: [0xffe2c4, 0.5, [-4, 3, 3]] }),
   HINT: 'הקשה על הרצפה — ללכת. הקשה על נקודה — לגשת אליה.',
   DRESSINGS,
   /** Which dressing a scene view asks for: `place.variant` ('moving-in' | 'settled'); anything else is 'moving-in'. Pure. */

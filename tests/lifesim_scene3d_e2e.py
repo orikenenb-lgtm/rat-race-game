@@ -232,6 +232,22 @@ async def sec_blocked(b):
     check(a['reason'] in cap.replace('\u2068', '').replace('\u2069', '') and not h['travelling'] and core(before) == core(await state(pg)) and (await flow(pg)) == 'scene-active', f'blocked: a tap on it shows the Hebrew reason from the scene view ("{cap}"), walks nowhere and changes nothing')
     await shot(pg, 'blocked_390'); await ctx.close()
 
+# ---------------------------------------------------------------- [life-env3] a tap lands on the marker it was aimed at (tap-guard.js, shared with the room stage)
+async def sec_tap(b):
+    ctx, pg = await enter_shop(b, P390, name='tap', touch=True); await pg.evaluate("document.getElementById('ls3dSlot').scrollIntoView({ block: 'start' })"); await pg.wait_for_timeout(200); await adv(pg, 0.5)
+    await ev(pg, f"{ST}.debug.freeze(true)"); box = await pg.locator('#lsStage').bounding_box(); A = [p for p in await ev(pg, f"{ST}.debug.points()") if p['shown']][0]; x, y = A['x'], A['y']
+    await ev(pg, f"{ST}.debug.tap.grace(60000)"); s0 = await ev(pg, f"{ST}.debug.tap.stats()"); nx, ny = (x + 90 if x < box['width'] / 2 else x - 90), (y + 70 if y < box['height'] / 2 else y - 70)
+    moved = await ev(pg, f"{ST}.debug.tap.reflow('{A['id']}', {nx}, {ny})"); await pg.touchscreen.tap(box['x'] + x, box['y'] + y); s1 = await ev(pg, f"{ST}.debug.tap.stats()"); h = await ev(pg, f"{ST}.debug.hero()")
+    check(moved and s1['fired'] == s0['fired'] + 1 and s1['late'] == s0['late'] + 1 and s1['last']['id'] == A['id'] and (h['pending'] == A['id'] or h['travelling']), f'tap: the race reproduced on the shop street — the marker {A["id"]} moved away just before the finger came down on its old spot, and the tap is still that marker\'s (pending {h["pending"]})')
+    await ev(pg, f"{ST}.debug.tap.grace(-1)"); await ev(pg, f"{ST}.debug.freeze(false)"); await arrive(pg); await adv(pg, 0.4)
+    pts = [p for p in await ev(pg, f"{ST}.debug.points()") if p['shown']]
+    if pts:
+        C = pts[-1]
+        await pg.mouse.move(box['x'] + C['x'], box['y'] + C['y']); await pg.mouse.down(); held = await ev(pg, f"{ST}.debug.tap.held()"); before = {p['id']: (p['x'], p['y'], p['shown']) for p in await ev(pg, f"{ST}.debug.points()")}; await adv(pg, 1.0)
+        during = {p['id']: (p['x'], p['y'], p['shown']) for p in await ev(pg, f"{ST}.debug.points()")}; await pg.mouse.up(); s2 = await ev(pg, f"{ST}.debug.tap.stats()")
+        check(held and during == before and s2['last']['id'] == C['id'] and s2['fired'] == s1['fired'] + 1, f'tap: while a pointer is held down the {len(before)} markers of the street stand still, and the release is the tap of the marker it came down on ({C["id"]})')
+    await ctx.close()
+
 # ---------------------------------------------------------------- keyboard only
 async def sec_keys(b):
     ctx, pg = await enter_shop(b, DESK, name='keys')
@@ -461,19 +477,30 @@ async def sec_phone(b):
             await shot(pg, f'{name}_phone_chip_open'); await pg.locator(f'#lsStage [data-menu-point="{inm[0]}"]').tap(); h = await adv(pg, 0.4)
             check(items == len(inm) and small == 0 and (h['travelling'] or h['pending'] or (await flow(pg)) != 'scene-active' or await pg.locator('#lsResult').count()), f'phone {name}: the chip lists the {items} points that found no free spot (44 px rows); choosing one does what its point does')
         else: check(True, f'phone {name}: every point found a free spot at the door (no chip needed)')
+        # [life-int2] the owner's name line at the counter: whole — wrapped / shrunk, never ellipsised (the seventh place of tests/lifesim_int2_e2e.py `tags`)
+        await ev(pg, f"{ST}.debug.place(0.9, -2.5, 3.14)"); await adv(pg, 1.2); await pg.wait_for_timeout(100); ow = await ev(pg, f"{ST}.debug.owner()")
+        t = await pg.evaluate("""(() => { const t = document.querySelector('#lsStage .s3-name'); if (!t || t.hidden) return null; const cs = getComputedStyle(t), r = t.getBoundingClientRect(), s = t.parentElement.getBoundingClientRect(), pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom), lh = parseFloat(cs.lineHeight), rg = document.createRange(); rg.selectNodeContents(t); const tr = rg.getBoundingClientRect();
+          return { text: t.textContent, ellipsis: cs.textOverflow === 'ellipsis' && cs.overflow !== 'visible', nowrap: cs.whiteSpace === 'nowrap', clipX: t.scrollWidth > t.clientWidth + 1, clipY: t.scrollHeight > t.clientHeight + 1, textOut: tr.left < r.left - 1 || tr.right > r.right + 1 || tr.bottom > r.bottom + 1, font: parseFloat(cs.fontSize), lines: Math.round((t.clientHeight - pad) / lh), inside: r.left >= s.left - 0.5 && r.right <= s.right + 0.5 && r.top >= s.top - 0.5 }; })()""")
+        check(t and t['text'] == ow['label'] and not t['ellipsis'] and not t['nowrap'] and not t['clipX'] and not t['clipY'] and not t['textOut'] and t['font'] >= 12 and t['lines'] <= 2 and t['inside'], f'phone {name}: at the counter the owner\'s name line "{t and t["text"]}" is whole — {t and t["lines"]} line(s) at {t and t["font"]} px, no ellipsis ({t})')
+        await shot(pg, f'{name}_phone_owner_tag')
         await ctx.close()
     # a reaction is seen: the picture stays on screen while the list of offers is used
     ctx, pg = await enter_shop(b, P390, name='phone-sticky', touch=True); await tap_point(pg, 'way-in', True); await arrive(pg); await owner_ready(pg)
     await pg.click('[data-sec="offer"]'); await pg.locator('[data-action="offer-500"]').scroll_into_view_if_needed(); r = await pg.evaluate("() => { const r = document.getElementById('ls3dSlot').getBoundingClientRect(), b = document.querySelector('[data-action=\"offer-500\"]').getBoundingClientRect(); return [r.top, r.bottom, b.top, innerHeight]; }")
     check(r[0] >= -1 and r[1] > 260 and r[2] >= r[1] - 1, f'phone 390: with the list of offers in use the picture is still on screen (it spans {r[0]:.0f}…{r[1]:.0f} px, the offer button starts at {r[2]:.0f})')
-    await pg.click('[data-action="offer-500"]'); await confirm(pg); await adv(pg, 0.6); ow = await ev(pg, f"{ST}.debug.owner()"); h = await ev(pg, f"{ST}.debug.hero()"); o = (await state(pg))['scenes']['list']['shop-1']['offers'][0]
+    # [life-int2] the stage's clock is frozen from the offer to the read: the reaction starts when the answer reaches the picture and is
+    # then 0.6 s old by the scene's own clock — not by however long the confirm dialog and a busy machine took (the player's clip had ended once)
+    await ev(pg, f"{ST}.debug.freeze(true)")
+    try:
+        await pg.click('[data-action="offer-500"]'); await confirm(pg); await adv(pg, 0.6); ow = await ev(pg, f"{ST}.debug.owner()"); h = await ev(pg, f"{ST}.debug.hero()"); o = (await state(pg))['scenes']['list']['shop-1']['offers'][0]
+    finally: await ev(pg, f"{HAS} && {ST}.debug.freeze(false)")
     check(ow['clip'] in ('success', 'disappointment', 'talk') and h['clip'] in ('success', 'disappointment'), f'phone 390: both react to the answer to the offer (accepted: {o["accepted"]} → the owner plays "{ow["clip"]}", the player "{h["clip"]}")')
     await adv(pg, 0.6); await shot(pg, '390_phone_offer_reaction_page', slot=False); await ctx.close()
 
 # ---------------------------------------------------------------- what the scene downloads, per tier (asserted)
 async def sec_budget(b):
     out = {}
-    for q, limit in (('low', 2.5), ('medium', 4.0), ('high', 99)):
+    for q, limit in (('low', 2.5), ('medium', 4.0), ('high', 99)):   # MiB (2^20 bytes), the one unit of every lifesim download budget; the `…MB` keys of download-scene3d.json are MiB too
         ctx, pg = await new_page(b, P390, name='budget-' + q, touch=True, prefs={'q3d': q, 'skipIntro': True}); sizes = {}
         async def on_resp(r, sizes=sizes):
             u = r.url
@@ -484,7 +511,7 @@ async def sec_budget(b):
         await opening(pg); await to_shop(pg); await pg.wait_for_timeout(300); entry = dict(sizes)
         await owner_ready(pg); await pg.wait_for_function(f"{ST}.stats().props.loaded + {ST}.stats().props.failed === {ST}.stats().props.wanted", timeout=TO); await pg.wait_for_timeout(500)
         e = sum(entry.values()) / 1048576; t = sum(sizes.values()) / 1048576; out[q] = {'entryMB': round(e, 2), 'entryFiles': len(entry), 'totalMB': round(t, 2), 'totalFiles': len(sizes), 'models': {k: v for k, v in sizes.items() if k.endswith('.glb')}}
-        check(t <= limit and any(k.endswith({'low': '-lo.glb', 'medium': '-md.glb', 'high': 'hero-n.glb'}[q]) for k in entry), f'budget {q}: the scene downloads {t:.2f} MB in {len(sizes)} files in all — three.js, the scene code, the player, the owner, the props; uncompressed, as this server sends them{"" if limit > 50 else f" (limit {limit} MB)"}; {e:.2f} MB of it had arrived a moment after the street could be walked')
+        check(t <= limit and any(k.endswith({'low': '-lo.glb', 'medium': '-md.glb', 'high': 'hero-n.glb'}[q]) for k in entry), f'budget {q}: the scene downloads {t:.2f} MiB in {len(sizes)} files in all — three.js, the scene code, the player, the owner, the props; uncompressed, as this server sends them{"" if limit > 50 else f" (limit {limit} MiB)"}; {e:.2f} MiB of it had arrived a moment after the street could be walked')
         await ctx.close()
     DATA['budget'] = out; json.dump(out, open(os.path.join(ROOT, 'docs', 'life-sim', 'data', 'download-scene3d.json'), 'w'), indent=1)
 
@@ -555,7 +582,7 @@ async def main():
     os.makedirs(SHOT, exist_ok=True)
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=FB.chrome_args('offline', ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--js-flags=--expose-gc']))
-        secs = [('lazy', lambda: sec_lazy(b)), ('path', lambda: sec_path(b, P390, '390', True)), ('path', lambda: sec_path(b, DESK, '1280', False, 5, 'rich', 'point', 'f')), ('blocked', lambda: sec_blocked(b)), ('keys', lambda: sec_keys(b)), ('walls', lambda: sec_walls(b)),
+        secs = [('lazy', lambda: sec_lazy(b)), ('path', lambda: sec_path(b, P390, '390', True)), ('path', lambda: sec_path(b, DESK, '1280', False, 5, 'rich', 'point', 'f')), ('blocked', lambda: sec_blocked(b)), ('tap', lambda: sec_tap(b)), ('keys', lambda: sec_keys(b)), ('walls', lambda: sec_walls(b)),
                 ('lite', lambda: sec_lite(b)), ('lost', lambda: sec_lost(b)), ('fail', lambda: sec_fail(b)), ('cycles', lambda: sec_cycles(b)), ('motion', lambda: sec_motion(b)), ('axe', lambda: sec_axe(b)), ('shots', lambda: sec_shots(b)), ('props', lambda: sec_props(b)), ('phone', lambda: sec_phone(b)), ('sizes', lambda: sec_sizes(b)), ('budget', lambda: sec_budget(b)), ('camera', lambda: sec_camera(b)), ('perf', lambda: sec_perf(b))]
         for name, fn in secs:
             if not want(name): continue

@@ -102,7 +102,7 @@ Only one scene is alive at a time. Leaving a scene disposes its geometry, textur
 | Real-time shadows | none (blob) | character only, 1024 | character + key props, 2048 soft |
 | Pixel ratio cap | 1 | 1.5 | 2 |
 | GPU texture memory | ≤ 48 MB | ≤ 96 MB | ≤ 192 MB |
-| Download: character / scene / shared clips | ≤ 1 MB / ≤ 1.5 MB / ≤ 0.6 MB | ≤ 1.5 / ≤ 2.5 / ≤ 1 MB | ≤ 2.5 / ≤ 4 / ≤ 1 MB |
+| Download: character / scene / shared clips | ≤ 1 MiB / ≤ 1.5 MiB / ≤ 0.6 MiB | ≤ 1.5 / ≤ 2.5 / ≤ 1 MiB | ≤ 2.5 / ≤ 4 / ≤ 1 MiB |
 | Frame-rate goal | playable stills + light motion | 30 fps steady | 60 fps |
 
 LOD: three character LODs generated in the pipeline; scene LOD only for the street. Loading is progressive: the UI is usable
@@ -570,11 +570,11 @@ code, player, owner, props — uncompressed, as the test server sends them; `dat
 
 | Tier | Total | Files | Character models (bytes) |
 |---|---|---|---|
-| low | 2.37 MB | 17 | hero-n-lo.glb 463,244, shop-owner-f-lo.glb 459,708 |
-| medium | 3.71 MB | 24 | hero-n-md.glb 879,628, shop-owner-f-md.glb 809,780 |
-| high | 4.8 MB | 26 | hero-n.glb 1,162,288, shop-owner-f.glb 1,124,816 |
+| low | 2.37 MiB | 17 | hero-n-lo.glb 463,244, shop-owner-f-lo.glb 459,708 |
+| medium | 3.71 MiB | 24 | hero-n-md.glb 879,628, shop-owner-f-md.glb 809,780 |
+| high | 4.8 MiB | 26 | hero-n.glb 1,162,288, shop-owner-f.glb 1,124,816 |
 
-Asserted in `tests/lifesim_scene3d_e2e.py` (`budget`): low ≤ 2.5 MB, medium ≤ 4 MB.
+Asserted in `tests/lifesim_scene3d_e2e.py` (`budget`): low ≤ 2.5 MiB, medium ≤ 4 MiB.
 
 | Viewport | Tier | Zone | Canvas | Median frame ms | p95 ms | Draw calls | Triangles (with shadow pass) | Geometries / textures / programs | Shadow map |
 |---|---|---|---|---|---|---|---|---|---|

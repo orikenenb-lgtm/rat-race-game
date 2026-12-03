@@ -1,4 +1,5 @@
-// מסלול חיים — UI: a story card that happens in a 3D ROOM (view3d/stage-room.js: `home-room`, `flat-first`).
+// מסלול חיים — UI: a story card that happens in a 3D ROOM (view3d/stage-room.js: `home-room`, `flat-first`; [life-int2] and the
+// four work / Lisbon places `work-cafe`, `office-open`, `meet-room`, `lisbon-street`, whose environment module is fetched with it).
 // The room is a second way to LOOK at the card on the table. The card itself — its text and its choices — is always on the
 // page under it, and it is the complete, accessible way to answer: the picture has two points, and each is also a button of
 // the card ("לענות ל…" brings the focus to the choices; "לסגור את התמונה" removes the picture). Nothing is decided in 3D.
@@ -9,6 +10,10 @@ import { reducedMotion } from '../../../motion.js';
 import { storyPlace } from '../../story_place.js';
 
 const STAGE_MOD = '../../view3d/stage-room.js', LOAD_GUARD_MS = 40000;
+// [life-int2] the four work / Lisbon places are environments handed to the room stage as data (04c §2): their module is fetched
+// next to the stage, only when that place is really shown; on the Lisbon street the player is ten years older (hero-<form>-30)
+const ENV_MODS = { 'work-cafe': '../../view3d/env-cafe.js', 'office-open': '../../view3d/env-office.js', 'meet-room': '../../view3d/env-meet.js', 'lisbon-street': '../../view3d/env-lisbon.js' };
+const AGED = ['lisbon-street'];
 const QUALITY = ['auto', 'high', 'medium', 'low'];
 const FAIL = { 'no-webgl': 'המכשיר הזה לא מציג תלת־ממד.', 'load-failed': 'קובצי התמונה לא הגיעו (אולי אין חיבור).', 'load-timeout': 'טעינת התמונה נמשכה יותר מדי.', 'context-lost': 'התצוגה התלת־ממדית נעצרה.' };
 const P = { stage: null, host: null, status: 'none', reason: null, instance: null, token: 0, mod: null, importFailed: false, closed: null, guard: null, gl: null };
@@ -24,7 +29,11 @@ function drop() {
 /** Bring the keyboard and the eye to the choices of the card — what the point on the person does, and its button. */
 export function toChoices(ctx) {
   const first = document.querySelector('#lsStory .ls-choice:not([aria-disabled="true"])') || document.querySelector('#lsStory .ls-choice') || document.getElementById('lsStoryH');
-  if (first) { first.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' }); first.focus({ preventScroll: true }); }
+  if (first) { first.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' }); first.focus({ preventScroll: true });
+    // [life-int2] a tap on a marker the player stands next to fires at pointerup (view3d/tap-guard.js); the browser's own mousedown
+    // of that tap comes after it and focuses the marker — give the focus back to the choice if that happens within the tap
+    const host = P.host, back = (e) => { if (host && host.contains(e.target) && first.isConnected) first.focus({ preventScroll: true }); };
+    if (host) { host.addEventListener('focusin', back); setTimeout(() => host.removeEventListener('focusin', back), 600); } }
   ctx.announce('האפשרויות של הכרטיס. בוחרים אחת מהן.');
 }
 function start(ctx, v) {
@@ -32,11 +41,12 @@ function start(ctx, v) {
   P.status = 'loading'; P.reason = null; P.instance = v.instance;
   const fail = (reason) => { if (token !== P.token) return; P.failedFor = v.instance; drop(); P.status = 'failed'; P.reason = reason; ctx.announce((FAIL[reason] || 'התמונה לא נפתחה.') + ' הכרטיס עצמו כאן, ושום דבר לא אבד.'); ctx.redraw(); };
   P.guard = setTimeout(() => fail('load-timeout'), LOAD_GUARD_MS);
-  (P.mod = P.mod || import(STAGE_MOD)).then((m) => {
+  const envMod = ENV_MODS[v.place.env];                            // [life-int2]
+  Promise.all([P.mod = P.mod || import(STAGE_MOD), envMod ? import(envMod) : null]).then(([m, e]) => {
     if (token !== P.token || !P.host || !P.host.isConnected) { if (token === P.token) { P.status = 'none'; clearTimeout(P.guard); } return null; }
     const stage = P.stage = m.createStage(P.host, {
-      env: v.place.env, background: v.place.background, variant: v.place.variant, cast: v.cast[0], quality: QUALITY.includes(p.q3d) ? p.q3d : 'auto', reducedMotion: reducedMotion(), intro: false, skipExit: true,
-      hero: 'hero-' + (['m', 'f'].includes(ctx.st.person && ctx.st.person.gender) ? ctx.st.person.gender : 'n'),
+      env: v.place.env, def: e ? e.DEF : undefined, background: v.place.background, variant: v.place.variant, cast: v.cast[0], quality: QUALITY.includes(p.q3d) ? p.q3d : 'auto', reducedMotion: reducedMotion(), intro: false, skipExit: true,   // [life-int2] def
+      hero: 'hero-' + (['m', 'f'].includes(ctx.st.person && ctx.st.person.gender) ? ctx.st.person.gender : 'n') + (AGED.includes(v.place.env) ? '-30' : ''),   // [life-int2] -30
       onAction: (id) => { if (id === 'answer') toChoices(ctx); else if (id === 'plain') story3d.close(ctx); },
       onSay: (text) => ctx.announce(text), onLost: (reason) => fail(reason),
       onTier: () => {},                                             // the card's picture keeps the tier it opened with

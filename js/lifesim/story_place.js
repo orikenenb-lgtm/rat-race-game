@@ -5,11 +5,13 @@
 //   storyPlace(st, card) → null (no room for this card in this life: the plain card) | the view
 // The room never decides anything: `answer` only brings the player to the list of choices, `plain` closes the picture.
 import { STORY_PLACES, PLACE_CAST, SETTLED_AFTER } from './content/story_places.js';
+import { workPlace, hasWorkPlace } from './story_place_work.js';   // [life-int2] the work / meeting / Lisbon places
 
 const BG = ['rich', 'middle', 'poor'];
 /** Is the life at the place the card is told in? The family home: living there. The flat: a rented place of one's own or a room. */
 const atPlace = (st, env) => { const h = st.household.housing; return env === 'home-room' ? h.kind === 'family' : h.kind === 'rent' || h.kind === 'room'; };
 export function storyPlace(st, card) {
+  if (card && hasWorkPlace(card.id)) return workPlace(st, card);   // [life-int2]
   const P = card && Object.prototype.hasOwnProperty.call(STORY_PLACES, card.id) ? STORY_PLACES[card.id] : null;
   if (!P || !st || !st.story || !st.story.people) return null;
   const p = st.story.people[P.who]; if (!p || !card.cast.some((c) => c.id === P.who)) return null;
