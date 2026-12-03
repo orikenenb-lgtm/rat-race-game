@@ -1301,33 +1301,21 @@ lives in a room for a decade; the random style is in a room 35–47 % of its mon
 current month's own costs, so a cheap room on the day the goal is checked counts double. Its net worth is still ₪52–90K
 above the random one on four tracks and level on the assets track (₪252K against ₪254K).
 
-## Chapter 4 "שותף אמיתי" — completion among lives that reach it (rules 6, `tools/lifesim-chapters.mjs --seeds=200 --months=180`, story on)
+## Chapters 4 and 5 — completion among lives that reach each (rules 6, `tools/lifesim-chapters.mjs --seeds=200 --months=180`, story on, 5 tracks pooled)
 
-Record: `docs/life-sim/data/chapters-200-r6.json`. 180 months (not 144) so a life that opens chapter 4 late still has its year. Share of lives that opened chapter 4 and completed it (n = lives that reached it):
+Record: `docs/life-sim/data/chapters-200-r6.json` (75 cells, 15,000 lives, 0 unhealthy). Chapters are played in order 4 → 5: a life reaches chapter 5 through chapter 4, in the months that are left of 180.
 
-| style | rich | middle | poor | target |
-|---|---|---|---|---|
-| steady (careful) | 68 % (967) | 62 % (767) | 57 % (686) | careful 40–70 middle/poor, ≤ 85 rich: met |
-| greedy | 53 % (867) | 37 % (691) | 29 % (516) | 25–60: met |
-| random | 72 % | 66 % | 60 % | — |
-| cautious | 89 % | 81 % | 76 % | above the careful band (misses by 5–11 points; its cushion meets every other goal) |
-| spender | 0 % (few reach it) | 0 % | 0 % | — |
+| style | ch4 rich / middle / poor | ch5 rich / middle / poor | target |
+|---|---|---|---|
+| steady (careful) | 68 / 62 / 57 % (n 967/767/686) | 77 / 67 / 41 % (n 655/475/389) | 40–70 middle/poor, ≤ 85 rich: met |
+| greedy | 53 / 37 / 29 % | 44 / 37 / 26 % (n 456/253/152) | 25–60: met |
+| random | 72 / 66 / 60 % | 48 / 34 / 26 % | — |
+| cautious | 89 / 81 / 76 % | 68 / 57 / 37 % | above the band in chapter 4 (no change); chapter 5 inside it but poor 37 |
+| spender | 0 % (few reach it) | 0 % (none reach it) | — |
 
-- The must goal (a written partnership with an exit clause that lasts, or a clause honoured to the end) is what separates the styles: greedy signs the handshake and gets the lesson only by writing it down later (`ptn paper`, six months).
-- Knobs used: `ECON.v6.partner` (shares 20–30 %, notice 3–6 months, multiples 6–12, lastingMonths 12, lessonMonths 6), reserve 4 months, `grow` as in chapter 3. A longer `lastingMonths` or a harder `grow` would pull cautious down but takes greedy-poor under 25 %; not changed.
-
-## Chapter 5 — עובדים (rules 6)
-
-Measured by `node tools/lifesim-ch5.mjs --seeds=200 --months=72` (story on). Chapter 4 is not on this branch: lives play chapters 1–3 in the
-chapters harness, stop the day chapter 3 is completed, and are put into chapter 5 by the test seam (`tests/lib/lifesim_ch5_seam.mjs`). "reached" is
-the share of lives that completed chapter 3 within 140 months; "done" is the share of those that completed chapter 5 within 72 months.
-- Constants (`content/staff.js`, "הנחת סימולציה"): employer extra 20 %, trial 3 months, notice 1 month, severance one gross month per full year from
-  month 12, late addition 10 %, absence 9 %/month, quit draw 40 % a month when morale <= 1 and out of the trial, morale -1 every 6 months with no raise.
-- Goals: payroll (must), tenure 12, cushion 8 months + 4 of payroll, clean 12, growth (net worth doubles + 14 months outgo), profit streak 9; need 5 of 6.
-- Growth is out of reach for the staffed shop in 72 months (94–99 % miss it), so in practice 5 of the other 5 are needed.
-- First run (200 seeds, quit 25 %, cushion 6+3, before the last tuning): careful rich 71 / middle 80 / poor 71 %; steady 70 / 73 / 68; greedy 48 / 49 / 51;
-  random 50 / 47 / 40. After raising the quit draw to 40 % and the cushion to 8+4 (60 seeds): careful 58 / 74 / 54; greedy 40 / 43 / 31.
-- Against the targets: careful middle 74 % is a little above 40–70 (poor 54 %, rich 58 % <= 85 %); greedy 31–43 % is inside 25–60 %.
-- Why careful still passes: it hires one person late with a large reserve, so only a quit (morale) or a thin-cash cushion stops it.
-- Exploit probes (tests): one hire per slot per life (no hire/fire loop), a reload re-draws nothing (draws are hashed), a dismissed employee costs
-  the notice and the severance. Problems: 0 in every cell.
+- Chapter 4 did not move (the earlier record: 68/62/57 careful, 53/37/29 greedy); its knobs are `ECON.v6.partner`, reserve 4 months, `grow` as in chapter 3.
+- Chapter 5 knobs (`content/chapters/ch5.js`, `content/staff.js`): payroll goal (the `must`) 10 months, tenure 12, clean 9, cushion 12 months of expenses + 6 of payroll, quit draw 30 % at morale <= 1 (was 40 %).
+- Growth goal: `months5: 12` of the player's own growUnit and `baseBp5: 1000` (+10 % of the start). The old +100 % of the start was out of reach for a staffed shop (94–99 % missed it); now 40–70 % of lives that finish the other goals reach it, by track.
+- The harness now plays the staff like a player: stall + hires by style, raises for the careful styles when morale slips, and no longer closes a shop that carries staff (staff cost more than it earns by design: the owner's time is what is bought).
+- By track (steady, middle): business, career, career+ finish 84–91 %; assets and mixed lives hire late or not at all (22 / 50 %).
+- Lives that open chapter 5 late (month 140+) rarely finish within 180 months: this is why greedy and poor are low, not the goals.

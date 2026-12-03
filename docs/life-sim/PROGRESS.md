@@ -997,3 +997,10 @@ Worktree `/home/claude/wt-life-ch`. No chapter content; not pushed, no PR, not d
 - Tests: tests/lifesim_ch5.test.mjs 907 passed, 1 SKIP (the `must` mechanism of G4 belongs to the chapter-4 branch).
 - Merge notes: tests that list planned chapters (contracts B, fixes K, ui_e2e world3) now say chapter 5 is built; chapter 4's branch will touch the same lines.
 
+
+## life-ch — merge of chapter 5 into chapters 4 (2026-12-03, branch `work/life-ch`; not pushed, flag `lifesim` still off)
+- Merged `work/life-rc` (café manager `cafe-manager-f`, auto camera, `--lo-tris`) and `work/life-ch5` (staff engine, 14+5 cards, employee-f/m, customer-f, square `staffday`). Chapters 4 and 5 are built in order for rules 6; `staffday` and `ptn` both live in `chapterChoices`.
+- Conflicts: board (both squares), business month (partner cut + staff payroll in one formula), game / month ctx (`partner` and `staff`), chapters index / ledger kinds / CAST / story effects, story places (PERSON_CAST + own model), the tests that list built chapters (contracts B, fixes K, chapters A/E, ui_e2e world3, recovery ctx, env cast).
+- Café low download 2.45–2.50 MiB with each person (manager 2.494, customer-f 2.497): no cut needed; the env suite now counts employee-f/m and customer-f.
+- Balance (03-ECONOMY): grow = 12 × own unit + 10 % of the start (was +100 %: unreachable), payroll 10, cushion 12+6, quit 30 %; careful 77/67/41, greedy 44/37/26; chapter 4 unchanged. `tools/lifesim-chapters.mjs` plays staff (ch5 columns). Record `data/chapters-200-r6.json`.
+- The `must` test of chapter 5 is no longer skipped. Not done: `tools/lifesim-ch5.mjs` still uses the test seam (superseded by the chapters harness).
