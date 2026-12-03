@@ -125,7 +125,7 @@ export const CH6_BASE = Object.freeze([
     context: '{name:partner} {g.partner:מביא|מביאה} את המספרים של החנות הראשונה. "מאז שנפתח הסניף יש פחות לקוחות כאן. חלק עברו לשם, וחלק לא." אין האשמה, יש שאלה: אם סניף אחד לוקח לקוחות מהשני, למה זה טוב להסכם, ולמי.',
     choices: [
       { id: 'show', kind: 'time', label: 'לשבת איתו על שני הדוחות (שעה)', later: 'שני דוחות על השולחן. אנשים שרואים את אותם מספרים מסכימים יותר ממה שציפו, או חלוקים יותר, אבל על אותם נתונים.', effects: [{ time: 1 }, { trust: ['partner', 1] }, { mem: ['partner', 'shown_numbers'] }, { follow: { id: 'c6_partner_after', after: [2, 3] } }] },
-      { id: 'move', kind: 'other', label: 'להחזיר חלק מהמלאי לחנות הראשונה', later: 'הסניף יקבל פחות, החנות תקבל יותר. ההעברה עולה מעט ואפשר רק פעם ברבעון.', effects: [{ branch: ['split', 'low'] }, { mem: ['partner', 'stock_back'] }, { follow: { id: 'c6_partner_after', after: [2, 3] } }] },
+      { id: 'move', kind: 'other', label: 'להחזיר חלק מהמלאי לחנות הראשונה', later: 'הסניף יקבל פחות, בחנות יישאר יותר. ההעברה עולה מעט ואפשר רק פעם ברבעון.', effects: [{ branch: ['split', 'low'] }, { mem: ['partner', 'stock_back'] }, { follow: { id: 'c6_partner_after', after: [2, 3] } }] },
       { id: 'hold', kind: 'decline', label: 'להגיד שזה חלק מהתחלה של מקום חדש', later: 'ייתכן. מי שאומר "יעבור" צריך שיעבור, אחרת הוא מקבל את השאלה שוב.', effects: [{ mem: ['partner', 'dismissed'] }, { follow: { id: 'c6_partner_after', after: [2, 3] } }] },
     ], wait: 1, default: 'hold' },
 

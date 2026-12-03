@@ -7,7 +7,7 @@
 // growth is at least a share of the net worth the chapter opened with, the rent of the cushion is the branch's own rent.
 export const CHAPTER6_GOALS = Object.freeze([
   { id: 'runs', kind: 'branchrun', must: true, tracks: ['business', 'career', 'assets'], keep: 'once', months: 6, maxVisit: 1, leadMonths: 6, leadLevel: 3,
-    text: 'הסניף עובד גם בלעדיך: שישה חודשים ברצף ברווח, עם מנהל, ובלי יותר מבלוק אחד בחודש שלך שם. או: שישה חודשים ברצף שבהם משהו רץ בלעדיך — צוות שאתה מוביל בעבודה (דרגה 3), או נכס שסוכן מנהל ומשאיר רווח' },
+    text: 'הסניף עובד גם בלעדיך: שישה חודשים ברצף ברווח, עם מנהל, ובלי יותר מבלוק אחד בחודש שלך שם. או: שישה חודשים ברצף שבהם משהו רץ בלעדיך — צוות בהובלה שלך בעבודה (דרגה 3), או נכס שסוכן מנהל ומשאיר רווח' },
   { id: 'both', kind: 'bothprofit', tracks: ['business', 'career'], keep: 'once', months: 6, level: 3,
     text: 'שני המקומות ברווח: שישה חודשים ברצף שבהם גם החנות וגם הסניף הסתיימו ברווח אחרי כל העלויות, או דרגה 3 בעבודה' },
   { id: 'alive', kind: 'alive', tracks: ['business', 'assets'], keep: 'once', months: 12, level: 3,
