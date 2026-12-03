@@ -263,3 +263,10 @@ A card names it with the effect `{ptn: [op, ...args]}`; the hook runs it through
 Conditions: `ptn:active · written · open · ended · shop · venture · dispute · ending`; the number `ptnMonths` (months of the running partnership).
 On rules ≤ 5 every op answers `{ok:false, reason:'rules'}` and writes nothing. The partner's wishes and every roll are hashes of the life (G7): a reload never re-rolls them.
 
+
+## 11. Addendum v1.5 — the second branch of chapter 6 (a stake asset of type 'branch'; nothing above changed)
+
+`ctx.branch` (js/lifesim/sim/branch.js) = `{act(op, a, b)}`; a card names it with the effect `{branch: [op, a, b]}` and never writes state or posts to the ledger.
+Ops: `open` (site near|far, split) · `openOwn` · `mgr` (f|m: promote a staff member or hire) · `visit` (0–1 blocks) · `split` · `rival` (price|service|ignore) · `rent` · `promo` · `close` · `mood`.
+Conditions: `branch · brFree · brFreeFar · brOpenable · brMgr[:slot] · brNoMgr · brRival · brFar · brNear · brPartner · brCanMgr:f|m · brClosed`; numbers `brMonths · brRun · brBlunderAgo · brVisit · brRed`.
+On rules ≤ 5 every op answers `{ok:false, reason:'rules'}`. Rolls (the manager's decisions, the rival) are hashes of the life (G7); every confirm is idempotent (G8).
