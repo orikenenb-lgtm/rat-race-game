@@ -999,3 +999,11 @@ Worktree `/home/claude/wt-life-ch`. No chapter content; not pushed, no PR, not d
 - Story: 14 base + 5 follow-ups (`ch8_base.js`, `ch8_followups.js`), effect `{exp:[…]}`, `ctx.xport` (CONTRACT-story v1.6). 3D: three cards in the meeting room with the aged hero; the buyer is an npc on the mentor model.
 - Tests: ch8 216, contracts 174, story 109, story_ch23 200, fixes 176, recovery 90, int2 80, flags 19, saves 156, preload 221, guard_lint 0, build-edge --check 0, golden6 720x3 rules, golden7 8/8.
 - Balance in 03-ECONOMY (careful mostly met, greedy met on career only). Gaps: no ch5 employee reaction card (ch5 not built); no new Athens place.
+
+## life-ch9 — chapter 9 "משפחה" (branch `work/life-ch9` from `work/life-ch8`, rules 6; not pushed, flag `lifesim` still off)
+
+- Engine `sim/family.js` + leaf `sim/family_cost.js` (record `world.fam`, created lazily; clock item `family-month`): the child's cost by age band is part of `livingCost` (so the arrangement minimum and net-worth goals see it), child allowance, leave and a hash-drawn pause of the pay slip, a policy (contract kind `insurance`, waiting period, share of the missing pay, cap in months), the child's savings (`A:family:save`, early-withdrawal fee), the family paper, the parents' help (contract kind `support`). Words in `content/family.js`; knobs `ECON.v6.fam`.
+- Goals `content/chapters/ch9.js`: 6, need 5, `must` = `plan` held 12 months (paper + funded deposit + protection: policy with a 2-month cushion, or a 6-month cushion). Board square `fam` on errand square 23, with the family panel. Story: 14 base + 5 follow-ups, effect `{fam:[…]}`, `ctx.fam` (CONTRACT-story v1.7).
+- 3D: `home-new` gets a `family` dressing (bunk bed `rooms/bunk_bed.glb`, toys, parents), three cards there, aged hero. The Greek buyer of chapter 8 has its own cast entry (`buyer-m`).
+- Tests: ch9 130, ch8 216, ch7 130, ch4 121, contracts 174, story 109, story_ch23 200, fixes 176, recovery 90, core 173, view3d 283, int2 80, env 1674, golden 30, flags 19, saves 156, preload 221, guard_lint 0, build-edge --check 0, golden6 720x3, golden7 8/8.
+- Balance in 03-ECONOMY. Gaps: chapter 9 opens at the end of 4 in the seam; the bots do not grow net worth, so `grow` is almost never met.
