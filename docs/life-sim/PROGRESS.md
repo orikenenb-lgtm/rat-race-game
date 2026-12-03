@@ -1020,6 +1020,6 @@ Worktree `/home/claude/wt-life-ch`. No chapter content; not pushed, no PR, not d
 
 - Engine `sim/recession.js` (record `world.rec`, clock item `rec-month`): a downturn from the seed (macro bend, tighter overdraft), a committed credit line, asking a landlord/lessor/contract to wait (hashed answer, a loan with a premium), the shop's worker (hours or release), a layoff draw with severance; words in content/recession.js.
 - Goals `content/chapters/ch11.js`: 6, need 5, `must` = `through`. Board square `rec` (generic ring rule: square 6), panel `ls-recession`; story: 14 base + 5 follow-ups, effect `{rec:[…]}`, `ctx.recession` (CONTRACT-story v1.9).
-- 3D: three cards in the meeting room, aged hero; bank adviser = `realtor-f`, landlord = `colleague-m` (no new model).
+- 3D: three cards in the meeting room, aged hero; bank adviser = `realtor-f`, landlord = `buyer-m` (no new model).
 - Also fixed: ch7 `ls-home` class collision (now `ls-ch7home`), ch8 orders panel no longer runs money through `num()`.
 - Tests: tests/lifesim_ch11.test.mjs (180); balance in 03-ECONOMY. Gaps: chapters 5–6 stand-ins; rich cautious 92 %; `grow` rarely met.

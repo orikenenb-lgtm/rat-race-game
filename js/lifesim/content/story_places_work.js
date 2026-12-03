@@ -14,7 +14,7 @@
 // Every place is for lives on the later rules only (LATER_RULES): a life on rules 4 never gets one of these pictures.
 const BUYER = { name: 'הלקוח מיוון', role: 'קונה מאתונה', g: 'm', model: 'buyer-m' };      // [ch9] model: his own cast entry (buyer-m), not the mentor's      // [ch8] the client is a company's buyer: the one person of the call (no story person, G12)
 const ADVISER = { name: 'היועצת מהבנק', role: 'בנק', g: 'f', model: 'realtor-f' };      // [ch11] the bank's business adviser: the one person of the call (no story person, G12)
-const LANDLORD = { name: 'בעל הדירה', role: 'משכיר', g: 'm', model: 'colleague-m' };      // [ch11]
+const LANDLORD = { name: 'בעל הדירה', role: 'משכיר', g: 'm', model: 'buyer-m' };      // [ch11]
 const SUPPLIER = { name: 'הספק מוולנסיה', role: 'איש מכירות', g: 'm', model: 'colleague-m' };      // [ch10] the supplier's salesman: the one person of the call (no story person, G12); colleague-m (char_young_man): no recurring person of the chapter uses it
 const CAFE = 'work-cafe', OFFICE = 'office-open', MEET = 'meet-room', LISBON = 'lisbon-street', HOME = 'home-new';   // [ch7] HOME
 export const WORK_PLACES = Object.freeze({
