@@ -191,3 +191,46 @@ measurement, with its tables: 03-ECONOMY §20.
 | L21 | the one-line squares become two-way choices (§24) | a decision on the square landed on: 0.39 → 0.76 a turn (careful, first 24 turns; the six scheduled turns stay one line) | **shipped** |
 | L22 | a shared room: a flatmate leaves once a year — ₪700 and the room 3 % above the index (§25); the cautious harness style takes a room at the end of the family discount | cautious − random (middle): −6 / −22 / −9.5 / −6 → −0.5 / −1.5 / +2.5 / −3 points (career+, assets, business, mixed) | **shipped** (10 % measured and dropped) |
 | L23 | levers measured and dropped: calls only after missed payments in a row; forced 85 % with 5 % costs; a third missed payment; the card for the fund | — | dropped (tables: /home/claude/audit/depth-runs/sw1–2.txt, sweep runs) |
+
+## 10. The tuning pass (branch `work/life-int`, [life-tune]) — rules 5 changed again (unreleased; rules 3 and 4 byte-identical)
+
+One lever at a time, 100 seeds, story on, 0 unhealthy lives in every run; raw runs `/home/claude/audit/tune-runs/`
+(`x-*.json`, `exp.mjs` sets a lever in memory, `ch.mjs` is a copy of the harness with switchable styles). Greedy is compared
+with the cautious style after L24 (100 seeds). Middle background, borrowing tracks career+ / assets / business / mixed;
+Δmed = greedy median − cautious median, ₪K; p10 = greedy 10th percentile, ₪K (cautious 173 / 90 / 137 / 176); ratio =
+spread p90 − p10 greedy / cautious; f = forced sales by a lender, %; d3 = greedy chapter-3 completion, %.
+
+| # | Lever | Result (100 seeds unless said) | Decision |
+|---|---|---|---|
+| L24 | cautious harness: move back from a room with 6 months in hand and a twentieth to spare (was a fifth) | cautious poor chapter 3: 87–97.5 → 57–74 % (14 months), 38.5–67 % (final, 16 months, 200 seeds); middle 70–83.5 → 58–76 %; also measured: 3 months / a twentieth (same as careful) 53–71 % poor; 6 / a tenth 65–77 %; no room at the end of the family discount 78–94 % poor (the move back is the cause) | **shipped** (6 / a twentieth) |
+| L25a | greedy harness: take a lender's offer only if the household's projected month at today's prime stays ≥ 0 | Δmed −29 / +31 / +83 / +7 → p10 93 / 84 / 97 / 151, f 44 / 36 / 21 / 28 | rejected: lifts the worst tenth out of the target, nb still 99–100 % |
+| L25b | … ≥ ₪1,000 | p10 162 / 139 / 160 / 163, f 29 / 27 / 13 / 22 | rejected (same) |
+| L25c | … counting the rent it will pay when the family discount ends (with / without family support) | Δmed −29 / +68 / +89 / +10, p10 93 / 87 / 97 / 149, ratio 2 of 4 ≥ 1.4, d3 8 / 35 / 26 / 46 (identical with support left out) | rejected |
+| L25 | greedy harness: on the lenders' route it keeps the reserve the goals screen asks for once it has read it (`reserveFocus`; the bank route already did through `cushion()`) | Δmed +34 / +64 / +85 / +21, p10 127 / 103 / 152 / 165, f 29 / 42 / 11 / 32, d3 29 / 21 / 59 / 67 (was 6 / 17 / 21 / 46) | **shipped** — a definition fix; it still takes every offer |
+| L26 | second mortgage prime + 6.5 % → + 5 % (on L25) | Δmed +39 / +87 / +90 / +45, p10 110 / 74 / 166 / 181, ratio 1.52 / 1.41 / 1.44 / 1.22, f 27 / 41 / 10 / 25 | **shipped** |
+| L26b | + 4.5 % (old greedy style) | Δmed −2 / +55 / +69 / +45, f 44 / 44 / 21 / 27, d3 7 / 24 / 19 / 50 | not taken (style fix first) |
+| L26c | every lender − 1.5 points (card 8.5, guarantee 6.5, second 5; old greedy style) | same as + 5 % on the second alone within 7K and 3 points | rejected — the card and the guarantee are not what greed uses on the borrowing tracks |
+| L27a | forced sale 75 % (was 80 %; on L25 + L26) | p10 110 / 86 / 162 / 168 (±13K), median −2…−14K | rejected — a forced life has years to earn back |
+| L27b | collection costs 20 % (was 10 %) | p10 117 / 76 / 161 / 182 | rejected (same) |
+| L27c | a call after the 3rd missed payment (was 2nd; with L25c) | f 27 / 25 / 12 / 12, p10 125 / 137 / 122 / 177 | rejected — fewer catches, a higher worst tenth |
+| L28 | chapter 3 growth: 16 months (was 14); the sentence follows `months5` | human-like cells (steady, cautious, random × middle, poor) inside 40–70 %: 15 → 20 of 30 at 100 seeds; 14 → 16 of 30 in the final 200-seed table; poor careful career 50 → 36 % (100 seeds), 34 % (200) | **shipped** |
+| L28b | 18 months | 22 of 30 inside, but poor careful career 24 %, cautious 28 % | rejected (shuts the poor career track) |
+| L28c | growth ≥ twice the opening net worth (`baseBp5` 20000) | rich careful 47–97 %, but assets middle 38 %, poor 20 % | rejected |
+| L28d | 16 months + 1.5 × the opening net worth | rich careful 58–100 %, poor assets 33 % | rejected |
+
+Final table (200 seeds, every style; `data/chapters-200-r5.json`; 03-ECONOMY §26), middle background, borrowing tracks:
+greedy median ₪379 / 345 / 433 / 417K against cautious ₪332 / 252 / 358 / 360K (Δ +48 / +93 / +75 / +57; before
+−51 / −80 / −20 / −13); greedy p10 ₪117 / 108 / 171 / 181K against ₪165 / 88 / 136 / 156K; ratio 1.46 / 1.33 / 1.26 / 1.16;
+forced 29 / 38.5 / 14.5 / 27.5 %; greedy chapter 3 28 / 26.5 / 56 / 71 % (poor 7.5 / 10.5 / 29.5 / 42.5 %).
+The golden lives of rules 5 changed 78 of 720 hashes, all from L28 (the margin alone changes none: the frozen golden
+players never borrow outside the bank — the commit message of 7674fb8 names both).
+
+Mutation spot-checks: section J read against the pre-tune table (`LIFESIM_J_IN=…full-base.json`) fails 8 checks (the
+cautious and random band, the cautious poor line, the 30-cell count, the 45-cell count, greedy completion, the greedy
+median, the spread line, forced sales); `months5` back to 14 fails lifesim_int (4) and lifesim_fixes (1); the second
+mortgage back to + 6.5 % fails lifesim_depth A (1). Files restored after each (`git status` clean).
+
+What is still not good: the worst tenth of greed stays above the cautious one on three of four middle tracks and never
+inside ₪0–80K; the spread is 1.4 × the cautious one on one track; a rich background completes chapter 3 in 80–100 % of
+careful lives (4 of 15 human-like rich cells at most 85 %); the random style completes it more often than the cautious one
+on four tracks (the goal's month follows the current housing); a poor careful life on the career track completes it in 34 %.

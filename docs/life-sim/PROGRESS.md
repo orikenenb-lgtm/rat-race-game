@@ -871,3 +871,17 @@ Worktree `/home/claude/wt-life-int`. No push, no PR, no deploy. Tables: 03-ECONO
   decision `close-business` — and "talk to the employee"), with `place.variant = 'after-purchase'`. The engine side is
   small (a scene definition with `view()` over `business.businessOf`); the room, its dressing and the employee cast are
   the 3D work.
+
+## The tuning pass — `work/life-int` after 867ba97 (rules 5 changed again; rules 3 and 4 byte-identical)
+
+Worktree `/home/claude/wt-life-int`. No push, no PR, no deploy. Tables: 03-ECONOMY §26, data/balance-log.md §10.
+- **Second mortgage** prime + 5 % (was + 6.5 %). **Chapter 3 growth** 16 months of the household's own costs (was 14; the
+  sentence reads `months5`). Golden lives of rules 5 recorded again.
+- **Harness** (`tools/lifesim-chapters.mjs`): the cautious style moves back from a shared room with the careful twentieth to
+  spare (a fifth kept a poor cautious life in a room for a decade: 86.5–97.5 % chapter 3 → 38.5–67 %); the greedy style keeps
+  the goal's reserve on the lenders' route as it already did on the bank's.
+- **Measured (200 seeds):** greedy median above cautious by ₪48 / 93 / 75 / 57K (middle, borrowing tracks; was −51…−13);
+  forced sales 14.5–38.5 %; greedy chapter 3 26.5–71 % (middle).
+- **Not met:** greedy worst tenth below cautious on 1 of 4 middle tracks, inside ₪0–80K on none; spread ≥ 1.4 × on 1 of 4;
+  rich background ≤ 85 % on 4 of 15 human-like cells; cautious behind random in chapter 3 on four tracks again.
+

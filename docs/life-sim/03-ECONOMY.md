@@ -1042,7 +1042,7 @@ risky (§20.5): the bank's payment limit keeps a leveraged player solvent. The n
   least the fee (₪2,000 on ₪80,000).
 - **The harness** (`tools/lifesim-chapters.mjs`): the greedy style uses every offer — a second mortgage at the agent's
   desk when the bank would not finance the studio, a bank or card loan for the own share it still lacks, a card loan for
-  the fund once the bank is at its limit, a guarantee loan on the business track — and keeps no cushion back for it.
+  the fund once the bank is at its limit, a guarantee loan on the business track — and keeps no cushion back for it (§26 L25: once it has read the goals screen it keeps the reserve the goal asks for).
   cautious and steady never do.
 
 ## 22. The enforced arrangement (rules 5) — `sim/credit.js` `enforce`, `stepGarnish`, `enforcedView`; constants in `ECON.v5.enforced`
@@ -1101,7 +1101,7 @@ family discount ends, and moves back only with six months of the dearer place in
 
 ### 21.1 Measured — 200 seeds × 3 backgrounds × 5 tracks × 5 styles, story on (`data/chapters-200-r5.json`; before: the record of commit 4f291a3)
 
-Terms as shipped: card prime + 10 % (≤ 10 net pays), guarantee prime + 8 %, second mortgage prime + 6.5 % (≤ 45 % of the
+Terms as shipped then (§26: the second mortgage is prime + 5 % now): card prime + 10 % (≤ 10 net pays), guarantee prime + 8 %, second mortgage prime + 6.5 % (≤ 45 % of the
 price, ≤ 95 % with the bank's), fee 2.5 %, lender's limit 60 %, called after 2 missed payments, +10 % collection costs,
 forced sale at 80 %. Tried and dropped (100 seeds, greedy middle/poor, `/home/claude/audit/depth-runs/sw*.txt`): a call
 after 2 missed payments IN A ROW (greedy worst tenth ₪127–165K middle, still above cautious on two tracks); forced sale 85 %
@@ -1182,3 +1182,121 @@ Against the targets (borrowing tracks career+, assets, business, mixed):
 - forced sales by a lender in 28–50 % of greedy lives (middle), 36–75 % (poor); a debt arrangement in 21–37 % / 27–53 %.
 - careful (steady) play: median net worth within ₪0–14K of before on every cell; chapter-3 completion moved by the growth
   goal (§23), not by the lenders (steady never borrows outside the bank).
+
+## 26. The tuning pass (rules 5, branch `work/life-int`, [life-tune]) — leverage as a gamble, chapter 3 by background
+
+Rules 5 are unreleased and were changed in place; rules 3 and 4 are byte-identical (720 / 720 golden hashes each). Every
+lever was measured alone first (100 seeds, story on; raw runs `/home/claude/audit/tune-runs/`, not in the repository), the
+decision log is `data/balance-log.md` §10, the final table `data/chapters-200-r5.json` (200 seeds × 3 backgrounds × 5 tracks
+× 5 styles × 144 months, 0 unhealthy lives). What changed:
+
+- **L24 — the cautious harness style moves back from a shared room with the careful twentieth to spare** (it needed a fifth).
+  Measured cause of the 86.5–97.5 % chapter-3 completion of a cautious poor life: it took a room when the family discount
+  ended (§25) and the move back was out of its reach without family help — 65 % of its months in a room, 45 of 60 lives
+  ended in one, ₪88–105K above careful play. The room both raised its savings and lowered the month the growth goal is
+  measured in. With the room rule off as well it still completed 78–94 % (the move back is the cause, not the move).
+- **L25 — the greedy harness style keeps the reserve the goal asks for on the lenders' route too.** Every human-like style
+  reads the goals screen late (`reserveFocus`) and then keeps the reserve the goal names; the bank route honoured it through
+  `cushion()`, the lenders' route (§21) bypassed it, so a greedy life spent the reserve on the next flat and missed the
+  reserve goal in 91.5–97.5 % of lives. A definition fix, not a softer player: it still takes every offer.
+- **L26 — a second mortgage at prime + 5 % (was + 6.5 %).** Synthetic lenders; + 5 % sits inside the range a lender of this
+  kind charges and above the bank's + 1.5 %. The card company (+ 10 %) and the guarantee loan (+ 8 %) are unchanged.
+- **L28 — chapter 3's growth goal: 16 months of the household's own costs (was 14).** The sentence takes the number from
+  `months5` in `content/chapters/ch3.js` ("ב־16 חודשי הוצאות"); nothing else of the goal changed.
+
+Measured and not shipped (balance-log §10): the greedy style taking an offer only when the household's projected month at
+today's prime stays positive (with and without the rent it will pay once the family discount ends, with a ₪1,000 margin) —
+it lifted the worst tenth out of the target and changed the median little; all lenders' margins − 1.5 points; second
+mortgage + 4.5 %; a forced sale at 75 %; collection costs 20 %; a call after a third missed payment; growth 18 months; a
+growth of at least twice the opening net worth; 16 months with 1.5 × the opening net worth.
+
+### 26.1 Measured — before (the record of commit caec4ec / 867ba97) → after (this tree), ₪ thousands
+
+| style | bg | track | median before → after | p10 before → after | p90 − p10 before → after | chapter 3 done % before → after | forced % before → after |
+|---|---|---|---|---|---|---|---|
+| greedy | middle | career | 343 → 343 | 250 → 250 | 176 → 176 | 76.5 → 71.5 | 0 → 0 |
+| greedy | middle | career+ | 339 → 379 | 41 → 117 | 530 → 477 | 5.5 → 28 | 44.5 → 29 |
+| greedy | middle | assets | 294 → 345 | 58 → 108 | 446 → 425 | 19.5 → 26.5 | 49.5 → 38.5 |
+| greedy | middle | business | 390 → 433 | 116 → 171 | 606 → 586 | 20.5 → 56 | 28 → 14.5 |
+| greedy | middle | mixed | 386 → 417 | 161 → 181 | 450 → 449 | 48.5 → 71 | 36 → 27.5 |
+| greedy | poor | career | 275 → 275 | 200 → 200 | 140 → 140 | 69 → 58 | 0 → 0 |
+| greedy | poor | career+ | 195 → 249 | 6 → 43 | 452 → 447 | 3.5 → 7.5 | 59 → 45.5 |
+| greedy | poor | assets | 152 → 196 | -15 → 7 | 393 → 427 | 6.5 → 10.5 | 74.5 → 58.5 |
+| greedy | poor | business | 287 → 334 | 15 → 41 | 521 → 514 | 8 → 29.5 | 36 → 26 |
+| greedy | poor | mixed | 265 → 297 | 10 → 72 | 472 → 424 | 22 → 42.5 | 57 → 43 |
+| greedy | rich | career | 458 → 458 | 370 → 370 | 492 → 492 | 73.5 → 73.5 | 0 → 0 |
+| greedy | rich | career+ | 594 → 624 | 150 → 274 | 1047 → 921 | 28.5 → 47 | 33 → 14 |
+| greedy | rich | assets | 533 → 561 | 267 → 280 | 839 → 826 | 70 → 82.5 | 18.5 → 13 |
+| greedy | rich | business | 685 → 694 | 286 → 338 | 1121 → 1095 | 44 → 78.5 | 10 → 6.5 |
+| greedy | rich | mixed | 627 → 618 | 309 → 324 | 851 → 822 | 85 → 93.5 | 10.5 → 8.5 |
+| cautious | middle | career | 350 → 295 | 174 → 153 | 276 → 279 | 70 → 59.5 | — |
+| cautious | middle | career+ | 390 → 332 | 187 → 165 | 315 → 326 | 78 → 71 | — |
+| cautious | middle | assets | 373 → 252 | 90 → 88 | 459 → 320 | 68 → 50.5 | — |
+| cautious | middle | business | 410 → 358 | 152 → 136 | 491 → 464 | 83.5 → 72.5 | — |
+| cautious | middle | mixed | 398 → 360 | 185 → 156 | 391 → 387 | 78 → 71 | — |
+| cautious | poor | career | 318 → 245 | 212 → 159 | 241 → 178 | 87 → 38.5 | — |
+| cautious | poor | career+ | 355 → 279 | 245 → 177 | 250 → 205 | 97.5 → 62.5 | — |
+| cautious | poor | assets | 298 → 230 | 199 → 90 | 222 → 274 | 86.5 → 46.5 | — |
+| cautious | poor | business | 362 → 293 | 218 → 130 | 313 → 358 | 93 → 64 | — |
+| cautious | poor | mixed | 372 → 289 | 256 → 171 | 290 → 249 | 97.5 → 67 | — |
+| cautious | rich | career | 481 → 443 | 363 → 306 | 536 → 594 | 83 → 79.5 | — |
+| cautious | rich | career+ | 531 → 490 | 409 → 341 | 560 → 628 | 93 → 93 | — |
+| cautious | rich | assets | 566 → 448 | 392 → 290 | 660 → 763 | 99.5 → 96 | — |
+| cautious | rich | business | 642 → 606 | 438 → 363 | 667 → 703 | 96 → 95 | — |
+| cautious | rich | mixed | 596 → 564 | 425 → 358 | 729 → 795 | 100 → 100 | — |
+| steady | middle | career | 286 → 286 | 155 → 155 | 271 → 271 | 64.5 → 57 | — |
+| steady | middle | career+ | 326 → 326 | 171 → 171 | 302 → 302 | 75.5 → 69 | — |
+| steady | middle | assets | 231 → 231 | 80 → 80 | 319 → 319 | 55.5 → 49 | — |
+| steady | middle | business | 338 → 338 | 126 → 126 | 411 → 411 | 76 → 71.5 | — |
+| steady | middle | mixed | 351 → 351 | 176 → 176 | 374 → 374 | 74.5 → 71.5 | — |
+| steady | poor | career | 230 → 230 | 148 → 148 | 179 → 179 | 44.5 → 34 | — |
+| steady | poor | career+ | 260 → 260 | 162 → 162 | 210 → 210 | 66 → 55.5 | — |
+| steady | poor | assets | 205 → 205 | 74 → 74 | 253 → 253 | 47 → 39.5 | — |
+| steady | poor | business | 266 → 266 | 108 → 108 | 340 → 340 | 64 → 59.5 | — |
+| steady | poor | mixed | 267 → 267 | 162 → 162 | 253 → 253 | 68 → 59 | — |
+| steady | rich | career | 441 → 441 | 303 → 303 | 590 → 590 | 82.5 → 80 | — |
+| steady | rich | career+ | 492 → 492 | 333 → 333 | 627 → 627 | 92.5 → 91.5 | — |
+| steady | rich | assets | 437 → 437 | 271 → 271 | 848 → 848 | 98 → 95.5 | — |
+| steady | rich | business | 575 → 575 | 353 → 353 | 690 → 690 | 95 → 93.5 | — |
+| steady | rich | mixed | 567 → 567 | 345 → 345 | 904 → 904 | 100 → 100 | — |
+| random | middle | career | 218 → 218 | 96 → 96 | 246 → 246 | 53 → 47 | — |
+| random | middle | career+ | 262 → 262 | 132 → 132 | 249 → 249 | 78.5 → 75.5 | — |
+| random | middle | assets | 254 → 254 | 102 → 102 | 297 → 297 | 69.5 → 68 | — |
+| random | middle | business | 306 → 306 | 95 → 95 | 491 → 491 | 81 → 80 | — |
+| random | middle | mixed | 270 → 270 | 134 → 134 | 279 → 279 | 81 → 77 | — |
+| random | poor | career | 160 → 160 | 70 → 70 | 193 → 193 | 36.5 → 30.5 | — |
+| random | poor | career+ | 197 → 197 | 96 → 96 | 207 → 207 | 61.5 → 56 | — |
+| random | poor | assets | 183 → 183 | 82 → 82 | 217 → 217 | 41 → 39.5 | — |
+| random | poor | business | 223 → 223 | 63 → 63 | 397 → 397 | 74 → 71 | — |
+| random | poor | mixed | 206 → 206 | 102 → 102 | 221 → 221 | 66 → 59.5 | — |
+| random | rich | career | 332 → 332 | 203 → 203 | 537 → 537 | 44.5 → 43 | — |
+| random | rich | career+ | 389 → 389 | 251 → 251 | 543 → 543 | 70.5 → 68.5 | — |
+| random | rich | assets | 401 → 401 | 241 → 241 | 730 → 730 | 94.5 → 94 | — |
+| random | rich | business | 529 → 529 | 263 → 263 | 816 → 816 | 91.5 → 91 | — |
+| random | rich | mixed | 423 → 423 | 260 → 260 | 752 → 752 | 98.5 → 98 | — |
+
+### 26.2 Against the targets
+
+| target | before | after | |
+|---|---|---|---|
+| greedy median − cautious median, middle, career+ / assets / business / mixed (₪20–80K) | −51 / −80 / −20 / −13 | +48 / +93 / +75 / +57 | **partly** (all ≥ +20; assets above +80) |
+| greedy p10 below cautious p10 and inside ₪0–80K, middle (≥ 3 of 4) | 41 / 58 / 116 / 161 vs 187 / 90 / 152 / 185: 2 of 4 | 117 / 108 / 171 / 181 vs 165 / 88 / 136 / 156: below on 1, inside on 0 | **not met** |
+| spread ratio greedy / cautious ≥ 1.4, middle (≥ 3 of 4) | 1.68 / 0.97 / 1.23 / 1.15: 1 | 1.46 / 1.33 / 1.26 / 1.16: 1 | **not met** |
+| forced sales 15–35 % of greedy lives (middle) | 44.5 / 49.5 / 28 / 36 | 29 / 38.5 / 14.5 / 27.5 | **partly** (2 of 4 inside) |
+| chapter 3, steady · cautious · random, middle and poor, 40–70 % (30 cells) | 14 inside | 16 inside | **partly** |
+| cautious poor | 86.5–97.5 % | 38.5–67 % | **met** (career 38.5) |
+| rich ≤ ~85 % (15 human-like cells) | 4 | 4 | **not met** |
+| greedy 25–60 % | middle 5.5–48.5, poor 3.5–22 (borrowing tracks) | middle 26.5–71, poor 7.5–42.5 | **partly** (middle 3 of 4 inside or near; poor 1 of 4) |
+| careful median, middle ₪250–450K / rich ≤ ₪700K | 231–351 / 437–575 | 231–351 / 437–575 (careful play never borrows outside the bank) | unchanged (assets 231) |
+| cautious ≥ random, chapter 3 (middle) | −0.5 / −1.5 / +2.5 / −3 (+17 career) | −4.5 / −17.5 / −7.5 / −6 (+12.5 career) | **worse** — see below |
+| first bills day, struggling background, careful: unpaid / overdraft or unpaid | 8.0 % / 33.5 % | 8 % / 33.5 % (`lifesim-first10 --seeds=200 --turns=12`) | unchanged |
+
+Why the worst tenth of greed did not come down with the median up: the levers that make a forced sale more expensive
+(75 %, 20 % collection costs) moved the greedy p10 by ₪0–13K — a life whose flat is sold by a lender has eight to ten
+years left to earn its way back, so the tenth percentile at year 12 is set by how often greed is caught, not by the size of
+one loss. Catching more often (6.5 %, no reserve) is what made the median fall below caution. A wider spread needs a
+loss that lasts (the lender's debt following the player into the enforced arrangement) — a design question, not a number.
+What got worse: the cautious style is behind the random one on four tracks again (−4.5…−17.5 points, middle) — it no longer
+lives in a room for a decade; the random style is in a room 35–47 % of its months, and the growth goal is measured in the
+current month's own costs, so a cheap room on the day the goal is checked counts double. Its net worth is still ₪52–90K
+above the random one on four tracks and level on the assets track (₪252K against ₪254K).
