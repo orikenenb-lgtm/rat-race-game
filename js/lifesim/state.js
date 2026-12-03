@@ -11,6 +11,7 @@ import { fundRealisable, fundBook } from './sim/invest.js';
 import { MARKET } from './content/invest/fund.js';
 import { PROPERTY, HOME_KIND } from './content/property/market.js';
 import { homeProblems } from './sim/home.js';                   // [ch7]
+import { net as exportNet, bookNet as exportBookNet, exportProblems } from './sim/export.js';      // [ch8]
 import { chapterOf, goalsFor } from './content/chapters/index.js';
 import { CHAPTER1_GOALS } from './content/chapters/ch1.js';
 
@@ -148,8 +149,8 @@ export const assetsRealisable = (st) => (Array.isArray(st.assets) ? st.assets.re
  * next to the conservative one wherever a business is owned.
  */
 /** Properties and fund units (schema 5): what selling them today would leave, and what they cost. 0 for a life that owns none. */
-export const worldRealisable = (st) => (st.world ? propsRealisable(st) + fundRealisable(st) : 0);
-export const worldBook = (st) => (st.world ? propsBook(st) + fundBook(st) : 0);
+export const worldRealisable = (st) => (st.world ? propsRealisable(st) + fundRealisable(st) + exportNet(st) : 0);      // [ch8] + the orders abroad (receivables and goods, less advances owed back, signed)
+export const worldBook = (st) => (st.world ? propsBook(st) + fundBook(st) + exportBookNet(st) : 0);      // [ch8]
 export const netWorth = (st) => st.household.cash + assetsRealisable(st) + worldRealisable(st) - liabilities(st);
 export const netWorthBook = (st) => st.household.cash + assetsBook(st) + worldBook(st) - liabilities(st);
 
@@ -366,6 +367,7 @@ export function problems(st) {
     }
     if (st.goals && st.goals.done && typeof st.goals.done === 'object') for (const id of Object.keys(st.goals.done)) if (!CHAPTER1_GOALS.some((g) => g.id === id)) bad('chapter 1 has no goal ' + id);
     if (!isInt(w.career.senior) || w.career.senior < 0 || !isInt(w.bizRanN) || w.bizRanN < 0 || !isInt(w.bizProfitN) || w.bizProfitN < 0 || w.bizProfitN > w.bizRanN || !isInt(w.rentN) || w.rentN < 0) bad('world depth counters');
+    for (const m of exportProblems(st)) bad(m);                    // [ch8] the orders abroad: records, euro, the ledger accounts
     for (const m of homeProblems(st)) bad(m);                      // [ch7] the home the player lives in: its record, its mortgage track, the housing it replaces
   }
   // ---- the books agree with the state

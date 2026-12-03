@@ -29,6 +29,7 @@ import { monthlyOutgo, livingCost } from './credit.js';
 import { remember } from './history.js';
 import { carryCost } from './property.js';
 import { lessonHeld, partnerBestMonths } from './partnership.js';
+import { protectedDone as xpDone, tickMonths as xpTick, monthPaid as xpPaid, exposureBp as xpExpo } from './export.js';      // [ch8]
 import { tickMonths as homeTick, shareBp as homeShare, stateOf as homeRecord, homeOf } from './home.js';      // [ch7]
 import { render, formOf } from '../lang.js';
 
@@ -76,6 +77,8 @@ const HOLDS = {
   clean: (st, g, gw, now) => (gw.done.clean != null ? now.clean : gw.c.clean >= (gw.lost.clean != null ? g.regain : g.months)),
   grow: (st, g, gw) => netWorth(st) >= growNeed(st, g, gw),
   partner: (st) => lessonHeld(st),                                 // chapter 4 (sim/partnership.js): the `must` goal
+  export: (st, g) => xpDone(st) >= g.orders,                       // [ch8] chapter 8 (sim/export.js): the `must` goal — three orders paid in full under terms that protected
+  expo: (st, g, gw) => (gw.c.expo | 0) >= g.months,                // [ch8] a limit on what is owed without protection
   home: (st, g, gw) => (gw.c.home | 0) >= g.months,                // [ch7] chapter 7 (sim/home.js): the `must` goal — a documented decision, held a year within the share of the income, with a cushion
 };
 function openChapter(st, n) {
@@ -104,10 +107,11 @@ export function updateChapters(st, netSalary, missedNow, more = {}) {
   gw.c.clean = now.clean ? gw.c.clean + 1 : 0;
   if (mo.rent || biz) gw.c.second += 1;
   if (mo.abroad) gw.c.abroad += 1;
-  if ((netSalary > 0 ? 1 : 0) + (biz ? 1 : 0) + (mo.rent ? 1 : 0) >= 2) gw.c.sources += 1;
+  if ((netSalary > 0 ? 1 : 0) + (biz ? 1 : 0) + (mo.rent ? 1 : 0) + (xpPaid(st) ? 1 : 0) >= 2) gw.c.sources += 1;      // [ch8] an order abroad that paid this month is a source
   // one strong source: what work and business brought this month covered everything the household spent, 1.2 times over
   const sg = ch.goals.find((g) => g.strong4); if (sg && v4(st)) { const earned = netSalary + (more.bizNet | 0), spent = spentIn(st, st.month); if (earned > 0 && earned * 10000 >= spent * sg.strong4.bp) gw.c.strong = (gw.c.strong | 0) + 1; }
   if (mo.delegated || (w.bizProfit === st.month)) gw.c.lead += 1;
+  { const xg = ch.goals.find((g) => g.kind === 'expo'); if (xg) gw.c.expo = xpTick(st, gw.c.expo | 0, xg); }      // [ch8]
   if (ch.goals.some((g) => g.kind === 'home')) gw.c.home = homeTick(st, gw.c.home | 0, now);      // [ch7]
   const goals = goalsOfLife(st, ch);
   for (const g of goals) {
@@ -132,6 +136,10 @@ export function markBusiness(st, ran, profit) {
 }
 
 const PROGRESS = {
+  export: (st, g) => { const have = xpDone(st); return { have, need: g.orders, unit: 'orders', progress: `${Math.min(have, g.orders)} מתוך ${g.orders} הזמנות ששולמו במלואן בתנאים שהגנו`,
+    counts: 'נספרת הזמנה שהלקוח שילם עליה את כולה, כשהיו לה מקדמה של 30% לפחות, מכתב אשראי או שער קבוע ליתרה. הזמנה שנמחק ממנה חוב, או שבוטלה, לא נספרת. ההתקדמות נרשמת ביום שההזמנה נסגרת.' }; },
+  expo: (st, g, gw) => ({ have: gw.c.expo | 0, need: g.months, unit: 'months', progress: `${Math.min(gw.c.expo | 0, g.months)} מתוך ${g.months} חודשים · עכשיו: ${Math.round(xpExpo(st) / 100) / 100} חודשי הוצאות חשופים`,
+    counts: `נספר חודש שיש בו הזמנה פתוחה, ומה שהלקוחות חייבים בה בלי הגנה (בלי מקדמה של 30%, מכתב אשראי או שער קבוע) לא עובר ${g.expoBp / 10000} חודשי הוצאות של הבית. חודש מעל המגבלה מאפס את הספירה.` }),
   home: (st, g, gw) => { const have = gw.c.home | 0, rec = homeRecord(st), own = homeOf(st), sh = Math.round(homeShare(st) / 100);
     return { have, need: g.months, unit: 'months', progress: `${rec && rec.decision ? (rec.decision.choice === 'buy' ? 'החלטה: קנייה' : 'החלטה: להמשיך לשכור') : 'עוד לא נרשמה החלטה'} · חודשים בתוך המסגרת: ${Math.min(have, g.months)} מתוך ${g.months} · הבית עולה ${sh}% מההכנסה נטו${own ? '' : ' (שכירות)'}`,
       counts: `נספר חודש שבו נרשמה החלטה על בית (קנייה, או להמשיך לשכור — עם המספרים של דירה אמיתית שהוצעה), מה שהבית עולה בחודש לא עובר ${g.shareBp / 100}% מההכנסה נטו, בחשבון יש ${g.cushion} חודשי הוצאות, ואין חשבון שלא שולם או הסדר חוב. ${g.months} חודשים כאלה ברצף, ונספר` }; },

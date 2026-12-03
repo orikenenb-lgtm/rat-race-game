@@ -13,6 +13,7 @@ export const LEDGER_KINDS = Object.freeze({
   contract: 'הסכם', 'contract-upfront': 'הסכם — תשלום מראש', 'contract-penalty': 'הסכם — קנס או החזר',
   partnership: 'שותפות', 'partnership-buyout': 'שותפות — סיום ופיצוי', 'partnership-fee': 'שותפות — גישור', 'partnership-capital': 'שותפות — הון',
   'home-move': 'מעבר דירה', 'home-repair': 'תיקון בבית', 'home-refi': 'מחזור משכנתה', 'loan-index': 'הצמדה למדד',      // [ch7]
+  export: 'הזמנה ללקוח מעבר לים', 'export-fee': 'הזמנה לחו"ל — עמלה', 'export-fwd': 'קיבוע שער — הסדר', 'export-writeoff': 'חשבון שלא שולם — נמחק', 'export-tax': 'מס על רווח הזמנה',      // [ch8]
   test: 'בדיקה פנימית',
 });
 export const OTHER = 'תנועה אחרת';

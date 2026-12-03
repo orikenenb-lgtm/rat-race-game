@@ -42,6 +42,7 @@ import { ROLES, NAMES, MENTOR_TITLES, TURNS } from './content/people.js';
 import { EVENTS, OPPORTUNITIES, SIGNAL_EVENTS, SIGNAL_CARDS, ASSET_NAMES, LATER_EVENTS } from './content/events/index.js';
 import { LATER_RULES, LATER_ROLES, LATER_TURNS } from './content/people_later.js';
 import { livingTable } from './sim/credit.js';
+import { opened as xpOpened, currentOffer as xpOffer } from './sim/export.js';      // [ch8]
 
 export const STORY_V = 1;
 export const CARD_BP = 4000;       // chance that a free month draws a base card at all (the rest are quiet months)
@@ -121,6 +122,14 @@ const homTest = (st, a) => { const w = st.world, p = w && Array.isArray(w.props)
   switch (a) { case 'own': return !!p; case 'listed': return !!p && p.status === 'listed'; case 'viewed': return !!r && r.n > 1; case 'decided': return !!r && !!r.decision; case 'rent': return !!r && !!r.decision && r.decision.choice === 'rent' && !p;
     case 'prime': return !!l && l.track === 'prime'; case 'fixed': return !!l && l.track === 'fixed'; case 'cpi': return !!l && l.track === 'cpi'; case 'rise': return !!l && l.track === 'prime' && st.macro.primeBp >= p.h.primeAt + 50;
     case 'defect': return !!p && !!p.request; case 'refi': return !!p && p.h.refi >= 1; case 'loan': return !!l; default: throw new Error('story: unknown hom condition ' + a); } };
+/** [ch8] chapter 8 conditions: exp:open (an order that has not closed) · exp:prod (goods on the way) · exp:due (delivered, waiting for payment) · exp:late (the payment did not come on the day) · exp:unpaid (a part or all of a balance was not paid)
+ *  · exp:hedged (a fixed rate on an open order) · exp:paid (an order was paid in full) · exp:checked (the client's record was asked for) · exp:ninety (the offer on the table asks for 90 days) · exp:rise / exp:drop (the euro is 3 % above / below the day the first order was placed). Number: expOrders. */
+const expList = (st) => (Array.isArray(st.contracts) ? st.contracts.filter((c) => c && c.kind === 'export' && c.ex) : []);
+const expTest = (st, a) => { const L = expList(st), w = st.world && st.world.exp ? st.world.exp : null, live = L.filter((c) => c.status === 'active'), first = L[0] ? L[0].ex.rate0 : 0, now = st.world && st.world.market ? st.world.market.eurPpm : 0;
+  switch (a) { case 'open': return live.length > 0; case 'prod': return live.some((c) => c.ex.stage === 'prod'); case 'due': return live.some((c) => c.ex.stage === 'due'); case 'late': return L.some((c) => ['late', 'part', 'lost'].includes(c.ex.stage));
+    case 'unpaid': return L.some((c) => c.ex.wo > 0 || ['part', 'lost'].includes(c.ex.stage)); case 'hedged': return live.some((c) => !!c.ex.hedge && !c.ex.hedge.settled); case 'paid': return L.some((c) => c.ex.stage === 'closed' && c.ex.wo === 0 && c.ex.got >= c.ex.balEur);
+    case 'checked': return !!w && xpOpened(st) && w.chk === w.n; case 'ninety': return xpOpened(st) && xpOffer(st).ask === 90;
+    case 'rise': return first > 0 && now * 100 >= first * 103; case 'drop': return first > 0 && now * 100 <= first * 97; default: throw new Error('story: unknown exp condition ' + a); } };
 const working = (st) => !!st.job && !st.job.ending;                 // in the notice month the employer no longer asks for anything
 const castOk = (st, S, pid) => { const p = S.people[pid]; return !!p && p.present && p.met && (pid !== 'employer' || working(st)); };
 function value(key, st, S, x) {
@@ -140,6 +149,7 @@ function value(key, st, S, x) {
     case 'count': return S.count[a] || 0;
     case 'lent': return Math.floor((S.lent[a] || 0) / AG);
     case 'staked': return S.assets[a] && S.assets[a].status === 'active' ? Math.floor(S.assets[a].stake / AG) : 0;
+    case 'expOrders': return expList(st).length;      // [ch8]
     case 'homeMonths': { const w = st.world, p = w && Array.isArray(w.props) ? w.props.find((x) => x && x.home && x.status !== 'sold') : null; return p ? Math.max(0, st.month - p.sinceM) : 0; }      // [ch7]
     case 'ptnMonths': { const c = ptnOf(st); return c ? Math.max(0, st.month - c.pt.since) : 0; }          // chapter 4: months of the running partnership
     case 'energy': return st.time && Number.isInteger(st.time.energy) ? st.time.energy : 7;
@@ -167,6 +177,7 @@ function atom(c, st, S, x) {
     case 'biz': return shopActive(st);
     case 'ptn': return ptnTest(st, a);
     case 'hom': return homTest(st, a);                                  // [ch7]
+    case 'exp': return expTest(st, a);                                  // [ch8]
     case 'shop': return !!S.shop && a.split(',').includes(S.shop.state);
     case 'opp': return a === 'idle' ? S.opp.started == null || S.opp.ended != null : a === 'active' ? S.opp.started != null && S.opp.ended == null : S.opp.id === a;
     case 'variant': return !!x.variant && a.split(',').includes(x.variant);
@@ -241,6 +252,7 @@ function run(st, S, ev, vr, src, list, r5, out) {
       if (e.payout) { asset('close', id, { back, stake }, memo); A.stake = 0; A.status = 'sold'; A.ended = m; }
       else { asset('yield', id, { value: back, stake }, memo); if (back < stake) A.stake = back; }
     }
+    else if (e.exp) out.push({ type: 'exp', op: e.exp[0], args: e.exp.slice(1), tag: tag(), src });           // [ch8] chapter 8: the story asks the client module (ctx.xport)
     else if (e.hom) out.push({ type: 'hom', op: e.hom[0], args: e.hom.slice(1), tag: tag(), src });           // [ch7] chapter 7: the story asks the home module (ctx.home)
     else if (e.ptn) out.push({ type: 'ptn', op: e.ptn[0], args: e.ptn.slice(1), tag: tag(), src });           // chapter 4: the story asks the partnership module (ctx.partner)
     else if (e.meet) S.people[e.meet].met = true;
@@ -582,6 +594,7 @@ export function hook(st, ctx) {
     else if (e.type === 'receive') ctx.receive(e.tag, e.memo, e.amount, e.account);
     else if (e.type === 'time') { if (e.blocks > 0 && ctx.spendBlocks) ctx.spendBlocks(e.blocks, e.label); }
     else if (e.type === 'energy') { if (ctx.addEnergy) ctx.addEnergy(e.delta, e.label); }
+    else if (e.type === 'exp') { if (ctx.xport && typeof ctx.xport[e.op] === 'function') ctx.xport[e.op](...e.args); }      // [ch8]
     else if (e.type === 'hom') { if (ctx.home && typeof ctx.home[e.op] === 'function') ctx.home[e.op](...e.args); }      // [ch7]
     else if (e.type === 'ptn') { if (ctx.partner && typeof ctx.partner[e.op] === 'function') ctx.partner[e.op](...e.args); }
     else if (e.type === 'asset') {

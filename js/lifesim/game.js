@@ -26,12 +26,13 @@ import * as invest from './sim/invest.js';
 import * as contracts from './sim/contracts.js';
 import * as partnership from './sim/partnership.js';
 import * as home from './sim/home.js';                                              // [ch7]
+import * as xp from './sim/export.js';                                              // [ch8]
 import { OPTION_NAME, OPTION_LINE } from './content/partnership.js';
 import { DECISIONS as WORLD_DECISIONS } from './globe/decisions.js';
 import { worldView } from './globe/model.js';
 
 export const SCENES = Object.freeze({ shop, ...DESKS });                       // + the three desks of the first year (scenes/desk.js)
-export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers, ...invest.handlers, ...contracts.handlers, ...partnership.handlers });
+export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers, ...invest.handlers, ...contracts.handlers, ...partnership.handlers, ...xp.handlers });      // [ch8]
 
 /** Board-level decisions that need a confirmation (the same confirm → applying path as a scene decision). */
 const BOARD_DECISIONS = {
@@ -106,6 +107,28 @@ const answerLines = (a) => [a.snapshot, a.upside, a.risk, 'מה חסר כדי ל
  * once, and the answer is kept in state.advisor.answered. The id of the question is the topic and the situation it is asked
  * in: asking again while nothing changed opens the stored answer and costs nothing; cancelling costs nothing.
  */
+/** Chapter 8 (sim/export.js) [ch8]: the client abroad — an order (terms, freight, letter of credit, rate), a forward on an open balance, a cancellation before the goods arrive. Each one propose → confirm → apply once. */
+const XA = (a) => ({ pack: ['a', 'b', 'c'].includes(a && a.pack) ? a.pack : 'a', ship: a && a.ship === 'air' ? 'air' : 'sea', lc: !!(a && a.lc), hedge: !!(a && a.hedge) });
+const xProposal = (id, kind, args, label, lines) => ({ ok: true, proposal: { id, scene: 'board', instance: 'export', kind, args, label, lines, cost: { money: 0, days: 0 }, confirm: true, exit: false } });
+BOARD_DECISIONS['export-order'] = {
+  propose(st, args) { const a = XA(args), o = xp.currentOffer(st), q = xp.quote(st, o, a); if (!q.ok) return { ok: false, reason: q.reason, text: q.text }; const bad = xp.canOrder(st, q); if (bad) return { ok: false, reason: bad.reason, text: bad.text };
+    return xProposal('xord:' + o.n + ':' + a.pack + a.ship[0] + (q.lc ? 'l' : 'n') + (q.hedge ? 'h' : 'n'), 'export-order', { ...a, n: o.n }, 'לשלוח את ההזמנה', xp.sheet(st, o, q)); },
+  apply(st, p) { const o = xp.currentOffer(st), had = st.contracts.find((c) => c.ex && c.ex.n === p.args.n); if (!had && o.n !== p.args.n) return { ok: false, reason: 'stale', text: 'ההצעה שעל השולחן כבר לא אותה הצעה.' }; const r = xp.order(st, had ? xp.offerOf(st, p.args.n) : o, p.args); return r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text }; },
+};
+BOARD_DECISIONS['export-skip'] = {
+  propose(st) { const o = xp.currentOffer(st); if (!xp.opened(st)) return { ok: false, reason: 'closed', text: 'אין הצעה.' }; return xProposal('xskip:' + o.n, 'export-skip', { n: o.n }, 'לדחות את ההצעה', ['ההצעה הזאת נשארת בלי תשובה, ואחריה תגיע הצעה אחרת מהלקוח. לא נרשם שום חיוב.']); },
+  apply(st, p) { const r = xp.skip(st, p.args.n); return { ok: true, result: r }; },
+};
+BOARD_DECISIONS['export-hedge'] = {
+  propose(st, args) { const c = args && typeof args.id === 'string' ? contracts.contractOf(st, args.id) : null, lines = c && c.kind === 'export' ? xp.hedgeSheet(st, c) : null; if (!lines) { const q = c ? xp.hedgeQuote(st, c) : { reason: 'no-order', text: 'אין הזמנה כזאת.' }; return { ok: false, reason: q.reason, text: q.text }; }
+    return xProposal('xhedge:' + c.id, 'export-hedge', { id: c.id }, 'לקבע שער', lines); },
+  apply(st, p) { const r = xp.hedge(st, p.args.id); return r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text }; },
+};
+BOARD_DECISIONS['export-cancel'] = {
+  propose(st, args) { const c = args && typeof args.id === 'string' ? contracts.contractOf(st, args.id) : null, lines = c && c.kind === 'export' ? xp.cancelSheet(st, c) : null; if (!lines) return { ok: false, reason: 'late', text: 'אפשר לבטל רק לפני שהמשלוח מגיע ללקוח.' };
+    return xProposal('xcancel:' + c.id, 'export-cancel', { id: c.id }, 'לבטל את ההזמנה', lines); },
+  apply(st, p) { const r = xp.cancel(st, p.args.id); return r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text }; },
+};
 /** Chapter 7 (sim/home.js) [ch7]: the home's decisions — a purchase, the written decision to keep renting, an inspection, a refinancing, a sale, a repair. Each one propose → confirm → apply once. */
 const HOM_ARGS = (a) => ({ track: ['prime', 'fixed', 'cpi'].includes(a && a.track) ? a.track : 'prime', months: [180, 240, 300].includes(a && a.months) ? a.months : 240, downBp: Number.isSafeInteger(a && a.downBp) ? a.downBp : null, checked: !!(a && a.checked) });
 const homProposal = (id, kind, args, label, lines) => ({ ok: true, proposal: { id, scene: 'board', instance: 'home', kind, args, label, lines, cost: { money: 0, days: 0 }, confirm: true, exit: false } });
@@ -213,6 +236,7 @@ export function boardView(st) {
       answers: Object.keys(st.advisor.answered).map((id) => ({ id, topic: st.advisor.answered[id].topic, month: st.advisor.answered[id].m, answer: st.advisor.answered[id].answer })).slice(-6),
       milestones: advisor.milestoneList(st), help: advisor.helpTopics() },
     ...(st.world && st.world.opened && st.world.opened[7] != null ? { home: home.view(st) } : {}),      // [ch7]
+    ...(xp.opened(st) || (Array.isArray(st.contracts) && st.contracts.some((c) => c && c.kind === 'export')) ? { xport: xp.view(st) } : {}),      // [ch8]
     ...(Array.isArray(st.contracts) && st.contracts.length ? (() => { const pv = partnership.view(st); return pv.active || pv.proposals.length ? { partnership: pv } : {}; })() : {}),
     chapter: currentChapter(st),           // the goals of the chapter BEING PLAYED with what exactly is counted (rows[]); .chapter is its number
     chapters: st.world ? chapterList(st).filter((c) => c.opened != null).map((c) => ({ n: c.n, name: c.name, status: c.status, opened: c.opened, completed: c.completed })) : [{ n: 1, name: 'השנה הראשונה', status: 'current', opened: 0, completed: null }],

@@ -36,6 +36,7 @@ import { openStake, yieldStake, closeStake } from './business.js';
 import * as contracts from './contracts.js';
 import * as partnership from './partnership.js';
 import * as home from './home.js';                                // [ch7]
+import * as xp from './export.js';                                // [ch8]
 import { milestones } from '../advisor.js';
 import { stepMarket, stepFund, draw } from './invest.js';
 import { S, indexed, fmt } from '../money.js';
@@ -131,6 +132,8 @@ function storyCtx(st, choice, rec, card, followUp) {
     }),
     // v1.5 — chapter 7 [ch7]: the home (sim/home.js). A card asks for a viewing, an inspection, the written decision to keep renting, or what to do with a repair; a purchase, a refinancing and a sale are board decisions.
     home: Object.freeze({ view: () => home.viewing(st), inspect: () => home.inspect(st), rent: () => home.decideRent(st), repair: () => home.repairNow(st), quotes: () => home.quotes(st), leave: () => home.leave(st) }),
+    // v1.6 — chapter 8: the client abroad (sim/export.js). A card asks for the client's record (a reference); an order, a forward and a cancellation are board decisions only.   [ch8]
+    xport: Object.freeze({ check: () => xp.check(st), skip: () => xp.skip(st, xp.currentOffer(st).n) }),
     day: st.clock ? st.clock.day : null,
     note: (t, d = null) => note(st, String(t), d),
   };

@@ -5,6 +5,7 @@ import { L } from '../store.js';
 import { SQUARE_ICON, gg, jobNameOf } from '../text.js';
 import { renderStoryCard } from './story.js';
 import { trackName, pct, TRACK_TEXT, MONTHS_NAME } from '../../content/home.js';          // [ch7]
+import { eur, PACK_LINE, SHIP_LINE, SHIP_NAME, HEDGE_LINE, LC_LINE } from '../../content/export.js';          // [ch8]
 
 const SIDE = 7;
 /** Square index → [row, column] on a 7×7 ring; column 1 is the start side (right, in RTL). */
@@ -164,6 +165,29 @@ function sidePanels(ctx, bv) {
             : [h('button', { k: 'home-sell', class: 'ls-link', disabledWhy: why, act: ready ? () => ctx.propose('home-sell', { quick: false }) : null }, 'למכור…'), h('button', { k: 'home-sell-quick', class: 'ls-link', disabledWhy: why, act: ready ? () => ctx.propose('home-sell', { quick: true }) : null }, 'מכירה מהירה…')])));
     }
   }
+  if (bv.xport && bv.xport.on) {                                         // [ch8] chapter 8: the client abroad — an offer on the table (terms, freight, letter of credit, rate), the orders and what is owed
+    const xv = bv.xport, XU = (ctx.ui.xport = ctx.ui.xport || { pack: 'a', ship: 'sea', lc: 0, hedge: 0 }), why = ready ? null : 'אפשר להחליט כשהלוח מוכן.', o = xv.offer, sel = (k, v) => () => { XU[k] = v; ctx.redraw(); };
+    const q = xv.quotes[XU.pack + XU.ship[0] + XU.lc + XU.hedge], tog = (k, v, label) => h('button', { k: 'xp-' + k + '-' + v, class: XU[k] === v ? 'on' : '', 'aria-pressed': String(XU[k] === v), act: sel(k, v) }, label);
+    out.push(h('section', { class: 'ls-panel ls-xport', 'aria-labelledby': 'lsXpH', id: 'lsXport' },
+      h('h2', { id: 'lsXpH' }, 'הלקוח מיוון: ', o.client),
+      h('p', null, o.goods, ' · ', o.askText, ' · שער היום ', xv.rate.text, o.recText ? ' · ' + o.recText : ' · ההיסטוריה שלו עוד לא נבדקה (שיחה בלוח, או הפניות)'),
+      h('div', { class: 'acts', role: 'group', 'aria-label': 'תנאי תשלום' }, xv.packs.map((p) => tog('pack', p.id, p.name))),
+      h('p', { class: 'note' }, PACK_LINE[XU.pack]),
+      h('div', { class: 'acts', role: 'group', 'aria-label': 'שילוח' }, tog('ship', 'sea', 'שילוח בים'), tog('ship', 'air', 'שילוח אווירי')),
+      h('p', { class: 'note' }, SHIP_LINE[XU.ship]),
+      h('div', { class: 'acts', role: 'group', 'aria-label': 'ביטחון ושער' }, tog('lc', 0, 'בלי מכתב אשראי'), tog('lc', 1, 'מכתב אשראי'), tog('hedge', 0, 'בלי קיבוע שער'), tog('hedge', 1, 'קיבוע שער')),
+      h('p', { class: 'note' }, XU.lc ? LC_LINE.on : LC_LINE.off, ' ', XU.hedge ? HEDGE_LINE.on : HEDGE_LINE.off),
+      q && q.ok ? h('p', null, h('b', null, eur(q.eur)), ' · סחורה ושילוח ', money(q.G + q.S), ' · יוצא מהחשבון ', money(q.outlay), ' · תרחיש אחד, לא הבטחה: ', money(q.scenario), ' אחרי הכול, לפני מס') : null,
+      h('div', { class: 'acts' },
+        h('button', { k: 'xp-order', disabledWhy: !ready ? why : q && q.why ? q.why : null, act: ready && q && q.ok && !q.why ? () => ctx.propose('export-order', { pack: XU.pack, ship: XU.ship, lc: !!XU.lc, hedge: !!XU.hedge }) : null }, 'לשלוח את ההזמנה…'),
+        h('button', { k: 'xp-skip', disabledWhy: why, act: ready ? () => ctx.propose('export-skip', {}) : null }, 'לדחות את ההצעה…'))));
+  }
+  if (bv.xport && bv.xport.rows.length) out.push(h('section', { class: 'ls-panel ls-xport', 'aria-labelledby': 'lsXoH', id: 'lsXorders' },        // [ch8]
+    h('h2', { id: 'lsXoH' }, 'הזמנות מעבר לים'),
+    h('ul', { class: 'ls-lines' }, bv.xport.rows.map((r) => h('li', { 'data-order': r.id }, r.text,
+      r.dueInDays != null ? ' · עוד ' + num(r.dueInDays) + ' ימים' + (r.stage === 'prod' ? ' למשלוח ולתשלום' : ' לתשלום') : r.lateInDays != null ? ' · עוד ' + num(r.lateInDays) + ' ימים' : '', r.hedged ? ' · שער קבוע' : '', r.lc ? ' · מכתב אשראי' : '',
+      r.canHedge ? h('button', { k: 'xp-hedge-' + r.id, class: 'ls-link', disabledWhy: why0(ready), act: ready ? () => ctx.propose('export-hedge', { id: r.id }) : null }, 'לקבע שער…') : null,
+      r.canCancel ? h('button', { k: 'xp-cancel-' + r.id, class: 'ls-link', disabledWhy: why0(ready), act: ready ? () => ctx.propose('export-cancel', { id: r.id }) : null }, 'לבטל…') : null)))));
   if (bv.partnership) {                                                  // chapter 4: the partnership — the sheet to sign, the quarter's decision, a dispute, the exit
     const pv = bv.partnership, a = pv.active, MODE = { shop: 'שותפות בחנות', venture: 'מיזם משותף' };
     for (const pr of pv.proposals) out.push(h('section', { class: 'ls-panel ls-ptn', 'aria-labelledby': 'lsPtnH' + pr.id, 'data-ptn': pr.id },
@@ -195,6 +219,7 @@ function sidePanels(ctx, bv) {
   return out;
 }
 
+const why0 = (ready) => (ready ? null : 'אפשר להחליט כשהלוח מוכן.');      // [ch8]
 export function renderBoard(ctx) {
   const bv = L.game.boardView(ctx.st);
   return h('div', { class: 'ls-board' },

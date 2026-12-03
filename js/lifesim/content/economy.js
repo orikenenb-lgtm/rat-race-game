@@ -152,7 +152,7 @@ export const ECON = Object.freeze({
   //              `maxNoticeMonths` / `maxActive` bound what a contract (or a card) can ask for; `kinds` are the ones the ledger and the save accept
   v6: {
     contracts: { breachMonths: 3, maxNoticeMonths: 12, maxActive: 12, maxHistory: 24, penaltyMaxMonths: 12,
-      kinds: ['partnership', 'employment', 'lease', 'supply', 'mortgage', 'credit', 'support', 'insurance', 'custom'] },
+      kinds: ['partnership', 'employment', 'lease', 'supply', 'mortgage', 'credit', 'support', 'insurance', 'custom', 'export'] },      // [ch8] 'export'
     // chapter 4 (sim/partnership.js): a partner joins the shop or a joint venture. Every amount is a multiple of the household's own month (`unit`).
     //   capK / shareBps / notices / multiples are picked by a hash of the seed and the proposal's tag (no stream); avgMonths = the months the buy-out formula averages
     partner: { quarterMonths: 3, avgMonths: 6, capK: [6, 8, 10], ventureK: [5, 6, 8], shareBps: [2000, 2500, 3000], notices: [3, 3, 6], multiples: [6, 9, 12],
@@ -171,6 +171,20 @@ export const ECON = Object.freeze({
       tracks: { prime: { spreadBp: 90 }, fixed: { overBp: 120, min: 450, max: 900 }, cpi: { underBp: 250, min: 220, max: 500 } },
       dtiBp: 3500, minIncomeMonths: 3, refi: { feeBp: 50, fee: 1500, minMonths: 6 }, wearBp: 300, wear: [1500, 5000, 100], deferMonths: 3, deferMarkBp: 3000, riseBp: 200, cpiYearBp: 400,
       cushionMonths: 3, shareBp: 3500, viewEnergy: 1 },
+    // chapter 8 (sim/export.js): a client abroad (Greece), an order in euro. GAME ASSUMPTIONS, not law or advice; every amount is a multiple of the household's own month (`unit`).   [ch8]
+    //   packs   payment terms: advBp = the share paid in advance, days = the balance is due this many days after delivery, priceBp = the premium the client pays for the longer credit
+    //   ship    freight: bp of the order value and days in transit;  ask = what the client asks for (30 / 60 / 90 days): a shorter pack than asked shrinks the order by shorterBp a step
+    //   risk    per terms length, the chance in bp (for a client of average record, in a normal economy) that the balance comes `late` (lateDays after the due day), `part` (a share of it, the rest is written off) or `lost`
+    //   rec     the client's own record, fixed by the seed: x risk (bp) — a record checked before the order shows it;  stress: the same chances in a slowdown / normal / boom economy (bp)
+    //   hedge   a forward on the open balance at today's rate for hedgeBp of its value, a duty that settles on the due day whether or not the client pays;  lc: a letter of credit costs lcBp and removes the credit risk
+    //   salvage what goods that did not sell are worth (bp of cost);  haircut: how much of a receivable the conservative net worth leaves (bp off, on time / overdue)
+    exp: {
+      packs: { a: { advBp: 5000, days: 30, priceBp: 0 }, b: { advBp: 3000, days: 60, priceBp: 200 }, c: { advBp: 0, days: 90, priceBp: 400 } },
+      ship: { sea: { bp: 400, transit: 25 }, air: { bp: 900, transit: 7 } },
+      k: [3, 4, 5], asks: [30, 60, 90], shorterBp: 1500, costBp: 6800, lcBp: 120, hedgeBp: 150, salvageBp: 6000, haircutBp: 1000, overdueHaircutBp: 5000,
+      risk: { 30: { late: 1200, part: 300, lost: 100 }, 60: { late: 1800, part: 500, lost: 250 }, 90: { late: 2600, part: 800, lost: 450 } },
+      rec: [7000, 10000, 16000], recCut: [3000, 8000], stress: { slow: 15000, normal: 10000, boom: 7500 }, lateDays: 30, chaseDays: 60, partBp: [3000, 7000], maxOpen: 3, lesson: 3, checkFee: 0,
+      goods: ['מארזי מתנה', 'כלי מטבח מעוצבים', 'ציוד קמפינג קל', 'משחקי קופסה', 'פריטי עיצוב לבית'], clients: ['אגאון סחר', 'פרוס יבוא', 'תאליה הום', 'אורמוס', 'נאוס בע"מ'] },
   },
 });
 /** What each rules number switches on. A life keeps the number it started with (a schema-1 save stays on rules 1 until the

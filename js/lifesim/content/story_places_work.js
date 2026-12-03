@@ -12,6 +12,7 @@
 //   answer   the label of the point on the person (default "לענות ל<name>")
 //   pose     'sit' | 'stand'
 // Every place is for lives on the later rules only (LATER_RULES): a life on rules 4 never gets one of these pictures.
+const BUYER = { name: 'הלקוח מיוון', role: 'קונה מאתונה', g: 'm' };      // [ch8] the client is a company's buyer: the one person of the call (no story person, G12)
 const CAFE = 'work-cafe', OFFICE = 'office-open', MEET = 'meet-room', LISBON = 'lisbon-street', HOME = 'home-new';   // [ch7] HOME
 export const WORK_PLACES = Object.freeze({
   // the first job, when it is a shift job: the employer is the shift manager of the café (chapter 2)
@@ -37,6 +38,10 @@ export const WORK_PLACES = Object.freeze({
   c7_open_house: Object.freeze([{ env: HOME, dress: 'viewing', who: null, npc: { name: 'המתווכת', role: 'מתווכת', g: 'f' }, answer: 'לענות למתווכת', pose: 'stand' }]),
   c7_second_view: Object.freeze([{ env: HOME, dress: 'viewing', who: null, npc: { name: 'המתווכת', role: 'מתווכת', g: 'f' }, answer: 'לענות למתווכת', pose: 'stand' }]),
   c7_move_in: Object.freeze([{ env: HOME, dress: 'moving-in', who: null, npc: { name: 'המתווכת', role: 'מתווכת', g: 'f' }, answer: 'לענות למתווכת', pose: 'stand' }]),
+  // chapter 8 [ch8]: the video call with the buyer in Athens, the ninety days he asks for, the hour with the mentor on currency — the meeting room, the player thirty (`aged`)
+  c8_video_call: Object.freeze([{ env: MEET, who: null, npc: BUYER, answer: 'לענות ללקוח', pose: 'sit', aged: true }]),
+  c8_ninety_days: Object.freeze([{ env: MEET, who: null, npc: BUYER, answer: 'לענות ללקוח', pose: 'sit', aged: true }]),
+  c8_mentor_currency: Object.freeze([{ env: MEET, who: 'mentor', pose: 'sit', aged: true }]),
 });
 /** The 3D models that exist for the other person of each place, by form (view3d/character.js CAST). A form with no model → the plain card. */
 /** The person's own models where the place has more than one (the meeting room: the mentor, or the partner of chapter 4 in either form). */

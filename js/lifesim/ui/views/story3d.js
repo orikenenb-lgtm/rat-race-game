@@ -46,7 +46,7 @@ function start(ctx, v) {
     if (token !== P.token || !P.host || !P.host.isConnected) { if (token === P.token) { P.status = 'none'; clearTimeout(P.guard); } return null; }
     const stage = P.stage = m.createStage(P.host, {
       env: v.place.env, def: e ? e.DEF : undefined, background: v.place.background, variant: v.place.variant, cast: v.cast[0], quality: QUALITY.includes(p.q3d) ? p.q3d : 'auto', reducedMotion: reducedMotion(), intro: false, skipExit: true,   // [life-int2] def
-      hero: 'hero-' + (['m', 'f'].includes(ctx.st.person && ctx.st.person.gender) ? ctx.st.person.gender : 'n') + (AGED.includes(v.place.env) ? '-30' : ''),   // [life-int2] -30
+      hero: 'hero-' + (['m', 'f'].includes(ctx.st.person && ctx.st.person.gender) ? ctx.st.person.gender : 'n') + (AGED.includes(v.place.env) || v.place.aged ? '-30' : ''),   // [life-int2] -30
       onAction: (id) => { if (id === 'answer') toChoices(ctx); else if (id === 'plain') story3d.close(ctx); },
       onSay: (text) => ctx.announce(text), onLost: (reason) => fail(reason),
       onTier: () => {},                                             // the card's picture keeps the tier it opened with

@@ -1,7 +1,7 @@
 // מסלול חיים — the Hebrew words of the generic contract (sim/contracts.js). DATA ONLY. A text with a {g:…} token reaches the
 // screen through lang.render; the rest is written without a second-person masculine form (tests/lifesim_review.test.mjs H).
 export const KIND_NAME = Object.freeze({
-  partnership: 'הסכם שותפות', employment: 'העסקה', lease: 'שכירות', supply: 'אספקה', mortgage: 'משכנתה', credit: 'אשראי', support: 'תמיכה', insurance: 'ביטוח', custom: 'הסכם',
+  partnership: 'הסכם שותפות', employment: 'העסקה', lease: 'שכירות', supply: 'אספקה', mortgage: 'משכנתה', credit: 'אשראי', support: 'תמיכה', insurance: 'ביטוח', custom: 'הסכם', export: 'הזמנה ללקוח מעבר לים',      // [ch8] export
 });
 export const PARTY_NAME = Object.freeze({ bank: 'הבנק', lender: 'מלווה', client: 'לקוח' });
 export const STATUS_NAME = Object.freeze({ proposed: 'הצעה', declined: 'נדחה', active: 'פעיל', ended: 'הסתיים', breached: 'הופר' });

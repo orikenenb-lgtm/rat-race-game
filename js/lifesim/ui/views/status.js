@@ -139,6 +139,10 @@ export function renderStatus(ctx) {
         h('p', { class: 'note', id: 'lsWorthNote' }, 'שווי נקי = מה שיש פחות מה שחייבים. ',
           hasAssets ? ['עסק נספר כאן לפי מה שאפשר לקבל עליו היום אם סוגרים אותו — זה המספר הזהיר. לפי המחיר ששולם ("בספרים") השווי היה ', h('b', { id: 'lsNetWorthBook' }, money(bv.netWorthBook)), '.'] : 'כרגע זה המזומן פחות החובות.'),
         hasAssets ? h('ul', { class: 'ls-lines', id: 'lsAssets' }, bv.assets.map((a) => h('li', null, rich(a.name), ': היום ', money(a.realisable), ' · בספרים ', money(a.book)))) : null),
+      bv.xport && bv.xport.rows.some((r) => r.stage !== 'closed' && r.stage !== 'cancelled') ? h('section', { class: 'ls-panel', 'aria-labelledby': 'stOweH', id: 'lsOwed' },      // [ch8] money owed to the player: not cash
+        h('h2', { id: 'stOweH' }, 'מה חייבים לך'),
+        h('ul', { class: 'ls-lines' }, bv.xport.rows.filter((r) => r.stage !== 'closed' && r.stage !== 'cancelled').map((r) => h('li', null, r.text, r.locked != null ? ' · שער קבוע, שווה ' + money(r.locked) : '', r.dueInDays != null ? ' · לתשלום בעוד ' + num(r.dueInDays) + ' ימים' : ''))),
+        h('p', { class: 'note' }, 'כסף שחייבים לך הוא לא כסף בחשבון. בשער של היום הוא שווה ', money(bv.xport.owedNow), ', והשווי זז עם היורו. הוא נכנס לשווי הנקי רק בחלקו, כי לא כל חשבון משולם.')) : null,
       h('section', { class: 'ls-panel', 'aria-labelledby': 'stFlowH' },
         h('h2', { id: 'stFlowH' }, 'תזרים חודשי'),
         h('div', { class: 'grid' },
