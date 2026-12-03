@@ -36,6 +36,7 @@ import { openStake, yieldStake, closeStake } from './business.js';
 import * as contracts from './contracts.js';
 import * as partnership from './partnership.js';
 import * as staff from './staff.js';                                  // [ch5]
+import * as branch from './branch.js';                                // [ch6]
 import { milestones } from '../advisor.js';
 import { stepMarket, stepFund, draw } from './invest.js';
 import { S, indexed, fmt } from '../money.js';
@@ -130,6 +131,7 @@ function storyCtx(st, choice, rec, card, followUp) {
       leaves: () => partnership.leavesNow(st), paper: () => partnership.paperNow(st), resolve: (how) => partnership.resolveNow(st, how), view: () => partnership.view(st),
     }),
     staff: Object.freeze({ act: (op, arg, arg2) => staff.act(st, op, arg, arg2), view: () => staff.view(st) }),      // [ch5] v1.4 — hire / raise / dismiss through the same functions the screens call
+    branch: Object.freeze({ act: (op, arg, arg2) => branch.act(st, op, arg, arg2), view: () => branch.view(st) }),      // [ch6] v1.5 — the second branch: open / manager / visits / stock split / close, the same functions the board decisions call
     day: st.clock ? st.clock.day : null,
     note: (t, d = null) => note(st, String(t), d),
   };

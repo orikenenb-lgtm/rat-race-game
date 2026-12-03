@@ -14,6 +14,7 @@ import { promoQuote } from './sim/career.js';
 import { activeOf as activePartnership } from './sim/partnership.js';
 import { ECON, rulesOf } from './content/economy.js';
 import { onBoardChoice } from './sim/staff.js';                           // [ch5]
+import { onBoardChoice as onBranchChoice } from './sim/branch.js';        // [ch6]
 
 export const SIZE = BOARD.ring.length;
 export const LEVELS = BOARD.levels;
@@ -107,6 +108,7 @@ export function smallChoice(st, type, detail) {
     news: [`${C.a.label}: ${fmt(costA)} על הגיליון, ומבינים מה זה אומר לכסף שלך.`, `${C.b.label}: בחינם, רק המספרים.`],
     people: [`${C.a.label}: ${fmt(costA)}, ${e(C.a.energy)} — ושיחה של ממש.`, `${C.b.label}: בלי עלות. הפגישה קצרה.`],
     ptn: [`${C.a.label}: ${e(C.a.energy)}. שעה של שיחה על מה שהשותף רוצה לעשות עם הרווח — ובהחלטה המשותפת של הרבעון הוא ישמע מה שיש לך להגיד.`, `${C.b.label}: בלי עלות. ההחלטה של הרבעון תיפתח בלי שיחה מוקדמת, ואם תהיה מחלוקת היא תהיה מחלוקת.`],
+    branchday: [`${C.a.label}: ${fmt(costA)}, ${e(C.a.energy)}. מי שמנהל שם יודע שהיית, וההחלטות של החודש הבא יהיו זהירות יותר.`, `${C.b.label}: בלי עלות. הסניף מנוהל כמו שהוא.`],      // [ch6]
     staffday: [`${C.a.label}: ${fmt(costA)}, ${e(C.a.energy)}. מי שעובד אצלך שם לב שישבת איתו.`, `${C.b.label}: בלי עלות, בלי שיחה.`] }[type];      // [ch5]
   return { a: { ...C.a, cost: costA }, b: { ...C.b, earn }, title: BOARD.types[type].name + (base.memo ? ' — ' + base.memo : ''), lines: [base.text, ...say] };
 }
@@ -131,6 +133,7 @@ function applyTwo(st, key, turn, way, turnId) {
   if (o.sync) { const c = activePartnership(st); if (c) { c.pt.synced = st.month; parts.push('שיחה על המספרים עם השותף: בהחלטה של הרבעון הוא יקשיב'); } }
   res.text = (turn.type === 'news' ? base.text + ' · ' : '') + parts.join(' · ');
   if (turn.type === 'people') signal(st, 'board:' + turnId, 'board.people', { turn: turnId });      // the meeting happened either way (the story reads it)
+  if (turn.type === 'branchday') onBranchChoice(st, way);                                                    // [ch6] the manager of the branch (sim/branch.js)
   if (turn.type === 'staffday') onBoardChoice(st, way);                                                      // [ch5] the team feels it (sim/staff.js)
   if (res.amount) note(st, 'board-' + turn.type, res.amount);
   return res;

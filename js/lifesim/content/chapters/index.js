@@ -12,6 +12,7 @@ import { CHAPTER2_GOALS } from './ch2.js';
 import { CHAPTER3_GOALS } from './ch3.js';
 import { CHAPTER4_GOALS } from './ch4.js';
 import { CHAPTER5_GOALS } from './ch5.js';       // [ch5]
+import { CHAPTER6_GOALS } from './ch6.js';       // [ch6]
 
 export { TRACKS };
 const planned = (n, name, country, adds, fromRules = null) => Object.freeze({ n, name, country, status: 'planned', needBp: 8000, goals: null, adds: Object.freeze([adds]), opens: Object.freeze([]), ...(fromRules ? { fromRules } : {}) });
@@ -19,7 +20,11 @@ const planned = (n, name, country, adds, fromRules = null) => Object.freeze({ n,
 const CH5 = Object.freeze({ n: 5, name: 'עובדים', country: 'il', status: 'built', needBp: 8000, goals: CHAPTER5_GOALS, fromRules: 6, place: 'staffday',
   adds: Object.freeze(['גיוס ושכר: עובדים שאפשר לאבד, ומנהל שהעסק תלוי בו.', 'משכורת היא הבטחה עם תאריך.']), opens: Object.freeze([]) });
 const withCh5 = (list) => list.map((c) => (c.n === 5 ? CH5 : c));
-export const CHAPTERS = Object.freeze(withCh5([
+// [ch6] chapter 6 is built (rules ≥ 6): its entry replaces the plan of the same number.
+const CH6 = Object.freeze({ n: 6, name: 'סניף שני', country: 'il', status: 'built', needBp: 8000, goals: CHAPTER6_GOALS, fromRules: 6, place: 'branchday',
+  adds: Object.freeze(['מקום שני: מלאי שמתחלק, זמן נסיעה, ומי מחליט כשלא נמצאים.', 'מנהל שאפשר לסמוך עליו עולה כסף. מנהל שאי אפשר — עולה יותר.']), opens: Object.freeze([]) });
+const withCh6 = (list) => list.map((c) => (c.n === 6 ? CH6 : c));
+export const CHAPTERS = Object.freeze(withCh6(withCh5([
   Object.freeze({ n: 1, name: 'השנה הראשונה', country: 'il', status: 'built', needBp: 8000, goals: CHAPTER1_GOALS,
     adds: Object.freeze(['פרנסה ראשונה, חשבון בנק, הוצאות חודשיות והחלטות על זמן.']), opens: Object.freeze([]) }),
   Object.freeze({ n: 2, name: 'אחריות', country: 'il', status: 'built', needBp: 8000, goals: CHAPTER2_GOALS,
@@ -47,7 +52,7 @@ export const CHAPTERS = Object.freeze(withCh5([
   planned(20, 'צוות רחוק', 'in', 'צוות באזור זמן אחר: האצלה בלי לראות.'),
   planned(21, 'מחזור', 'au', 'ענף מחזורי: שנים טובות ושנים רעות שאי אפשר לתזמן.'),
   planned(22, 'להחזיר', 'za', 'ירושה ונתינה: חניכה, קרן, ומי ממשיך אחריך.'),
-]));
+])));
 /** The counted goals of a chapter for a life on rules number `rules`: a goal that carries `rules: n` exists from rules n on
  *  (a life keeps the goals it started with until the player accepts the new rules). */
 export const goalsFor = (ch, rules) => (ch && ch.goals ? ch.goals.filter((g) => g.rules == null || rules >= g.rules) : []);

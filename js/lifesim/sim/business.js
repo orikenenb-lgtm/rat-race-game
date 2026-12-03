@@ -18,6 +18,7 @@ import { note } from './util.js';
 import { endForAsset } from './contracts.js';             // (a cycle: used inside functions only)
 import { cutOf, splitShop } from './partnership.js';     // (a cycle: used inside functions only) chapter 4: a partner's share of the shop's month
 import { shopAdjust } from './staff.js';                  // [ch5] (a cycle: used inside functions only)
+import { shopBp, branchBlocks, closeWithShop } from './branch.js';   // [ch6] (a cycle: used inside functions only)
 
 const RUN = SHOP.run;
 const must = (r) => { if (!r.ok) throw new Error('business: could not schedule (' + r.reason + ')'); return r; };
@@ -29,7 +30,7 @@ export const seasonBp = (sub, k) => 10000 - RUN.seasonBp + (mix32((sub ^ Math.im
 /** What the owner's own time is worth (bp of turnover): the `side` blocks of the last month that was lived. */
 export function effortBp(st, a) {
   if (!rulesOf(st).time || a.months === 0 || !st.time.last) return 10000;      // the first month is a handover: no penalty yet
-  const e = RUN.effortBp[Math.min(RUN.effortBp.length - 1, st.time.last.blocks.side | 0)], cut = rulesOf(st).v6 ? cutOf(st, a) : null;
+  const e = RUN.effortBp[Math.min(RUN.effortBp.length - 1, Math.max(0, (st.time.last.blocks.side | 0) - branchBlocks(st)))], cut = rulesOf(st).v6 ? cutOf(st, a) : null;
   return cut && cut.work ? Math.max(e, 10000) : e;                    // chapter 4: a partner who works in the shop covers the hours the owner did not give
 }
 /** The result of month `k` as it would be posted now. Changes nothing. */
@@ -39,6 +40,7 @@ export function monthResult(st, a, k = a.months + 1) {
   const cut = rulesOf(st).v6 ? cutOf(st, a) : null;                   // chapter 4: a partner of the shop (sim/partnership.js)
   const sx = shopAdjust(st, a);                                       // [ch5] employees: longer hours, the owner's time free, the payroll (sim/staff.js) — null for every life without one
   let rev = pctBp(pctBp(pctBp(idx(a.model.rev), season), sx && sx.relief ? Math.max(effort, 10000) : effort), demand); if (cut && cut.revBp) rev = pctBp(rev, 10000 + cut.revBp); if (sx) rev = pctBp(rev, sx.bp);
+  if (rulesOf(st).v6) { const bb = shopBp(st, a); if (bb !== 10000) rev = pctBp(rev, bb); }       // [ch6] a second branch: customers who went there, stock that moved
   const goods = pctBp(rev, a.model.cogsBp), rent = a.model.rent, wages = sx && sx.replaces ? 0 : idx(a.model.wages), other = idx(a.model.other);
   const profit0 = rev - goods - rent - wages - other - (sx ? sx.cost : 0), draw = cut ? idx(cut.drawM) : 0, profitPre = profit0 - draw, share = cut && profitPre > 0 ? pctBp(profitPre, cut.shareBp) : 0;
   const profit = profitPre - share, tax = profit > 0 ? taxOn(profit) : 0;       // [ch5] the payroll is posted by staff-month; it is already in the profit the tax is computed on
@@ -185,6 +187,7 @@ export function closeBusiness(st, id) {
   const a = businessOf(st, id); if (!a) return { ok: false, reason: 'no-business' };
   if (a.status !== 'active') return { ok: false, reason: 'closed' };
   if (a.kind !== 'business') return { ok: false, reason: 'no-business' };
+  if (rulesOf(st).v6) closeWithShop(st);                       // [ch6] the second branch goes first: its stock is sold and its lease left
   const q = closeQuote(st, id), K = 'm' + st.month + ':biz:' + a.id + ':close';
   const lines = [['A:cash', q.proceeds], ['A:business:' + a.id, -a.book]];
   lines.push(q.writeOff >= 0 ? ['X:business:writeoff', q.writeOff] : ['I:business:sale', q.writeOff]);

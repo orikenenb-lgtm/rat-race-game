@@ -3,7 +3,7 @@
 export const KIND_NAME = Object.freeze({
   partnership: 'הסכם שותפות', employment: 'העסקה', lease: 'שכירות', supply: 'אספקה', mortgage: 'משכנתה', credit: 'אשראי', support: 'תמיכה', insurance: 'ביטוח', custom: 'הסכם',
 });
-export const PARTY_NAME = Object.freeze({ bank: 'הבנק', lender: 'מלווה', client: 'לקוח' });
+export const PARTY_NAME = Object.freeze({ bank: 'הבנק', lender: 'מלווה', client: 'לקוח', landlord: 'בעל הנכס' });      // [ch6] landlord
 export const STATUS_NAME = Object.freeze({ proposed: 'הצעה', declined: 'נדחה', active: 'פעיל', ended: 'הסתיים', breached: 'הופר' });
 /** Reasons a contract ended (history and the status screen). */
 export const END_REASON = Object.freeze({ exit: 'יצאת מההסכם', party: 'הצד השני סיים', mutual: 'סיום בהסכמה', expiry: 'תם הזמן', asset: 'הנכס כבר לא בבעלותך', breach: 'לא שולמו התשלומים', dispute: 'מחלוקת שלא נסגרה בזמן' });

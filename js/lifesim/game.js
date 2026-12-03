@@ -27,11 +27,12 @@ import * as contracts from './sim/contracts.js';
 import * as partnership from './sim/partnership.js';
 import { OPTION_NAME, OPTION_LINE } from './content/partnership.js';
 import * as staff from './sim/staff.js';                 // [ch5]
+import * as branch from './sim/branch.js';               // [ch6]
 import { DECISIONS as WORLD_DECISIONS } from './globe/decisions.js';
 import { worldView } from './globe/model.js';
 
 export const SCENES = Object.freeze({ shop, ...DESKS });                       // + the three desks of the first year (scenes/desk.js)
-export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers, ...invest.handlers, ...contracts.handlers, ...partnership.handlers, ...staff.handlers });
+export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers, ...invest.handlers, ...contracts.handlers, ...partnership.handlers, ...staff.handlers, ...branch.handlers });
 
 /** Board-level decisions that need a confirmation (the same confirm → applying path as a scene decision). */
 const BOARD_DECISIONS = {

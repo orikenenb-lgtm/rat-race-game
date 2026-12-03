@@ -12,6 +12,7 @@ import { MARKET } from './content/invest/fund.js';
 import { PROPERTY } from './content/property/market.js';
 import { chapterOf, goalsFor } from './content/chapters/index.js';
 import { problems as staffProblems } from './sim/staff_check.js';       // [ch5]
+import { problems as branchProblems } from './sim/branch_check.js';     // [ch6]
 import { CHAPTER1_GOALS } from './content/chapters/ch1.js';
 
 export const SCHEMA = 7;
@@ -390,7 +391,7 @@ export function problems(st) {
   if (!Array.isArray(st.contracts)) bad('contracts');
   else {
     const C = ECON.v6.contracts, seen = new Set(), people = st.story && st.story.people && typeof st.story.people === 'object' ? st.story.people : {};
-    const partyOk = (x) => typeof x === 'string' && (['bank', 'lender', 'client'].includes(x) || Object.prototype.hasOwnProperty.call(people, x) || Object.values(people).some((q) => q && q.id === x));
+    const partyOk = (x) => typeof x === 'string' && (['bank', 'lender', 'client', 'landlord'].includes(x) || Object.prototype.hasOwnProperty.call(people, x) || Object.values(people).some((q) => q && q.id === x));      // [ch6] landlord
     const nn = (v) => isInt(v) && v >= 0;
     for (const c of st.contracts) {
       if (!c || typeof c !== 'object') { bad('contract shape'); continue; }
@@ -429,6 +430,7 @@ export function problems(st) {
     }
     for (const c of st.contracts) if (c && c.pt && c.status === 'active' && c.pt.mode === 'shop' && -balance(st, 'L:partner:' + c.id) !== c.pt.capLeft) bad('ledger partner capital ' + c.id);
     for (const k in (st.ledger && st.ledger.bal) || {}) if (k.startsWith('L:partner:') && st.ledger.bal[k] !== 0 && owed[k.slice(10)] == null) bad('ledger has a partner debt the state does not: ' + k);
+    for (const t of branchProblems(st)) bad(t);                                 // [ch6] state.world.branch and the branch asset (sim/branch_check.js)
     for (const t of staffProblems(st)) bad(t);                                  // [ch5] state.world.staff (sim/staff_check.js)
   }
   return p;

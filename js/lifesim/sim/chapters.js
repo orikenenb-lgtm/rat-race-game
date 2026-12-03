@@ -31,6 +31,7 @@ import { carryCost } from './property.js';
 import { lessonHeld, partnerBestMonths } from './partnership.js';
 import { render, formOf } from '../lang.js';
 import { CH5_HOLDS, CH5_PROGRESS } from './staff_goals.js';       // [ch5]
+import { CH6_HOLDS, CH6_PROGRESS } from './branch_goals.js';     // [ch6]
 
 export { CHAPTERS, chapterOf, TRACKS, remember, goalsFor };
 /** The goals of chapter `ch` that this life counts (its rules number decides — content/chapters/index.js goalsFor). */
@@ -77,6 +78,7 @@ const HOLDS = {
   grow: (st, g, gw) => netWorth(st) >= growNeed(st, g, gw),
   partner: (st) => lessonHeld(st),                                 // chapter 4 (sim/partnership.js): the `must` goal
   ...CH5_HOLDS,                                                // [ch5]
+  ...CH6_HOLDS,                                                // [ch6]
 };
 function openChapter(st, n) {
   const w = st.world, c = chapterOf(n, st.rules);
@@ -153,6 +155,7 @@ const PROGRESS = {
   grow: (st, g, gw) => { const want = growNeed(st, g, gw), nw = netWorth(st), sup = supportSince(st, g, gw), floor = rulesOf(st).v5 && g.floor5; return { have: nw, need: want, unit: 'agorot', progress: `שווי נקי ${fmt(nw)}; היעד ${fmt(want)}`,
     counts: `נספר רק כל עוד זה נכון: השווי הנקי — מזומן, ועוד מה שאפשר לקבל היום על נכסים, עסקים ויחידות בקרן אחרי עלויות המכירה, פחות כל החובות — גבוה ממה שהיה כשהפרק נפתח (${fmt(gw.base.nw)}) ב־${numOf(st, g, 'months')} חודשי הוצאות לפחות` + (rulesOf(st).v5 && g.baseBp5 ? `, ולא פחות מ${g.baseBp5 === 10000 ? 'השווי שהיה אז' : ' ' + g.baseBp5 / 100 + '% מהשווי שהיה אז'} (${fmt(growBy(st, g, gw))} בסך הכול)` : '') + '.' + (floor ? ` חודש נספר לפי ההוצאות הרגילות, ולא פחות מחדר בדירת שותפים ברמה חסכונית (${fmt(growUnit(st, g))}).` : '') + (sup > 0 ? ` כסף שהגיע מהמשפחה מאז שהפרק נפתח (${fmt(sup)}) לא נספר כגדילה.` : '') }; },
   ...CH5_PROGRESS,                                             // [ch5]
+  ...CH6_PROGRESS,                                             // [ch6]
 };
 /**
  * The goals of one chapter with exactly what counts and what is missing. For chapter 1 this is chapterStatus() of
