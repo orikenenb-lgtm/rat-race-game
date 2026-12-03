@@ -32,7 +32,7 @@ export function workPlace(st, card) {
   return {
     scene: 'story', instance: 'story:' + card.id + '@' + card.shown, level: 'B', title: card.title, status: 'open', intro: card.context, visits: 1,
     place: { env: P.env, entry: 'door', exit: 'door', variant: P.dress || WORK_DRESS[P.env], ...(P.aged ? { aged: true } : {}) },      // [ch8] `aged`: the player model is thirty in this card   // [ch7] a place may have two dressings: P.dress
-    cast: [{ id: anchor, person: p.person, name: p.name, role: (p.g === 'f' && P.roleF) || P.role || p.role || ROLE[P.env], g: p.g, mood: card.tone === 'hard' ? 'רציני' : 'רגוע', pose: P.pose }],
+    cast: [{ id: anchor, person: p.person, name: p.name, role: (p.g === 'f' && P.roleF) || P.role || p.role || ROLE[P.env], g: p.g, ...(p.model ? { model: p.model } : {}), mood: card.tone === 'hard' ? 'רציני' : 'רגוע', pose: P.pose }],
     actions: [act('answer', 'talk', answer),
       ...card.choices.map((c) => act('choice-' + c.id, 'decide', c.label, { state: c.enabled ? 'available' : 'blocked', reason: c.enabled ? null : c.why === 'time' ? 'אין בלוק זמן פנוי החודש.' : 'אין מספיק כסף בחשבון לבחירה הזאת.', args: { choice: c.id } })),
       act('plain', 'leave', plain, { exit: true, essential: true })],

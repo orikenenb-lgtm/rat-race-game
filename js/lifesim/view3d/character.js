@@ -28,6 +28,7 @@ export const CAST = Object.freeze({
   'manager-f': { role: 'manager', g: 'f', arms: 10 }, 'mentor-m': { role: 'mentor', g: 'm', arms: 8 }, 'colleague-m': { role: 'colleague', g: 'm', arms: 8 }, 'local-m': { role: 'local', g: 'm', arms: 8 },
   // [life-ch] the partner of chapter 4 in the meeting room (char_partner_f / char_partner_m)
   'partner-f': { role: 'partner', g: 'f', arms: 8 }, 'partner-m': { role: 'partner', g: 'm', arms: 8 },
+  'buyer-m': { role: 'buyer', g: 'm', arms: 8 },      // [ch9] the client from Athens (char_man_mid.glb, --lean): no longer the mentor's model
   'realtor-f': { role: 'realtor', g: 'f', arms: 8 },      // [ch7] the realtor of home-new (char_realtor_f.glb, --lean)
   'hero-m-30': { role: 'player', g: 'm', arms: 13 }, 'hero-f-30': { role: 'player', g: 'f', arms: 8 }, 'hero-n-30': { role: 'player', g: 'n', arms: 10 },
 });

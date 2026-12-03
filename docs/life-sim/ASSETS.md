@@ -240,6 +240,7 @@ Nothing was edited by hand: every file below is the output of `tools/lifesim-her
 | `hero-f-30` | 997,956 / 737,872 / 416,812 | 283,944 | 1.66 m · 0.69 m/s | `char_hero_f_30.glb` 2,627,972 B, SHA-256 `237f72e45b0100eb…` | 12 clips |
 | `hero-n-30` | 1,076,636 / 781,756 / 459,624 | 286,356 | 1.7 m · 0.65 m/s | `char_hero_n_30.glb` 2,719,604 B, SHA-256 `8c6f272fe306cfd1…` | 12 clips |
 | `realtor-f` `[ch7]` | 993,908 / 548,704 / 297,672 | 283,944 | 1.68 m · 0.624 m/s | `char_realtor_f.glb` 2,550,332 B, SHA-256 `2cc1cf4b5a4711ae…` (`--lean --also=wave`) | 12 clips |
+| `buyer-m` `[ch9]` | 1,022,156 / 580,340 / 287,408 | 286,272 | 1.74 m · 0.669 m/s | `char_man_mid.glb` 2,583,140 B, SHA-256 `82179e4f737f286e…` (`--lean --also=wave`) | the client from Athens in `meet-room` (chapter 8 cards), no longer the mentor's model |
 
 Used for: `realtor-f` the realtor of `home-new` (chapter 7: the open house, the second look, the day of the keys) · `manager-f` the shift manager of `work-cafe` · `mentor-m` the mentor of `meet-room` · `colleague-m` the colleague of `office-open` · `local-m` the neighbour at the café
 table of `lisbon-street` (the same source as `shop-owner-m`, in the producer's regenerated version, with `wave`) · `partner-f` / `partner-m` the partner of chapter 4 at the table of `meet-room` (`--lean`: 8-bit normals and weights in md / lo, because the model's flat shading splits the vertices) · `hero-m-30` / `hero-f-30` / `hero-n-30` the player ten years

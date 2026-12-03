@@ -12,7 +12,7 @@
 //   answer   the label of the point on the person (default "לענות ל<name>")
 //   pose     'sit' | 'stand'
 // Every place is for lives on the later rules only (LATER_RULES): a life on rules 4 never gets one of these pictures.
-const BUYER = { name: 'הלקוח מיוון', role: 'קונה מאתונה', g: 'm' };      // [ch8] the client is a company's buyer: the one person of the call (no story person, G12)
+const BUYER = { name: 'הלקוח מיוון', role: 'קונה מאתונה', g: 'm', model: 'buyer-m' };      // [ch9] model: his own cast entry (buyer-m), not the mentor's      // [ch8] the client is a company's buyer: the one person of the call (no story person, G12)
 const CAFE = 'work-cafe', OFFICE = 'office-open', MEET = 'meet-room', LISBON = 'lisbon-street', HOME = 'home-new';   // [ch7] HOME
 export const WORK_PLACES = Object.freeze({
   // the first job, when it is a shift job: the employer is the shift manager of the café (chapter 2)
