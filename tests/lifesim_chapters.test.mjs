@@ -188,7 +188,7 @@ const until = (seed, n, { bg = 'middle', max = 80, cash = 0 } = {}) => { const s
   const t0 = Date.now(), out = process.env.LIFESIM_J_IN ? JSON.parse(readFileSync(process.env.LIFESIM_J_IN, 'utf8')) : run({ seeds: 200, months: 144 }), row = (style, track, bg) => out.rows.find((r) => r.style === style && r.track === track && r.bg === bg);
   console.log(table(out)); console.log(`(section J: ${((Date.now() - t0) / 1000).toFixed(0)} s)`);
   if (process.env.LIFESIM_J_OUT) writeFileSync(process.env.LIFESIM_J_OUT, JSON.stringify(out) + '\n');
-  eq([out.rules, out.story], [5, 'on'], 'J the table is measured on rules 5 with the story on');
+  eq([out.rules, out.story], [L.ECON.rules, 'on'], 'J the table is measured on the current rules (6: the numbers of rules 5) with the story on');
   eq([out.lives, out.unhealthy], [200 * 3 * 5 * 5, 0], 'J 15,000 lives of twelve years, checked every year: not one unhealthy state');
   const of = (style, bg, f) => TRACKS.map((t) => f(row(style, t, bg))), span = (a) => `${Math.min(...a)}–${Math.max(...a)}`;
   ok(BGS.every((bg) => of('steady', bg, (r) => r.ch2).every((x) => x >= 95)), 'J careful play: chapter 2 opens for at least 95 % of every background on every track');
@@ -232,7 +232,7 @@ const until = (seed, n, { bg = 'middle', max = 80, cash = 0 } = {}) => { const s
     const rawState = JSON.parse(s.text).state;
     if (!(rawState.schema === 4 && r.ok && r.migrated && r.from === 4)) { bad.push(s.name + ' did not load: ' + r.reason + ' ' + J(r.problems || '')); continue; }
     const st = r.state; void raw;
-    const backTo4 = clone(st); backTo4.schema = 4; delete backTo4.study; delete backTo4.world;      // (schema 6 adds fields inside state.world only)
+    const backTo4 = clone(st); backTo4.schema = 4; delete backTo4.study; delete backTo4.world; delete backTo4.contracts;      // (schema 6 adds fields inside state.world only; schema 7 adds contracts)
     if (J(backTo4) !== J(rawState)) { bad.push(s.name + ' changed a schema-4 field'); continue; }
     if (st.rules !== s.rules || st.world.chapter !== 1 || st.study !== null || st.world.props.length || st.world.fund.units || J(st.world.countries) !== '["il"]' || st.world.market.fundPpm !== 1000000) { bad.push(s.name + ' defaults'); continue; }
     if (L.problems(st).length) { bad.push(s.name + ' ' + L.problems(st)[0]); continue; }
