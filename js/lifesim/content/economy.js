@@ -216,7 +216,7 @@ export const ECON = Object.freeze({
       ren: { cutBp: 3000, months: 6, back: 12, premBp: 400, noBp: 2500, halfBp: 3500, halves: 'months' },
       staff: { hoursCutBp: 2500, hoursRevBp: 300, sevMonths: 3, releaseRevBp: 1500, rehireMonths: 2 },
       lay: { chanceBp: 3000, at: 1, span: 5, perYear: 1, minMonths: 1, maxMonths: 6 },
-      goal: { creditBp: 5000 },
+      goal: { readyMonths: 4, creditBp: 5000 },
     },
     // chapter 9 (sim/family.js, sim/family_cost.js): a household with a child. GAME ASSUMPTIONS, not law or advice; the shekel amounts are in shekels (indexed to prices), the rest relative to the household's own month (`unit`).   [ch9]
     //   bands   the child's monthly cost by age in months (`to` = the first month of the next band): a baby, daycare, kindergarten, school; `blocks` = the time blocks the child takes from the month;  lifeBp = by lifestyle

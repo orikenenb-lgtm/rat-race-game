@@ -11,7 +11,7 @@ export const CHAPTER11_GOALS = Object.freeze([
   { id: 'through', kind: 'through', must: true, tracks: ['stability', 'career', 'business', 'assets'], keep: 'once', months: 12,
     text: 'לעבור 12 חודשי האטה בלי חשבון שלא שולם ובלי הסדר חוב כפוי, או לקחת אשראי של ממש ולהחזיר אותו כולו עד סוף ההאטה, בלי הסדר חוב כפוי בשום שלב' },
   { id: 'ready', kind: 'ready', tracks: ['stability', 'business'], keep: 'once',
-    text: 'להיות מוכנים ביום שההאטה התחילה: מסגרת אשראי שסוכמה מראש, או כרית של שישה חודשי הוצאות בחשבון' },
+    text: 'להיות מוכנים ביום שההאטה התחילה: מסגרת אשראי שסוכמה מראש, או כרית של ארבעה חודשי הוצאות בחשבון' },
   { id: 'reserve', kind: 'reserve', tracks: ['stability'], keep: 'held', months: 12, propMonths: 1,
     text: 'כרית ביטחון: 12 חודשי הוצאות בחשבון, ועוד חודש של עלויות קבועות לכל נכס להשכרה, בלי מינוס' },
   { id: 'clean', kind: 'clean', tracks: ['stability'], keep: 'held', months: 30, regain: 3,

@@ -228,7 +228,7 @@ const onMonth = (st, it) => {
   // 2. agreements to wait
   for (const id of Object.keys(r.ren)) stepRen(st, id, r.ren[id]);
   // 3. before the downturn starts: was the household ready?
-  if (m >= r.from - 1 && r.ready == null) { const U = unitOf(st); r.ready = !!r.line || st.household.cash - st.overdraft.balance >= U * 6; }
+  if (m >= r.from - 1 && r.ready == null) { const U = unitOf(st); r.ready = !!r.line || st.household.cash - st.overdraft.balance >= U * C.goal.readyMonths; }
   // 4. the layoff draw (once) and the counters of the downturn
   if (m >= r.layAt - 1 && r.lay == null) layoff(st, r);
   if (m >= r.from && m < r.to) { r.done += 1; const enf = !!enforcedOf(st); if (enf) r.enf += 1; if (st.arrears.balance > 0 || enf) r.dirty += 1; }
