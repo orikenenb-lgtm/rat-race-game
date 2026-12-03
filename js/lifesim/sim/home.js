@@ -267,7 +267,7 @@ export function view(st) {
     return { ...base, owner: true, id: p.id, name: p.name, status: p.status, listing: p.listing, request: p.request, loan: l ? { id: l.id, track: l.track || 'prime', balance: l.balance, rateBp: l.rateBp, payment: l.payment, monthsLeft: l.monthsLeft } : null, months: st.month - p.sinceM,
       share: shareBp(st), running: st.household.housing.cost, refi, refiUsed: p.h.refi >= 1, primeAt: p.h.primeAt, prime: st.macro.primeBp };
   }
-  return { ...base, owner: false, offer, rentNow: st.household.housing.cost, compare: compare(st, offer, { checked: base.inspected }), minDownBp: minDownBp(st), share: shareBp(st), income: incomeOf(st) };
+  return { ...base, owner: false, offer, rentNow: st.household.housing.cost, compare: TRACKS.flatMap((t) => H().months.map((m) => ({ track: t, ...quote(st, offer, { track: t, months: m, checked: base.inspected }) }))), minDownBp: minDownBp(st), share: shareBp(st), income: incomeOf(st) };
 }
 /** The lines of a sheet for the board decisions. */
 export const sheet = { buy: buyLines, rent: RENT_LINES, refi: REFI_LINES, sell: SELL_LINES };

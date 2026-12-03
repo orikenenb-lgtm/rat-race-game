@@ -4,6 +4,7 @@ import { h, rich, money, num, days, lines } from '../dom.js';
 import { L } from '../store.js';
 import { SQUARE_ICON, gg, jobNameOf } from '../text.js';
 import { renderStoryCard } from './story.js';
+import { trackName, pct, TRACK_TEXT, MONTHS_NAME } from '../../content/home.js';          // [ch7]
 
 const SIDE = 7;
 /** Square index → [row, column] on a 7×7 ring; column 1 is the start side (right, in RTL). */
@@ -131,6 +132,37 @@ function sidePanels(ctx, bv) {
       h('p', { id: 'lsBizWorth' }, 'אם סוגרים היום היא שווה ', h('b', null, money(b.realisable)), ' (בספרים: ', money(b.book), ', המחיר ששולם).'),
       h('p', { class: 'note' }, 'חנות דורשת זמן: בלוק אחד בחודש לפחות (מסך "תוכנית"), אחרת המחזור יורד.'),
       h('button', { k: 'close-biz', id: 'lsCloseBiz', disabledWhy: ready ? null : 'אפשר לסגור את החנות כשהלוח מוכן.', act: ready ? () => ctx.propose('close-business', { id: b.id }) : null }, 'לסגור את החנות…')));
+  }
+  if (bv.home) {                                                         // [ch7] chapter 7: the home — a viewing on the table, the three tracks side by side, the written decision, then the mortgage and what can be done with it
+    const hv = bv.home, HU = (ctx.ui.home = ctx.ui.home || { months: 240, down: 0 }), why = ready ? null : 'אפשר להחליט כשהלוח מוכן.';
+    if (!hv.owner) {
+      const o = hv.offer, sel = (k, v) => () => { HU[k] = v; ctx.redraw(); };
+      out.push(h('section', { class: 'ls-panel ls-home', 'aria-labelledby': 'lsHomeH', id: 'lsHome' },
+        h('h2', { id: 'lsHomeH' }, 'הבית: ', o.name),
+        h('p', null, 'מחיר ', h('b', null, money(o.price)), hv.inspected && o.defect > 0 ? ' · נמצא ליקוי בבדיקה, ו־80% מעלות התיקון יורדים מהמחיר' : hv.inspected ? ' · הבדיקה לא מצאה ליקוי' : ' · עוד לא נבדקה', ' · שכר הדירה היום ', money(hv.rentNow), ' · עלויות הבית (ועד בית, ארנונה, ביטוח) ', money(o.run), ' לחודש'),
+        hv.decision ? h('p', { class: 'note' }, hv.decision.choice === 'rent' ? 'נרשמה החלטה: להמשיך לשכור. אפשר לחזור לזה בכל חודש.' : 'נרשמה החלטה: קנייה.') : h('p', { class: 'note' }, 'החלטה על בית נרשמת בלוח: לקנות, או להמשיך לשכור. שתיהן החלטות.'),
+        h('div', { class: 'acts', role: 'group', 'aria-label': 'תקופת המשכנתה' }, [180, 240, 300].map((m) => h('button', { k: 'home-months-' + m, class: HU.months === m ? 'on' : '', 'aria-pressed': String(HU.months === m), act: sel('months', m) }, MONTHS_NAME[m]))),
+        h('ul', { class: 'ls-home-tracks' }, hv.compare.filter((c) => c.months === HU.months).map((c) => h('li', { 'data-track': c.track },
+          h('b', null, trackName(c.track, c.spreadBp)), ' — ', c.rateBp ? ['ריבית ', pct(c.rateBp), ', החזר ', money(c.payment), ' בחודש, מראש ', money(c.cash)] : '', c.ok ? '' : [' · ', c.text || ''],
+          h('br'), h('span', { class: 'note' }, TRACK_TEXT[c.track]),
+          c.ok ? h('div', { class: 'acts' }, h('button', { k: 'home-buy-' + c.track, disabledWhy: why, act: ready ? () => ctx.propose('home-buy', { track: c.track, months: HU.months, downBp: HU.down || null, checked: hv.inspected }) : null }, 'לקנות במסלול הזה…')) : null))),
+        h('div', { class: 'acts' },
+          hv.inspected ? null : h('button', { k: 'home-inspect', disabledWhy: why, act: ready ? () => ctx.propose('home-inspect', {}) : null }, 'בדיקת מהנדס…'),
+          h('button', { k: 'home-rent', disabledWhy: why, act: ready ? () => ctx.propose('home-rent', {}) : null }, 'להמשיך לשכור…'))));
+    } else {
+      const l = hv.loan;
+      out.push(h('section', { class: 'ls-panel ls-home', 'aria-labelledby': 'lsHomeH', id: 'lsHome' },
+        h('h2', { id: 'lsHomeH' }, 'הבית: ', hv.name),
+        h('p', null, num(hv.months), ' חודשים בבית · הבית עולה ', num(Math.round(hv.share / 100)), '% מההכנסה נטו · עלויות הבית ', money(hv.running), ' לחודש', hv.status === 'listed' ? ' · מוצע למכירה' : ''),
+        l ? h('p', null, 'משכנתה — ', trackName(l.track, l.track === 'prime' ? l.rateBp - hv.prime : 0), ': נשאר ', money(l.balance), ', ריבית ', pct(l.rateBp), ', החזר ', money(l.payment), ' בחודש, עוד ', num(l.monthsLeft), ' חודשים',
+          l.track === 'prime' && hv.prime >= hv.primeAt + 50 ? ' · הפריים עלה מאז החתימה, וההחזר איתו' : '') : h('p', null, 'בלי משכנתה.'),
+        hv.request ? h('p', { class: 'note' }, 'תיקון מחכה בבית: ', money(hv.request.cost)) : null,
+        h('div', { class: 'acts' },
+          hv.request ? h('button', { k: 'home-repair', disabledWhy: why, act: ready ? () => ctx.propose('home-repair', {}) : null }, 'לתקן עכשיו…') : null,
+          l && !hv.refiUsed ? hv.refi.filter((r) => r.ok).map((r) => h('button', { k: 'home-refi-' + r.track, disabledWhy: why, act: ready ? () => ctx.propose('home-refi', { track: r.track }) : null }, 'למחזר ל' + trackName(r.track, r.spreadBp) + '…')) : null,
+          hv.status === 'listed' ? h('button', { k: 'home-unlist', disabledWhy: why, act: ready ? () => ctx.propose('home-unlist', {}) : null }, 'להוריד מהשוק…')
+            : [h('button', { k: 'home-sell', class: 'ls-link', disabledWhy: why, act: ready ? () => ctx.propose('home-sell', { quick: false }) : null }, 'למכור…'), h('button', { k: 'home-sell-quick', class: 'ls-link', disabledWhy: why, act: ready ? () => ctx.propose('home-sell', { quick: true }) : null }, 'מכירה מהירה…')]))));
+    }
   }
   if (bv.partnership) {                                                  // chapter 4: the partnership — the sheet to sign, the quarter's decision, a dispute, the exit
     const pv = bv.partnership, a = pv.active, MODE = { shop: 'שותפות בחנות', venture: 'מיזם משותף' };

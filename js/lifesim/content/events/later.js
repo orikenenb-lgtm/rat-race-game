@@ -8,7 +8,9 @@ import { CH3_BASE } from './ch3_base.js';
 import { CH3_FOLLOWUPS } from './ch3_followups.js';
 import { CH4_BASE } from './ch4_base.js';
 import { CH4_FOLLOWUPS } from './ch4_followups.js';
+import { CH7_BASE } from './ch7_base.js'; // [ch7]
+import { CH7_FOLLOWUPS } from './ch7_followups.js'; // [ch7]
 import { DREAM_THREAD } from './dream.js';
 
-export const LATER_EVENTS = Object.freeze([...CH2_BASE, ...CH2_FOLLOWUPS, ...CH3_BASE, ...CH3_FOLLOWUPS, ...CH4_BASE, ...CH4_FOLLOWUPS, ...DREAM_THREAD]);
-export { CH2_BASE, CH2_FOLLOWUPS, CH3_BASE, CH3_FOLLOWUPS, CH4_BASE, CH4_FOLLOWUPS, DREAM_THREAD };
+export const LATER_EVENTS = Object.freeze([...CH2_BASE, ...CH2_FOLLOWUPS, ...CH3_BASE, ...CH3_FOLLOWUPS, ...CH4_BASE, ...CH4_FOLLOWUPS, ...CH7_BASE, ...CH7_FOLLOWUPS, ...DREAM_THREAD]);
+export { CH2_BASE, CH2_FOLLOWUPS, CH3_BASE, CH3_FOLLOWUPS, CH4_BASE, CH4_FOLLOWUPS, CH7_BASE, CH7_FOLLOWUPS, DREAM_THREAD };
