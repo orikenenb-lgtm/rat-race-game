@@ -1363,3 +1363,18 @@ Record: `docs/life-sim/data/chapters-200-r6.json`. 180 months (not 144) so a lif
 - Costs in `ECON.v6.fam`: child 1,600 / 3,200 / 2,000 / 1,700 ₪ by age band, allowance 170 ₪, leave up to 4 months at 60 % pay, a hash-drawn pause of the pay slip in 40 % of households (4 months at 50 %), policies 3.5 % / 7 % of the household month (cover 50 % / 75 % of the missing net pay for 3 / 6 months after a 6-month wait), child deposit 4–12 %, early withdrawal fee 5 %, the paper 15 %, the parents' help 5 / 9 / 14 %.
 - Exploit probes (tests I): buying and ending a policy in a loop and a deposit and early take-out loop never beat the same life without them; a reload cannot re-roll the pause.
 - Known miss: the cautious poor lives are a little hard (36 %), the greedy poor lives are hard (8 %): they never keep the two-month cushion the policy path needs.
+
+## Chapter 10 — a supplier far away (balance, rules 6, `--ch10=on`)
+
+`node tools/lifesim-chapters.mjs --ch10=on --seeds=200 --months=216 --styles=cautious,greedy` (chapters 5–9 stand in as copies of 4; chapter 10 opens at the end of 4; about 12 minutes). Lives that reached it, share that met five of six goals:
+
+| style | rich | middle | poor | target |
+|---|---|---|---|---|
+| cautious | 91 % (n=883) | 71 % (n=732) | 38 % (n=656) | middle met, poor 38 (a little under 40), rich 91 (over 85) |
+| greedy | 42 % (n=596) | 24 % (n=425) | 14 % (n=280) | 25–60 pooled: about 31 % met; poor greedy mostly misses |
+
+- Six goals, five needed, `chain` is the `must` (24 months in a row with no empty shelf, stock at most four months of sales or six with six months of costs in the account). Others: `margin` (8 household months of line profit), `reserve` (15 months), `clean` (42 months), `sources`, `grow` (5 months and 55 % of the opening net worth: almost never met by the bots).
+- Constants in `ECON.v6.sup`: deposit 30 % (credit 10 %, +6 % price, 60 days; cheap supplier prepaid in full), sea 25 days, air 7 days, delay in 22 % of sea orders (7–35 days, hashed with the supplier's record and the regime), unsellable part 15–40 % in 12 % of batches, a dispute is paid in part by a hash, a cancelled deposit keeps 30 % (50 % at the cheap one). Forward on the balance reuses `ECON.v6.exp.hedgeBp`.
+- The bots: reorder-point rules (cautious 5–6 months of cover, greedy 4.5); greedy runs dry in 40 % of lives that order and loses the run.
+- Exploit probes (tests I): order + forward + cancel loops never beat the same life with no orders; a reload cannot re-roll the offer, the delay or the defect.
+- Known miss: rich cautious lives are above the 85 % ceiling and poor cautious lives are a little under 40 %: the relative goals separate the backgrounds less than the bots' habits do.

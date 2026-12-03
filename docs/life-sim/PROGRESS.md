@@ -1007,3 +1007,11 @@ Worktree `/home/claude/wt-life-ch`. No chapter content; not pushed, no PR, not d
 - 3D: `home-new` gets a `family` dressing (bunk bed `rooms/bunk_bed.glb`, toys, parents), three cards there, aged hero. The Greek buyer of chapter 8 has its own cast entry (`buyer-m`).
 - Tests: ch9 130, ch8 216, ch7 130, ch4 121, contracts 174, story 109, story_ch23 200, fixes 176, recovery 90, core 173, view3d 283, int2 80, env 1674, golden 30, flags 19, saves 156, preload 221, guard_lint 0, build-edge --check 0, golden6 720x3, golden7 8/8.
 - Balance in 03-ECONOMY. Gaps: chapter 9 opens at the end of 4 in the seam; the bots do not grow net worth, so `grow` is almost never met.
+
+## life-ch10 — chapter 10 "ספק רחוק" (branch `work/life-ch10` from `work/life-ch9`, rules 6; not pushed, flag `lifesim` still off)
+
+- Engine `sim/supply.js` (contract kind `import`, record `po`, state `world.sup`; clock items `sup-stage` / `sup-month`): euro POs with deposit and balance, lead time, hashed macro-tied delay, unsellable part, supplier credit, forward on the payable (`forwardFee`/`forwardDiff` in export.js), cancel before shipping, a dispute; the line sells, pays storage, the partner's share and tax.
+- Goals `content/chapters/ch10.js`: 6, need 5, `must` = `chain`. Generic ring rule `squareOfChapter` in content/board.js (chapter n takes the square of n−6; the older place is retired), tested with fake chapters 10–16.
+- Board square `sup` on errand square 1, panels in ui/views/board.js and status.js; words in content/supply.js; story: 14 base + 5 follow-ups, effect `{sup:[…]}`, `ctx.supply` (CONTRACT-story v1.8).
+- 3D: three cards in the meeting room with the aged hero; the supplier is a cast entry of its own (`colleague-m`). No new room or prop (the low tier is at 2.44 MiB of 2.5).
+- Tests: see the report; balance in 03-ECONOMY. Gaps: chapters 5–6 are stand-ins; the int2 e2e save for the supplier card exists only where the table has them; rich cautious 91 %.
