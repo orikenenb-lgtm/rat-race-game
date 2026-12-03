@@ -243,6 +243,21 @@ function sidePanels(ctx, bv) {
       r.canHedge ? h('button', { k: 'sp-hedge-' + r.id, class: 'ls-link', disabledWhy: why0(ready), act: ready ? () => ctx.propose('supply-hedge', { id: r.id }) : null }, 'לקבע שער…') : null,
       r.canCancel ? h('button', { k: 'sp-cancel-' + r.id, class: 'ls-link', disabledWhy: why0(ready), act: ready ? () => ctx.propose('supply-cancel', { id: r.id }) : null }, 'לבטל…') : null,
       r.canClaim ? h('button', { k: 'sp-claim-' + r.id, class: 'ls-link', disabledWhy: why0(ready), act: ready ? () => ctx.propose('supply-claim', { id: r.id }) : null }, 'לפנות לספק…') : null)))));
+  if (bv.recession && bv.recession.on) {                                 // [ch11] chapter 11: a hard year — the line before it is needed, a request to wait, the shop's worker, a layoff
+    const rv = bv.recession, why = why0(ready), ln = rv.line;
+    out.push(h('section', { class: 'ls-panel ls-recession', 'aria-labelledby': 'lsRcH', id: 'lsRecession' },
+      h('h2', { id: 'lsRcH' }, 'שנה קשה'),
+      h('p', null, rv.phaseText, rv.phase === 'soon' ? [' · עוד ', num(rv.monthsToStart), ' חודשים'] : rv.phase === 'down' ? [' · חודש ', num(rv.monthIn), ' מתוך ', num(rv.len)] : null, rv.tight ? ' · הבנק מצמצם' : null, ' · פריים ', num(Math.round(rv.prime) / 100), '%'),
+      rv.lay && rv.lay.hit ? h('p', { class: 'note', id: 'lsRcLay' }, 'התפקיד נסגר בקיצוצים של המקום. פיצויים של ', money(rv.lay.sev), rv.lay.searching ? ' נכנסו, והחיפוש אחר העבודה הבאה נמשך.' : ' נכנסו.') : rv.lay ? h('p', { class: 'note' }, 'היה סבב קיצוצים במקום העבודה, והתפקיד נשאר.') : null,
+      ln ? h('p', null, h('b', null, ln.name), ' · משיכה ', money(ln.used), ' מתוך ', money(ln.limit), ln.canCancel ? h('button', { k: 'rec-line-end', class: 'ls-link', disabledWhy: why, act: ready ? () => ctx.propose('rec-line-end', {}) : null }, 'לסגור…') : null) : null,
+      rv.lineOffers.length ? h('div', null, h('h3', null, 'מסגרת אשראי מחויבת'), h('p', { class: 'note' }, rv.lineOffers[0].lines[1], ' ', rv.lineOffers[0].lines[2]),
+        h('div', { class: 'acts' }, rv.lineOffers.map((o) => h('button', { k: 'rec-line-' + o.size, disabledWhy: why || o.why, act: ready && !o.why ? () => ctx.propose('rec-line', { size: o.size }) : null }, o.name + ' · ' + L.money.fmt(o.limit) + '…')))) : null,
+      rv.targets.length ? h('div', null, h('h3', null, 'לבקש להמתין'), h('ul', { class: 'ls-lines' }, rv.targets.map((t) => h('li', { 'data-target': t.id }, t.label, ' · ', money(t.base), ' בחודש',
+        t.asked ? ' · ' + ({ no: 'לא הסכימו', half: 'הסכימו לחלק', full: 'הסכימו' })[t.tier] : t.can ? h('button', { k: 'rec-ask-' + t.id, class: 'ls-link', disabledWhy: why, act: ready ? () => ctx.propose('rec-ask', { id: t.id }) : null }, ' לפנות…') : [' · ', t.why])))) : null,
+      rv.staff ? h('div', null, h('h3', null, 'העובד בחנות'), rv.staff.have ? h('p', null, rv.staff.have === 'hours' ? 'המשמרות מקוצרות בהסכמה' : 'העבודה של העובד הסתיימה', rv.staff.back ? ' · חזר' : '') : null,
+        h('div', { class: 'acts' }, rv.staff.options.map((o) => h('button', { k: 'rec-staff-' + o.mode, disabledWhy: why || o.why, act: ready && !o.why ? () => ctx.propose('rec-staff', { mode: o.mode }) : null }, o.name + '…')))) : null,
+      rv.owed > 0 ? h('p', { class: 'note' }, 'דחיות שעוד צריך להחזיר: ', money(rv.owed), ' (בלי התוספת)') : null));
+  }
   if (bv.partnership) {                                                  // chapter 4: the partnership — the sheet to sign, the quarter's decision, a dispute, the exit
     const pv = bv.partnership, a = pv.active, MODE = { shop: 'שותפות בחנות', venture: 'מיזם משותף' };
     for (const pr of pv.proposals) out.push(h('section', { class: 'ls-panel ls-ptn', 'aria-labelledby': 'lsPtnH' + pr.id, 'data-ptn': pr.id },

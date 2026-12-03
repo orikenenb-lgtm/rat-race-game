@@ -44,6 +44,7 @@ import { LATER_RULES, LATER_ROLES, LATER_TURNS } from './content/people_later.js
 import { livingTable } from './sim/credit.js';
 import { opened as xpOpened, currentOffer as xpOffer } from './sim/export.js';      // [ch8]
 import { opened as spOpened, currentOffer as spOffer, stockMonthsBp as spCover, openDefect as spDefect, stateOf as spState } from './sim/supply.js';      // [ch10]
+import { stateOf as rcState, view as rcView } from './sim/recession.js';      // [ch11]
 import { famOf, kidAge, activePolicy, activeSupport, planParts, inGap } from './sim/family.js';      // [ch9]
 
 export const STORY_V = 1;
@@ -124,6 +125,14 @@ const homTest = (st, a) => { const w = st.world, p = w && Array.isArray(w.props)
   switch (a) { case 'own': return !!p; case 'listed': return !!p && p.status === 'listed'; case 'viewed': return !!r && r.n > 1; case 'decided': return !!r && !!r.decision; case 'rent': return !!r && !!r.decision && r.decision.choice === 'rent' && !p;
     case 'prime': return !!l && l.track === 'prime'; case 'fixed': return !!l && l.track === 'fixed'; case 'cpi': return !!l && l.track === 'cpi'; case 'rise': return !!l && l.track === 'prime' && st.macro.primeBp >= p.h.primeAt + 50;
     case 'defect': return !!p && !!p.request; case 'refi': return !!p && p.h.refi >= 1; case 'loan': return !!l; default: throw new Error('story: unknown hom condition ' + a); } };
+/** [ch11] chapter 11 conditions: rec:soon (the downturn has not started: the window to prepare) · rec:down · rec:after · rec:first (its first month) · rec:line (a committed line) · rec:noline · rec:shop (a shop with a worker) · rec:staff (a decision about the worker was made)
+ *  · rec:laid (the job was among those that closed) · rec:kept (the layoff draw was made and the job stayed) · rec:search (looking for the next job) · rec:asked (a request to wait was made) · rec:yes / rec:half / rec:refused (an answer of that kind came) · rec:owed (something deferred is still to be paid back) · rec:renter (rent a home)
+ *  · rec:tight (the bank is tight) · rec:strain (an unpaid bill, or the overdraft is over half used). Number: recMonth (months into the downturn, 0 before). */
+const rcTest = (st, a) => { const r = rcState(st); if (!r) return false; const v = rcView(st), ph = v.phase;
+  switch (a) { case 'soon': return ph === 'soon'; case 'down': return ph === 'down'; case 'after': return ph === 'after'; case 'first': return ph === 'down' && v.monthIn <= 1; case 'line': return !!v.line; case 'noline': return !v.line;
+    case 'shop': return !!v.staff; case 'staff': return !!r.staff; case 'laid': return !!r.lay && r.lay.hit; case 'kept': return !!r.lay && !r.lay.hit; case 'search': return !!v.lay && v.lay.searching; case 'asked': return Object.keys(r.ren).length > 0; case 'yes': return Object.values(r.ren).some((e) => e.tier === 'full'); case 'half': return Object.values(r.ren).some((e) => e.tier === 'half'); case 'refused': return Object.values(r.ren).some((e) => e.tier === 'no'); case 'owed': return r.owed > 0;
+    case 'renter': return st.household.housing.kind === 'rent'; case 'tight': return v.tight; case 'strain': return st.arrears.balance > 0 || (st.overdraft.limit > 0 && st.overdraft.balance * 2 > st.overdraft.limit);
+    default: throw new Error('story: unknown rec condition ' + a); } };
 /** [ch10] chapter 10 conditions: sup:open (an order that has not closed) · sup:prod (in production) · sup:sea (on the way) · sup:port (held in port) · sup:owed (supplier credit not yet paid) · sup:defect (an unsellable part that can still be disputed) · sup:cheap (the offer on the table is the cheaper supplier's)
  *  · sup:checked (the supplier's record was asked for) · sup:line (stock has arrived: the line sells) · sup:empty (the shelf was empty last month) · sup:thin (under a month and a half of stock) · sup:full (over four months of stock) · sup:hedged (a fixed rate on an unpaid balance) · sup:placed (an order was placed) · sup:rise / sup:drop (the euro is 3 % above / below the day the first order was placed). Number: supOrders. */
 const supList = (st) => (Array.isArray(st.contracts) ? st.contracts.filter((c) => c && c.kind === 'import' && c.po) : []);
@@ -168,6 +177,7 @@ function value(key, st, S, x) {
     case 'staked': return S.assets[a] && S.assets[a].status === 'active' ? Math.floor(S.assets[a].stake / AG) : 0;
     case 'expOrders': return expList(st).length;      // [ch8]
     case 'supOrders': return supList(st).length;      // [ch10]
+    case 'recMonth': { const r = rcState(st); return r ? rcView(st).monthIn : 0; }      // [ch11]
     case 'famAge': return kidAge(st);      // [ch9]
     case 'famCushion': return Math.floor(planParts(st).cushionM);      // [ch9]
     case 'homeMonths': { const w = st.world, p = w && Array.isArray(w.props) ? w.props.find((x) => x && x.home && x.status !== 'sold') : null; return p ? Math.max(0, st.month - p.sinceM) : 0; }      // [ch7]
@@ -199,6 +209,7 @@ function atom(c, st, S, x) {
     case 'hom': return homTest(st, a);                                  // [ch7]
     case 'exp': return expTest(st, a);                                  // [ch8]
     case 'sup': return supTest(st, a);                                  // [ch10]
+    case 'rec': return rcTest(st, a);                                   // [ch11]
     case 'fam': return famTest(st, a);                                  // [ch9]
     case 'shop': return !!S.shop && a.split(',').includes(S.shop.state);
     case 'opp': return a === 'idle' ? S.opp.started == null || S.opp.ended != null : a === 'active' ? S.opp.started != null && S.opp.ended == null : S.opp.id === a;
@@ -275,6 +286,7 @@ function run(st, S, ev, vr, src, list, r5, out) {
       else { asset('yield', id, { value: back, stake }, memo); if (back < stake) A.stake = back; }
     }
     else if (e.fam) out.push({ type: 'fam', op: e.fam[0], args: e.fam.slice(1), tag: tag(), src });           // [ch9] chapter 9: the story asks the household module (ctx.fam)
+    else if (e.rec) out.push({ type: 'rec', op: e.rec[0], args: e.rec.slice(1), tag: tag(), src });           // [ch11] chapter 11: the story asks the hard year's module (ctx.recession)
     else if (e.sup) out.push({ type: 'sup', op: e.sup[0], args: e.sup.slice(1), tag: tag(), src });           // [ch10] chapter 10: the story asks the supplier module (ctx.supply)
     else if (e.exp) out.push({ type: 'exp', op: e.exp[0], args: e.exp.slice(1), tag: tag(), src });           // [ch8] chapter 8: the story asks the client module (ctx.xport)
     else if (e.hom) out.push({ type: 'hom', op: e.hom[0], args: e.hom.slice(1), tag: tag(), src });           // [ch7] chapter 7: the story asks the home module (ctx.home)
@@ -619,6 +631,7 @@ export function hook(st, ctx) {
     else if (e.type === 'time') { if (e.blocks > 0 && ctx.spendBlocks) ctx.spendBlocks(e.blocks, e.label); }
     else if (e.type === 'energy') { if (ctx.addEnergy) ctx.addEnergy(e.delta, e.label); }
     else if (e.type === 'fam') { if (ctx.fam && typeof ctx.fam[e.op] === 'function') ctx.fam[e.op](...e.args); }      // [ch9]
+    else if (e.type === 'rec') { if (ctx.recession && typeof ctx.recession[e.op] === 'function') ctx.recession[e.op](...e.args); }      // [ch11]
     else if (e.type === 'sup') { if (ctx.supply && typeof ctx.supply[e.op] === 'function') ctx.supply[e.op](...e.args); }      // [ch10]
     else if (e.type === 'exp') { if (ctx.xport && typeof ctx.xport[e.op] === 'function') ctx.xport[e.op](...e.args); }      // [ch8]
     else if (e.type === 'hom') { if (ctx.home && typeof ctx.home[e.op] === 'function') ctx.home[e.op](...e.args); }      // [ch7]
