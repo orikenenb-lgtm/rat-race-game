@@ -132,6 +132,26 @@ function sidePanels(ctx, bv) {
       h('p', { class: 'note' }, 'חנות דורשת זמן: בלוק אחד בחודש לפחות (מסך "תוכנית"), אחרת המחזור יורד.'),
       h('button', { k: 'close-biz', id: 'lsCloseBiz', disabledWhy: ready ? null : 'אפשר לסגור את החנות כשהלוח מוכן.', act: ready ? () => ctx.propose('close-business', { id: b.id }) : null }, 'לסגור את החנות…')));
   }
+  if (bv.partnership) {                                                  // chapter 4: the partnership — the sheet to sign, the quarter's decision, a dispute, the exit
+    const pv = bv.partnership, a = pv.active, MODE = { shop: 'שותפות בחנות', venture: 'מיזם משותף' };
+    for (const pr of pv.proposals) out.push(h('section', { class: 'ls-panel ls-ptn', 'aria-labelledby': 'lsPtnH' + pr.id, 'data-ptn': pr.id },
+      h('h2', { id: 'lsPtnH' + pr.id }, 'הצעה לחתימה: ', pr.written ? 'הנוסח הכתוב' : 'הנוסח בלחיצת יד'),
+      h('ul', { class: 'ls-ptn-lines' }, pr.lines.map((x) => h('li', null, rich(x)))),
+      h('div', { class: 'acts' },
+        h('button', { k: 'ptn-sign', class: 'ls-ptn-sign', disabledWhy: ready ? null : 'אפשר לחתום כשהלוח מוכן.', act: ready ? () => ctx.propose('partner-sign', { id: pr.id }) : null }, 'לחתום…'))));
+    if (a) out.push(h('section', { class: 'ls-panel ls-ptn', 'aria-labelledby': 'lsPtnAH', id: 'lsPtn' },
+      h('h2', { id: 'lsPtnAH' }, MODE[a.mode], ': ', rich(a.who)),
+      h('p', null, a.written ? 'הסכם כתוב' : 'לחיצת יד, בלי נייר', ' · ', num(a.months), ' חודשים · חלק השותף ', num(Math.round(a.shareBp / 100)), '%',
+        a.notice ? ' · הודעה מראש ' + a.notice + ' חודשים' : ''),
+      a.ending ? h('p', { class: 'note' }, 'ההודעה מראש נמסרה. השותפות נסגרת בסופה, והחישוב לפי הסעיף.') : null,
+      a.dec ? h('div', { class: 'ls-ptn-dec' },
+        h('p', null, 'ההחלטה של הרבעון: מה עושים עם הרווח שנשאר?'),
+        h('div', { class: 'acts' }, ['distribute', 'reinvest', 'pass'].map((o) => h('button', { k: 'ptn-dec-' + o, disabledWhy: ready ? null : 'אפשר להחליט כשהלוח מוכן.', act: ready ? () => ctx.propose('partner-decide', { id: a.id, option: o }) : null }, { distribute: 'לחלק', reinvest: 'להשקיע בחזרה', pass: 'להשאיר לשותף' }[o] + '…')))) : null,
+      a.dispute ? h('div', { class: 'ls-ptn-dis' },
+        h('p', null, 'יש מחלוקת פתוחה. כדאי לסגור אותה לפני הרבעון הבא.'),
+        h('div', { class: 'acts' }, [a.written ? 'mediate' : null, 'concede'].filter(Boolean).map((o) => h('button', { k: 'ptn-res-' + o, disabledWhy: ready ? null : 'אפשר לסגור כשהלוח מוכן.', act: ready ? () => ctx.propose('partner-resolve', { id: a.id, how: o }) : null }, (o === 'mediate' ? 'לגשר' : 'להסכים לדעת השותף') + '…')))) : null,
+      h('div', { class: 'acts' }, h('button', { k: 'ptn-exit', class: 'ls-link', disabledWhy: ready ? null : 'אפשר לצאת כשהלוח מוכן.', act: ready && !a.ending ? () => ctx.propose('partner-exit', { id: a.id }) : null }, 'לצאת מההסכם…'))));
+  }
   for (const a of bv.assets.filter((x) => x.kind !== 'business')) out.push(h('section', { class: 'ls-panel ls-biz', 'data-asset': a.id },
     h('h2', null, g('אתה שותף|את שותפה|יש לך חלק'), ': ', rich(a.name)),
     h('p', null, 'החלק שלך שווה היום ', h('b', null, money(a.realisable)), ' (בספרים: ', money(a.book), ').')));

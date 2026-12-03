@@ -79,6 +79,8 @@ export const declineAll = (st) => { let n = 0; for (const c of partnerships(st))
 /** A card closes the open dispute of the running partnership (the same call as the board decision). */
 export const resolveNow = (st, how) => { const c = activeOf(st); return c ? resolve(st, c.id, how) : { ok: false, reason: 'not-active' }; };
 /** The running partnership's partner gives notice (the clause) — what a card of the story does. */
+/** A handshake partnership put in writing afterwards (the card 'who bought the machine'): the date is kept once; it counts as the lesson after half a year. */
+export const paperNow = (st) => { const c = activeOf(st); if (!c) return { ok: false, reason: 'not-active' }; if (c.pt.paper == null && !c.pt.written) { c.pt.paper = st.month; hist(st, c, 'paper', 0); } return { ok: true, paper: c.pt.paper }; };
 export const leavesNow = (st) => { const c = activeOf(st); return c ? partnerLeaves(st, c.id) : { ok: false, reason: 'not-active' }; };
 
 // ---------------------------------------------------------------- confirm: the capital moves, the clock starts
@@ -246,7 +248,7 @@ export function settle(st, c, reason) {
 export const monthsOf = (st, c) => (c.pt && c.pt.since != null ? Math.max(0, (c.status === 'active' ? st.month : c.pt.until == null ? st.month : c.pt.until) - c.pt.since) : 0);
 /** The lesson of the chapter (its `must` goal): a WRITTEN partnership that lasted a year without a dispute breach, or one whose written clause was honoured to the end after half a year. */
 export function lessonHeld(st) {
-  return partnerships(st).some((c) => c.pt.written && !c.pt.breach && c.pt.since != null && (c.status === 'active' || c.status === 'ended') && (monthsOf(st, c) >= PC().lastingMonths || (c.status === 'ended' && ['exit', 'party'].includes(c.pt.end) && monthsOf(st, c) >= PC().lessonMonths)));
+  return partnerships(st).some((c) => (c.status === 'active' && !c.pt.written && c.pt.paper != null && st.month - c.pt.paper >= PC().lessonMonths && !c.pt.breach) || c.pt.written && !c.pt.breach && c.pt.since != null && (c.status === 'active' || c.status === 'ended') && (monthsOf(st, c) >= PC().lastingMonths || (c.status === 'ended' && ['exit', 'party'].includes(c.pt.end) && monthsOf(st, c) >= PC().lessonMonths)));
 }
 export const partnerBestMonths = (st) => partnerships(st).reduce((m, c) => (c.pt.written && !c.pt.breach ? Math.max(m, monthsOf(st, c)) : m), 0);
 export const endText = (reason) => END_TEXT[reason] || END_TEXT.exit;

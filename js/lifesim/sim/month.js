@@ -126,7 +126,7 @@ function storyCtx(st, choice, rec, card, followUp) {
     // v1.4 — chapter 4: the partnership (sim/partnership.js). Same rule: a card proposes, a board decision or a card's own choice confirms.
     partner: Object.freeze({
       propose: (args) => partnership.propose(st, args), sign: (tag) => partnership.signTag(st, tag), decline: (tag) => partnership.declineTag(st, tag), signKind: (w) => partnership.signKind(st, w), declineAll: () => partnership.declineAll(st),
-      leaves: () => partnership.leavesNow(st), resolve: (how) => partnership.resolveNow(st, how), view: () => partnership.view(st),
+      leaves: () => partnership.leavesNow(st), paper: () => partnership.paperNow(st), resolve: (how) => partnership.resolveNow(st, how), view: () => partnership.view(st),
     }),
     day: st.clock ? st.clock.day : null,
     note: (t, d = null) => note(st, String(t), d),
