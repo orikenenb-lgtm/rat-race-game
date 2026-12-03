@@ -214,12 +214,11 @@ async def sec_walk(b):
         (await pg.locator('[data-k="qe-end-talk"]').tap()) if touch else (await pg.click('[data-k="qe-end-talk"]')); await adv(pg, 1.2); st = await ev(pg, f"{ST}.state()")
         check(st['flow'] == 'scene-active' and st['camera'] == 'room' and not st['locked'], f'{tag}: ending the conversation gives the room and the control back')
         # the way out, and back in
-        await pg.evaluate("document.getElementById('qeBox').scrollIntoView({ block: 'start' })"); await tap_point(pg, 'pt-exit', touch)
+        await adv(pg, 0.6); await pg.evaluate("document.getElementById('qeBox').scrollIntoView({ block: 'start' })"); await tap_point(pg, 'pt-exit', touch)   # [ch7] a beat after the talk ends (the camera is back, the markers are re-laid) before the way out
         for _ in range(80):
             if (await qstate(pg))['out']: break
             await ev(pg, f"{HAS} ? {ST}.debug.advance(0.3) : null")
             await pg.wait_for_timeout(60)
-        log('DEBUG exit', json.dumps(await ev(pg, f"({ST}.where ? {ST}.where() : null)")), json.dumps(await qstate(pg)))
         check((await qstate(pg))['out'] and await pg.locator('canvas').count() == 0 and await pg.locator('[data-k="qe-retry"]').count() == 1, f'{tag}: the exit point walks to the door and leaves: the stage is gone and the page says so')
         (await pg.locator('[data-k="qe-retry"]').tap()) if touch else (await pg.click('[data-k="qe-retry"]')); await stage_ready(pg, npc=True)
         check((await ev(pg, f"{ST}.debug.hero()"))['onFloor'] and not (await qstate(pg))['out'], f'{tag}: coming back in builds the room again')
