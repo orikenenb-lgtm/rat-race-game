@@ -152,6 +152,16 @@ function sidePanels(ctx, bv) {
         h('div', { class: 'acts' }, [a.written ? 'mediate' : null, 'concede'].filter(Boolean).map((o) => h('button', { k: 'ptn-res-' + o, disabledWhy: ready ? null : 'אפשר לסגור כשהלוח מוכן.', act: ready ? () => ctx.propose('partner-resolve', { id: a.id, how: o }) : null }, (o === 'mediate' ? 'לגשר' : 'להסכים לדעת השותף') + '…')))) : null,
       h('div', { class: 'acts' }, h('button', { k: 'ptn-exit', class: 'ls-link', disabledWhy: ready ? null : 'אפשר לצאת כשהלוח מוכן.', act: ready && !a.ending ? () => ctx.propose('partner-exit', { id: a.id }) : null }, 'לצאת מההסכם…'))));
   }
+  if (bv.branch) {                                                       // chapter 6: the second branch — the owner's visits, the last month, closing it (labels ≤ 40)
+    const b = bv.branch, VIS = ['בלי ביקורים', 'ביקור בחודש', 'שני ביקורים'];
+    out.push(h('section', { class: 'ls-panel ls-br', 'aria-labelledby': 'lsBrH', id: 'lsBr', 'data-branch': b.id },
+      h('h2', { id: 'lsBrH' }, rich(b.name), ' · ', b.siteName),
+      h('p', null, num(b.months), ' חודשים · ', b.manager ? ['מנהל: ', rich(b.manager.name)] : 'בלי מנהל', ' · שכירות ', money(b.rent), ' בחודש', b.ramp ? ' · עוד בהתחלה, המחזור עולה' : ''),
+      b.last ? h('p', null, 'החודש האחרון: מחזור ', money(b.last.rev), b.last.net >= 0 ? [', רווח ', money(b.last.net)] : [', הפסד ', money(-b.last.net)]) : null,
+      b.rival ? h('p', { class: 'note' }, 'מתחרה חדש ליד הסניף: התשובה בכרטיס של החודש.') : null,
+      h('div', { class: 'acts' }, VIS.map((t, n) => h('button', { k: 'br-visit-' + n, class: b.visit === n ? 'on' : '', 'aria-pressed': b.visit === n ? 'true' : 'false', disabledWhy: ready ? null : 'אפשר לשנות כשהלוח מוכן.', act: ready && b.visit !== n ? () => ctx.propose('branch-visit', { n }) : null }, t))),
+      h('div', { class: 'acts' }, h('button', { k: 'br-close', class: 'ls-link', disabledWhy: ready ? null : 'אפשר לסגור כשהלוח מוכן.', act: ready ? () => ctx.propose('branch-close', { id: b.id }) : null }, 'לסגור את הסניף…'))));
+  }
   for (const a of bv.assets.filter((x) => x.kind !== 'business')) out.push(h('section', { class: 'ls-panel ls-biz', 'data-asset': a.id },
     h('h2', null, g('אתה שותף|את שותפה|יש לך חלק'), ': ', rich(a.name)),
     h('p', null, 'החלק שלך שווה היום ', h('b', null, money(a.realisable)), ' (בספרים: ', money(a.book), ').')));

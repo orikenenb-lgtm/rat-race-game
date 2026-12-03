@@ -295,6 +295,17 @@ const withSide = (st, n) => { if (!st.time.last) st.time.last = { m: st.month, b
   const u = life(7, { hire: 'f' }); SF.hire(u, 'm'); SF.dismiss(u, 'f'); SF.dismiss(u, 'm'); months(u, 3);
   const o = BR.act(u, 'open', 'near', 'even'); ok(o.ok, 'P the branch opens'); const m1 = BR.act(u, 'mgr', 'f'); ok(m1.ok && m1.kind === 'hired', 'P a manager can be hired into a slot that ended earlier'); healthy(u, 'P after the re-hire');
 }
+/* ---------------------------------------------------------------- Q. the board panel of the branch: the view, the visits and the closing as board decisions */
+{
+  const st = life(7, { open: true, mgr: 'f' }), send = (type, more = {}) => G.dispatch(st, { type, ...more });
+  const bv = G.boardView(st); ok(bv.branch && bv.branch.id === branch(st).id && bv.branch.close && bv.branch.visit === branch(st).br.visit, 'Q the board view carries the branch (the panel reads it)');
+  const label = (n) => { const r = send('propose', { kind: 'branch-visit', args: { n } }); send('cancel'); return r.ok ? r.proposal.label : null; };
+  for (const n of [0, 1, 2]) ok(label(n) && label(n).length <= 40, 'Q the label of the visit plan ' + n + ' is ≤ 40');
+  const r = send('propose', { kind: 'branch-visit', args: { n: 2 } }); ok(r.ok && send('confirm', { id: r.proposal.id }).ok && send('apply').ok && branch(st).br.visit === 2, 'Q a visit plan is chosen from the board');
+  ok(!send('propose', { kind: 'branch-visit', args: { n: 5 } }).ok, 'Q a plan of five visits is refused'); const nb = send('propose', { kind: 'branch-visit', args: { n: 1 } }); send('cancel'); ok(nb.ok, 'Q (setup)');
+  const c = send('propose', { kind: 'branch-close', args: {} }); ok(c.ok && c.proposal.label.length <= 40 && c.proposal.lines.length >= 3, 'Q closing is proposed with what it gives and costs');
+  const net0 = LG.trialBalance(st); send('confirm', { id: c.proposal.id }); const ap = send('apply'); ok(ap.ok && !branch(st) && net0 === 0, 'Q closing from the board closes the branch'); healthy(st, 'Q after closing from the board'); ok(!G.boardView(st).branch, 'Q the panel is gone with the branch');
+}
 /* ---------------------------------------------------------------- O. the 3D place: the branch cards in the work-cafe dressed as the second branch, the download budget */
 {
   const { statSync, readFileSync: rf } = await import('node:fs'), { join, dirname } = await import('node:path'), { fileURLToPath } = await import('node:url');

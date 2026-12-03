@@ -80,6 +80,21 @@ BOARD_DECISIONS['partner-exit'] = {
   apply(st, p) { const r = partnership.exit(st, p.args.id); return r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: 'ההסכם כבר לא פעיל.' }; },
 };
 
+/** Chapter 6 (sim/branch.js): the owner's visits and the closing of the second branch from the board — propose → confirm → apply, a repeat returns the stored result. */
+const brProposal = (id, kind, args, label, lines) => ({ ok: true, proposal: { id, scene: 'board', instance: args.id, kind, args, label, lines, cost: { money: 0, days: 0 }, confirm: true, exit: false } });
+BOARD_DECISIONS['branch-visit'] = {
+  propose(st, args) { const a = branch.branchOf(st), n = args && args.n; if (!a || ![0, 1, 2].includes(n)) return { ok: false, reason: 'no-branch', text: 'אין סניף פעיל.' };
+    return brProposal('brvis:' + a.id + ':' + st.month + ':' + n, 'branch-visit', { id: a.id, n }, ['בלי ביקורים', 'ביקור אחד בחודש', 'שני ביקורים בחודש'][n],
+      [n === 0 ? 'בלי ביקורים: הסניף נשען על המנהל לבד.' : `${n === 1 ? 'ביקור' : 'שני ביקורים'} בחודש לוקח מהבלוקים של "עבודה מהצד" (ועוד בלוק נסיעה לסניף רחוק).`, 'אפשר לשנות שוב בכל חודש.']); },
+  apply(st, p) { const r = branch.setVisit(st, p.args.n); return r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: 'אין סניף פעיל.' }; },
+};
+BOARD_DECISIONS['branch-close'] = {
+  propose(st, args) { const a = branch.branchOf(st), q = a && branch.closeQuote(st); if (!a) return { ok: false, reason: 'no-branch', text: 'אין סניף פעיל.' };
+    return brProposal('brclose:' + a.id, 'branch-close', { id: a.id }, 'לסגור את הסניף', [`המלאי והציוד נמכרים בחלק מהמחיר והפיקדון חוזר: ${fmt(q.proceeds)} לחשבון.`, q.penalty > 0 ? `יציאה מיידית מהשכירות עולה ${fmt(q.penalty)}.` : 'בלי קנס על השכירות.',
+      q.net >= 0 ? `בסך הכול ייכנסו ${fmt(q.net)}.` : `בסך הכול הסגירה תעלה ${fmt(-q.net)}.`, 'אי אפשר לבטל סגירה.']); },
+  apply(st, p) { const r = branch.closeBranch(st, 'player'); return r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: 'אין סניף פעיל.' }; },
+};
+
 /**
  * THE CHAPTER BEING PLAYED, with its goals — what every chapter-aware screen and the advisor read (review M2: the board,
  * the status screen, the summary, the journal and the advisor used to show chapter 1 for ever).
@@ -175,6 +190,7 @@ export function boardView(st) {
       answers: Object.keys(st.advisor.answered).map((id) => ({ id, topic: st.advisor.answered[id].topic, month: st.advisor.answered[id].m, answer: st.advisor.answered[id].answer })).slice(-6),
       milestones: advisor.milestoneList(st), help: advisor.helpTopics() },
     ...(Array.isArray(st.contracts) && st.contracts.length ? (() => { const pv = partnership.view(st); return pv.active || pv.proposals.length ? { partnership: pv } : {}; })() : {}),
+    ...(branch.branchOf(st) ? { branch: branch.view(st) } : {}),           // chapter 6: the second branch (sim/branch.js view)
     chapter: currentChapter(st),           // the goals of the chapter BEING PLAYED with what exactly is counted (rows[]); .chapter is its number
     chapters: st.world ? chapterList(st).filter((c) => c.opened != null).map((c) => ({ n: c.n, name: c.name, status: c.status, opened: c.opened, completed: c.completed })) : [{ n: 1, name: 'השנה הראשונה', status: 'current', opened: 0, completed: null }],
     card: storyCard(st), storyEvents: st.story && st.story.last ? st.story.last.events : [],
