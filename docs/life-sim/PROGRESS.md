@@ -950,3 +950,16 @@ contrast 847, fallback_reasons 152/152 — 0 failed; guard_lint 0 violations; `b
 time: ui_e2e 228/0, int_e2e 57/0, int2_e2e 113/0, scene3d_e2e 124/0, env_e2e 617/0, 3d_e2e 132/0, globe_e2e 102/0.
 `download-env.json` committed (+2,038 bytes of stage code per place, `15e20a7`); `download-scene3d.json` restored (key order
 and the timing-dependent entry snapshot only).
+
+## life-rc — the release candidate: `work/life-int` + `work/life-int2` (branch `work/life-rc`, 2026-12-03)
+
+Worktree `/home/claude/wt-life-rc`, from `work/life-int` at `0d82a1f`; `work/life-int2` (`fa0f421`) merged as `f8e29f7`. Not pushed,
+no PR, not deployed; `lifesim` flag off by default; no simulation file changed, goldens of rules 3 / 4 / 5 identical to life-int's.
+Notes for the candidate (contents, how to open, downloads, known gaps, suites): `docs/life-sim/RC-NOTES.md`.
+- Conflicts, both sides kept: `view3d/character.js` CAST (friend-f + env2's seven), `view3d/env-flat.js` (env2's seat with its
+  table + int's `castOf` by form), `tests/lifesim_env.test.mjs` (CAST ids of both; the file budget over each parent, each friend
+  and env2's own people, in MiB), `download-env.json` (re-measured), this file. ASSETS.md had two §5: env2's is now §6.
+- friend-f in the polished flat: the QA page offers `who=friend-f` (`qa-env.js`, `flatView({ g })`); env_e2e `npc` (her model,
+  label, wave, seated with the hands at rest), `seat` (player m with friend-f), `budget` (the flat with friend-f on each tier);
+  int_e2e `flat_f` in MiB and in the place table; int2_e2e `tags` in the flat with friend-f.
+
