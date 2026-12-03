@@ -3,7 +3,7 @@
 // Run: node tests/lifesim_int2.test.mjs      Pure Node, a few seconds.
 import { L, G, harness, clone } from './lib/lifesim_world.mjs';
 import * as Story from '../js/lifesim/story.js';
-import { WORK_PLACES, WORK_CAST, WORK_DRESS } from '../js/lifesim/content/story_places_work.js';
+import { WORK_PLACES, WORK_CAST, PERSON_CAST, WORK_DRESS } from '../js/lifesim/content/story_places_work.js';
 import { STORY_PLACES } from '../js/lifesim/content/story_places.js';
 import { storyPlace } from '../js/lifesim/story_place.js';
 import { readFileSync } from 'node:fs';
@@ -30,10 +30,10 @@ const ENVS = ['work-cafe', 'office-open', 'meet-room', 'lisbon-street'];
 /* ------------------------------------------------------------------ W2. the saved lives open where they should */
 {
   const want = { cafe_trial: ['work-cafe', 'shift', 'manager-f', 'employer'], cafe_contract: ['work-cafe', 'shift', 'manager-f', 'employer'], office_team: ['office-open', 'workday', 'colleague-m', 'employer'], office_crisis: ['office-open', 'workday', 'colleague-m', null],
-    meet_lisbon: ['meet-room', 'meeting', 'mentor-m', 'mentor'], meet_dream: ['meet-room', 'meeting', 'mentor-m', 'mentor'], lisbon_m: ['lisbon-street', 'evening', 'local-m', null], lisbon_f: ['lisbon-street', 'evening', 'local-m', null], lisbon_n: ['lisbon-street', 'evening', 'local-m', null] };
+    meet_lisbon: ['meet-room', 'meeting', 'mentor-m', 'mentor'], meet_dream: ['meet-room', 'meeting', 'mentor-m', 'mentor'], meet_partner_f: ['meet-room', 'meeting', 'partner-f', 'partner'], meet_partner_m: ['meet-room', 'meeting', 'partner-m', 'partner'], lisbon_m: ['lisbon-street', 'evening', 'local-m', null], lisbon_f: ['lisbon-street', 'evening', 'local-m', null], lisbon_n: ['lisbon-street', 'evening', 'local-m', null] };
   for (const [k, w] of Object.entries(want)) {
     const st = state(k), card = G.storyCard(st), v = viewOf(st), ids = v ? v.actions.map((x) => x.id) : [];
-    eq(v && [v.place.env, v.place.variant, WORK_CAST[v.place.env][v.cast[0].g], v.cast[0].person], w, `W2 ${k}: "${card.title}" opens in ${w[0]} with ${w[2]}`);
+    eq(v && [v.place.env, v.place.variant, (PERSON_CAST[v.place.env] && PERSON_CAST[v.place.env][v.cast[0].person] || WORK_CAST[v.place.env])[v.cast[0].g], v.cast[0].person], w, `W2 ${k}: "${card.title}" opens in ${w[0]} with ${w[2]}`);
     eq(L.sceneContract.checkView(v), [], `W2 ${k}: the view obeys the scene contract`);
     ok(v.points.length === 2 && v.points.every((p) => ids.includes(p.action)) && card.choices.every((c) => ids.includes('choice-' + c.id)) && v.actions.filter((x) => x.type === 'decide').length === card.choices.length, `W2 ${k}: two points, each an entry of the list; every choice of the card is in the list`);
     ok(v.actions.every((x) => x.cost.money === 0 && x.cost.days === 0) && v.actions.some((x) => x.exit), `W2 ${k}: nothing in the picture costs money or time, and it can be closed`);

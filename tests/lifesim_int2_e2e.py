@@ -40,7 +40,7 @@ MODEL = {'work-cafe': 'manager-f', 'office-open': 'colleague-m', 'meet-room': 'm
 DRESS = {'work-cafe': 'shift', 'office-open': 'workday', 'meet-room': 'meeting', 'lisbon-street': 'evening'}
 ENVMOD = {'work-cafe': 'env-cafe.js', 'office-open': 'env-office.js', 'meet-room': 'env-meet.js', 'lisbon-street': 'env-lisbon.js'}
 TITLE = {'cafe_trial': 'חודש ניסיון', 'cafe_contract': 'שלושה עמודים וחתימה', 'office_team': 'שני חדשים', 'office_crisis': 'בקשה מהדלת האחורית', 'meet_lisbon': 'מכר מליסבון', 'meet_dream': 'החלום, במספר',
-         'lisbon_m': 'ההצעה מליסבון, בכתב', 'lisbon_f': 'ההצעה מליסבון, בכתב', 'lisbon_n': 'ההצעה מליסבון, בכתב'}
+         'meet_partner_f': 'מה עושים עם הרווח', 'meet_partner_m': 'מה עושים עם הרווח', 'lisbon_m': 'ההצעה מליסבון, בכתב', 'lisbon_f': 'ההצעה מליסבון, בכתב', 'lisbon_n': 'ההצעה מליסבון, בכתב'}
 
 async def new_page(b, vp, save=None, name='', touch=False, prefs=None, reduced='no-preference', init=None):
     ctx = await b.new_context(**FB.new_context_kwargs(), viewport=vp, reduced_motion=reduced, has_touch=touch)
@@ -76,7 +76,7 @@ async def to_choices(pg):
     return False
 
 # ---------------------------------------------------------------- places: every wired card, in its place
-RUNS = [('cafe_trial', P390), ('cafe_contract', DESK), ('office_team', P390), ('office_crisis', DESK), ('meet_lisbon', P390), ('meet_dream', DESK), ('lisbon_m', P390), ('lisbon_f', DESK), ('lisbon_n', P390)]
+RUNS = [('cafe_trial', P390), ('cafe_contract', DESK), ('office_team', P390), ('office_crisis', DESK), ('meet_lisbon', P390), ('meet_dream', DESK), ('meet_partner_f', P390), ('meet_partner_m', DESK), ('lisbon_m', P390), ('lisbon_f', DESK), ('lisbon_n', P390)]
 TIERS = {}
 async def sec_places(b):
     for save, vp in RUNS:
@@ -85,9 +85,10 @@ async def sec_places(b):
         try:
             check(await pg.locator('#lsStorySlot').count() == 1 and TITLE[save] in await pg.inner_text('#lsStoryH') and await pg.get_attribute('#lsStoryPlace', 'data-env') == env, f'{tag}: the card "{TITLE[save]}" opens with a picture slot for {env}')
             await stage_ready(pg); s = await ev(pg, f"{ST}.state()"); await pg.wait_for_function(f"!!{ST}.debug.npc()", timeout=TO); npc = await ev(pg, f"{ST}.debug.npc()")
-            others = [m for m in MODEL.values() if m != MODEL[env]]
-            check(s['env'] == env and s['dress'] == DRESS[env] and npc['cast'] == MODEL[env] and S['person'] in npc['label'] and not any(o in u for o in others for u in pg.reqs) and not any('parent-' in u or 'friend-' in u for u in pg.reqs),
-                  f'{tag}: {env} ({s["dress"]}) with {MODEL[env]} named "{npc["label"]}"; no other person\'s model is downloaded')
+            want = {'meet_partner_f': 'partner-f', 'meet_partner_m': 'partner-m'}.get(save, MODEL[env])      # [life-ch] the partner of chapter 4 sits where the mentor does
+            others = [m for m in [*MODEL.values(), 'partner-f', 'partner-m'] if m != want]
+            check(s['env'] == env and s['dress'] == DRESS[env] and npc['cast'] == want and S['person'] in npc['label'] and not any(o in u for o in others for u in pg.reqs) and not any('parent-' in u or 'friend-' in u for u in pg.reqs),
+                  f'{tag}: {env} ({s["dress"]}) with {want} named "{npc["label"]}"; no other person\'s model is downloaded')
             g = S['hero']; hero_req = [u.rsplit('/', 1)[-1] for u in pg.reqs if '/hero-' in u]
             aged = env == 'lisbon-street'
             check(hero_req and all(u.startswith((f'hero-{g}-30-', f'hero-{g}-30.')) if aged else (u.startswith((f'hero-{g}-', f'hero-{g}.')) and '-30' not in u) for u in hero_req), f'{tag}: the player is the {"aged " if aged else ""}model of the form "{g}" ({sorted(set(hero_req))})')

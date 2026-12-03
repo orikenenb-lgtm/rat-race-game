@@ -8,6 +8,7 @@ import * as L from '../js/lifesim/index.js';
 import * as Story from '../js/lifesim/story.js';
 import { storyPlace } from '../js/lifesim/story_place.js';
 import { capital } from './lifesim-pilot.mjs';
+import * as PT from '../js/lifesim/sim/partnership.js';
 import { fileURLToPath } from 'node:url';
 
 const G = L.game;
@@ -49,6 +50,17 @@ export function saves() {
   { let st = null; for (let seed = 71; seed < 200 && !st; seed++) { const s = openCh(life(seed, { bg: 'middle', tpl: 'm2', gender: 'n' }, 16), 3); const M = s.story.people.mentor; if (M.g === 'm' && M.met && M.present && s.story.seen.c3_lisbon_offer == null && s.story.seen.dream_price == null) st = s; } capital(st, 2000000);
     put('meet_lisbon', table(st, 'c3_lisbon_offer'), 'meet-room: "מכר מליסבון" with the mentor');
     const s2 = L.storage.parse(L.storage.serialize(st)).state; put('meet_dream', table(s2, 'dream_price', s2.person.dream), 'meet-room: "החלום, במספר"'); }
+  // 3b. chapter 4: the partner of a shop at the table of the meeting room — one life per form of the partner (found among seeds, never set)
+  for (const g of ['f', 'm']) {
+    let st = null;
+    for (let seed = 201; seed < 400 && !st; seed++) { const s0 = openCh(life(seed, { bg: 'middle', tpl: 'm2', gender: 'n' }, 16), 4); if (s0.story.people.partner && s0.story.people.partner.g === g) st = s0; }
+    if (!st) throw new Error('int2-saves: no life with a partner of form ' + g);
+    capital(st, 9000000);
+    L.business.openBusiness(st, { id: 'shop-t', name: 'המכולת', type: 'x', sub: 12345, offer: 1, price: 3000000, down: 3000000, finance: null, payment: 0, model: { rev: 2400000, cogsBp: 5500, rent: 300000, wages: 250000, other: 120000 }, liquidation: 1800000, events: [] });
+    const pr = PT.propose(st, { tag: 'a', mode: 'shop', written: true }); PT.confirm(st, pr.id); G.advance(st, 30 * 6);
+    const pe = st.story.people.partner; pe.met = true; pe.present = true;
+    put('meet_partner_' + g, table(st, 'c4_money_disagree'), 'meet-room: "' + 'שיחה על הרווח' + '" with the partner (' + g + ')');
+  }
   // 4. Lisbon: the written offer for a life that flew there (variant `saw`), one life per form of the player (the aged model of that form)
   for (const g of ['m', 'f', 'n']) {
     const st = openCh(life(80 + ['m', 'f', 'n'].indexOf(g), { bg: 'middle', tpl: 'm1', gender: g }, 16), 3); capital(st, 2000000);

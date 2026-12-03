@@ -8,6 +8,7 @@ Status line (kept current by the owner):
 **v1.1 (branch `work/life-c`, schema 3) — additive only: §7 below (`state.signals`, the hook's day). Nothing of v1 changed.**
 **v1.2 (branch `work/life-fix`, schema 4) — additive only: §8 below (`ctx.asset`, `ctx.day`, the story as the board's default hook, the signal cards). Nothing of v1 / v1.1 changed.**
 **v1.3 (branch `work/life-ch`, schema 7) — additive only: §9 below (`ctx.contract`). Nothing of v1 – v1.2 changed.**
+**v1.4 (branch `work/life-ch`, no schema change) — additive only: §10 below (`ctx.partner`, the effect `{ptn:[op,…]}`, the conditions `ptn:…`). Nothing of v1 – v1.3 changed.**
 
 ## 1. The one hook point
 
@@ -253,3 +254,12 @@ every schema-4 life has (`'n'` unless the player chose). A `{g:זכר|נקבה}`
 `confirm(id)` (applies once; a repeat returns the stored result), `decline(id)`, `view()`. `spec` = `{tag, kind, party, dir?, monthly?, upfront?,
 exitPenalty?, shareBp?, noticeMonths?, months?, asset?, label?}`, amounts in integer agorot. For a life on rules ≤ 5 `propose` answers `{ok:false, reason:'rules'}`
 and writes nothing. A card still never posts to the ledger: the contract's own clock items do.
+
+## 10. Addendum v1.4 — the partnership of chapter 4 (a contract of kind 'partnership'; nothing above changed)
+
+`ctx.partner` (js/lifesim/sim/partnership.js) = `{propose(spec), sign(tag), decline(tag), signKind(written), declineAll(), leaves(), paper(), resolve(how), view()}`.
+A card names it with the effect `{ptn: [op, ...args]}`; the hook runs it through `ctx.partner` and the card never writes state or posts to the ledger.
+`propose({tag, mode:'shop'|'venture', written, split?})` makes a proposal the board shows as a sheet; the player signs it from the board (`partner-sign`) or the card's own choice signs it (`signKind`).
+Conditions: `ptn:active · written · open · ended · shop · venture · dispute · ending`; the number `ptnMonths` (months of the running partnership).
+On rules ≤ 5 every op answers `{ok:false, reason:'rules'}` and writes nothing. The partner's wishes and every roll are hashes of the life (G7): a reload never re-rolls them.
+
