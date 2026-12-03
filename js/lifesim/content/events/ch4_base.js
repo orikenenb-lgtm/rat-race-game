@@ -99,7 +99,7 @@ export const CH4_BASE = Object.freeze([
     when: { need: ['chapter>=4', 'ptn:active', '!ptn:written', 'ptnMonths>=4', 'present:partner'] }, weight: 8, cast: ['partner'],
     context: 'שאלה קטנה: מי קנה את המכונה החדשה, ומי אמור להחזיר למי על החצי? {name:partner} {g.partner:זוכר|זוכרת} שסוכם אחרת. אף אחד לא משקר, ואין מה לפתוח, כי לא נכתב כלום.',
     choices: [
-      { id: 'write', kind: 'check', label: 'לשבת היום ולכתוב מה שכבר סוכם', later: 'נייר מאוחר עדיף על בלי נייר. הוא לא ישנה את מה שכבר נחתם בעל פה, ויעזור מכאן והלאה.', effects: [{ time: 1 }, { trust: ['partner', 1] }, { mem: ['partner', 'wrote_rule'] }, { flag: 'ptn_late_paper' }, { ptn: ['paper'] }] },
+      { id: 'write', kind: 'check', label: 'לשבת היום ולכתוב מה שכבר סוכם', later: 'נייר מאוחר עדיף על בלי נייר. הוא לא ישנה את מה שכבר נחתם בעל פה, ויעזור מכאן והלאה.', effects: [{ trust: ['partner', 1] }, { mem: ['partner', 'wrote_rule'] }, { flag: 'ptn_late_paper' }, { ptn: ['paper'] }] },
       { id: 'split', kind: 'money', label: 'לחלק את ההפרש באמצע ולסיים', later: 'זה סוגר את המכונה, לא את השאלה הבאה.', effects: [{ out: ['shop', 'half', 'חצי מהמכונה'] }, { mem: ['partner', 'gave_way'] }], },
       { id: 'drop', kind: 'other', label: 'להשאיר את זה, זה לא שווה ויכוח', effects: [{ mem: ['partner', 'gave_way'] }] },
     ], amounts: { half: 600 }, wait: 1, default: 'drop' },

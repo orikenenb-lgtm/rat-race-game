@@ -243,7 +243,7 @@ function answerCard(st, style, stats) {
     c4_partner_intro: { steady: ['shop', 'venture', 'work'], cautious: ['shop', 'work'], greedy: ['work', 'shop', 'venture'], spender: ['venture', 'shop'], random: ['shop', 'venture', 'work'] },
     c4_no_paper_gap: { steady: ['write'], cautious: ['write'], greedy: ['write'], random: ['write'] },
     c4_sheet: { steady: ['written'], cautious: ['written'], greedy: ['verbal', 'written'], spender: ['verbal'], random: ['written', 'verbal'] } };
-  const CHANCE = { c4_no_paper_gap: { greedy: 0.5, random: 0.4, spender: 0 } };      // who gets round to writing it down
+  const CHANCE = { c4_no_paper_gap: { greedy: 0.8, random: 0.5, spender: 0 } };      // who gets round to writing it down
   if (CH4[c.id] && (style !== 'random' || whim(st, 'c4' + c.id) < 0.75) && !(CHANCE[c.id] && CHANCE[c.id][style] != null && whim(st, 'ch' + c.id) >= CHANCE[c.id][style])) { const want = (CH4[c.id][style] || []).map(has).find(Boolean); if (want) { st.plan.event = { id: c.id, choice: want.id }; if (stats) stats.cards = (stats.cards || 0) + 1; return; } }
   if (style === 'steady') pick = on.find((x) => x.kind === 'check') || def || least();
   else if (style === 'cautious') pick = least();
