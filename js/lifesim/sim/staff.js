@@ -151,7 +151,8 @@ function onMonth(st, it) {
   if (u > 0) { e.late += 1; e.owe = pctBp(u, STAFF.lateBp); e.morale = Math.max(0, e.morale - 2); note(st, 'staff-late', u); } else e.late = 0;
   credit(st, u === 0);
   const a = st.assets.find((x) => x && x.id === e.shop);
-  if (opened(st) && u === 0 && a && a.last && a.last.net >= 0 && s.c.pm !== st.month) { s.c.profit += 1; s.c.pm = st.month; }
+  if (opened(st) && a && a.last && s.c.pm !== st.month) { s.c.profit = u === 0 && a.last.net >= 0 ? s.c.profit + 1 : 0; s.c.pm = st.month; }   // a streak: a month in the red starts it again
+  if (k > 0 && k % 6 === 0 && (e.raiseAt || 0) <= k - 6) e.morale = Math.max(0, e.morale - 1);   // [ch5] six months with no raise and no kind word: morale slips by one
   // the next month's absence is a draw fixed by the seed, the employee and the month
   e.abs = k > 1 && draw(st, 'stf:abs:' + e.id + ':' + k) < STAFF.absentBp / 10000;
   e.why = e.abs ? STAFF.absentWhy[Math.floor(draw(st, 'stf:why:' + e.id + ':' + k) * STAFF.absentWhy.length)] : null;
@@ -187,7 +188,7 @@ export function raise(st, slot, bp = STAFF.raiseBp) {
   const e = bySlot(st, slot); if (!e || e.status !== 'active') return { ok: false, reason: 'no-employee' };
   if (!Number.isSafeInteger(bp) || bp <= 0 || bp > 5000) return { ok: false, reason: 'bad-spec' };
   if (e.raises >= 3) return { ok: false, reason: 'enough' };
-  e.wage += round50(pctBp(e.wage, bp)); e.raises += 1; e.morale = Math.min(STAFF.moraleMax, e.morale + 1);
+  e.wage += round50(pctBp(e.wage, bp)); e.raises += 1; e.raiseAt = e.months; e.morale = Math.min(STAFF.moraleMax, e.morale + 1);
   return { ok: true, wage: e.wage };
 }
 /** A small kindness, or its absence: morale up or down by one. */

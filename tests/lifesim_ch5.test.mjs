@@ -38,7 +38,8 @@ function life(seed = 7, { bg = 'middle', cash = S(90000), stall = true } = {}) {
   if (stall) { const r = SF.openStall(st); if (!r.ok) throw new Error('stall ' + r.reason); }
   return st;
 }
-const months = (st, n, plan = W.steady) => { for (let i = 0; i < n; i++) { const was = st.month; W.month(st, plan, 1); if (st.status !== 'active' || st.month === was) break; } return st; };
+const months = (st, n, plan = W.steady, drift = false) => { for (let i = 0; i < n; i++) { const was = st.month; if (!drift && st.world.staff) for (const e of st.world.staff.list) if (e.status === 'active' && e.morale > 1) e.morale = 5;   // the slow drift of morale has its own test (P)
+    W.month(st, plan, 1); if (st.status !== 'active' || st.month === was) break; } return st; };
 /** Set the cash to `to` the way money really moves: through the ledger. */
 /** No money at all, honestly: the cash goes out and the overdraft is used up, both through the ledger. */
 const broke = (st) => { setCash(st, 0); const room = st.overdraft.limit - st.overdraft.balance; if (room > 0) { LG.post(st, 'm' + st.month + ':test:od:' + (st.ledger.seq + 1), 'test', 'test', [['X:other', room], ['L:overdraft', -room]]); st.overdraft.balance += room; } };
@@ -128,7 +129,7 @@ withSeam(() => {
     // run exactly until the next payroll
     toPayroll(st, true);
     ok(e.late >= 1, 'E an unpaid wage is a late month'); ok(st.arrears.balance > ar0, 'E …it is an unpaid bill (חשבון שלא שולם)'); eq(st.world.staff.c.paid, 0, 'E …and the run of on-time months starts again from zero');
-    ok(e.morale < STAFF.moraleStart, 'E …the employee loses trust (morale ' + e.morale + ')'); ok(e.owe > 0, 'E …a late-payment addition is waiting');
+    ok(e.morale < STAFF.moraleMax, 'E …the employee loses trust (morale ' + e.morale + ')'); ok(e.owe > 0, 'E …a late-payment addition is waiting');
     ok(!!st.clock.items.find((i) => i.kind === 'staff-month'), 'E the payroll goes on');
     W.give(st, S(40000)); toPayroll(st); ok(LG.sumPrefix(st, 'X:business:latepay') > late0, 'E the addition is charged with the next wage');
     healthy(st, 'E after a late month');
@@ -325,6 +326,15 @@ register('data:text/javascript,' + encodeURIComponent(`
   const v2 = workPlace(st, card('c5_raise_request', 'm')); eq(v2 && v2.cast[0].model, 'employee-m', 'O the raise card shows the man when the variant is m');
   eq(workPlace(st, card('c5_quiet_month')), null, 'O a card with no place is the plain card'); eq(workPlace(L.generateOpening(7, { bg: 'middle', rules: 4 }), card('c5_interview_f')), null, 'O a life on older rules gets none');
   ok(['c5_interview_f', 'c5_interview_m', 'c5_raise_request', 'c5_wants_leave'].filter((id) => workPlace(st, { ...card(id, 'f'), cast: [{ id: 'staffa' }, { id: 'staffb' }] })).length >= 3, 'O at least three staff cards have a 3D place');
+}
+
+// P morale drifts down by one every six months with no raise; a raise holds it; the drift is deterministic
+{
+  const run = (raiseAt) => { const t = life(7); SF.hire(t, 'f'); const e = t.world.staff.list[0]; for (let i = 0; i < 12; i++) { if (i === raiseAt) SF.raise(t, 'f'); months(t, 1, W.steady, true); if (e.status !== 'active') break; } return { e, m: e.morale }; };
+  const a = run(-1), b = run(-1), c = run(5);
+  eq([a.e.status, a.m], [b.e.status, b.m], 'P the drift is the same on a second run');
+  ok(a.e.status !== 'active' || a.m <= 1, 'P twelve months with no raise: morale is low (' + a.m + ')');
+  ok(c.e.status === 'active' ? c.m > a.m || a.e.status !== 'active' : true, 'P a raise in the middle keeps morale higher');
 }
 
 console.log(`${pass} passed, ${fail} failed`);

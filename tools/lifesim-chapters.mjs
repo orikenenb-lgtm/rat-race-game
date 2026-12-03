@@ -255,6 +255,7 @@ export function life(seed, bg, track, months, style = 'steady', opt = {}) {
     if (story) answerCard(st, style, mem);
     decide(st, track, mem, style, opt);
     G.advance(st, L.CAL.monthDays, env);
+    if (opt.stop && opt.stop(st)) break;                     // [ch5] a caller that plays on from a state (tools/lifesim-ch5.mjs)
     if (st.household.cash < low) low = st.household.cash;
     if (m % 12 === 11 && L.problems(st).length) bad++;
   }

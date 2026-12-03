@@ -23,7 +23,7 @@ export const STAFF = Object.freeze({
   keyDipBp: [1200, 800, 400],  // turnover lost in the three months after the experienced employee has gone
   absentKeyDipBp: 400,         // turnover lost in a month the experienced employee is away
   raiseBp: 1000,
-  stall: Object.freeze({ id: 'stall5', price: 7500, rev: 15000, cogsBp: 5800, rent: 1800, wages: 2400, other: 600 }),   // ₪, start price level
+  stall: Object.freeze({ id: 'stall5', price: 7500, rev: 13500, cogsBp: 5800, rent: 1800, wages: 2400, other: 600 }),   // ₪, start price level
   absentWhy: Object.freeze(['חופש', 'מילואים', 'סיבה אישית']),
   maxActive: 2,
 });
