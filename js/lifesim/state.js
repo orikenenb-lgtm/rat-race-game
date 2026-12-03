@@ -11,6 +11,7 @@ import { fundRealisable, fundBook } from './sim/invest.js';
 import { MARKET } from './content/invest/fund.js';
 import { PROPERTY } from './content/property/market.js';
 import { chapterOf, goalsFor } from './content/chapters/index.js';
+import { problems as staffProblems } from './sim/staff_check.js';       // [ch5]
 import { CHAPTER1_GOALS } from './content/chapters/ch1.js';
 
 export const SCHEMA = 7;
@@ -412,6 +413,7 @@ export function problems(st) {
       if (!Array.isArray(c.history) || c.history.length > C.maxHistory || c.history.some((r) => !Array.isArray(r) || r.length !== 3 || !isInt(r[0]) || typeof r[1] !== 'string' || !isInt(r[2]))) b('history');
     }
     if (st.contracts.filter((c) => c && c.status === 'active').length > C.maxActive) bad('too many active contracts');
+    for (const t of staffProblems(st)) bad(t);                                  // [ch5] state.world.staff (sim/staff_check.js)
   }
   return p;
 }

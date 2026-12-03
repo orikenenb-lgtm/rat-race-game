@@ -28,7 +28,7 @@ export const CH5_BASE = Object.freeze([
         effects: [{ out: ['staff', 'fee', 'דמי גיוס'] }, { staff: ['hire', 'f', 'paid'] }, { trust: ['staffa', 1] }, { mem: ['staffa', 'hired'] }, { flag: 'hired_f' }, { follow: { id: 'c5_first_week', after: [1, 2] } }] },
       { id: 'brief', kind: 'check', label: 'להעסיק, ולהסביר מה בדיוק מצפים (שעה)', later: 'שעה אחת של הסבר. מי שיודע מה מצפים ממנו עושה פחות טעויות, ויודע מתי לשאול.',
         effects: [{ out: ['staff', 'fee', 'דמי גיוס'] }, { staff: ['hire', 'f', 'paid'] }, { time: 1 }, { staff: ['mood', 'f', 1] }, { trust: ['staffa', 1] }, { mem: ['staffa', 'hired'] }, { mem: ['staffa', 'briefed'] }, { flag: 'hired_f' }, { follow: { id: 'c5_first_week', after: [1, 2] } }] },
-      { id: 'later', kind: 'decline', label: 'להגיד שתחזרו אליה בשבוע הבא', later: 'לפעמים מי שמחכה מוצא מקום אחר. לפעמים אין עוד מקום בתקציב. שניהם אמיתיים.', effects: [{ mem: ['staffa', 'not_now'] }] },
+      { id: 'later', kind: 'decline', label: 'להגיד לה שתהיה תשובה בשבוע הבא', later: 'לפעמים מי שמחכה מוצא מקום אחר. לפעמים אין עוד מקום בתקציב. שניהם אמיתיים.', effects: [{ mem: ['staffa', 'not_now'] }] },
     ], wait: 1, default: 'later' },
 
   { id: 'c5_interview_m', kind: 'story', base: true, tone: 'neutral', feel: 'doubt', title: 'מנהל משמרות עם ניסיון', tags: ['hire'],
@@ -83,7 +83,7 @@ export const CH5_BASE = Object.freeze([
     context: 'חודש שבו שום דבר לא קרה. החנות נפתחה בזמן, הסתדרה גם בלי הנוכחות שלך, והמשכורת יצאה ביומה. שבוע שלם בלי טלפון מהחנות, וזה מרגיש מוזר. ככה נראה עסק שמחזיק את עצמו.',
     choices: [
       { id: 'rest', kind: 'other', label: 'לנצל את השקט כדי לנוח', later: 'לא כל חודש חייב להיות שיפור.', effects: [{ energy: 1 }] },
-      { id: 'books', kind: 'check', label: 'לעבור על המספרים של החודש (שעה)', later: 'שעה מול הדוחות. אולי תגלו שהחודש השקט היה גם חודש רווחי, ואולי לא.', effects: [{ time: 1 }, { flag: 'checked_books' }] },
+      { id: 'books', kind: 'check', label: 'לעבור על המספרים של החודש (שעה)', later: 'שעה מול הדוחות. אולי יתברר שהחודש השקט היה גם חודש רווחי, ואולי לא.', effects: [{ time: 1 }, { flag: 'checked_books' }] },
       { id: 'meal', kind: 'money', label: 'להזמין את הצוות לארוחה קטנה', later: 'ארוחה אחת, {amt:meal}. עובדים זוכרים מי שם לב אליהם כשלא היה דחוף.', effects: [{ out: ['social', 'meal', 'ארוחה עם הצוות'] }, { staff: ['mood', 'f', 1], if: ['staff:f'] }, { staff: ['mood', 'm', 1], if: ['staff:m'] }, { flag: 'team_meal' }] },
     ], wait: 1, default: 'rest' },
 
@@ -125,7 +125,7 @@ export const CH5_BASE = Object.freeze([
         effects: [{ staff: ['raise', 'f', 1000], if: ['variant:f'] }, { staff: ['raise', 'm', 1000], if: ['variant:m'] }, { staff: ['mood', 'f', 1], if: ['variant:f'] }, { staff: ['mood', 'm', 1], if: ['variant:m'] }, { flag: 'tried_keep' }, { follow: { id: 'c5_leave_after', after: [1, 2] } }] },
       { id: 'listen', kind: 'time', label: 'לשבת ולשמוע מה היה צריך להיות אחרת (שעה)', later: 'בלי הבטחות. לפעמים רק זה משנה, ולפעמים זה מאפשר פרידה טובה.',
         effects: [{ time: 1 }, { staff: ['mood', 'f', 2], if: ['variant:f'] }, { staff: ['mood', 'm', 2], if: ['variant:m'] }, { flag: 'listened_leave' }, { follow: { id: 'c5_leave_after', after: [1, 2] } }] },
-      { id: 'wish', kind: 'other', label: 'לאחל הצלחה ולהסכים לסיים', later: 'ההעסקה מסתיימת ביוזמת העובד, בלי פיצויים. בחודשים הקרובים תצטרכו מישהו חדש, או לעבוד בלי.',
+      { id: 'wish', kind: 'other', label: 'לאחל הצלחה ולהסכים לסיים', later: 'ההעסקה מסתיימת ביוזמת העובד, בלי פיצויים. בחודשים הקרובים יהיה צורך במישהו חדש, או לעבוד בלי.',
         effects: [{ staff: ['release', 'f'], if: ['variant:f'] }, { staff: ['release', 'm'], if: ['variant:m'] }, { flag: 'let_go' }, { follow: { id: 'c5_leave_after', after: [1, 2] } }] },
     ], wait: 1, default: 'listen' },
 
@@ -144,7 +144,7 @@ export const CH5_BASE = Object.freeze([
     when: { need: ['chapter>=5', 'staffKey', 'staffMonths>=5'] }, weight: 6, max: 1, cast: ['staffb'], amounts: { bonus: 400 },
     context: '{name:staffb} {g.staffb:מכיר|מכירה} את הספקים בשמם, את הלקוחות בשמם ואת הקוד של הכספת. מה שברור: אם {g.staffb:הוא ייעדר|היא תיעדר} שבוע, החנות תתקיים. אם {g.staffb:הוא ילך|היא תלך}, דברים יתחילו להישבר, לאט. זו לא בעיה של {g.staffb:הוא|היא}. זו שאלה של העסק.',
     choices: [
-      { id: 'write', kind: 'time', label: 'לבקש נוהל כתוב ומחליף שמכיר את הבסיס (שעה)', later: 'מי שמלמד מחליף מרגיש לפעמים שהוא מכין לעצמו פיטורים. כדאי להגיד במפורש שזה לא כך.',
+      { id: 'write', kind: 'time', label: 'לבקש נוהל כתוב ומחליף (שעה)', later: 'מי שמלמד מחליף מרגיש לפעמים שהוא מכין לעצמו פיטורים. כדאי להגיד במפורש שזה לא כך.',
         effects: [{ time: 1 }, { staff: ['mood', 'm', 1], if: ['staff:m'] }, { flag: 'wrote_procedures' }, { mem: ['staffb', 'shared_knowledge'] }] },
       { id: 'bonus', kind: 'money', label: 'להוסיף תוספת קטנה על העבודה הנוספת', later: '{amt:bonus} חד־פעמי. אין כאן הבטחה שהוא יישאר, רק אות שנשים לב.', effects: [{ out: ['staff', 'bonus', 'תוספת על שיתוף הידע'] }, { staff: ['mood', 'm', 1], if: ['staff:m'] }, { flag: 'key_bonus' }, { mem: ['staffb', 'valued'] }] },
       { id: 'leave', kind: 'other', label: 'להשאיר הכול כמו שהוא', later: 'כל עוד זה עובד, אין סיבה לגעת. הבעיה מופיעה רק ביום שזה מפסיק.', effects: [{ flag: 'kept_dependency' }] },

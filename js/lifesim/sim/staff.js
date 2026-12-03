@@ -279,21 +279,4 @@ export function view(st) {
   }
   return { rows, monthly: rows.reduce((t, r) => t + (r.status === 'active' ? r.monthly : 0), 0), c: s ? { ...s.c } : null };
 }
-/** Does the staff block of a save hold together? (state.js problems) → a list of texts. */
-export function problems(st) {
-  const s = staffOf(st); if (!s) return [];
-  const out = [], bad = (t) => out.push('staff: ' + t), isInt = Number.isSafeInteger;
-  if (!Array.isArray(s.list) || !s.c || !isInt(s.next)) { bad('shape'); return out; }
-  const ids = new Set(), slots = new Set();
-  for (const e of s.list) {
-    if (!e || typeof e.id !== 'string' || ids.has(e.id)) { bad('id'); continue; }
-    ids.add(e.id);
-    if (!STAFF.slots[e.slot] || slots.has(e.slot)) bad('slot ' + e.id); slots.add(e.slot);
-    for (const k of ['wage', 'months', 'morale', 'late', 'owe', 'sev', 'since', 'raises']) if (!isInt(e[k]) || e[k] < 0) bad(k + ' ' + e.id);
-    if (e.morale > STAFF.moraleMax || e.status !== 'active' && e.status !== 'ended') bad('status ' + e.id);
-    const c = contractOf(st, e.cid);
-    if (!c || c.kind !== 'employment') bad('contract ' + e.id); else if (e.status === 'active' && c.status !== 'active' && c.status !== 'ended' && c.status !== 'breached') bad('contract state ' + e.id);
-  }
-  for (const k of ['paid', 'best', 'profit', 'late', 'hired']) if (!isInt(s.c[k]) || s.c[k] < 0) bad('c.' + k);
-  return out;
-}
+export { problems } from './staff_check.js';

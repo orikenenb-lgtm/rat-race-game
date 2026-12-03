@@ -192,6 +192,108 @@ withSeam(() => {
     const e1 = life(7); SF.hire(e1, 'f'); months(e1, 2); SF.dismiss(e1, 'f'); const e2 = W.reload(e1); eq(J(e2.world.staff), J(e1.world.staff), 'H an ended employee survives a save');
     ok(L.problems(e2).length === 0, 'H the saved life validates');
   }
+
+  /* ---------------------------------------------------------------- I. the goals and the must goal */
+  {
+    const st = life(7, { cash: S(150000) }); SF.hire(st, 'f'); months(st, 15); const gw = st.world.goals[5];
+    ok(gw.done.payroll != null, 'I twelve on-time months with an employee count the must goal (month ' + gw.done.payroll + ')'); ok(gw.done.tenure != null, 'I an employee who stayed twelve months counts');
+    const rows = goalsOf(st, 5).rows; eq(rows.length, 6, 'I six counted goals'); eq(goalsOf(st, 5).need, 5, 'I five are needed');
+    ok(rows.every((r) => r.text && !/[{}]/.test(r.text) && r.counts && r.progress), 'I every goal has a sentence, a rule of what counts and a progress line, with no raw token');
+    ok(rows.find((r) => r.id === 'grow').text.includes('14'), 'I the growth sentence takes its number from the data');
+    const grow = CHAPTER5_GOALS.find((g) => g.id === 'grow'); ok(grow.floor5 && grow.ownOnly5 && grow.baseBp5 > 0 && CHAPTER5_GOALS.every((g) => !/₪|\d{3,}/.test(g.text)), 'I the thresholds are relative: no goal names a shekel amount');
+    // a late month starts the run again
+    const l = life(7, { cash: S(150000) }); SF.hire(l, 'f'); months(l, 5); ok(l.world.staff.c.paid >= 4, 'I a run of ' + l.world.staff.c.paid); toPayroll(l, true); eq(l.world.staff.c.paid, 0, 'I a late wage starts the run again');
+    // the must mechanism belongs to the chapter-4 branch (G4): checked once it is merged
+    const has = /\.must\b/.test(readFileSync(new URL('../js/lifesim/sim/chapters.js', import.meta.url), 'utf8'));
+    if (!has) console.log('SKIP I the chapter cannot be completed without the `must` goal — the mechanism (G4) is built by the chapter-4 branch; this check runs after the merge');
+    else {
+      const m = life(8, { cash: S(150000) }); const g5 = m.world.goals[5];
+      for (const g of CHAPTER5_GOALS) if (g.id !== 'payroll') g5.done[g.id] = m.month;
+      months(m, 2); eq(g5.completed, null, 'I five goals without the must goal do not complete the chapter');
+    }
+    // the stall is the route for a life whose work is elsewhere
+    const c = life(11, { cash: S(40000), stall: false }); ok(SF.openStall(c).ok, 'I a life that works for a salary opens the stall'); ok(SF.hire(c, 'f').ok, 'I …and employs someone');
+  }
+
+  /* ---------------------------------------------------------------- J. every string: 3 forms × 3 backgrounds */
+  {
+    const FORMS = ['m', 'f', 'n'], BGS = ['rich', 'middle', 'poor'], leftover = [], slash = [], plural = [], longest = {}; let strings = 0, cards = 0;
+    const PLURAL = /(^|[^א-ת])(אתם|אתן|לכם|לכן|שלכם|שלכן|ביניכם|שניכם|איתכם|אצלכם|מכם|תחזרו|תצטרכו|תגלו)($|[^א-ת])/;
+    const force = (st, id, variant) => { const S2 = st.story; S2.current = { id, shown: st.month, variant, from: null, choice: null }; S2.seen[id] = st.month; S2.count[id] = (S2.count[id] || 0) + 1; };
+    for (const bg of BGS) {
+      const st = life(31 + BGS.indexOf(bg), { bg, cash: S(90000) }); SF.hire(st, 'f'); SF.hire(st, 'm'); st.household.cash = S(50000);
+      for (const form of FORMS) for (const ev of CH5_EVENTS) for (const v of ev.variants || [null]) {
+        force(st, ev.id, v ? v.id : null); let c1;
+        try { c1 = story.card(st, { form }); } catch (e) { leftover.push(ev.id + ' ' + e.message); continue; }
+        if (!c1) { leftover.push(ev.id + ' no card'); continue; }
+        cards++;
+        for (const x of [c1.title, c1.context, ...c1.choices.flatMap((c) => [c.label, c.later])].filter(Boolean)) {
+          strings++; if (/[{}|]/.test(x)) leftover.push(ev.id + ': ' + x.slice(0, 60)); if (form !== 'n' && /[א-ת]\/[א-ת]/.test(x)) slash.push(ev.id + ': ' + x.slice(0, 50)); if (PLURAL.test(x)) plural.push(ev.id + ': ' + x.slice(0, 60));
+        }
+        for (const c of c1.choices) { const k = ev.id + '.' + c.id; longest[k] = Math.max(longest[k] || 0, c.label.length); ok(c.label.length <= 40, 'J label ≤ 40: ' + k + ' (' + c.label.length + ') ' + c.label); }
+        st.story.current = null;
+      }
+    }
+    eq(leftover, [], `J no unresolved token in ${strings} rendered strings (${cards} cards × 3 forms × 3 backgrounds, every variant)`); eq(slash, [], 'J a chosen form never shows a double x/y form'); eq(plural, [], 'J nothing addresses the player in the plural');
+    const base = CH5_BASE.length, fol = CH5_FOLLOWUPS.length; ok(base >= 12 && base <= 14, 'J 12–14 base cards (' + base + ')'); ok(fol >= 4 && fol <= 6, 'J 4–6 follow-ups (' + fol + ')');
+    const ids = CH5_EVENTS.map((e) => e.id); eq(new Set(ids).size, ids.length, 'J ids are unique'); ok(ids.every((id) => /^c5_/.test(id)), 'J every id starts with c5_');
+    const text = CH5_EVENTS.flatMap((e) => [e.title, e.context, ...(e.variants || []).map((v) => v.context), ...e.choices.flatMap((c) => [c.label, c.later])]).join(' ');
+    ok(!/מחלה|חולה|מת\b|תאונה|עוני|עני\b|נכון|לא נכון|הטעות שלך|טעית/.test(text), 'J no illness, accident, poverty, and no right / wrong label');
+    ok(/הנחת סימולציה/.test(CH5_EVENTS.find((e) => e.id === 'c5_mentor_contract').context) && /חופש, מילואים או סיבה אישית/.test(CH5_EVENTS.find((e) => e.id === 'c5_absent').context), 'J the contract card says "simulation assumption"; an absence is leave, reserve duty or a personal reason');
+    for (const e of CH5_FOLLOWUPS) ok(CH5_BASE.some((b) => b.choices.some((c) => c.effects.some((x) => x.follow && x.follow.id === e.id))) || CH5_FOLLOWUPS.some((b) => b.choices.some((c) => c.effects.some((x) => x.follow && x.follow.id === e.id))), 'J the follow-up ' + e.id + ' is started by a choice');
+    ok(CH5_EVENTS.some((e) => /regular/.test(e.id)) && CH5_FOLLOWUPS.some((e) => e.id === 'c5_regular_back'), 'J the regular customer is a recurring person (intro and return)');
+    for (const r of CH5_ROLES) { const st = life(5); const p = st.story.people[r.id]; ok(p && p.g === r.g && p.name, 'J the person ' + r.id + ' exists with a fixed form and a name'); }
+    const names = Object.values(life(5).story.people).map((p) => p.name); eq(new Set(names).size, names.length, 'J no two people of the cast share a name');
+  }
+
+  /* ---------------------------------------------------------------- K. the story through the real month */
+  {
+    let cards = new Set(), choices = 0, bad = 0, hired = 0;
+    for (let seed = 40; seed < 52; seed++) {
+      const st = life(seed, { cash: S(120000) }), pick = (c) => { const on = c.choices.filter((x) => x.enabled); return on.length ? on[(seed + c.id.length + choices) % on.length] : null; };
+      for (let m = 0; m < 48 && st.status === 'active'; m++) {
+        const c = G.storyCard(st); if (c) { cards.add(c.id); const ch = pick(c); if (ch) { st.plan.event = { id: c.id, choice: ch.id }; choices++; } }
+        Object.assign(st.plan, W.steady(st)); G.advance(st, MD);
+        if (m % 6 === 5) { const p = [...L.problems(st), ...story.problems(st)]; if (p.length) { bad++; if (bad < 3) console.log('   ' + seed + ' m' + m + ': ' + p.slice(0, 2).join('; ')); } }
+      }
+      if (st.world.staff && st.world.staff.list.length) hired++;
+    }
+    eq(bad, 0, 'K 12 lives × 48 months with the story on: healthy, books balanced'); ok(cards.size >= 6, 'K the cards of the chapter appear in play (' + [...cards].filter((x) => x.startsWith('c5_')).length + ' of them: ' + [...cards].filter((x) => x.startsWith('c5_')).join(',') + ')'); ok(hired >= 3, 'K a card hires: ' + hired + ' of 12 lives');
+  }
+
+  /* ---------------------------------------------------------------- L. the board place */
+  {
+    const st = life(7); st.board.turn = 9; const ring = ringFor(st); eq([ring[6], BOARD.ring[6]], ['staffday', 'errand'], 'L square 6 is the place of chapter 5 once the chapter is open (the errand before)');
+    ok(ringFor(L.generateOpening(7, { bg: 'middle' }))[6] === 'errand', 'L a life that has not reached chapter 5 keeps its ring'); ok(ringFor(L.generateOpening(7, { bg: 'middle', rules: 5 })) === BOARD.ring, 'L a life on rules 5 keeps the very same ring');
+    const sc = L.board.smallChoice(st, 'staffday', 5); ok(sc && sc.a.label.length <= 40 && sc.b.label.length <= 40, 'L the place has a small real choice (two ways, labels ≤ 40)');
+    SF.hire(st, 'f'); const e = st.world.staff.list[0], m0 = e.morale, c0 = st.household.cash;
+    const turn = { id: 'tt', type: 'staffday', detail: 5, level: 'A', to: 6 }; const r = L.board.applyShort(st, 'tt', turn, 'a');
+    ok(e.morale === m0 + 1 && st.household.cash < c0 && r.text.length > 0, 'L the first way costs a little and the team feels it'); const again = L.board.applyShort(st, 'tt', turn, 'a'); eq(again, r, 'L a second apply returns the stored result');
+    const t2 = { id: 't2', type: 'staffday', detail: 5, level: 'A', to: 6 }; const m1 = e.morale, c1 = st.household.cash; L.board.applyShort(st, 't2', t2, 'b'); eq([e.morale, st.household.cash], [m1, c1], 'L the second way changes nothing'); healthy(st, 'L after the place');
+  }
+
+  /* ---------------------------------------------------------------- M. the screens read the staff */
+  {
+    const st = life(7); SF.hire(st, 'f'); months(st, 2); const v = SF.view(st); eq(v.rows.length, 1, 'M one row for one employee'); ok(/₪/.test(v.rows[0].text) && v.monthly > 0, 'M the row shows the monthly cost with the employer percentage');
+    const cv = L.contracts.view(st); ok(cv.rows.some((r) => r.kind === 'employment'), 'M the obligations list shows the employment'); ok(!/[{}]/.test(render(cv.rows[0].text, { player: 'f' })), 'M …in Hebrew, with no raw token');
+  }
+
+  /* ---------------------------------------------------------------- N. 50 seeds × 72 months with staff */
+  {
+    let bad = 0, unbalanced = 0, late = 0, ended = 0, lives = 0;
+    for (let seed = 100; seed < 150; seed++) {
+      const bg = ['rich', 'middle', 'poor'][seed % 3], st = life(seed, { bg, cash: S(bg === 'poor' ? 30000 : 70000) }); lives++;
+      SF.hire(st, 'f'); if (seed % 2) SF.hire(st, 'm');
+      for (let m = 0; m < 72 && st.status === 'active'; m++) {
+        W.month(st, W.steady, 1);
+        if (m % 12 === 11) { const p = L.problems(st); if (p.length) { bad++; if (bad < 4) console.log('   seed ' + seed + ' m' + m + ': ' + p.slice(0, 2).join('; ')); } }
+        if (m === 35) { if (LG.trialBalance(st) !== 0) unbalanced++; }
+      }
+      if (LG.trialBalance(st) !== 0) unbalanced++;
+      const s = st.world.staff; if (s) { late += s.c.late; ended += s.list.filter((e) => e.status === 'ended').length; }
+    }
+    eq([bad, unbalanced], [0, 0], `N ${lives} lives × 72 months with staff: healthy, books balanced (late months ${late}, employments ended ${ended})`);
+  }
 });
 
 console.log(`${pass} passed, ${fail} failed`);
