@@ -294,7 +294,7 @@ async def sec_npc(b):
     for _ in range(90):
         await adv(pg, 0.3); n = await ev(pg, f"{ST}.debug.npc()")
         if n['seat'] == 'sat' and n['sit'] == 'idle': break
-    P = (await ev(pg, f"{ST}.debug.seatPose()"))[1]; bad = arm_faults(P, 'friend-f')
+    await adv(pg, 1.2); P = (await ev(pg, f"{ST}.debug.seatPose()"))[1]; bad = arm_faults(P, 'friend-f')   # the seat pose blends in over a second (as `seat`)
     check(n['sit'] == 'idle' and not bad, f'npc flat f: she sits at the table with the hands at rest ({P and P["mode"]}; {bad[:3]})')
     await shot(pg, 'npc_flat_friend_f_sit_390')
     await ctx.close()
