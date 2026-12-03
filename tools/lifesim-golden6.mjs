@@ -93,7 +93,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }
   } else {
     let bad = 0;
-    for (const n of [3, 4, 5, 6]) { if (!hasFixture(n)) continue; const f = readFixture(n), g = goldenRun(L, n), exempt = (k) => n === 6 && g.reached.has(k.split('/').slice(0, 3).join('/')), diff = Object.keys(f.runs).filter((k) => g.runs[k] !== f.runs[k] && !exempt(k));      // rules 6: a life that opened chapter 4 is no longer a rules-5 life bad += diff.length; console.log(`rules ${n}: ${Object.keys(f.runs).length - diff.length}/${Object.keys(f.runs).length} hashes identical` + (diff.length ? ' — first ' + diff[0] : '')); }
+    for (const n of [3, 4, 5, 6]) { if (!hasFixture(n)) continue; const f = readFixture(n), g = goldenRun(L, n), exempt = (k) => n === 6 && g.reached.has(k.split('/').slice(0, 3).join('/')), diff = Object.keys(f.runs).filter((k) => g.runs[k] !== f.runs[k] && !exempt(k)); bad += diff.length; console.log(`rules ${n}: ${Object.keys(f.runs).length - diff.length}/${Object.keys(f.runs).length} hashes identical` + (diff.length ? ' — first ' + diff[0] : '')); }
     process.exit(bad ? 1 : 0);
   }
 }
