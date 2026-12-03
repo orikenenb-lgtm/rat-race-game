@@ -44,7 +44,7 @@ export const CH10_BASE = Object.freeze([
     ], wait: 1, default: 'pass' },
 
   // ---------------------------------------------------------------- the goods on the way
-  { id: 'c10_container_port', kind: 'story', base: true, tone: 'hard', feel: 'doubt', title: 'מכולה בנמל',
+  { id: 'c10_container_port', kind: 'story', base: true, tone: 'neutral', feel: 'doubt', title: 'מכולה בנמל',
     when: { need: ['chapter>=10', 'sup:port', '!flag:sp_port'] }, weight: 40, cast: [], amounts: {},
     context: 'ביום שהסחורה הייתה אמורה להגיע מגיע במקומה מייל מהספק: "המכולה ממתינה בנמל, יש עומס, ואין לנו שליטה על התור." הוא מצרף תמונה של שורות מכולות ושל מספר, ולא של תאריך. במחסן יש עוד מעט מלאי, ובדף ההזמנה יש יום תשלום שלא זז.',
     choices: [
@@ -62,7 +62,7 @@ export const CH10_BASE = Object.freeze([
       { id: 'hope', kind: 'other', label: 'להמשיך, המשלוח אמור להגיע', later: 'אמור. זו מילה שכדאי לזכור כשמסתכלים על המדף.', effects: [{ flag: 'sp_thin' }] },
     ], wait: 1, default: 'hope' },
 
-  { id: 'c10_shelf_empty', kind: 'story', base: true, tone: 'hard', feel: 'regret', title: 'לקוח שואל מתי זה חוזר',
+  { id: 'c10_shelf_empty', kind: 'story', base: true, tone: 'neutral', feel: 'regret', title: 'לקוח שואל מתי זה חוזר',
     when: { need: ['chapter>=10', 'sup:line', 'sup:empty', '!flag:sp_empty'], notWithin: { self: 8 } }, weight: 36, cast: [], amounts: { gift: 350 },
     context: 'לקוחה קבועה נכנסת ושואלת על הפריט שתמיד לוקחת. המדף ריק, והיא מחכה לתשובה בחיוך שכבר מכיר את התשובה. "אני לא בלחץ," היא אומרת, ואחרי רגע: "אבל יש לי אירוע בעוד שבועיים." לפעמים אפשר להציע חלופה, ולפעמים צריך להגיד את האמת.',
     choices: [
@@ -77,10 +77,10 @@ export const CH10_BASE = Object.freeze([
     choices: [
       { id: 'numbers', kind: 'check', label: 'לבדוק בלוח כמה כסף תקוע במלאי', later: 'המספר בכרטיס "מה תקוע בקו מספרד". הוא לא טוב ולא רע. הוא פשוט כמה.', effects: [{ time: 1 }, { flag: 'sp_full' }] },
       { id: 'slow', kind: 'check', label: 'לדחות את ההזמנה הבאה בכמה שבועות', later: 'המלאי יורד במכירות, והמחסן מתפנה. בלוח רואים מתי זה מגיע לשלושה חודשים.', effects: [{ time: 1 }, { flag: 'sp_full' }] },
-      { id: 'keep', kind: 'other', label: 'להשאיר, המלאי הזה הוא הכרית', later: 'כרית היא עניין של כמה. יש כרית שעוזרת, ויש כרית שהיא מחסן.', effects: [{ flag: 'sp_full' }] },
+      { id: 'keep', kind: 'other', label: 'להשאיר, המלאי הוא כרית הביטחון', later: 'כרית ביטחון היא עניין של כמה. יש כרית ביטחון שעוזרת, ויש כזאת שהיא מחסן.', effects: [{ flag: 'sp_full' }] },
     ], wait: 1, default: 'keep' },
 
-  { id: 'c10_quality_dispute', kind: 'story', base: true, tone: 'hard', feel: 'doubt', title: 'קרטון שנפתח ונשבר',
+  { id: 'c10_quality_dispute', kind: 'story', base: true, tone: 'neutral', feel: 'doubt', title: 'קרטון שנפתח ונשבר',
     when: { need: ['chapter>=10', 'sup:defect', '!flag:sp_quality'] }, weight: 40, cast: [], amounts: {},
     context: 'מהקרטון השלישי יוצאת קרמיקה שנסדקה בדרך. בחמישה קרטונים נוספים מצב דומה, ואי אפשר למכור אותם. הספק מצהיר בנימוס, בכל מייל, על בקרת איכות, {g:ואתה לא יודע|ואת לא יודעת} אם הבעיה הייתה בייצור, באריזה או בנמל. ברור רק שמישהו צריך לספוג את זה, ועוד לא ברור מי.',
     choices: [
@@ -92,10 +92,10 @@ export const CH10_BASE = Object.freeze([
   // ---------------------------------------------------------------- the people around it
   { id: 'c10_mentor_safety', kind: 'story', base: true, tone: 'neutral', feel: 'trust', title: 'כרית ביטחון, בדף אחד',
     when: { need: ['chapter>=10', 'present:mentor', 'rel:mentor>=1', 'flag:sp_email', '!flag:sp_mentor'] }, weight: 12, cast: ['mentor'],
-    context: '{name:mentor} {g.mentor:מצייר|מציירת} על מפית שני עמודים: אחד גבוה ואחד נמוך. "זה המלאי," {g.mentor:הוא אומר|היא אומרת}. "העמוד הגבוה מגן מפני עיכוב, והוא עולה כסף כל חודש, על אחסון ועל כסף שיושב. העמוד הנמוך זול, ואם משהו מתעכב, המדף מתרוקן." אין כאן המלצה. "{g.mentor:אני שואל|אני שואלת}: מה יעלה לך חודש בלי סחורה, ומה יעלה לך חודש עם יותר מדי?"',
+    context: '{name:mentor} {g.mentor:מצייר|מציירת} על דף שני עמודים: אחד גבוה ואחד נמוך. "זה המלאי," {g.mentor:הוא אומר|היא אומרת}. "העמוד הגבוה מגן מפני עיכוב, והוא עולה כסף כל חודש, על אחסון ועל כסף שיושב. העמוד הנמוך זול, ואם משהו מתעכב, המדף מתרוקן." אין כאן המלצה. "{g.mentor:אני שואל|אני שואלת}: מה יעלה לך חודש בלי סחורה, ומה יעלה לך חודש עם יותר מדי?"',
     choices: [
       { id: 'calc', kind: 'check', label: 'לחשב ביחד את שתי העלויות', later: 'שעה של דף ועט. התשובה לא מכריעה, והיא ברורה יותר. הכרטיס "הספק" מראה את אותם מספרים בכל חודש.', effects: [{ time: 1 }, { trust: ['mentor', 1] }, { mem: ['mentor', 'asked_advice'] }, { flag: 'sp_mentor' }, { follow: { id: 'c10_mentor_after', after: [2, 3] } }] },
-      { id: 'cushion', kind: 'check', label: 'לשאול על כרית בחשבון, לא רק במחסן', later: '"כסף בחשבון נותן זמן, כמו מלאי. ההבדל הוא שהוא גם יכול ללכת למקום אחר." {name:mentor} לא מוסיף מילה על איזה מהם עדיף.', effects: [{ time: 1 }, { trust: ['mentor', 1] }, { mem: ['mentor', 'asked_advice'] }, { flag: 'sp_mentor' }] },
+      { id: 'cushion', kind: 'check', label: 'לשאול על כרית ביטחון בחשבון', later: '"כסף בחשבון נותן זמן, כמו מלאי. ההבדל הוא שהוא גם יכול ללכת למקום אחר." {name:mentor} לא מוסיף מילה על איזה מהם עדיף.', effects: [{ time: 1 }, { trust: ['mentor', 1] }, { mem: ['mentor', 'asked_advice'] }, { flag: 'sp_mentor' }] },
       { id: 'own', kind: 'other', label: 'להגיד שההחלטה שלך', later: '{name:mentor} {g.mentor:מהנהן|מהנהנת}. "בסדר. אני כאן אם יהיה צורך."', effects: [{ mem: ['mentor', 'ignored_advice'] }, { flag: 'sp_mentor' }] },
     ], wait: 1, default: 'own' },
 
