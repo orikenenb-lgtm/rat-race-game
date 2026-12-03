@@ -18,7 +18,7 @@ export const STAFF = Object.freeze({
   lateBp: 1000,                // the late-payment addition on the part of a wage that was not paid (charged with the next wage)
   quitLate: 2,                 // unpaid wage months in a row after which the employee leaves
   absentBp: 900,               // chance of an absent month (a draw fixed by the seed, the employee and the month)
-  quitMoraleMax: 1, quitBp: 2500,
+  quitMoraleMax: 1, quitBp: 4000,
   moraleStart: 3, moraleMax: 5,
   keyDipBp: [1200, 800, 400],  // turnover lost in the three months after the experienced employee has gone
   absentKeyDipBp: 400,         // turnover lost in a month the experienced employee is away
