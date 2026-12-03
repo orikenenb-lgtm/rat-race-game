@@ -29,7 +29,7 @@ const ENVS = ['work-cafe', 'office-open', 'meet-room', 'lisbon-street'];
 
 /* ------------------------------------------------------------------ W2. the saved lives open where they should */
 {
-  const want = { cafe_trial: ['work-cafe', 'shift', 'manager-f', 'employer'], cafe_contract: ['work-cafe', 'shift', 'manager-f', 'employer'], office_team: ['office-open', 'workday', 'colleague-m', 'employer'], office_crisis: ['office-open', 'workday', 'colleague-m', null],
+  const want = { cafe_trial: ['work-cafe', 'shift', 'cafe-manager-f', 'employer'], cafe_contract: ['work-cafe', 'shift', 'cafe-manager-f', 'employer'], office_team: ['office-open', 'workday', 'colleague-m', 'employer'], office_crisis: ['office-open', 'workday', 'colleague-m', null],
     meet_lisbon: ['meet-room', 'meeting', 'mentor-m', 'mentor'], meet_dream: ['meet-room', 'meeting', 'mentor-m', 'mentor'], meet_partner_f: ['meet-room', 'meeting', 'partner-f', 'partner'], meet_partner_m: ['meet-room', 'meeting', 'partner-m', 'partner'], lisbon_m: ['lisbon-street', 'evening', 'local-m', null], lisbon_f: ['lisbon-street', 'evening', 'local-m', null], lisbon_n: ['lisbon-street', 'evening', 'local-m', null] };
   for (const [k, w] of Object.entries(want)) {
     const st = state(k), card = G.storyCard(st), v = viewOf(st), ids = v ? v.actions.map((x) => x.id) : [];
@@ -47,7 +47,7 @@ const ENVS = ['work-cafe', 'office-open', 'meet-room', 'lisbon-street'];
 {
   eq(SV.rules4_cafe.view, null, 'W3 a life on rules 4 with the café card on the table gets the plain card');
   { const st = state('cafe_trial'); st.rules = 4; eq(viewOf(st), null, 'W3 … and so does the same rules-5 life read on rules 4'); }
-  { const st = state('cafe_trial'); st.story.people.employer.g = 'm'; eq(viewOf(st), null, 'W3 a café card whose employer is a man: no model for him (the café has one manager, manager-f)'); }
+  { const st = state('cafe_trial'); st.story.people.employer.g = 'm'; eq(viewOf(st), null, 'W3 a café card whose employer is a man: no model for him (the café has one manager, cafe-manager-f)'); }
   { const st = state('cafe_trial'); st.job.ending = true; eq(viewOf(st), null, 'W3 in the notice month the work place is not shown'); }
   { const st = state('cafe_trial'); st.job.id = 'trade'; eq(viewOf(st), null, 'W3 a life whose job is not a shift job gets the plain café card'); }
   { const st = state('cafe_contract'); st.job.id = 'office'; st.story.people.employer.g = 'm'; const v = viewOf(st); eq(v && v.place.env, 'office-open', 'W3 the first contract of an office job opens in the office instead'); }

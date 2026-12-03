@@ -232,6 +232,10 @@ export function markTile(kind, i) {
 }
 export function cityKeys() { return [...city.keys()]; }
 export function homeView() {}
+// auto camera (3D only): the 2D board has no camera
+export function autoCamera() { return false; }
+export function recenter() {}
+export function frameMove() {}
 const LIFE_MARK = (k) => /^L:/.test(String(k)) && k !== 'L:pension' && k !== 'L:index';   // = scene.js isLifeMarker
 function updateEmpty() {
   if (!emptyEl) return; const e = ![...city.keys()].some((k) => !LIFE_MARK(k));   // wave 3a (NIT-1): life markers alone keep the empty state

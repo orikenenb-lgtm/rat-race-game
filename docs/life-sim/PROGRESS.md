@@ -983,3 +983,8 @@ Worktree `/home/claude/wt-life-ch`. No chapter content; not pushed, no PR, not d
 - 3D: `partner-f` / `partner-m` cast (lean md/lo tiers via `--lean`), three meeting-room cards; low tier 2.44 MiB.
 - Tests: `tests/lifesim_ch4.test.mjs` 121 pass; chapters 81, contracts 174, story_ch23 200, env 1445, int2 80; golden7 8/8; golden6 720/720 (rules-6 lives that opened ch4 exempt); build-edge --check 0; browser ui_e2e 227+world3, int2_e2e 133.
 - Balance table in 03-ECONOMY. Not done: cautious style above its band (76–89 %); no browser test of the board partnership panel (checked by a one-off script).
+### [life-rc] 2026-12-03 — café manager look + auto-camera merge
+- Merged `work/auto-camera` (d036556) into `work/life-rc`: no conflicts; life mode untouched.
+- New cast entry `cafe-manager-f` (`char_employee_f.glb`, green apron) for the café's shift manager; `friend-f` keeps `char_young_woman`. `manager-f` stays on disk, unused.
+- Tool: `--lo-tris=N` (default 8000) — this entry's low tier is 6,500 tris so the café low download stays ≤ 2.5 MiB (2.407 MiB in lifesim_int2_e2e).
+- Verified: node env 1410 / view3d 277 / int2 70 / auto_camera 60 / saves 156 / flags 19; browser int2_e2e 115, env_e2e work-cafe 98, auto_camera_e2e 546 (2 desktop chip rolls flaked once under load, pass alone), game_e2e w1 ok.

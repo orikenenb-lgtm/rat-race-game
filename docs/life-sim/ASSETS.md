@@ -227,6 +227,7 @@ Nothing was edited by hand: every file below is the output of `tools/lifesim-her
 | Entry | Model bytes: high (22k tris, 1024²) / medium (≈14k, 1024²) / low (≈8k, 512²) | Tracks | Height · walk | Source (not in the repository) | Clips |
 |---|---|---|---|---|---|
 | `manager-f` | 1,077,984 / 808,348 / 435,424 | 283,764 | 1.65 m · 0.659 m/s | `char_young_woman.glb` 2,644,648 B, SHA-256 `85670a31ac88345f…` | 12 clips |
+| `cafe-manager-f` | 1,098,436 / 820,164 / 452,936 (low cut to ≈6.5k tris) | 283,976 | 1.62 m · 0.616 m/s | `char_employee_f.glb` 2,682,932 B, SHA-256 `90703dcaf17d3a0e…` (green apron) | 12 clips |
 | `mentor-m` | 1,053,220 / 783,192 / 414,772 | 286,184 | 1.7 m · 0.68 m/s | `char_mentor.glb` 2,622,808 B, SHA-256 `f188798d1c0a8e59…` | 12 clips |
 | `colleague-m` | 974,748 / 715,368 / 389,408 | 286,316 | 1.8 m · 0.701 m/s | `char_young_man.glb` 2,534,420 B, SHA-256 `11637e2021b045f6…` | 12 clips |
 | `local-m` | 1,022,156 / 750,244 / 396,192 | 286,272 | 1.74 m · 0.669 m/s | `char_man_mid.glb` 2,583,140 B, SHA-256 `82179e4f737f286e…` | 12 clips |
@@ -240,6 +241,8 @@ Used for: `manager-f` the shift manager of `work-cafe` · `mentor-m` the mentor 
 table of `lisbon-street` (the same source as `shop-owner-m`, in the producer's regenerated version, with `wave`) · `partner-f` / `partner-m` the partner of chapter 4 at the table of `meet-room` (`--lean`: 8-bit normals and weights in md / lo, because the model's flat shading splits the vertices) · `hero-m-30` / `hero-f-30` / `hero-n-30` the player ten years
 on, by the life's form — the player's model on the Lisbon street (`ENV2[…].hero(form)`, `js/lifesim/view3d/env-views-more.js`).
 Files per entry, as in §1: `<id>.glb`, `<id>-md.glb`, `<id>-lo.glb`, `<id>-anims.glb`, `<id>.json` (35 files, 17,564,574 bytes). Clips in each tracks file: idle, walk, sit_down,
+
+[life-rc] `cafe-manager-f` (2026-12-03): the café's shift manager no longer shares `friend-f`'s model (`char_young_woman.glb`). Same command as the others (`LIFESIM_TOOLS=<dir> node tools/lifesim-hero-asset.mjs --cast char_employee_f.glb cafe-manager-f --also=wave --lo-tris=6500`); the only difference is the low tier's `--lo-tris=6500` (new flag, default 8000 = every earlier entry), because this mesh welds to 9,273 vertices at 8k triangles and the café's low download came to 2.54 MiB. `manager-f` stays on disk and in `CAST` (unused by the café now).
 sit_idle, stand_up, talk, listen, phone, inspect, agree, confused, wave. Not shipped: `char_rival` (a second person in the meeting room is not built — the stage plays
 one other person), `sit_talk`, `open_door`, `thinking`, `texting`, the turn clips.
 

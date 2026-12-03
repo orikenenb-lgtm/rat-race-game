@@ -97,4 +97,46 @@ Balance (03-ECONOMY §26.2, data/balance-log.md §10; 200 seeds per cell):
 
 See the table below (filled from the final run; logs under `/home/claude/audit/rc-runs/`).
 
-SUITE_TABLE
+Final run on `622a01a` (this file's suite table was added after it; no code changed). Node logs `/home/claude/audit/rc-runs/final/node/`,
+browser logs (one suite at a time, port 16600) `/home/claude/audit/rc-runs/final/browser/`. The browser run's rewrites of
+`download-env.json` / `download-scene3d.json` were key reorders only (no byte value changed) and were restored.
+
+| suite | exit | result |
+|---|---|---|
+| lifesim_balance | 0 | 37 passed, 0 failed |
+| lifesim_board_story | 0 | 53 passed, 0 failed |
+| lifesim_chapters | 0 | 79 passed, 0 failed |
+| lifesim_clock | 0 | 83 passed, 0 failed |
+| lifesim_core | 0 | 173 passed, 0 failed |
+| lifesim_depth | 0 | 113 passed, 0 failed |
+| lifesim_env | 0 | 1383 passed, 0 failed |
+| lifesim_fixes | 0 | 176 passed, 0 failed |
+| lifesim_flow | 0 | 69 passed, 0 failed |
+| lifesim_golden | 0 | 30 passed, 0 failed |
+| lifesim_int | 0 | 57 passed, 0 failed |
+| lifesim_int2 | 0 | 70 passed, 0 failed |
+| lifesim_invest | 0 | 49 passed, 0 failed |
+| lifesim_property | 0 | 84 passed, 0 failed |
+| lifesim_recovery | 0 | 90 passed, 0 failed |
+| lifesim_review | 0 | 167 passed, 0 failed |
+| lifesim_scene_nav | 0 | 68 passed, 0 failed |
+| lifesim_shop | 0 | 73 passed, 0 failed |
+| lifesim_story | 0 | 109 passed, 0 failed |
+| lifesim_story_ch23 | 0 | 200 passed, 0 failed |
+| lifesim_study | 0 | 58 passed, 0 failed |
+| lifesim_time | 0 | 75 passed, 0 failed |
+| lifesim_view3d | 0 | 277 passed, 0 failed |
+| flags | 0 | 19 passed, 0 failed |
+| preload | 0 | 221 passed, 0 failed |
+| saves | 0 | 156 passed, 0 failed |
+| account_local | 0 | 9 passed, 0 failed |
+| contrast | 0 | 847 passed, 0 failed |
+| fallback_reasons | 0 | fallback_reasons: 152/152 passed |
+| guard_lint | 0 | guard_lint: 0 violation(s); allowlist: stability_e2e.py (T1: own 503 route for every *.sup |
+| ui_e2e (browser) | 0 | 228 passed, 0 failed |
+| int_e2e (browser) | 0 | 59 passed, 0 failed |
+| int2_e2e (browser) | 0 | 115 passed, 0 failed |
+| scene3d_e2e (browser) | 0 | 124 passed, 0 failed |
+| env_e2e (browser) | 0 | 641 passed, 0 failed |
+| 3d_e2e (browser) | 0 | 132 passed, 0 failed |
+| globe_e2e (browser) | 0 | 102 passed, 0 failed |

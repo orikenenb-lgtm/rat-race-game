@@ -578,14 +578,14 @@
   "programs": 15
  },
  "work-cafe/shift/low": {
-  "totalMB": 2.48,
-  "bytes": 2597572,
+  "totalMB": 2.49,
+  "bytes": 2615380,
   "files": 28,
   "models": {
-   "hero-n-anims.glb": 269424,
    "hero-n-lo.glb": 463244,
-   "manager-f-anims.glb": 283764,
-   "manager-f-lo.glb": 435424
+   "hero-n-anims.glb": 269424,
+   "cafe-manager-f-lo.glb": 452936,
+   "cafe-manager-f-anims.glb": 283976
   },
   "props": {
    "wanted": 0,
@@ -594,25 +594,25 @@
   },
   "shadowMap": 0,
   "drawCalls": 20,
-  "triangles": 28294,
+  "triangles": 25292,
   "geometries": 19,
   "textures": 15,
   "programs": 10
  },
  "work-cafe/shift/medium": {
-  "totalMB": 3.91,
-  "bytes": 4098004,
+  "totalMB": 3.92,
+  "bytes": 4110116,
   "files": 33,
   "models": {
    "hero-n-md.glb": 879628,
    "hero-n-anims.glb": 269424,
-   "pastry_display.glb": 215000,
    "espresso_machine.glb": 180892,
    "cash_register.glb": 103280,
+   "pastry_display.glb": 215000,
    "cafe_chair.glb": 133912,
-   "manager-f-md.glb": 808348,
-   "manager-f-anims.glb": 283764,
-   "cafe_table_round.glb": 78040
+   "cafe_table_round.glb": 78040,
+   "cafe-manager-f-md.glb": 820164,
+   "cafe-manager-f-anims.glb": 283976
   },
   "props": {
    "wanted": 5,
@@ -621,14 +621,14 @@
   },
   "shadowMap": 1024,
   "drawCalls": 40,
-  "triangles": 126600,
+  "triangles": 126597,
   "geometries": 38,
   "textures": 21,
   "programs": 16
  },
  "work-cafe/shift/high": {
-  "totalMB": 5.2,
-  "bytes": 5448700,
+  "totalMB": 5.22,
+  "bytes": 5469448,
   "files": 36,
   "models": {
    "hero-n.glb": 1162288,
@@ -641,8 +641,8 @@
    "cafe_chair.glb": 133912,
    "staff_locker.glb": 288572,
    "stock_shelf.glb": 224284,
-   "manager-f.glb": 1077984,
-   "manager-f-anims.glb": 283764
+   "cafe-manager-f.glb": 1098436,
+   "cafe-manager-f-anims.glb": 283976
   },
   "props": {
    "wanted": 8,
@@ -651,7 +651,7 @@
   },
   "shadowMap": 2048,
   "drawCalls": 46,
-  "triangles": 205400,
+  "triangles": 205394,
   "geometries": 46,
   "textures": 24,
   "programs": 17

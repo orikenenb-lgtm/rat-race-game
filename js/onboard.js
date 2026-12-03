@@ -126,7 +126,7 @@ const fm = (n) => (typeof E.fmtM === 'function' ? E.fmtM(n) : String(Math.round(
 const monthsTxt = (x) => { const v = Math.round((+x || 0) * 10) / 10; return v === 1 ? 'חודש אחד' : v === 2 ? 'חודשיים' : `${v} חודשים`; };
 const visEl = (sel) => { const e = typeof sel === 'string' ? document.querySelector(sel) : sel; return e && !e.hidden && e.getClientRects().length ? e : null; };
 /** a life-row chip, or the "⋯" chip that holds it on a narrow phone */
-const lifeChip = (cls, alt = null) => () => visEl(`#hLife .lc.${cls}:not(.in-more)`) || visEl('#hLife .lc.more') || (alt && visEl(alt)) || `#hLife .lc.${cls}`;
+const lifeChip = (cls, alt = null) => () => visEl(`#hLife .lc.${cls}:not(.in-more)`) || visEl('#hLife .lc.more') || visEl('#hudMoreBtn') || (alt && visEl(alt)) || `#hLife .lc.${cls}`;   // landscape phone: the chips are in the "עוד" drawer
 const sheetTarget = () => visEl('#sheetBtn') || visEl('#sheet .total') || '#sheetBtn';
 const OUT_HINTS = [   // between turns, in this order
   { id: 'C-power', key: 'energy', target: lifeChip('en'), title: '🔋 כוח',
@@ -218,7 +218,7 @@ const COACH_KEY = 'rr2-coach';
 const readCoach = () => { try { return JSON.parse(localStorage.getItem(COACH_KEY) || '{}') || {}; } catch (e) { return {}; } };
 export const worldCoached = (wid) => !!readCoach()[wid];
 export function markWorldCoached(wid) { try { localStorage.setItem(COACH_KEY, JSON.stringify({ ...readCoach(), [wid]: true })); } catch (e) { /* ignore */ } }
-const narrow = () => innerWidth <= 820;
+const narrow = () => innerWidth <= 820 || !!ui.landPhone?.();   // a landscape phone: the report is a drawer behind "הדוח שלי" too
 /** wave 2: the player finished the tutorial (rr2-progress.tutorialDone / a finished game, as lobby.js decides) or is an existing player (rr2-reveal.all) */
 function tutorialFinished() {
   try { const p = JSON.parse(localStorage.getItem('rr2-progress') || 'null'); if (p && (p.tutorialDone || p.gamesPlayed > 0 || p.learnGames > 0)) return true; } catch (e) { /* ignore */ }
@@ -352,7 +352,7 @@ async function tourInner(h) {
   const steps = [
     { target: '#hCash', title: '💰 מזומן ותזרים', text: `כאן כל השורות: נטו ${fmt(net)}, הוצאות ${fmt(exp)}, נשאר ${fmt(m.cashflow || 0)}. לפני החלטה גדולה — כדאי להציץ.` },
     { target: '#hGoal', title: 'מד החופש', text: `הכנסה פסיבית ${fmt(m.passive || 0)} מתוך ${fmt(exp)} הוצאות: ${pct}%. כשהפס מלא — יצאת מהמירוץ.` },
-    { target: '#hLife', title: 'החיים שלך', text: 'החיים שלך: גיל, 🔋 כוח, אושר, אשראי ועוד. לחיצה על כל סימן מסבירה אותו.' },
+    { target: visEl('#hLife') || visEl('#hudMoreBtn') || '#hLife', title: 'החיים שלך', text: 'החיים שלך: גיל, 🔋 כוח, אושר, אשראי ועוד. לחיצה על כל סימן מסבירה אותו.' },
     { target: '#roll', title: 'מטילים קובייה', text: ROLL_TEXT() },
     { target: '#sheetBtn', title: 'הדוח שלי', text: `כאן כל השורות: נטו ${fmt(net)}, הוצאות ${fmt(exp)}, נשאר ${fmt(m.cashflow || 0)}. לפני החלטה גדולה — כדאי להציץ.` },
   ];

@@ -36,7 +36,7 @@ STATE = "() => { const t = localStorage.getItem('rr2-life:main'); return t ? JSO
 SAVES = json.loads(subprocess.run(['node', os.path.join(ROOT, 'tools', 'lifesim-int2-saves.mjs')], capture_output=True, text=True, check=True).stdout)
 ROOMS = json.loads(subprocess.run(['node', os.path.join(ROOT, 'tools', 'lifesim-int-saves.mjs')], capture_output=True, text=True, check=True).stdout)
 ALL = {**ROOMS, **SAVES}
-MODEL = {'work-cafe': 'manager-f', 'office-open': 'colleague-m', 'meet-room': 'mentor-m', 'lisbon-street': 'local-m'}
+MODEL = {'work-cafe': 'cafe-manager-f', 'office-open': 'colleague-m', 'meet-room': 'mentor-m', 'lisbon-street': 'local-m'}
 DRESS = {'work-cafe': 'shift', 'office-open': 'workday', 'meet-room': 'meeting', 'lisbon-street': 'evening'}
 ENVMOD = {'work-cafe': 'env-cafe.js', 'office-open': 'env-office.js', 'meet-room': 'env-meet.js', 'lisbon-street': 'env-lisbon.js'}
 TITLE = {'cafe_trial': 'חודש ניסיון', 'cafe_contract': 'שלושה עמודים וחתימה', 'office_team': 'שני חדשים', 'office_crisis': 'בקשה מהדלת האחורית', 'meet_lisbon': 'מכר מליסבון', 'meet_dream': 'החלום, במספר',

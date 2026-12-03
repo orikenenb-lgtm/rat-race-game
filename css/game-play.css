@@ -209,7 +209,7 @@ input[type=range]{width:100%;margin-top:12px;accent-color:var(--gold);min-height
   #toast{top:118px}
 }
 @media (max-width:600px){
-  .hud{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"home stats tools" "world goal goal";gap:6px;inset-inline:8px;top:calc(8px + env(safe-area-inset-top,0px))}
+  .hud{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"home stats tools" "world goal goal";gap:6px;inset-inline:8px;top:calc(8px + var(--safe-t, 0px))}
   .hbtn{grid-area:home;min-height:46px;width:46px;padding:0;justify-content:center;font-size:16px}
   .hstats{grid-area:stats;justify-content:space-between}
   .htools{grid-area:tools;gap:5px}
@@ -463,6 +463,8 @@ body[data-world=h] .hworld b{font-family:"Frank Ruhl Libre",var(--title)}
 .hist .spark{display:block;width:100%;height:38px}
 .hist .hv{display:flex;gap:8px;flex-wrap:wrap;font-size:var(--fs-cap);color:var(--mut)}
 @media (max-width:820px){ .hist{top:auto;bottom:calc(200px + var(--safe-b));inset-inline-end:8px;width:180px;padding:6px 10px} .hist .spark{height:28px} }
+/* a phone / tablet: the history panel stands just above the bar (the free rect's bottom, ui.placeBoardUi --fr-y1) — never over a tall mentor */
+@media (max-width:820px){ .hist{bottom:calc(100% - var(--fr-y1, calc(100% - 200px - var(--safe-b))) + 6px)} }
 #paper{position:fixed;z-index:var(--z-paper);left:50%;top:28%;transform:translateX(-50%);pointer-events:none;width:min(420px,calc(100vw - 32px))}
 .np{background:#f6efdc;color:#2a2116;border:1px solid #cdb88c;box-shadow:0 18px 40px rgba(60,40,10,.35);padding:12px 16px 14px;transform:rotate(-2deg) scale(.6);opacity:0;transition:transform .45s cubic-bezier(.2,1.5,.4,1),opacity .3s;background-image:repeating-linear-gradient(0deg,rgba(0,0,0,.025) 0 2px,transparent 2px 4px)}
 .np.in{transform:rotate(-1.5deg) scale(1);opacity:1}.np.out{opacity:0;transform:rotate(-4deg) translateY(-30px) scale(.9)}
@@ -487,6 +489,7 @@ body[data-world=h] .hworld b{font-family:"Frank Ruhl Libre",var(--title)}
 .hlife .lc{white-space:nowrap;flex-direction:row}
 @media (min-width:821px){ body.has-life #sheet{top:136px} }
 @media (min-width:601px){ body.has-life .hist{top:140px} }
+@media (min-width:601px) and (max-width:820px){ body.has-life .hist{top:auto} }   /* a tablet (601–820 px): the panel sits above the bar (as on a phone) — top:140 with that bottom stretched it */
 @media (min-width:601px){ body.has-life #evm{padding-top:140px} body.has-life #evCard{max-height:calc(100dvh - 156px)} }
 @media (max-width:600px){ body.has-life #evm{padding-top:138px} body.has-life #evCard{max-height:calc(100dvh - 138px)} }
 @media (min-width:601px){ body.has-life #toast{top:140px} }
@@ -917,16 +920,30 @@ body.hlife-more-open .hud{z-index:var(--z-hudmenu)}
 #boardTools[hidden],#boardTools [hidden]{display:none}
 #boardTools .ibtn{pointer-events:auto;font-size:20px;line-height:1;width:44px;height:44px}
 body:has(#start:not([hidden])) #boardTools,body:has(#loading:not([hidden])) #boardTools{display:none}
+/* a decision's verdict never floats over the lobby (going to the lobby right after a turn) */
+body:has(#start:not([hidden])) #verdict{visibility:hidden}
 /* wave 3a (review MAJOR-1): no board tools over or under a card; the list waits while a move / card runs (disabled, still visible) */
 body:has(#evm:not([hidden])) #boardTools{display:none}
 #boardTools .ibtn:disabled{opacity:.45;cursor:default}
+/* auto camera: the "מצלמה אוטומטית" toggle — an icon button like the other board tools (🎥); the state is the pressed fill (gold)
+   plus a dot in its corner (filled = on, a ring = off); the name and the description are in aria-label / aria-describedby */
+#boardTools .acam{position:relative}
+#boardTools .acam .acam-i{display:block;font-size:18px;line-height:1}
+#boardTools .acam .acam-s{position:absolute;top:4px;inset-inline-start:4px;width:9px;height:9px;border-radius:50%;background:currentColor;box-shadow:0 0 0 2px var(--paper)}
+#boardTools .acam[aria-pressed="false"] .acam-s{background:var(--paper);box-shadow:inset 0 0 0 2px currentColor,0 0 0 1px var(--paper)}
 #liteBtn:disabled{opacity:.45;cursor:default}
 /* the turn state chip: bottom centre of the free board rect (the toasts live at the top) */
-#turnChip{position:fixed;z-index:var(--z-panel);margin:0;top:calc(var(--fr-y1, 100vh) - 46px);left:calc((var(--fr-x0, 0px) + var(--fr-x1, 100vw)) / 2);transform:translate(-50%,6px);
+#turnChip{position:fixed;z-index:var(--z-panel);margin:0;top:calc(var(--fr-y1, 100vh) - 46px);left:calc((var(--tc-x0, var(--fr-x0, 0px)) + var(--tc-x1, var(--fr-x1, 100vw))) / 2);transform:translate(-50%,6px);
   padding:6px 14px;border-radius:999px;background:var(--paper,#fffaf0);color:var(--ink,#1d1a2b);font:700 15px/1.2 var(--font,Rubik,sans-serif);
   box-shadow:var(--shadow-s);pointer-events:none;white-space:nowrap;opacity:0;transition:opacity var(--dur-2,200ms),transform var(--dur-2,200ms)}
 #turnChip.on{opacity:1;transform:translate(-50%,0)}
 #turnChip:empty{visibility:hidden}
+/* a phone: the chip keeps its live place (the bottom centre of the free rect, or of the part of that row beside the board tools —
+   ui.js chipSpan); a long one wraps to 2 lines and grows upward (never cut) */
+@media (max-width:520px){
+  #turnChip{top:auto;bottom:calc(100% - var(--fr-y1, 100%) + 14px);max-width:calc(var(--tc-x1, var(--fr-x1, 100vw)) - var(--tc-x0, var(--fr-x0, 0px)) - 12px);
+    width:max-content;box-sizing:border-box;white-space:normal;text-wrap:balance;text-align:center}   /* max-content: near the edge the shrink-to-fit width would wrap a short chip */
+}
 @media (prefers-reduced-motion:reduce){ :root:not([data-motion=full]) #turnChip{transition:none;transform:translate(-50%,0)} }
 :root[data-motion=reduce] #turnChip{transition:none;transform:translate(-50%,0)}
 /* tile sheet */
@@ -1022,7 +1039,7 @@ body:has(#evm:not([hidden])) #boardTools{display:none}
 @media (prefers-reduced-motion:reduce){ :root:not([data-motion=full]) .debtc{transition:none;transform:translate(-50%,0)} }
 :root[data-motion=reduce] .debtc{transition:none;transform:translate(-50%,0)}
 /* safe areas left / right (A2 G-10): landscape notch. Margins shrink the fixed boxes that already set both insets. */
-:root{--safe-l:env(safe-area-inset-left,0px);--safe-r:env(safe-area-inset-right,0px)}
+:root{--safe-l:env(safe-area-inset-left,0px);--safe-r:env(safe-area-inset-right,0px);--safe-t:env(safe-area-inset-top,0px)}
 .hud,#bar{margin-left:var(--safe-l);margin-right:var(--safe-r)}
 @media (min-width:821px){ #sheet{margin-right:var(--safe-r)} }
 @media (max-width:820px){ #sheet{padding-left:calc(18px + var(--safe-l));padding-right:calc(18px + var(--safe-r))} }
@@ -1474,3 +1491,191 @@ details.shsec .shb{padding-bottom:12px}
 .stat b .u{font-size:12px;font-weight:800;margin-inline-start:1px;color:inherit;opacity:.8}
 @media (max-width:420px){ .hstats .stat{padding-inline:4px} }
 @media (max-width:380px){ .hstats .stat b{font-size:13px;letter-spacing:-.3px} .hstats .stat{padding-inline:3px} }
+
+/* ============================================================ landscape phone (844×390, 740×360, 915×412): the side rail
+   The HUD and the bar become ONE rail on the RTL start side (right); the 3D / 2D board gets everything beside it.
+   Rail, top → bottom: home · map name · "עוד" (☰) / money stats (cash · cash flow · month) / the freedom meter (tap = "יעד המפה")
+   … / the mentor (3 lines, tap = all of it) / dice + roll (⚡ on the button) / "הדוח שלי" + "ניהול כסף".
+   The "עוד" drawer (#hudMore, ui.js railSync) holds the near goal, the ⚡ chip, the life chips and the HUD tools; it opens over the
+   board beside the rail and closes again (✕, Esc, a tap outside, a roll). The report opens as a drawer over the board from the
+   other edge (dialog: ✕ / Esc / the backdrop). The board tools (🎯 · 🎥 · overview · 📋) stand in a column at the rail's edge.
+   The turn chip sits in the board's top corner, toasts at its bottom edge, the decision verdict over the mentor — the pawn stands
+   in the middle of the board (the auto camera), so none of them covers it. Safe areas: the rail keeps clear of a notch on the right,
+   the drawers and the chip of one on the left. Same media query as ui.js LAND_Q. */
+#hudMoreBtn{display:none}
+#hudMore{display:none}
+@media (orientation:landscape) and (max-height:500px) and (max-width:1000px){
+  :root{--rw:clamp(226px,29vw,262px);--rx:calc(6px + var(--safe-r));--rt:calc(6px + var(--safe-t, 0px));--rb:calc(6px + var(--safe-b));
+    --rboard:calc(100vw - var(--rw) - 64px - var(--safe-r))}   /* the board's width: viewport − rail − the tools column */
+  /* the rail's glass backdrop: above the board (z 1), under both halves of the rail (the bar may rise over the HUD: mentor text) */
+  body::after{content:"";position:fixed;top:0;bottom:0;right:0;width:calc(var(--rw) + 12px + var(--safe-r));z-index:1;pointer-events:none;
+    background:color-mix(in srgb,var(--paper) 46%,transparent);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:-1px 0 0 color-mix(in srgb,var(--ink) 10%,transparent)}
+  body:has(#start:not([hidden]))::after,body:has(#loading:not([hidden]))::after{content:none}
+  /* --- the rail's top half: the HUD */
+  .hud{display:grid;grid-template-columns:44px minmax(0,1fr) 52px;grid-template-areas:"home world more" "stats stats stats" "goal goal goal";gap:6px;
+    top:var(--rt);inset-inline-start:var(--rx);inset-inline-end:auto;width:var(--rw);margin:0}
+  .hud>:is(#hNext,.hlife,.hen,.htools){display:none}   /* until ui.js moves them into the drawer */
+  .hbtn{grid-area:home;width:44px;min-height:44px;padding:0;justify-content:center;border-radius:12px}
+  .hbtn span{display:none}
+  .hworld{grid-area:world;min-width:0;padding:2px 10px;border-inline-start-width:4px;border-radius:12px}
+  .hworld b{font-size:15px;overflow:hidden;text-overflow:ellipsis}
+  .hind{font-size:12px;overflow:hidden}
+  .hworld:not(.noind):has(#hInd:not([hidden])) b{display:none}   /* as on a portrait phone: the indicator replaces the map name */
+  #hInd:not([hidden]){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;line-height:1.25;overflow-wrap:anywhere}
+  #hudMoreBtn{grid-area:more;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:44px;padding:0;border-radius:12px;color:var(--ink);font-weight:800;cursor:pointer}
+  #hudMoreBtn .hmb-i{font-size:17px;line-height:1}
+  #hudMoreBtn .hmb-t{font-size:12px;line-height:1.1}
+  #hudMoreBtn[aria-expanded=true]{background:var(--gold);color:var(--gold-ink)}
+  #hudMoreBtn{position:relative}
+  #hudMoreBtn.dot::after{content:"";position:absolute;top:5px;inset-inline-end:6px;width:9px;height:9px;border-radius:50%;background:var(--red,#d33);box-shadow:0 0 0 2px var(--paper)}
+  .hm-body>.practice{order:0;flex:1 1 100%;min-height:var(--tap)}
+  .hm-body>.rnote{order:0;flex:1 1 100%;box-shadow:none}
+  .hstats{grid-area:stats;border-radius:14px}
+  .hstats .stat{flex:1 1 0;min-width:0;padding:4px 5px}
+  .hstats .stat.mon{flex:0 0 auto}
+  .stat span{font-size:12px}
+  .hstats .stat b{font-size:15px;white-space:nowrap;letter-spacing:-.2px}   /* "−₪99,999" fits the 226 px rail; from ₪100,000 the short form (ui.js) */
+  .stat b small{font-size:12px}
+  .stat+.stat::before{top:8px;bottom:8px}
+  #hMonth .mstar{display:none}
+  .hgoal{grid-area:goal;max-width:none;min-height:44px;padding:5px 10px;flex-direction:row;align-items:center;gap:8px;border-radius:12px}
+  .hgoal .gl{flex-direction:row;flex-wrap:wrap;align-items:baseline;column-gap:6px;font-size:var(--fs-cap);line-height:1.15;flex:none;max-width:58%;padding-inline-end:12px}
+  .hgoal .gl>span{flex:1 1 100%}
+  .hgoal .gl .gstar:not([hidden]){display:inline;font-size:12px;font-weight:700;color:var(--mut);white-space:nowrap}
+  .hgoal .gbar{flex:1;height:9px}
+  .hgoal .gbar:has(em){height:16px}
+  .hgoal .gsub{display:none}
+  /* --- the "עוד" drawer */
+  #hudMore:not([hidden]){display:flex}
+  .hmore{position:fixed;top:var(--rt);inset-inline-start:calc(var(--rw) + 66px + var(--safe-r));inset-inline-end:auto;z-index:2;
+    width:min(360px,calc(100vw - var(--rw) - 78px - var(--safe-r) - var(--safe-l)));max-height:calc(100dvh - 12px - var(--safe-t, 0px) - var(--safe-b));
+    flex-direction:column;gap:10px;padding:8px 12px 12px;overflow:auto;overscroll-behavior:contain;
+    background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}
+  .hm-head{display:flex;align-items:center;justify-content:space-between;gap:8px;position:sticky;top:-8px;z-index:3;margin:-8px -12px 0;padding:4px 8px 4px 12px;background:var(--paper)}
+  .hm-head h2{margin:0;font:19px/1.1 var(--title)}
+  .hm-head h2:focus{outline:none}.hm-head h2:focus-visible{outline:3px solid var(--focus,#2f6fdb);outline-offset:2px}
+  .hm-body{display:flex;flex-wrap:wrap;align-items:center;gap:12px 8px}
+  .hm-body>:is(.hnext,.hlife){flex:1 1 100%}
+  .hm-body>.hnext{order:1;min-height:var(--tap);border:1px solid var(--line)}
+  body .hm-body>.hlife{order:4;flex-wrap:wrap;justify-content:flex-start;gap:12px 6px;margin:5px 0}
+  .hm-body>.hen{order:2;border:1px solid var(--line)}
+  .hm-body>.htools{order:3;margin:0;flex-wrap:wrap;gap:8px;justify-content:flex-start}
+  .hm-body .hlife .hlmore{inset-inline-end:auto;inset-inline-start:0}
+  body.dlg-open #hudMore{visibility:hidden}
+  /* --- the rail's bottom half: mentor, dice + roll, report + money hub */
+  /* the height budget (ui.js railFit): the bar never reaches above the HUD's bottom (--hud-b); the controls keep two rows (a world's
+     extra button waits in "עוד"), the mentor gets the rest and its text as many lines as fit (--mlines, "הכול ▾" when cut) */
+  #bar{inset-inline-start:var(--rx);inset-inline-end:auto;width:var(--rw);bottom:var(--rb);margin:0;flex-direction:column;gap:6px;
+    max-height:calc(100dvh - var(--hud-b, 0px) - 6px - var(--rb))}
+  body:has(#mentor.open) #bar{max-height:none}
+  #bar,#bar.has-rnote{flex-wrap:nowrap}   /* one column: never a second column beside the rail */
+  .ctrls,#bar .rnote{flex:none}
+  #mentor{flex:0 1 auto;min-height:0;padding:6px 8px;gap:6px;border-radius:14px;overflow:hidden}
+  #mentor .av{width:30px;height:30px;font-size:12px;box-shadow:0 2px 0 var(--gold2)}
+  #mentor .mt>b{font-size:12px}
+  #mentor .mt>b .mlv{display:none}   /* the mentor's level: in "❓ איך משחקים" (the rail has one line for the name) */
+  #mentor.more .mt>b::after{content:none}
+  #mentor.more::after{content:"הכול ▾";position:absolute;bottom:6px;inset-inline-end:8px;width:44px;text-align:center;font-size:12px;font-weight:700;color:var(--mut);pointer-events:none}   /* under 🔊: tap = the whole text */
+  #mentor.more.open::after{content:"פחות ▴"}
+  #mText{margin-top:1px;font-size:13px;line-height:1.3;max-width:none;min-height:0;display:-webkit-box;-webkit-line-clamp:var(--mlines,3);-webkit-box-orient:vertical;overflow:hidden}
+  #mentor .ibtn.sm{width:var(--tap);height:var(--tap);min-height:var(--tap);flex:none}
+  #mentor.open{max-height:calc(100dvh - 12px - var(--rb) - 110px);overflow:auto;overscroll-behavior:contain}
+  #mentor.open #mText{display:block;-webkit-line-clamp:unset;overflow:visible}
+  body:has(#mentor.open) #bar{z-index:var(--z-hudmenu)}   /* the opened text may grow over the rail's top half */
+  .ctrls{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px;padding:6px;border-radius:14px}
+  .ctrls .dice{flex:none;gap:4px}
+  .dice .die{width:30px;height:30px;padding:4px;border-radius:8px}
+  .dice .die i{width:6px;height:6px}
+  .ctrls #roll{flex:1 1 110px;min-width:0;min-height:46px;padding:0 6px;font-size:16px;white-space:nowrap}
+  #roll small:not([hidden]){display:inline-block;margin-inline-start:4px;padding:0 5px;font-size:12px}
+  .ctrls #sheetBtn:not([hidden]){display:inline-flex;align-items:center;justify-content:center}
+  .ctrls :is(#sheetBtn,#hubBtn){flex:1 1 40%;min-width:0;min-height:var(--tap);padding:0 6px;font-size:13px;white-space:nowrap}
+  #sheetBtn span{font-size:13px}
+  .ctrls #hubBtn .hb-t{position:static;width:auto;height:auto;overflow:visible;clip:auto}
+  .rnote{font-size:12px;padding:6px 8px}
+  /* --- the report: a drawer over the board from the other edge (closed: off screen, out of the tab order) */
+  #sheet,body.has-life #sheet{display:block;position:fixed;inset:auto;top:var(--rt);bottom:var(--rb);left:calc(6px + var(--safe-l));right:auto;margin:0;
+    width:min(400px,calc(100vw - var(--rw) - 30px - var(--safe-r) - var(--safe-l)));max-height:none;border-radius:18px;padding:12px 14px 18px;
+    transform:translateX(calc(-100% - 12px - var(--safe-l)));visibility:hidden;transition:transform .28s cubic-bezier(.2,.9,.3,1),visibility 0s .28s;z-index:var(--z-hud)}
+  #sheet.open,body.has-life #sheet.open{transform:none;visibility:visible;transition:transform .28s cubic-bezier(.2,.9,.3,1)}
+  #sheet::before{content:none}
+  .sh-close{display:grid}
+  #sheetBack{display:block;position:fixed;inset:0;background:rgba(20,10,0,.3);z-index:var(--z-card);opacity:0;pointer-events:none;transition:opacity .25s}
+  #sheetBack.on{opacity:1;pointer-events:auto}
+  body.t4-nosheet #sheet{display:block}
+  /* --- the board tools: a column at the rail's edge (ui.js does not dock them) */
+  #boardTools{flex-direction:column;gap:6px;top:var(--rt);left:auto!important;right:calc(var(--rw) + 14px + var(--safe-r));pointer-events:none}
+  #boardTools .ibtn{order:4}
+  #boardTools #homeViewBtn{order:1}
+  #boardTools #autoCamBtn{order:2}
+  #boardTools #camBtn{order:3}
+  #boardTools #camBtn svg{width:22px;height:22px}
+  /* --- the turn chip: the board's top corner (inline-end = left); toasts: the board's bottom edge, centred on the board */
+  #turnChip{top:calc(8px + var(--safe-t, 0px));left:calc(8px + var(--safe-l));right:auto;max-width:calc(var(--rboard) - 24px);overflow:hidden;text-overflow:ellipsis;transform:translate(0,-6px)}
+  #turnChip.on{transform:none}
+  :root[data-motion=reduce] #turnChip{transition:none;transform:none}
+  body #toast,body.has-life #toast,body.dlg-open #toast{top:auto;bottom:var(--rb);left:calc(var(--safe-l) + var(--rboard) / 2 + 4px);max-width:min(520px,calc(var(--rboard) - 8px))}
+  body:not(.dlg-open):has(#hist:not([hidden])) #toast{left:calc(var(--safe-l) + 16px + var(--hw) + (var(--rboard) - var(--hw) - 16px) / 2);max-width:calc(var(--rboard) - var(--hw) - 28px)}
+  body[data-renderer="2d"] #toast{bottom:auto;top:calc((var(--fr-y0, 0px) + var(--fr-y1, 100vh)) / 2 + 26px);left:calc((var(--fr-x0, 0px) + var(--fr-x1, 100vw)) / 2);
+    max-width:calc(min(var(--fr-x1, 100vw) - var(--fr-x0, 0px), var(--fr-y1, 100vh) - var(--fr-y0, 0px)) - 120px)}
+  .debtc{top:calc(8px + var(--safe-t, 0px));left:calc(var(--safe-l) + var(--rboard) / 2 + 4px);max-width:calc(var(--rboard) - 16px)}
+  body #verdict{left:auto!important;right:var(--rx);width:var(--rw);max-width:var(--rw);box-sizing:border-box;border-radius:16px;transform:translateY(10px);background:var(--paper)}
+  body #verdict.on{transform:none}
+  :root[data-motion=reduce] body #verdict{transform:none}
+  :root[data-motion=reduce] body #sheet{transition:none!important}
+  .banner{left:calc(var(--safe-l) + var(--rboard) / 2 + 4px)}
+  #paper{left:calc(var(--safe-l) + var(--rboard) / 2 + 4px);width:min(420px,calc(var(--rboard) - 16px))}
+  /* the history panel (מכונת הזמן): the board's bottom-left corner, small. body.has-life .hist (top:140px, min-width 601) is matched
+     with the same selector here, later in the file — no !important. ui.safeRect counts it, so the auto camera frames around it. */
+  .hist,body.has-life .hist{top:auto;bottom:var(--rb);inset-inline-end:auto;right:auto;left:calc(8px + var(--safe-l));width:var(--hw);max-height:calc(100dvh - 2 * var(--rb) - 48px);overflow:hidden;padding:5px 10px;box-sizing:border-box}
+  :root{--hw:min(200px,calc(var(--rboard) / 2 - 16px))}
+  .hist .spark{height:24px}
+  .hist .hv{font-size:12px;row-gap:0}
+  #achv{left:calc(var(--safe-l) + var(--rboard) / 2 + 4px);width:min(380px,calc(var(--rboard) - 16px))}
+  #t6news{top:calc(48px + var(--safe-t, 0px));left:calc(var(--safe-l) + var(--rboard) / 2 + 4px);max-width:min(520px,calc(var(--rboard) - 16px))}
+  #t6branch{top:auto;bottom:calc(var(--rb) + 64px);left:calc(var(--safe-l) + var(--rboard) / 2 + 4px);max-width:calc(var(--rboard) - 16px)}
+  body .recover{left:calc(var(--safe-l) + var(--rboard) / 2 + 4px);width:min(640px,calc(var(--rboard) - 16px))}
+  /* --- a card stands beside the rail (the rail stays readable and reachable above the backdrop) */
+  body.ev-open #evm{padding:6px calc(var(--rw) + 18px + var(--safe-r)) var(--rb) calc(6px + var(--safe-l))}
+  body.ev-open #evCard{width:100%;max-height:calc(100dvh - 12px - var(--safe-b))}
+  body.ev-open .hud .hgoal{display:flex}
+  body.ev-open .hud .hworld{display:flex}
+}
+@media (orientation:landscape) and (max-height:500px) and (max-width:1000px) and (prefers-reduced-motion:reduce){
+  :root:not([data-motion=full]) #turnChip{transition:none;transform:none}
+  :root:not([data-motion=full]) body #verdict{transform:none}
+  :root:not([data-motion=full]) body #sheet{transition:none!important}
+}
+@media (orientation:landscape) and (min-height:380px) and (max-height:500px) and (max-width:1000px){ #mText{-webkit-line-clamp:var(--mlines,4)} }
+/* a dialog dims the rail's bottom half: a toast goes there (over the dimmed mentor / dice), never over the card */
+@media (orientation:landscape) and (max-height:500px) and (max-width:1000px){
+  body.dlg-open #toast{left:calc(100vw - var(--rx) - var(--rw) / 2);width:var(--rw);max-width:var(--rw);bottom:var(--rb);box-sizing:border-box;border-radius:16px;text-align:start;line-height:1.35}
+  body.dlg-open #toast.act{padding:6px 6px 6px 12px}
+  body.hm-open:not(.dlg-open) #toast,body.hm-open:not(.dlg-open):has(#hist:not([hidden])) #toast{top:var(--rt);bottom:auto;left:calc(100vw - var(--rx) - var(--rw) / 2);width:var(--rw);max-width:var(--rw);box-sizing:border-box;border-radius:16px;text-align:start;line-height:1.35}
+}
+
+/* ============================================================ short portrait phones (360×640, 375×667): more board between the HUD and the bar
+   The mentor keeps 2 lines (tap = all of it), the roll button keeps "הטל קוביות" on one line with ⚡ under it (it wrapped to three
+   lines and made the bar 92 px tall), the dice and "הדוח שלי" get a little smaller. 390×844 and taller phones are unchanged. */
+@media (max-width:600px) and (max-height:700px) and (orientation:portrait){
+  #mentor{padding:6px 10px}
+  #mText{font-size:13px;line-height:1.3;-webkit-line-clamp:2}
+  .ctrls{padding:6px 8px;gap:6px}
+  .ctrls .dice{gap:4px}
+  .dice .die{width:32px;height:32px;padding:4px}
+  .dice .die i{width:6px;height:6px}
+  .ctrls #roll{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;white-space:nowrap;min-height:46px;padding:0 8px;font-size:16px;line-height:1.1}
+  .ctrls #roll small:not([hidden]){margin:0;padding:0 6px;font-size:12px;line-height:1.35}
+  .ctrls #sheetBtn{padding:0 8px;font-size:13px}
+}
+/* the 2D board fills the free rect edge to edge and the pawn walks its edge: on a phone (either orientation) the turn chip stands in
+   the middle of the board — over the city, never over the tiles the pawn walks on */
+@media (max-width:520px),(orientation:landscape) and (max-height:500px) and (max-width:1000px){
+  body[data-renderer="2d"] #turnChip{top:calc((var(--fr-y0, 0px) + var(--fr-y1, 100vh)) / 2 - 16px);bottom:auto;left:calc((var(--fr-x0, 0px) + var(--fr-x1, 100vw)) / 2);right:auto;
+    max-width:calc(min(var(--fr-x1, 100vw) - var(--fr-x0, 0px), var(--fr-y1, 100vh) - var(--fr-y0, 0px)) - 120px);transform:translate(-50%,6px)}
+  body[data-renderer="2d"] #turnChip.on{transform:translate(-50%,0)}
+  :root[data-motion=reduce] body[data-renderer="2d"] #turnChip{transform:translate(-50%,0)}
+}
+@media (max-width:520px) and (prefers-reduced-motion:reduce),(orientation:landscape) and (max-height:500px) and (max-width:1000px) and (prefers-reduced-motion:reduce){
+  :root:not([data-motion=full]) body[data-renderer="2d"] #turnChip{transform:translate(-50%,0)}
+}

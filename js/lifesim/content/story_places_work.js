@@ -37,7 +37,7 @@ export const WORK_PLACES = Object.freeze({
 /** The 3D models that exist for the other person of each place, by form (view3d/character.js CAST). A form with no model → the plain card. */
 /** The person's own models where the place has more than one (the meeting room: the mentor, or the partner of chapter 4 in either form). */
 export const PERSON_CAST = Object.freeze({ [MEET]: Object.freeze({ partner: Object.freeze({ m: 'partner-m', f: 'partner-f' }) }) });
-export const WORK_CAST = Object.freeze({ [CAFE]: Object.freeze({ f: 'manager-f' }), [OFFICE]: Object.freeze({ m: 'colleague-m' }), [MEET]: Object.freeze({ m: 'mentor-m' }), [LISBON]: Object.freeze({ m: 'local-m' }) });
+export const WORK_CAST = Object.freeze({ [CAFE]: Object.freeze({ f: 'cafe-manager-f' }), [OFFICE]: Object.freeze({ m: 'colleague-m' }), [MEET]: Object.freeze({ m: 'mentor-m' }), [LISBON]: Object.freeze({ m: 'local-m' }) });
 /** The dressing of each place (`place.variant`) and the anchor of its other person. */
 export const WORK_DRESS = Object.freeze({ [CAFE]: 'shift', [OFFICE]: 'workday', [MEET]: 'meeting', [LISBON]: 'evening' });
 export const WORK_ANCHOR = Object.freeze({ [CAFE]: 'manager', [OFFICE]: 'colleague', [MEET]: 'mentor', [LISBON]: 'local' });

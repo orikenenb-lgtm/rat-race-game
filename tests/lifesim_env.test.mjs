@@ -172,7 +172,7 @@ for (const f of files) {
   } }
 const CD = 'assets/lifesim/cast/', want = { high: ['', 22000, 1024, 1.3], medium: ['-md', 14000, 1024, 1.0], low: ['-lo', 8000, 512, 0.55] };
 const charSrc = read('js/lifesim/view3d/character.js');
-for (const id of ['parent-f', 'parent-m', 'friend-m', 'friend-f', 'manager-f', 'mentor-m', 'colleague-m', 'local-m', 'partner-f', 'partner-m', 'hero-m-30', 'hero-f-30', 'hero-n-30']) {
+for (const id of ['parent-f', 'parent-m', 'friend-m', 'friend-f', 'manager-f', 'cafe-manager-f', 'mentor-m', 'colleague-m', 'local-m', 'partner-f', 'partner-m', 'hero-m-30', 'hero-f-30', 'hero-n-30']) {
   ok(new RegExp(`'${id}': \\{ role: '(parent|friend|manager|mentor|colleague|local|partner|player)'`).test(charSrc), `${id} is in CAST`);
   const man = JSON.parse(read(CD + id + '.json')), ab = readFileSync(join(ROOT, CD + id + '-anims.glb')), aj = integrity(CD + id + '-anims.glb', ab, 400 * 1024, 0);
   ok(man.id === id && man.animations.bytes === ab.length && man.animations.sha256 === createHash('sha256').update(ab).digest('hex'), `${id}: the tracks are the file the manifest describes`);
@@ -180,7 +180,8 @@ for (const id of ['parent-f', 'parent-m', 'friend-m', 'friend-f', 'manager-f', '
   const names = aj.animations.map((a) => a.name);
   ok(['idle', 'walk', 'sit_down', 'sit_idle', 'stand_up', 'talk', 'listen', 'wave'].every((n) => names.includes(n)), `${id}: has the clips the rooms use — idle, walk, sitting, talk, listen, wave (${names.length} clips)`);
   ok(man.animations.clips.walk.rootMotion === false && man.animations.clips.walk.speedMps > 0.4 && man.animations.clips.walk.speedMps < 0.9 && man.heightM > 1.5 && man.heightM < 1.9, `${id}: ${man.heightM} m tall, walk ${man.animations.clips.walk.speedMps} m/s, no root motion`);
-  for (const [tier, [suffix, tris, tex, mbMax]] of Object.entries(want)) {
+  for (const [tier, [suffix, tris0, tex, mbMax]] of Object.entries(want)) {
+    const tris = tier === 'low' && id === 'cafe-manager-f' ? 6500 : tris0;   // [life-rc] this entry's low tier is cut to 6,500 triangles (--lo-tris) to keep the café's low download ≤ 2.5 MiB
     const tb = readFileSync(join(ROOT, CD + id + suffix + '.glb')), t = man.tiers[tier], tj = integrity(`${id} ${tier}`, tb, mbMax * 1048576, tex);
     ok(t.bytes === tb.length && t.sha256 === createHash('sha256').update(tb).digest('hex') && Math.abs(t.triangles - tris) <= 60 && !tj.animations, `${id} ${tier}: ${t.triangles} triangles, ${tb.length} bytes, as the manifest says, no animation inside`);
   }
