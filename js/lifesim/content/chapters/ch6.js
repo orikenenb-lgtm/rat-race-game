@@ -13,7 +13,7 @@ export const CHAPTER6_GOALS = Object.freeze([
   { id: 'alive', kind: 'alive', tracks: ['business', 'assets'], keep: 'once', months: 12, level: 3,
     text: 'הסניף עומד: שנה שלמה שבה הסניף פתוח וממשיך לשלם את השכירות, או דרגה 3 בעבודה' },
   { id: 'cushion', kind: 'rentcush', tracks: ['stability'], keep: 'held', months: 10, rentMonths: 4, propMonths: 3,
-    text: 'כרית ביטחון: 10 חודשי הוצאות בחשבון ועוד ארבעה חודשי שכירות של הסניף, בלי מינוס' },
+    text: 'כרית ביטחון: 10 חודשי הוצאות בחשבון ועוד, אם יש סניף, ארבעה חודשי שכירות שלו, בלי מינוס' },
   { id: 'clean', kind: 'clean', tracks: ['stability'], keep: 'held', months: 9, regain: 3,
     text: 'תשעה חודשים רצופים בפרק הזה בלי חשבון שלא שולם ובלי פיגור בהלוואה' },
   { id: 'grow', kind: 'grow', tracks: ['assets', 'career'], keep: 'held', months: 9, months5: 12, words: { 9: 'תשעה', 12: '־12' }, floor5: true, ownOnly5: true, unit5: 'own', baseBp5: 1000,

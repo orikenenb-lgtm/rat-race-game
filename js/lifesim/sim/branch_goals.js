@@ -26,7 +26,7 @@ export const CH6_HOLDS = {
   branchrun: (st, g, gw) => c6(st).best >= g.months || leadBest(gw) >= g.leadMonths,
   bothprofit: (st, g) => c6(st).bothBest >= g.months || st.world.career.top >= g.level,
   alive: (st, g) => c6(st).open >= g.months && !!branchOf(st) || st.world.career.top >= g.level,
-  rentcush: (st, g) => st.overdraft.balance === 0 && !!branchOf(st) && st.household.cash >= need(st, g),
+  rentcush: (st, g) => st.overdraft.balance === 0 && st.household.cash >= need(st, g),      // the branch's rent counts while there is a branch; a life that runs something else holds the same cushion without it
 };
 export const CH6_PROGRESS = {
   branchrun: (st, g, gw) => ({ have: Math.max(c6(st).best, leadBest(gw)), need: g.months, unit: 'months', progress: `סניף: ${Math.min(c6(st).best, g.months)} מתוך ${g.months} חודשים ברצף · עכשיו ${c6(st).run} · צוות או נכס מנוהל: ${Math.min(leadBest(gw), g.leadMonths)} מתוך ${g.leadMonths}`,
@@ -36,5 +36,5 @@ export const CH6_PROGRESS = {
   alive: (st, g) => ({ have: c6(st).open, need: g.months, unit: 'months', progress: `${Math.min(c6(st).open, g.months)} מתוך ${g.months} חודשים · דרגה ${Math.max(1, st.world.career.top)} מתוך ${g.level}`,
     counts: 'נספר רק כל עוד הסניף פתוח: אחרי שנה של חודשי פעילות. סניף שנסגר מאבד את ההישג. דרך שנייה: דרגה 3 בעבודה.' }),
   rentcush: (st, g) => { const want = need(st, g); return { have: st.household.cash, need: want, unit: 'agorot', progress: `בחשבון ${fmt(st.household.cash)} מתוך ${fmt(want)}` + (st.overdraft.balance > 0 ? ' · יש מינוס' : ''),
-    counts: `נספר רק כל עוד זה נכון: אין מינוס, יש סניף פתוח, ובחשבון יש ${g.months} חודשי הוצאות רגילות (${fmt(monthlyOutgo(st))} לחודש) ועוד ${g.rentMonths} חודשי שכירות של הסניף (${fmt(rentOf(st))} לחודש), ועוד ${g.propMonths} חודשי עלויות קבועות לכל נכס.` }; },
+    counts: `נספר רק כל עוד זה נכון: אין מינוס, ובחשבון יש ${g.months} חודשי הוצאות רגילות (${fmt(monthlyOutgo(st))} לחודש) ועוד, כשיש סניף, ${g.rentMonths} חודשי שכירות שלו (${fmt(rentOf(st))} לחודש), ועוד ${g.propMonths} חודשי עלויות קבועות לכל נכס.` }; },
 };
