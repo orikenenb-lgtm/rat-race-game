@@ -8,13 +8,13 @@
 // Every number is relative to the player's own month (`growUnit`) or to the household's net income — no goal names a shekel amount. Texts are impersonal (G11).
 export const CHAPTER7_GOALS = Object.freeze([
   { id: 'home', kind: 'home', must: true, tracks: ['assets', 'stability', 'career', 'business'], keep: 'once', months: 12, shareBp: 3500, cushion: 2,
-    text: 'החלטה על בית שנעשתה עם המספרים, ושנה אחריה: מה שהבית עולה בחודש (שכירות, או החזר משכנתה ועלויות הבית) לא עובר 35% מההכנסה נטו, ובחשבון כרית של שלושה חודשי הוצאות' },
+    text: 'החלטה על בית שנעשתה עם המספרים, ושנה אחריה: מה שהבית עולה בחודש (שכירות, או החזר משכנתה ועלויות הבית) לא עובר 35% מההכנסה נטו, ובחשבון כרית של חודשיים הוצאות' },
   { id: 'lead', kind: 'lead', tracks: ['career', 'business'], keep: 'once', level: 3, months: 6,
     text: 'אחריות על אחרים: דרגה 3 בעבודה, או שישה חודשים שבהם נכס או עסק שלך נוהל בידי מישהו אחר והשאיר רווח' },
   { id: 'sources', kind: 'sources', tracks: ['assets', 'business', 'stability'], keep: 'once', sources: 2, months: 6, strong4: { months: 12, bp: 12000 },
     text: 'הכנסה שלא עומדת על רגל אחת: שישה חודשים עם שני מקורות הכנסה שונים (משכורת, עסק, שכר דירה), או שנה שבה מקור אחד מכסה את ההוצאות פי 1.2' },
   { id: 'reserve', kind: 'reserve', tracks: ['stability'], keep: 'held', months: 3, propMonths: 1,
-    text: 'כרית ביטחון: חמישה חודשי הוצאות בחשבון, ועוד חודשיים של עלויות קבועות לכל נכס להשכרה, בלי מינוס' },
+    text: 'כרית ביטחון: שלושה חודשי הוצאות בחשבון, ועוד חודש של עלויות קבועות לכל נכס להשכרה, בלי מינוס' },
   { id: 'clean', kind: 'clean', tracks: ['stability'], keep: 'held', months: 12, regain: 3,
     text: '12 חודשים רצופים בפרק הזה בלי חשבון שלא שולם ובלי פיגור בהלוואה' },
   { id: 'grow', kind: 'grow', tracks: ['assets', 'career'], keep: 'held', months: 6, months5: 6, words: { 6: 'שישה' }, floor5: true, ownOnly5: true, unit5: 'own', baseBp5: 3500,

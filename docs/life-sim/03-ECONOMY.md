@@ -1315,3 +1315,19 @@ Record: `docs/life-sim/data/chapters-200-r6.json`. 180 months (not 144) so a lif
 
 - The must goal (a written partnership with an exit clause that lasts, or a clause honoured to the end) is what separates the styles: greedy signs the handshake and gets the lesson only by writing it down later (`ptn paper`, six months).
 - Knobs used: `ECON.v6.partner` (shares 20–30 %, notice 3–6 months, multiples 6–12, lastingMonths 12, lessonMonths 6), reserve 4 months, `grow` as in chapter 3. A longer `lastingMonths` or a harder `grow` would pull cautious down but takes greedy-poor under 25 %; not changed.
+
+## Chapter 7 — a home (balance, rules 6, `--ch7=on`)
+
+`node tools/lifesim-chapters.mjs --seeds=200 --months=200 --styles=steady,cautious,greedy --ch7=on` (story on, through the seam: chapters 5 and 6 stand in as copies of 4, chapter 7 opens when 4 is done). Share of lives that reached chapter 7 and completed it, pooled over the five tracks (career, career+, assets, business, mixed):
+
+| style | rich | middle | poor | target |
+|---|---|---|---|---|
+| steady | 67 % | 60 % | 43 % | careful: 40–70 middle/poor, ≤ 85 rich: met |
+| cautious | 75 % | 65 % | 51 % | met |
+| greedy | 13 % | 6 % | 4 % | 25–60: **not met** |
+
+- Six goals, all six needed (`needBp` 10000). With five of six a renter finished in about 90 % of lives, because `grow` alone was missed; with six the renter has to hold everything on one bills day.
+- The `must` goal (a documented decision, then 12 months within 35 % of net income, a 2-month cushion, nothing unpaid) is what greedy fails: it spends to the last month, so the cushion never holds (about 80 % miss it); it does write the decision down.
+- A renter completes: the assets/mixed tracks, which never buy, finish 43–90 %. The plain-career track, which buys with the money it has, finishes 4–43 %: a stretched purchase costs the growth goal.
+- Knobs: `ECON.v6.home`, `CHAPTER7_GOALS` (`grow` months 6, `baseBp5` 3500; `reserve` 3 months; `clean` 12; `home` 12 months, `shareBp` 3500, `cushion` 2).
+- Records: /tmp-only logs; rerun the command above (about 10 minutes per style).
