@@ -55,8 +55,8 @@ const IDX = await import('../js/lifesim/content/chapters/index.js');
     eq(done(5), { opened: null, chapter: 1, list: 'planned' }, 'B a rules-5 life does not open a chapter that is built from rules 6');
     eq(done(6), { opened: 2, chapter: 2, list: 'current' }, 'B a rules-6 life opens it');
   });
-  eq([IDX.chapterOf(2, 5).status, IDX.chapterOf(4, 6).status, IDX.lastBuilt(6)], ['built', 'planned', 3], 'B the real table is back after the seam, and chapters 4–9 are planned for every life');
-  ok(CHAPTERS.filter((c) => c.n >= 4 && c.n <= 9).every((c) => c.fromRules === 6 && c.status === 'planned'), 'B chapters 4–9 carry fromRules 6 and stay planned');
+  eq([IDX.chapterOf(2, 5).status, IDX.chapterOf(4, 5).status, IDX.chapterOf(4, 6).status, IDX.chapterOf(5, 6).status, IDX.lastBuilt(5), IDX.lastBuilt(6)], ['built', 'planned', 'built', 'planned', 3, 4], 'B the real table is back after the seam: chapter 4 is built for rules 6 only, 5–9 are planned');
+  ok(CHAPTERS.filter((c) => c.n >= 4 && c.n <= 9).every((c) => c.fromRules === 6 && c.status === (c.n === 4 ? 'built' : 'planned')), 'B chapters 4–9 carry fromRules 6; chapter 4 is built, 5–9 stay planned');
 }
 
 /* ------------------------------------------------------------------ C. schema 7 */

@@ -28,13 +28,15 @@ import { goalsNeeded, chapterStatus, spentIn } from './goals.js';
 import { monthlyOutgo, livingCost } from './credit.js';
 import { remember } from './history.js';
 import { carryCost } from './property.js';
+import { lessonHeld, partnerBestMonths } from './partnership.js';
+import { render, formOf } from '../lang.js';
 
 export { CHAPTERS, chapterOf, TRACKS, remember, goalsFor };
 /** The goals of chapter `ch` that this life counts (its rules number decides — content/chapters/index.js goalsFor). */
 export const goalsOfLife = (st, ch) => goalsFor(ch, st.rules);
 const v4 = (st) => !!rulesOf(st).v4;
 /** The wording of a goal for this life: `text4` on rules ≥ 4 where the goal has one. */
-const textOf = (st, g) => { const t = rulesOf(st).v5 && g.text5 ? g.text5 : v4(st) && g.text4 ? g.text4 : g.text; return t.includes('{months}') ? t.replace('{months}', monthsWord(g, numOf(st, g, 'months'))) : t; };
+const textOf = (st, g) => { const t = rulesOf(st).v5 && g.text5 ? g.text5 : v4(st) && g.text4 ? g.text4 : g.text; return render(t.includes('{months}') ? t.replace('{months}', monthsWord(g, numOf(st, g, 'months'))) : t, { player: formOf(st) }); };      // G11: the player's form
 /** The number of a goal as it is written in its sentence: the goal's own Hebrew word for it, else digits ("ב־15"). */
 const monthsWord = (g, n) => (g.words && g.words[n] != null ? g.words[n] : '־' + n);
 const newGoals = (st) => ({ done: {}, lost: {}, c: { second: 0, abroad: 0, sources: 0, lead: 0, clean: 0, biz: 0, strong: 0 }, base: { nw: netWorth(st), m: st.month, ...(rulesOf(st).v5 ? { sup: supportTotal(st) } : {}) }, completed: null });
@@ -72,6 +74,7 @@ const HOLDS = {
   reserve: (st, g) => st.overdraft.balance === 0 && st.household.cash >= reserveNeed(st, g),
   clean: (st, g, gw, now) => (gw.done.clean != null ? now.clean : gw.c.clean >= (gw.lost.clean != null ? g.regain : g.months)),
   grow: (st, g, gw) => netWorth(st) >= growNeed(st, g, gw),
+  partner: (st) => lessonHeld(st),                                 // chapter 4 (sim/partnership.js): the `must` goal
 };
 function openChapter(st, n) {
   const w = st.world, c = chapterOf(n, st.rules);
@@ -109,7 +112,7 @@ export function updateChapters(st, netSalary, missedNow, more = {}) {
     if (ok && gw.done[g.id] == null) { gw.done[g.id] = st.month; if (gw.lost[g.id] != null) { delete gw.lost[g.id]; remember(st, ch.country, null, 'goal-regained', { n: ch.n, goal: g.id }); } }
     else if (!ok && g.keep === 'held' && gw.done[g.id] != null) { delete gw.done[g.id]; gw.lost[g.id] = st.month; remember(st, ch.country, null, 'goal-lost', { n: ch.n, goal: g.id }); }
   }
-  const need = goalsNeeded(goals.length, ch.needBp), holding = goals.filter((g) => gw.done[g.id] != null).length >= need;
+  const need = goalsNeeded(goals.length, ch.needBp), mustOk = goals.every((g) => !g.must || gw.done[g.id] != null), holding = goals.filter((g) => gw.done[g.id] != null).length >= need && mustOk;      // G4: a chapter cannot be completed without its `must` goal
   if (gw.completed == null && holding && st.arrears.balance === 0 && !st.arrangement) {
     gw.completed = st.month; remember(st, ch.country, null, 'chapter-done', { n: ch.n });
     const next = chapterOf(ch.n + 1, st.rules);
@@ -126,6 +129,8 @@ export function markBusiness(st, ran, profit) {
 }
 
 const PROGRESS = {
+  partner: (st, g) => { const have = partnerBestMonths(st); return { have, need: g.months, unit: 'months', progress: `שותפות בכתב: ${Math.min(have, g.months)} מתוך ${g.months} חודשים` + (lessonHeld(st) ? ' · נספר' : ''),
+    counts: `נספר כשהייתה שותפות כתובה, עם סעיף יציאה, שנמשכה ${g.months} חודשים בלי מחלוקת שלא נסגרה בזמן; או כשסעיף היציאה שלה כובד עד הסוף אחרי ${g.lessonMonths} חודשים. שותפות בעל פה, בלי נייר, לא נספרת. זה היעד שאי אפשר להשלים את הפרק בלעדיו, ויש לו דרך לכל מסלול: שותף בחנות, או מיזם משותף שאפשר להיכנס אליו בעבודה בלבד.` }; },
   step: (st, g) => ({ have: st.world.career.top, need: g.level, unit: 'level', progress: `דרגה ${Math.max(1, st.world.career.top)} מתוך ${g.level}` + (Object.keys(st.world.certs).length ? ' · יש תעודה' : ' · אין תעודה') + ` · עסק: ${Math.min(bizMonths(st), g.bizMonths)} מתוך ${g.bizMonths} חודשים`,
     counts: 'נספר ברגע שקרה אחד משלושה: קיבלת קידום לדרגה 2 (גם אם החלפת עבודה אחר כך), סיימת את לימודי התעודה, או שעסק בבעלותך פעל 12 חודשים. נשאר לתמיד.' + (v4(st) ? ' קידום לדרגה 2 אפשר לבקש גם בלי הכישור ובלי תעודה, אחרי 24 חודשים באותה עבודה.' : '') }),
   lead: (st, g, gw) => ({ have: gw.c.lead, need: g.months, unit: 'months', progress: `דרגה ${Math.max(1, st.world.career.top)} מתוך ${g.level} · ניהול בידי אחר: ${Math.min(gw.c.lead, g.months)} מתוך ${g.months} חודשים`,
@@ -155,12 +160,13 @@ export function goalsOf(st, n) {
   const ch = chapterOf(n, st.rules), w = st.world; if (!ch || ch.status !== 'built' || w.opened[n] == null) return null;
   if (n === 1) { const s = chapterStatus(st); return { ...s, name: ch.name, opened: 0 }; }
   const gw = w.goals[n], goals = goalsOfLife(st, ch), total = goals.length, need = goalsNeeded(total, ch.needBp);
-  const rows = goals.map((g) => ({ id: g.id, track: g.tracks[0], tracks: g.tracks.slice(), trackNames: g.tracks.map((t) => TRACKS[t]), text: textOf(st, g), keep: g.keep, done: gw.done[g.id] != null,
+  const mustOk = goals.every((g) => !g.must || gw.done[g.id] != null);
+  const rows = goals.map((g) => ({ id: g.id, ...(g.must ? { must: true } : {}), track: g.tracks[0], tracks: g.tracks.slice(), trackNames: g.tracks.map((t) => TRACKS[t]), text: textOf(st, g), keep: g.keep, done: gw.done[g.id] != null,
     since: gw.done[g.id] == null ? null : gw.done[g.id], lost: gw.lost[g.id] == null ? null : gw.lost[g.id], ...PROGRESS[g.kind](st, g, gw) }));
   const tracks = {}; for (const t of Object.keys(TRACKS)) { const of = rows.filter((r) => r.tracks.includes(t)); tracks[t] = { name: TRACKS[t], total: of.length, done: of.filter((r) => r.done).length }; }
   const done = rows.filter((r) => r.done).map((r) => r.id);
-  return { chapter: n, name: ch.name, total, need, done, missing: rows.filter((r) => !r.done).map((r) => r.id), holding: done.length >= need, open: gw.completed != null, completedMonth: gw.completed, opened: w.opened[n], rows, tracks,
-    rule: `הפרק הבא נפתח כש־${need} מתוך ${total} היעדים מתקיימים באותו יום חיובים, בלי חשבון שלא שולם ובלי הסדר חוב פעיל. פרק שהושלם נשאר כזה, ומה שנקנה נשאר שלך.` };
+  return { chapter: n, name: ch.name, total, need, done, missing: rows.filter((r) => !r.done).map((r) => r.id), holding: done.length >= need && mustOk, mustOk, open: gw.completed != null, completedMonth: gw.completed, opened: w.opened[n], rows, tracks,
+    rule: `הפרק הבא נפתח כש־${need} מתוך ${total} היעדים מתקיימים באותו יום חיובים, בלי חשבון שלא שולם ובלי הסדר חוב פעיל` + (goals.some((g) => g.must) ? ', ויעד אחד מהם הוא חובה: בלעדיו הפרק לא נסגר' : '') + '. פרק שהושלם נשאר כזה, ומה שנקנה נשאר שלך.' };
 }
 /**
  * Every chapter with its state — what a progress screen lists. status: 'done' (its goals opened the next chapter) ·
