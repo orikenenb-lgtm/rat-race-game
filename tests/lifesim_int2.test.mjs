@@ -13,7 +13,7 @@ import { createTapGuard } from '../js/lifesim/view3d/tap-guard.js';
 const { ok, eq, done } = harness();
 const SV = saves(), state = (k) => L.storage.parse(SV[k].text).state, viewOf = (st) => { const c = G.storyCard(st); return c ? storyPlace(st, c) : null; };
 const CAST_SRC = readFileSync(new URL('../js/lifesim/view3d/character.js', import.meta.url), 'utf8'), inCast = (id) => CAST_SRC.includes("'" + id + "': { role:");   // (character.js imports three)
-const ENVS = ['work-cafe', 'office-open', 'meet-room', 'lisbon-street'];
+const ENVS = ['work-cafe', 'office-open', 'meet-room', 'lisbon-street', 'home-new']   // [ch7] home-new;
 
 /* ------------------------------------------------------------------ W1. the data */
 {
@@ -24,7 +24,7 @@ const ENVS = ['work-cafe', 'office-open', 'meet-room', 'lisbon-street'];
   ok(ids.every((id) => WORK_PLACES[id].every((P) => !P.variant || (Story.eventById(id).variants || []).some((v) => v.id === P.variant))), 'W1 a place bound to a variant names a variant of that card');
   ok(Object.values(WORK_CAST).every((m) => Object.values(m).every(inCast)) && ENVS.every((e) => WORK_DRESS[e]), 'W1 every model the places ask for is in the cast of view3d/character.js');
   const per = (env) => ids.filter((id) => WORK_PLACES[id].some((P) => P.env === env)).length;
-  eq(ENVS.map(per), [4, 4, 6, 1], 'W1 four café cards, four office cards, three with the mentor and three with the partner of chapter 4, one in Lisbon');
+  eq(ENVS.map(per), [4, 4, 9, 1, 6], 'W1 four café cards, four office cards, three with the mentor and three with the partner of chapter 4, one in Lisbon, three of chapter 8 [ch8], three family cards of chapter 9 [ch9]');
 }
 
 /* ------------------------------------------------------------------ W2. the saved lives open where they should */

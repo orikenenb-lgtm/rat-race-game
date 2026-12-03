@@ -37,6 +37,9 @@ import * as contracts from './contracts.js';
 import * as partnership from './partnership.js';
 import * as staff from './staff.js';                                  // [ch5]
 import * as branch from './branch.js';                                // [ch6]
+import * as home from './home.js';                                // [ch7]
+import * as xp from './export.js';                                // [ch8]
+import * as fm from './family.js';                                // [ch9]
 import { milestones } from '../advisor.js';
 import { stepMarket, stepFund, draw } from './invest.js';
 import { S, indexed, fmt } from '../money.js';
@@ -132,6 +135,12 @@ function storyCtx(st, choice, rec, card, followUp) {
     }),
     staff: Object.freeze({ act: (op, arg, arg2) => staff.act(st, op, arg, arg2), view: () => staff.view(st) }),      // [ch5] v1.4 — hire / raise / dismiss through the same functions the screens call
     branch: Object.freeze({ act: (op, arg, arg2) => branch.act(st, op, arg, arg2), view: () => branch.view(st) }),      // [ch6] v1.5 — the second branch: open / manager / visits / stock split / close, the same functions the board decisions call
+    // v1.6 — chapter 7 [ch7]: the home (sim/home.js). A card asks for a viewing, an inspection, the written decision to keep renting, or what to do with a repair; a purchase, a refinancing and a sale are board decisions.
+    home: Object.freeze({ view: () => home.viewing(st), inspect: () => home.inspect(st), rent: () => home.decideRent(st), repair: () => home.repairNow(st), quotes: () => home.quotes(st), leave: () => home.leave(st) }),
+    // v1.7 — chapter 8: the client abroad (sim/export.js). A card asks for the client's record (a reference); an order, a forward and a cancellation are board decisions only.   [ch8]
+    xport: Object.freeze({ check: () => xp.check(st), skip: () => xp.skip(st, xp.currentOffer(st).n) }),
+    // v1.8 — chapter 9: the household (sim/family.js). A card can ask for the parents' monthly help (a contract), a leave, or the family paper; a policy, the child's savings and the plan are board decisions only.   [ch9]
+    fam: Object.freeze({ support: (lvl) => fm.support(st, lvl | 0), leave: (n) => fm.leave(st, n | 0), doc: () => fm.signDoc(st) }),
     day: st.clock ? st.clock.day : null,
     note: (t, d = null) => note(st, String(t), d),
   };

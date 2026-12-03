@@ -45,12 +45,14 @@ ENVS = {'home-room': {'dress': ['rich', 'middle', 'poor'], 'key': 'bg', 'who': '
         'office-open': {'dress': ['workday'], 'key': 'variant', 'who': 'colleague', 'seats': ['pt-desk'], 'mid': (0.9, -0.7), 'far': (-0.3, -0.5), 'other': 'printer', 'acts': 7, 'npc0': True, 'at': (0, -1.2), 'cast': 'colleague-m', 'label': 'עמית לעבודה', 'height': 1.8,
                         'main': [(-1.0, -1.8, 0.75), (1.2, -2.2, 0.75), (-1.62, -2.0, 0.6), (2.12, -2.0, 0.6), (-1.6, -3.72, 1.0), (0.92, -4.14, 1.0), (1.78, -4.09, 1.2), (-2.1, -0.6, 0.5)], 'signs': ['שעון נוכחות', 'לוח מודעות', 'יעדי הרבעון'], 'items': ['desk-a', 'desk-b', 'chair-a', 'chair-b', 'chair-v', 'partition', 'filing', 'binders', 'printer', 'ac', 'time-clock']},
         'lisbon-street': {'dress': ['evening'], 'key': 'variant', 'who': 'local', 'seats': ['pt-table'], 'mid': (1.0, -0.9), 'far': (-3.5, -0.8), 'other': 'kiosk', 'acts': 7, 'npc0': True, 'at': (0.9, -1.6), 'cast': 'local-m', 'label': 'שכן מהרחוב', 'height': 1.74,
-                          'extras': ['passer'], 'main': [(-1.4, -2.0, 0.72), (-0.63, -2.0, 0.5), (0.76, -3.76, 0.4), (-0.45, -4.5, 1.0), (2.2, -5.0, 0.1), (1.95, -2.05, 0.4), (-3.3, -3.45, 1.0), (-1.6, -5.0, 5.9), (2.2, -5.5, 5.0)], 'signs': ['קיוסק', 'תחנת החשמלית'], 'items': ['house-a', 'house-b', 'house-c', 'kiosk', 'table', 'chair-w', 'chair-e', 'parasol', 'planter', 'lemon', 'lamp-a', 'lamp-b', 'shelter', 'suitcase', 'laundry', 'railing', 'tram']}}
-NEW = ('work-cafe', 'meet-room', 'office-open', 'lisbon-street')
+                          'extras': ['passer'], 'main': [(-1.4, -2.0, 0.72), (-0.63, -2.0, 0.5), (0.76, -3.76, 0.4), (-0.45, -4.5, 1.0), (2.2, -5.0, 0.1), (1.95, -2.05, 0.4), (-3.3, -3.45, 1.0), (-1.6, -5.0, 5.9), (2.2, -5.5, 5.0)], 'signs': ['קיוסק', 'תחנת החשמלית'], 'items': ['house-a', 'house-b', 'house-c', 'kiosk', 'table', 'chair-w', 'chair-e', 'parasol', 'planter', 'lemon', 'lamp-a', 'lamp-b', 'shelter', 'suitcase', 'laundry', 'railing', 'tram']},
+        'home-new': {'dress': ['viewing', 'moving-in', 'family'], 'key': 'variant', 'who': 'realtor', 'seats': ['pt-table'], 'mid': (-0.3, -1.0), 'far': (1.0, -0.6), 'other': 'island', 'acts': 6, 'npc0': True, 'at': (0.9, -0.8), 'cast': 'realtor-f', 'label': 'מתווכת', 'height': 1.68,
+                     'main': [(-1.75, -4.2, 0.9), (-0.45, -4.47, 0.8), (0.9, -4.44, 1.1), (1.0, -2.1, 0.7), (-2.55, -1.5, 0.5)], 'signs': [], 'items': ['island', 'fridge', 'inner-door', 'dining', 'sofa', 'low-table', 'lamp']}}
+NEW = ('work-cafe', 'meet-room', 'office-open', 'lisbon-street', 'home-new')   # [ch7] home-new
 if OPT.get('envs'): ENVS = {k: v for k, v in ENVS.items() if k in OPT['envs'].split(',')}
 OLD_ON = 'home-room' in ENVS and 'flat-first' in ENVS
 MAIN = lambda ppl: [q for q in ppl if q['id'] in ('hero', 'npc')]   # [life-env3] the player and the other person (the extras of a place are people too, for the markers)
-is3d = lambda u: '/vendor/three/' in u or '/view3d/stage' in u or '/view3d/env-home' in u or '/view3d/kit' in u or '.glb' in u or any(n in u for n in ('/view3d/env-cafe', '/view3d/env-meet', '/view3d/env-office', '/view3d/env-lisbon', '/view3d/work-kit', '/view3d/street-env'))
+is3d = lambda u: '/vendor/three/' in u or '/view3d/stage' in u or '/view3d/env-home' in u or '/view3d/kit' in u or '.glb' in u or any(n in u for n in ('/view3d/env-cafe', '/view3d/env-meet', '/view3d/env-office', '/view3d/env-lisbon', '/view3d/env-home-new', '/view3d/home-kit', '/view3d/work-kit', '/view3d/street-env'))
 
 async def new_page(b, vp, reduced='no-preference', name='', touch=False, scheme='light'):
     ctx = await b.new_context(**FB.new_context_kwargs(), viewport=vp, reduced_motion=reduced, has_touch=touch, color_scheme=scheme)
@@ -212,7 +214,7 @@ async def sec_walk(b):
         (await pg.locator('[data-k="qe-end-talk"]').tap()) if touch else (await pg.click('[data-k="qe-end-talk"]')); await adv(pg, 1.2); st = await ev(pg, f"{ST}.state()")
         check(st['flow'] == 'scene-active' and st['camera'] == 'room' and not st['locked'], f'{tag}: ending the conversation gives the room and the control back')
         # the way out, and back in
-        await pg.evaluate("document.getElementById('qeBox').scrollIntoView({ block: 'start' })"); await tap_point(pg, 'pt-exit', touch)
+        await adv(pg, 0.6); await pg.evaluate("document.getElementById('qeBox').scrollIntoView({ block: 'start' })"); await tap_point(pg, 'pt-exit', touch)   # [ch7] a beat after the talk ends (the camera is back, the markers are re-laid) before the way out
         for _ in range(80):
             if (await qstate(pg))['out']: break
             await ev(pg, f"{HAS} ? {ST}.debug.advance(0.3) : null")
@@ -506,7 +508,7 @@ async def sec_budget(b):
                 pg.on('response', lambda r: asyncio.ensure_future(on_resp(r)))
                 await pg.goto(f"{QA}env={env}&q={q}&{E['key']}={dress}&who={who}"); await stage_ready(pg, npc=True); await pg.wait_for_timeout(600); await adv(pg, 0.5)
                 st = await ev(pg, f"{ST}.stats()"); t = sum(sizes.values()) / 1048576; glb = {k: v for k, v in sizes.items() if k.endswith('.glb')}
-                hero = [k for k in glb if k.startswith('hero-n') and 'anims' not in k]; other = [k for k in glb if k.startswith(('parent-', 'friend-', 'manager-', 'cafe-manager-', 'mentor-', 'colleague-', 'local-')) and 'anims' not in k]
+                hero = [k for k in glb if k.startswith('hero-n') and 'anims' not in k]; other = [k for k in glb if k.startswith(('parent-', 'friend-', 'manager-', 'cafe-manager-', 'mentor-', 'colleague-', 'local-', 'realtor-')) and 'anims' not in k]
                 rightfiles = len(hero) == 1 and len(other) == 1 and all(k.endswith(suffix[q]) and (q != 'high' or not k.endswith(('-lo.glb', '-md.glb'))) for k in hero + other) and (who != 'friend-f' or other[0].startswith('friend-f-') or other[0] == 'friend-f.glb')
                 out[key] = {'totalMB': round(t, 2), 'bytes': sum(sizes.values()), 'files': len(sizes), 'models': glb, 'props': st['props'], 'shadowMap': st['shadowMap'], 'drawCalls': st['drawCalls'], 'triangles': st['triangles'], 'geometries': st['geometries'], 'textures': st['textures'], 'programs': st['programs']}
                 check(t <= LIMIT[q] and rightfiles, f'budget {env} / {dress} / {q}{"" if who == E["who"] else " / " + who}: {t:.2f} MiB in {len(sizes)} files in all — three.js, the code, the player, the other person, {st["props"]["wanted"]} props; uncompressed, as this server sends them{"" if LIMIT[q] > 50 else f" (limit {LIMIT[q]} MiB)"}; models: {", ".join(sorted(hero + other))}')
@@ -572,7 +574,7 @@ async def fail_any(b):
         await shot(pg, f'fail_props_{env}_390'); await ctx.close()
     for env in [e for e in NEW if e in ENVS]:
         # [life-env2] the environment's own module, the player's model, the other person's files: each failure ends in a usable list or a stand-in
-        E = ENVS[env]; ctx, pg = await new_page(b, P390, name='fail-def-' + env, touch=True); await pg.route('**/view3d/env-*.js', lambda r: r.abort() if 'env-views' not in r.request.url and 'env-home' not in r.request.url and 'env-flat' not in r.request.url else r.continue_())
+        E = ENVS[env]; ctx, pg = await new_page(b, P390, name='fail-def-' + env, touch=True); await pg.route('**/view3d/env-*.js', lambda r: r.abort() if 'env-views' not in r.request.url and not r.request.url.split('?')[0].endswith(('/env-home.js', '/env-flat.js')) else r.continue_())
         await pg.goto(f"{QA}env={env}&q=low"); await pg.wait_for_selector('#qaApp[data-status="failed"]')
         check(await pg.locator('#qeActions .qe-act:not([disabled])').count() == E['acts'] and await pg.locator('canvas').count() == 0 and await pg.locator('[data-k="qe-retry"]').count() == 1, f'fail ({env}): when the environment\'s own module does not arrive the page falls back to the list of {E["acts"]} actions and offers to try again')
         await ctx.close()

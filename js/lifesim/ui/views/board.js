@@ -4,6 +4,8 @@ import { h, rich, money, num, days, lines } from '../dom.js';
 import { L } from '../store.js';
 import { SQUARE_ICON, gg, jobNameOf } from '../text.js';
 import { renderStoryCard } from './story.js';
+import { trackName, pct, TRACK_TEXT, MONTHS_NAME } from '../../content/home.js';          // [ch7]
+import { eur, PACK_LINE, SHIP_LINE, SHIP_NAME, HEDGE_LINE, LC_LINE } from '../../content/export.js';          // [ch8]
 
 const SIDE = 7;
 /** Square index → [row, column] on a 7×7 ring; column 1 is the start side (right, in RTL). */
@@ -132,6 +134,86 @@ function sidePanels(ctx, bv) {
       h('p', { class: 'note' }, 'חנות דורשת זמן: בלוק אחד בחודש לפחות (מסך "תוכנית"), אחרת המחזור יורד.'),
       h('button', { k: 'close-biz', id: 'lsCloseBiz', disabledWhy: ready ? null : 'אפשר לסגור את החנות כשהלוח מוכן.', act: ready ? () => ctx.propose('close-business', { id: b.id }) : null }, 'לסגור את החנות…')));
   }
+  if (bv.home) {                                                         // [ch7] chapter 7: the home — a viewing on the table, the three tracks side by side, the written decision, then the mortgage and what can be done with it
+    const hv = bv.home, HU = (ctx.ui.home = ctx.ui.home || { months: 240, down: 0 }), why = ready ? null : 'אפשר להחליט כשהלוח מוכן.';
+    if (!hv.owner) {
+      const o = hv.offer, sel = (k, v) => () => { HU[k] = v; ctx.redraw(); };
+      out.push(h('section', { class: 'ls-panel ls-home', 'aria-labelledby': 'lsHomeH', id: 'lsHome' },
+        h('h2', { id: 'lsHomeH' }, 'הבית: ', o.name),
+        h('p', null, 'מחיר ', h('b', null, money(o.price)), hv.inspected && o.defect > 0 ? ' · נמצא ליקוי בבדיקה, ו־80% מעלות התיקון יורדים מהמחיר' : hv.inspected ? ' · הבדיקה לא מצאה ליקוי' : ' · עוד לא נבדקה', ' · שכר הדירה היום ', money(hv.rentNow), ' · עלויות הבית (ועד בית, ארנונה, ביטוח) ', money(o.run), ' לחודש'),
+        hv.decision ? h('p', { class: 'note' }, hv.decision.choice === 'rent' ? 'נרשמה החלטה: להמשיך לשכור. אפשר לחזור לזה בכל חודש.' : 'נרשמה החלטה: קנייה.') : h('p', { class: 'note' }, 'החלטה על בית נרשמת בלוח: לקנות, או להמשיך לשכור. שתיהן החלטות.'),
+        h('div', { class: 'acts', role: 'group', 'aria-label': 'תקופת המשכנתה' }, [180, 240, 300].map((m) => h('button', { k: 'home-months-' + m, class: HU.months === m ? 'on' : '', 'aria-pressed': String(HU.months === m), act: sel('months', m) }, MONTHS_NAME[m]))),
+        h('ul', { class: 'ls-home-tracks' }, hv.compare.filter((c) => c.months === HU.months).map((c) => h('li', { 'data-track': c.track },
+          h('b', null, trackName(c.track, c.spreadBp)), ' — ', c.rateBp ? ['ריבית ', pct(c.rateBp), ', החזר ', money(c.payment), ' בחודש, מראש ', money(c.cash)] : '', c.ok ? '' : [' · ', c.text || ''],
+          h('br'), h('span', { class: 'note' }, TRACK_TEXT[c.track]),
+          c.ok ? h('div', { class: 'acts' }, h('button', { k: 'home-buy-' + c.track, disabledWhy: why, act: ready ? () => ctx.propose('home-buy', { track: c.track, months: HU.months, downBp: HU.down || null, checked: hv.inspected }) : null }, 'לקנות במסלול הזה…')) : null))),
+        h('div', { class: 'acts' },
+          hv.inspected ? null : h('button', { k: 'home-inspect', disabledWhy: why, act: ready ? () => ctx.propose('home-inspect', {}) : null }, 'בדיקת מהנדס…'),
+          h('button', { k: 'home-rent', disabledWhy: why, act: ready ? () => ctx.propose('home-rent', {}) : null }, 'להמשיך לשכור…'))));
+    } else {
+      const l = hv.loan;
+      out.push(h('section', { class: 'ls-panel ls-home', 'aria-labelledby': 'lsHomeH', id: 'lsHome' },
+        h('h2', { id: 'lsHomeH' }, 'הבית: ', hv.name),
+        h('p', null, num(hv.months), ' חודשים בבית · הבית עולה ', num(Math.round(hv.share / 100)), '% מההכנסה נטו · עלויות הבית ', money(hv.running), ' לחודש', hv.status === 'listed' ? ' · מוצע למכירה' : ''),
+        l ? h('p', null, 'משכנתה — ', trackName(l.track, l.track === 'prime' ? l.rateBp - hv.prime : 0), ': נשאר ', money(l.balance), ', ריבית ', pct(l.rateBp), ', החזר ', money(l.payment), ' בחודש, עוד ', num(l.monthsLeft), ' חודשים',
+          l.track === 'prime' && hv.prime >= hv.primeAt + 50 ? ' · הפריים עלה מאז החתימה, וההחזר איתו' : '') : h('p', null, 'בלי משכנתה.'),
+        hv.request ? h('p', { class: 'note' }, 'תיקון מחכה בבית: ', money(hv.request.cost)) : null,
+        h('div', { class: 'acts' },
+          hv.request ? h('button', { k: 'home-repair', disabledWhy: why, act: ready ? () => ctx.propose('home-repair', {}) : null }, 'לתקן עכשיו…') : null,
+          l && !hv.refiUsed ? hv.refi.filter((r) => r.ok).map((r) => h('button', { k: 'home-refi-' + r.track, disabledWhy: why, act: ready ? () => ctx.propose('home-refi', { track: r.track }) : null }, 'למחזר ל' + trackName(r.track, r.spreadBp) + '…')) : null,
+          hv.status === 'listed' ? h('button', { k: 'home-unlist', disabledWhy: why, act: ready ? () => ctx.propose('home-unlist', {}) : null }, 'להוריד מהשוק…')
+            : [h('button', { k: 'home-sell', class: 'ls-link', disabledWhy: why, act: ready ? () => ctx.propose('home-sell', { quick: false }) : null }, 'למכור…'), h('button', { k: 'home-sell-quick', class: 'ls-link', disabledWhy: why, act: ready ? () => ctx.propose('home-sell', { quick: true }) : null }, 'מכירה מהירה…')])));
+    }
+  }
+  if (bv.family && bv.family.on) {                                       // [ch9] chapter 9: the household — what the child costs, the leave, the policy, the child's savings, the family paper, the parents' help. Every button opens a sheet first.
+    const fv = bv.family, FU = (ctx.ui.family = ctx.ui.family || { leave: 2 }), why = ready ? null : 'אפשר להחליט כשהלוח מוכן.', go = (kind, args) => (ready ? () => ctx.propose(kind, args) : null), P = fv.parts, yes = (b) => (b ? 'כן' : 'עוד לא');
+    out.push(h('section', { class: 'ls-panel ls-family', 'aria-labelledby': 'lsFamH', id: 'lsFamily' },
+      h('h2', { id: 'lsFamH' }, 'משק הבית'),
+      h('p', null, h('b', null, 'הילד: ', fv.ageText, ' · ', fv.bandName), ' · עולה ', money(fv.cost), ' בחודש · לוקח ', num(fv.blocks), fv.blocks === 1 ? ' בלוק' : ' בלוקים', ' מהחודש · קצבת ילדים ', money(fv.allowance), ' בחודש'),
+      h('p', { class: 'note' }, fv.bandLine),
+      h('p', null, 'בחשבון ', num(fv.cushionM), ' חודשי הוצאות של הבית (', money(fv.own), ' בחודש) · מסמך הסדרים: ', yes(P.doc), ' · הפקדה לילד החודש: ', yes(P.funded), ' · פוליסה בתוקף: ', yes(P.policy), P.holds ? ' · התוכנית של החודש מתקיימת' : ''),
+      fv.gap && fv.gap.now ? h('p', { class: 'note' }, 'התלוש החודש נחתך בהפסקה זמנית.' + (fv.gap.cover ? ' מהפוליסה כבר שולמו ' + money(fv.gap.cover) + '.' : '')) : null,
+      h('h3', null, 'חופשת לידה'),
+      fv.leave.booked ? h('p', null, 'הוזמנה: ', num(fv.leave.booked.months), ' חודשים, מחודש ', num(fv.leave.booked.from), fv.leave.onNow ? ' · עכשיו התלוש מצומצם' : '')
+        : h('div', { class: 'acts', role: 'group', 'aria-label': 'חופשת לידה' }, fv.leave.options.map((n) => h('button', { k: 'fam-leave-' + n, class: FU.leave === n ? 'on' : '', 'aria-pressed': String(FU.leave === n), act: () => { FU.leave = n; ctx.redraw(); } }, n + (n === 1 ? ' חודש' : ' חודשים'))),
+          h('button', { k: 'fam-leave', disabledWhy: why || (fv.leave.can ? null : fv.leave.why), act: !why && fv.leave.can ? go('fam-leave', { months: FU.leave }) : null }, 'להזמין חופשה…')),
+      h('h3', null, 'הגנה על ההכנסה'),
+      h('p', { class: 'note' }, fv.ins.covers),
+      fv.ins.active ? h('p', null, fv.ins.active.name, ' · ', money(fv.ins.active.monthly), ' בחודש · ', fv.ins.active.inForce ? 'בתוקף' : 'תקופת המתנה', fv.ins.active.ending ? ' · ההודעה על סיום נמסרה' : '',
+          fv.ins.active.ending ? null : h('button', { k: 'fam-end-' + fv.ins.active.id, class: 'ls-link', disabledWhy: why, act: go('fam-end', { id: fv.ins.active.id }) }, 'לסיים…'))
+        : h('div', { class: 'acts', role: 'group', 'aria-label': 'פוליסות' }, fv.ins.prods.map((p) => h('button', { k: 'fam-ins-' + p.id, disabledWhy: why || p.why, act: !why && p.canBuy ? go('fam-insure', { prod: p.id }) : null }, p.name + ' · ' + money(p.monthly).replace(/\s/g, ' ') + '…'))),
+      h('h3', null, 'חיסכון לילד'),
+      h('p', null, 'בחיסכון ', money(fv.save.balance), fv.save.months ? ' · ' + fv.save.months + ' חודשים של העלות החודשית של הילד' : '', ' · הפקדה: ', fv.save.levels[fv.save.level].name),
+      h('div', { class: 'acts', role: 'group', 'aria-label': 'הפקדה חודשית לילד' }, fv.save.levels.map((l) => h('button', { k: 'fam-save-' + l.level, class: fv.save.level === l.level ? 'on' : '', 'aria-pressed': String(fv.save.level === l.level), disabledWhy: why, act: go('fam-save', { level: l.level }) }, l.level ? l.name + ' · ' + money(l.deposit) : l.name)),
+        fv.save.canTakeOut ? h('button', { k: 'fam-takeout', class: 'ls-link', disabledWhy: why, act: go('fam-takeout', {}) }, 'למשוך…') : null),
+      h('h3', null, 'מסמך הסדרים משפחתי'),
+      fv.doc.done ? h('p', null, 'נחתם.') : h('div', { class: 'acts' }, h('button', { k: 'fam-doc', disabledWhy: why || fv.doc.why, act: !why && fv.doc.can ? go('fam-doc', {}) : null }, 'לחתום על המסמך · ' + money(fv.doc.fee) + '…')),
+      fv.support.active ? h('div', null, h('h3', null, 'עזרה להורים'), h('p', null, money(fv.support.active.monthly), ' בחודש', fv.support.active.ending ? ' · ההודעה על סיום נמסרה' : '',
+        fv.support.active.ending ? null : h('button', { k: 'fam-end-' + fv.support.active.id, class: 'ls-link', disabledWhy: why, act: go('fam-end', { id: fv.support.active.id }) }, 'לסיים…'))) : null));
+  }
+  if (bv.xport && bv.xport.on) {                                         // [ch8] chapter 8: the client abroad — an offer on the table (terms, freight, letter of credit, rate), the orders and what is owed
+    const xv = bv.xport, XU = (ctx.ui.xport = ctx.ui.xport || { pack: 'a', ship: 'sea', lc: 0, hedge: 0 }), why = ready ? null : 'אפשר להחליט כשהלוח מוכן.', o = xv.offer, sel = (k, v) => () => { XU[k] = v; ctx.redraw(); };
+    const q = xv.quotes[XU.pack + XU.ship[0] + XU.lc + XU.hedge], tog = (k, v, label) => h('button', { k: 'xp-' + k + '-' + v, class: XU[k] === v ? 'on' : '', 'aria-pressed': String(XU[k] === v), act: sel(k, v) }, label);
+    out.push(h('section', { class: 'ls-panel ls-xport', 'aria-labelledby': 'lsXpH', id: 'lsXport' },
+      h('h2', { id: 'lsXpH' }, 'הלקוח מיוון: ', o.client),
+      h('p', null, o.goods, ' · ', o.askText, ' · שער היום ', xv.rate.text, o.recText ? ' · ' + o.recText : ' · ההיסטוריה שלו עוד לא נבדקה (שיחה בלוח, או הפניות)'),
+      h('div', { class: 'acts', role: 'group', 'aria-label': 'תנאי תשלום' }, xv.packs.map((p) => tog('pack', p.id, p.name))),
+      h('p', { class: 'note' }, PACK_LINE[XU.pack]),
+      h('div', { class: 'acts', role: 'group', 'aria-label': 'שילוח' }, tog('ship', 'sea', 'שילוח בים'), tog('ship', 'air', 'שילוח אווירי')),
+      h('p', { class: 'note' }, SHIP_LINE[XU.ship]),
+      h('div', { class: 'acts', role: 'group', 'aria-label': 'ביטחון ושער' }, tog('lc', 0, 'בלי מכתב אשראי'), tog('lc', 1, 'מכתב אשראי'), tog('hedge', 0, 'בלי קיבוע שער'), tog('hedge', 1, 'קיבוע שער')),
+      h('p', { class: 'note' }, XU.lc ? LC_LINE.on : LC_LINE.off, ' ', XU.hedge ? HEDGE_LINE.on : HEDGE_LINE.off),
+      q && q.ok ? h('p', null, h('b', null, eur(q.eur)), ' · סחורה ושילוח ', money(q.G + q.S), ' · יוצא מהחשבון ', money(q.outlay), ' · תרחיש אחד, לא הבטחה: ', money(q.scenario), ' אחרי הכול, לפני מס') : null,
+      h('div', { class: 'acts' },
+        h('button', { k: 'xp-order', disabledWhy: !ready ? why : q && q.why ? q.why : null, act: ready && q && q.ok && !q.why ? () => ctx.propose('export-order', { pack: XU.pack, ship: XU.ship, lc: !!XU.lc, hedge: !!XU.hedge }) : null }, 'לשלוח את ההזמנה…'),
+        h('button', { k: 'xp-skip', disabledWhy: why, act: ready ? () => ctx.propose('export-skip', {}) : null }, 'לדחות את ההצעה…'))));
+  }
+  if (bv.xport && bv.xport.rows.length) out.push(h('section', { class: 'ls-panel ls-xport', 'aria-labelledby': 'lsXoH', id: 'lsXorders' },        // [ch8]
+    h('h2', { id: 'lsXoH' }, 'הזמנות מעבר לים'),
+    h('ul', { class: 'ls-lines' }, bv.xport.rows.map((r) => h('li', { 'data-order': r.id }, r.text,
+      r.dueInDays != null ? ' · עוד ' + num(r.dueInDays) + ' ימים' + (r.stage === 'prod' ? ' למשלוח ולתשלום' : ' לתשלום') : r.lateInDays != null ? ' · עוד ' + num(r.lateInDays) + ' ימים' : '', r.hedged ? ' · שער קבוע' : '', r.lc ? ' · מכתב אשראי' : '',
+      r.canHedge ? h('button', { k: 'xp-hedge-' + r.id, class: 'ls-link', disabledWhy: why0(ready), act: ready ? () => ctx.propose('export-hedge', { id: r.id }) : null }, 'לקבע שער…') : null,
+      r.canCancel ? h('button', { k: 'xp-cancel-' + r.id, class: 'ls-link', disabledWhy: why0(ready), act: ready ? () => ctx.propose('export-cancel', { id: r.id }) : null }, 'לבטל…') : null)))));
   if (bv.partnership) {                                                  // chapter 4: the partnership — the sheet to sign, the quarter's decision, a dispute, the exit
     const pv = bv.partnership, a = pv.active, MODE = { shop: 'שותפות בחנות', venture: 'מיזם משותף' };
     for (const pr of pv.proposals) out.push(h('section', { class: 'ls-panel ls-ptn', 'aria-labelledby': 'lsPtnH' + pr.id, 'data-ptn': pr.id },
@@ -173,6 +255,7 @@ function sidePanels(ctx, bv) {
   return out;
 }
 
+const why0 = (ready) => (ready ? null : 'אפשר להחליט כשהלוח מוכן.');      // [ch8]
 export function renderBoard(ctx) {
   const bv = L.game.boardView(ctx.st);
   return h('div', { class: 'ls-board' },

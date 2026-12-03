@@ -38,10 +38,10 @@ ok(HOME.id === 'home-room' && FLAT.id === 'flat-first' && ENV_IDS.join() === 'ho
 ok(!/\bimport\b/.test(strip(read('js/lifesim/view3d/env-views.js'))) && !/from '\.\/(stage-room|env-home|env-flat|kit|room-env)\.js'/.test(read('js/lifesim/view3d/qa-env.js')) && /import\(STAGE_MOD\)/.test(read('js/lifesim/view3d/qa-env.js')), 'the views import nothing, and the QA page reaches the stage (and three.js) by dynamic import only — the plain view needs no 3D code');
 ok(BACKGROUND_IDS.join() === 'rich,middle,poor' && BACKGROUND_IDS.every((b) => read('js/lifesim/content/openings.js').includes(`id: '${b}'`)), 'the three dressings of the home are the background ids of content/openings.js (rich, middle, poor)');
 ok(VARIANT_IDS.join() === 'moving-in,settled', 'the flat has two dressings by place.variant');
-ok(ENV2_IDS.join() === 'work-cafe,meet-room,office-open,lisbon-street' && ENV2_IDS.every((id) => DEF2[id] && DEF2[id].id === id && existsSync(join(ROOT, 'js/lifesim/view3d', ENV2[id].mod))), 'the four new environments are selected by place.env: work-cafe, meet-room, office-open, lisbon-street — each one a module that exports DEF');
+ok(ENV2_IDS.join() === 'work-cafe,meet-room,office-open,lisbon-street,home-new' &&   /* [ch7] home-new */ ENV2_IDS.every((id) => DEF2[id] && DEF2[id].id === id && existsSync(join(ROOT, 'js/lifesim/view3d', ENV2[id].mod))), 'the new environments are selected by place.env: work-cafe, meet-room, office-open, lisbon-street, home-new — each one a module that exports DEF');
 ok(!/\bimport\b/.test(strip(read('js/lifesim/view3d/env-views-more.js'))) && !/from '\.\/(env-cafe|env-meet|env-office|env-lisbon|work-kit|street-env)\.js'/.test(read('js/lifesim/view3d/qa-env.js') + read('js/lifesim/view3d/stage-room.js') + read('js/lifesim/view3d/room-env.js')), 'their views import nothing, and neither the QA page nor the stage nor the builder imports them statically: a room never pays for the café');
 ok(/let DEF = O\.def \|\| null;/.test(read('js/lifesim/view3d/stage-room.js')) && !/^import .*env-(home|flat|cafe|meet|office|lisbon)\.js/m.test(read('js/lifesim/view3d/stage-room.js')) && /import\(E2\.mod\)/.test(read('js/lifesim/view3d/qa-env.js')), 'the stage takes such an environment as opts.def; the QA page fetches its module next to the stage');
-ok(ENV2_IDS.every((id) => ['m', 'f', 'n'].every((f) => ENV2[id].hero(f) === 'hero-' + f + (id === 'lisbon-street' ? '-30' : ''))), 'the player on the Lisbon street is the aged hero of the same form (hero-m-30 / hero-f-30 / hero-n-30); elsewhere the hero as before');
+ok(ENV2_IDS.every((id) => ['m', 'f', 'n'].every((f) => ENV2[id].hero(f) === 'hero-' + f + (id === 'lisbon-street' || id === 'home-new' ? '-30' : ''))), 'the player on the Lisbon street and in the home of chapter 7 is the aged hero of the same form (hero-m-30 / hero-f-30 / hero-n-30); elsewhere the hero as before');
 for (const [DEF, DRESS] of ENVS) {
   for (const k of ['SIZE', 'NAV', 'OPENINGS', 'FILES', 'ITEMS', 'ANCHORS', 'NPC', 'ENTRY', 'CAMERAS', 'CAMERA_BOX', 'LIGHT', 'HINT', 'DRESSINGS', 'dressOf']) ok(DEF[k] != null, `${DEF.id}: has ${k}`);
   if (!DEF.outdoor) ok(DEF.OPENINGS.some((o) => o.kind === 'door') && DEF.OPENINGS.some((o) => o.kind === 'window'), `${DEF.id}: a door and a window`);
@@ -134,7 +134,7 @@ for (const [DEF, DRESS, mkView, casts] of ENVS) {
 
 // --- shipped assets: every room prop and the three new cast members
 const RD = 'assets/lifesim/rooms/', files = readdirSync(join(ROOT, RD)).filter((n) => n.endsWith('.glb'));
-const named = new Set([...Object.values(HOME.FILES), ...Object.values(FLAT.FILES)].map((f) => f.file));
+const named = new Set([...Object.values(HOME.FILES), ...Object.values(FLAT.FILES), ...Object.values(DEF2['home-new'].FILES)].map((f) => f.file));   // [ch7] home-new names rooms props too
 ok(files.every((f) => named.has(RD + f)), `no room prop is shipped that no environment names (${files.filter((f) => !named.has(RD + f))})`);
 ok([...named].every((f) => existsSync(join(ROOT, f))), 'every named prop file exists');
 const A = read('docs/life-sim/ASSETS.md');
@@ -172,8 +172,8 @@ for (const f of files) {
   } }
 const CD = 'assets/lifesim/cast/', want = { high: ['', 22000, 1024, 1.3], medium: ['-md', 14000, 1024, 1.0], low: ['-lo', 8000, 512, 0.55] };
 const charSrc = read('js/lifesim/view3d/character.js');
-for (const id of ['parent-f', 'parent-m', 'friend-m', 'friend-f', 'manager-f', 'cafe-manager-f', 'mentor-m', 'colleague-m', 'local-m', 'partner-f', 'partner-m', 'hero-m-30', 'hero-f-30', 'hero-n-30']) {
-  ok(new RegExp(`'${id}': \\{ role: '(parent|friend|manager|mentor|colleague|local|partner|player)'`).test(charSrc), `${id} is in CAST`);
+for (const id of ['parent-f', 'parent-m', 'friend-m', 'friend-f', 'manager-f', 'cafe-manager-f', 'mentor-m', 'colleague-m', 'local-m', 'partner-f', 'partner-m', 'buyer-m', 'hero-m-30', 'hero-f-30', 'hero-n-30']) {
+  ok(new RegExp(`'${id}': \\{ role: '(parent|friend|manager|mentor|colleague|local|partner|buyer|player)'`).test(charSrc), `${id} is in CAST`);
   const man = JSON.parse(read(CD + id + '.json')), ab = readFileSync(join(ROOT, CD + id + '-anims.glb')), aj = integrity(CD + id + '-anims.glb', ab, 400 * 1024, 0);
   ok(man.id === id && man.animations.bytes === ab.length && man.animations.sha256 === createHash('sha256').update(ab).digest('hex'), `${id}: the tracks are the file the manifest describes`);
   ok(!aj.meshes && !aj.images && !aj.skins, `${id}-anims.glb: tracks only`);
@@ -195,7 +195,7 @@ for (const id of ['parent-f', 'parent-m', 'friend-m', 'friend-f', 'manager-f', '
     // [life-env2] a new environment also downloads its own module, the work kit and (the street) street-env.js; its people are its own
     const E = ENV2[DEF.id], more = E ? ['work-kit', E.mod.slice(2, -3), ...(DEF.outdoor ? ['street-env'] : [])].reduce((a, n) => a + size(`js/lifesim/view3d/${n}.js`), 0) : 0;
     // [life-rc] the home with each parent, the flat with each friend (int: friend-f), a new environment with its own person
-    for (const other of DEF === HOME ? ['parent-f', 'parent-m'] : DEF === FLAT ? ['friend-m', 'friend-f'] : DEF.id === 'meet-room' ? [DEF.NPC.castOf(null), 'partner-f', 'partner-m'] : DEF.id === 'work-cafe' ? [DEF.NPC.castOf(null), 'employee-f', 'employee-m', 'customer-f'] : [DEF.NPC.castOf(null)]) {   // [life-ch] the partner of chapter 4 sits in the meeting room
+    for (const other of DEF === HOME ? ['parent-f', 'parent-m'] : DEF === FLAT ? ['friend-m', 'friend-f'] : DEF.id === 'meet-room' ? [DEF.NPC.castOf(null), 'partner-f', 'partner-m', 'buyer-m'] : DEF.id === 'work-cafe' ? [DEF.NPC.castOf(null), 'employee-f', 'employee-m', 'customer-f'] : [DEF.NPC.castOf(null)]) {   // [life-ch] the partner of chapter 4 sits in the meeting room
 
     const cast = [E ? E.hero('n') : 'hero-n', other].reduce((a, id) => a + size(CD + id + suffix[tier] + '.glb') + size(CD + id + '-anims.glb') + size(CD + id + '.json'), 0);
     const props = roomProps(DEF, dress, tier).reduce((a, p) => a + size(p[1]), 0), total = (code + more + cast + props) / 1048576;

@@ -1011,3 +1011,27 @@ Worktree `/home/claude/wt-life-ch`. No chapter content; not pushed, no PR, not d
 - 3D: work-cafe `branch` dressing (shelf end-cap, schedule board), cast shop-rival; cards c6_rival, c6_manager_alone, c6_manager_after, c6_regular_branch.
 - Tests: lifesim_ch6 (871), int2_e2e covers the three branch cards; balance numbers in 03-ECONOMY.
 - Open: a board panel for visits / close (today by cards and the chapter square only), real-device pass on the new cards.
+
+## life-ch7 — chapter 7 "בית" (branch `work/life-ch7` from `work/life-ch`, rules 6; not pushed, flag `lifesim` still off)
+- Engine `sim/home.js`: the home is a property with `home:true` (forced sale, arrangement, net worth, ledger for free); 3 mortgage tracks (prime + X %, fixed, CPI-linked), 15/20/25 years, one purchase-tax rate, lawyer, agent, moving; one refinancing with a fee; sale; repairs; housing kind `own`. `ECON.v6.home`.
+- Goals `content/chapters/ch7.js`: 6 goals, need 6 (tuned, see 03-ECONOMY), one `must` (a documented decision, a year within 35 % of net income with a 2-month cushion); a renter completes. Board square `hom` on errand square 14, panel in `ui/views/board.js`, decisions `home-*` in `game.js`.
+- Story: 14 base + 5 follow-ups (`ch7_base.js`, `ch7_followups.js`), effect `{hom:[…]}` and `ctx.home` (CONTRACT-story v1.6). The friend's guarantee reuses the chapter 2 follow-ups.
+- 3D: `home-new` (`env-home-new.js`, `home-kit.js`, four new props, cast `realtor-f`), three cards (open house, second look, keys); the player is `hero-<form>-30`.
+- Tests: ch7 130, chapters 83, contracts 174, fixes 176, env 1589, recovery 90, ui_e2e 227+world3, int2_e2e 132, env_e2e home-new all sections; golden6 720×4, golden7 8/8; budget low 2.33 / medium 3.60 MiB; chapters seam `--ch7=on` in `tools/lifesim-chapters.mjs`; balance table in 03-ECONOMY. Chapters 5/6 are not here: lives open chapter 7 through `withChapters` + `seamOpen`.
+
+
+## life-ch8 — chapter 8 "לקוח מעבר לים" (branch `work/life-ch8` from `work/life-ch7`, rules 6; not pushed, flag `lifesim` still off)
+
+- Engine `sim/export.js` (contract kind `export`: euro price, advance and 30/60/90 days, sea/air, letter of credit, forward "לקבע שער", cancel in production); clock items `export-stage` / `export-fwd`; ledger kinds export, export-fee, export-fwd, export-writeoff, export-tax; receivables on the status screen and in `debtCover`; net worth counts them with a 10 % / 50 % haircut.
+- Goals `content/chapters/ch8.js`: 6, need 5, `must` = 3 protected orders paid in full. Board square `exp` on errand square 19. Words in `content/export.js`.
+- Story: 14 base + 5 follow-ups (`ch8_base.js`, `ch8_followups.js`), effect `{exp:[…]}`, `ctx.xport` (CONTRACT-story v1.7). 3D: three cards in the meeting room with the aged hero; the buyer is an npc on the mentor model.
+- Tests: ch8 216, contracts 174, story 109, story_ch23 200, fixes 176, recovery 90, int2 80, flags 19, saves 156, preload 221, guard_lint 0, build-edge --check 0, golden6 720x3 rules, golden7 8/8.
+- Balance in 03-ECONOMY (careful mostly met, greedy met on career only). Gaps: no ch5 employee reaction card (ch5 not built); no new Athens place.
+
+## life-ch9 — chapter 9 "משפחה" (branch `work/life-ch9` from `work/life-ch8`, rules 6; not pushed, flag `lifesim` still off)
+
+- Engine `sim/family.js` + leaf `sim/family_cost.js` (record `world.fam`, created lazily; clock item `family-month`): the child's cost by age band is part of `livingCost` (so the arrangement minimum and net-worth goals see it), child allowance, leave and a hash-drawn pause of the pay slip, a policy (contract kind `insurance`, waiting period, share of the missing pay, cap in months), the child's savings (`A:family:save`, early-withdrawal fee), the family paper, the parents' help (contract kind `support`). Words in `content/family.js`; knobs `ECON.v6.fam`.
+- Goals `content/chapters/ch9.js`: 6, need 5, `must` = `plan` held 12 months (paper + funded deposit + protection: policy with a 2-month cushion, or a 6-month cushion). Board square `fam` on errand square 23, with the family panel. Story: 14 base + 5 follow-ups, effect `{fam:[…]}`, `ctx.fam` (CONTRACT-story v1.8).
+- 3D: `home-new` gets a `family` dressing (bunk bed `rooms/bunk_bed.glb`, toys, parents), three cards there, aged hero. The Greek buyer of chapter 8 has its own cast entry (`buyer-m`).
+- Tests: ch9 130, ch8 216, ch7 130, ch4 121, contracts 174, story 109, story_ch23 200, fixes 176, recovery 90, core 173, view3d 283, int2 80, env 1674, golden 30, flags 19, saves 156, preload 221, guard_lint 0, build-edge --check 0, golden6 720x3, golden7 8/8.
+- Balance in 03-ECONOMY. Gaps: chapter 9 opens at the end of 4 in the seam; the bots do not grow net worth, so `grow` is almost never met.

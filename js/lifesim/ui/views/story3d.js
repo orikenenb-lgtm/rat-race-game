@@ -12,8 +12,8 @@ import { storyPlace } from '../../story_place.js';
 const STAGE_MOD = '../../view3d/stage-room.js', LOAD_GUARD_MS = 40000;
 // [life-int2] the four work / Lisbon places are environments handed to the room stage as data (04c §2): their module is fetched
 // next to the stage, only when that place is really shown; on the Lisbon street the player is ten years older (hero-<form>-30)
-const ENV_MODS = { 'work-cafe': '../../view3d/env-cafe.js', 'office-open': '../../view3d/env-office.js', 'meet-room': '../../view3d/env-meet.js', 'lisbon-street': '../../view3d/env-lisbon.js' };
-const AGED = ['lisbon-street'];
+const ENV_MODS = { 'work-cafe': '../../view3d/env-cafe.js', 'office-open': '../../view3d/env-office.js', 'meet-room': '../../view3d/env-meet.js', 'lisbon-street': '../../view3d/env-lisbon.js', 'home-new': '../../view3d/env-home-new.js' };   // [ch7] home-new
+const AGED = ['lisbon-street', 'home-new'];   // [ch7] the player is thirty in their own flat
 const QUALITY = ['auto', 'high', 'medium', 'low'];
 const FAIL = { 'no-webgl': 'המכשיר הזה לא מציג תלת־ממד.', 'load-failed': 'קובצי התמונה לא הגיעו (אולי אין חיבור).', 'load-timeout': 'טעינת התמונה נמשכה יותר מדי.', 'context-lost': 'התצוגה התלת־ממדית נעצרה.' };
 const P = { stage: null, host: null, status: 'none', reason: null, instance: null, token: 0, mod: null, importFailed: false, closed: null, guard: null, gl: null };
@@ -46,7 +46,7 @@ function start(ctx, v) {
     if (token !== P.token || !P.host || !P.host.isConnected) { if (token === P.token) { P.status = 'none'; clearTimeout(P.guard); } return null; }
     const stage = P.stage = m.createStage(P.host, {
       env: v.place.env, def: e ? e.DEF : undefined, background: v.place.background, variant: v.place.variant, cast: v.cast[0], quality: QUALITY.includes(p.q3d) ? p.q3d : 'auto', reducedMotion: reducedMotion(), intro: false, skipExit: true,   // [life-int2] def
-      hero: 'hero-' + (['m', 'f'].includes(ctx.st.person && ctx.st.person.gender) ? ctx.st.person.gender : 'n') + (AGED.includes(v.place.env) ? '-30' : ''),   // [life-int2] -30
+      hero: 'hero-' + (['m', 'f'].includes(ctx.st.person && ctx.st.person.gender) ? ctx.st.person.gender : 'n') + (AGED.includes(v.place.env) || v.place.aged ? '-30' : ''),   // [life-int2] -30
       onAction: (id) => { if (id === 'answer') toChoices(ctx); else if (id === 'plain') story3d.close(ctx); },
       onSay: (text) => ctx.announce(text), onLost: (reason) => fail(reason),
       onTier: () => {},                                             // the card's picture keeps the tier it opened with

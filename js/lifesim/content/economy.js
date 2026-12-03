@@ -152,12 +152,51 @@ export const ECON = Object.freeze({
   //              `maxNoticeMonths` / `maxActive` bound what a contract (or a card) can ask for; `kinds` are the ones the ledger and the save accept
   v6: {
     contracts: { breachMonths: 3, maxNoticeMonths: 12, maxActive: 12, maxHistory: 24, penaltyMaxMonths: 12,
-      kinds: ['partnership', 'employment', 'lease', 'supply', 'mortgage', 'credit', 'support', 'insurance', 'custom'] },
+      kinds: ['partnership', 'employment', 'lease', 'supply', 'mortgage', 'credit', 'support', 'insurance', 'custom', 'export'] },      // [ch8] 'export'
     // chapter 4 (sim/partnership.js): a partner joins the shop or a joint venture. Every amount is a multiple of the household's own month (`unit`).
     //   capK / shareBps / notices / multiples are picked by a hash of the seed and the proposal's tag (no stream); avgMonths = the months the buy-out formula averages
     partner: { quarterMonths: 3, avgMonths: 6, capK: [6, 8, 10], ventureK: [5, 6, 8], shareBps: [2000, 2500, 3000], notices: [3, 3, 6], multiples: [6, 9, 12],
       drawBp: 3500, workRevBp: 400, capRevBp: 250, capLiqBp: 8000, mediationBp: 2500, handshakePremiumBp: 5000, workShareBp: 6500, lastingMonths: 12, lessonMonths: 6,
       rateMinBp: -70, rateSpan: 281, maxProfits: 6 },
+    // chapter 7 (sim/home.js): a home to live in. GAME ASSUMPTIONS, not law: prices at the start price level (they follow the property market like every flat of the
+    // game), one flat purchase-tax rule, one agent fee, three mortgage tracks. Amounts are whole ₪ unless a name ends in Bp.   [ch7]
+    //   kinds     the two flats on offer (offer n is one of them, fixed by the seed): price range [lo, hi, step], the monthly running cost (building committee, municipal tax, building insurance)
+    //   downBp    the smallest own share — of a first home / when another property is owned;   taxBp  the purchase tax: first home / another property (PROPERTY.buy.taxBp)
+    //   tracks    prime: prime + spreadBp, moves with prime · fixed: prime + overBp on the day it is signed (clamped), never moves · cpi: a real rate (prime − underBp, clamped), the balance follows the CPI
+    //   refi      one refinancing per home, not before `minMonths` after the purchase: fee = feeBp of the balance + fee ₪
+    home: {
+      kinds: { small: { name: 'דירת 3 חדרים', price: [400000, 500000, 10000], run: 650 }, regular: { name: 'דירת 4 חדרים', price: [520000, 640000, 10000], run: 800 } },
+      places: ['בשכונה ותיקה ליד הפארק', 'בבניין חדש בקצה העיר', 'ברחוב שקט עם עצים', 'ליד התחנה, בקומה שלישית', 'בשכונה עם גינה משותפת', 'על הגבעה, עם נוף לעיר'],
+      months: [180, 240, 300], downBp: 2500, downOtherBp: 5000, taxBp: 100, lawyerBp: 100, agentBp: 200, move: 5000, inspect: 1400, defectBp: 4500, defect: [6000, 22000, 500],
+      tracks: { prime: { spreadBp: 90 }, fixed: { overBp: 120, min: 450, max: 900 }, cpi: { underBp: 250, min: 220, max: 500 } },
+      dtiBp: 3500, minIncomeMonths: 3, refi: { feeBp: 50, fee: 1500, minMonths: 6 }, wearBp: 300, wear: [1500, 5000, 100], deferMonths: 3, deferMarkBp: 3000, riseBp: 200, cpiYearBp: 400,
+      cushionMonths: 3, shareBp: 3500, viewEnergy: 1 },
+    // chapter 8 (sim/export.js): a client abroad (Greece), an order in euro. GAME ASSUMPTIONS, not law or advice; every amount is a multiple of the household's own month (`unit`).   [ch8]
+    //   packs   payment terms: advBp = the share paid in advance, days = the balance is due this many days after delivery, priceBp = the premium the client pays for the longer credit
+    //   ship    freight: bp of the order value and days in transit;  ask = what the client asks for (30 / 60 / 90 days): a shorter pack than asked shrinks the order by shorterBp a step
+    //   risk    per terms length, the chance in bp (for a client of average record, in a normal economy) that the balance comes `late` (lateDays after the due day), `part` (a share of it, the rest is written off) or `lost`
+    //   rec     the client's own record, fixed by the seed: x risk (bp) — a record checked before the order shows it;  stress: the same chances in a slowdown / normal / boom economy (bp)
+    //   hedge   a forward on the open balance at today's rate for hedgeBp of its value, a duty that settles on the due day whether or not the client pays;  lc: a letter of credit costs lcBp and removes the credit risk
+    //   salvage what goods that did not sell are worth (bp of cost);  haircut: how much of a receivable the conservative net worth leaves (bp off, on time / overdue)
+    exp: {
+      packs: { a: { advBp: 5000, days: 30, priceBp: 0 }, b: { advBp: 3000, days: 60, priceBp: 200 }, c: { advBp: 0, days: 90, priceBp: 400 } },
+      ship: { sea: { bp: 400, transit: 25 }, air: { bp: 900, transit: 7 } },
+      k: [3, 4, 5], asks: [30, 60, 90], shorterBp: 1500, costBp: 6800, lcBp: 120, hedgeBp: 150, salvageBp: 6000, haircutBp: 1000, overdueHaircutBp: 5000,
+      risk: { 30: { late: 1200, part: 300, lost: 100 }, 60: { late: 1800, part: 500, lost: 250 }, 90: { late: 2600, part: 800, lost: 450 } },
+      rec: [7000, 10000, 16000], recCut: [3000, 8000], stress: { slow: 15000, normal: 10000, boom: 7500 }, lateDays: 30, chaseDays: 60, partBp: [3000, 7000], maxOpen: 3, lesson: 3, checkFee: 0,
+      goods: ['מארזי מתנה', 'כלי מטבח מעוצבים', 'ציוד קמפינג קל', 'משחקי קופסה', 'פריטי עיצוב לבית'], clients: ['אגאון סחר', 'פרוס יבוא', 'תאליה הום', 'אורמוס', 'נאוס בע"מ'] },
+    // chapter 9 (sim/family.js, sim/family_cost.js): a household with a child. GAME ASSUMPTIONS, not law or advice; the shekel amounts are in shekels (indexed to prices), the rest relative to the household's own month (`unit`).   [ch9]
+    //   bands   the child's monthly cost by age in months (`to` = the first month of the next band): a baby, daycare, kindergarten, school; `blocks` = the time blocks the child takes from the month;  lifeBp = by lifestyle
+    //   leave   parental leave: up to `maxMonths` months, booked while the child is younger than `maxAge` months, from next month; the pay slip is `payBp` of the usual gross in those months (reduced income, no illness)
+    //   gap     a pause in the pay slip that comes to some lives (`chanceBp` by a hash of the seed, never a stream): `months` months, from `after` + 0…`span` months after the chapter opens, at `payBp` of the usual gross
+    //   ins     two plain policies for the income of the household: premium = premBp of the unit a month, pays covBp of the pay that is missing in a gap, at most `cap` months, only after `waitMonths` months of cover; leaving needs `noticeMonths`
+    //   save    the child's savings: a monthly deposit of levelsBp of the unit (nothing is added, nothing is promised); taking it out early costs earlyBp;  doc = the family arrangements paper (a fee of docBp of the unit)
+    //   support what the parents ask for every month, bp of the unit; ended by notice
+    fam: {
+      bands: [{ to: 12, cost: 1600, blocks: 2 }, { to: 36, cost: 3200, blocks: 1 }, { to: 72, cost: 2000, blocks: 1 }, { to: 100000, cost: 1700, blocks: 1 }], lifeBp: { frugal: 8500, normal: 10000, comfortable: 12500 }, allowance: 170,
+      leave: { maxMonths: 4, maxAge: 12, payBp: 6000 }, gap: { chanceBp: 4000, after: 10, span: 30, months: 4, payBp: 5000 },
+      ins: { p1: { premBp: 350, covBp: 5000, cap: 3 }, p2: { premBp: 700, covBp: 7500, cap: 6 }, waitMonths: 6, noticeMonths: 1 },
+      save: { levelsBp: [0, 400, 800, 1200], earlyBp: 500, docBp: 1500 }, support: { levelsBp: [500, 900, 1400], noticeMonths: 2 }, needMonths: { path: 2, cushion: 6 } },
   },
 });
 /** What each rules number switches on. A life keeps the number it started with (a schema-1 save stays on rules 1 until the

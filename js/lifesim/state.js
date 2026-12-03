@@ -9,7 +9,10 @@ import { BOARD } from './content/board.js';
 import { propsRealisable, propsBook } from './sim/property.js';
 import { fundRealisable, fundBook } from './sim/invest.js';
 import { MARKET } from './content/invest/fund.js';
-import { PROPERTY } from './content/property/market.js';
+import { PROPERTY, HOME_KIND } from './content/property/market.js';
+import { homeProblems } from './sim/home.js';                   // [ch7]
+import { net as exportNet, bookNet as exportBookNet, exportProblems } from './sim/export.js';      // [ch8]
+import { net as famNet, familyProblems } from './sim/family.js';      // [ch9]
 import { chapterOf, goalsFor } from './content/chapters/index.js';
 import { problems as staffProblems } from './sim/staff_check.js';       // [ch5]
 import { problems as branchProblems } from './sim/branch_check.js';     // [ch6]
@@ -149,8 +152,8 @@ export const assetsRealisable = (st) => (Array.isArray(st.assets) ? st.assets.re
  * next to the conservative one wherever a business is owned.
  */
 /** Properties and fund units (schema 5): what selling them today would leave, and what they cost. 0 for a life that owns none. */
-export const worldRealisable = (st) => (st.world ? propsRealisable(st) + fundRealisable(st) : 0);
-export const worldBook = (st) => (st.world ? propsBook(st) + fundBook(st) : 0);
+export const worldRealisable = (st) => (st.world ? propsRealisable(st) + fundRealisable(st) + exportNet(st) + famNet(st) : 0);      // [ch9] + the child's savings      // [ch8] + the orders abroad (receivables and goods, less advances owed back, signed)
+export const worldBook = (st) => (st.world ? propsBook(st) + fundBook(st) + exportBookNet(st) + famNet(st) : 0);      // [ch9]      // [ch8]
 export const netWorth = (st) => st.household.cash + assetsRealisable(st) + worldRealisable(st) - liabilities(st);
 export const netWorthBook = (st) => st.household.cash + assetsBook(st) + worldBook(st) - liabilities(st);
 
@@ -171,7 +174,7 @@ export function problems(st) {
   if (!st.rng || typeof st.rng !== 'object') bad('rng'); else for (const n of STREAMS) if (!isInt(st.rng[n]) || st.rng[n] < 0 || st.rng[n] > 0xffffffff) bad('rng.' + n);
   const h = st.household || {};
   if (!isInt(h.cash)) bad('cash not an integer'); else if (h.cash < 0) bad('cash below zero');
-  if (!h.housing || !['family', 'rent', 'room'].includes(h.housing.kind) || !isInt(h.housing.cost) || h.housing.cost < 0) bad('housing');
+  if (!h.housing || !['family', 'rent', 'room', 'own'].includes(h.housing.kind) || !isInt(h.housing.cost) || h.housing.cost < 0) bad('housing');
   if (!ECON.lifestyles.includes(h.lifestyle)) bad('lifestyle');
   if (!st.person || typeof st.person !== 'object') bad('person');
   else if (!['m', 'f', 'n'].includes(st.person.gender)) bad('person gender');
@@ -334,7 +337,7 @@ export function problems(st) {
     const loans = Array.isArray(st.loans) ? st.loans : [], secures = new Set();
     for (const p of w.props) {
       if (!p || typeof p.id !== 'string') continue;
-      const K = PROPERTY.kinds[p.kind];
+      const K = p.home === true ? HOME_KIND : PROPERTY.kinds[p.kind];      // [ch7] the home is not one of the kinds on offer
       if (!K) { bad('property ' + p.id + ' kind'); continue; }
       if (p.loanId != null) {
         const l = loans.find((x) => x && x.id === p.loanId);
@@ -367,6 +370,9 @@ export function problems(st) {
     }
     if (st.goals && st.goals.done && typeof st.goals.done === 'object') for (const id of Object.keys(st.goals.done)) if (!CHAPTER1_GOALS.some((g) => g.id === id)) bad('chapter 1 has no goal ' + id);
     if (!isInt(w.career.senior) || w.career.senior < 0 || !isInt(w.bizRanN) || w.bizRanN < 0 || !isInt(w.bizProfitN) || w.bizProfitN < 0 || w.bizProfitN > w.bizRanN || !isInt(w.rentN) || w.rentN < 0) bad('world depth counters');
+    for (const m of familyProblems(st)) bad(m);                    // [ch9] the household: its record, the savings, the policy
+    for (const m of exportProblems(st)) bad(m);                    // [ch8] the orders abroad: records, euro, the ledger accounts
+    for (const m of homeProblems(st)) bad(m);                      // [ch7] the home the player lives in: its record, its mortgage track, the housing it replaces
   }
   // ---- the books agree with the state
   if (!st.ledger || !st.ledger.bal) bad('ledger'); else {
@@ -391,7 +397,7 @@ export function problems(st) {
   if (!Array.isArray(st.contracts)) bad('contracts');
   else {
     const C = ECON.v6.contracts, seen = new Set(), people = st.story && st.story.people && typeof st.story.people === 'object' ? st.story.people : {};
-    const partyOk = (x) => typeof x === 'string' && (['bank', 'lender', 'client', 'landlord'].includes(x) || Object.prototype.hasOwnProperty.call(people, x) || Object.values(people).some((q) => q && q.id === x));      // [ch6] landlord
+    const partyOk = (x) => typeof x === 'string' && (['bank', 'lender', 'client', 'landlord', 'insurer'].includes(x) || Object.prototype.hasOwnProperty.call(people, x) || Object.values(people).some((q) => q && q.id === x));      // [ch6] landlord
     const nn = (v) => isInt(v) && v >= 0;
     for (const c of st.contracts) {
       if (!c || typeof c !== 'object') { bad('contract shape'); continue; }

@@ -32,6 +32,8 @@ export const CAST = Object.freeze({
   'employee-f': { role: 'employee', g: 'f', arms: 10 }, 'employee-m': { role: 'employee', g: 'm', arms: 8 }, 'customer-f': { role: 'customer', g: 'f', arms: 10 },
   // [ch6] the rival who opens across from the branch (char_rival_real, a man about 28)
   'shop-rival': { role: 'rival', g: 'm', arms: 8 },
+  'buyer-m': { role: 'buyer', g: 'm', arms: 8 },      // [ch9] the client from Athens (char_man_mid.glb, --lean): no longer the mentor's model
+  'realtor-f': { role: 'realtor', g: 'f', arms: 8 },      // [ch7] the realtor of home-new (char_realtor_f.glb, --lean)
   'hero-m-30': { role: 'player', g: 'm', arms: 13 }, 'hero-f-30': { role: 'player', g: 'f', arms: 8 }, 'hero-n-30': { role: 'player', g: 'n', arms: 10 },
 });
 const TIER_SUFFIX = { high: '', medium: '-md', low: '-lo' };

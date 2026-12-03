@@ -6,6 +6,7 @@ import { post } from '../ledger.js';
 import { ECON, rulesOf } from '../content/economy.js';
 import { JOBS, jobById } from '../content/jobs.js';
 import { clamp, note } from './util.js';
+import { payBp as famPayBp } from './family_cost.js';     // [ch9] a leave or a pause lowers the pay slip of the month
 
 export const taxOn = (gross) => pctBp(gross, ECON.tax.socialBp) + pctBp(Math.max(0, gross - S(ECON.tax.threshold)), ECON.tax.aboveBp);
 export const netPay = (gross) => gross - taxOn(gross);
@@ -86,7 +87,7 @@ export function stepIncome(st, payer, K, rec = null) {
     // wear (rules ≥ 3): a month that started with energy 0 has sick days — the slip is 90 % of the month's pay
     const sick = rulesOf(st).wear && rec && rec.energy.before === 0;
     if (sick) { rec.sick = true; note(st, 'sick-days', ECON.v3.zeroPayBp); }
-    const gross = sick ? pctBp(payer.gross + extra, ECON.v3.zeroPayBp) : payer.gross + extra, tax = taxOn(gross); netSalary = gross - tax;
+    const gross0 = sick ? pctBp(payer.gross + extra, ECON.v3.zeroPayBp) : payer.gross + extra, fbp = famPayBp(st), gross = fbp === 10000 ? gross0 : pctBp(gross0, fbp), tax = taxOn(gross); netSalary = gross - tax;      // [ch9] fbp: the share of the slip a leave or a pause leaves
     // rules ≥ 5: an advance that was paid on the bills day of the hiring month (stepAdvance) is taken off this slip — the
     // month's pay is the same sum, part of it simply arrived earlier
     const adv = payer.adv > 0 ? Math.min(payer.adv, netSalary) : 0;

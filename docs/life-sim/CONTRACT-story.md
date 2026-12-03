@@ -270,3 +270,18 @@ On rules ≤ 5 every op answers `{ok:false, reason:'rules'}` and writes nothing.
 Ops: `open` (site near|far, split) · `openOwn` · `mgr` (f|m: promote a staff member or hire) · `visit` (0–1 blocks) · `split` · `rival` (price|service|ignore) · `rent` · `promo` · `close` · `mood`.
 Conditions: `branch · brFree · brFreeFar · brOpenable · brMgr[:slot] · brNoMgr · brRival · brFar · brNear · brPartner · brCanMgr:f|m · brClosed`; numbers `brMonths · brRun · brBlunderAgo · brVisit · brRed`.
 On rules ≤ 5 every op answers `{ok:false, reason:'rules'}`. Rolls (the manager's decisions, the rival) are hashes of the life (G7); every confirm is idempotent (G8).
+## 12. Addendum v1.6 — the home of chapter 7 (no schema change; nothing above changed)
+
+`ctx.home` (js/lifesim/sim/home.js) = `{view, inspect, rent, repair, quotes, leave}`. A card names it with the effect `{hom: [op, ...args]}`: `view` (a viewing: the next apartment comes to the table, once a month), `inspect`
+(an engineer's check of the apartment on the table, once per apartment), `rent` (writes down the decision to keep renting), `repair` / `quotes` / `leave` (what to do with the repair that waits). A card never buys, refinances or sells:
+those are board decisions (`home-buy`, `home-refi`, `home-sell`, …) with a propose → confirm → apply sheet. Conditions: `hom:own · listed · viewed · decided · rent · prime · fixed · cpi · rise · defect · refi · loan`; the number `homeMonths`
+(months in the own home). On rules ≤ 5 every op answers `{ok:false, reason:'rules'}`. The offers, the defect and its date are hashes of the life (G7): a reload never re-rolls them.
+
+
+## 13. Addendum v1.7 — the overseas client of chapter 8 (no schema change; nothing above changed)
+
+`ctx.xport` (js/lifesim/sim/export.js) = `{check, skip}`. A card names it with the effect `{exp: [op, ...args]}`: `check` (asks for the client's references: the record `rec` of the next offer becomes visible) and `skip` (turns the offer on the table down). A card never orders, hedges or cancels: those are board decisions (`export-order`, `export-hedge`, `export-cancel`, `export-skip`) with a propose → confirm → apply sheet. Conditions: `exp:open · prod · due · late · unpaid · hedged · paid · checked · ninety · rise · drop`; the number `expOrders`. On rules ≤ 5 every op answers `{ok:false, reason:'rules'}`. Offers, the credit outcome and the euro's path are hashes of the life (G7): a reload never re-rolls them.
+
+## 14. Addendum v1.8 — the household of chapter 9 (no schema change; nothing above changed)
+
+`ctx.fam` (js/lifesim/sim/family.js) = `{support, leave, doc}`. A card names it with the effect `{fam: [op, ...args]}`: `support` (level 0–2: the parents' help becomes a standing contract of kind `support`), `leave` (1–4 months, once, in the child's first year), `doc` (the family arrangements paper). A card never buys a policy, sets the child's deposit or takes it out: those are board decisions (`fam-insure`, `fam-save`, `fam-takeout`, `fam-end`, `fam-leave`, `fam-doc`) with a propose → confirm → apply sheet. Conditions: `fam:open · baby · daycare · kinder · school · leave · paper · insured · inforce · saving · funded · parents · pause · pausedone · plan`; the numbers `famAge` (the child's age in months) and `famCushion` (whole months of the household's costs in the account). On rules ≤ 5 the record does not exist and every condition is false. The pause of the pay slip is a hash of the life (G7): a reload never re-rolls it. No text in chapter 9 names illness, death or an accident (G10); the policy covers "a temporary pause in the pay slip, when the reason is not named here".

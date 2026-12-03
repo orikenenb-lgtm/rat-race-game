@@ -967,5 +967,241 @@
   "geometries": 61,
   "textures": 24,
   "programs": 16
+ },
+ "home-new/viewing/low": {
+  "totalMB": 2.34,
+  "bytes": 2448546,
+  "files": 28,
+  "models": {
+   "hero-n-30-lo.glb": 459624,
+   "hero-n-30-anims.glb": 286356,
+   "realtor-f-lo.glb": 297672,
+   "realtor-f-anims.glb": 283944
+  },
+  "props": {
+   "wanted": 0,
+   "loaded": 0,
+   "failed": 0
+  },
+  "shadowMap": 0,
+  "drawCalls": 12,
+  "triangles": 17948,
+  "geometries": 12,
+  "textures": 8,
+  "programs": 8
+ },
+ "home-new/viewing/medium": {
+  "totalMB": 3.56,
+  "bytes": 3734798,
+  "files": 33,
+  "models": {
+   "hero-n-30-md.glb": 781756,
+   "hero-n-30-anims.glb": 286356,
+   "kitchen_island.glb": 135684,
+   "mini_fridge.glb": 50612,
+   "dining_set_four.glb": 233832,
+   "apartment_door.glb": 115236,
+   "sofa_modern.glb": 177724,
+   "realtor-f-anims.glb": 283944,
+   "realtor-f-md.glb": 548704
+  },
+  "props": {
+   "wanted": 5,
+   "loaded": 5,
+   "failed": 0
+  },
+  "shadowMap": 1024,
+  "drawCalls": 26,
+  "triangles": 97014,
+  "geometries": 26,
+  "textures": 14,
+  "programs": 13
+ },
+ "home-new/viewing/high": {
+  "totalMB": 4.42,
+  "bytes": 4637898,
+  "files": 35,
+  "models": {
+   "hero-n-30.glb": 1076636,
+   "hero-n-30-anims.glb": 286356,
+   "mini_fridge.glb": 50612,
+   "kitchen_island.glb": 135684,
+   "apartment_door.glb": 115236,
+   "dining_set_four.glb": 233832,
+   "sofa_modern.glb": 177724,
+   "floor_lamp.glb": 95608,
+   "coffee_table.glb": 67408,
+   "realtor-f.glb": 993908,
+   "realtor-f-anims.glb": 283944
+  },
+  "props": {
+   "wanted": 7,
+   "loaded": 7,
+   "failed": 0
+  },
+  "shadowMap": 2048,
+  "drawCalls": 30,
+  "triangles": 137716,
+  "geometries": 32,
+  "textures": 16,
+  "programs": 14
+ },
+ "home-new/moving-in/low": {
+  "totalMB": 2.34,
+  "bytes": 2448546,
+  "files": 28,
+  "models": {
+   "hero-n-30-lo.glb": 459624,
+   "hero-n-30-anims.glb": 286356,
+   "realtor-f-lo.glb": 297672,
+   "realtor-f-anims.glb": 283944
+  },
+  "props": {
+   "wanted": 0,
+   "loaded": 0,
+   "failed": 0
+  },
+  "shadowMap": 0,
+  "drawCalls": 13,
+  "triangles": 17812,
+  "geometries": 13,
+  "textures": 9,
+  "programs": 8
+ },
+ "home-new/moving-in/medium": {
+  "totalMB": 3.61,
+  "bytes": 3781010,
+  "files": 34,
+  "models": {
+   "hero-n-30-anims.glb": 286356,
+   "hero-n-30-md.glb": 781756,
+   "kitchen_island.glb": 135684,
+   "mini_fridge.glb": 50612,
+   "apartment_door.glb": 115236,
+   "dining_set_four.glb": 233832,
+   "moving_boxes.glb": 46212,
+   "sofa_modern.glb": 177724,
+   "realtor-f-anims.glb": 283944,
+   "realtor-f-md.glb": 548704
+  },
+  "props": {
+   "wanted": 6,
+   "loaded": 6,
+   "failed": 0
+  },
+  "shadowMap": 1024,
+  "drawCalls": 29,
+  "triangles": 98992,
+  "geometries": 29,
+  "textures": 16,
+  "programs": 13
+ },
+ "home-new/moving-in/high": {
+  "totalMB": 4.47,
+  "bytes": 4684110,
+  "files": 36,
+  "models": {
+   "hero-n-30.glb": 1076636,
+   "hero-n-30-anims.glb": 286356,
+   "kitchen_island.glb": 135684,
+   "mini_fridge.glb": 50612,
+   "apartment_door.glb": 115236,
+   "dining_set_four.glb": 233832,
+   "sofa_modern.glb": 177724,
+   "coffee_table.glb": 67408,
+   "floor_lamp.glb": 95608,
+   "realtor-f-anims.glb": 283944,
+   "moving_boxes.glb": 46212,
+   "realtor-f.glb": 993908
+  },
+  "props": {
+   "wanted": 8,
+   "loaded": 8,
+   "failed": 0
+  },
+  "shadowMap": 2048,
+  "drawCalls": 33,
+  "triangles": 139694,
+  "geometries": 35,
+  "textures": 18,
+  "programs": 14
+ },
+ "home-new/family/low": {
+  "totalMB": 2.34,
+  "bytes": 2448546,
+  "files": 28,
+  "models": {
+   "hero-n-30-lo.glb": 459624,
+   "hero-n-30-anims.glb": 286356,
+   "realtor-f-lo.glb": 297672,
+   "realtor-f-anims.glb": 283944
+  },
+  "props": {
+   "wanted": 0,
+   "loaded": 0,
+   "failed": 0
+  },
+  "shadowMap": 0,
+  "drawCalls": 11,
+  "triangles": 18044,
+  "geometries": 11,
+  "textures": 7,
+  "programs": 7
+ },
+ "home-new/family/medium": {
+  "totalMB": 3.54,
+  "bytes": 3715622,
+  "files": 33,
+  "models": {
+   "hero-n-30-md.glb": 781756,
+   "hero-n-30-anims.glb": 286356,
+   "kitchen_island.glb": 135684,
+   "apartment_door.glb": 115236,
+   "mini_fridge.glb": 50612,
+   "realtor-f-md.glb": 548704,
+   "bunk_bed.glb": 214656,
+   "sofa_modern.glb": 177724,
+   "realtor-f-anims.glb": 283944
+  },
+  "props": {
+   "wanted": 5,
+   "loaded": 5,
+   "failed": 0
+  },
+  "shadowMap": 1024,
+  "drawCalls": 25,
+  "triangles": 97518,
+  "geometries": 25,
+  "textures": 13,
+  "programs": 12
+ },
+ "home-new/family/high": {
+  "totalMB": 4.4,
+  "bytes": 4618722,
+  "files": 35,
+  "models": {
+   "hero-n-30.glb": 1076636,
+   "hero-n-30-anims.glb": 286356,
+   "kitchen_island.glb": 135684,
+   "apartment_door.glb": 115236,
+   "mini_fridge.glb": 50612,
+   "bunk_bed.glb": 214656,
+   "sofa_modern.glb": 177724,
+   "coffee_table.glb": 67408,
+   "floor_lamp.glb": 95608,
+   "realtor-f.glb": 993908,
+   "realtor-f-anims.glb": 283944
+  },
+  "props": {
+   "wanted": 7,
+   "loaded": 7,
+   "failed": 0
+  },
+  "shadowMap": 2048,
+  "drawCalls": 29,
+  "triangles": 138220,
+  "geometries": 31,
+  "textures": 15,
+  "programs": 13
  }
 }

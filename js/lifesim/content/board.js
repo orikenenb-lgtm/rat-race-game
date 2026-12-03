@@ -39,6 +39,12 @@ export const BOARD = Object.freeze({
     // [ch6] the place of chapter 6 on errand square 10 (rules ≥ 6, only once the chapter is open): a short visit to the second branch
     branchday: { level: 'A', name: 'יום בסניף', texts: ['עברת בסניף באמצע היום. המדפים מלאים, ובחנות הראשונה כבר מחכים לך.', 'בסניף השני הכול רץ. השאלה היא מי מחליט כשלא עוברים שם.', 'שלט חדש בחלון הסניף, ושכן שואל מי בעל המקום.'] },
     staffday: { level: 'A', name: 'משמרת בחנות', texts: ['עברת בחנות באמצע משמרת. הקופה סגורה, המדפים מסודרים.', 'ביקור קצר בחנות: מישהו עומד מאחורי הדלפק, וזה לא את.', 'הלקוחות לא שאלו לאן נעלמת. הם התרגלו.'] },
+    // chapter 7: the errand square 14 becomes the home (viewings and the decision of the chapter) from the month chapter 7 opens   [ch7]
+    hom: { level: 'A', name: 'הבית' },
+    // chapter 8: the errand square 19 becomes the client abroad (the offer, a talk, the orders and what they are owed) from the month chapter 8 opens   [ch8]
+    exp: { level: 'A', name: 'הלקוח מיוון' },
+    // chapter 9: the errand square 23 becomes the household (the plan, the policy, the child's savings, the paper) from the month chapter 9 opens   [ch9]
+    fam: { level: 'A', name: 'משק הבית' },
   }),
   // RULES ≥ 5 — A SMALL REAL CHOICE ON THE ONE-LINE SQUARES (03-ECONOMY §24): a quiet day, money that comes back, the
   // economic news and a meeting in the street each offer two ways, with a trade-off the game already models — energy,
@@ -52,7 +58,7 @@ export const BOARD = Object.freeze({
     people: Object.freeze({ a: { label: 'לשבת לקפה ביחד', cost: 25, energy: 1 }, b: { label: 'להגיד שלום ולהמשיך' } }),
   }),
   /** the two ways of a chapter's own square (RULES ≥ 6) — kept apart so that the squares of rules 5 are exactly the four above */
-  chapterChoices: Object.freeze({ branchday: Object.freeze({ a: { label: 'לשבת עם המנהל על הספרים', cost: 20, energy: -1 }, b: { label: 'לסמוך עליו ולהמשיך' } }), staffday: Object.freeze({ a: { label: 'לשבת עם הצוות על קפה', cost: 30, energy: 1 }, b: { label: 'לבדוק את הקופה ולהמשיך' } }), ptn: Object.freeze({ a: { label: 'לשבת עם השותף על המספרים', energy: -1, sync: true }, b: { label: 'להשאיר את זה לטלפון' } }) }),
+  chapterChoices: Object.freeze({ branchday: Object.freeze({ a: { label: 'לשבת עם המנהל על הספרים', cost: 20, energy: -1 }, b: { label: 'לסמוך עליו ולהמשיך' } }), staffday: Object.freeze({ a: { label: 'לשבת עם הצוות על קפה', cost: 30, energy: 1 }, b: { label: 'לבדוק את הקופה ולהמשיך' } }), fam: Object.freeze({ a: { label: 'לשבת על התקציב של הבית', energy: -1, plan: true }, b: { label: 'להשאיר את זה לערב' } }), exp: Object.freeze({ a: { label: 'לדבר עם הלקוח ולבקש הפניות', energy: -1, check: true }, b: { label: 'להשאיר את זה למייל' } }), hom: Object.freeze({ a: { label: 'לצאת לראות דירה', energy: -1, view: true }, b: { label: 'להשאיר את זה לטלפון' } }), ptn: Object.freeze({ a: { label: 'לשבת עם השותף על המספרים', energy: -1, sync: true }, b: { label: 'להשאיר את זה לטלפון' } }) }),
   // RULES ≥ 5 — THE FIRST SIX TURNS OF A LIFE ARE SCHEDULED, NOT ROLLED (03-ECONOMY §20.3): the pawn visits, in order, a
   // meeting in the street (while the first job application is decided), the college, the bank, a small spend that is a
   // choice, the shop street and one more small choice — so each of the first thirty days has something to decide. The

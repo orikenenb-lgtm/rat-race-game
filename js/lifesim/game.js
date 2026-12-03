@@ -25,6 +25,10 @@ import { DESKS } from './scenes/desk.js';
 import * as invest from './sim/invest.js';
 import * as contracts from './sim/contracts.js';
 import * as partnership from './sim/partnership.js';
+import * as home from './sim/home.js';                                              // [ch7]
+import * as xp from './sim/export.js';                                              // [ch8]
+import * as fam from './sim/family.js';                                             // [ch9]
+import * as FT from './content/family.js';                                          // [ch9]
 import { OPTION_NAME, OPTION_LINE } from './content/partnership.js';
 import * as staff from './sim/staff.js';                 // [ch5]
 import * as branch from './sim/branch.js';               // [ch6]
@@ -32,7 +36,7 @@ import { DECISIONS as WORLD_DECISIONS } from './globe/decisions.js';
 import { worldView } from './globe/model.js';
 
 export const SCENES = Object.freeze({ shop, ...DESKS });                       // + the three desks of the first year (scenes/desk.js)
-export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers, ...invest.handlers, ...contracts.handlers, ...partnership.handlers, ...staff.handlers, ...branch.handlers });
+export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers, ...invest.handlers, ...contracts.handlers, ...partnership.handlers, ...staff.handlers, ...branch.handlers, ...xp.handlers, ...fam.handlers });      // [ch8] [ch9]
 
 /** Board-level decisions that need a confirmation (the same confirm → applying path as a scene decision). */
 const BOARD_DECISIONS = {
@@ -122,6 +126,76 @@ const answerLines = (a) => [a.snapshot, a.upside, a.risk, 'מה חסר כדי ל
  * once, and the answer is kept in state.advisor.answered. The id of the question is the topic and the situation it is asked
  * in: asking again while nothing changed opens the stored answer and costs nothing; cancelling costs nothing.
  */
+/** Chapter 8 (sim/export.js) [ch8]: the client abroad — an order (terms, freight, letter of credit, rate), a forward on an open balance, a cancellation before the goods arrive. Each one propose → confirm → apply once. */
+const XA = (a) => ({ pack: ['a', 'b', 'c'].includes(a && a.pack) ? a.pack : 'a', ship: a && a.ship === 'air' ? 'air' : 'sea', lc: !!(a && a.lc), hedge: !!(a && a.hedge) });
+const xProposal = (id, kind, args, label, lines) => ({ ok: true, proposal: { id, scene: 'board', instance: 'export', kind, args, label, lines, cost: { money: 0, days: 0 }, confirm: true, exit: false } });
+BOARD_DECISIONS['export-order'] = {
+  propose(st, args) { const a = XA(args), o = xp.currentOffer(st), q = xp.quote(st, o, a); if (!q.ok) return { ok: false, reason: q.reason, text: q.text }; const bad = xp.canOrder(st, q); if (bad) return { ok: false, reason: bad.reason, text: bad.text };
+    return xProposal('xord:' + o.n + ':' + a.pack + a.ship[0] + (q.lc ? 'l' : 'n') + (q.hedge ? 'h' : 'n'), 'export-order', { ...a, n: o.n }, 'לשלוח את ההזמנה', xp.sheet(st, o, q)); },
+  apply(st, p) { const o = xp.currentOffer(st), had = st.contracts.find((c) => c.ex && c.ex.n === p.args.n); if (!had && o.n !== p.args.n) return { ok: false, reason: 'stale', text: 'ההצעה שעל השולחן כבר לא אותה הצעה.' }; const r = xp.order(st, had ? xp.offerOf(st, p.args.n) : o, p.args); return r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text }; },
+};
+BOARD_DECISIONS['export-skip'] = {
+  propose(st) { const o = xp.currentOffer(st); if (!xp.opened(st)) return { ok: false, reason: 'closed', text: 'אין הצעה.' }; return xProposal('xskip:' + o.n, 'export-skip', { n: o.n }, 'לדחות את ההצעה', ['ההצעה הזאת נשארת בלי תשובה, ואחריה תגיע הצעה אחרת מהלקוח. לא נרשם שום חיוב.']); },
+  apply(st, p) { const r = xp.skip(st, p.args.n); return { ok: true, result: r }; },
+};
+BOARD_DECISIONS['export-hedge'] = {
+  propose(st, args) { const c = args && typeof args.id === 'string' ? contracts.contractOf(st, args.id) : null, lines = c && c.kind === 'export' ? xp.hedgeSheet(st, c) : null; if (!lines) { const q = c ? xp.hedgeQuote(st, c) : { reason: 'no-order', text: 'אין הזמנה כזאת.' }; return { ok: false, reason: q.reason, text: q.text }; }
+    return xProposal('xhedge:' + c.id, 'export-hedge', { id: c.id }, 'לקבע שער', lines); },
+  apply(st, p) { const r = xp.hedge(st, p.args.id); return r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text }; },
+};
+BOARD_DECISIONS['export-cancel'] = {
+  propose(st, args) { const c = args && typeof args.id === 'string' ? contracts.contractOf(st, args.id) : null, lines = c && c.kind === 'export' ? xp.cancelSheet(st, c) : null; if (!lines) return { ok: false, reason: 'late', text: 'אפשר לבטל רק לפני שהמשלוח מגיע ללקוח.' };
+    return xProposal('xcancel:' + c.id, 'export-cancel', { id: c.id }, 'לבטל את ההזמנה', lines); },
+  apply(st, p) { const r = xp.cancel(st, p.args.id); return r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text }; },
+};
+/** Chapter 9 (sim/family.js) [ch9]: the household's decisions — a leave, a policy, the child's monthly deposit and taking it out, the family paper, ending a policy or the parents' help. Each one propose → confirm → apply once. */
+const fProposal = (id, kind, args, label, lines) => ({ ok: true, proposal: { id, scene: 'board', instance: 'family', kind, args, label, lines, cost: { money: 0, days: 0 }, confirm: true, exit: false } });
+const fRes = (r) => (r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text });
+BOARD_DECISIONS['fam-leave'] = { propose(st, args) { const n = (args && args.months) | 0, q = fam.leaveQuote(st, n); return q.ok ? fProposal('fleave:' + n, 'fam-leave', { months: n }, 'להזמין חופשת לידה', FT.leaveSheet(q)) : fRes(q); }, apply(st, p) { return fRes(fam.leave(st, p.args.months)); } };
+BOARD_DECISIONS['fam-insure'] = { propose(st, args) { const prod = args && typeof args.prod === 'string' ? args.prod : '', q = fam.insQuote(st, prod); return q.ok ? fProposal('fins:' + prod, 'fam-insure', { prod }, 'לחתום על ' + FT.PROD[prod].name, FT.insSheet(q)) : fRes(q); }, apply(st, p) { return fRes(fam.insure(st, p.args.prod)); } };
+BOARD_DECISIONS['fam-save'] = { propose(st, args) { const l = (args && args.level) | 0, q = fam.saveQuote(st, l); return q.ok ? fProposal('fsave:' + l, 'fam-save', { level: l }, l ? 'לקבוע הפקדה חודשית לילד' : 'לעצור את ההפקדה לילד', FT.saveSheet(q)) : fRes(q); }, apply(st, p) { return fRes(fam.setSave(st, p.args.level)); } };
+BOARD_DECISIONS['fam-takeout'] = { propose(st) { const q = fam.takeOutQuote(st); return q.ok ? fProposal('fout:' + q.balance, 'fam-takeout', {}, 'למשוך את החיסכון של הילד', FT.takeOutSheet(q)) : fRes(q); }, apply(st) { return fRes(fam.takeOut(st)); } };
+BOARD_DECISIONS['fam-doc'] = { propose(st) { const q = fam.docQuote(st); return q.ok ? fProposal('fdoc', 'fam-doc', {}, 'לחתום על מסמך הסדרים משפחתי', FT.docSheet(q)) : fRes(q); }, apply(st) { return fRes(fam.signDoc(st)); } };
+BOARD_DECISIONS['fam-end'] = { propose(st, args) { const id = args && typeof args.id === 'string' ? args.id : '', lines = fam.endSheet(st, id); return lines ? fProposal('fend:' + id, 'fam-end', { id }, 'לסיים את ההתחייבות', lines) : { ok: false, reason: 'no-contract', text: 'אין התחייבות פעילה כזאת.' }; }, apply(st, p) { return fRes(fam.endOne(st, p.args.id)); } };
+/** Chapter 7 (sim/home.js) [ch7]: the home's decisions — a purchase, the written decision to keep renting, an inspection, a refinancing, a sale, a repair. Each one propose → confirm → apply once. */
+const HOM_ARGS = (a) => ({ track: ['prime', 'fixed', 'cpi'].includes(a && a.track) ? a.track : 'prime', months: [180, 240, 300].includes(a && a.months) ? a.months : 240, downBp: Number.isSafeInteger(a && a.downBp) ? a.downBp : null, checked: !!(a && a.checked) });
+const homProposal = (id, kind, args, label, lines) => ({ ok: true, proposal: { id, scene: 'board', instance: 'home', kind, args, label, lines, cost: { money: 0, days: 0 }, confirm: true, exit: false } });
+BOARD_DECISIONS['home-buy'] = {
+  propose(st, args) { const a = HOM_ARGS(args), o = home.currentOffer(st), q = home.quote(st, o, a); if (!q.ok) return { ok: false, reason: q.reason, text: q.text };
+    return homProposal('hbuy:' + o.n + ':' + a.track + ':' + a.months + ':' + q.downBp + ':' + (a.checked ? 1 : 0), 'home-buy', { ...a, n: o.n }, 'לקנות את הדירה', home.sheet.buy(q)); },
+  apply(st, p) { const o = home.currentOffer(st); if (o.n !== p.args.n) return { ok: false, reason: 'stale', text: 'הדירה שעל השולחן כבר לא אותה דירה.' }; const r = home.buy(st, o, p.args); return r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text }; },
+};
+BOARD_DECISIONS['home-rent'] = {
+  propose(st) { const o = home.currentOffer(st), q = home.quote(st, o, {}); if (!q.offer) return { ok: false, reason: q.reason, text: q.text };
+    return homProposal('hrent:' + o.n, 'home-rent', { n: o.n }, 'להמשיך לשכור', home.sheet.rent(q)); },
+  apply(st, p) { const o = home.currentOffer(st); if (o.n !== p.args.n) return { ok: false, reason: 'stale', text: 'הדירה שעל השולחן כבר לא אותה דירה.' }; const r = home.decideRent(st); return r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: 'אי אפשר להחליט כך עכשיו.' }; },
+};
+BOARD_DECISIONS['home-inspect'] = {
+  propose(st) { const o = home.currentOffer(st), fee = home.inspectionFee(st), done = st.world.home && st.world.home.insp === o.n;
+    if (done) return { ok: false, reason: 'done', text: 'הדירה הזאת כבר נבדקה.' };
+    return homProposal('hinsp:' + o.n, 'home-inspect', { n: o.n }, 'בדיקת מהנדס', [`בדיקה של ${o.name}: ${fmt(fee)}.`, 'הבדיקה מראה אם יש ליקוי בדירה. ליקוי שנמצא לפני הקנייה מוריד 80% מעלות התיקון מהמחיר; ליקוי שלא נבדק יוצא בחודשים שאחרי הקנייה.']); },
+  apply(st, p) { const o = home.currentOffer(st); if (o.n !== p.args.n) return { ok: false, reason: 'stale', text: 'הדירה שעל השולחן כבר לא אותה דירה.' }; const r = home.inspect(st, o.n); return r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text }; },
+};
+BOARD_DECISIONS['home-refi'] = {
+  propose(st, args) { const t = ['prime', 'fixed', 'cpi'].includes(args && args.track) ? args.track : 'prime', q = home.refiQuote(st, t); if (!q.ok) return { ok: false, reason: q.reason, text: q.text };
+    return homProposal('hrefi:' + t + ':' + q.balance, 'home-refi', { track: t }, 'למחזר את המשכנתה', home.sheet.refi(q)); },
+  apply(st, p) { const r = home.refinance(st, p.args.track); return r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text }; },
+};
+BOARD_DECISIONS['home-sell'] = {
+  propose(st, args) { const quick = !!(args && args.quick), q = home.sellQuote(st, quick); if (!q.ok) return { ok: false, reason: q.reason, text: q.text };
+    return homProposal('hsell:' + (quick ? 'q' : 'n'), 'home-sell', { quick }, quick ? 'למכור מהר' : 'למכור', home.sheet.sell(q, { quick, range: q.range })); },
+  apply(st, p) { const r = home.sell(st, !!p.args.quick); return r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text }; },
+};
+BOARD_DECISIONS['home-unlist'] = {
+  propose(st) { const p = home.homeOf(st); if (!p || p.status !== 'listed') return { ok: false, reason: 'not-listed', text: 'הדירה לא מוצעת למכירה.' };
+    return homProposal('hunl:' + p.id + ':' + p.listing.since, 'home-unlist', {}, 'להוריד מהשוק', ['הדירה יורדת מהשוק ונשארת שלך. מכירה חדשה תהיה החלטה חדשה.']); },
+  apply(st) { const r = home.unlistHome(st); return r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text }; },
+};
+BOARD_DECISIONS['home-repair'] = {
+  propose(st) { const p = home.homeOf(st); if (!p || !p.request) return { ok: false, reason: 'no-request', text: 'אין תיקון שמחכה.' };
+    return homProposal('hrep:' + p.id + ':' + p.request.since, 'home-repair', {}, 'לתקן עכשיו', [`התיקון עולה ${fmt(p.request.cost)}.`, p.care === 'prompt' ? 'אם לא מתקנים עכשיו, התיקון משולם ביום החיובים הבא.' : 'תיקון שמחכה יותר מדי עולה 30% יותר.']); },
+  apply(st) { const r = home.repairNow(st); return r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: 'אין תיקון שמחכה.' }; },
+};
 BOARD_DECISIONS.consult = {
   propose(st, args) {
     const topic = args.topic, T = typeof topic === 'string' && Object.prototype.hasOwnProperty.call(advisor.TOPICS, topic) ? advisor.TOPICS[topic] : null;
@@ -189,6 +263,9 @@ export function boardView(st) {
     advisor: { left: advisor.left(st), quota: st.advisor.quota, used: st.advisor.used, topics: Object.keys(advisor.TOPICS).map((id) => ({ id, label: advisor.TOPICS[id].label, question: advisor.TOPICS[id].question })),
       answers: Object.keys(st.advisor.answered).map((id) => ({ id, topic: st.advisor.answered[id].topic, month: st.advisor.answered[id].m, answer: st.advisor.answered[id].answer })).slice(-6),
       milestones: advisor.milestoneList(st), help: advisor.helpTopics() },
+    ...(st.world && st.world.opened && st.world.opened[7] != null ? { home: home.view(st) } : {}),      // [ch7]
+    ...(fam.stateOf(st) ? { family: fam.view(st) } : {}),      // [ch9]
+    ...(xp.opened(st) || (Array.isArray(st.contracts) && st.contracts.some((c) => c && c.kind === 'export')) ? { xport: xp.view(st) } : {}),      // [ch8]
     ...(Array.isArray(st.contracts) && st.contracts.length ? (() => { const pv = partnership.view(st); return pv.active || pv.proposals.length ? { partnership: pv } : {}; })() : {}),
     ...(branch.branchOf(st) ? { branch: branch.view(st) } : {}),           // chapter 6: the second branch (sim/branch.js view)
     chapter: currentChapter(st),           // the goals of the chapter BEING PLAYED with what exactly is counted (rows[]); .chapter is its number

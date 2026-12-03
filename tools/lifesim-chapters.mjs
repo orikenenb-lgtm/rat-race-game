@@ -42,6 +42,11 @@ import * as PT from '../js/lifesim/sim/partnership.js';
 import * as SF from '../js/lifesim/sim/staff.js';
 import * as BR from '../js/lifesim/sim/branch.js';          // [ch6]
 import { monthlyOutgo } from '../js/lifesim/sim/credit.js';
+import * as HM from '../js/lifesim/sim/home.js';                       // [ch7]
+import * as CHAP from '../js/lifesim/content/chapters/index.js';      // [ch7] the seam: chapters 5 and 6 are built on other branches
+import { seamOpen } from '../js/lifesim/sim/chapters.js';            // [ch7]
+import * as XP from '../js/lifesim/sim/export.js';                    // [ch8]
+import * as FM from '../js/lifesim/sim/family.js';                    // [ch9]
 
 const G = L.game, P = L.property, S = (x) => x * 100;
 /** A fixed number in [0, 1) for a seed, a tag and a month — the "whim" of a human-like style. */
@@ -310,40 +315,101 @@ function branchStep(st, style) {
   if (a.months >= 3 && !a.br.promo && sty !== 'greedy' && a.months <= 5) BR.promo(st);
   void age;
 }
+
+/** [ch7] CHAPTER 7 — what each style does with the home sheet (sim/home.js), reading only what the board shows (HM.view): cautious looks twice, has the engineer check it and buys on a fixed rate only with eight months in hand
+ *  (else writes down that it keeps renting); steady buys on a fixed rate with five months left over, or writes the decision down after three looks; spender with two months, fixed; greedy the prime-linked track,
+ *  the longest term, the smallest own share, no check, one month left over; random by whim. Whoever owns refinances once (cautious/steady: when the prime has risen a point; greedy never), repairs now (cautious, steady)
+ *  or lets it wait (greedy, random half). */
+function homeStep(st, style, mem) {
+  const w = st.world; if (!w.opened || w.opened[7] == null) return;
+  const v = HM.view(st), outgo = Math.max(1, L.view(st).outgo), K = L.ECON.v6.home;
+  if (v.owner) {
+    if (v.request && (style === 'cautious' || style === 'steady' || style === 'spender' || (style === 'random' && whim(st, 'rep') < 0.5))) HM.repairNow(st);
+    if (!v.refiUsed && v.loan && v.loan.track === 'prime' && (style === 'cautious' || style === 'steady') && st.macro.primeBp >= (v.primeAt || 0) + 100) { const q = HM.refiQuote(st, 'fixed'); if (q.ok && st.household.cash >= q.fee + outgo * 3) HM.refinance(st, 'fixed'); }
+    return;
+  }
+  if (v.decision) return;
+  if (v.canView && (mem.looks || 0) < 6 && (style !== 'cautious' || st.month % 2 === 0) && !(style === 'random' && whim(st, 'look') < 0.4)) { HM.viewing(st); mem.looks = (mem.looks || 0) + 1; }
+  const o = HM.currentOffer(st), look = style === 'cautious' || (style === 'steady' && whim(st, 'look7') < 0.5);
+  if (look && !v.inspected) HM.inspect(st);
+  const opt = style === 'greedy' ? { track: 'prime', months: 300, downBp: HM.minDownBp(st) } : { track: 'fixed', months: 240, checked: look };
+  const q = HM.quote(st, o, opt), left = q.ok ? st.household.cash - q.cash : 0, need = { cautious: 8, steady: 5, spender: 2, greedy: 1, random: 2 }[style] || 5;
+  if (q.ok && left >= outgo * need && !(style === 'random' && whim(st, 'buy7') < 0.5)) { HM.buy(st, o, opt); mem.bought = true; return; }
+  const waited = mem.looks || 0;
+  if (waited >= 3 && style !== 'greedy' && !(style === 'random' && whim(st, 'rent7') < 0.5)) HM.decideRent(st);
+  else if (waited >= 6 && style === 'greedy') HM.decideRent(st);
+}
+/** [ch8] CHAPTER 8 — what each style does with the client abroad (sim/export.js), reading only what the board shows (XP.view): cautious asks for the client's record first, takes the 50 % advance, ships by sea, adds a letter of credit
+ *  when the record is the weak one and fixes the rate, and orders only with four months in hand (it passes the offers that ask for ninety days); steady takes the 30 % advance and fixes the rate half the time (hash), with two months in hand;
+ *  spender takes the 50 % advance, no extras, one month in hand; greedy takes the terms the client asks for (even ninety days with nothing), no extras, air when the client asked for 30, and orders with whatever is left; random by whim. */
+function exportStep(st, style, mem) {
+  const w = st.world; if (!w.opened || w.opened[8] == null) return;
+  const v = XP.view(st); if (!v.on) return;
+  const o = v.offer, outgo = Math.max(1, L.view(st).outgo), pack = { cautious: 'a', steady: 'b', spender: 'a', greedy: o.ask === 30 ? 'a' : o.ask === 60 ? 'b' : 'c', random: ['a', 'b', 'c'][Math.floor(whim(st, 'xpk' + o.n) * 3)] }[style] || 'a';
+  if (style === 'cautious' && !o.checked) XP.check(st);
+  const rec = style === 'cautious' ? XP.offerOf(st, o.n).rec : 1, cur = XP.currentOffer(st);
+  const hedge = style === 'cautious' || (style === 'steady' && whim(st, 'xph' + o.n) < 0.5) || (style === 'random' && whim(st, 'xph' + o.n) < 0.3), lc = style === 'cautious' ? rec === 2 : false;
+  const a = { pack, ship: style === 'greedy' && o.ask === 30 ? 'air' : 'sea', lc, hedge }, q = XP.quote(st, cur, a), need = { cautious: 4, steady: 2, spender: 1, greedy: 0.3, random: 1.5 }[style] || 2;
+  if ((style === 'cautious' && o.ask === 90) || (style === 'random' && whim(st, 'xps' + o.n) < 0.25)) { XP.skip(st, o.n); return; }
+  if (!q.ok || XP.canOrder(st, q) || st.household.cash + q.advNet - q.outlay < outgo * need) { if (!q.ok || (XP.canOrder(st, q) || {}).reason === 'cannot-afford') { mem.xwait = (mem.xwait || 0) + 1; if (mem.xwait >= 3) { XP.skip(st, o.n); mem.xwait = 0; } } return; }
+  mem.xwait = 0; XP.order(st, cur, a); mem.orders = (mem.orders || 0) + 1;
+}
+/** [ch9] CHAPTER 9 — what each style does with the household (sim/family.js), reading only what the board shows (FM.view): cautious signs the family paper, sets the large monthly deposit for the child, takes the wide policy and three months of leave and
+ *  keeps a cushion; steady signs the paper, the middle deposit, the basic policy and two months of leave; spender signs nothing, a small deposit, no policy, one month of leave; greedy signs the paper (it is cheap), the small deposit and the basic policy, no leave,
+ *  and keeps almost no cushion (its cash goes to the market); random by whim. A decision is made only when the account can bear it (a month of the household's costs stays). */
+function familyStep(st, style, mem) {
+  const w = st.world; if (!w.opened || w.opened[9] == null) return;
+  const v = FM.view(st); if (!v.on) return;
+  const cfg = { cautious: { doc: 1, save: 3, ins: 'p2', leave: 3, keep: 3 }, steady: { doc: 1, save: 2, ins: 'p1', leave: 2, keep: 2 }, spender: { doc: 0, save: 1, ins: null, leave: 1, keep: 1 }, greedy: { doc: 1, save: 2, ins: 'p1', leave: 0, keep: 2 },
+    random: { doc: whim(st, 'fd') < 0.5 ? 1 : 0, save: Math.floor(whim(st, 'fs') * 4), ins: whim(st, 'fi') < 0.4 ? 'p1' : whim(st, 'fi') < 0.6 ? 'p2' : null, leave: Math.floor(whim(st, 'fl') * 4), keep: 1.5 } }[style] || { doc: 1, save: 1, ins: 'p1', leave: 1, keep: 2 };
+  const own = Math.max(1, v.own), cash = st.household.cash;
+  if (cfg.leave && !v.leave.booked && v.leave.can) FM.leave(st, cfg.leave);
+  if (cfg.doc && !v.doc.done && v.doc.can && cash >= v.doc.fee + own * cfg.keep) FM.signDoc(st);
+  if (cfg.ins && !v.ins.active && cash >= own * (cfg.keep + 1) && !(mem.famIns >= 1)) { const r = FM.insure(st, cfg.ins); if (r.ok) mem.famIns = (mem.famIns || 0) + 1; }
+  const lvl = cash >= own * (cfg.keep + 1) ? cfg.save : v.save.level > 0 && cash < own * cfg.keep ? 0 : v.save.level;
+  if (lvl !== v.save.level) FM.setSave(st, lvl);
+}
 /** One life. → {opened:{2: month|null, 3: month|null}, done3: month|null, healthy, end:{…}}. opt.story: the story hook of the
  *  game runs every pay day (the default since rules 5); false: the economy alone (`hooks: {}`), the comparison column. */
 export function life(seed, bg, track, months, style = 'steady', opt = {}) {
   const st = L.generateOpening(seed, { bg, ...(opt.rules ? { rules: opt.rules } : {}) }), mem = {}, story = opt.story !== false, env = story ? undefined : { hooks: {} };
-  let bad = 0, low = st.household.cash;
-  for (let m = 0; m < months && st.status === 'active'; m++) {
+  let bad = 0, low = st.household.cash, halt = false;
+  const TOP = opt.ch9 ? 9 : opt.ch8 ? 8 : opt.ch7 ? 7 : 0, T7 = TOP ? CHAP.CHAPTERS.map((c) => (c.n >= 5 && c.n < TOP ? Object.freeze({ ...c, status: 'built', goals: CHAP.CHAPTERS[3].goals, fromRules: 6 }) : c)) : null, seam = (fn) => (T7 ? CHAP.withChapters(T7, fn) : fn());      // [ch7] opt.ch7: chapters 5 and 6 stand as copies of chapter 4's goals and chapter 7 opens when chapter 4 is done
+  for (let m = 0; m < months && st.status === 'active' && !halt; m++) seam(() => {
     delete st.plan.move; Object.assign(st.plan, monthlyPlan(st, track, mem, style, opt));
-    if (story) { answerCard(st, style, mem); partnerStep(st, style); staffStep(st, style); branchStep(st, style); }
+    if (T7 && st.world.opened[TOP] == null && st.world.goals[4] && st.world.goals[4].completed != null) { seamOpen(st, TOP); mem.open7 = st.month; }      // [ch7] [ch8] TOP: the chapter the seam opens
+    if (story) { answerCard(st, style, mem); partnerStep(st, style); if (!T7) { staffStep(st, style); branchStep(st, style); } if (!T7 || TOP === 7) homeStep(st, style, mem); if (!T7 || TOP === 8) exportStep(st, style, mem); if (!T7 || TOP === 9) familyStep(st, style, mem); }      // real order: every step acts only once its chapter is open; the seam (--ch7/8/9=on) keeps the old isolated measurement
     if (BR.branchOf(st) && BR.branchOf(st).br.visit > 0) st.plan.side = Math.min(3, Math.max(st.plan.side | 0, BR.branchOf(st).br.visit + BR.branchOf(st).br.visit + 0 + (BR.branchOf(st).br.site === 'far' ? 1 : 0)) );
     decide(st, track, mem, style, opt);
     G.advance(st, L.CAL.monthDays, env);
-    if (opt.stop && opt.stop(st)) break;                     // [ch5] a caller that plays on from a state (tools/lifesim-ch5.mjs)
+    if (opt.stop && opt.stop(st)) { halt = true; return; }                     // [ch5] a caller that plays on from a state (tools/lifesim-ch5.mjs)
     if (st.household.cash < low) low = st.household.cash;
     if (m % 12 === 11 && L.problems(st).length) bad++;
-  }
+  });
   const w = st.world, g3 = w.goals[3];
   if (opt.peek) opt.peek(st, mem);
-  const g4 = w.goals[4], g5 = w.goals[5];
-  const g6 = w.goals[6];
-  return { opened6: w.opened[6] == null ? null : w.opened[6], done6: g6 && g6.completed != null ? g6.completed : null, g6: g6 ? Object.keys(g6.done) : [], br6: w.branch ? w.branch.round : 0, brRun6: w.branch ? w.branch.c.best : 0, brClosed6: w.branch ? w.branch.c.closed : 0, opened5: w.opened[5] == null ? null : w.opened[5], done5: g5 && g5.completed != null ? g5.completed : null, g5: g5 ? Object.keys(g5.done) : [], hired5: w.staff ? w.staff.c.hired : 0, opened4: w.opened[4] == null ? null : w.opened[4], done4: g4 && g4.completed != null ? g4.completed : null, partnered: PT.view(st).proposals.length + (st.contracts || []).filter((c) => c.kind === 'partnership' && c.status !== 'proposed' && c.status !== 'declined').length, g4: g4 ? Object.keys(g4.done) : [],
-    opened2: w.opened[2] == null ? null : w.opened[2], opened3: w.opened[3] == null ? null : w.opened[3], done3: g3 && g3.completed != null ? g3.completed : null, bad: bad + (L.problems(st).length ? 1 : 0),
+  const g4 = w.goals[4], g5 = w.goals[5], g6 = w.goals[6], g7 = w.goals[7], g8 = w.goals[8], g9 = w.goals[9];
+  return { path6: g6 ? (g6.c.path6 | 0) : 0, opened6: w.opened[6] == null ? null : w.opened[6], done6: g6 && g6.completed != null ? g6.completed : null, g6: g6 ? Object.keys(g6.done) : [], br6: w.branch ? w.branch.round : 0, brRun6: w.branch ? w.branch.c.best : 0, brClosed6: w.branch ? w.branch.c.closed : 0, opened5: w.opened[5] == null ? null : w.opened[5], done5: g5 && g5.completed != null ? g5.completed : null, g5: g5 ? Object.keys(g5.done) : [], hired5: w.staff ? w.staff.c.hired : 0, opened4: w.opened[4] == null ? null : w.opened[4], done4: g4 && g4.completed != null ? g4.completed : null, partnered: PT.view(st).proposals.length + (st.contracts || []).filter((c) => c.kind === 'partnership' && c.status !== 'proposed' && c.status !== 'declined').length, g4: g4 ? Object.keys(g4.done) : [],
+    opened2: w.opened[2] == null ? null : w.opened[2], opened3: w.opened[3] == null ? null : w.opened[3], done3: g3 && g3.completed != null ? g3.completed : null, bad: bad + (seam(() => L.problems(st).length) ? 1 : 0),
     nw: L.netWorth(st), written: st.record.written || 0, top: w.career.top, cert: Object.keys(w.certs).length > 0, props: w.props.length, sold: w.props.filter((p) => p.status === 'sold').length, fund: w.fund.units > 0, arr: st.record.arrangements, nb: mem.nb || 0, forced: w.props.filter((p) => p.sold && p.sold.lender).length, enforced: st.record.enforced || 0, debt: L.liabilities(st),
-    g2: w.goals[2] ? Object.keys(w.goals[2].done) : [], g3: g3 ? Object.keys(g3.done) : [] };
+    g2: w.goals[2] ? Object.keys(w.goals[2].done) : [], g3: g3 ? Object.keys(g3.done) : [],
+    opened7: w.opened[7] == null ? null : w.opened[7], done7: g7 && g7.completed != null ? g7.completed : null, g7: g7 ? Object.keys(g7.done) : [], bought7: !!mem.bought, home7: (w.props || []).some((p) => p.home && p.status !== 'sold'),      // [ch7]
+    opened8: w.opened[8] == null ? null : w.opened[8], done8: g8 && g8.completed != null ? g8.completed : null, g8: g8 ? Object.keys(g8.done) : [], opened9: w.opened[9] == null ? null : w.opened[9], done9: g9 && g9.completed != null ? g9.completed : null, g9: g9 ? Object.keys(g9.done) : [], fam9: w.fam ? { doc: w.fam.will != null, lvl: w.fam.sv.lvl, ins: !!FM.activePolicy(st), leave: !!w.fam.leave, gap: !!w.fam.gap } : null, plan9: g9 ? g9.c.fam | 0 : 0,
+    orders8: mem.orders || 0, prot8: XP.protectedDone(st), wo8: XP.writtenOff(st) > 0 };      // [ch8]
 }
 const median = (a) => { if (!a.length) return null; const s = a.slice().sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
 const pctl = (a, q) => { const s = a.slice().sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * q))] : null; };
 export const STYLES = ['steady', 'spender', ...HUMAN];
-export function run({ seeds = 500, months = 144, from = 1, styles = STYLES, tracks = TRACKS, bgs = BGS, story = true, rules = 0, room = true, nonbank = true } = {}) {
+export function run({ seeds = 500, months = 144, from = 1, styles = STYLES, tracks = TRACKS, bgs = BGS, story = true, rules = 0, room = true, nonbank = true, ch7 = false, ch8 = false, ch9 = false } = {}) {
   const out = { note: 'chapters 1–3, scripted lives through the real engine (tools/lifesim-chapters.mjs)', seeds, months, story: story ? 'on' : 'off', rules: rules || L.ECON.rules, rows: [], unhealthy: 0, lives: 0 };
   for (const style of styles) for (const track of tracks) for (const bg of bgs) {
-    const r = []; for (let s = from; s < from + seeds; s++) r.push(life(s, bg, track, months, style, { story, rules, room, nonbank }));
+    const r = []; for (let s = from; s < from + seeds; s++) r.push(life(s, bg, track, months, style, { story, rules, room, nonbank, ch7, ch8, ch9 }));
     const pctOf = (f, g) => { const d = r.filter(g); return d.length ? Math.round(d.filter(f).length * 1000 / d.length) / 10 : null; }, pct = (f) => Math.round(r.filter(f).length * 1000 / r.length) / 10, miss = (key, ids) => Object.fromEntries(ids.map((id) => [id, Math.round(r.filter((x) => x.opened2 != null && (key === 'g2' || x.opened3 != null) && !x[key].includes(id)).length * 1000 / Math.max(1, r.filter((x) => x.opened2 != null && (key === 'g2' || x.opened3 != null)).length)) / 10]));
     out.unhealthy += r.reduce((s, x) => s + x.bad, 0); out.lives += r.length;
-    out.rows.push({ style, track, bg, story: out.story, ch6: pct((x) => x.opened6 != null), n6: r.filter((x) => x.opened6 != null).length, done6: pctOf((x) => x.done6 != null, (x) => x.opened6 != null), branched6: pctOf((x) => x.br6 > 0, (x) => x.opened6 != null), run6: pctOf((x) => x.brRun6 >= 6, (x) => x.opened6 != null), closed6: pctOf((x) => x.brClosed6 > 0, (x) => x.br6 > 0),
+    const r7 = r.filter((x) => x.opened7 != null), g7 = (id) => (r7.length ? Math.round(r7.filter((x) => !x.g7.includes(id)).length * 1000 / r7.length) / 10 : null);      // [ch7]
+    const r9 = r.filter((x) => x.opened9 != null), g9 = (id) => (r9.length ? Math.round(r9.filter((x) => !x.g9.includes(id)).length * 1000 / r9.length) / 10 : null);      // [ch9]
+    const r8 = r.filter((x) => x.opened8 != null), g8 = (id) => (r8.length ? Math.round(r8.filter((x) => !x.g8.includes(id)).length * 1000 / r8.length) / 10 : null);      // [ch8]
+    out.rows.push({ ...(ch9 ? { n9: r9.length, done9: r9.length ? Math.round(r9.filter((x) => x.done9 != null).length * 1000 / r9.length) / 10 : null, ins9: r9.length ? Math.round(r9.filter((x) => x.fam9 && x.fam9.ins).length * 1000 / r9.length) / 10 : null, doc9: r9.length ? Math.round(r9.filter((x) => x.fam9 && x.fam9.doc).length * 1000 / r9.length) / 10 : null, missing9: Object.fromEntries(['plan', 'kidsave', 'reserve', 'clean', 'sources', 'grow'].map((id) => [id, g9(id)])) } : {}), ...(ch8 ? { n8: r8.length, done8: r8.length ? Math.round(r8.filter((x) => x.done8 != null).length * 1000 / r8.length) / 10 : null, ord8: r8.length ? Math.round(r8.reduce((t, x) => t + x.orders8, 0) * 10 / r8.length) / 10 : null, wo8: r8.length ? Math.round(r8.filter((x) => x.wo8).length * 1000 / r8.length) / 10 : null, missing8: Object.fromEntries(['export', 'expo', 'sources', 'reserve', 'clean', 'grow'].map((id) => [id, g8(id)])) } : {}), ...(ch7 ? { n7: r7.length, done7: r7.length ? Math.round(r7.filter((x) => x.done7 != null).length * 1000 / r7.length) / 10 : null, home7: r7.length ? Math.round(r7.filter((x) => x.home7).length * 1000 / r7.length) / 10 : null, bought7: r7.length ? Math.round(r7.filter((x) => x.bought7).length * 1000 / r7.length) / 10 : null, missing7: Object.fromEntries(['home', 'lead', 'sources', 'reserve', 'clean', 'grow'].map((id) => [id, g7(id)])) } : {}), style, track, bg, story: out.story, path6: pctOf((x) => x.path6 === 1, (x) => x.done6 != null), path6t: pctOf((x) => x.path6 === 3, (x) => x.done6 != null), path6r: pctOf((x) => x.path6 === 2, (x) => x.done6 != null), ch6: pct((x) => x.opened6 != null), n6: r.filter((x) => x.opened6 != null).length, done6: pctOf((x) => x.done6 != null, (x) => x.opened6 != null), branched6: pctOf((x) => x.br6 > 0, (x) => x.opened6 != null), run6: pctOf((x) => x.brRun6 >= 6, (x) => x.opened6 != null), closed6: pctOf((x) => x.brClosed6 > 0, (x) => x.br6 > 0),
       missing6: Object.fromEntries(['runs', 'both', 'alive', 'cushion', 'clean', 'grow'].map((id) => [id, (() => { const d = r.filter((x) => x.opened6 != null); return d.length ? Math.round(d.filter((x) => !x.g6.includes(id)).length * 1000 / d.length) / 10 : null; })()])),
       ch5: pct((x) => x.opened5 != null), n5: r.filter((x) => x.opened5 != null).length, done5: pctOf((x) => x.done5 != null, (x) => x.opened5 != null), hired5: pctOf((x) => x.hired5 > 0, (x) => x.opened5 != null), missing5: Object.fromEntries(['payroll', 'tenure', 'cushion', 'clean', 'grow', 'steady'].map((id) => [id, (() => { const d = r.filter((x) => x.opened5 != null); return d.length ? Math.round(d.filter((x) => !x.g5.includes(id)).length * 1000 / d.length) / 10 : null; })()])), ch2: pct((x) => x.opened2 != null), ch3: pct((x) => x.opened3 != null), ch4: pct((x) => x.opened4 != null), done4: pctOf((x) => x.done4 != null, (x) => x.opened4 != null), partnered: pctOf((x) => x.partnered > 0, (x) => x.opened4 != null), n4: r.filter((x) => x.opened4 != null).length, done3: pct((x) => x.done3 != null),
       m2: median(r.filter((x) => x.opened2 != null).map((x) => x.opened2)), m3: median(r.filter((x) => x.opened3 != null).map((x) => x.opened3)), mDone3: median(r.filter((x) => x.done3 != null).map((x) => x.done3)),
@@ -365,12 +431,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const sa = process.argv.find((x) => x.startsWith('--styles=')), ta = process.argv.find((x) => x.startsWith('--out='));
   const list = (k, d) => { const a = process.argv.find((x) => x.startsWith('--' + k + '=')); return a ? a.split('=')[1].split(',') : d; };
   const sm = (process.argv.find((x) => x.startsWith('--story=')) || '--story=on').split('=')[1];      // on (the default measurement) | off (the economy alone)
-  const t0 = Date.now(), out = run({ seeds: arg('seeds', 500), months: arg('months', 144), from: arg('from', 1), styles: sa ? sa.split('=')[1].split(',') : STYLES, tracks: list('tracks', TRACKS), bgs: list('bgs', BGS), story: sm !== 'off', rules: arg('rules', 0), nonbank: !process.argv.includes('--nonbank=off'), room: process.argv.includes('--room=off') ? false : process.argv.includes('--room=always') ? 'always' : process.argv.includes('--room=stay') ? 'stay' : true });
+  const t0 = Date.now(), out = run({ seeds: arg('seeds', 500), months: arg('months', 144), from: arg('from', 1), styles: sa ? sa.split('=')[1].split(',') : STYLES, tracks: list('tracks', TRACKS), bgs: list('bgs', BGS), story: sm !== 'off', rules: arg('rules', 0), ch7: process.argv.includes('--ch7=on'), ch8: process.argv.includes('--ch8=on'), ch9: process.argv.includes('--ch9=on'), nonbank: !process.argv.includes('--nonbank=off'), room: process.argv.includes('--room=off') ? false : process.argv.includes('--room=always') ? 'always' : process.argv.includes('--room=stay') ? 'stay' : true });
   if (ta) writeFileSync(ta.split('=')[1], JSON.stringify(out) + '\n');
   console.log(table(out));
   for (const r of out.rows) console.log(r.style.padEnd(9) + r.track.padEnd(10) + r.bg.padEnd(8) + 'missing in ch2 (% of lives in it): ' + JSON.stringify(r.missing2) + '  ch3: ' + JSON.stringify(r.missing3) + '  ch4: ' + JSON.stringify(r.missing4));
   for (const r of out.rows) console.log(r.style.padEnd(9) + r.track.padEnd(10) + r.bg.padEnd(8) + 'ch5 in: ' + String(r.ch5).padEnd(6) + 'n5 ' + String(r.n5).padEnd(5) + 'done5 % ' + String(r.done5).padEnd(6) + 'hired % ' + String(r.hired5).padEnd(6) + 'missing5: ' + JSON.stringify(r.missing5));
   for (const r of out.rows) console.log(r.style.padEnd(9) + r.track.padEnd(10) + r.bg.padEnd(8) + 'ch6 in: ' + String(r.ch6).padEnd(6) + 'n6 ' + String(r.n6).padEnd(5) + 'done6 % ' + String(r.done6).padEnd(6) + 'branch % ' + String(r.branched6).padEnd(6) + 'run6 % ' + String(r.run6).padEnd(6) + 'closed % ' + String(r.closed6).padEnd(6) + ' missing6 ' + JSON.stringify(r.missing6));
+  if (out.rows.some((r) => r.n7 != null)) { console.log('CHAPTER 7 (--ch7=on: chapter 7 opens at the end of chapter 4; chapters 5 and 6 are stand-ins). style track bg: lives that reached it · % done · % own a home at the end · % that bought · % missing each goal'); for (const r of out.rows) console.log(r.style.padEnd(9) + r.track.padEnd(10) + r.bg.padEnd(8) + String(r.n7).padStart(4) + ' ' + String(r.done7).padStart(6) + ' ' + String(r.home7).padStart(6) + ' ' + String(r.bought7).padStart(6) + '  ' + JSON.stringify(r.missing7)); }
+  if (out.rows.some((r) => r.n8 != null)) { console.log('CHAPTER 8 (--ch8=on: chapter 8 opens at the end of chapter 4; chapters 5–7 are stand-ins). style track bg: lives that reached it · % done · orders per life · % with a write-off · % missing each goal'); for (const r of out.rows) console.log(r.style.padEnd(9) + r.track.padEnd(10) + r.bg.padEnd(8) + String(r.n8).padStart(4) + ' ' + String(r.done8).padStart(6) + ' ' + String(r.ord8).padStart(5) + ' ' + String(r.wo8).padStart(5) + '  ' + JSON.stringify(r.missing8)); }
+  if (out.rows.some((r) => r.n9 != null)) { console.log('CHAPTER 9 (--ch9=on: chapter 9 opens at the end of chapter 4; chapters 5–8 are stand-ins). style track bg: lives that reached it · % done · % with a policy · % with the paper · % missing each goal'); for (const r of out.rows) console.log(r.style.padEnd(9) + r.track.padEnd(10) + r.bg.padEnd(8) + String(r.n9).padStart(4) + ' ' + String(r.done9).padStart(6) + ' ' + String(r.ins9).padStart(5) + ' ' + String(r.doc9).padStart(5) + '  ' + JSON.stringify(r.missing9)); }
   console.log(((Date.now() - t0) / 1000).toFixed(1) + ' s');
   if (process.argv.includes('--write')) { const dir = new URL('../docs/life-sim/data/', import.meta.url); mkdirSync(dir, { recursive: true }); writeFileSync(new URL('chapters-' + out.seeds + '-r' + out.rules + (out.story === 'off' ? '-storyoff' : '') + '.json', dir), JSON.stringify(out, null, 1) + '\n'); console.log('written'); }
   if (process.argv.includes('--quiet')) process.exit(out.unhealthy ? 1 : 0);

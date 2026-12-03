@@ -159,7 +159,7 @@ export function worldView(st) {
   const w = st.world, flows = monthFlows(st), chapters = chapterList(st), tplOf = TEMPLATES.find((t) => t.id === st.person.tpl), bgOf = BACKGROUNDS.find((b) => b.id === st.person.bg);
   const cards = [];
   for (const a of st.assets) cards.push(businessCard(st, a, flows));
-  for (const p of w.props) cards.push(propertyCard(st, p, flows));
+  for (const p of w.props) if (!p.home) cards.push(propertyCard(st, p, flows));      // [ch7] the home the player lives in has its own panel on the board
   if (w.fund.units > 0 || w.fund.pending.length || w.fund.events.length) cards.push(fundCard(st, flows));
   const countries = COUNTRIES.map((c) => {
     const open = w.countries.includes(c.id), mine = cards.filter((a) => a.country === c.id), live = mine.filter((a) => (a.kind === 'property' ? a.status !== 'sold' : a.kind === 'fund' ? st.world.fund.units > 0 || st.world.fund.pending.length > 0 : a.status === 'active'));

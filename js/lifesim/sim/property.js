@@ -29,6 +29,7 @@ import { endForAsset } from './contracts.js';             // (a cycle: used insi
 import { draw, feeBp, payCost, receiveNet, toLocal } from './invest.js';
 import { remember } from './history.js';
 import { openSecond, afterSale } from './nonbank.js';        // (a cycle, like credit.js ↔ property.js: used inside functions only)
+import { stepHome, afterHomeSale } from './home.js';           // [ch7] (a cycle: used inside functions only)
 
 const P = PROPERTY;
 export const propOf = (st, id) => st.world.props.find((p) => p.id === id) || null;
@@ -126,7 +127,7 @@ export const marketRent = (st, p) => mulDiv(marketCur(st, p), p.yieldBp, 120000)
 /** What a sale at `bp` of the market value would leave. → {price, agent, lawyer, fx, gain, tax, loan, net (to the account, after the mortgage)} */
 export function saleQuote(st, p, bp = 10000) {
   const cur = pctBp(marketCur(st, p), bp), conv = foreign(p) ? receiveNet(cur, rateOf(st)) : { base: cur, fee: 0 }, price = conv.base;
-  const agent = feeBp(price, P.sale.agentBp), lawyer = feeBp(price, P.sale.lawyerBp), gain = price - agent - lawyer - conv.fee - p.paid - p.buyCosts, tax = gain > 0 ? feeBp(gain, P.sale.gainTaxBp) : 0;
+  const agent = feeBp(price, P.sale.agentBp), lawyer = feeBp(price, P.sale.lawyerBp), gain = price - agent - lawyer - conv.fee - p.paid - p.buyCosts, tax = gain > 0 && !p.home ? feeBp(gain, P.sale.gainTaxBp) : 0;      // [ch7] the home the player lives in: no tax on a gain (a game assumption, said on the sheet)
   const l = p.loanId == null ? null : st.loans.find((x) => x.id === p.loanId), loan = l ? l.balance : 0;
   return { price, agent, lawyer, fx: conv.fee, gain, tax, loan, net: price - agent - lawyer - conv.fee - tax - loan };
 }
@@ -135,7 +136,8 @@ export function propRealisable(st, p) { if (!p || p.status === 'sold') return 0;
 export const propsRealisable = (st) => st.world.props.reduce((s, p) => s + propRealisable(st, p), 0);
 export const propsBook = (st) => st.world.props.reduce((s, p) => s + (p.status === 'sold' ? 0 : p.book), 0);
 /** The fixed cost of a month of owning it with nobody paying rent (insurance + what an empty month costs) — the reserve the chapter goals ask for. */
-export function carryCost(st, p) { const K = P.kinds[p.kind]; return Math.floor(p.paid * K.insureBp / 120000) + localOf(st, p, indexed(K.vacantCost * 100, st.macro.cpiPpm)) + (p.loanId != null ? (st.loans.find((l) => l.id === p.loanId) || { payment: 0 }).payment : 0); }
+export function carryCost(st, p) { if (p.home) return 0; const K = P.kinds[p.kind];      // [ch7] a home's costs are the household's own month (monthlyOutgo), not a property's reserve
+   return Math.floor(p.paid * K.insureBp / 120000) + localOf(st, p, indexed(K.vacantCost * 100, st.macro.cpiPpm)) + (p.loanId != null ? (st.loans.find((l) => l.id === p.loanId) || { payment: 0 }).payment : 0); }
 
 /* ------------------------------------------------------------------ the owner's decisions */
 export function setCare(st, id, care) {
@@ -199,6 +201,7 @@ function closeSale(st, p, K) {
   const wasLender = !!p.listing.lender;
   p.sold = { m: st.month, day: st.clock.day, price: q.price, net: q.net, gain: q.gain, tax: q.tax, costs: q.agent + q.lawyer + q.fx, loan: q.loan, ...(toDebt || short ? { toDebt, short } : {}), ...(p.listing.forced ? { forced: true } : {}), ...(wasLender ? { lender: true } : {}) };
   p.status = 'sold'; endForAsset(st, p.id); p.book = 0; p.lease = null; p.request = null; p.defect = null; p.listing = null; p.loanId = null;
+  if (p.home) afterHomeSale(st, p, K);                          // [ch7] the household rents again
   if (rulesOf(st).v5) afterSale(st, p, K, cash, p.sold);
   ev(st, p, 'sold', { price: q.price, net: q.net, gain: q.gain, loan: q.loan, toDebt, short }); note(st, 'property-sold', q.net);
   settleArrangement(st);
@@ -216,6 +219,7 @@ export function stepProperty(st) {
     if (p.status === 'sold' || p.last === st.month) continue;
     p.last = st.month; p.months += 1;
     const K = P.kinds[p.kind], u = (t) => draw(st, 'prop:' + p.id + ':' + t + ':' + st.month), key = (s) => 'm' + st.month + ':prop:' + p.id + ':' + s, agent = p.manage === 'agent';
+    if (p.home) { stepHome(st, p, key); if (p.status === 'listed' && st.month >= p.listing.due) { const q = closeSale(st, p, key); if (q) sum.sold.push({ id: p.id, net: q.net }); } continue; }      // [ch7] a home: no tenant, no rent
     let net = 0; const hard = !!rulesOf(st).v5 && st.macro.regime === 'slow';      // rules ≥ 5: trouble comes together in a slowdown (ECON.v5.slowDefaultX / slowRepairX)
     /** An expense in the property's currency: converted (rounded up, with the spread) when abroad. */
     const spend = (tag, acct, memo, amount) => {

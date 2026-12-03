@@ -189,6 +189,7 @@ One mesh, one material, pivot at the base centre, metres; the 1024² base-colour
 | `kitchenette.glb` | 162,016 | 282,172 | 5,000 | 0.862 × 1.2 × 0.614 | medium, high | flat: the kitchen unit with the sink |
 | `mattress_floor.glb` | 130,972 | 320,468 | 2,500 | 1.908 × 0.514 × 1.157 | medium, high | flat: the mattress on the floor |
 | `mini_fridge.glb` | 50,612 | 60,184 | 1,500 | 0.572 × 0.849 × 0.638 | medium, high | flat: the small fridge |
+| `bunk_bed.glb` | 214,656 | 214,656 | 0 | 2.0 × 1.6 × 0.95 | medium, high | [ch9] the child bunk bed of the family dressing of home-new |
 | `nightstand_lamp.glb` | 112,768 | 274,480 | 3,000 | 0.597 × 0.95 × 0.571 | high | home: bedside table with lamp (well-off and middle) |
 | `old_laptop.glb` | 111,716 | 126,676 | 2,000 | 0.358 × 0.275 × 0.322 | high | home: the laptop on the desk |
 | `rug.glb` | 86,564 | 357,168 | 800 | 1.799 × 0.021 × 1.207 | high | home: the rug (well-off and middle); colour taken down to 70 % |
@@ -196,6 +197,10 @@ One mesh, one material, pivot at the base centre, metres; the 1024² base-colour
 | `suitcase.glb` | 121,752 | 146,316 | 3,500 | 0.322 × 0.701 × 0.279 | high | flat: the suitcase of the first days; saturation 80 % |
 | `teen_desk.glb` | 108,788 | 186,272 | 4,000 | 0.897 × 0.76 × 0.599 | medium, high | home: the desk under the window |
 | `wardrobe.glb` | 151,724 | 251,828 | 4,999 | 1.638 × 2 × 1.086 | medium, high | home: the wardrobe (scaled to 1.2 × 0.6 × 1.95 m) |
+| `apartment_door.glb` | 115,236 | 245,688 | 3,000 | 1.24 × 2.15 × 0.722 | medium, high | home-new `[ch7]`: the inner door of the flat (in its frame, on a step), back wall |
+| `dining_set_four.glb` | 233,832 | 503,736 | 6,000 | 1.682 × 0.83 × 1.701 | medium, high | home-new `[ch7]`: the table with four chairs |
+| `kitchen_island.glb` | 135,684 | 252,860 | 4,000 | 1.807 × 1.284 × 1.139 | medium, high | home-new `[ch7]`: the kitchen island with two stools |
+| `sofa_modern.glb` | 177,724 | 388,600 | 5,000 | 2.098 × 0.765 × 0.865 | medium, high | home-new `[ch7]`: the sofa along the west wall |
 | `washing_machine.glb` | 125,288 | 188,856 | 4,000 | 0.575 × 0.852 × 0.627 | medium, high | flat: the washing machine |
 
 21 files, 2,675,756 bytes (the same files were 5,275,276 bytes as produced). Also used by the flat, from §2 and unchanged: `props/moving_boxes.glb` (medium, high) and
@@ -239,8 +244,10 @@ Nothing was edited by hand: every file below is the output of `tools/lifesim-her
 | `employee-f` [ch5] | 1,098,436 / 820,164 / 406,680 (low tier rebuilt lean, `--lo-tris=5500`, so the work-cafe stays <= 2.5 MiB) | 283,976 | | `char_employee_f.glb` (meshy_assets/cast) |
 | `employee-m` [ch5] | 962,864 / 694,160 / 405,348 | 286,344 | | `char_employee_m.glb` |
 | `customer-f` [ch5] | 1,114,612 / 847,600 / 456,592 | 283,960 | | `char_customer_f.glb` |
+| `realtor-f` `[ch7]` | 993,908 / 548,704 / 297,672 | 283,944 | 1.68 m · 0.624 m/s | `char_realtor_f.glb` 2,550,332 B, SHA-256 `2cc1cf4b5a4711ae…` (`--lean --also=wave`) | 12 clips |
+| `buyer-m` `[ch9]` | 1,022,156 / 580,340 / 287,408 | 286,272 | 1.74 m · 0.669 m/s | `char_man_mid.glb` 2,583,140 B, SHA-256 `82179e4f737f286e…` (`--lean --also=wave`) | the client from Athens in `meet-room` (chapter 8 cards), no longer the mentor's model |
 
-Used for: `manager-f` the shift manager of `work-cafe` · `mentor-m` the mentor of `meet-room` · `colleague-m` the colleague of `office-open` · `local-m` the neighbour at the café
+Used for: `realtor-f` the realtor of `home-new` (chapter 7: the open house, the second look, the day of the keys) · `manager-f` the shift manager of `work-cafe` · `mentor-m` the mentor of `meet-room` · `colleague-m` the colleague of `office-open` · `local-m` the neighbour at the café
 table of `lisbon-street` (the same source as `shop-owner-m`, in the producer's regenerated version, with `wave`) · `partner-f` / `partner-m` the partner of chapter 4 at the table of `meet-room` (`--lean`: 8-bit normals and weights in md / lo, because the model's flat shading splits the vertices) · `hero-m-30` / `hero-f-30` / `hero-n-30` the player ten years
 on, by the life's form — the player's model on the Lisbon street (`ENV2[…].hero(form)`, `js/lifesim/view3d/env-views-more.js`).
 Files per entry, as in §1: `<id>.glb`, `<id>-md.glb`, `<id>-lo.glb`, `<id>-anims.glb`, `<id>.json` (35 files, 17,564,574 bytes). Clips in each tracks file: idle, walk, sit_down,

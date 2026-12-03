@@ -4,6 +4,7 @@
 import { next, intStep } from '../rng.js';
 import { S, pctBp, monthInterest, indexed, annuity, fmt } from '../money.js';
 import { post } from '../ledger.js';
+import { famCost } from './family_cost.js';                  // [ch9] the child's monthly cost is part of the living cost (0 for a life with no household)
 import { ECON, rulesOf } from '../content/economy.js';
 import { note } from './util.js';
 import { netPay } from './work.js';
@@ -12,6 +13,8 @@ import { propRealisable, forceList, releaseForced } from './property.js';
 import { assetsRealisable } from '../state.js';
 import { closeBusiness, closeQuote } from './business.js';        // (a cycle, like the two above: used inside functions only)
 import { stepNonbank, accrueCalled } from './nonbank.js';       // (a cycle: used inside functions only)
+import { receivables } from './export.js';                  // [ch8] (a cycle: used inside functions only)
+import { indexLoan } from './home.js';                          // [ch7] (a cycle: used inside functions only)
 
 const C = ECON.credit;
 
@@ -26,8 +29,8 @@ export const earnedNow = (st) => (st.job ? netPay(st.job.gross + extraGross(st))
  */
 export const lifestyleCreep = (st, lifestyle = st.household.lifestyle) => (rulesOf(st).v4 && st.world && st.world.chapter >= 2 ? pctBp(Math.max(0, earnedNow(st) - indexed(S(ECON.v4.creep.above), st.macro.cpiPpm)), ECON.v4.creep.bp[lifestyle] || 0) : 0);
 /** The living table of where the life lives: on rules ≥ 5 a room in a shared flat has its own (ECON.v5.roomLiving). */
-export const livingTable = (st) => (rulesOf(st).v5 && st.household.housing.kind === 'room' ? ECON.v5.roomLiving : ECON.living[st.household.housing.kind]);
-export const livingCost = (st, lifestyle = st.household.lifestyle) => indexed(S(livingTable(st)[lifestyle]), st.macro.cpiPpm) + lifestyleCreep(st, lifestyle);
+export const livingTable = (st) => (rulesOf(st).v5 && st.household.housing.kind === 'room' ? ECON.v5.roomLiving : ECON.living[st.household.housing.kind === 'own' ? 'rent' : st.household.housing.kind]);      // [ch7] an own home lives like a renter's flat
+export const livingCost = (st, lifestyle = st.household.lifestyle) => indexed(S(livingTable(st)[lifestyle]), st.macro.cpiPpm) + lifestyleCreep(st, lifestyle) + famCost(st, lifestyle);      // [ch9] + the child
 export const loanPayments = (st) => st.loans.reduce((s, l) => s + Math.min(l.payment, l.balance + monthInterest(l.balance, l.rateBp)), 0);
 /** This month's payment of a running debt arrangement (0 when there is none). */
 export const arrangementDue = (st) => { const a = st.arrangement; if (!a || a.enforced) return 0; const i = monthInterest(a.balance, a.rateBp); return Math.min(Math.max(a.payment, i + 1), a.balance + i); };
@@ -83,7 +86,8 @@ export function pay(st, key, kind, memo, acct, amount) {
 }
 
 function payLoan(st, l, K) {
-  const rateBp = st.macro.primeBp + l.spreadBp;
+  if (l.track === 'cpi') indexLoan(st, l, K);                      // [ch7] a CPI-linked mortgage: the balance follows the CPI before the month's interest
+  const rateBp = l.track === 'fixed' || l.track === 'cpi' ? l.rateBp : st.macro.primeBp + l.spreadBp;      // [ch7] only the prime track moves with the prime
   if (rateBp !== l.rateBp && l.monthsLeft > 0) { l.rateBp = rateBp; l.payment = annuity(l.balance, rateBp, l.monthsLeft); }   // prime-linked
   const interest = monthInterest(l.balance, l.rateBp);
   const last = l.monthsLeft <= 1;
@@ -134,7 +138,7 @@ export function stepBorrow(st, choice, K) {
 export function stepMove(st, choice, K) {
   const to = choice.move, h = st.household, H = ECON.housing;
   if (to == null) return false;
-  if (!Object.prototype.hasOwnProperty.call(H, to) || h.housing.kind === 'family' || h.housing.kind === to || (to === 'rent' && st.arrangement)) { note(st, 'move-refused', String(to)); return false; }
+  if (!Object.prototype.hasOwnProperty.call(H, to) || h.housing.kind === 'family' || h.housing.kind === 'own' || h.housing.kind === to || (to === 'rent' && st.arrangement)) { note(st, 'move-refused', String(to)); return false; }
   const rent = indexed(S(H[to].rent), st.macro.cpiPpm), was = h.housing.cost;
   h.housing = { kind: to, cost: rent, cpiAt: st.macro.cpiPpm, since: st.month };
   pay(st, K('move'), 'housing', to === 'room' ? 'מעבר לחדר בדירת שותפים' : 'מעבר לדירה משלך', 'X:housing:move', indexed(S(H[to].cost), st.macro.cpiPpm));
@@ -147,7 +151,7 @@ export function stepBills(st, K) {
   const h = st.household;
   const odInterest = monthInterest(st.overdraft.balance, st.macro.primeBp + C.overdraftSpreadBp);
   const arInterest = monthInterest(st.arrears.balance, st.macro.primeBp + C.arrearsSpreadBp);
-  pay(st, K('housing'), 'housing', h.housing.kind === 'family' ? 'השתתפות בהוצאות הבית' : h.housing.kind === 'room' ? 'שכר דירה — חדר בדירת שותפים' : 'שכר דירה', 'X:housing', h.housing.cost);
+  pay(st, K('housing'), 'housing', h.housing.kind === 'family' ? 'השתתפות בהוצאות הבית' : h.housing.kind === 'room' ? 'שכר דירה — חדר בדירת שותפים' : h.housing.kind === 'own' ? 'ועד בית, ארנונה וביטוח מבנה' : 'שכר דירה', 'X:housing', h.housing.cost);
   pay(st, K('living'), 'living', 'מחיה', 'X:living', livingCost(st));
   if (h.obligation) pay(st, K('family'), 'family', h.obligation.label, 'X:family', h.obligation.amount);
   pay(st, K('od-interest'), 'interest', 'ריבית על המינוס', 'X:interest', odInterest);
@@ -236,6 +240,7 @@ export function debtCover(st) {
   let c = st.household.cash; const w = st.world; if (!w) return c;
   if (rulesOf(st).v5) c += assetsRealisable(st);                  // rules ≥ 5: a shop (or a share in one) at what closing it today would bring
   c += fundRealisable(st);
+  c += receivables(st);                                           // [ch8] what clients abroad still owe, counted until it is written off
   for (const p of w.props) { if (p.status === 'sold') continue; const l = p.loanId == null ? null : st.loans.find((x) => x.id === p.loanId); c += Math.max(0, propRealisable(st, p) - (l ? l.balance : 0)); }
   return c;
 }

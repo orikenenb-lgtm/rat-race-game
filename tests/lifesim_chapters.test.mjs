@@ -21,7 +21,7 @@ const until = (seed, n, { bg = 'middle', max = 80, cash = 0 } = {}) => { const s
 {
   const C = CH.CHAPTERS, built = C.filter((c) => c.status === 'built'), planned = C.filter((c) => c.status === 'planned');
   ok(C.length >= 20 && C.length <= 25 && C.every((c, i) => c.n === i + 1), `A ${C.length} chapters, numbered in order (the brief asks for 20–25)`);
-  eq([built.map((c) => c.n), planned.length, planned.every((c) => c.goals === null && c.adds.length === 1 && c.adds[0].length > 20)], [[1, 2, 3, 4, 5, 6], C.length - 6, true], 'A chapters 1–6 are built; every other chapter is a plan with no goals — a name, a place and the one new dependency it is about');
+  eq([built.map((c) => c.n), planned.length, planned.every((c) => c.goals === null && c.adds.length === 1 && c.adds[0].length > 20)], [[1, 2, 3, 4, 5, 6, 7, 8, 9], C.length - 9, true], 'A chapters 1–9 are built; every other chapter is a plan with no goals — a name, a place and the one new dependency it is about');
   ok(C.every((c) => L.countryById(c.country)), 'A every chapter names a country that exists');
   ok(new Set(C.map((c) => c.country)).size < C.length && new Set(C.map((c) => c.country)).size >= 10, `A a country is not a chapter: ${C.length} chapters play in ${new Set(C.map((c) => c.country)).size} countries`);
   eq(new Set(C.map((c) => c.adds.join('|'))).size, C.length, 'A no two chapters add the same thing');
@@ -111,7 +111,7 @@ const until = (seed, n, { bg = 'middle', max = 80, cash = 0 } = {}) => { const s
   const list = CH.chapterList(st), wv = W.worldView(st);
   ok(st.world.goals[3] && st.world.goals[3].completed != null, 'E a rich life with a managed property at home and a flat abroad completes chapter 3');
   eq([st.world.chapter, st.world.opened[5], list[2].status, list[3].status, list[4].status, list.filter((c) => c.status === 'planned').length, list.some((c) => c.status === 'planned' && (c.opened != null || c.completed != null || c.current)), CH.atEndOfBuilt(st), wv.atEnd],
-    [4, undefined, 'done', 'current', 'locked', CH.CHAPTERS.length - 6, false, false, false], 'E after chapter 3: it is done; chapter 4 (built, rules 6) is open; chapter 5 (built) is not opened, not current, not done');
+    [4, undefined, 'done', 'current', 'locked', CH.CHAPTERS.length - 9, false, false, false], 'E after chapter 3: it is done; chapter 4 (built, rules 6) is open; chapter 5 (built) is not opened, not current, not done');
   month(st, steady, 24); eq([st.world.chapter, st.world.opened[5], st.world.goals[3].completed <= st.month, sick(st)], [4, undefined, true, []], 'E two more years: still chapter 4, nothing planned was opened, healthy');
   ok(wv.countries.filter((c) => c.status === 'planned').every((c) => !c.open && c.assets.length === 0 && c.opportunities.length === 0 && c.goals.length === 0 && /עוד לא נבנה/.test(c.statusText)), 'E a country of a planned chapter is shown locked, with nothing to do in it, and says it is not built');
   const bad = clone(st); bad.world.chapter = 7; bad.world.opened[7] = bad.month; bad.world.goals[7] = { done: {}, base: {} }; ok(L.problems(bad).some((p) => /world chapter 7/.test(p)), 'E a state that claims to play a planned chapter is not a healthy state');

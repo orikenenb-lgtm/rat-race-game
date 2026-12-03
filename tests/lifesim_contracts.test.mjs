@@ -48,15 +48,15 @@ const IDX = await import('../js/lifesim/content/chapters/index.js');
   const table = [CHAPTERS[0], fake2, CHAPTERS[2], fake4, ...CHAPTERS.slice(4)];
   withChapters(table, () => {
     eq([IDX.chapterOf(4, 5).status, IDX.chapterOf(4, 5).goals, IDX.chapterOf(4, 6).status, IDX.chapterOf(4).status], ['planned', null, 'built', 'built'], 'B a chapter with fromRules is planned for a life on older rules, built from that number on');
-    eq([IDX.lastBuilt(5), IDX.lastBuilt(6), IDX.lastBuilt()], [3, 6, 6], 'B lastBuilt(rules)');
+    eq([IDX.lastBuilt(5), IDX.lastBuilt(6), IDX.lastBuilt()], [3, 9, 9], 'B lastBuilt(rules)');
     eq([IDX.chapterOf(2, 5).status, IDX.chapterOf(2, 6).status], ['planned', 'built'], 'B the same for a chapter 2 that is only built from rules 6');
     // updateChapters: a life that completed chapter 1 opens chapter 2 only when the chapter is built for its rules
     const done = (rules) => { const st = L.generateOpening(31, { bg: 'middle', rules }); W.month(st, W.steady, 2); st.goals.completedMonth = st.month; st.world.lastM = 0; const out = updateChapters(st, 0, false); return { opened: out.opened, chapter: st.world.chapter, list: chapterList(st).find((c) => c.n === 2).status }; };
     eq(done(5), { opened: null, chapter: 1, list: 'planned' }, 'B a rules-5 life does not open a chapter that is built from rules 6');
     eq(done(6), { opened: 2, chapter: 2, list: 'current' }, 'B a rules-6 life opens it');
   });
-  eq([IDX.chapterOf(2, 5).status, IDX.chapterOf(4, 5).status, IDX.chapterOf(4, 6).status, IDX.chapterOf(5, 5).status, IDX.chapterOf(5, 6).status, IDX.lastBuilt(5), IDX.lastBuilt(6)], ['built', 'planned', 'built', 'planned', 'built', 3, 6], 'B the real table is back after the seam: chapters 4 to 6 are built for rules 6 only, 7–9 are planned');
-  ok(CHAPTERS.filter((c) => c.n >= 4 && c.n <= 9).every((c) => c.fromRules === 6 && c.status === (c.n <= 6 ? 'built' : 'planned')), 'B chapters 4–9 carry fromRules 6; chapters 4 to 6 are built, 7–9 stay planned');
+  eq([IDX.chapterOf(2, 5).status, IDX.chapterOf(4, 5).status, IDX.chapterOf(4, 6).status, IDX.chapterOf(5, 5).status, IDX.chapterOf(5, 6).status, IDX.lastBuilt(5), IDX.lastBuilt(6)], ['built', 'planned', 'built', 'planned', 'built', 3, 9], 'B the real table is back after the seam: chapters 4 to 9 are built for rules 6 only');
+  ok(CHAPTERS.filter((c) => c.n >= 4 && c.n <= 9).every((c) => c.fromRules === 6 && c.status === 'built'), 'B chapters 4–9 carry fromRules 6; chapters 4 to 9 are built');
 }
 
 /* ------------------------------------------------------------------ C. schema 7 */

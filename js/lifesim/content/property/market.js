@@ -24,3 +24,6 @@ export const PROPERTY = Object.freeze({
   value: Object.freeze({ haircutBp: 9500 }),                         // the conservative value: 95 % of the market value, less the costs and tax of selling
   eventsKeep: 40,
 });
+/** [ch7] The home the player lives in (sim/home.js) is a property of this game with `home: true`, but it is NOT one of the kinds above: it is never offered at the agent's desk or on the world map.
+ *  This is only the band the save validator checks it against (state.js problems): prices as ECON.v6.home.kinds, no rent, no yield. */
+export const HOME_KIND = Object.freeze({ name: 'בית למגורים', country: 'il', cur: 'ILS', price: Object.freeze([400000, 640000, 10000]), yieldBp: Object.freeze([0, 0, 1]) });
