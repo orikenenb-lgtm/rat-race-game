@@ -42,6 +42,8 @@ function atLimit(seed, bg = 'middle') {
   const q = NB.quote(st, { sub: 'card', amount: big, months: 36 }), bq = L.loanOffer(st, big, 36);
   ok(['dti', 'too-large', 'too-many-loans'].includes(bq.reason) && q.bankReason === bq.reason, 'A … because of the bank\'s own limit (' + bq.reason + ')');
   ok(q.rateBp === st.macro.primeBp + N.card.spreadBp && q.spreadBp - L.ECON.credit.spreadBp >= 400, 'A the rate is prime plus a wide margin (' + q.spreadBp / 100 + '% against the bank\'s ' + L.ECON.credit.spreadBp / 100 + '%)');
+  eq([N.second.spreadBp, N.guarantee.spreadBp, N.card.spreadBp], [500, 800, 1000], 'A [life-tune] the margins as measured (03-ECONOMY §26, balance-log §10 L26): a second mortgage prime + 5 % (6.5 % made the median of greed fall below caution), a guarantee + 8 %, the card company + 10 %');
+  ok(L.PROPERTY.mortgage.spreadBp < N.second.spreadBp && N.second.spreadBp < N.guarantee.spreadBp && N.guarantee.spreadBp < N.card.spreadBp, 'A … the ladder: the bank\'s mortgage < a second mortgage < a business loan with a guarantee < the card company');
   ok(q.total === q.payment * 36 + q.fee && q.fee === M.pctBp(big, N.feeBp), 'A the total cost before signing = every payment at today\'s rate + the opening fee');
   const text = q.lines.join(' ');
   ok(/פריים ועוד/.test(text) && /העלות הכוללת/.test(text) && /הסיכון:/.test(text) && /עמלת פתיחה/.test(text) && /למה לא הבנק/.test(text), 'A the sheet says: the rate as "פריים ועוד", the opening fee, the total cost, why not the bank, the risk');
