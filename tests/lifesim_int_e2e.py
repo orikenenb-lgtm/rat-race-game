@@ -197,7 +197,7 @@ async def sec_flat_f(b):
 async def sec_status3(b):
     ctx, pg = await open_save(b, P390, 'ch3_status', name='status3', touch=True)
     await pg.click('[data-k="tab-status"]'); await pg.wait_for_selector('.ls-goal-t'); goals = await pg.locator('.ls-goal-t').all_inner_texts()
-    check(len(goals) == 7 and any('ב־14 חודשי הוצאות' in g for g in goals) and not any('בתשעה' in g for g in goals), f'status3: chapter 3 shows seven goals, and the growth goal says 14 months ({len(goals)})')
+    check(len(goals) == 7 and any('ב־16 חודשי הוצאות' in g for g in goals) and not any('בתשעה' in g for g in goals), f'status3: chapter 3 shows seven goals, and the growth goal says 16 months ({len(goals)})')
     body = await pg.inner_text('#lsView'); check('6 מתוך 7' in body, 'status3: six of seven are needed')
     await pg.locator('.ls-goal-t').first.scroll_into_view_if_needed(); await shot(pg, 'status_ch3_goals_390', full=True); await ctx.close()
 

@@ -184,13 +184,16 @@ function decide(st, track, mem, style = 'steady', opt = {}) {
       // the second mortgage of a lender outside the bank, whenever one is offered (sim/nonbank.js — rules ≥ 5)
       if (!q.ok && L.rulesOf(st).v5 && opt.nonbank !== false) { let t = L.nonbank.topUpQuote(st, o, { manage: agentRun });
         
-        // … all of it: no cushion is kept back, and when even the reduced own share is not in the account a loan from the card
+        // … all of it: no cushion of its own is kept back — only, once it has read the goals screen (`reserveFocus`, the same
+        // late look every human-like style takes), the reserve the goal asks for ([life-tune] L25: the bank route already kept
+        // it through cushion(); the lenders' route did not, so a greedy life spent the reserve on the next flat and completed
+        // chapter 3 in 5.5–20.5 % on the borrowing tracks) — and when even the reduced own share is not in the account a loan from the card
         // company fills the gap (checked on a copy first: the purchase must still be offered after the loan is signed)
-        if (!t.ok && t.reason === 'no-cash' && t.cash && !st.plan.borrow) { const gap = t.cash - cash(), bk = [10000, 20000, 30000, 40000, 50000, 60000].map(S).find((a) => a - L.money.pctBp(a, L.ECON.credit.feeBp) >= gap && L.loanOffer(st, a, 60).ok);
+        if (!t.ok && t.reason === 'no-cash' && t.cash && !st.plan.borrow) { const gap = t.cash + FOCUS - cash(), bk = [10000, 20000, 30000, 40000, 50000, 60000].map(S).find((a) => a - L.money.pctBp(a, L.ECON.credit.feeBp) >= gap && L.loanOffer(st, a, 60).ok);
           if (bk) { st.plan.borrow = { amount: bk, months: 60, label: 'הלוואה להון עצמי' }; mem.lastOffer = st.month - 2; mem.offerN -= 2; break; } }      // the bank still lends for it: asked for on bills day, and the same flat is looked at again next month
-        if (!t.ok && t.reason === 'no-cash' && t.cash && !st.plan.borrow) { const gap = t.cash - cash(), c = [10000, 20000, 30000, 40000, 50000, 60000].map(S).find((a) => a - L.money.pctBp(a, L.ECON.v5.nonbank.feeBp) >= gap && L.nonbank.quote(st, { sub: 'card', amount: a, months: 60 }).ok);
+        if (!t.ok && t.reason === 'no-cash' && t.cash && !st.plan.borrow) { const gap = t.cash + FOCUS - cash(), c = [10000, 20000, 30000, 40000, 50000, 60000].map(S).find((a) => a - L.money.pctBp(a, L.ECON.v5.nonbank.feeBp) >= gap && L.nonbank.quote(st, { sub: 'card', amount: a, months: 60 }).ok);
           if (c) { const cp = JSON.parse(JSON.stringify(st)); L.nonbank.take(cp, { sub: 'card', amount: c, months: 60 }); const t2 = L.nonbank.topUpQuote(cp, o, { manage: agentRun }); if (t2.ok && cp.household.cash >= t2.cash) { L.nonbank.take(st, { sub: 'card', amount: c, months: 60 }); t = L.nonbank.topUpQuote(st, o, { manage: agentRun }); } } }
-        if (t.ok && cash() >= t.cash) { P.buy(st, o, t.buy); mem.nb = (mem.nb || 0) + 1; break; }
+        if (t.ok && cash() >= t.cash + FOCUS) { P.buy(st, o, t.buy); mem.nb = (mem.nb || 0) + 1; break; }
         // the owner of a shop: a loan with a personal guarantee for the own share, once a year
         if (track === 'business' && st.month - (mem.lastGuar || -99) >= 12) { const g = [60000, 40000, 20000].map(S).map((a) => L.nonbank.quote(st, { sub: 'guarantee', amount: a, months: 60 })).find((x) => x.ok); if (g) { L.nonbank.take(st, { sub: 'guarantee', amount: g.amount, months: 60 }); mem.lastGuar = st.month; mem.nb = (mem.nb || 0) + 1; } } }
     }

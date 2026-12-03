@@ -30,8 +30,8 @@ const openCh = (st, n) => { const w = st.world; for (let k = 2; k <= n; k++) { i
   eq([r4.g.need - r4.st.world.goals[3].base.nw, r5.g.need - r5.st.world.goals[3].base.nw], [9 * out(r4.st), Math.max(14 * L.chapters.growUnit(r5.st, L.chapters.chapterOf(3).goals.find((x) => x.id === 'grow')), r5.st.world.goals[3].base.nw)], 'B the growth goal of chapter 3 is 9 months of outgo on rules 4; on rules 5 14 months of what the household itself costs, and at least the net worth the chapter opened with (03-ECONOMY §23)');
   { const g = L.chapters.chapterOf(3).goals.find((x) => x.id === 'grow'), st = r5.st, room = M.indexed(S(L.ECON.housing.room.rent), st.macro.cpiPpm) + M.indexed(S(V5.roomLiving.frugal), st.macro.cpiPpm);
     ok(L.chapters.growUnit(st, g) === Math.max(room, st.household.housing.cost + credit.livingCost(st)), 'B [§23] a month of the growth goal is housing + living, never less than a frugal room in a shared flat (family help and debt payments are not counted)'); }
-  eq([r4.g.text, r5.g.text], ['השווי הנקי גדל בתשעה חודשי הוצאות מאז שהפרק נפתח', 'השווי הנקי גדל מאז שהפרק נפתח ב־14 חודשי הוצאות, ולא פחות ממה שהיה כשהפרק נפתח'], 'B the sentence of the goal says the number the goal counts — both come from one field of content/chapters/ch3.js');
-  ok(/ב־9 חודשי הוצאות/.test(r4.g.counts) && /ב־14 חודשי הוצאות/.test(r5.g.counts), 'B … and so does the line that says what exactly is counted');
+  eq([r4.g.text, r5.g.text], ['השווי הנקי גדל בתשעה חודשי הוצאות מאז שהפרק נפתח', 'השווי הנקי גדל מאז שהפרק נפתח ב־16 חודשי הוצאות, ולא פחות ממה שהיה כשהפרק נפתח'], 'B the sentence of the goal says the number the goal counts — both come from one field of content/chapters/ch3.js');
+  ok(/ב־9 חודשי הוצאות/.test(r4.g.counts) && /ב־16 חודשי הוצאות/.test(r5.g.counts), 'B … and so does the line that says what exactly is counted');
   eq(L.chapters.goalsOf(openCh(L.generateOpening(5, { rules: 3 }), 3), 3).rows.find((r) => r.id === 'grow').text, r4.g.text, 'B a life on rules 3 reads nine as well');
 }
 
@@ -195,7 +195,7 @@ const openCh = (st, n) => { const w = st.world; for (let k = 2; k <= n; k++) { i
     const ve = viewOf(e); ok(ve && ve.place.env === 'flat-first' && ve.cast[0].g === 'f' && PLACE_CAST['flat-first'].f === 'friend-f', 'F a friend whose form is f opens the flat too, with the model friend-f'); }
   ok(Object.keys(STORY_PLACES).length === 8 && Object.keys(STORY_PLACES).every((id) => { const ev = Story.eventById(id), P = STORY_PLACES[id]; return ev && ev.cast.includes(P.who) && ['home-room', 'flat-first'].includes(P.env); }), 'F eight cards have a room (four each), and each casts the person the room shows');
   { const st = state('bill_empty'), c = G.storyCard(st); ok(c.bill && c.unpaid && c.choices.every((x) => !x.enabled), 'F (the bill card of the browser suite has nothing that can be chosen)'); }
-  { const st = state('ch3_status'), rows = G.boardView(st).chapter.rows; ok(st.world.chapter === 3 && rows.length === 7 && /ב־14 חודשי/.test(rows.find((r) => r.id === 'grow').text) && Story.peopleView(state('ch2_card')).length === 7, 'F (the chapter-3 save shows seven goals with fifteen months of growth; the chapter-2 life has seven people)'); }
+  { const st = state('ch3_status'), rows = G.boardView(st).chapter.rows; ok(st.world.chapter === 3 && rows.length === 7 && /ב־16 חודשי/.test(rows.find((r) => r.id === 'grow').text) && Story.peopleView(state('ch2_card')).length === 7, 'F (the chapter-3 save shows seven goals with fifteen months of growth; the chapter-2 life has seven people)'); }
 }
 
 /* ------------------------------------------------------------------ G. wording of what was added */

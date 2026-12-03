@@ -135,7 +135,7 @@ export const ECON = Object.freeze({
     nonbank: { feeBp: 250, dtiBp: 6000, callMissed: 2, callFeeBp: 1000, forcedBp: 8000, maxLoans: 2,
       card: { spreadBp: 1000, minMonths: 12, maxMonths: 60, maxNetPays: 10 },
       guarantee: { spreadBp: 800, minMonths: 12, maxMonths: 60, maxPriceBp: 6000, minBizMonths: 3 },
-      second: { spreadBp: 650, maxMonths: 120, maxShareBp: 4500, maxLtvBp: 9500, emptyRentBp: 5000 } },
+      second: { spreadBp: 500, maxMonths: 120, maxShareBp: 4500, maxLtvBp: 9500, emptyRentBp: 5000 } },      // [life-tune] L26: prime + 6.5 % → + 5 % (balance-log §10)
     // THE ENFORCED ARRANGEMENT ("הסדר כפוי", sim/credit.js; 03-ECONOMY §22): what a debt becomes once the write-off
     // ceiling of a life is used up. The balance is frozen (no interest); `garnishBp` of the net pay above `protect` ₪ (at
     // the month's prices) goes to it on every pay day; nothing new is lent, and a bill that cannot be paid is not lent
