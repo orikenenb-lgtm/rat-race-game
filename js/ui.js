@@ -182,6 +182,7 @@ export function rendererBanner(text, { sub = '', action = null } = {}) {
   bar.insertBefore(el, bar.firstChild);
   bar.classList.add('has-rnote');
   const obs = new MutationObserver(() => { if (!el.isConnected) { bar.classList.remove('has-rnote'); obs.disconnect(); } }); obs.observe(bar, { childList: true });
+  if (railOn) { railSync(); announce(text); }   // landscape phone: the note waits in the "עוד" drawer (a dot on "עוד"); said once
 }
 function nextToast() {
   const el = $('#toast'); if (!el) return;
@@ -2683,11 +2684,12 @@ export function hudMore(open, { focus = false } = {}) {
 export function railSync() {
   const on = landPhone(); const R = railEls(); if (!R) return;
   const hNext = $('#hNext'), life = $('#hLife'), en = $('#hEnergy'), tools = $('#hud .htools'), cam = $('#camBtn'), bt = $('#boardTools');
-  const pc = $('#practiceChip'), ctrls = $('#bar .ctrls');
+  const pc = $('#practiceChip'), ctrls = $('#bar .ctrls'), rn = $('#rnote');
   if (on) {
     for (const el of [hNext, en, life, tools]) if (el && el.parentNode !== R.body) R.body.appendChild(el);
     // the rail's controls keep two rows (dice + roll / report + money hub): a world's extra button ("💡 שאלת רגע") waits in the drawer
     if (pc && pc.parentNode !== R.body) R.body.insertBefore(pc, R.body.firstChild);
+    if (rn && rn.parentNode !== R.body) R.body.insertBefore(rn, R.body.firstChild);   // the renderer note (no 3D here) too
     if (cam && bt && cam.parentNode !== bt) { cam.classList.add('bt-cam'); bt.appendChild(cam); }
     if (bt) { bt.dataset.dock = 'rail'; bt.style.left = ''; bt.style.top = ''; }
   } else if (railOn || [hNext, life, en, tools].some((el) => el && el.parentNode === R.body)) {
@@ -2697,9 +2699,10 @@ export function railSync() {
     if (bt && bt.dataset.dock === 'rail') delete bt.dataset.dock;
   }
   if (!on && pc && ctrls && pc.parentNode === R.body) ctrls.insertBefore(pc, $('#sheetBtn'));
-  const extra = on && !!pc;   // "עוד" holds something new: a dot on it, and its name says so
+  if (!on && rn && rn.parentNode === R.body) { const bar = $('#bar'); if (bar) bar.insertBefore(rn, bar.firstChild); }
+  const extra = on && (!!pc || !!rn);   // "עוד" holds something new: a dot on it, and its name says so
   R.btn.classList.toggle('dot', extra);
-  const nm = extra ? 'עוד: יש שאלת רגע, וגם היעד הקרוב, מצב החיים והכלים' : 'עוד: היעד הקרוב, מצב החיים והכלים';
+  const nm = extra ? `עוד: יש ${pc ? 'שאלת רגע' : ''}${pc && rn ? ' ו' : ''}${rn ? 'הודעה על התצוגה' : ''}, וגם היעד הקרוב, מצב החיים והכלים` : 'עוד: היעד הקרוב, מצב החיים והכלים';
   if (R.btn.getAttribute('aria-label') !== nm) { R.btn.setAttribute('aria-label', nm); R.btn.title = nm; }
   const was = railOn; railOn = on;
   if (!on && moreOpen) hudMore(false);
@@ -2713,7 +2716,8 @@ export function railSync() {
     document.addEventListener('pointerdown', (e) => { if (moreOpen && !e.target.closest('#hudMore, #hudMoreBtn, #hLifeMore, #gm, #evm')) hudMore(false); }, { passive: true });
     landMQ?.addEventListener?.('change', () => railSync());
     if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(() => railFit()); ro.observe(R.hud); const c = $('#bar .ctrls'); if (c) ro.observe(c); const mm = $('#mentor'); if (mm) ro.observe(mm);
-      const bar = $('#bar'); if (bar) new MutationObserver(() => railFit()).observe(bar, { childList: true }); }   // a note added to the bar (renderer fallback) re-budgets
+      const bar = $('#bar'); if (bar) new MutationObserver(() => railFit()).observe(bar, { childList: true }); }
+    new MutationObserver(() => { if (railOn) railSync(); }).observe(R.body, { childList: true });   // an item leaves the drawer (✕ on the note): the dot follows   // a note added to the bar (renderer fallback) re-budgets
   }
   railFit();
   if (was !== on) {

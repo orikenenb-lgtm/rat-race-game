@@ -1529,6 +1529,7 @@ details.shsec .shb{padding-bottom:12px}
   #hudMoreBtn{position:relative}
   #hudMoreBtn.dot::after{content:"";position:absolute;top:5px;inset-inline-end:6px;width:9px;height:9px;border-radius:50%;background:var(--red,#d33);box-shadow:0 0 0 2px var(--paper)}
   .hm-body>.practice{order:0;flex:1 1 100%;min-height:var(--tap)}
+  .hm-body>.rnote{order:0;flex:1 1 100%;box-shadow:none}
   .hstats{grid-area:stats;border-radius:14px}
   .hstats .stat{flex:1 1 0;min-width:0;padding:4px 5px}
   .hstats .stat.mon{flex:0 0 auto}

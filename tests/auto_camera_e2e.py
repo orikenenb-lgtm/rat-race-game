@@ -618,8 +618,10 @@ async def run_railfit(b, size, world, nowebgl=False):
     elif world == 'h':
         info(sc, 'history panel not shown yet at this point')
     await shot(pg, f'railfit_{size}_{world}{"_nowebgl" if nowebgl else ""}')
-    if nowebgl: check(sc, 'no WebGL: the 2D board, the renderer note is in the rail (inside the bar column)', await pg.evaluate("""() => { const n = document.querySelector('#rnote'); if (!n) return document.body.dataset.renderer === '2d';
-      const r = n.getBoundingClientRect(), b = document.querySelector('#mentor').getBoundingClientRect(); return document.body.dataset.renderer === '2d' && Math.abs(r.left - b.left) < 2 && Math.abs(r.right - b.right) < 2; }"""))
+    if nowebgl:
+        nw = await pg.evaluate("""() => ({ r: document.body.dataset.renderer, note: !!document.querySelector('#rnote'), inMore: !!document.querySelector('#hudMore #rnote'), dot: document.querySelector('#hudMoreBtn').classList.contains('dot'),
+          name: document.querySelector('#hudMoreBtn').getAttribute('aria-label') })""")
+        check(sc, 'no WebGL: the 2D board; the renderer note waits in the "עוד" drawer (a dot, named), not in the rail', nw['r'] == '2d' and (not nw['note'] or (nw['inMore'] and nw['dot'] and 'הודעה על התצוגה' in nw['name'])), nw)
     if world == 'w1' and not nowebgl:   # a decision's verdict: above the mentor, opaque — never over the mentor or the roll button
         await pg.evaluate("() => import('/js/ui.js').then(u => u.verdict({ score: 72, why: 'החלטה סבירה: שמרת על כרית ביטחון, אבל אפשר היה להשקיע קצת יותר.' }))"); await pg.wait_for_timeout(700)
         v = await pg.evaluate("""() => { const e = document.querySelector('#verdict.on'); if (!e) return null; const R = (x) => { const r = x.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
