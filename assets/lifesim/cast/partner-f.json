@@ -186,8 +186,8 @@
   },
   "medium": {
    "file": "partner-f-md.glb",
-   "bytes": 988148,
-   "sha256": "c3b9cc094c54689eace594ff8c070a6febdaa11dcb189377baef3051f617c15c",
+   "bytes": 720036,
+   "sha256": "a8904b57cee552f050064b87466d6a7f8178fa3ba855317a84bde3d5208a7afe",
    "accessors": 7,
    "meshes": [
     {
@@ -260,8 +260,8 @@
   },
   "low": {
    "file": "partner-f-lo.glb",
-   "bytes": 616484,
-   "sha256": "a6d016f6bf0e98b6a42dde0ba9c6418ba5630bf695ea364c2a20271aaa515f57",
+   "bytes": 431300,
+   "sha256": "b4606798bd14624a0661622dd2ad3cdcf133421a6365bde76464126c63adfb92",
    "accessors": 7,
    "meshes": [
     {

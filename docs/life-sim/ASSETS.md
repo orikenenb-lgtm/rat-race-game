@@ -230,12 +230,14 @@ Nothing was edited by hand: every file below is the output of `tools/lifesim-her
 | `mentor-m` | 1,053,220 / 783,192 / 414,772 | 286,184 | 1.7 m · 0.68 m/s | `char_mentor.glb` 2,622,808 B, SHA-256 `f188798d1c0a8e59…` | 12 clips |
 | `colleague-m` | 974,748 / 715,368 / 389,408 | 286,316 | 1.8 m · 0.701 m/s | `char_young_man.glb` 2,534,420 B, SHA-256 `11637e2021b045f6…` | 12 clips |
 | `local-m` | 1,022,156 / 750,244 / 396,192 | 286,272 | 1.74 m · 0.669 m/s | `char_man_mid.glb` 2,583,140 B, SHA-256 `82179e4f737f286e…` | 12 clips |
+| `partner-f` | 1,295,468 / 720,036 / 431,300 | 283,672 | 1.65 m · 0.664 m/s | `char_partner_f.glb` 2,922,148 B, SHA-256 `5a0dba1a52d2b50a…` | 20 clips (12 used) |
+| `partner-m` | 1,101,724 / 673,400 / 318,400 | 286,068 | 1.78 m · 0.698 m/s | `char_partner_m.glb` 2,638,068 B, SHA-256 `4deead9118d21431…` | 20 clips (12 used) |
 | `hero-m-30` | 1,021,324 / 765,004 / 404,792 | 286,156 | 1.76 m · 0.702 m/s | `char_hero_m_30.glb` 2,645,660 B, SHA-256 `62d52fb26349dbc6…` | 12 clips |
 | `hero-f-30` | 997,956 / 737,872 / 416,812 | 283,944 | 1.66 m · 0.69 m/s | `char_hero_f_30.glb` 2,627,972 B, SHA-256 `237f72e45b0100eb…` | 12 clips |
 | `hero-n-30` | 1,076,636 / 781,756 / 459,624 | 286,356 | 1.7 m · 0.65 m/s | `char_hero_n_30.glb` 2,719,604 B, SHA-256 `8c6f272fe306cfd1…` | 12 clips |
 
 Used for: `manager-f` the shift manager of `work-cafe` · `mentor-m` the mentor of `meet-room` · `colleague-m` the colleague of `office-open` · `local-m` the neighbour at the café
-table of `lisbon-street` (the same source as `shop-owner-m`, in the producer's regenerated version, with `wave`) · `hero-m-30` / `hero-f-30` / `hero-n-30` the player ten years
+table of `lisbon-street` (the same source as `shop-owner-m`, in the producer's regenerated version, with `wave`) · `partner-f` / `partner-m` the partner of chapter 4 at the table of `meet-room` (`--lean`: 8-bit normals and weights in md / lo, because the model's flat shading splits the vertices) · `hero-m-30` / `hero-f-30` / `hero-n-30` the player ten years
 on, by the life's form — the player's model on the Lisbon street (`ENV2[…].hero(form)`, `js/lifesim/view3d/env-views-more.js`).
 Files per entry, as in §1: `<id>.glb`, `<id>-md.glb`, `<id>-lo.glb`, `<id>-anims.glb`, `<id>.json` (35 files, 17,564,574 bytes). Clips in each tracks file: idle, walk, sit_down,
 sit_idle, stand_up, talk, listen, phone, inspect, agree, confused, wave. Not shipped: `char_rival` (a second person in the meeting room is not built — the stage plays

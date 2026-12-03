@@ -172,8 +172,8 @@ for (const f of files) {
   } }
 const CD = 'assets/lifesim/cast/', want = { high: ['', 22000, 1024, 1.3], medium: ['-md', 14000, 1024, 1.0], low: ['-lo', 8000, 512, 0.55] };
 const charSrc = read('js/lifesim/view3d/character.js');
-for (const id of ['parent-f', 'parent-m', 'friend-m', 'friend-f', 'manager-f', 'mentor-m', 'colleague-m', 'local-m', 'hero-m-30', 'hero-f-30', 'hero-n-30']) {
-  ok(new RegExp(`'${id}': \\{ role: '(parent|friend|manager|mentor|colleague|local|player)'`).test(charSrc), `${id} is in CAST`);
+for (const id of ['parent-f', 'parent-m', 'friend-m', 'friend-f', 'manager-f', 'mentor-m', 'colleague-m', 'local-m', 'partner-f', 'partner-m', 'hero-m-30', 'hero-f-30', 'hero-n-30']) {
+  ok(new RegExp(`'${id}': \\{ role: '(parent|friend|manager|mentor|colleague|local|partner|player)'`).test(charSrc), `${id} is in CAST`);
   const man = JSON.parse(read(CD + id + '.json')), ab = readFileSync(join(ROOT, CD + id + '-anims.glb')), aj = integrity(CD + id + '-anims.glb', ab, 400 * 1024, 0);
   ok(man.id === id && man.animations.bytes === ab.length && man.animations.sha256 === createHash('sha256').update(ab).digest('hex'), `${id}: the tracks are the file the manifest describes`);
   ok(!aj.meshes && !aj.images && !aj.skins, `${id}-anims.glb: tracks only`);
@@ -194,7 +194,8 @@ for (const id of ['parent-f', 'parent-m', 'friend-m', 'friend-f', 'manager-f', '
     // [life-env2] a new environment also downloads its own module, the work kit and (the street) street-env.js; its people are its own
     const E = ENV2[DEF.id], more = E ? ['work-kit', E.mod.slice(2, -3), ...(DEF.outdoor ? ['street-env'] : [])].reduce((a, n) => a + size(`js/lifesim/view3d/${n}.js`), 0) : 0;
     // [life-rc] the home with each parent, the flat with each friend (int: friend-f), a new environment with its own person
-    for (const other of DEF === HOME ? ['parent-f', 'parent-m'] : DEF === FLAT ? ['friend-m', 'friend-f'] : [DEF.NPC.castOf(null)]) {
+    for (const other of DEF === HOME ? ['parent-f', 'parent-m'] : DEF === FLAT ? ['friend-m', 'friend-f'] : DEF.id === 'meet-room' ? [DEF.NPC.castOf(null), 'partner-f', 'partner-m'] : [DEF.NPC.castOf(null)]) {   // [life-ch] the partner of chapter 4 sits in the meeting room
+
     const cast = [E ? E.hero('n') : 'hero-n', other].reduce((a, id) => a + size(CD + id + suffix[tier] + '.glb') + size(CD + id + '-anims.glb') + size(CD + id + '.json'), 0);
     const props = roomProps(DEF, dress, tier).reduce((a, p) => a + size(p[1]), 0), total = (code + more + cast + props) / 1048576;
     ok(total <= limit, `${DEF.id} / ${dress.id} ${tier} with ${other}: ${total.toFixed(2)} MiB of files (code ${((code + more) / 1048576).toFixed(2)}, cast ${(cast / 1048576).toFixed(2)}, props ${(props / 1048576).toFixed(2)}) ≤ ${limit} MiB`);

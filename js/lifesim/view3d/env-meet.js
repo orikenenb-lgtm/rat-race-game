@@ -60,8 +60,8 @@ export const DEF = Object.freeze({
   }),
   NPC: Object.freeze({
     spot: { pos: [1.0, -4.12], yaw: -0.35 }, seat: { stand: [0.7, -3.6], at: [0.57, -2.65], face: -PI / 2, table: { h: 0.705, edge: -0.11 } }, centre: [-0.3, -3.75], greet: false,
-    castOf: () => 'mentor-m',
-    label: (c) => (c && c.name ? c.name + ' · ' : '') + 'המנטור',
+    castOf: (c) => (c && c.person === 'partner' ? (c.g === 'f' ? 'partner-f' : 'partner-m') : 'mentor-m'),      // [life-ch] chapter 4: the partner sits where the mentor does
+    label: (c) => (c && c.name ? c.name + ' · ' : '') + (c && c.person === 'partner' ? (c.g === 'f' ? 'השותפה' : 'השותף') : 'המנטור'),
   }),
   /** [life-env3] The rival (extras.js), only in the dressing `with-rival`: he stands by the window with his eyes on the table. A second body of the mentor's model: dark suit, dark hair, taller. */
   EXTRAS: Object.freeze([{ id: 'rival', of: 'npc', in: ['with-rival'], scale: 1.06, look: { hue: 0, cloth: [0.17, 0.2, 0.32], hair: [0.3, 0.26, 0.24] }, stand: { pos: [2.05, -3.3], yaw: -1.0, look: [0, -2.2] } }]),

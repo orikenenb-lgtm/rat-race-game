@@ -203,6 +203,7 @@ if (args.includes('--cast')) {
     // KHR_mesh_quantization (read natively by three's GLTFLoader, no decoder): normals 10 bit, UVs 12 bit. The extension must be
     // declared as required — without it the Khronos validator rightly rejects a non-float NORMAL accessor.
     await d.transform(F.quantize({ pattern: /^(NORMAL|TEXCOORD_\d+)$/, quantizeNormal: 10, quantizeTexcoord: 12 }), F.prune({ keepLeaves: true }), F.dedup());
+    if (args.includes('--lean') && suffix) await d.transform(F.quantize({ pattern: /^(NORMAL|WEIGHTS_0)$/, quantizeNormal: 8, quantizeWeight: 8 }), F.prune({ keepLeaves: true }), F.dedup());   // [life-ch] a model whose seams split many vertices (the partner): 8-bit normals and weights, md / lo only
     d.createExtension(KHRMeshQuantization).setRequired(true);
     const out = await io.writeBinary(d); writeFileSync(join(CAST_OUT, id + suffix + '.glb'), out);
     models[suffix ? suffix.slice(1) : 'high'] = { file: id + suffix + '.glb', bytes: out.byteLength, sha256: sha(out), accessors: r.listAccessors().length, ...summary(d) };

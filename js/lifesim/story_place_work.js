@@ -3,7 +3,7 @@
 // ("לענות ל…": the focus goes to the card's choices) and the door ("לסגור את התמונה") — each also a button of the card; the
 // choices exist only in the list; nothing is decided, charged or timed in 3D. Pure: reads the state, changes nothing.
 //   workPlace(st, card) → null (the plain card) | the view
-import { WORK_PLACES, WORK_CAST, WORK_DRESS, WORK_ANCHOR } from './content/story_places_work.js';
+import { WORK_PLACES, WORK_CAST, PERSON_CAST, WORK_DRESS, WORK_ANCHOR } from './content/story_places_work.js';
 import { LATER_RULES } from './content/people_later.js';
 
 const ROLE = { 'work-cafe': 'מנהלת המשמרת', 'office-open': 'עמית לעבודה', 'meet-room': 'המנטור', 'lisbon-street': 'שכן מהרחוב' };
@@ -17,7 +17,7 @@ function pick(st, card) {
     let p;
     if (P.who) { p = st.story.people[P.who]; if (!p || !card.cast.some((c) => c.id === P.who)) continue; p = { name: p.name, g: p.g, person: P.who }; }
     else p = { ...P.npc, person: null };
-    if (!WORK_CAST[P.env][p.g]) continue;                                  // no model for this person's form
+    if (!((PERSON_CAST[P.env] && PERSON_CAST[P.env][p.person] && PERSON_CAST[P.env][p.person][p.g]) || (!(PERSON_CAST[P.env] && PERSON_CAST[P.env][p.person]) && WORK_CAST[P.env][p.g]))) continue;                                  // no model for this person's form
     return { P, p };
   }
   return null;
@@ -32,7 +32,7 @@ export function workPlace(st, card) {
   return {
     scene: 'story', instance: 'story:' + card.id + '@' + card.shown, level: 'B', title: card.title, status: 'open', intro: card.context, visits: 1,
     place: { env: P.env, entry: 'door', exit: 'door', variant: WORK_DRESS[P.env] },
-    cast: [{ id: anchor, person: p.person, name: p.name, role: P.role || p.role || ROLE[P.env], g: p.g, mood: card.tone === 'hard' ? 'רציני' : 'רגוע', pose: P.pose }],
+    cast: [{ id: anchor, person: p.person, name: p.name, role: (p.g === 'f' && P.roleF) || P.role || p.role || ROLE[P.env], g: p.g, mood: card.tone === 'hard' ? 'רציני' : 'רגוע', pose: P.pose }],
     actions: [act('answer', 'talk', answer),
       ...card.choices.map((c) => act('choice-' + c.id, 'decide', c.label, { state: c.enabled ? 'available' : 'blocked', reason: c.enabled ? null : c.why === 'time' ? 'אין בלוק זמן פנוי החודש.' : 'אין מספיק כסף בחשבון לבחירה הזאת.', args: { choice: c.id } })),
       act('plain', 'leave', plain, { exit: true, essential: true })],
