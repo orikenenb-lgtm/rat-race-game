@@ -38,6 +38,10 @@ export const WORK_PLACES = Object.freeze({
   c7_open_house: Object.freeze([{ env: HOME, dress: 'viewing', who: null, npc: { name: 'המתווכת', role: 'מתווכת', g: 'f' }, answer: 'לענות למתווכת', pose: 'stand' }]),
   c7_second_view: Object.freeze([{ env: HOME, dress: 'viewing', who: null, npc: { name: 'המתווכת', role: 'מתווכת', g: 'f' }, answer: 'לענות למתווכת', pose: 'stand' }]),
   c7_move_in: Object.freeze([{ env: HOME, dress: 'moving-in', who: null, npc: { name: 'המתווכת', role: 'מתווכת', g: 'f' }, answer: 'לענות למתווכת', pose: 'stand' }]),
+  // chapter 9 [ch9]: the parents in the home with a child (the `family` dressing of home-new) — the offer of two days a week, the Friday supper and the money ask, the rules on the fridge
+  c9_grandparents: Object.freeze([{ env: HOME, dress: 'family', who: 'family', role: 'הורה', answer: 'לענות להורה', pose: 'stand', aged: true }]),
+  c9_parents_ask: Object.freeze([{ env: HOME, dress: 'family', who: 'family', role: 'הורה', answer: 'לענות להורה', pose: 'stand', aged: true }]),
+  c9_grand_rules: Object.freeze([{ env: HOME, dress: 'family', who: 'family', role: 'הורה', answer: 'לענות להורה', pose: 'stand', aged: true }]),
   // chapter 8 [ch8]: the video call with the buyer in Athens, the ninety days he asks for, the hour with the mentor on currency — the meeting room, the player thirty (`aged`)
   c8_video_call: Object.freeze([{ env: MEET, who: null, npc: BUYER, answer: 'לענות ללקוח', pose: 'sit', aged: true }]),
   c8_ninety_days: Object.freeze([{ env: MEET, who: null, npc: BUYER, answer: 'לענות ללקוח', pose: 'sit', aged: true }]),
@@ -45,7 +49,7 @@ export const WORK_PLACES = Object.freeze({
 });
 /** The 3D models that exist for the other person of each place, by form (view3d/character.js CAST). A form with no model → the plain card. */
 /** The person's own models where the place has more than one (the meeting room: the mentor, or the partner of chapter 4 in either form). */
-export const PERSON_CAST = Object.freeze({ [MEET]: Object.freeze({ partner: Object.freeze({ m: 'partner-m', f: 'partner-f' }) }) });
+export const PERSON_CAST = Object.freeze({ [MEET]: Object.freeze({ partner: Object.freeze({ m: 'partner-m', f: 'partner-f' }) }), [HOME]: Object.freeze({ family: Object.freeze({ m: 'parent-m', f: 'parent-f' }) }) });      // [ch9] the parents at the home with a child
 export const WORK_CAST = Object.freeze({ [CAFE]: Object.freeze({ f: 'manager-f' }), [OFFICE]: Object.freeze({ m: 'colleague-m' }), [MEET]: Object.freeze({ m: 'mentor-m' }), [LISBON]: Object.freeze({ m: 'local-m' }), [HOME]: Object.freeze({ f: 'realtor-f' }) });   // [ch7]
 /** The dressing of each place (`place.variant`) and the anchor of its other person. */
 export const WORK_DRESS = Object.freeze({ [CAFE]: 'shift', [OFFICE]: 'workday', [MEET]: 'meeting', [LISBON]: 'evening', [HOME]: 'viewing' });   // [ch7] (a place's own variant, when the card has one, wins — see story_place_work.js)

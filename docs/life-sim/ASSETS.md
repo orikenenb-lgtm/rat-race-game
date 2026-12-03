@@ -189,6 +189,7 @@ One mesh, one material, pivot at the base centre, metres; the 1024² base-colour
 | `kitchenette.glb` | 162,016 | 282,172 | 5,000 | 0.862 × 1.2 × 0.614 | medium, high | flat: the kitchen unit with the sink |
 | `mattress_floor.glb` | 130,972 | 320,468 | 2,500 | 1.908 × 0.514 × 1.157 | medium, high | flat: the mattress on the floor |
 | `mini_fridge.glb` | 50,612 | 60,184 | 1,500 | 0.572 × 0.849 × 0.638 | medium, high | flat: the small fridge |
+| `bunk_bed.glb` | 214,656 | 214,656 | 0 | 2.0 × 1.6 × 0.95 | medium, high | [ch9] the child bunk bed of the family dressing of home-new |
 | `nightstand_lamp.glb` | 112,768 | 274,480 | 3,000 | 0.597 × 0.95 × 0.571 | high | home: bedside table with lamp (well-off and middle) |
 | `old_laptop.glb` | 111,716 | 126,676 | 2,000 | 0.358 × 0.275 × 0.322 | high | home: the laptop on the desk |
 | `rug.glb` | 86,564 | 357,168 | 800 | 1.799 × 0.021 × 1.207 | high | home: the rug (well-off and middle); colour taken down to 70 % |

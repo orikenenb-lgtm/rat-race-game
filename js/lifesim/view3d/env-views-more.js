@@ -34,7 +34,7 @@ const VIEWS = {
     who: { id: 'local', name: 'ז׳ואאו', role: 'שכן מהרחוב', g: 'm', mood: 'נינוח', anchor: 'local', talk: 'לדבר עם ז׳ואאו', line: 'ברוך הבא לשכונה! כבר טעמת פשטל דה נטה?' },
     rows: [['table', 'inspect', 'לשבת בבית הקפה'], ['kiosk', 'inspect', 'לקנות משהו בקיוסק'], ['tramstop', 'inspect', 'לבדוק את לוח החשמלית'], ['lemon', 'inspect', 'להריח את עץ הלימון'], ['suitcase', 'inspect', 'לקחת את המזוודה']] },
   /** [ch7] the player's own flat: the realtor hands over the keys (variant `moving-in`) or shows it (`viewing`) */
-  'home-new': { scene: 'home', env: 'home-new', variant: 'viewing', variants: ['viewing', 'moving-in'], title: 'הדירה שלך', intro: 'הדירה שרכשת, או שאת/ה עומד/ת לראות.', leave: 'לצאת מהדירה',
+  'home-new': { scene: 'home', env: 'home-new', variant: 'viewing', variants: ['viewing', 'moving-in', 'family'], title: 'הדירה שלך', intro: 'הדירה שרכשת, או שאת/ה עומד/ת לראות.', leave: 'לצאת מהדירה',
     who: { id: 'realtor', name: 'מיכל', role: 'מתווכת', g: 'f', mood: 'מקצועית', anchor: 'realtor', talk: 'לדבר עם המתווכת', line: 'הדירה שלפניך היא הדירה שבדף. כל מה שנוגע למחיר כתוב שם.' },
     rows: [['island', 'inspect', 'לבדוק את המטבח'], ['window', 'inspect', 'להסתכל מהחלון'], ['sofa', 'inspect', 'לשבת על הספה'], ['table', 'inspect', 'לראות את פינת האוכל']] },
 };

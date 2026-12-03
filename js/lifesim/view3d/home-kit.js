@@ -43,3 +43,21 @@ export function apartmentDoorKit(b, o = {}) {
   b.box('matte', [0, 1.08, -0.2], [1.0, 1.96, 0.05], HPAL.doorWood, { ao: 0.9 }); b.box('satin', [0.34, 1.0, -0.16], [0.14, 0.03, 0.03], PAL.steel, { ao: 1 }); b.cyl('satin', [0, 1.55, -0.16], 0.05, 0.02, PAL.steel, { seg: 10, rotX: Math.PI / 2 });
   b.box('matte', [0, 0.11, 0.12], [0.8, 0.012, 0.5], HPAL.mat, { ao: 1 });
 }
+
+/** [ch9] A bunk bed for the child's corner: two frames on four posts, two mattresses, a blanket, a ladder. 2.0 wide (X), 1.35 deep, 1.6 high (the prop is 2.0 × 1.35 × 1.8). */
+export function bunkBedKit(b, o = {}) {
+  const wood = o.colour || 0xb88f5c, cloth = 0xe8e2d4, blanket = 0x5f7f86;
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.box('matte', [x * 0.95, 0.8, z * 0.62], [0.08, 1.6, 0.08], wood, { ao: 0.8 });
+  for (const y of [0.32, 1.05]) {
+    b.box('matte', [0, y, 0], [1.96, 0.06, 1.28], wood, { ao: 0.9 }); b.box('matte', [0, y + 0.1, 0], [1.88, 0.14, 1.2], cloth, { ao: 1 });
+    b.box('matte', [0.3, y + 0.19, 0], [1.2, 0.04, 1.14], blanket, { ao: 1 }); b.box('matte', [-0.78, y + 0.2, 0], [0.34, 0.08, 0.5], 0xf3efe4, { ao: 1 });
+  }
+  b.box('matte', [0, 1.35, 0.62], [1.96, 0.3, 0.04], wood, { ao: 0.9 });
+  for (const y of [0.4, 0.7, 0.95]) b.box('matte', [0.5, y, 0.7], [0.4, 0.04, 0.05], wood, { ao: 0.8 });
+  b.blob([0, 0.006, 0], [2.5, 1.9], 0.45);
+}
+/** [ch9] Three toy blocks and a ball on the floor (the child's things in the living space). */
+export function toyBlocksKit(b) {
+  b.box('matte', [0, 0.05, 0], [0.1, 0.1, 0.1], 0xd9604a, { ao: 1, rotY: 0.3 }); b.box('matte', [0.13, 0.05, 0.05], [0.1, 0.1, 0.1], 0xe0b84a, { ao: 1, rotY: -0.2 });
+  b.box('matte', [0.06, 0.15, 0.02], [0.1, 0.1, 0.1], 0x4f8fa6, { ao: 1, rotY: 0.1 }); b.ball('matte', [-0.2, 0.06, 0.12], 0.06, 0x6fae6a, {});
+}

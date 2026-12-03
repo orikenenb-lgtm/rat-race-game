@@ -165,6 +165,32 @@ function sidePanels(ctx, bv) {
             : [h('button', { k: 'home-sell', class: 'ls-link', disabledWhy: why, act: ready ? () => ctx.propose('home-sell', { quick: false }) : null }, 'למכור…'), h('button', { k: 'home-sell-quick', class: 'ls-link', disabledWhy: why, act: ready ? () => ctx.propose('home-sell', { quick: true }) : null }, 'מכירה מהירה…')])));
     }
   }
+  if (bv.family && bv.family.on) {                                       // [ch9] chapter 9: the household — what the child costs, the leave, the policy, the child's savings, the family paper, the parents' help. Every button opens a sheet first.
+    const fv = bv.family, FU = (ctx.ui.family = ctx.ui.family || { leave: 2 }), why = ready ? null : 'אפשר להחליט כשהלוח מוכן.', go = (kind, args) => (ready ? () => ctx.propose(kind, args) : null), P = fv.parts, yes = (b) => (b ? 'כן' : 'עוד לא');
+    out.push(h('section', { class: 'ls-panel ls-family', 'aria-labelledby': 'lsFamH', id: 'lsFamily' },
+      h('h2', { id: 'lsFamH' }, 'משק הבית'),
+      h('p', null, h('b', null, 'הילד: ', fv.ageText, ' · ', fv.bandName), ' · עולה ', money(fv.cost), ' בחודש · לוקח ', num(fv.blocks), fv.blocks === 1 ? ' בלוק' : ' בלוקים', ' מהחודש · קצבת ילדים ', money(fv.allowance), ' בחודש'),
+      h('p', { class: 'note' }, fv.bandLine),
+      h('p', null, 'בחשבון ', num(fv.cushionM), ' חודשי הוצאות של הבית (', money(fv.own), ' בחודש) · מסמך הסדרים: ', yes(P.doc), ' · הפקדה לילד החודש: ', yes(P.funded), ' · פוליסה בתוקף: ', yes(P.policy), P.holds ? ' · התוכנית של החודש מתקיימת' : ''),
+      fv.gap && fv.gap.now ? h('p', { class: 'note' }, 'התלוש החודש נחתך בהפסקה זמנית.' + (fv.gap.cover ? ' מהפוליסה כבר שולמו ' + money(fv.gap.cover) + '.' : '')) : null,
+      h('h3', null, 'חופשת לידה'),
+      fv.leave.booked ? h('p', null, 'הוזמנה: ', num(fv.leave.booked.months), ' חודשים, מחודש ', num(fv.leave.booked.from), fv.leave.onNow ? ' · עכשיו התלוש מצומצם' : '')
+        : h('div', { class: 'acts', role: 'group', 'aria-label': 'חופשת לידה' }, fv.leave.options.map((n) => h('button', { k: 'fam-leave-' + n, class: FU.leave === n ? 'on' : '', 'aria-pressed': String(FU.leave === n), act: () => { FU.leave = n; ctx.redraw(); } }, n + (n === 1 ? ' חודש' : ' חודשים'))),
+          h('button', { k: 'fam-leave', disabledWhy: why || (fv.leave.can ? null : fv.leave.why), act: !why && fv.leave.can ? go('fam-leave', { months: FU.leave }) : null }, 'להזמין חופשה…')),
+      h('h3', null, 'הגנה על ההכנסה'),
+      h('p', { class: 'note' }, fv.ins.covers),
+      fv.ins.active ? h('p', null, fv.ins.active.name, ' · ', money(fv.ins.active.monthly), ' בחודש · ', fv.ins.active.inForce ? 'בתוקף' : 'תקופת המתנה', fv.ins.active.ending ? ' · ההודעה על סיום נמסרה' : '',
+          fv.ins.active.ending ? null : h('button', { k: 'fam-end-' + fv.ins.active.id, class: 'ls-link', disabledWhy: why, act: go('fam-end', { id: fv.ins.active.id }) }, 'לסיים…'))
+        : h('div', { class: 'acts', role: 'group', 'aria-label': 'פוליסות' }, fv.ins.prods.map((p) => h('button', { k: 'fam-ins-' + p.id, disabledWhy: why || p.why, act: !why && p.canBuy ? go('fam-insure', { prod: p.id }) : null }, p.name + ' · ' + money(p.monthly).replace(/\s/g, ' ') + '…'))),
+      h('h3', null, 'חיסכון לילד'),
+      h('p', null, 'בחיסכון ', money(fv.save.balance), fv.save.months ? ' · ' + fv.save.months + ' חודשים של העלות החודשית של הילד' : '', ' · הפקדה: ', fv.save.levels[fv.save.level].name),
+      h('div', { class: 'acts', role: 'group', 'aria-label': 'הפקדה חודשית לילד' }, fv.save.levels.map((l) => h('button', { k: 'fam-save-' + l.level, class: fv.save.level === l.level ? 'on' : '', 'aria-pressed': String(fv.save.level === l.level), disabledWhy: why, act: go('fam-save', { level: l.level }) }, l.level ? l.name + ' · ' + money(l.deposit) : l.name)),
+        fv.save.canTakeOut ? h('button', { k: 'fam-takeout', class: 'ls-link', disabledWhy: why, act: go('fam-takeout', {}) }, 'למשוך…') : null),
+      h('h3', null, 'מסמך הסדרים משפחתי'),
+      fv.doc.done ? h('p', null, 'נחתם.') : h('div', { class: 'acts' }, h('button', { k: 'fam-doc', disabledWhy: why || fv.doc.why, act: !why && fv.doc.can ? go('fam-doc', {}) : null }, 'לחתום על המסמך · ' + money(fv.doc.fee) + '…')),
+      fv.support.active ? h('div', null, h('h3', null, 'עזרה להורים'), h('p', null, money(fv.support.active.monthly), ' בחודש', fv.support.active.ending ? ' · ההודעה על סיום נמסרה' : '',
+        fv.support.active.ending ? null : h('button', { k: 'fam-end-' + fv.support.active.id, class: 'ls-link', disabledWhy: why, act: go('fam-end', { id: fv.support.active.id }) }, 'לסיים…'))) : null));
+  }
   if (bv.xport && bv.xport.on) {                                         // [ch8] chapter 8: the client abroad — an offer on the table (terms, freight, letter of credit, rate), the orders and what is owed
     const xv = bv.xport, XU = (ctx.ui.xport = ctx.ui.xport || { pack: 'a', ship: 'sea', lc: 0, hedge: 0 }), why = ready ? null : 'אפשר להחליט כשהלוח מוכן.', o = xv.offer, sel = (k, v) => () => { XU[k] = v; ctx.redraw(); };
     const q = xv.quotes[XU.pack + XU.ship[0] + XU.lc + XU.hedge], tog = (k, v, label) => h('button', { k: 'xp-' + k + '-' + v, class: XU[k] === v ? 'on' : '', 'aria-pressed': String(XU[k] === v), act: sel(k, v) }, label);
