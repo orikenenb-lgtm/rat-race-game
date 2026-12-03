@@ -48,7 +48,7 @@ export const CH7_BASE = Object.freeze([
 
   { id: 'c7_second_view', kind: 'story', base: true, tone: 'neutral', feel: 'doubt', title: 'עד מחר',
     when: { need: ['chapter>=7', 'hom:viewed', '!hom:own', '!hom:decided', '!flag:hom_second'], notWithin: { self: 8 } }, weight: 7, cast: [], amounts: { engineer: 1400 },
-    context: 'המתווכת מתקשרת בשש בערב: "יש עוד זוג שמסתכל על הדירה, ואצלם זה מהר. זו רק הערה. אם {g:תרצה|תרצי} עוד סיבוב, מחר בבוקר." מאחוריה שומעים מפתחות על שולחן, ומישהו שמחכה לתור.',
+    context: 'המתווכת עומדת שוב בפתח הדירה, עם הקלסר הירוק: "יש עוד זוג שמסתכל על הדירה, ואצלם זה מהר. זו רק הערה. אם {g:תרצה|תרצי} עוד סיבוב, מחר בבוקר." מאחוריה עומד מישהו ומחכה לתור.',
     choices: [
       { id: 'engineer', kind: 'money', label: 'להזמין מהנדס לפני שמחליטים', need: ['cash>=3000'], later: 'הבדיקה עולה {amt:engineer}. ליקוי שנמצא לפני הקנייה יורד מהמחיר ולא יוצא אחרי.', effects: [{ hom: ['inspect'] }, { flag: 'hom_second' }, { time: 1 }] },
       { id: 'round', kind: 'time', label: 'לבוא מחר בבוקר לעוד סיבוב', later: 'שעה בדירה, בשעה אחרת של היום. אחרת ממה שנראה בערב.', effects: [{ time: 1 }, { flag: 'hom_second' }] },
@@ -97,10 +97,10 @@ export const CH7_BASE = Object.freeze([
 
   // ---------------------------------------------------------------- after the signature
   { id: 'c7_move_in', kind: 'story', base: true, tone: 'good', feel: 'joy', title: 'מפתחות',
-    when: { need: ['chapter>=7', 'hom:own', 'homeMonths<=1', 'present:family', '!flag:hom_movein'] }, weight: 40, cast: ['family'], amounts: { pizza: 180, basics: 2400 },
-    context: 'המפתחות ביד. הדירה ריקה, והקולות חוזרים מהקירות. {name:family} {g.family:מגיע|מגיעה} עם שקית ונעמד בפתח, כמו אורח. אף אחד לא יודע מה קודם: ארגזים, או לשבת על הרצפה ולהסתכל.',
+    when: { need: ['chapter>=7', 'hom:own', 'homeMonths<=1', '!flag:hom_movein'] }, weight: 40, cast: [], amounts: { pizza: 180, basics: 2400 },
+    context: 'המתווכת מניחה את המפתחות בכף היד ונעמדת בפתח, עם הקלסר הירוק מתחת לזרוע. "מזל טוב. אני משאירה אותך עם הדירה." הדירה ריקה, והקולות חוזרים מהקירות. אף אחד לא יודע מה קודם: ארגזים, או לשבת על הרצפה ולהסתכל.',
     choices: [
-      { id: 'pizza', kind: 'money', label: 'לפרוק ארגזים, ולהזמין פיצה', later: 'ערב ראשון עם קרטונים וארוחה על הרצפה ({amt:pizza}). הדירה מקבלת ריח.', effects: [{ out: ['home', 'pizza', 'ערב ראשון בדירה'] }, { rel: ['family', 1] }, { flag: 'hom_movein' }] },
+      { id: 'pizza', kind: 'money', label: 'לפרוק ארגזים, ולהזמין פיצה', later: 'ערב ראשון עם קרטונים וארוחה על הרצפה ({amt:pizza}). הדירה מקבלת ריח.', effects: [{ out: ['home', 'pizza', 'ערב ראשון בדירה'] }, { flag: 'hom_movein' }] },
       { id: 'basics', kind: 'money', label: 'לקנות קודם מיטה ושולחן, ורק אותם', later: 'מה שחייבים ({amt:basics}) ולא יותר. השאר יבוא כשיהיה ברור מה חסר.', effects: [{ out: ['home', 'basics', 'מיטה ושולחן לדירה'] }, { flag: 'hom_movein' }, { flag: 'hom_slow' }] },
       { id: 'slow', kind: 'other', label: 'להתחיל במה שיש, ולהוסיף לאט', later: 'חודשיים עם ארגזים שנהפכים לרהיטים. זה לא יפה, וזה לא עולה.', effects: [{ flag: 'hom_movein' }, { flag: 'hom_slow' }] },
     ], wait: 1, default: 'slow' },

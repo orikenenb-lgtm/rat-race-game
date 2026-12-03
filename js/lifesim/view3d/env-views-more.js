@@ -3,7 +3,7 @@
 // without three.js, a stage or an environment module ever being requested). The real views will come from the scenes' logic
 // modules after the merge (CONTRACT-scene.md §3); these have the same shape. In every one of them each 3D point names an
 // entry of `actions`: the list is the complete, accessible way to act, and the picture adds nothing to it.
-export const ENV2_IDS = Object.freeze(['work-cafe', 'meet-room', 'office-open', 'lisbon-street']);
+export const ENV2_IDS = Object.freeze(['work-cafe', 'meet-room', 'office-open', 'lisbon-street', 'home-new']);   // [ch7] home-new
 
 const act = (done) => (id, type, label, extra) => ({ id, type, label, state: done.has(id) ? 'done' : 'available', reason: '', cost: { money: 0, days: 0 }, confirm: false, essential: false, exit: false, args: {}, ...extra });
 const rest = { visits: 1, facts: [], missing: [], numbers: {}, changes: [], offers: [], advice: null, result: null, save: { safe: true, note: '' } };
@@ -33,6 +33,10 @@ const VIEWS = {
   'lisbon-street': { scene: 'lisbon', env: 'lisbon-street', variant: 'evening', title: 'רחוב בליסבון', intro: 'אחר צהריים ברחוב החדש שלך בליסבון.', leave: 'להיכנס הביתה',
     who: { id: 'local', name: 'ז׳ואאו', role: 'שכן מהרחוב', g: 'm', mood: 'נינוח', anchor: 'local', talk: 'לדבר עם ז׳ואאו', line: 'ברוך הבא לשכונה! כבר טעמת פשטל דה נטה?' },
     rows: [['table', 'inspect', 'לשבת בבית הקפה'], ['kiosk', 'inspect', 'לקנות משהו בקיוסק'], ['tramstop', 'inspect', 'לבדוק את לוח החשמלית'], ['lemon', 'inspect', 'להריח את עץ הלימון'], ['suitcase', 'inspect', 'לקחת את המזוודה']] },
+  /** [ch7] the player's own flat: the realtor hands over the keys (variant `moving-in`) or shows it (`viewing`) */
+  'home-new': { scene: 'home', env: 'home-new', variant: 'viewing', variants: ['viewing', 'moving-in'], title: 'הדירה שלך', intro: 'הדירה שרכשת, או שאת/ה עומד/ת לראות.', leave: 'לצאת מהדירה',
+    who: { id: 'realtor', name: 'מיכל', role: 'מתווכת', g: 'f', mood: 'מקצועית', anchor: 'realtor', talk: 'לדבר עם המתווכת', line: 'הדירה שלפניך היא הדירה שבדף. כל מה שנוגע למחיר כתוב שם.' },
+    rows: [['island', 'inspect', 'לבדוק את המטבח'], ['window', 'inspect', 'להסתכל מהחלון'], ['sofa', 'inspect', 'לשבת על הספה'], ['table', 'inspect', 'לראות את פינת האוכל']] },
 };
 /**
  * What the QA page needs to know about each environment: its module (exports DEF — fetched only when the place is really shown
@@ -42,13 +46,13 @@ const VIEWS = {
 export const ENV2 = Object.freeze(Object.fromEntries(ENV2_IDS.map((id) => {
   const d = VIEWS[id];
   return [id, Object.freeze({
-    id, title: d.title, mod: { 'work-cafe': './env-cafe.js', 'meet-room': './env-meet.js', 'office-open': './env-office.js', 'lisbon-street': './env-lisbon.js' }[id],
-    who: Object.freeze([[d.who.id, { manager: 'המנהלת במשמרת', mentor: 'המנטור בחדר', colleague: 'עמית במשרד', local: 'שכן ליד הקפה' }[d.who.id]], ['none', 'לבד']]), whoDefault: d.who.id,
-    poseLabel: { manager: 'המנהלת יושבת ליד השולחן', mentor: 'המנטור יושב מול השחקן', colleague: 'העמית יושב ליד המחשב שלו', local: 'השכן יושב ליד שולחן הקפה' }[d.who.id],
+    id, title: d.title, mod: { 'work-cafe': './env-cafe.js', 'meet-room': './env-meet.js', 'office-open': './env-office.js', 'lisbon-street': './env-lisbon.js', 'home-new': './env-home-new.js' }[id],
+    who: Object.freeze([[d.who.id, { manager: 'המנהלת במשמרת', mentor: 'המנטור בחדר', colleague: 'עמית במשרד', local: 'שכן ליד הקפה', realtor: 'מתווכת בדירה' }[d.who.id]], ['none', 'לבד']]), whoDefault: d.who.id,
+    poseLabel: { manager: 'המנהלת יושבת ליד השולחן', mentor: 'המנטור יושב מול השחקן', colleague: 'העמית יושב ליד המחשב שלו', local: 'השכן יושב ליד שולחן הקפה', realtor: 'המתווכת יושבת ליד שולחן האוכל' }[d.who.id],
     /** The player's model: ten years older on the Lisbon street (chapter 3). */
     /** [life-env3] the dressings a view may ask for (`place.variant`), with their labels for the QA page */
-    variants: Object.freeze((d.variants || [d.variant]).map((v) => [v, { meeting: 'פגישה', 'with-rival': 'פגישה עם המתחרה' }[v] || v])),
-    hero: (form) => 'hero-' + form + (id === 'lisbon-street' ? '-30' : ''),
+    variants: Object.freeze((d.variants || [d.variant]).map((v) => [v, { meeting: 'פגישה', 'with-rival': 'פגישה עם המתחרה', viewing: 'בית פתוח', 'moving-in': 'יום ראשון' }[v] || v])),
+    hero: (form) => 'hero-' + form + (id === 'lisbon-street' || id === 'home-new' ? '-30' : ''),
     view: (o = {}) => make(d, o),
   })];
 })));

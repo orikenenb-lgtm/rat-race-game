@@ -196,6 +196,10 @@ One mesh, one material, pivot at the base centre, metres; the 1024² base-colour
 | `suitcase.glb` | 121,752 | 146,316 | 3,500 | 0.322 × 0.701 × 0.279 | high | flat: the suitcase of the first days; saturation 80 % |
 | `teen_desk.glb` | 108,788 | 186,272 | 4,000 | 0.897 × 0.76 × 0.599 | medium, high | home: the desk under the window |
 | `wardrobe.glb` | 151,724 | 251,828 | 4,999 | 1.638 × 2 × 1.086 | medium, high | home: the wardrobe (scaled to 1.2 × 0.6 × 1.95 m) |
+| `apartment_door.glb` | 115,236 | 245,688 | 3,000 | 1.24 × 2.15 × 0.722 | medium, high | home-new `[ch7]`: the inner door of the flat (in its frame, on a step), back wall |
+| `dining_set_four.glb` | 233,832 | 503,736 | 6,000 | 1.682 × 0.83 × 1.701 | medium, high | home-new `[ch7]`: the table with four chairs |
+| `kitchen_island.glb` | 135,684 | 252,860 | 4,000 | 1.807 × 1.284 × 1.139 | medium, high | home-new `[ch7]`: the kitchen island with two stools |
+| `sofa_modern.glb` | 177,724 | 388,600 | 5,000 | 2.098 × 0.765 × 0.865 | medium, high | home-new `[ch7]`: the sofa along the west wall |
 | `washing_machine.glb` | 125,288 | 188,856 | 4,000 | 0.575 × 0.852 × 0.627 | medium, high | flat: the washing machine |
 
 21 files, 2,675,756 bytes (the same files were 5,275,276 bytes as produced). Also used by the flat, from §2 and unchanged: `props/moving_boxes.glb` (medium, high) and
@@ -235,8 +239,9 @@ Nothing was edited by hand: every file below is the output of `tools/lifesim-her
 | `hero-m-30` | 1,021,324 / 765,004 / 404,792 | 286,156 | 1.76 m · 0.702 m/s | `char_hero_m_30.glb` 2,645,660 B, SHA-256 `62d52fb26349dbc6…` | 12 clips |
 | `hero-f-30` | 997,956 / 737,872 / 416,812 | 283,944 | 1.66 m · 0.69 m/s | `char_hero_f_30.glb` 2,627,972 B, SHA-256 `237f72e45b0100eb…` | 12 clips |
 | `hero-n-30` | 1,076,636 / 781,756 / 459,624 | 286,356 | 1.7 m · 0.65 m/s | `char_hero_n_30.glb` 2,719,604 B, SHA-256 `8c6f272fe306cfd1…` | 12 clips |
+| `realtor-f` `[ch7]` | 993,908 / 548,704 / 297,672 | 283,944 | 1.68 m · 0.624 m/s | `char_realtor_f.glb` 2,550,332 B, SHA-256 `2cc1cf4b5a4711ae…` (`--lean --also=wave`) | 12 clips |
 
-Used for: `manager-f` the shift manager of `work-cafe` · `mentor-m` the mentor of `meet-room` · `colleague-m` the colleague of `office-open` · `local-m` the neighbour at the café
+Used for: `realtor-f` the realtor of `home-new` (chapter 7: the open house, the second look, the day of the keys) · `manager-f` the shift manager of `work-cafe` · `mentor-m` the mentor of `meet-room` · `colleague-m` the colleague of `office-open` · `local-m` the neighbour at the café
 table of `lisbon-street` (the same source as `shop-owner-m`, in the producer's regenerated version, with `wave`) · `partner-f` / `partner-m` the partner of chapter 4 at the table of `meet-room` (`--lean`: 8-bit normals and weights in md / lo, because the model's flat shading splits the vertices) · `hero-m-30` / `hero-f-30` / `hero-n-30` the player ten years
 on, by the life's form — the player's model on the Lisbon street (`ENV2[…].hero(form)`, `js/lifesim/view3d/env-views-more.js`).
 Files per entry, as in §1: `<id>.glb`, `<id>-md.glb`, `<id>-lo.glb`, `<id>-anims.glb`, `<id>.json` (35 files, 17,564,574 bytes). Clips in each tracks file: idle, walk, sit_down,

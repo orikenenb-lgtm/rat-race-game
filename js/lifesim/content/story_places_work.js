@@ -12,7 +12,7 @@
 //   answer   the label of the point on the person (default "לענות ל<name>")
 //   pose     'sit' | 'stand'
 // Every place is for lives on the later rules only (LATER_RULES): a life on rules 4 never gets one of these pictures.
-const CAFE = 'work-cafe', OFFICE = 'office-open', MEET = 'meet-room', LISBON = 'lisbon-street';
+const CAFE = 'work-cafe', OFFICE = 'office-open', MEET = 'meet-room', LISBON = 'lisbon-street', HOME = 'home-new';   // [ch7] HOME
 export const WORK_PLACES = Object.freeze({
   // the first job, when it is a shift job: the employer is the shift manager of the café (chapter 2)
   c2_first_contract: Object.freeze([{ env: CAFE, job: 'service', who: 'employer', pose: 'sit' }, { env: OFFICE, job: 'office', who: 'employer', role: 'המנהל', pose: 'sit' }]),
@@ -33,13 +33,17 @@ export const WORK_PLACES = Object.freeze({
   c4_money_disagree: Object.freeze([{ env: MEET, who: 'partner', role: 'השותף', roleF: 'השותפה', pose: 'sit' }]),
   // the written offer from Lisbon, for a life that flew there to see it (variant `saw`): the street, the agent who showed the flats
   c3_lisbon_after: Object.freeze([{ env: LISBON, variant: 'saw', flag: 'saw_lisbon', who: null, npc: { name: 'הסוכן', role: 'בליסבון', g: 'm' }, answer: 'לענות להצעה', pose: 'stand' }]),
+  // chapter 7 [ch7]: the realtor in the flat that is for sale (open house, a second look) and the day the keys are handed over
+  c7_open_house: Object.freeze([{ env: HOME, dress: 'viewing', who: null, npc: { name: 'המתווכת', role: 'מתווכת', g: 'f' }, answer: 'לענות למתווכת', pose: 'stand' }]),
+  c7_second_view: Object.freeze([{ env: HOME, dress: 'viewing', who: null, npc: { name: 'המתווכת', role: 'מתווכת', g: 'f' }, answer: 'לענות למתווכת', pose: 'stand' }]),
+  c7_move_in: Object.freeze([{ env: HOME, dress: 'moving-in', who: null, npc: { name: 'המתווכת', role: 'מתווכת', g: 'f' }, answer: 'לענות למתווכת', pose: 'stand' }]),
 });
 /** The 3D models that exist for the other person of each place, by form (view3d/character.js CAST). A form with no model → the plain card. */
 /** The person's own models where the place has more than one (the meeting room: the mentor, or the partner of chapter 4 in either form). */
 export const PERSON_CAST = Object.freeze({ [MEET]: Object.freeze({ partner: Object.freeze({ m: 'partner-m', f: 'partner-f' }) }) });
-export const WORK_CAST = Object.freeze({ [CAFE]: Object.freeze({ f: 'manager-f' }), [OFFICE]: Object.freeze({ m: 'colleague-m' }), [MEET]: Object.freeze({ m: 'mentor-m' }), [LISBON]: Object.freeze({ m: 'local-m' }) });
+export const WORK_CAST = Object.freeze({ [CAFE]: Object.freeze({ f: 'manager-f' }), [OFFICE]: Object.freeze({ m: 'colleague-m' }), [MEET]: Object.freeze({ m: 'mentor-m' }), [LISBON]: Object.freeze({ m: 'local-m' }), [HOME]: Object.freeze({ f: 'realtor-f' }) });   // [ch7]
 /** The dressing of each place (`place.variant`) and the anchor of its other person. */
-export const WORK_DRESS = Object.freeze({ [CAFE]: 'shift', [OFFICE]: 'workday', [MEET]: 'meeting', [LISBON]: 'evening' });
-export const WORK_ANCHOR = Object.freeze({ [CAFE]: 'manager', [OFFICE]: 'colleague', [MEET]: 'mentor', [LISBON]: 'local' });
+export const WORK_DRESS = Object.freeze({ [CAFE]: 'shift', [OFFICE]: 'workday', [MEET]: 'meeting', [LISBON]: 'evening', [HOME]: 'viewing' });   // [ch7] (a place's own variant, when the card has one, wins — see story_place_work.js)
+export const WORK_ANCHOR = Object.freeze({ [CAFE]: 'manager', [OFFICE]: 'colleague', [MEET]: 'mentor', [LISBON]: 'local', [HOME]: 'realtor' });   // [ch7]
 /** The player's model on the Lisbon street is the aged one (chapter 3): `hero-<form>-30`. */
-export const WORK_AGED = Object.freeze([LISBON]);
+export const WORK_AGED = Object.freeze([LISBON, HOME]);
