@@ -14,7 +14,7 @@ import { WPAL, espressoKit, pastryKit, registerKit, roundTableKit, cafeChairKit,
 const PI = Math.PI, W = 'assets/lifesim/work/';
 const LOOK = { wall: 0xf0e3ca, wallSide: 0xe7d8bc, floor: 0xb99270, floorLine: 0xa67f5c, planks: 0.26, skirt: 0x7a5a40, door: 0x7a5a40, frame: 0xf3ead9 };
 export const MENU = Object.freeze([['קפה הפוך', '14'], ['אספרסו', '9'], ['תה נענע', '10'], ['קרואסון', '12']]);
-export const DRESSINGS = Object.freeze({
+const BASE_DRESSINGS = Object.freeze({
   shift: { id: 'shift', label: 'משמרת', look: LOOK,
     marks: [],
     signs: [['לעובדים בלבד', 0.5, 0.16, [0.45, 1.72, -4.768], 0, { bg: 0xf7f3e8, fg: 0x3a3f4a, border: 0x7a5a40 }]],
@@ -28,6 +28,17 @@ export const DRESSINGS = Object.freeze({
     ] },
 });
 
+// [ch6] the same room as the second branch (a story place of content/story_places_ch6.js): the sign over the door, the opening notice, the schedule of two places — and two
+// more items (a shelf end-cap, the staff schedule board) that exist only in this dressing. The low tier downloads no prop: the kits below stand in.
+export const DRESSINGS = Object.freeze({ ...BASE_DRESSINGS, branch: Object.freeze({ ...BASE_DRESSINGS.shift, id: 'branch', label: 'הסניף השני',
+  signs: [['הסניף השני', 0.5, 0.16, [0.45, 1.72, -4.768], 0, { bg: 0xf7f3e8, fg: 0x3a3f4a, border: 0x7a5a40 }]],
+  decals: BASE_DRESSINGS.shift.decals.map((d) => (d.text === 'מבצע היום' ? { ...d, text: 'מבצע פתיחה', make: () => decal(0.5, 0.62, noticeDraw('מבצע פתיחה', ['חודשיים', 'מחירי היכרות'], { bg: '#2f4a3f', head: '#f0d58a', border: '#b5713c' })) }
+    : d.text === 'סידור משמרות' ? { ...d, text: 'שני מקומות', make: () => decal(0.62, 0.46, noticeDraw('שני מקומות', ['חנות · סניף', 'מי מחליט כשלא כאן'], { border: '#6f879c', head: '#2b3f5c' })) } : d)) }) });
+export const BRANCH_ITEMS = Object.freeze([
+  { key: 'endcap', in: ['branch'], kit: (b) => b.box('matte', [0, 0.65, 0], [0.4, 1.3, 0.9], 0xc9a77c, { ao: 0.8 }), at: [-2.0, -0.45], yaw: 0, foot: [0.4, 0.9], prop: 'shelf_endcap', scale: 0.62 },
+  { key: 'schedule', in: ['branch'], kit: (b) => b.box('matte', [0, 0, 0], [0.05, 0.5, 0.7], 0xf3ead9, { ao: 0.9 }), at: [2.33, -0.5], y: 1.35, yaw: -PI / 2, prop: 'staff_schedule_board', scale: 0.5 },
+]);
+
 export const DEF = Object.freeze({
   id: 'work-cafe', title: 'בית הקפה — מקום העבודה הראשון',
   SIZE: Object.freeze({ w: 4.8, d: 4.7, h: 2.7 }),
@@ -40,6 +51,7 @@ export const DEF = Object.freeze({
   FILES: Object.freeze({
     pastry_display: { file: W + 'pastry_display.glb', tier: 'medium' }, espresso_machine: { file: W + 'espresso_machine.glb', tier: 'medium', sat: 0.82 }, cash_register: { file: W + 'cash_register.glb', tier: 'medium' },
     cafe_table_round: { file: W + 'cafe_table_round.glb', tier: 'medium' }, cafe_chair: { file: W + 'cafe_chair.glb', tier: 'medium' },
+    shelf_endcap: { file: W + 'shelf_endcap.glb', tier: 'high' }, staff_schedule_board: { file: W + 'staff_schedule_board.glb', tier: 'high' },       // [ch6]
     staff_locker: { file: W + 'staff_locker.glb', tier: 'high' }, stock_shelf: { file: W + 'stock_shelf.glb', tier: 'high' }, mop_bucket: { file: W + 'mop_bucket.glb', tier: 'high', sat: 0.7 },
   }),
   ITEMS: Object.freeze([
@@ -57,6 +69,7 @@ export const DEF = Object.freeze({
     { key: 'table-b', kit: (b) => roundTableKit(b), at: [1.0, -1.3], foot: [0.67, 0.67], prop: 'cafe_table_round' },
     { key: 'chair-b1', kit: (b) => cafeChairKit(b), at: [0.34, -1.3], yaw: PI / 2, foot: [0.42, 0.42], prop: 'cafe_chair' },
     { key: 'chair-b2', kit: (b) => cafeChairKit(b), at: [1.66, -1.3], yaw: -PI / 2, foot: [0.42, 0.42], prop: 'cafe_chair' },
+    ...BRANCH_ITEMS,       // [ch6] only in DRESSINGS.branch (`in`)
     { key: 'stub', kit: (b) => b.box('matte', [0, 1.35, 0], [0.1, 2.7, 0.6], LOOK.wall, { ao: 0.84 }), at: [0.98, -4.4], foot: [0.1, 0.6] },
     { key: 'locker', kit: (b) => lockerKit(b, { dw: 0.45, h: 1.62 }), at: [1.72, -4.47], foot: [1.36, 0.42], prop: 'staff_locker', scale: [0.85, 0.9, 0.9] },
     { key: 'stock', kit: (b) => stockShelfKit(b, { w: 1.42, h: 0.84, d: 0.37 }), at: [2.2, -3.3], yaw: -PI / 2, foot: [1.42, 0.37], prop: 'stock_shelf', scale: 0.42 },
@@ -88,5 +101,5 @@ export const DEF = Object.freeze({
   LIGHT: Object.freeze({ bg: 0x80776a, exposure: 1.04, hemi: [0xffecd6, 0x9a8870, 1.3], key: [0xffe4c0, 1.9, [1.6, 8, 5.5]], fill: [0xffe2c4, 0.5, [-4, 3, 3]] }),
   HINT: 'הקישו על הרצפה כדי ללכת, או על נקודה.',
   DRESSINGS,
-  dressOf() { return DRESSINGS.shift; },
+  dressOf(view) { return view && view.place && view.place.variant === 'branch' ? DRESSINGS.branch : DRESSINGS.shift; },       // [ch6]
 });

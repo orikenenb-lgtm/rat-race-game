@@ -268,6 +268,8 @@ one other person), `sit_talk`, `open_door`, `thinking`, `texting`, the turn clip
 | `pastry_display.glb` | 215,000 | 384,216 | 6,000 | 1.7 × 1.302 × 0.757 | medium, high | café: the pastry display of the service counter |
 | `printer.glb` | 126,736 | 206,540 | 3,000 | 0.491 × 1.103 × 0.568 | medium, high | office: south-east corner |
 | `rubber_plant.glb` | 219,504 | 438,824 | 5,000 | 1.085 × 1.501 × 1.11 | high | meeting room (scale 0.8) and office (scale 0.72) |
+| `shelf_endcap.glb` [ch6] | 265,984 | 553,260 | 4,500 | see manifest | high | café dressed as the second branch: a shelf end-cap by the west wall (scale 0.62) — `char`: meshy_assets/props, 512², simplified |
+| `staff_schedule_board.glb` [ch6] | 68,552 | 140,792 | 1,500 | see manifest | high | café dressed as the second branch: the schedule board on the east wall (scale 0.5) |
 | `staff_locker.glb` | 288,572 | 397,920 | 9,000 | 1.591 × 1.798 × 0.459 | high | café: the back nook (scaled to 1.35 × 1.62 m) |
 | `stock_shelf.glb` | 224,284 | 405,552 | 5,000 | 3.366 × 2.001 × 0.872 | high | café: the back nook (scale 0.42) |
 | `time_clock.glb` | 132,600 | 150,304 | 1,998 | 0.762 × 0.601 × 0.208 | high | office: by the door (scale 0.7) |

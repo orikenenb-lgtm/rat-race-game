@@ -21,7 +21,7 @@ function make(d, o) {
   };
 }
 const VIEWS = {
-  'work-cafe': { scene: 'cafe', env: 'work-cafe', variant: 'shift', title: 'בית הקפה — מקום העבודה הראשון', intro: 'משמרת בבית הקפה השכונתי.', leave: 'לסיים את המשמרת',
+  'work-cafe': { scene: 'cafe', env: 'work-cafe', variant: 'shift', variants: ['shift', 'branch'], title: 'בית הקפה — מקום העבודה הראשון', intro: 'משמרת בבית הקפה השכונתי.', leave: 'לסיים את המשמרת',
     who: { id: 'manager', name: 'מיכל', role: 'מנהלת המשמרת', g: 'f', mood: 'עסוקה', anchor: 'manager', talk: 'לדבר עם מיכל, מנהלת המשמרת', line: 'איך הולך לך בקופה?' },
     rows: [['till', 'inspect', 'לעמוד בקופה'], ['espresso', 'inspect', 'להכין קפה'], ['clear', 'inspect', 'לפנות שולחן'], ['break', 'inspect', 'לשבת להפסקה'], ['locker', 'inspect', 'לפתוח את הלוקר']] },
   'meet-room': { scene: 'meeting', env: 'meet-room', variant: 'meeting', variants: ['meeting', 'with-rival'], title: 'חדר הישיבות', intro: 'פגישה עסקית.', leave: 'לצאת מהחדר',
@@ -47,7 +47,7 @@ export const ENV2 = Object.freeze(Object.fromEntries(ENV2_IDS.map((id) => {
     poseLabel: { manager: 'המנהלת יושבת ליד השולחן', mentor: 'המנטור יושב מול השחקן', colleague: 'העמית יושב ליד המחשב שלו', local: 'השכן יושב ליד שולחן הקפה' }[d.who.id],
     /** The player's model: ten years older on the Lisbon street (chapter 3). */
     /** [life-env3] the dressings a view may ask for (`place.variant`), with their labels for the QA page */
-    variants: Object.freeze((d.variants || [d.variant]).map((v) => [v, { meeting: 'פגישה', 'with-rival': 'פגישה עם המתחרה' }[v] || v])),
+    variants: Object.freeze((d.variants || [d.variant]).map((v) => [v, { meeting: 'פגישה', 'with-rival': 'פגישה עם המתחרה', branch: 'הסניף השני' }[v] || v])),
     hero: (form) => 'hero-' + form + (id === 'lisbon-street' ? '-30' : ''),
     view: (o = {}) => make(d, o),
   })];

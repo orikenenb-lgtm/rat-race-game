@@ -40,6 +40,7 @@ import { fileURLToPath } from 'node:url';
 import * as L from '../js/lifesim/index.js';
 import * as PT from '../js/lifesim/sim/partnership.js';
 import * as SF from '../js/lifesim/sim/staff.js';
+import * as BR from '../js/lifesim/sim/branch.js';          // [ch6]
 import { monthlyOutgo } from '../js/lifesim/sim/credit.js';
 
 const G = L.game, P = L.property, S = (x) => x * 100;
@@ -284,6 +285,30 @@ function staffStep(st, style) {
   else if (sty === 'greedy') { if (want('f', 1)) SF.hire(st, 'f'); if (want('m', 1)) SF.hire(st, 'm'); }
   else if (whim(st, 'hire') < 0.2) { const slot = whim(st, 'slot') < 0.7 ? 'f' : 'm'; if (want(slot, 1)) SF.hire(st, slot); }
 }
+/** Chapter 6: what each style does with a second branch (sim/branch.js, the functions the cards call). Reads only what the player sees (the quote, the screen).
+ *  cautious: opens near, with a year of reserve, a manager at once, one visit a month, closes after six months in the red; steady: near, six months of reserve, a manager at once,
+ *  one visit, closes after nine months in the red; greedy: as soon as the opening is there, far when it can, the manager only after the first quarter, two visits, never closes;
+ *  random: by whim. A plan of the month keeps the blocks the visits need. */
+function branchStep(st, style) {
+  if (st.rules < 6 || !(st.world.opened && st.world.opened[6] != null)) return;
+  const sty = style === 'spender' ? 'greedy' : style, out = monthlyOutgo(st), cash = st.household.cash, age = st.month - st.world.opened[6], a = BR.branchOf(st);
+  if (!a) {
+    if (!st.assets.some((x) => x.kind === 'business' && x.status === 'active')) return;
+    const w = st.world.branch; if (w && w.round >= 1 && sty !== 'greedy') return;       // the careful styles try once; greedy tries again
+    const r = { cautious: 12, steady: 6, greedy: 1, random: 3 }[sty], site = sty === 'greedy' && BR.canOpen(st, 'far').ok ? 'far' : 'near';
+    if (sty === 'random' && whim(st, 'br') >= 0.12) return;
+    const q = BR.quote(st, site); if (!q.ok || cash < q.total + r * out) return;
+    if (BR.act(st, 'open', site, 'even').ok) { const x = BR.branchOf(st); BR.setVisit(st, sty === 'greedy' ? 2 : 1); if (sty !== 'greedy') BR.act(st, 'mgr', SF.activeStaff(st).some((e) => e.slot === 'f') ? 'f' : 'm'); x.br.visit = sty === 'greedy' ? 2 : 1; }
+    return;
+  }
+  if (!a.br.mgr && (sty !== 'greedy' || a.months >= 3) && BR.storyAtom('brCanMgr:f', st)) BR.act(st, 'mgr', 'f'); else if (!a.br.mgr && (sty !== 'greedy' || a.months >= 3) && BR.storyAtom('brCanMgr:m', st)) BR.act(st, 'mgr', 'm');
+  if (a.br.rival && !a.br.rival.how && a.months >= a.br.rival.from) BR.answerRival(st, sty === 'greedy' ? 'ignore' : 'price');
+  if (a.br.visit > 0 && sty !== 'greedy' && a.months >= 8 && a.br.mgr) BR.setVisit(st, 1);
+  if (a.months >= 14 && sty === 'greedy' && a.br.mgr && a.br.visit > 1) BR.setVisit(st, 1);
+  const red = BR.storyValue('brRed', st), limit = { cautious: 6, steady: 9 }[sty]; if (limit && red >= limit) BR.closeBranch(st, 'player');
+  if (a.months >= 3 && !a.br.promo && sty !== 'greedy' && a.months <= 5) BR.promo(st);
+  void age;
+}
 /** One life. → {opened:{2: month|null, 3: month|null}, done3: month|null, healthy, end:{…}}. opt.story: the story hook of the
  *  game runs every pay day (the default since rules 5); false: the economy alone (`hooks: {}`), the comparison column. */
 export function life(seed, bg, track, months, style = 'steady', opt = {}) {
@@ -291,7 +316,8 @@ export function life(seed, bg, track, months, style = 'steady', opt = {}) {
   let bad = 0, low = st.household.cash;
   for (let m = 0; m < months && st.status === 'active'; m++) {
     delete st.plan.move; Object.assign(st.plan, monthlyPlan(st, track, mem, style, opt));
-    if (story) { answerCard(st, style, mem); partnerStep(st, style); staffStep(st, style); }
+    if (story) { answerCard(st, style, mem); partnerStep(st, style); staffStep(st, style); branchStep(st, style); }
+    if (BR.branchOf(st) && BR.branchOf(st).br.visit > 0) st.plan.side = Math.min(3, Math.max(st.plan.side | 0, BR.branchOf(st).br.visit + BR.branchOf(st).br.visit + 0 + (BR.branchOf(st).br.site === 'far' ? 1 : 0)) );
     decide(st, track, mem, style, opt);
     G.advance(st, L.CAL.monthDays, env);
     if (opt.stop && opt.stop(st)) break;                     // [ch5] a caller that plays on from a state (tools/lifesim-ch5.mjs)
@@ -301,7 +327,8 @@ export function life(seed, bg, track, months, style = 'steady', opt = {}) {
   const w = st.world, g3 = w.goals[3];
   if (opt.peek) opt.peek(st, mem);
   const g4 = w.goals[4], g5 = w.goals[5];
-  return { opened5: w.opened[5] == null ? null : w.opened[5], done5: g5 && g5.completed != null ? g5.completed : null, g5: g5 ? Object.keys(g5.done) : [], hired5: w.staff ? w.staff.c.hired : 0, opened4: w.opened[4] == null ? null : w.opened[4], done4: g4 && g4.completed != null ? g4.completed : null, partnered: PT.view(st).proposals.length + (st.contracts || []).filter((c) => c.kind === 'partnership' && c.status !== 'proposed' && c.status !== 'declined').length, g4: g4 ? Object.keys(g4.done) : [],
+  const g6 = w.goals[6];
+  return { opened6: w.opened[6] == null ? null : w.opened[6], done6: g6 && g6.completed != null ? g6.completed : null, g6: g6 ? Object.keys(g6.done) : [], br6: w.branch ? w.branch.round : 0, brRun6: w.branch ? w.branch.c.best : 0, brClosed6: w.branch ? w.branch.c.closed : 0, opened5: w.opened[5] == null ? null : w.opened[5], done5: g5 && g5.completed != null ? g5.completed : null, g5: g5 ? Object.keys(g5.done) : [], hired5: w.staff ? w.staff.c.hired : 0, opened4: w.opened[4] == null ? null : w.opened[4], done4: g4 && g4.completed != null ? g4.completed : null, partnered: PT.view(st).proposals.length + (st.contracts || []).filter((c) => c.kind === 'partnership' && c.status !== 'proposed' && c.status !== 'declined').length, g4: g4 ? Object.keys(g4.done) : [],
     opened2: w.opened[2] == null ? null : w.opened[2], opened3: w.opened[3] == null ? null : w.opened[3], done3: g3 && g3.completed != null ? g3.completed : null, bad: bad + (L.problems(st).length ? 1 : 0),
     nw: L.netWorth(st), written: st.record.written || 0, top: w.career.top, cert: Object.keys(w.certs).length > 0, props: w.props.length, sold: w.props.filter((p) => p.status === 'sold').length, fund: w.fund.units > 0, arr: st.record.arrangements, nb: mem.nb || 0, forced: w.props.filter((p) => p.sold && p.sold.lender).length, enforced: st.record.enforced || 0, debt: L.liabilities(st),
     g2: w.goals[2] ? Object.keys(w.goals[2].done) : [], g3: g3 ? Object.keys(g3.done) : [] };
@@ -315,7 +342,9 @@ export function run({ seeds = 500, months = 144, from = 1, styles = STYLES, trac
     const r = []; for (let s = from; s < from + seeds; s++) r.push(life(s, bg, track, months, style, { story, rules, room, nonbank }));
     const pctOf = (f, g) => { const d = r.filter(g); return d.length ? Math.round(d.filter(f).length * 1000 / d.length) / 10 : null; }, pct = (f) => Math.round(r.filter(f).length * 1000 / r.length) / 10, miss = (key, ids) => Object.fromEntries(ids.map((id) => [id, Math.round(r.filter((x) => x.opened2 != null && (key === 'g2' || x.opened3 != null) && !x[key].includes(id)).length * 1000 / Math.max(1, r.filter((x) => x.opened2 != null && (key === 'g2' || x.opened3 != null)).length)) / 10]));
     out.unhealthy += r.reduce((s, x) => s + x.bad, 0); out.lives += r.length;
-    out.rows.push({ style, track, bg, story: out.story, ch5: pct((x) => x.opened5 != null), n5: r.filter((x) => x.opened5 != null).length, done5: pctOf((x) => x.done5 != null, (x) => x.opened5 != null), hired5: pctOf((x) => x.hired5 > 0, (x) => x.opened5 != null), missing5: Object.fromEntries(['payroll', 'tenure', 'cushion', 'clean', 'grow', 'steady'].map((id) => [id, (() => { const d = r.filter((x) => x.opened5 != null); return d.length ? Math.round(d.filter((x) => !x.g5.includes(id)).length * 1000 / d.length) / 10 : null; })()])), ch2: pct((x) => x.opened2 != null), ch3: pct((x) => x.opened3 != null), ch4: pct((x) => x.opened4 != null), done4: pctOf((x) => x.done4 != null, (x) => x.opened4 != null), partnered: pctOf((x) => x.partnered > 0, (x) => x.opened4 != null), n4: r.filter((x) => x.opened4 != null).length, done3: pct((x) => x.done3 != null),
+    out.rows.push({ style, track, bg, story: out.story, ch6: pct((x) => x.opened6 != null), n6: r.filter((x) => x.opened6 != null).length, done6: pctOf((x) => x.done6 != null, (x) => x.opened6 != null), branched6: pctOf((x) => x.br6 > 0, (x) => x.opened6 != null), run6: pctOf((x) => x.brRun6 >= 6, (x) => x.opened6 != null), closed6: pctOf((x) => x.brClosed6 > 0, (x) => x.br6 > 0),
+      missing6: Object.fromEntries(['runs', 'both', 'alive', 'cushion', 'clean', 'grow'].map((id) => [id, (() => { const d = r.filter((x) => x.opened6 != null); return d.length ? Math.round(d.filter((x) => !x.g6.includes(id)).length * 1000 / d.length) / 10 : null; })()])),
+      ch5: pct((x) => x.opened5 != null), n5: r.filter((x) => x.opened5 != null).length, done5: pctOf((x) => x.done5 != null, (x) => x.opened5 != null), hired5: pctOf((x) => x.hired5 > 0, (x) => x.opened5 != null), missing5: Object.fromEntries(['payroll', 'tenure', 'cushion', 'clean', 'grow', 'steady'].map((id) => [id, (() => { const d = r.filter((x) => x.opened5 != null); return d.length ? Math.round(d.filter((x) => !x.g5.includes(id)).length * 1000 / d.length) / 10 : null; })()])), ch2: pct((x) => x.opened2 != null), ch3: pct((x) => x.opened3 != null), ch4: pct((x) => x.opened4 != null), done4: pctOf((x) => x.done4 != null, (x) => x.opened4 != null), partnered: pctOf((x) => x.partnered > 0, (x) => x.opened4 != null), n4: r.filter((x) => x.opened4 != null).length, done3: pct((x) => x.done3 != null),
       m2: median(r.filter((x) => x.opened2 != null).map((x) => x.opened2)), m3: median(r.filter((x) => x.opened3 != null).map((x) => x.opened3)), mDone3: median(r.filter((x) => x.done3 != null).map((x) => x.done3)),
       nw: Math.round(median(r.map((x) => x.nw)) / 100), nwP10: Math.round(pctl(r.map((x) => x.nw), 0.1) / 100), nwP90: Math.round(pctl(r.map((x) => x.nw), 0.9) / 100), written: pct((x) => x.written > 0), cert: pct((x) => x.cert), lvl2: pct((x) => x.top >= 2), lvl3: pct((x) => x.top >= 3), prop: pct((x) => x.props > 0), arr: pct((x) => x.arr > 0), nb: pct((x) => x.nb > 0), forced: pct((x) => x.forced > 0), enforced: pct((x) => x.enforced > 0),
       missing2: miss('g2', ['step', 'second', 'reserve', 'clean', 'grow']), missing3: miss('g3', ['lead', 'abroad', 'sources', 'reserve', 'clean', 'grow', 'depth']),
@@ -340,6 +369,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   console.log(table(out));
   for (const r of out.rows) console.log(r.style.padEnd(9) + r.track.padEnd(10) + r.bg.padEnd(8) + 'missing in ch2 (% of lives in it): ' + JSON.stringify(r.missing2) + '  ch3: ' + JSON.stringify(r.missing3) + '  ch4: ' + JSON.stringify(r.missing4));
   for (const r of out.rows) console.log(r.style.padEnd(9) + r.track.padEnd(10) + r.bg.padEnd(8) + 'ch5 in: ' + String(r.ch5).padEnd(6) + 'n5 ' + String(r.n5).padEnd(5) + 'done5 % ' + String(r.done5).padEnd(6) + 'hired % ' + String(r.hired5).padEnd(6) + 'missing5: ' + JSON.stringify(r.missing5));
+  for (const r of out.rows) console.log(r.style.padEnd(9) + r.track.padEnd(10) + r.bg.padEnd(8) + 'ch6 in: ' + String(r.ch6).padEnd(6) + 'n6 ' + String(r.n6).padEnd(5) + 'done6 % ' + String(r.done6).padEnd(6) + 'branch % ' + String(r.branched6).padEnd(6) + 'run6 % ' + String(r.run6).padEnd(6) + 'closed % ' + String(r.closed6).padEnd(6) + ' missing6 ' + JSON.stringify(r.missing6));
   console.log(((Date.now() - t0) / 1000).toFixed(1) + ' s');
   if (process.argv.includes('--write')) { const dir = new URL('../docs/life-sim/data/', import.meta.url); mkdirSync(dir, { recursive: true }); writeFileSync(new URL('chapters-' + out.seeds + '-r' + out.rules + (out.story === 'off' ? '-storyoff' : '') + '.json', dir), JSON.stringify(out, null, 1) + '\n'); console.log('written'); }
   if (process.argv.includes('--quiet')) process.exit(out.unhealthy ? 1 : 0);
