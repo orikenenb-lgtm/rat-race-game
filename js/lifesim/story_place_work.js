@@ -17,7 +17,7 @@ function pick(st, card) {
     let p;
     if (P.who) { p = st.story.people[P.who]; if (!p || !card.cast.some((c) => c.id === P.who)) continue; p = { name: p.name, g: p.g, person: P.who }; }
     else p = { ...P.npc, person: null };
-    if (!((PERSON_CAST[P.env] && PERSON_CAST[P.env][p.person] && PERSON_CAST[P.env][p.person][p.g]) || (!(PERSON_CAST[P.env] && PERSON_CAST[P.env][p.person]) && WORK_CAST[P.env][p.g]))) continue;                                  // no model for this person's form
+    if (!(p.model || (PERSON_CAST[P.env] && PERSON_CAST[P.env][p.person] && PERSON_CAST[P.env][p.person][p.g]) || (!(PERSON_CAST[P.env] && PERSON_CAST[P.env][p.person]) && WORK_CAST[P.env][p.g]))) continue;      // [ch11] a person with a model of its own (the bank adviser) needs no entry in the cast table                                  // no model for this person's form
     return { P, p };
   }
   return null;
