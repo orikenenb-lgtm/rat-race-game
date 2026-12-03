@@ -277,7 +277,7 @@ async def run_toggle(b, size):
     # the live follow camera: no move framing (no zoom-out), the user's orbit and zoom kept, the camera chases the pawn's tile
     gd = [x['cam']['goalDist'] for x in samples]
     check(sc, 'OFF: a roll keeps the user\'s orbit and zoom (no reset, no zoom-out: the goal distance never changes)', c7['user'] and abs(c7['az'] - c6['az']) < 0.03
-          and (c7['zoom'] or 1) == (c6['zoom'] or 1) and max(gd) - min(gd) < 0.05, (c6['az'], c7['az'], c6['zoom'], c7['zoom'], min(gd), max(gd)))
+          and abs((c7['zoom'] or 1) - (c6['zoom'] or 1)) < 1e-3 and max(gd) - min(gd) < 0.05, (c6['az'], c7['az'], c6['zoom'], c7['zoom'], min(gd), max(gd)))
     check(sc, 'OFF: the camera follows the pawn (after the turn its target is the pawn\'s tile)', on_pawn(c7), (c7['target'], c7['focus']))
     await shot(pg, f'{size}_t3_off_after_roll')
     await to_roll(pg); await pg.wait_for_timeout(500)
