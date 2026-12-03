@@ -963,3 +963,15 @@ Notes for the candidate (contents, how to open, downloads, known gaps, suites): 
   label, wave, seated with the hands at rest), `seat` (player m with friend-f), `budget` (the flat with friend-f on each tier);
   int_e2e `flat_f` in MiB and in the place table; int2_e2e `tags` in the flat with friend-f.
 
+
+## life-ch — shared infrastructure for chapters 4–9 (branch `work/life-ch` from `work/life-rc` at `622a01a`, 2026-12-03)
+
+Worktree `/home/claude/wt-life-ch`. No chapter content; not pushed, no PR, not deployed; `lifesim` flag still off. Spec: `08-CHAPTERS-4-9.md` §0 (G1–G12).
+- **Rules 6** (G1): `ECON.rules = 6`, `RULES[6] = RULES[5] + v6`, `ECON.v6` (`contracts` constants). Goldens of rules 3 / 4 / 5 unchanged:
+  `tools/lifesim-golden6.mjs` hashes a life on rules ≤ 5 through `toSchema6` (schema 7 only added `contracts`); `golden-rules6.json` recorded (= rules 5 behaviour).
+- **Chapters per rules** (G2): `fromRules` on chapters 4–9 (all still `planned`); `chapterOf(n, rules)`, `lastBuilt(rules)`, `updateChapters`, `goalsOf`, `chapterList`, `problems()` pass the life's rules. Test seam `withChapters(list, fn)` for a fake chapter.
+- **Schema 7** (G3): `state.contracts = []` only; migration 6 → 7; `problems()` checks ids, integer agorot ≥ 0, kinds, statuses, parties. Fixture `golden-schema6.json` (8 saves, written by 622a01a with `tools/lifesim-golden7.mjs`).
+- **Contracts** (`sim/contracts.js`, `content/contracts.js`): `propose` (id = hash of seed + tag) → `confirm` (once; a repeat returns the stored result) → clock items `contract-month` / `contract-end`; `monthly(st, day)`, `end` (notice, exit penalty, advance paid back pro rata, breach after `breachMonths` unpaid), `endForAsset` (hooked into property sale and business close / seizure), `view` (status-screen obligations, Hebrew through `lang.render`). Keys `m<month>:ctr:<id>:<k>:<line>`. Owed instalments count in `monthlyOutgo`; no new pay-contract inside an arrangement; receiving contracts keep paying.
+- **Board** (§0): `ringFor(st)` + `CHAPTER_SQUARES` in `content/board.js`; `squareAt(pos, st)`, a turn lands on the type stored in its record (`squareOfTurn`). Today's ring until a chapter ≥ 4 is built.
+- **Story v1.3** (G9): `ctx.contract.propose / confirm / decline / view`; on rules ≤ 5 they answer `rules`.
+- Tests: `tests/lifesim_contracts.test.mjs` (A–L, 50 seeds × 60 months). Not done here: chapter `must` goals (G4), `textOf` render (G11), a refundable deposit on contracts.

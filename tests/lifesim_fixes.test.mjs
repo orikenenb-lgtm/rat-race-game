@@ -292,17 +292,17 @@ const loanOfProp = (st, p) => st.loans.find((l) => l.id === p.loanId) || null;
   for (const s of f.saves) {
     const raw = JSON.parse(s.text).state, r = ST.parse(s.text);
     if (!r.ok) { bad.push(s.name + ': ' + r.reason + ' ' + J(r.problems || '')); continue; }
-    const st = r.state; if (st.schema === 6 && r.from === 5 && !L.problems(st).length) healthy++;
+    const st = r.state; if (st.schema === L.SCHEMA && r.from === 5 && !L.problems(st).length) healthy++;
     if (st.rules === raw.rules) rulesKept++;
     // nothing is renamed or removed: every schema-5 field keeps its value (the two repairs aside)
-    const strip = (x) => { const y = clone(x); y.schema = 0; delete y.world.career.senior; delete y.world.bizRanN; delete y.world.bizProfitN; delete y.world.rentN; for (const n of Object.keys(y.world.goals)) delete y.world.goals[n].c.strong; for (const p of y.world.props) { delete p.loanId; delete p.folded; } return J(y); };
+    const strip = (x) => { const y = clone(x); y.schema = 0; delete y.contracts; delete y.world.career.senior; delete y.world.bizRanN; delete y.world.bizProfitN; delete y.world.rentN; for (const n of Object.keys(y.world.goals)) delete y.world.goals[n].c.strong; for (const p of y.world.props) { delete p.loanId; delete p.folded; } return J(y); };
     if (strip(st) !== strip(raw)) bad.push(s.name + ': a schema-5 field changed');
     G.resume(st, { hooks: {} }); if (st.flow.state !== 'board-ready') { for (let i = 0; i < 6 && st.flow.state !== 'board-ready'; i++) { const a = G.allowed(st); if (a.includes('rollDone')) G.dispatch(st, { type: 'rollDone' }); else if (a.includes('moveDone')) G.dispatch(st, { type: 'moveDone' }); else if (a.includes('land')) G.dispatch(st, { type: 'land' }); else if (a.includes('leave')) G.dispatch(st, { type: 'leave' }); else if (a.includes('acknowledge')) G.dispatch(st, { type: 'acknowledge' }); else break; } }
     if (st.status === 'active' && st.flow.state === 'board-ready') { month(st, st.rules >= 2 ? steady : (x) => ({ apply: L.POLICIES.steady(x).apply }), 8); const p = sick(st); if (p.length) bad.push(s.name + ' after 8 months: ' + p[0]); else played++; }
   }
   eq([healthy, rulesKept, bad], [10, 10, []], 'G every one loads through MIGRATIONS[5] healthy, keeps its rules number and every field it had');
   ok(played >= 9, `G ${played} of them were played on for 8 months and stayed healthy`);
-  const mg = L.migrate(JSON.parse(f.saves[0].text).state); eq([mg.ok, mg.from, mg.steps, mg.state.schema], [true, 5, 1, 6], 'G migrate(): one step, 5 → 6');
+  const mg = L.migrate(JSON.parse(f.saves[0].text).state); eq([mg.ok, mg.from, mg.steps, mg.state.schema], [true, 5, 2, 7], 'G migrate(): two steps, 5 → 6 → 7');
   // the review's save: the studio named a loan that did not exist, and the mortgage sat in the arrangement
   const s = f.saves.find((x) => x.name === 'review-m1-mortgage-folded'), raw = JSON.parse(s.text).state, st = ST.parse(s.text).state;
   const p0 = raw.world.props[0], p1 = st.world.props[0];

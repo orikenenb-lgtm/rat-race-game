@@ -17,13 +17,13 @@ const on = (st, rules) => { const c = clone(st); c.rules = rules; return c; };
 
 /* ------------------------------------------------------------------ A. golden lives by rules number */
 {
-  for (const n of [3, 4, 5]) {
+  for (const n of [3, 4, 5, 6]) {
     ok(hasFixture(n), `A the golden lives of rules ${n} are recorded (tests/fixtures/lifesim/golden-rules${n}.json)`);
     if (!hasFixture(n)) continue;
     const f = readFixture(n), g = goldenRun(L, n), keys = Object.keys(f.runs), diff = keys.filter((k) => g.runs[k] !== f.runs[k]);
     eq([keys.length, diff.length], [720, 0], `A rules ${n}: 240 lives × 3 marks through game.advance with the story on — every state byte-identical to the record` + (diff.length ? ` (first: ${diff[0]})` : ''));
   }
-  eq([L.ECON.rules, !!L.RULES[5].v5, !!L.RULES[5].v4, !!L.RULES[4].v5], [5, true, true, false], 'A a new life starts on rules 5: everything of rules 4, and the numbers of ECON.v5; rules 4 has none of them');
+  eq([L.ECON.rules, !!L.RULES[5].v5, !!L.RULES[5].v4, !!L.RULES[4].v5, !!L.RULES[6].v6, !!L.RULES[6].v5, !!L.RULES[5].v6], [6, true, true, false, true, true, false], 'A a new life starts on rules 6: everything of rules 5 (v4, v5) plus v6; rules 4 has no v5 and rules 5 no v6');
 }
 
 /* ------------------------------------------------------------------ B. every lever is gated by the rules number */
@@ -79,17 +79,17 @@ const on = (st, rules) => { const c = clone(st); c.rules = rules; return c; };
   for (let seed = 1; seed <= 12; seed++) {
     const st = L.generateOpening(seed, { bg: ['rich', 'middle', 'poor'][seed % 3], rules: 4 }); month(st, steady, 14);
     const twin = clone(st); month(twin, steady, 6); if (twin.rules === 4 && L.problems(twin).length === 0) kept++;
-    const up = L.upgradeRules(st); if (up.ok && up.from === 4 && st.rules === 5) moved++;
+    const up = L.upgradeRules(st); if (up.ok && up.from === 4 && st.rules === L.ECON.rules) moved++;
     month(st, steady, 12); if (L.problems(st).length === 0) healthy++;
   }
-  eq([kept, moved, healthy], [12, 12, 12], 'C a rules-4 life stays on rules 4 until the player accepts; upgradeRules() moves it to rules 5 and the next year is healthy');
-  { const st = L.generateOpening(3, { bg: 'middle' }); eq(L.upgradeRules(st).reason, 'current', 'C a life on rules 5 has nothing to accept'); }
+  eq([kept, moved, healthy], [12, 12, 12], 'C a rules-4 life stays on rules 4 until the player accepts; upgradeRules() moves it to the current rules and the next year is healthy');
+  { const st = L.generateOpening(3, { bg: 'middle' }); eq(L.upgradeRules(st).reason, 'current', 'C a life on the current rules has nothing to accept'); }
 }
 
 /* ------------------------------------------------------------------ D. the first board turns */
 {
   const t0 = Date.now(), r5 = first10({ seeds: 60, turns: 9 }), r4 = first10({ seeds: 60, turns: 9, rules: 4 }), row = (r, bg, p) => r.rows.find((x) => x.bg === bg && x.player === p);
-  eq([r5.unhealthy, r4.unhealthy, r5.rules], [0, 0, 5], 'D 1,080 openings played for nine board turns through game.dispatch with the story on: no unhealthy state');
+  eq([r5.unhealthy, r4.unhealthy, r5.rules], [0, 0, L.ECON.rules], 'D 1,080 openings played for nine board turns through game.dispatch with the story on: no unhealthy state');
   ok(r5.rows.every((x) => x.turn.slice(0, 6).every((t) => t.red === 0)), 'D in the first six board turns nobody is in the red — whatever the background and whatever the player does or does not do');
   ok(r5.rows.every((x) => x.arrangement === 0), 'D … and nobody is in a debt arrangement after nine');
   const p5 = row(r5, 'poor', 'careful').everArrears, p4 = row(r4, 'poor', 'careful').everArrears;

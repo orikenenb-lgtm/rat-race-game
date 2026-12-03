@@ -280,7 +280,7 @@ function live(st, days, { answer = true, seen = [] } = {}) {
     const st = r.state;
     if (st.schema !== L.SCHEMA || st.rules !== raw.state.rules || st.person.gender !== 'n' || st.chapter.earn !== raw.state.work.employedMonths || health(st).length) { bad.push(s.name + ' migrated wrong'); continue; }
     // nothing of the old save was lost: without what schema 4 added (and what its migration repaired) it is the old state
-    const backTo3 = clone(st); backTo3.schema = 3; delete backTo3.chapter; delete backTo3.person.gender; delete backTo3.study; delete backTo3.world;   // + what schema 5 added
+    const backTo3 = clone(st); backTo3.schema = 3; delete backTo3.chapter; delete backTo3.person.gender; delete backTo3.study; delete backTo3.world; delete backTo3.contracts;   // + what schema 5 and schema 7 added
     if (JSON.stringify(backTo3) !== JSON.stringify(raw.state)) { bad.push(s.name + ' changed a schema-3 field'); continue; }
     const store = mem(); store._m.set(ST.PREFIX + 'a', s.text);
     if (!(ST.save(store, 'a', st).ok && store.getItem(ST.PREFIX + 'bak:a') === s.text)) { bad.push(s.name + ' save'); continue; }

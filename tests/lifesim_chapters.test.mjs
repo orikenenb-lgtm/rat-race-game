@@ -243,10 +243,10 @@ const until = (seed, n, { bg = 'middle', max = 80, cash = 0 } = {}) => { const s
     n++;
   }
   eq([bad, n], [[], f.saves.length], `M ${f.saves.length} schema-4 saves (rules 1, 2 and 3; on the board, mid-roll, in the shop scene, on the confirmation sheet, with a shop, with chapter 1 open, in a debt arrangement): each loads through the migration with every old field intact, starts with an empty world, and plays 30 more turns healthy; the life that had opened chapter 1 enters chapter 2 once`);
-  const mg = L.migrate(JSON.parse(f.saves[0].text).state); eq([mg.ok, mg.from, mg.steps, mg.state.schema], [true, 4, 2, 6], 'M migrate(): two steps, 4 → 5 → 6');
+  const mg = L.migrate(JSON.parse(f.saves[0].text).state); eq([mg.ok, mg.from, mg.steps, mg.state.schema], [true, 4, 3, 7], 'M migrate(): three steps, 4 → 5 → 6 → 7');
   const newer = clone(mg.state); newer.schema = L.SCHEMA + 1; eq(ST.parse(ST.serialize(newer)).reason, 'newer', 'M a save of a newer schema is refused, not guessed');
   const f3 = JSON.parse((await import('node:fs')).readFileSync(new URL('./fixtures/lifesim/golden-schema3.json', import.meta.url), 'utf8')); let ok3 = 0;
   for (const s of f3.saves) { const r = ST.parse(s.text); if (r.ok && r.state.schema === L.SCHEMA && !L.problems(r.state).length && r.state.world.chapter === 1) ok3++; }
-  eq(ok3, f3.saves.length, `M the ${f3.saves.length} stored schema-3 saves also arrive at schema ${L.SCHEMA} healthy (3 → 4 → 5 → 6)`);
+  eq(ok3, f3.saves.length, `M the ${f3.saves.length} stored schema-3 saves also arrive at schema ${L.SCHEMA} healthy (3 → 4 → 5 → 6 → 7)`);
 }
 done();

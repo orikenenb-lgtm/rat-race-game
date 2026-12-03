@@ -7,6 +7,7 @@ Status line (kept current by the owner):
 **v1 — signature frozen and implemented (commit `7db0065` and later on `work/life-a`); covered by `tests/lifesim_recovery.test.mjs` section D and `tests/lifesim_time.test.mjs` section E.**
 **v1.1 (branch `work/life-c`, schema 3) — additive only: §7 below (`state.signals`, the hook's day). Nothing of v1 changed.**
 **v1.2 (branch `work/life-fix`, schema 4) — additive only: §8 below (`ctx.asset`, `ctx.day`, the story as the board's default hook, the signal cards). Nothing of v1 / v1.1 changed.**
+**v1.3 (branch `work/life-ch`, schema 7) — additive only: §9 below (`ctx.contract`). Nothing of v1 – v1.2 changed.**
 
 ## 1. The one hook point
 
@@ -244,3 +245,11 @@ the table):
 `input.form` / `card(st, {form})` accept `'n'` (neutral) next to `'m'` and `'f'`; the default is `state.person.gender`, which
 every schema-4 life has (`'n'` unless the player chose). A `{g:זכר|נקבה}` token renders both forms for `'n'`
 ("עומד/ת", "את/ה", "יוכל/תוכל"); a third alternative `{g:…|…|ניטרלי}` gives an explicit neutral wording.
+
+## 9. Addendum v1.3 — obligations a card can open (schema 7; nothing above changed)
+
+`ctx.contract` (js/lifesim/sim/contracts.js) lets a card open an obligation without writing state (08-CHAPTERS-4-9 G9):
+`propose(spec) → {ok, proposal:{id, lines[], …}}` (the id is a hash of the life's seed and `spec.tag`, so the same tag is the same proposal),
+`confirm(id)` (applies once; a repeat returns the stored result), `decline(id)`, `view()`. `spec` = `{tag, kind, party, dir?, monthly?, upfront?,
+exitPenalty?, shareBp?, noticeMonths?, months?, asset?, label?}`, amounts in integer agorot. For a life on rules ≤ 5 `propose` answers `{ok:false, reason:'rules'}`
+and writes nothing. A card still never posts to the ledger: the contract's own clock items do.

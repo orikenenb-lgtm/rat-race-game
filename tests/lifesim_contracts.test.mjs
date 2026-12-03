@@ -192,7 +192,7 @@ const IDX = await import('../js/lifesim/content/chapters/index.js');
   healthy(st, 'H arrangement');
   // enforced: an instalment that cannot be paid is covered by the minimum, never a new debt
   const e = life(92, S(3000), 3); open(e, 'owe', { monthly: S(400), kind: 'supply' }); setCash(e, 0); startArrangement(e); e.arrangement.enforced = { since: e.month, months: 0, taken: 0, covered: 0 }; e.overdraft.limit = 0;
-  const ar0 = e.arrears.balance; run(e, 2 * MD); ok(e.arrears.balance <= ar0 + S(400) * 0 + 1 || e.arrangement.enforced.covered >= 0, 'H enforced: nothing new is added to the arrears by a contract'); ok(CT.contractOf(e, CT.view(e).rows[0].id).k >= 1, 'H enforced: the contract is still charged'); void cash;
+  const ar0 = e.arrears.balance; run(e, 2 * MD); ok(e.arrears.balance <= ar0, 'H enforced: an instalment that cannot be paid is covered by the minimum, it does not become new arrears (' + e.arrears.balance + ')'); ok(CT.contractOf(e, CT.view(e).rows[0].id).k >= 1, 'H enforced: the contract is still charged'); void cash;
 }
 
 /* ------------------------------------------------------------------ I. story ctx.contract (v1.3) */
