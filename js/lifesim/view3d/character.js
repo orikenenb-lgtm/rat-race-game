@@ -21,19 +21,15 @@ export const WORLD_TINT = Object.freeze([0.93, 0.89, 0.85]);
 export const CAST = Object.freeze({
   'hero-m': { role: 'player', g: 'm', arms: 13 }, 'hero-f': { role: 'player', g: 'f', arms: 8 }, 'hero-n': { role: 'player', g: 'n', arms: 10 },
   'shop-owner-f': { role: 'shop-owner', g: 'f', arms: 10 }, 'shop-owner-m': { role: 'shop-owner', g: 'm', arms: 8 },
-  // [life-env] the people of the home scenes (env-home.js, env-flat.js): a parent of each form, a friend
   'parent-f': { role: 'parent', g: 'f', arms: 10 }, 'parent-m': { role: 'parent', g: 'm', arms: 8 }, 'friend-m': { role: 'friend', g: 'm', arms: 8 },
-  'friend-f': { role: 'friend', g: 'f', arms: 8 },                // [life-int] the friend, form f (char_young_woman.glb)
+  'friend-f': { role: 'friend', g: 'f', arms: 8 },
   // [life-env2] the people of the work and Lisbon environments, and the player ten years on (chapter 3)
   'manager-f': { role: 'manager', g: 'f', arms: 10 }, 'cafe-manager-f': { role: 'manager', g: 'f', arms: 10 }, 'mentor-m': { role: 'mentor', g: 'm', arms: 8 }, 'colleague-m': { role: 'colleague', g: 'm', arms: 8 }, 'local-m': { role: 'local', g: 'm', arms: 8 },
-  // [life-ch] the partner of chapter 4 in the meeting room (char_partner_f / char_partner_m)
   'partner-f': { role: 'partner', g: 'f', arms: 8 }, 'partner-m': { role: 'partner', g: 'm', arms: 8 },
-  // [ch5] the people of chapter 5: the two employees of the shop and the regular customer (env-cafe.js, content/story_places_ch5.js)
   'employee-f': { role: 'employee', g: 'f', arms: 10 }, 'employee-m': { role: 'employee', g: 'm', arms: 8 }, 'customer-f': { role: 'customer', g: 'f', arms: 10 },
-  // [ch6] the rival who opens across from the branch (char_rival_real, a man about 28)
   'shop-rival': { role: 'rival', g: 'm', arms: 8 },
-  'buyer-m': { role: 'buyer', g: 'm', arms: 8 },      // [ch9] the client from Athens (char_man_mid.glb, --lean): no longer the mentor's model
-  'realtor-f': { role: 'realtor', g: 'f', arms: 8 },      // [ch7] the realtor of home-new (char_realtor_f.glb, --lean)
+  'buyer-m': { role: 'buyer', g: 'm', arms: 8 },
+  'realtor-f': { role: 'realtor', g: 'f', arms: 8 },
   'hero-m-30': { role: 'player', g: 'm', arms: 13 }, 'hero-f-30': { role: 'player', g: 'f', arms: 8 }, 'hero-n-30': { role: 'player', g: 'n', arms: 10 },
 });
 const TIER_SUFFIX = { high: '', medium: '-md', low: '-lo' };
