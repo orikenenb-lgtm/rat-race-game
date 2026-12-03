@@ -98,7 +98,7 @@ export const CH5_BASE = Object.freeze([
 
   // ---------------------------------------------------------------- asks and goodbyes
   { id: 'c5_raise_request', kind: 'story', base: true, tone: 'neutral', feel: 'doubt', title: 'בקשה לעלייה בשכר', tags: ['staff-event'],
-    when: { need: ['chapter>=5', 'staff>=1', 'staffMonths>=6', 'staffMorale>=2'], notWithin: { self: 8 } }, weight: 6, max: 2, cast: [],
+    when: { need: ['chapter>=5', 'staff>=1', 'staffMonths>=6', 'staffMorale>=2'], notWithin: { self: 8 } }, weight: 6, max: 2, cast: ['staffa', 'staffb'],
     context: 'אחד מהעובדים מבקש רגע לשיחה. "עברו כמה חודשים, ואני רוצה לדבר על השכר."',
     variants: [
       { id: 'f', need: ['staff:f'], context: '{name:staffa} {g.staffa:מבקש|מבקשת} רגע לשיחה. "עברו כמה חודשים. אני {g.staffa:רוצה|רוצה} לדבר על השכר, ולא רק להמשיך להסתדר."' },
@@ -114,7 +114,7 @@ export const CH5_BASE = Object.freeze([
     ], wait: 1, default: 'no' },
 
   { id: 'c5_wants_leave', kind: 'story', base: true, tone: 'hard', feel: 'loss', title: 'מישהו שוקל לעזוב', tags: ['staff-event'],
-    when: { need: ['chapter>=5', 'staffLow:f|staffLow:m', 'staffMonths>=4'], notWithin: { self: 8 } }, weight: 9, max: 2, cast: [],
+    when: { need: ['chapter>=5', 'staffLow:f|staffLow:m', 'staffMonths>=4'], notWithin: { self: 8 } }, weight: 9, max: 2, cast: ['staffa', 'staffb'],
     context: 'אחד העובדים נשאר אחרי הסגירה. "לא פשוט להגיד את זה, אבל יש לי כיוון אחר."',
     variants: [
       { id: 'f', need: ['staffLow:f'], context: '{name:staffa} {g.staffa:נשאר|נשארה} אחרי הסגירה. "לא פשוט להגיד, אבל אני {g.staffa:מחפש|מחפשת} משהו אחר. לא בגלל אנשים, בגלל שאין לי לאן לגדול כאן."' },

@@ -296,5 +296,36 @@ withSeam(() => {
   }
 });
 
+/* ---------------------------------------------------------------- O. the 3D place: the staff cards in the work-cafe, the download budget */
+{
+  const { statSync, readFileSync: rf } = await import('node:fs'), { join, dirname } = await import('node:path'), { fileURLToPath } = await import('node:url');
+  const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), CD = 'assets/lifesim/cast/', size = (f) => statSync(join(ROOT, f)).size;
+const { register } = await import('node:module');
+register('data:text/javascript,' + encodeURIComponent(`
+  const STUB = 'data:text/javascript,' + encodeURIComponent("const P = new Proxy(function () {}, { get: (t, k) => (k === 'then' ? undefined : P), construct: () => P, apply: () => P }); export default P; export const Color = P, Matrix4 = P, Quaternion = P, Vector3 = P, Euler = P, Group = P, Mesh = P, BufferGeometry = P, BufferAttribute = P, MeshBasicMaterial = P, MeshStandardMaterial = P, CanvasTexture = P, PlaneGeometry = P, BoxGeometry = P, CylinderGeometry = P, ConeGeometry = P, SphereGeometry = P, InstancedMesh = P, AdditiveBlending = 2, SRGBColorSpace = 'srgb', DoubleSide = 2, mergeGeometries = P, GLTFLoader = P;");
+  export async function resolve(spec, ctx, next) { if (spec === 'three' || spec.startsWith('three/addons/')) return { url: STUB, shortCircuit: true }; return next(spec, ctx); }
+`));
+  const { DEF: CAFE, DRESSINGS } = await import('../js/lifesim/view3d/env-cafe.js'), { roomProps } = await import('../js/lifesim/view3d/room-env.js');
+  const { ENV2 } = await import('../js/lifesim/view3d/env-views-more.js'), { workPlace } = await import('../js/lifesim/story_place_work.js');
+  const charSrc = rf(join(ROOT, 'js/lifesim/view3d/character.js'), 'utf8');
+  for (const id of ['employee-f', 'employee-m', 'customer-f']) {
+    const man = JSON.parse(rf(join(ROOT, CD + id + '.json'), 'utf8')); ok(new RegExp(`'${id}': \\{ role: '`).test(charSrc) && man.id === id && man.heightM > 1.5 && man.heightM < 1.9 && man.animations.clips.walk.rootMotion === false, 'O ' + id + ' is in CAST with a manifest (' + man.heightM + ' m)');
+    for (const [t, suf, tris] of [['high', '', 22000], ['medium', '-md', 14000], ['low', '-lo', id === 'employee-f' ? 5500 : 8000]]) ok(Math.abs(man.tiers[t].triangles - tris) <= 60 && man.tiers[t].bytes === size(CD + id + suf + '.glb'), 'O ' + id + ' ' + t + ': ' + man.tiers[t].triangles + ' triangles, bytes as the manifest says');
+  }
+  // the budget: the same arithmetic as tests/lifesim_env.test.mjs — three.js + code + the player + the other person + props, low tier ≤ 2.5 MiB
+  const code = ['vendor/three/build/three.module.min.js', 'vendor/three/examples/jsm/loaders/GLTFLoader.js', 'vendor/three/examples/jsm/utils/BufferGeometryUtils.js', 'vendor/three/examples/jsm/utils/SkeletonUtils.js',
+    ...['stage-room', 'room-env', 'room-kit', 'env-home', 'env-flat', 'env-views', 'env-views-more', 'kit', 'nav', 'anim', 'character', 'quality', 'qa-env', 'qa-boot', 'labels', 'work-kit', ENV2['work-cafe'].mod.slice(2, -3)].map((n) => (n.includes('/') ? n : `js/lifesim/view3d/${n}.js`))].reduce((a, f) => a + size(f), 0);
+  for (const other of ['manager-f', 'employee-f', 'employee-m']) for (const dress of Object.values(DRESSINGS)) {
+    const cast = ['hero-n', other].reduce((a, id) => a + size(CD + id + '-lo.glb') + size(CD + id + '-anims.glb') + size(CD + id + '.json'), 0), props = roomProps(CAFE, dress, 'low').reduce((a, p) => a + size(p[1]), 0), total = (code + cast + props) / 1048576;
+    ok(total <= 2.5, 'O the work-cafe with ' + other + ' (' + dress.id + '), low tier: ' + total.toFixed(2) + ' MiB ≤ 2.5');
+  }
+  // the staff cards as scene views: the model of the employee is in the cast entry, and the plain card is always the fallback
+  const st = life(7); SF.hire(st, 'f'); const card = (id, variant) => ({ id, title: 't', context: 'c', tone: 'neutral', shown: st.month, variant, cast: [{ id: 'staffa' }, { id: 'staffb' }], choices: [{ id: 'x', label: 'l', enabled: true }] });
+  const v1 = workPlace(st, { ...card('c5_interview_f'), cast: [{ id: 'staffa' }] }); ok(v1 && v1.place.env === 'work-cafe' && v1.cast[0].model === 'employee-f' && v1.actions.some((a) => a.id === 'plain') && v1.actions.some((a) => a.id === 'choice-x'), 'O the interview card is a place: employee-f, with the plain card one action away');
+  const v2 = workPlace(st, card('c5_raise_request', 'm')); eq(v2 && v2.cast[0].model, 'employee-m', 'O the raise card shows the man when the variant is m');
+  eq(workPlace(st, card('c5_quiet_month')), null, 'O a card with no place is the plain card'); eq(workPlace(L.generateOpening(7, { bg: 'middle', rules: 4 }), card('c5_interview_f')), null, 'O a life on older rules gets none');
+  ok(['c5_interview_f', 'c5_interview_m', 'c5_raise_request', 'c5_wants_leave'].filter((id) => workPlace(st, { ...card(id, 'f'), cast: [{ id: 'staffa' }, { id: 'staffb' }] })).length >= 3, 'O at least three staff cards have a 3D place');
+}
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
