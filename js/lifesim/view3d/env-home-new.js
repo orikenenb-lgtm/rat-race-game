@@ -54,7 +54,7 @@ export const DEF = Object.freeze({
     island: { pos: [-1.75, 1.1, -4.2], stand: [-1.75, -3.0], face: PI, range: 0.9 },
     window: { pos: [-0.45, 2.0, -4.8], stand: [-0.3, -3.5], face: PI, range: 0.9 },
     sofa: { pos: [-2.55, 0.8, -1.5], stand: [-0.8, -1.5], face: -PI / 2, range: 0.9 },
-    table: { pos: [1.0, 1.05, -2.1], stand: [2.4, -2.1], face: -PI / 2, range: 0.9, seat: { at: [1.55, -2.5], face: -PI / 2, table: { h: 0.75, edge: -0.12 } } },
+    table: { pos: [1.0, 1.05, -2.1], stand: [2.4, -2.1], face: -PI / 2, range: 0.9, seat: { at: [1.45, -2.5], face: -PI / 2, table: { h: 0.75, edge: -0.12 } } },
   }),
   NPC: Object.freeze({
     spot: { pos: [-0.7, -2.7], yaw: 0.5 }, seat: { stand: [2.3, -1.7], at: [1.5, -1.7], face: -PI / 2, table: { h: 0.75, edge: -0.12 } }, centre: [0.3, -0.9], greet: true,

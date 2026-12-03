@@ -27,7 +27,7 @@ export const CHAPTERS = Object.freeze([
     adds: Object.freeze(['הסכם שותפות: החלטות משותפות, חלוקת רווח, וסעיף יציאה שצריך לכבד.']), opens: Object.freeze([]) }),
   planned(5, 'עובדים', 'il', 'גיוס ושכר: עובדים שאפשר לאבד, ומנהל שהעסק תלוי בו.', 6),
   planned(6, 'סניף שני', 'il', 'מקום שני: מלאי שמתחלק, זמן נסיעה, ומי מחליט כשלא נמצאים.', 6),
-  Object.freeze({ n: 7, name: 'בית', country: 'il', status: 'built', needBp: 8000, goals: CHAPTER7_GOALS, fromRules: 6, place: 'hom',      // [ch7]
+  Object.freeze({ n: 7, name: 'בית', country: 'il', status: 'built', needBp: 10000, goals: CHAPTER7_GOALS, fromRules: 6, place: 'hom',      // [ch7]
     adds: Object.freeze(['בית למגורים: חוב ארוך וסיכון ריבית מול שכירות.']), opens: Object.freeze([]) }),
   planned(8, 'לקוח מעבר לים', 'gr', 'מכירה לחו"ל: תנאי תשלום, אשראי ללקוח וחשיפה למטבע.', 6),
   planned(9, 'משפחה', 'il', 'אנשים שתלויים בך: ביטוחים, זמן, והחלטות שכבר אינן רק שלך.', 6),

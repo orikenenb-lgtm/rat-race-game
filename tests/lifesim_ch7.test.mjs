@@ -150,7 +150,7 @@ for (const track of ['prime', 'fixed', 'cpi']) {
 
 /* ------------------------------------------------------------------ goals */
 { const st = life(95); const gs = W7(() => goalsOf(st, 7)); ok(Array.isArray(gs) || gs, 'goals: chapter 7 has goals');
-  const list = CH.CHAPTERS.find((c) => c.n === 7).goals; eq([list.length, list.filter((g) => g.must).length, Math.ceil(list.length * CH.CHAPTERS.find((c) => c.n === 7).needBp / 10000)], [6, 1, 5], 'goals: six goals, one must, five needed'); }
+  const list = CH.CHAPTERS.find((c) => c.n === 7).goals; eq([list.length, list.filter((g) => g.must).length, Math.ceil(list.length * CH.CHAPTERS.find((c) => c.n === 7).needBp / 10000)], [6, 1, 6], 'goals: six goals, one must, all six needed'); }
 
 /* ------------------------------------------------------------------ J. 50 seeds x 72 months */
 { let bought = 0, badN = 0, first = null;
