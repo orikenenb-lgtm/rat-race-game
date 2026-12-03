@@ -1567,7 +1567,8 @@ details.shsec .shb{padding-bottom:12px}
   #bar{inset-inline-start:var(--rx);inset-inline-end:auto;width:var(--rw);bottom:var(--rb);margin:0;flex-direction:column;gap:6px;
     max-height:calc(100dvh - var(--hud-b, 0px) - 6px - var(--rb))}
   body:has(#mentor.open) #bar{max-height:none}
-  .ctrls{flex:none}
+  #bar,#bar.has-rnote{flex-wrap:nowrap}   /* one column: never a second column beside the rail */
+  .ctrls,#bar .rnote{flex:none}
   #mentor{flex:0 1 auto;min-height:0;padding:6px 8px;gap:6px;border-radius:14px;overflow:hidden}
   #mentor .av{width:30px;height:30px;font-size:12px;box-shadow:0 2px 0 var(--gold2)}
   #mentor .mt>b{font-size:12px}

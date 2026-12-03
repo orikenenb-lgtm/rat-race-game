@@ -2712,7 +2712,8 @@ export function railSync() {
     R.btn.addEventListener('keydown', (e) => { if (e.key === 'Escape' && moreOpen) { e.stopPropagation(); hudMore(false, { focus: true }); } });
     document.addEventListener('pointerdown', (e) => { if (moreOpen && !e.target.closest('#hudMore, #hudMoreBtn, #hLifeMore, #gm, #evm')) hudMore(false); }, { passive: true });
     landMQ?.addEventListener?.('change', () => railSync());
-    if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(() => railFit()); ro.observe(R.hud); const c = $('#bar .ctrls'); if (c) ro.observe(c); const mm = $('#mentor'); if (mm) ro.observe(mm); }
+    if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(() => railFit()); ro.observe(R.hud); const c = $('#bar .ctrls'); if (c) ro.observe(c); const mm = $('#mentor'); if (mm) ro.observe(mm);
+      const bar = $('#bar'); if (bar) new MutationObserver(() => railFit()).observe(bar, { childList: true }); }   // a note added to the bar (renderer fallback) re-budgets
   }
   railFit();
   if (was !== on) {
@@ -2736,7 +2737,10 @@ function railFit() {
     const budget = innerHeight - (parseFloat(bcs.bottom) || 6) - hb - 6;
     const lh = parseFloat(tcs.lineHeight) || 17;
     const nameH = m.querySelector('.mt>b')?.getBoundingClientRect().height || 15;
-    const room = budget - c.getBoundingClientRect().height - (parseFloat(bcs.rowGap) || 6) - (parseFloat(mcs.paddingTop) || 0) - (parseFloat(mcs.paddingBottom) || 0) - nameH - (parseFloat(tcs.marginTop) || 0) - 1;
+    // everything else in the bar keeps its height (the controls, a renderer note …): the mentor gets what is left
+    const others = [...bar.children].filter((e) => e !== m && !e.hidden && e.getClientRects().length && getComputedStyle(e).position !== 'absolute');
+    const gap = parseFloat(bcs.rowGap) || 6;
+    const room = budget - others.reduce((a, e) => a + e.getBoundingClientRect().height + gap, 0) - (parseFloat(mcs.paddingTop) || 0) - (parseFloat(mcs.paddingBottom) || 0) - nameH - (parseFloat(tcs.marginTop) || 0) - 1;
     const n = String(Math.max(1, Math.min(innerHeight >= 380 ? 4 : 3, Math.floor(room / lh))));
     if (m.style.getPropertyValue('--mlines') !== n) { m.style.setProperty('--mlines', n); if (!m.classList.contains('open')) markMore(); }
     const v = $('#verdict'); if (v && v.classList.contains('on')) v.style.bottom = Math.round(innerHeight - m.getBoundingClientRect().top + 6) + 'px';   // stays above the mentor as it grows

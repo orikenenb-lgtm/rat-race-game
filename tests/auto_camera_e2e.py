@@ -40,10 +40,11 @@ def check(sc, name, cond, detail=''):
 def info(sc, text): INFO.append(f'[{sc}] {text}'); log('INFO', f'[{sc}]', text)
 want = lambda s: ONLY is None or s in ONLY
 
-async def page(b, tag, vp, q='', mobile=False, **kw):
+async def page(b, tag, vp, q='', mobile=False, init=None, **kw):
     ctx = await b.new_context(viewport=vp, device_scale_factor=1, has_touch=mobile, is_mobile=mobile, **kw, **FB.new_context_kwargs())
     SINKS.append(await FB.install_mode(ctx, FB.FakeBackend() if MODE == 'offline' else None, MODE))
     await ctx.add_init_script(SEED)
+    if init: await ctx.add_init_script(init)
     pg = await ctx.new_page(); pg.set_default_timeout(120000)
     def con(m):
         if m.type != 'error': return
@@ -583,10 +584,12 @@ async def calm(pg, timeout=9.0):
     t0 = time.time()
     while time.time() - t0 < timeout and await pg.evaluate("() => !!document.querySelector('#verdict.on, #toast.on.act')"): await pg.wait_for_timeout(250)
 
-async def run_railfit(b, size, world):
-    """landscape phone: the rail keeps a strict height budget in every world (an extra rail button + a long mentor line)"""
-    sc = f'railfit-{size}-{world}'
-    ctx, pg = await page(b, sc, VP[size], mobile=True)
+NOWEBGL = "HTMLCanvasElement.prototype.getContext = (function(o){ return function(t, ...a){ if (/webgl/i.test(t)) return null; return o.call(this, t, ...a); }; })(HTMLCanvasElement.prototype.getContext);"
+async def run_railfit(b, size, world, nowebgl=False):
+    """landscape phone: the rail keeps a strict height budget in every world (an extra rail button + a long mentor line); nowebgl: the
+    2D fallback adds its note to the bar too"""
+    sc = f'railfit-{size}-{world}' + ('-nowebgl' if nowebgl else '')
+    ctx, pg = await page(b, sc, VP[size], mobile=True, init=NOWEBGL if nowebgl else None)
     await start_world(pg, world); await pg.wait_for_timeout(2500); await to_roll(pg)
     # the worst case: a world's extra button ("💡 שאלת רגע") and a long mentor line
     await pg.evaluate("""(t) => import('/js/ui.js').then(u => { if (!document.querySelector('#practiceChip')) u.practiceChip({ q: 'בדיקה', answers: ['א', 'ב'] }, async () => null); u.mentor(t); })""", LONG)
@@ -604,7 +607,7 @@ async def run_railfit(b, size, world):
     await show_toast(pg)
     tt = await pg.evaluate(TOASTOV)
     check(sc, 'drawer open: a toast does not cover the drawer (it goes to the rail\'s top)', tt and not tt['more'], tt)
-    await shot(pg, f'railfit_{size}_{world}_more')
+    await shot(pg, f'railfit_{size}_{world}{"_nowebgl" if nowebgl else ""}_more')
     await pg.click('#hudMore .hm-x'); await pg.wait_for_timeout(300)
     if r['hist']:
         check(sc, 'history panel: not stretched, covers neither the safe rect nor a rail control / board tool', not r['hist']['tall'] and not r['hist']['overSafe'] and not r['hist']['overRail'], r['hist'])
@@ -614,8 +617,10 @@ async def run_railfit(b, size, world):
         check(sc, 'history world: a toast stands beside the history panel (no overlap), on the board, clear of the rail', tt and not tt['hist'] and not tt['rail'], tt)
     elif world == 'h':
         info(sc, 'history panel not shown yet at this point')
-    await shot(pg, f'railfit_{size}_{world}')
-    if world == 'w1':   # a decision's verdict: above the mentor, opaque — never over the mentor or the roll button
+    await shot(pg, f'railfit_{size}_{world}{"_nowebgl" if nowebgl else ""}')
+    if nowebgl: check(sc, 'no WebGL: the 2D board, the renderer note is in the rail (inside the bar column)', await pg.evaluate("""() => { const n = document.querySelector('#rnote'); if (!n) return document.body.dataset.renderer === '2d';
+      const r = n.getBoundingClientRect(), b = document.querySelector('#mentor').getBoundingClientRect(); return document.body.dataset.renderer === '2d' && Math.abs(r.left - b.left) < 2 && Math.abs(r.right - b.right) < 2; }"""))
+    if world == 'w1' and not nowebgl:   # a decision's verdict: above the mentor, opaque — never over the mentor or the roll button
         await pg.evaluate("() => import('/js/ui.js').then(u => u.verdict({ score: 72, why: 'החלטה סבירה: שמרת על כרית ביטחון, אבל אפשר היה להשקיע קצת יותר.' }))"); await pg.wait_for_timeout(700)
         v = await pg.evaluate("""() => { const e = document.querySelector('#verdict.on'); if (!e) return null; const R = (x) => { const r = x.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
           const ov = (a, b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 1 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 1; const vr = R(e);
@@ -744,6 +749,7 @@ async def main():
         if want('railfit'):
             for size in [s for s in SIZES if s in LAND]:
                 for w in OPT.get('worlds', 'w1,w2,w3,w4,h').split(','): await run_railfit(b, size, w)
+            if 'land740' in SIZES: await run_railfit(b, 'land740', 'w4', nowebgl=True)   # the smallest rail + the renderer note
         if want('histp'):
             for size in [s for s in SIZES if s in ('p390', 'desk')] + ['tab']: await run_histp(b, size)
         if want('zoomcap') and 'p390' in SIZES: await run_zoomcap(b, 'p390')
