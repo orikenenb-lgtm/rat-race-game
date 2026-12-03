@@ -226,6 +226,7 @@ function run(st, S, ev, vr, src, list, r5, out) {
       if (e.payout) { asset('close', id, { back, stake }, memo); A.stake = 0; A.status = 'sold'; A.ended = m; }
       else { asset('yield', id, { value: back, stake }, memo); if (back < stake) A.stake = back; }
     }
+    else if (e.ptn) out.push({ type: 'ptn', op: e.ptn[0], args: e.ptn.slice(1), tag: tag(), src });           // chapter 4: the story asks the partnership module (ctx.partner)
     else if (e.meet) S.people[e.meet].met = true;
     else if (e.leave) { const p = S.people[e.leave]; p.present = false; p.left = m; S.flags[e.leave + '_left'] = m; }
     else if (e.back) { const p = S.people[e.back]; p.present = true; p.left = null; delete S.flags[e.back + '_left']; S.flags[e.back + '_back'] = m; }
@@ -565,6 +566,7 @@ export function hook(st, ctx) {
     else if (e.type === 'receive') ctx.receive(e.tag, e.memo, e.amount, e.account);
     else if (e.type === 'time') { if (e.blocks > 0 && ctx.spendBlocks) ctx.spendBlocks(e.blocks, e.label); }
     else if (e.type === 'energy') { if (ctx.addEnergy) ctx.addEnergy(e.delta, e.label); }
+    else if (e.type === 'ptn') { if (ctx.partner && typeof ctx.partner[e.op] === 'function') ctx.partner[e.op](...e.args); }
     else if (e.type === 'asset') {
       if (ctx.asset) {                                          // CONTRACT-story v1.2: a real asset in the simulation's books
         if (e.op === 'open') ctx.asset.open(e.id, e.name, e.amount, e.memo); else if (e.op === 'yield') ctx.asset.yield(e.id, e.value, e.memo); else ctx.asset.close(e.id, e.back, e.memo);

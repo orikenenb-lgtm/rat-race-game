@@ -153,6 +153,11 @@ export const ECON = Object.freeze({
   v6: {
     contracts: { breachMonths: 3, maxNoticeMonths: 12, maxActive: 12, maxHistory: 24, penaltyMaxMonths: 12,
       kinds: ['partnership', 'employment', 'lease', 'supply', 'mortgage', 'credit', 'support', 'insurance', 'custom'] },
+    // chapter 4 (sim/partnership.js): a partner joins the shop or a joint venture. Every amount is a multiple of the household's own month (`unit`).
+    //   capK / shareBps / notices / multiples are picked by a hash of the seed and the proposal's tag (no stream); avgMonths = the months the buy-out formula averages
+    partner: { quarterMonths: 3, avgMonths: 6, capK: [6, 8, 10], ventureK: [5, 6, 8], shareBps: [2000, 2500, 3000], notices: [3, 3, 6], multiples: [6, 9, 12],
+      drawBp: 3500, workRevBp: 400, capRevBp: 250, capLiqBp: 8000, mediationBp: 2500, handshakePremiumBp: 5000, workShareBp: 6500, lastingMonths: 12, lessonMonths: 6,
+      rateMinBp: -70, rateSpan: 281, maxProfits: 6 },
   },
 });
 /** What each rules number switches on. A life keeps the number it started with (a schema-1 save stays on rules 1 until the

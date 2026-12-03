@@ -130,7 +130,9 @@ export const ageYears = (st) => Math.floor(ageMonths(st) / 12);
 export const gameDate = (st) => ({ year: Math.floor(st.month / 12) + 1, month: (st.month % 12) + 1 });
 
 export const loansBalance = (st) => st.loans.reduce((s, l) => s + l.balance, 0);
-export const liabilities = (st) => loansBalance(st) + st.overdraft.balance + st.arrears.balance + (st.arrangement ? st.arrangement.balance : 0);
+/** chapter 4: what a partner of the shop has put in and is owed back (the ledger's L:partner:<id>). 0 for every life that never had one. */
+export const partnerDebt = (st) => (Array.isArray(st.contracts) ? st.contracts.reduce((s, c) => s + (c && c.status === 'active' && c.pt && c.pt.mode === 'shop' ? c.pt.capLeft | 0 : 0), 0) : 0);
+export const liabilities = (st) => loansBalance(st) + st.overdraft.balance + st.arrears.balance + (st.arrangement ? st.arrangement.balance : 0) + partnerDebt(st);
 /** Book value of what the player owns besides cash (a business is carried in the ledger at what was paid for it — 03-ECONOMY §15). */
 export const assetsBook = (st) => (Array.isArray(st.assets) ? st.assets.reduce((s, a) => s + (a && a.status === 'active' ? a.book : 0), 0) : 0);
 /** What one owned asset would bring in if it were given up today: a shop's stock and equipment at their liquidation value,
@@ -412,6 +414,19 @@ export function problems(st) {
       if (!Array.isArray(c.history) || c.history.length > C.maxHistory || c.history.some((r) => !Array.isArray(r) || r.length !== 3 || !isInt(r[0]) || typeof r[1] !== 'string' || !isInt(r[2]))) b('history');
     }
     if (st.contracts.filter((c) => c && c.status === 'active').length > C.maxActive) bad('too many active contracts');
+    // chapter 4: the partnership record `pt` (only a contract of kind 'partnership' has one) and its books
+    const owed = {};
+    for (const c of st.contracts) if (c && typeof c === 'object' && c.pt !== undefined) {
+      const p = c.pt, b = (m) => bad('partnership ' + c.id + ' ' + m);
+      if (c.kind !== 'partnership' || !p || typeof p !== 'object') { b('record'); continue; }
+      if (!['shop', 'venture'].includes(p.mode) || typeof p.written !== 'boolean' || !['joint', 'owner'].includes(p.decide) || !['distribute', 'reinvest'].includes(p.mode3)) b('shape');
+      for (const k of ['qc', 'capLeft', 'pc', 'drawM', 'revBp', 'revAdd', 'multiple', 'q', 'disputes', 'mediated']) if (!nn(p[k])) b(k);
+      if (!Array.isArray(p.profits) || p.profits.length > 6 || p.profits.some((x) => !isInt(x))) b('profits');
+      if (p.since != null && !nn(p.since)) b('since'); if (p.until != null && !nn(p.until)) b('until');
+      if (c.status === 'active' && p.mode === 'shop') owed[c.id] = p.capLeft;
+    }
+    for (const c of st.contracts) if (c && c.pt && c.status === 'active' && c.pt.mode === 'shop' && -balance(st, 'L:partner:' + c.id) !== c.pt.capLeft) bad('ledger partner capital ' + c.id);
+    for (const k in (st.ledger && st.ledger.bal) || {}) if (k.startsWith('L:partner:') && st.ledger.bal[k] !== 0 && owed[k.slice(10)] == null) bad('ledger has a partner debt the state does not: ' + k);
   }
   return p;
 }

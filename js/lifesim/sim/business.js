@@ -16,6 +16,7 @@ import { pay } from './credit.js';
 import { taxOn } from './work.js';
 import { note } from './util.js';
 import { endForAsset } from './contracts.js';             // (a cycle: used inside functions only)
+import { cutOf, splitShop } from './partnership.js';     // (a cycle: used inside functions only) chapter 4: a partner's share of the shop's month
 
 const RUN = SHOP.run;
 const must = (r) => { if (!r.ok) throw new Error('business: could not schedule (' + r.reason + ')'); return r; };
@@ -27,16 +28,19 @@ export const seasonBp = (sub, k) => 10000 - RUN.seasonBp + (mix32((sub ^ Math.im
 /** What the owner's own time is worth (bp of turnover): the `side` blocks of the last month that was lived. */
 export function effortBp(st, a) {
   if (!rulesOf(st).time || a.months === 0 || !st.time.last) return 10000;      // the first month is a handover: no penalty yet
-  return RUN.effortBp[Math.min(RUN.effortBp.length - 1, st.time.last.blocks.side | 0)];
+  const e = RUN.effortBp[Math.min(RUN.effortBp.length - 1, st.time.last.blocks.side | 0)], cut = rulesOf(st).v6 ? cutOf(st, a) : null;
+  return cut && cut.work ? Math.max(e, 10000) : e;                    // chapter 4: a partner who works in the shop covers the hours the owner did not give
 }
 /** The result of month `k` as it would be posted now. Changes nothing. */
 export function monthResult(st, a, k = a.months + 1) {
   const idx = (x) => mulDiv(x, st.macro.cpiPpm, a.cpiAt), season = seasonBp(a.sub, k), effort = effortBp(st, a);
   const demand = rulesOf(st).v5 ? ECON.v5.bizDemandBp[st.macro.regime] || 10000 : 10000;      // rules ≥ 5: a shop sells with the economy
-  const rev = pctBp(pctBp(pctBp(idx(a.model.rev), season), effort), demand);
+  const cut = rulesOf(st).v6 ? cutOf(st, a) : null;                   // chapter 4: a partner of the shop (sim/partnership.js)
+  let rev = pctBp(pctBp(pctBp(idx(a.model.rev), season), effort), demand); if (cut && cut.revBp) rev = pctBp(rev, 10000 + cut.revBp);
   const goods = pctBp(rev, a.model.cogsBp), rent = a.model.rent, wages = idx(a.model.wages), other = idx(a.model.other);
-  const profit = rev - goods - rent - wages - other, tax = profit > 0 ? taxOn(profit) : 0;
-  return { k, rev, goods, rent, wages, other, profit, tax, net: profit - tax, seasonBp: season, effortBp: effort };
+  const profit0 = rev - goods - rent - wages - other, draw = cut ? idx(cut.drawM) : 0, profitPre = profit0 - draw, share = cut && profitPre > 0 ? pctBp(profitPre, cut.shareBp) : 0;
+  const profit = profitPre - share, tax = profit > 0 ? taxOn(profit) : 0;
+  return { k, rev, goods, rent, wages, other, profit, tax, net: profit - tax, seasonBp: season, effortBp: effort, ...(cut ? { partner: cut.id, draw, share, profitPre } : {}) };
 }
 
 /**
@@ -78,6 +82,7 @@ function onMonth(st, it) {
     ['wages', 'X:business:wages', 'שכר עובד', r.wages], ['other', 'X:business:other', 'חשמל, ביטוח ושונות', r.other], ['tax', 'X:tax', 'מס על רווחי החנות', r.tax]]) {
     unpaid += pay(st, K(key), 'business', a.name + ' — ' + memo, acct, amt).unpaid;
   }
+  if (r.partner) unpaid += splitShop(st, a, r).unpaid;
   a.months = k; a.total.rev += r.rev; a.total.net += r.net; a.last = { ...r, day: st.clock.day, unpaid };
   if (st.chapter) { st.chapter.bizNet += r.net; st.chapter.bizRan += 1; }      // read by the goals of the next bills day (sim/goals.js)
   a.history.push([k, r.rev, r.net]); if (a.history.length > 24) a.history.shift();

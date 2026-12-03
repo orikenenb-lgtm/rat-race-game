@@ -12,6 +12,7 @@ import * as board from './board.js';
 import { fmt } from './money.js';
 import { netWorth, netWorthBook, realisable, ageYears } from './state.js';
 import { CAL } from './content/calendar.js';
+import { ECON } from './content/economy.js';
 import { shop } from './scenes/shop.js';
 import * as business from './sim/business.js';
 import { view as simView } from './sim/month.js';
@@ -23,11 +24,13 @@ import { goalsOf, chapterList, atEndOfBuilt } from './sim/chapters.js';
 import { DESKS } from './scenes/desk.js';
 import * as invest from './sim/invest.js';
 import * as contracts from './sim/contracts.js';
+import * as partnership from './sim/partnership.js';
+import { OPTION_NAME, OPTION_LINE } from './content/partnership.js';
 import { DECISIONS as WORLD_DECISIONS } from './globe/decisions.js';
 import { worldView } from './globe/model.js';
 
 export const SCENES = Object.freeze({ shop, ...DESKS });                       // + the three desks of the first year (scenes/desk.js)
-export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers, ...invest.handlers, ...contracts.handlers });
+export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers, ...invest.handlers, ...contracts.handlers, ...partnership.handlers });
 
 /** Board-level decisions that need a confirmation (the same confirm → applying path as a scene decision). */
 const BOARD_DECISIONS = {
@@ -44,6 +47,35 @@ const BOARD_DECISIONS = {
     },
     apply(st, p) { const r = business.closeBusiness(st, p.args.id); return r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: 'העסק כבר לא פעיל.' }; },
   },
+};
+
+/** Chapter 4 (sim/partnership.js): the partnership's decisions — each one propose → confirm → apply, deterministic ids, a repeat returns the stored result. */
+const PTN_OK = (st, args) => { const c = args && typeof args.id === 'string' ? contracts.contractOf(st, args.id) : null; return c && c.kind === 'partnership' && c.pt ? c : null; };
+const ptnProposal = (id, kind, args, label, lines) => ({ ok: true, proposal: { id, scene: 'board', instance: args.id, kind, args, label, lines, cost: { money: 0, days: 0 }, confirm: true, exit: false } });
+BOARD_DECISIONS['partner-sign'] = {
+  propose(st, args) { const c = PTN_OK(st, args); if (!c || c.status !== 'proposed') return { ok: false, reason: 'no-proposal', text: 'אין הצעת שותפות פתוחה.' };
+    return ptnProposal('psign:' + c.id, 'partner-sign', { id: c.id }, 'לחתום על ההסכם', [...partnership.sheet(st, c).lines, 'החתימה היא על ההסכם כמו שהוא כתוב כאן.']); },
+  apply(st, p) { const r = partnership.confirm(st, p.args.id); return r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.reason === 'cannot-afford' ? 'אין בחשבון מספיק כסף להון שלך במיזם.' : r.reason === 'arrangement' ? 'בזמן הסדר חוב לא חותמים על התחייבות חדשה.' : 'אי אפשר לחתום על ההסכם עכשיו.' }; },
+};
+BOARD_DECISIONS['partner-decide'] = {
+  propose(st, args) { const c = PTN_OK(st, args), o = args && args.option; if (!c || c.status !== 'active' || !c.pt.dec || c.pt.dec.answered || !['distribute', 'reinvest', 'pass'].includes(o)) return { ok: false, reason: 'no-decision', text: 'אין החלטה פתוחה.' };
+    const lines = [OPTION_LINE[o], c.pt.decide === 'joint' ? 'ההחלטה משותפת: אם השותף העדיף משהו אחר, זו מחלוקת, ויש דרך לסגור אותה.' : 'ההחלטה שלך.'];
+    return ptnProposal('pdec:' + c.id + ':' + c.pt.dec.q + ':' + o, 'partner-decide', { id: c.id, option: o }, OPTION_NAME[o], lines); },
+  apply(st, p) { const r = partnership.decide(st, p.args.id, p.args.option); return r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: 'ההחלטה כבר לא פתוחה.' }; },
+};
+BOARD_DECISIONS['partner-resolve'] = {
+  propose(st, args) { const c = PTN_OK(st, args), h = args && args.how; if (!c || c.status !== 'active' || !c.pt.dispute || !['mediate', 'concede'].includes(h)) return { ok: false, reason: 'no-dispute', text: 'אין מחלוקת פתוחה.' };
+    if (h === 'mediate' && !c.pt.written) return { ok: false, reason: 'no-clause', text: 'בלי הסכם כתוב אין גישור.' };
+    return ptnProposal('pres:' + c.id + ':' + c.pt.dispute.option + ':' + h, 'partner-resolve', { id: c.id, how: h }, h === 'mediate' ? 'לגשר' : 'להסכים לדעת השותף', h === 'mediate' ? ['גישור בעלות קבועה: ' + fmt(partnership.feeOf(st)) + '. ההחלטה שלך נשארת.'] : ['בלי עלות. ההחלטה של הרבעון תהיה מה שהשותף העדיף.']); },
+  apply(st, p) { const r = partnership.resolve(st, p.args.id, p.args.how); return r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: 'המחלוקת כבר נסגרה.' }; },
+};
+BOARD_DECISIONS['partner-exit'] = {
+  propose(st, args) { const c = PTN_OK(st, args); if (!c || c.status !== 'active') return { ok: false, reason: 'not-active', text: 'אין שותפות פעילה.' };
+    const q = partnership.quote(st, c, 'player'), lines = c.ending ? ['ההודעה מראש כבר נמסרה.'] : c.pt.written
+      ? [`הודעה מראש של ${c.terms.noticeMonths} חודשים, ואז היציאה לפי הסעיף.`, q.payer === 'partner' ? `מחיר היציאה לפי הנוסחה: ${fmt(q.price)} (ההון שלך: ${fmt(q.cap)}).` : `מחיר היציאה לפי הנוסחה: ${fmt(q.price)} (ההון של השותף: ${fmt(q.cap)}).`]
+      : ['אין סעיף: היציאה מיידית, המחיר "יסתדר" ויעלה ' + (ECON.v6.partner.handshakePremiumBp / 100) + '% יותר למי ששילם, והיא נספרת כמחלוקת.'];
+    return ptnProposal('pexit:' + c.id, 'partner-exit', { id: c.id }, 'לצאת מההסכם', lines); },
+  apply(st, p) { const r = partnership.exit(st, p.args.id); return r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: 'ההסכם כבר לא פעיל.' }; },
 };
 
 /**
@@ -140,6 +172,7 @@ export function boardView(st) {
     advisor: { left: advisor.left(st), quota: st.advisor.quota, used: st.advisor.used, topics: Object.keys(advisor.TOPICS).map((id) => ({ id, label: advisor.TOPICS[id].label, question: advisor.TOPICS[id].question })),
       answers: Object.keys(st.advisor.answered).map((id) => ({ id, topic: st.advisor.answered[id].topic, month: st.advisor.answered[id].m, answer: st.advisor.answered[id].answer })).slice(-6),
       milestones: advisor.milestoneList(st), help: advisor.helpTopics() },
+    ...(Array.isArray(st.contracts) && st.contracts.length ? (() => { const pv = partnership.view(st); return pv.active || pv.proposals.length ? { partnership: pv } : {}; })() : {}),
     chapter: currentChapter(st),           // the goals of the chapter BEING PLAYED with what exactly is counted (rows[]); .chapter is its number
     chapters: st.world ? chapterList(st).filter((c) => c.opened != null).map((c) => ({ n: c.n, name: c.name, status: c.status, opened: c.opened, completed: c.completed })) : [{ n: 1, name: 'השנה הראשונה', status: 'current', opened: 0, completed: null }],
     card: storyCard(st), storyEvents: st.story && st.story.last ? st.story.last.events : [],

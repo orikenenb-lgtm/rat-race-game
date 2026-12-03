@@ -18,6 +18,7 @@ import { KIND_NAME, PARTY_NAME, STATUS_NAME, END_REASON } from '../content/contr
 import { fmt } from '../money.js';
 import { hashStr } from '../rng.js';
 import { pay } from './credit.js';
+import { settle as settlePartnership } from './partnership.js';          // (a cycle: used inside functions only)
 import { note } from './util.js';
 
 const MD = CAL.monthDays, isInt = Number.isSafeInteger, CC = () => ECON.v6.contracts;
@@ -157,6 +158,7 @@ function finish(st, c, reason, { notice = false } = {}) {
     const total = c.months ? c.months : 0, left = total ? Math.max(0, total - c.k) : 0, back = total ? Math.floor(T.upfront * left / total) : T.upfront;
     if (back > 0) { pay(st, K('claw'), 'contract-penalty', memo + ' — החזר מקדמה', acct(c, 'X'), back); hist(st, c, 'claw', -back); }
   }
+  if (c.kind === 'partnership' && c.pt) settlePartnership(st, c, reason);        // chapter 4: the buy-out is settled before the contract closes
   c.status = reason === 'breach' ? 'breached' : 'ended'; c.ending = null; c.end = c.end == null ? day : Math.min(c.end, day);
   hist(st, c, 'end:' + reason, 0);
   for (const id of ['ctr:' + c.id + ':' + (c.k + 1), 'ctr:' + c.id + ':end', 'ctr:' + c.id + ':fin']) cancel(st, id);

@@ -11,6 +11,7 @@ export const LEDGER_KINDS = Object.freeze({
   'nonbank-new': 'אשראי חוץ־בנקאי', 'nonbank-called': 'הלוואה שהועמדה לפירעון', 'nonbank-seized': 'מימוש העסק לטובת ההלוואה', 'nonbank-settle': 'פירעון משכנתה שנייה מהמכירה',
   'arrangement-garnish': 'הסדר כפוי — חלק מהשכר', 'arrangement-discharge': 'הסדר כפוי — סיום', minimum: 'כיסוי המינימום', saving: 'הוראת קבע לחיסכון',
   contract: 'הסכם', 'contract-upfront': 'הסכם — תשלום מראש', 'contract-penalty': 'הסכם — קנס או החזר',
+  partnership: 'שותפות', 'partnership-buyout': 'שותפות — סיום ופיצוי', 'partnership-fee': 'שותפות — גישור', 'partnership-capital': 'שותפות — הון',
   test: 'בדיקה פנימית',
 });
 export const OTHER = 'תנועה אחרת';

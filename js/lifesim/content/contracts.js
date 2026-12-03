@@ -6,4 +6,4 @@ export const KIND_NAME = Object.freeze({
 export const PARTY_NAME = Object.freeze({ bank: 'הבנק', lender: 'מלווה', client: 'לקוח' });
 export const STATUS_NAME = Object.freeze({ proposed: 'הצעה', declined: 'נדחה', active: 'פעיל', ended: 'הסתיים', breached: 'הופר' });
 /** Reasons a contract ended (history and the status screen). */
-export const END_REASON = Object.freeze({ exit: 'יצאת מההסכם', party: 'הצד השני סיים', mutual: 'סיום בהסכמה', expiry: 'תם הזמן', asset: 'הנכס כבר לא בבעלותך', breach: 'לא שולמו התשלומים' });
+export const END_REASON = Object.freeze({ exit: 'יצאת מההסכם', party: 'הצד השני סיים', mutual: 'סיום בהסכמה', expiry: 'תם הזמן', asset: 'הנכס כבר לא בבעלותך', breach: 'לא שולמו התשלומים', dispute: 'מחלוקת שלא נסגרה בזמן' });

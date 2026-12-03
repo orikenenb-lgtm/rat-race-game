@@ -34,6 +34,7 @@ import { nonbankView } from './nonbank.js';
 import { updateGoals, markOwn } from './goals.js';
 import { openStake, yieldStake, closeStake } from './business.js';
 import * as contracts from './contracts.js';
+import * as partnership from './partnership.js';
 import { milestones } from '../advisor.js';
 import { stepMarket, stepFund, draw } from './invest.js';
 import { S, indexed, fmt } from '../money.js';
@@ -121,6 +122,11 @@ function storyCtx(st, choice, rec, card, followUp) {
       confirm: (id) => contracts.confirm(st, id),
       decline: (id) => contracts.decline(st, id),
       view: () => contracts.view(st),
+    }),
+    // v1.4 — chapter 4: the partnership (sim/partnership.js). Same rule: a card proposes, a board decision or a card's own choice confirms.
+    partner: Object.freeze({
+      propose: (args) => partnership.propose(st, args), sign: (tag) => partnership.signTag(st, tag), decline: (tag) => partnership.declineTag(st, tag),
+      leaves: () => partnership.leavesNow(st), view: () => partnership.view(st),
     }),
     day: st.clock ? st.clock.day : null,
     note: (t, d = null) => note(st, String(t), d),

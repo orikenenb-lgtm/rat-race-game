@@ -26,6 +26,7 @@ import { loanOffer, loanPayments } from './credit.js';
 import { g } from '../lang.js';
 import { buyQuote, minDownOf, propOf, forceList, rentCountsOf } from './property.js';
 import { closeBusiness, closeQuote, activeBusiness } from './business.js';
+import { ownBp } from './partnership.js';
 
 const N = ECON.v5.nonbank;
 export const SUBS = Object.freeze(['card', 'guarantee', 'second']);
@@ -101,7 +102,8 @@ export function quote(st, args = {}) {
   if (sub === 'guarantee') {
     const b = activeBusiness(st); if (!b || b.months < T.minBizMonths) return no('no-business');
     const owed = st.loans.filter((l) => isNonbank(l) && l.sub === 'guarantee').reduce((s, l) => s + l.balance, 0);
-    if (amount + owed > pctBp(b.price, T.maxPriceBp)) return no('too-large', { max: Math.max(0, pctBp(b.price, T.maxPriceBp) - owed) });
+    const base = pctBp(pctBp(b.price, ownBp(st, b.id)), T.maxPriceBp);           // chapter 4: a partner's share of the shop is not security for anyone else
+    if (amount + owed > base) return no('too-large', { max: Math.max(0, base - owed) });
     secures = b.id;
   } else {
     const owed = st.loans.filter((l) => isNonbank(l) && l.sub === 'card').reduce((s, l) => s + l.balance, 0), max = netPay(st.job.gross) * T.maxNetPays;
