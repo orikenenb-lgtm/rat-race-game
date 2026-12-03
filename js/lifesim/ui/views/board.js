@@ -239,7 +239,7 @@ function sidePanels(ctx, bv) {
   if (bv.supply && bv.supply.rows.length) out.push(h('section', { class: 'ls-panel ls-supply', 'aria-labelledby': 'lsSoH', id: 'lsSorders' },        // [ch10]
     h('h2', { id: 'lsSoH' }, 'הזמנות מספרד'),
     h('ul', { class: 'ls-lines' }, bv.supply.rows.map((r) => h('li', { 'data-order': r.id }, r.text,
-      r.shipInDays != null ? ' · עוד ' + num(r.shipInDays) + ' ימים ליציאה' : r.arriveInDays != null ? ' · עוד ' + num(r.arriveInDays) + ' ימים להגעה' : r.dueInDays != null ? ' · עוד ' + num(r.dueInDays) + ' ימים לתשלום' : '', r.hedged ? ' · שער קבוע' : '', r.defect > 0 ? ' · פריטים שלא עמדו בבדיקה: ' + money(r.defect) : '',
+      r.shipInDays != null ? [' · עוד ', num(r.shipInDays), ' ימים ליציאה'] : r.arriveInDays != null ? [' · עוד ', num(r.arriveInDays), ' ימים להגעה'] : r.dueInDays != null ? [' · עוד ', num(r.dueInDays), ' ימים לתשלום'] : null, r.hedged ? ' · שער קבוע' : null, r.defect > 0 ? [' · פריטים שלא עמדו בבדיקה: ', money(r.defect)] : null,
       r.canHedge ? h('button', { k: 'sp-hedge-' + r.id, class: 'ls-link', disabledWhy: why0(ready), act: ready ? () => ctx.propose('supply-hedge', { id: r.id }) : null }, 'לקבע שער…') : null,
       r.canCancel ? h('button', { k: 'sp-cancel-' + r.id, class: 'ls-link', disabledWhy: why0(ready), act: ready ? () => ctx.propose('supply-cancel', { id: r.id }) : null }, 'לבטל…') : null,
       r.canClaim ? h('button', { k: 'sp-claim-' + r.id, class: 'ls-link', disabledWhy: why0(ready), act: ready ? () => ctx.propose('supply-claim', { id: r.id }) : null }, 'לפנות לספק…') : null)))));
