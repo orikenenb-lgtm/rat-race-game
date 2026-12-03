@@ -9,7 +9,7 @@ export const CH8_BASE = Object.freeze([
   // ---------------------------------------------------------------- the beginning
   { id: 'c8_first_email', kind: 'story', base: true, tone: 'neutral', feel: 'hope', title: 'מייל מאתונה',
     when: { need: ['chapter>=8', '!flag:xp_email'] }, weight: 40, cast: [], amounts: {},
-    context: 'מייל באנגלית, ובשורת הנושא: "בקשת הצעת מחיר". חברה קטנה מאתונה כותבת שהיא ראתה את המוצרים שלך באינטרנט ומחפשת ספק קבוע. "נתחיל בהזמנה אחת ונראה." בסוף המייל, אחרי שורת נימוס, מחכה שאלה שלא תמיד שואלים במייל הראשון: "מה תנאי התשלום שלכם?"',
+    context: 'מייל באנגלית, ובשורת הנושא: "בקשת הצעת מחיר". חברה קטנה מאתונה כותבת שראו את המוצרים שלך באינטרנט ושהחברה מחפשת ספק קבוע. "נתחיל בהזמנה אחת ונראה." בסוף המייל, אחרי שורת נימוס, מחכה שאלה שלא תמיד שואלים במייל הראשון: "מה תנאי התשלום שלך?"',
     choices: [
       { id: 'reply', kind: 'check', label: 'לענות, ולשאול גם על תנאי תשלום', later: 'מייל קצר, בשתי שפות של "תודה". ההצעה של הלקוח תופיע בלוח, בכרטיס "הלקוח".', effects: [{ time: 1 }, { flag: 'xp_email' }, { follow: { id: 'c8_after_call', after: [1, 2] } }] },
       { id: 'refs', kind: 'check', label: 'לבקש קודם הפניות על החברה', later: 'שעה של בירורים. עכשיו ההיסטוריה של הלקוח כתובה בכרטיס שבלוח.', effects: [{ time: 1 }, { exp: ['check'] }, { flag: 'xp_email' }, { flag: 'xp_refs' }] },
@@ -22,7 +22,7 @@ export const CH8_BASE = Object.freeze([
     choices: [
       { id: 'advance', kind: 'check', label: 'לבקש מקדמה לפני שהסחורה יוצאת', later: '"בסדר, נדבר על אחוז." מקדמה היא כסף שנשאר אצלך גם אם משהו משתנה אחרי המשלוח. את האחוז בוחרים בלוח.', effects: [{ time: 1 }, { flag: 'xp_call' }, { flag: 'xp_asked_adv' }] },
       { id: 'letter', kind: 'check', label: 'להציע מכתב אשראי מהבנק שלו', later: '"זה אפשרי, ויש לזה עלות." הבנק שלו מתחייב לשלם. העמלה נרשמת בהזמנה, והבחירה נעשית בלוח.', effects: [{ time: 1 }, { flag: 'xp_call' }, { flag: 'xp_asked_lc' }] },
-      { id: 'listen', kind: 'other', label: 'להקשיב, ולחשב אחרי השיחה', later: 'הוא מחכה למייל. את המספרים שלך ושלו אפשר לראות בלוח לפני שעונים.', effects: [{ flag: 'xp_call' }] },
+      { id: 'listen', kind: 'other', label: 'להקשיב, ולחשב אחרי השיחה', later: 'הלקוח מחכה למייל. את המספרים שלך ושלו אפשר לראות בלוח לפני שעונים.', effects: [{ flag: 'xp_call' }] },
     ], wait: 1, default: 'listen' },
 
   { id: 'c8_damaged_sample', kind: 'story', base: true, tone: 'neutral', feel: 'doubt', title: 'דוגמה שהגיעה שבורה',
@@ -31,16 +31,16 @@ export const CH8_BASE = Object.freeze([
     choices: [
       { id: 'sample', kind: 'money', label: 'לשלוח דוגמה חדשה, באריזה חזקה יותר', need: ['cash>=1200'], later: 'הדוגמה החדשה והמשלוח שלה עולים {amt:sample}. לפעמים זו העלות של להתחיל לעבוד עם מישהו.', effects: [{ time: 1 }, { flag: 'xp_sample' }, { follow: { id: 'c8_sample_again', after: [1, 1] } }] },
       { id: 'claim', kind: 'check', label: 'לפתוח תביעה מול חברת השילוח', later: 'טפסים, תמונות ושבועיים של המתנה. הלקוח מקבל תשובה כנה: זה בטיפול.', effects: [{ time: 1 }, { flag: 'xp_sample' }, { flag: 'xp_claim' }, { follow: { id: 'c8_sample_again', after: [1, 1] } }] },
-      { id: 'photos', kind: 'other', label: 'להציע לו להמשיך עם התמונות בלבד', later: 'הוא מבין, ומתעניין קצת פחות. מה שהוא ראה הוא מה שיש לו.', effects: [{ flag: 'xp_sample' }] },
+      { id: 'photos', kind: 'other', label: 'להציע לו להמשיך עם התמונות בלבד', later: 'הלקוח מבין, ומתעניין קצת פחות. מה שיש לו הוא מה שמופיע בתמונות.', effects: [{ flag: 'xp_sample' }] },
     ], wait: 1, default: 'photos' },
 
-  { id: 'c8_ninety_days', kind: 'story', base: true, tone: 'neutral', feel: 'doubt', title: 'הוא מבקש תשעים יום',
+  { id: 'c8_ninety_days', kind: 'story', base: true, tone: 'neutral', feel: 'doubt', title: 'בקשה לתשעים יום',
     when: { need: ['chapter>=8', 'exp:ninety', '!exp:open', '!flag:xp_ninety'], notWithin: { self: 6 } }, weight: 16, cast: [], amounts: {},
-    context: 'הלקוח כותב שוב, בנימוס רגיל: "הכמות שביקשנו גדולה, ולכן נשמח לתשעים יום מהמסירה. אצלנו זה מקובל, ואנחנו משלמים בסוף." הוא לא מבטיח כלום מעבר לזה. בלוח, ליד ההצעה, אפשר לראות מה כל נוסח של תנאים עושה לכסף שמחכה בדרך.',
+    context: 'הלקוח כותב שוב, בנימוס הרגיל: "הכמות שביקשנו גדולה, ובגלל זה נשמח לתשעים יום מהמסירה. אצלנו זה מקובל, ואנחנו משלמים בסוף." מעבר לזה אין בדבריו הבטחה. בלוח, ליד ההצעה, אפשר לראות מה כל נוסח של תנאים עושה לכסף שמחכה בדרך.',
     choices: [
       { id: 'numbers', kind: 'check', label: 'לפתוח את הלוח ולהשוות את שלושת הנוסחים', later: 'שעה של חישובים. הנוסח הארוך משלם יותר על ההזמנה, ומחכה לכסף יותר זמן.', effects: [{ time: 1 }, { flag: 'xp_ninety' }] },
       { id: 'sixty', kind: 'other', label: 'להציע שישים יום, במקדמה קטנה', later: '"נחשוב על זה." ההצעה שלך נכנסת לדף, ולא כל לקוח אומר כן.', effects: [{ flag: 'xp_ninety' }, { flag: 'xp_counter' }] },
-      { id: 'yes', kind: 'other', label: 'להסכים כמו שהוא ביקש', later: 'הוא מודה במייל קצר. את המחיר של זה רואים בלוח, לא במייל.', effects: [{ flag: 'xp_ninety' }] },
+      { id: 'yes', kind: 'other', label: 'להסכים לתנאים שהוצעו', later: 'הוא מודה במייל קצר. את המחיר של זה רואים בלוח, לא במייל.', effects: [{ flag: 'xp_ninety' }] },
     ], wait: 1, default: 'numbers' },
 
   // ---------------------------------------------------------------- the money moves
@@ -82,7 +82,7 @@ export const CH8_BASE = Object.freeze([
 
   { id: 'c8_shipping', kind: 'story', base: true, tone: 'neutral', feel: 'doubt', title: 'ים או אוויר',
     when: { need: ['chapter>=8', '!exp:open', 'flag:xp_call', '!flag:xp_ship'] }, weight: 10, cast: [], amounts: {},
-    context: 'סוכן השילוח שולח הצעה בשני עמודים. בים: שלושה שבועות וחצי, זול. באוויר: שבוע, ויקר בהרבה. "הלקוח לא ביקש מועד," הוא כותב. "אבל מי שמחכה לסחורה מחכה גם לחשבונית, והזמן של התשלום מתחיל מהמסירה."',
+    context: 'סוכן השילוח שולח הצעה בשני עמודים. בים: שלושה שבועות וחצי, זול. באוויר: שבוע, ויקר בהרבה. "הלקוח לא ביקש מועד," כותב הסוכן. "אבל מי שמחכה לסחורה מחכה גם לחשבונית, והזמן של התשלום מתחיל מהמסירה."',
     choices: [
       { id: 'compare', kind: 'check', label: 'להשוות בלוח, בשני המסלולים', later: 'שורה אחת בכל הזמנה: עלות השילוח והימים בדרך. המסלול נבחר לפי ההזמנה עצמה.', effects: [{ time: 1 }, { flag: 'xp_ship' }] },
       { id: 'sea', kind: 'other', label: 'להשאיר על ים, כמו תמיד', later: 'זול, ואיטי. הלקוח לא התלונן.', effects: [{ flag: 'xp_ship' }] },
@@ -110,25 +110,25 @@ export const CH8_BASE = Object.freeze([
   // ---------------------------------------------------------------- the payment
   { id: 'c8_late_payment', kind: 'story', base: true, tone: 'hard', feel: 'doubt', title: 'התשלום לא הגיע',
     when: { need: ['chapter>=8', 'exp:late', '!flag:xp_late'] }, weight: 40, cast: [], amounts: {},
-    context: 'יום התשלום עבר, והחשבון שלך לא זז. במייל מהלקוח, שעה אחר כך, שורה אחת: "התשלום בדרך, יש עיכוב אצלנו בהעברה." אין כאן שקר ואין כאן הוכחה. מה שברור הוא שכסף שנכתב בדף עוד לא נמצא בחשבון, ושלפעמים הוא מגיע, ולפעמים לא.',
+    context: 'יום התשלום עבר, והחשבון שלך לא זז. במייל מהלקוח, שעה אחר כך, שורה אחת: "התשלום בדרך, יש עיכוב אצלנו בהעברה." אין כאן שקר ואין כאן הוכחה. מה שברור הוא שכסף שנכתב בדף עוד לא נמצא בחשבון, ושלפעמים הכסף מגיע, ולפעמים לא.',
     choices: [
-      { id: 'remind', kind: 'check', label: 'לשלוח תזכורת נעימה עם מספר חשבונית', later: 'מייל של חמש שורות, בלי לחץ ובלי לשכוח את המספר. זה בדיוק מה שעושים.', effects: [{ time: 1 }, { flag: 'xp_late' }, { follow: { id: 'c8_late_after', after: [1, 2] } }] },
-      { id: 'call', kind: 'time', label: 'להרים טלפון, ולשאול מתי באמת', later: 'שיחה קצרה, בטון רגוע. יש אנשים שעונים לטלפון ולא למייל.', effects: [{ time: 1 }, { flag: 'xp_late' }, { follow: { id: 'c8_late_after', after: [1, 2] } }] },
-      { id: 'wait', kind: 'other', label: 'לחכות עוד שבוע לפני שמתקשרים', later: 'שבוע נוסף. לפעמים זה מספיק, ולפעמים לא.', effects: [{ flag: 'xp_late' }, { follow: { id: 'c8_late_after', after: [1, 2] } }] },
+      { id: 'remind', kind: 'check', label: 'לשלוח תזכורת נעימה עם מספר חשבונית', later: 'מייל של חמש שורות, בלי לחץ ובלי לשכוח את המספר. זה בדיוק מה שעושים.', effects: [{ time: 1 }, { flag: 'xp_late' }, { follow: { id: 'c8_late_after', after: [1, 2] } }, { follow: { id: 'c8_unpaid_talk', after: [3, 4] } }] },
+      { id: 'call', kind: 'time', label: 'להרים טלפון, ולשאול מתי באמת', later: 'שיחה קצרה, בטון רגוע. יש אנשים שעונים לטלפון ולא למייל.', effects: [{ time: 1 }, { flag: 'xp_late' }, { follow: { id: 'c8_late_after', after: [1, 2] } }, { follow: { id: 'c8_unpaid_talk', after: [3, 4] } }] },
+      { id: 'wait', kind: 'other', label: 'לחכות עוד שבוע לפני שמתקשרים', later: 'שבוע נוסף. לפעמים זה מספיק, ולפעמים לא.', effects: [{ flag: 'xp_late' }, { follow: { id: 'c8_late_after', after: [1, 2] } }, { follow: { id: 'c8_unpaid_talk', after: [3, 4] } }] },
     ], wait: 1, default: 'wait' },
 
   { id: 'c8_second_order', kind: 'story', base: true, tone: 'good', feel: 'pride', title: 'הוא רוצה עוד',
     when: { need: ['chapter>=8', 'exp:paid', '!flag:xp_second'] }, weight: 22, cast: [], amounts: {},
-    context: 'ההזמנה הראשונה שולמה במלואה, והלקוח כותב: "היינו מרוצים. אנחנו רוצים לחדש, בכמות כפולה." ואחר כך, בנימוס, ממשיך: "אפשר לדבר שוב על תנאי התשלום?" הוא ביקש לדבר, לא תבע.',
+    context: 'ההזמנה הראשונה שולמה במלואה, והלקוח כותב: "היינו מרוצים. אנחנו רוצים לחדש, בכמות כפולה." ואחר כך, בנימוס, ממשיך: "אפשר לדבר שוב על תנאי התשלום?" הלקוח ביקש לדבר, לא תבע.',
     choices: [
       { id: 'same', kind: 'check', label: 'לשמור על אותם תנאים, ולהגיד תודה', later: 'מה שעבד בפעם הראשונה לא מתחיל מחדש. ההצעה החדשה מחכה בלוח.', effects: [{ time: 1 }, { flag: 'xp_second' }] },
-      { id: 'talk', kind: 'check', label: 'לדבר על תנאים, ולהציע שני נוסחים', later: 'שיחה ארוכה. הוא בוחר אחד, ומבקש ללמוד עוד על השני.', effects: [{ time: 1 }, { flag: 'xp_second' }] },
+      { id: 'talk', kind: 'check', label: 'לדבר על תנאים, ולהציע שני נוסחים', later: 'שיחה ארוכה. הלקוח בוחר נוסח אחד, ומבקש ללמוד עוד על השני.', effects: [{ time: 1 }, { flag: 'xp_second' }] },
       { id: 'later', kind: 'postpone', label: 'להגיד שהתשובה תגיע בשבוע הבא', later: 'לקוח טוב מחכה שבוע. לא עוד הרבה.', effects: [{ flag: 'xp_second' }] },
     ], wait: 1, default: 'later' },
 
   { id: 'c8_customs_form', kind: 'story', base: true, tone: 'neutral', feel: 'doubt', title: 'טופס שמבקשים בנמל',
     when: { need: ['chapter>=8', 'exp:prod', '!flag:xp_forms'] }, weight: 14, cast: [], amounts: {},
-    context: 'סוכן השילוח מבקש טופס שמגדיר מה יש בקופסאות ומה שווה כל פריט. "אם כותבים בטופס פחות, משלמים פחות מס, ואם פותחים קופסה ורואים, זה יוצא רע לכולם." הוא מחכה לתשובה בנימה שאומרת שהוא ראה כבר הכול.',
+    context: 'סוכן השילוח מבקש טופס שמגדיר מה יש בקופסאות ומה שווה כל פריט. "אם כותבים בטופס פחות, משלמים פחות מס, ואם פותחים קופסה ורואים, זה יוצא רע לכולם." הסוכן מחכה לתשובה בנימה של מי שכבר ראה הכול.',
     choices: [
       { id: 'honest', kind: 'check', label: 'למלא לפי החשבונית, שורה אחר שורה', later: 'חצי שעה. הטופס זהה לחשבונית, ומה שרשום בו הוא מה שמגיע.', effects: [{ time: 1 }, { flag: 'xp_forms' }] },
       { id: 'ask', kind: 'check', label: 'לשאול מה בדיוק מס וממה הוא מחושב', later: 'הסוכן מצייר שלוש שורות בדף. מס יבוא נקבע בצד של הלקוח, וגם הוא מתכנן לפיו.', effects: [{ time: 1 }, { flag: 'xp_forms' }] },

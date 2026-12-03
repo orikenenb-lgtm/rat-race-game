@@ -227,11 +227,12 @@ export const net = (st) => (Array.isArray(st.contracts) ? st.contracts.reduce((s
 export const receivables = (st) => (Array.isArray(st.contracts) ? st.contracts.reduce((s, c) => (c && c.kind === 'export' && c.ex ? s + Math.max(0, worth(st, c).real) : s), 0) : 0);
 /** Book value (what the ledger holds): goods and receivables less advances received. */
 export const bookNet = (st) => (Array.isArray(st.contracts) ? st.contracts.reduce((s, c) => (c && c.kind === 'export' && c.ex ? s + c.ex.book - c.ex.adv : s), 0) : 0);
-export const monthPaid = (st) => orders(st).some((c) => c.history.some((h) => h[0] === st.month && h[1] === 'in'));
+/** Money from a client abroad reached the account this month or the month before (a source of income of the `sources` goal). */
+export const monthPaid = (st) => orders(st).some((c) => c.history.some((h) => h[0] >= st.month - 1 && h[1] === 'in'));
 /** Orders that were paid in full with terms that protected (an advance of 30 % or more, a letter of credit, or a fixed rate on the balance) — the lesson of the chapter. */
 export const protectedDone = (st) => orders(st).filter((c) => c.ex.stage === 'closed' && c.ex.wo === 0 && c.ex.outcome !== 'cancelled' && c.ex.got >= c.ex.balEur && protection({ advBp: c.ex.advBp, lc: c.ex.lc, hedge: !!c.ex.hedge }).length > 0).length;
 export const writtenOff = (st) => orders(st).reduce((s, c) => s + c.ex.wo, 0);
-/** The euro the clients still owe, and what a month's own household cost is — the exposure the goal `expo` limits: open balance with no protection (no advance of 30 %, no letter, no fixed rate), in months. */
+/** The exposure the goal `expo` limits: the euro the clients still owe on orders with neither a letter of credit nor a fixed rate, in bp of the household's own month. */
 export function exposureBp(st) {
   const U = unitOf(st) || 1; let v = 0;
   for (const c of orders(st)) { const e = c.ex; if (c.status !== 'active' || !['prod', 'due', 'late', 'part', 'lost'].includes(e.stage) || e.lc || e.hedge) continue; v += toLocal(e.stage === 'prod' ? e.balEur : e.open, spot(st)); }

@@ -139,7 +139,7 @@ const PROGRESS = {
   export: (st, g) => { const have = xpDone(st); return { have, need: g.orders, unit: 'orders', progress: `${Math.min(have, g.orders)} מתוך ${g.orders} הזמנות ששולמו במלואן בתנאים שהגנו`,
     counts: 'נספרת הזמנה שהלקוח שילם עליה את כולה, כשהיו לה מקדמה של 30% לפחות, מכתב אשראי או שער קבוע ליתרה. הזמנה שנמחק ממנה חוב, או שבוטלה, לא נספרת. ההתקדמות נרשמת ביום שההזמנה נסגרת.' }; },
   expo: (st, g, gw) => ({ have: gw.c.expo | 0, need: g.months, unit: 'months', progress: `${Math.min(gw.c.expo | 0, g.months)} מתוך ${g.months} חודשים · עכשיו: ${Math.round(xpExpo(st) / 100) / 100} חודשי הוצאות חשופים`,
-    counts: `נספר חודש שיש בו הזמנה פתוחה, ומה שהלקוחות חייבים בה בלי הגנה (בלי מקדמה של 30%, מכתב אשראי או שער קבוע) לא עובר ${g.expoBp / 10000} חודשי הוצאות של הבית. חודש מעל המגבלה מאפס את הספירה.` }),
+    counts: `נספר חודש שיש בו הזמנה פתוחה, ומה שהלקוחות עוד חייבים בה, בלי מכתב אשראי ובלי שער קבוע, לא עובר ${g.expoBp / 10000} חודשי הוצאות של הבית. חודש מעל המגבלה מאפס את הספירה.` }),
   home: (st, g, gw) => { const have = gw.c.home | 0, rec = homeRecord(st), own = homeOf(st), sh = Math.round(homeShare(st) / 100);
     return { have, need: g.months, unit: 'months', progress: `${rec && rec.decision ? (rec.decision.choice === 'buy' ? 'החלטה: קנייה' : 'החלטה: להמשיך לשכור') : 'עוד לא נרשמה החלטה'} · חודשים בתוך המסגרת: ${Math.min(have, g.months)} מתוך ${g.months} · הבית עולה ${sh}% מההכנסה נטו${own ? '' : ' (שכירות)'}`,
       counts: `נספר חודש שבו נרשמה החלטה על בית (קנייה, או להמשיך לשכור — עם המספרים של דירה אמיתית שהוצעה), מה שהבית עולה בחודש לא עובר ${g.shareBp / 100}% מההכנסה נטו, בחשבון יש ${g.cushion} חודשי הוצאות, ואין חשבון שלא שולם או הסדר חוב. ${g.months} חודשים כאלה ברצף, ונספר` }; },

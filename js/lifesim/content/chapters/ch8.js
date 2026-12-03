@@ -11,7 +11,7 @@ export const CHAPTER8_GOALS = Object.freeze([
   { id: 'export', kind: 'export', must: true, tracks: ['career', 'business', 'assets', 'stability'], keep: 'once', orders: 3,
     text: 'שלוש הזמנות ללקוח מעבר לים ששולמו במלואן, בתנאים שהגנו: מקדמה, מכתב אשראי או שער קבוע. הזמנה שנמחקה לא נספרת' },
   { id: 'expo', kind: 'expo', tracks: ['stability', 'business'], keep: 'once', months: 6, expoBp: 20000,
-    text: 'חשיפה מוגבלת: שישה חודשים שבהם מה שלקוחות חייבים בלי הגנה לא עבר חודשיים של הוצאות הבית' },
+    text: 'חשיפה מוגבלת: שישה חודשים שבהם מה שלקוחות חייבים לך ועוד לא שולם, בלי מכתב אשראי ובלי שער קבוע, לא עבר חודשיים של הוצאות הבית' },
   { id: 'reserve', kind: 'reserve', tracks: ['stability'], keep: 'held', months: 3, propMonths: 1,
     text: 'כרית ביטחון: שלושה חודשי הוצאות בחשבון, ועוד חודש של עלויות קבועות לכל נכס להשכרה, בלי מינוס' },
   { id: 'clean', kind: 'clean', tracks: ['stability'], keep: 'held', months: 9, regain: 3,
