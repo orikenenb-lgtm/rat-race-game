@@ -36,7 +36,7 @@ VPS = {'360': {'width': 360, 'height': 640}, '390': {'width': 390, 'height': 844
 P390 = VPS['390']; DESK = VPS['1280']
 ST = "__envqa.stage"; HAS = "(globalThis.__envqa && __envqa.stage)"
 ENVS = {'home-room': {'dress': ['rich', 'middle', 'poor'], 'key': 'bg', 'who': 'f', 'seats': ['pt-desk', 'pt-bed'], 'mid': (0.2, -1.4), 'far': (0.6, -0.45), 'other': 'wardrobe', 'acts': 6, 'npc0': True, 'at': (0.3, -1.5)},
-        'flat-first': {'dress': ['moving-in', 'settled'], 'key': 'variant', 'who': 'friend', 'seats': ['pt-table'], 'mid': (-0.05, -1.2), 'far': (-0.05, -1.2), 'other': 'fridge', 'acts': 6, 'npc0': False, 'at': (0.1, -1.5)},
+        'flat-first': {'dress': ['moving-in', 'settled'], 'key': 'variant', 'who': 'friend', 'whos': ['friend', 'friend-f'], 'seats': ['pt-table'], 'mid': (-0.05, -1.2), 'far': (-0.05, -1.2), 'other': 'fridge', 'acts': 6, 'npc0': False, 'at': (0.1, -1.5)},
         # [life-env2] one dressing each; `main` = the pieces a phone must show whole-ish: [x, z, y] of their middles; `cast` / `label` = the other person; `signs` = Hebrew drawn in the engine
         'work-cafe': {'dress': ['shift'], 'key': 'variant', 'who': 'manager', 'seats': ['pt-break'], 'mid': (0.45, -0.5), 'far': (-1.2, -0.5), 'other': 'till', 'acts': 7, 'npc0': True, 'at': (0.5, -2.2), 'cast': 'manager-f', 'label': 'מנהלת המשמרת', 'height': 1.65,
                       'main': [(-1.55, -2.82, 0.9), (-0.32, -2.82, 1.1), (-1.98, -4.4, 1.2), (-1.02, -4.69, 1.56), (-1.35, -1.3, 0.74), (1.0, -1.3, 0.74), (1.72, -4.47, 1.0)], 'signs': ['לעובדים בלבד', 'התפריט שלנו', 'מבצע היום', 'סידור משמרות'], 'extras': ['customer'], 'items': ['pastry', 'register', 'espresso', 'table-a', 'table-b', 'chair-a', 'locker', 'mop', 'stock']},
@@ -285,6 +285,19 @@ async def sec_npc(b):
     ctx, pg = await open_env(b, P390, 'flat-first', name='npc-flat-none', touch=True, who='none'); await adv(pg, 0.5)
     check(not await ev(pg, f"{ST}.debug.npc()") and await pg.locator('#qeActions .qe-act').count() == 6 and not [u for u in pg.reqs if 'friend-m' in u], 'npc flat: alone — six actions, no talk, and the friend\'s files are not requested')
     await ctx.close()
+    # [life-rc] the friend of form f (friend-f, life-int) in the polished flat: her own model, her label, she waves, she sits at the table with the seat pose
+    ctx, pg = await open_env(b, P390, 'flat-first', name='npc-flat-f', touch=True, who='friend-f'); clips = set()
+    for _ in range(14): await adv(pg, 0.3); clips.add((await ev(pg, f"{ST}.debug.npc()"))['clip'])
+    n = await ev(pg, f"{ST}.debug.npc()")
+    check(n['cast'] == 'friend-f' and 'חברה' in n['label'] and 'wave' in clips and any('/friend-f' in u for u in pg.reqs) and not any('/friend-m' in u for u in pg.reqs), f'npc flat f: the friend of form f is friend-f ("{n["label"]}"), waves once ({sorted(clips)}); friend-m is not requested')
+    await pg.click('label[for="qePose"]')
+    for _ in range(90):
+        await adv(pg, 0.3); n = await ev(pg, f"{ST}.debug.npc()")
+        if n['seat'] == 'sat' and n['sit'] == 'idle': break
+    P = (await ev(pg, f"{ST}.debug.seatPose()"))[1]; bad = arm_faults(P, 'friend-f')
+    check(n['sit'] == 'idle' and not bad, f'npc flat f: she sits at the table with the hands at rest ({P and P["mode"]}; {bad[:3]})')
+    await shot(pg, 'npc_flat_friend_f_sit_390')
+    await ctx.close()
 
 # ---------------------------------------------------------------- dressings
 async def sec_dress(b):
@@ -396,7 +409,7 @@ async def sec_tap(b):
         await ctx.close()
 
 # ---------------------------------------------------------------- [life-env3] seated people: arms at rest, facing each other, feet on the floor, ≤ 2 s down and up — for every body of the cast
-CASTS = [('home-room', 'm', 'f', 'pt-desk'), ('home-room', 'f', 'm', 'pt-bed'), ('flat-first', 'n', 'friend', 'pt-table'), ('work-cafe', 'f', 'manager', 'pt-break'), ('meet-room', 'm', 'mentor', 'pt-chair'), ('office-open', 'n', 'colleague', 'pt-desk'),
+CASTS = [('home-room', 'm', 'f', 'pt-desk'), ('home-room', 'f', 'm', 'pt-bed'), ('flat-first', 'n', 'friend', 'pt-table'), ('flat-first', 'm', 'friend-f', 'pt-table'), ('work-cafe', 'f', 'manager', 'pt-break'), ('meet-room', 'm', 'mentor', 'pt-chair'), ('office-open', 'n', 'colleague', 'pt-desk'),
          ('lisbon-street', 'm', 'local', 'pt-table'), ('lisbon-street', 'f', 'local', 'pt-table'), ('lisbon-street', 'n', 'local', 'pt-table')]
 def arm_faults(P, who):
     """A seated upper body (seat-pose.js info()): hands at rest on the table or the thighs, elbows down, the head turned to the other person, feet on the floor."""
@@ -481,25 +494,26 @@ PERF2 = {'lisbon-street': {'low': (24, 34000), 'medium': (60, 190000), 'high': (
 async def sec_budget(b):
     out = {}; suffix = {'low': '-lo.glb', 'medium': '-md.glb', 'high': '.glb'}; path = os.path.join(ROOT, 'docs', 'life-sim', 'data', 'download-env.json')
     for env, E in ENVS.items():
-        for dress in E['dress']:
+        for dress, who in [(d, w) for d in E['dress'] for w in E.get('whos', [E['who']])]:   # [life-rc] the flat with each friend (friend-f: life-int)
             for q in ('low', 'medium', 'high'):
-                ctx, pg = await new_page(b, P390, name=f'budget-{env}-{dress}-{q}', touch=True); sizes = {}
+                key = f'{env}/{dress}/{q}' if who == E['who'] else f'{env}/{dress}/{q}/{who}'
+                ctx, pg = await new_page(b, P390, name=f'budget-{env}-{dress}-{q}-{who}', touch=True); sizes = {}
                 async def on_resp(r, sizes=sizes):
                     u = r.url
                     if '/vendor/three/' in u or '/view3d/' in u or '/assets/lifesim/' in u:
                         try: sizes[u.split('/')[-1]] = len(await r.body())
                         except Exception: pass
                 pg.on('response', lambda r: asyncio.ensure_future(on_resp(r)))
-                await pg.goto(f"{QA}env={env}&q={q}&{E['key']}={dress}&who={E['who']}"); await stage_ready(pg, npc=True); await pg.wait_for_timeout(600); await adv(pg, 0.5)
+                await pg.goto(f"{QA}env={env}&q={q}&{E['key']}={dress}&who={who}"); await stage_ready(pg, npc=True); await pg.wait_for_timeout(600); await adv(pg, 0.5)
                 st = await ev(pg, f"{ST}.stats()"); t = sum(sizes.values()) / 1048576; glb = {k: v for k, v in sizes.items() if k.endswith('.glb')}
                 hero = [k for k in glb if k.startswith('hero-n') and 'anims' not in k]; other = [k for k in glb if k.startswith(('parent-', 'friend-', 'manager-', 'mentor-', 'colleague-', 'local-')) and 'anims' not in k]
-                rightfiles = len(hero) == 1 and len(other) == 1 and all(k.endswith(suffix[q]) and (q != 'high' or not k.endswith(('-lo.glb', '-md.glb'))) for k in hero + other)
-                out[f'{env}/{dress}/{q}'] = {'totalMB': round(t, 2), 'bytes': sum(sizes.values()), 'files': len(sizes), 'models': glb, 'props': st['props'], 'shadowMap': st['shadowMap'], 'drawCalls': st['drawCalls'], 'triangles': st['triangles'], 'geometries': st['geometries'], 'textures': st['textures'], 'programs': st['programs']}
-                check(t <= LIMIT[q] and rightfiles, f'budget {env} / {dress} / {q}: {t:.2f} MiB in {len(sizes)} files in all — three.js, the code, the player, the other person, {st["props"]["wanted"]} props; uncompressed, as this server sends them{"" if LIMIT[q] > 50 else f" (limit {LIMIT[q]} MiB)"}; models: {", ".join(sorted(hero + other))}')
+                rightfiles = len(hero) == 1 and len(other) == 1 and all(k.endswith(suffix[q]) and (q != 'high' or not k.endswith(('-lo.glb', '-md.glb'))) for k in hero + other) and (who != 'friend-f' or other[0].startswith('friend-f-') or other[0] == 'friend-f.glb')
+                out[key] = {'totalMB': round(t, 2), 'bytes': sum(sizes.values()), 'files': len(sizes), 'models': glb, 'props': st['props'], 'shadowMap': st['shadowMap'], 'drawCalls': st['drawCalls'], 'triangles': st['triangles'], 'geometries': st['geometries'], 'textures': st['textures'], 'programs': st['programs']}
+                check(t <= LIMIT[q] and rightfiles, f'budget {env} / {dress} / {q}{"" if who == E["who"] else " / " + who}: {t:.2f} MiB in {len(sizes)} files in all — three.js, the code, the player, the other person, {st["props"]["wanted"]} props; uncompressed, as this server sends them{"" if LIMIT[q] > 50 else f" (limit {LIMIT[q]} MiB)"}; models: {", ".join(sorted(hero + other))}')
                 wanted = {'low': 0}.get(q); pr = st['props']
-                check(pr['failed'] == 0 and pr['loaded'] == pr['wanted'] and (pr['wanted'] == 0) == (q == 'low') and st['shadowMap'] == {'low': 0, 'medium': 1024, 'high': 2048}[q] and st['env']['props'] == pr['wanted'], f'budget {env} / {dress} / {q}: {pr["loaded"]} generated props in place (low: kit stand-ins only), shadow map {st["shadowMap"] or "none — contact blobs"}')
+                check(pr['failed'] == 0 and pr['loaded'] == pr['wanted'] and (pr['wanted'] == 0) == (q == 'low') and st['shadowMap'] == {'low': 0, 'medium': 1024, 'high': 2048}[q] and st['env']['props'] == pr['wanted'], f'budget {env} / {dress} / {q}{"" if who == E["who"] else " / " + who}: {pr["loaded"]} generated props in place (low: kit stand-ins only), shadow map {st["shadowMap"] or "none — contact blobs"}')
                 lim = PERF2.get(env, PERF)[q]
-                check(st['drawCalls'] <= lim[0] and st['triangles'] <= lim[1], f'budget {env} / {dress} / {q}: {st["drawCalls"]} draw calls, {st["triangles"]} triangles a frame (limits {lim[0]} · {lim[1]})')
+                check(st['drawCalls'] <= lim[0] and st['triangles'] <= lim[1], f'budget {env} / {dress} / {q}{"" if who == E["who"] else " / " + who}: {st["drawCalls"]} draw calls, {st["triangles"]} triangles a frame (limits {lim[0]} · {lim[1]})')
                 await ctx.close()
     DATA['budget'] = out; old = {}
     if OPT.get('envs') and os.path.exists(path): old = json.load(open(path))      # a subset run keeps the other environments' numbers

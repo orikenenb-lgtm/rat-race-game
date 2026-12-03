@@ -29,7 +29,7 @@ const TIERS = ['low', 'medium', 'high'];
 // [life-env2] the four environments that arrive at the stage as data (opts.def)
 const { ENV2_IDS, ENV2 } = await import('../js/lifesim/view3d/env-views-more.js');
 const DEF2 = {}; for (const id of ENV2_IDS) DEF2[id] = (await import('../js/lifesim/view3d/' + ENV2[id].mod.slice(2))).DEF;
-const ENVS = [[HOME, HOME_DRESS, (d, o) => homeView({ background: d, ...o }), ['f', 'm', null].map((g) => ({ parent: g }))], [FLAT, FLAT_DRESS, (d, o) => flatView({ variant: d, ...o }), [{ friend: false }, { friend: true }]],
+const ENVS = [[HOME, HOME_DRESS, (d, o) => homeView({ background: d, ...o }), ['f', 'm', null].map((g) => ({ parent: g }))], [FLAT, FLAT_DRESS, (d, o) => flatView({ variant: d, ...o }), [{ friend: false }, { friend: true }, { friend: true, g: 'f' }]],
   ...ENV2_IDS.map((id) => [DEF2[id], DEF2[id].DRESSINGS, (d, o) => ENV2[id].view({ ...o, variant: d }), [{ who: 'none' }, { who: ENV2[id].whoDefault }]])];
 const OLD = new Set([HOME, FLAT]);
 

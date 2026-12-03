@@ -10,7 +10,7 @@
 #   one action, the focus on the choices; the answer is given in the list and nothing is charged) · fallback (the plain card:
 #   "מצב קל", no WebGL 2 — neither three.js nor the environment module is asked for —, the environment file does not
 #   arrive, the context is lost, the picture is closed) · rules4 (a life on rules 4 never sees the picture) · tags (the person's name
-#   line in six places — and once with a long name — at 360×640 and 390×844: whole, never ellipsised, ≤ 2 lines, ≥ 12 px).
+#   line in six places (the flat with each friend: friend-f from life-int) — and once with a long name — at 360×640 and 390×844: whole, never ellipsised, ≤ 2 lines, ≥ 12 px).
 # Screenshots: $RR_SHOTS or /home/claude/audit/shots/life-int2/. Everything is measured on SOFTWARE rendering.
 import asyncio, json, os, subprocess, sys
 from playwright.async_api import async_playwright
@@ -140,7 +140,7 @@ def long_name(save, who, name):
     """the same saved life with a longer name for one person (re-serialized by the game's own storage, so the checksum holds)"""
     js = "import { parse, serialize } from './js/lifesim/storage.js'; let t = ''; process.stdin.on('data', (c) => t += c).on('end', () => { const r = parse(t); r.state.story.people[process.argv[1]].name = process.argv[2]; process.stdout.write(serialize(r.state)); });"
     return subprocess.run(['node', '--input-type=module', '-e', js, who, name], input=ALL[save]['text'], capture_output=True, text=True, check=True, cwd=ROOT).stdout
-TAGS = [('home_a', None), ('flat', None), ('cafe_trial', None), ('office_team', None), ('office_crisis', None), ('meet_lisbon', None), ('lisbon_m', None), ('cafe_trial', ('employer', 'מרגריטה אלכסנדרוביץ׳'))]
+TAGS = [('home_a', None), ('flat', None), ('flat_f', None), ('cafe_trial', None), ('office_team', None), ('office_crisis', None), ('meet_lisbon', None), ('lisbon_m', None), ('cafe_trial', ('employer', 'מרגריטה אלכסנדרוביץ׳'))]
 async def sec_tags(b):
     for save, longer in TAGS:
         if longer: ALL[save + '_long'] = {'text': long_name(save, *longer)}

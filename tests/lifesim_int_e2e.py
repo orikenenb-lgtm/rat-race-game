@@ -195,7 +195,8 @@ async def sec_flat_f(b):
     s = await ev(pg, f"{ST}.state()"); await pg.wait_for_function(f"!!{ST}.debug.npc()", timeout=TO); npc = await ev(pg, f"{ST}.debug.npc()")
     check(s['env'] == 'flat-first' and npc['cast'] == 'friend-f' and any('friend-f' in u for u in pg.reqs) and not any('friend-m' in u for u in pg.reqs), 'flat_f: a friend whose form is f is shown with the model friend-f, and friend-m is not fetched')
     await pg.wait_for_timeout(600); total = sum(v for u, v in pg.sizes.items() if '/vendor/three/' in u or '/view3d/' in u or '/assets/lifesim/' in u)
-    check(s['tier'] in BUDGET and total <= BUDGET[s['tier']], f'flat_f: {total / 1e6:.2f} MB on tier {s["tier"]} (limit {BUDGET.get(s["tier"], 0) / 1e6:.1f} MB)')
+    PLACES['flat-first f'] = (s['tier'], total)   # [life-rc] the in-game download with friend-f, in MiB as every other place
+    check(s['tier'] in BUDGET and total <= BUDGET[s['tier']] and total > 0.5 * MiB, f'flat_f: {total / MiB:.3f} MiB ({total} bytes) on tier {s["tier"]} (limit {BUDGET.get(s["tier"], 0) / MiB:.1f} MiB)')
     await pg.locator('#lsStory').scroll_into_view_if_needed(); await shot(pg, 'flat_first_friend_f_390'); await ctx.close()
 
 async def sec_status3(b):

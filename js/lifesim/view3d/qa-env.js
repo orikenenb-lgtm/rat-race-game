@@ -4,7 +4,7 @@
 // this page (env-views.js) — there is NO game behind it: an action chosen here changes nothing but
 // the mark next to it. What it does keep from the game: the list of actions under the picture is the complete way to act
 // (every point in the picture is one of its entries), and a failed or lost 3D view falls back to that list alone.
-//   ?env=…&q=auto|high|medium|low&bg=rich|middle|poor&variant=moving-in|settled&who=f|m|friend|none&pose=sit&hero=m|f|n
+//   ?env=…&q=auto|high|medium|low&bg=rich|middle|poor&variant=moving-in|settled&who=f|m|friend|friend-f|none&pose=sit&hero=m|f|n
 //   &motion=reduce&lite=1&intro=1
 import { ENV_IDS, ENV_TITLE, BACKGROUND_IDS, VARIANT_IDS, homeView, flatView } from './env-views.js';
 import { QUALITY_LABEL } from './labels.js';
@@ -19,7 +19,7 @@ const h = (tag, attrs, ...kids) => {
 const ENV_LABEL = { ...ENV_TITLE, ...ENV2_TITLE }, ALL_IDS = [...ENV_IDS, ...ENV2_IDS], STAGE_MOD = './stage-room.js';   // three.js and the stage are requested only when the room is really shown in 3D
 const BG_LABEL = { rich: 'משפחה מבוססת', middle: 'מעמד ביניים', poor: 'משפחה מתקשה' };
 const VARIANT_LABEL = { 'moving-in': 'ימים ראשונים', settled: 'אחרי כמה חודשים' };
-const WHO = { 'home-room': [['f', 'אמא בדלת'], ['m', 'אבא בדלת'], ['none', 'אף אחד']], 'flat-first': [['none', 'לבד'], ['friend', 'חבר בא לבקר']] };
+const WHO = { 'home-room': [['f', 'אמא בדלת'], ['m', 'אבא בדלת'], ['none', 'אף אחד']], 'flat-first': [['none', 'לבד'], ['friend', 'חבר בא לבקר'], ['friend-f', 'חברה באה לבקר']] };   // [life-rc] friend-f
 const QUALITY = ['auto', 'high', 'medium', 'low'];
 const FAIL_TEXT = { 'no-webgl': 'הדפדפן הזה לא מציג תלת־ממד.', 'load-failed': 'קובצי הסצנה לא הגיעו (אולי אין חיבור).', 'load-timeout': 'טעינת הסצנה נמשכה יותר מדי.', 'context-lost': 'התצוגה התלת־ממדית נעצרה (הדפדפן שחרר את הזיכרון הגרפי).' };
 const nf = new Intl.NumberFormat('he-IL');
@@ -37,7 +37,7 @@ export function startEnvQA({ main, app, live }) {
   const say = (t) => { live.textContent = ''; setTimeout(() => { live.textContent = t; }, 30); };
   const view = () => (E2 ? E2.view({ who: cfg.who, pose: cfg.pose, done: [...T.done], dialogue: T.dialogue, variant: cfg.variant }) : cfg.env === 'home-room'
     ? homeView({ background: cfg.bg, parent: cfg.who === 'none' ? null : cfg.who, pose: cfg.pose, done: [...T.done], dialogue: T.dialogue })
-    : flatView({ variant: cfg.variant, friend: cfg.who === 'friend', pose: cfg.pose, done: [...T.done], dialogue: T.dialogue }));
+    : flatView({ variant: cfg.variant, friend: cfg.who === 'friend' || cfg.who === 'friend-f', g: cfg.who === 'friend-f' ? 'f' : 'm', pose: cfg.pose, done: [...T.done], dialogue: T.dialogue }));
 
   /* ---- the page */
   const group = (title, id, items, key, cur, onPick) => h('section', { class: 'ls-panel qa-group', 'aria-labelledby': id + 'H', id: id + 'G' },

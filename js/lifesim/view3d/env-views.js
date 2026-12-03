@@ -29,14 +29,14 @@ export function homeView(o = {}) {
 }
 /** The flat. o: { variant, friend: bool, pose: 'stand' | 'sit', done: [action ids], dialogue: bool } */
 export function flatView(o = {}) {
-  const friend = !!o.friend, a = act(new Set(o.done || []));
+  const friend = !!o.friend, f = o.g === 'f', who = f ? 'מאיה' : 'עומר', a = act(new Set(o.done || []));   // [life-rc] the friend of either form (friend-f, life-int)
   const rows = [['kitchen', 'להכין משהו לאכול'], ['fridge', 'לבדוק מה יש במקרר'], ['washer', 'להפעיל מכונת כביסה'], ['table', 'לשבת ליד השולחן'], ['mattress', 'לסדר את המזרן']];
   return {
     ...rest, scene: 'flat', instance: 'flat-qa', level: 'B', title: ENV_TITLE['flat-first'], status: 'open', intro: 'הדירה השכורה הראשונה שלך.',
     place: { env: 'flat-first', entry: 'door', exit: 'door', variant: VARIANT_IDS.includes(o.variant) ? o.variant : 'moving-in' },
-    cast: friend ? [{ id: 'friend', name: 'עומר', role: 'חבר', g: 'm', mood: 'בא לבקר', pose: o.pose === 'sit' ? 'sit' : 'stand' }] : [],
-    actions: [...(friend ? [a('talk', 'talk', 'לדבר עם עומר')] : []), ...rows.map(([id, label]) => a(id, 'inspect', label)), a('leave', 'leave', 'לצאת מהדירה', { exit: true, essential: true })],
-    points: [...(friend ? [{ id: 'pt-talk', kind: 'talk', label: 'לדבר עם עומר', anchor: 'friend', action: 'talk' }] : []), ...rows.map(([id, label]) => ({ id: 'pt-' + id, kind: 'inspect', label, anchor: id, action: id })),
+    cast: friend ? [{ id: 'friend', name: who, role: f ? 'חברה' : 'חבר', g: f ? 'f' : 'm', mood: f ? 'באה לבקר' : 'בא לבקר', pose: o.pose === 'sit' ? 'sit' : 'stand' }] : [],
+    actions: [...(friend ? [a('talk', 'talk', 'לדבר עם ' + who)] : []), ...rows.map(([id, label]) => a(id, 'inspect', label)), a('leave', 'leave', 'לצאת מהדירה', { exit: true, essential: true })],
+    points: [...(friend ? [{ id: 'pt-talk', kind: 'talk', label: 'לדבר עם ' + who, anchor: 'friend', action: 'talk' }] : []), ...rows.map(([id, label]) => ({ id: 'pt-' + id, kind: 'inspect', label, anchor: id, action: id })),
       { id: 'pt-exit', kind: 'exit', label: 'לצאת מהדירה', anchor: 'door', action: 'leave' }],
     dialogue: o.dialogue && friend ? { with: 'friend', lines: [{ who: 'friend', text: 'נו, איך זה לגור לבד?' }], options: [] } : null,
   };
