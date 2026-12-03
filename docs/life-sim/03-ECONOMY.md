@@ -1300,3 +1300,18 @@ What got worse: the cautious style is behind the random one on four tracks again
 lives in a room for a decade; the random style is in a room 35–47 % of its months, and the growth goal is measured in the
 current month's own costs, so a cheap room on the day the goal is checked counts double. Its net worth is still ₪52–90K
 above the random one on four tracks and level on the assets track (₪252K against ₪254K).
+
+## Chapter 4 "שותף אמיתי" — completion among lives that reach it (rules 6, `tools/lifesim-chapters.mjs --seeds=200 --months=180`, story on)
+
+Record: `docs/life-sim/data/chapters-200-r6.json`. 180 months (not 144) so a life that opens chapter 4 late still has its year. Share of lives that opened chapter 4 and completed it (n = lives that reached it):
+
+| style | rich | middle | poor | target |
+|---|---|---|---|---|
+| steady (careful) | 68 % (967) | 62 % (767) | 57 % (686) | careful 40–70 middle/poor, ≤ 85 rich: met |
+| greedy | 53 % (867) | 37 % (691) | 29 % (516) | 25–60: met |
+| random | 72 % | 66 % | 60 % | — |
+| cautious | 89 % | 81 % | 76 % | above the careful band (misses by 5–11 points; its cushion meets every other goal) |
+| spender | 0 % (few reach it) | 0 % | 0 % | — |
+
+- The must goal (a written partnership with an exit clause that lasts, or a clause honoured to the end) is what separates the styles: greedy signs the handshake and gets the lesson only by writing it down later (`ptn paper`, six months).
+- Knobs used: `ECON.v6.partner` (shares 20–30 %, notice 3–6 months, multiples 6–12, lastingMonths 12, lessonMonths 6), reserve 4 months, `grow` as in chapter 3. A longer `lastingMonths` or a harder `grow` would pull cautious down but takes greedy-poor under 25 %; not changed.

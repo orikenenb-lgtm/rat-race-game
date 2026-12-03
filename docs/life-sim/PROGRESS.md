@@ -975,3 +975,11 @@ Worktree `/home/claude/wt-life-ch`. No chapter content; not pushed, no PR, not d
 - **Board** (§0): `ringFor(st)` + `CHAPTER_SQUARES` in `content/board.js`; `squareAt(pos, st)`, a turn lands on the type stored in its record (`squareOfTurn`). Today's ring until a chapter ≥ 4 is built.
 - **Story v1.3** (G9): `ctx.contract.propose / confirm / decline / view`; on rules ≤ 5 they answer `rules`.
 - Tests: `tests/lifesim_contracts.test.mjs` (A–L, 50 seeds × 60 months). Not done here: chapter `must` goals (G4), `textOf` render (G11), a refundable deposit on contracts.
+
+## life-ch — chapter 4 "שותף אמיתי" (branch `work/life-ch`, rules 6; not pushed, flag `lifesim` still off)
+- Engine `sim/partnership.js` (contract kind `partnership`): shop or venture mode, capital + work, profit share in bp, draw, written clause (notice, buy-out = share × 6-month average profit × multiple, floor = remaining capital) or handshake (no notice, +50 % premium, counts as breach), quarterly propose→confirm decision, dispute (mediate / concede), ends by exit, partner leaving or `endForAsset`; all rolls are hashes (no re-roll on reload).
+- Goals `content/chapters/ch4.js`: 6 goals, need 5, one `must` (partner); `must` gating and G11 text through lang.js in `sim/chapters.js`.
+- Story: 14 base + 5 follow-ups (`ch4_base.js`, `ch4_followups.js`), effect `{ptn:[…]}` and `ctx.partner` (CONTRACT-story v1.4). Board square `ptn` on errand square 1 (`BOARD.chapterChoices`), board panel in `ui/views/board.js`.
+- 3D: `partner-f` / `partner-m` cast (lean md/lo tiers via `--lean`), three meeting-room cards; low tier 2.44 MiB.
+- Tests: `tests/lifesim_ch4.test.mjs` 121 pass; chapters 81, contracts 174, story_ch23 200, env 1445, int2 80; golden7 8/8; golden6 720/720 (rules-6 lives that opened ch4 exempt); build-edge --check 0; browser ui_e2e 227+world3, int2_e2e 133.
+- Balance table in 03-ECONOMY. Not done: cautious style above its band (76–89 %); no browser test of the board partnership panel (checked by a one-off script).
