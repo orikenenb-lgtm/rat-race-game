@@ -4,6 +4,7 @@
 import { next, intStep } from '../rng.js';
 import { S, pctBp, monthInterest, indexed, annuity, fmt } from '../money.js';
 import { post } from '../ledger.js';
+import { famCost } from './family_cost.js';                  // [ch9] the child's monthly cost is part of the living cost (0 for a life with no household)
 import { ECON, rulesOf } from '../content/economy.js';
 import { note } from './util.js';
 import { netPay } from './work.js';
@@ -29,7 +30,7 @@ export const earnedNow = (st) => (st.job ? netPay(st.job.gross + extraGross(st))
 export const lifestyleCreep = (st, lifestyle = st.household.lifestyle) => (rulesOf(st).v4 && st.world && st.world.chapter >= 2 ? pctBp(Math.max(0, earnedNow(st) - indexed(S(ECON.v4.creep.above), st.macro.cpiPpm)), ECON.v4.creep.bp[lifestyle] || 0) : 0);
 /** The living table of where the life lives: on rules ≥ 5 a room in a shared flat has its own (ECON.v5.roomLiving). */
 export const livingTable = (st) => (rulesOf(st).v5 && st.household.housing.kind === 'room' ? ECON.v5.roomLiving : ECON.living[st.household.housing.kind === 'own' ? 'rent' : st.household.housing.kind]);      // [ch7] an own home lives like a renter's flat
-export const livingCost = (st, lifestyle = st.household.lifestyle) => indexed(S(livingTable(st)[lifestyle]), st.macro.cpiPpm) + lifestyleCreep(st, lifestyle);
+export const livingCost = (st, lifestyle = st.household.lifestyle) => indexed(S(livingTable(st)[lifestyle]), st.macro.cpiPpm) + lifestyleCreep(st, lifestyle) + famCost(st, lifestyle);      // [ch9] + the child
 export const loanPayments = (st) => st.loans.reduce((s, l) => s + Math.min(l.payment, l.balance + monthInterest(l.balance, l.rateBp)), 0);
 /** This month's payment of a running debt arrangement (0 when there is none). */
 export const arrangementDue = (st) => { const a = st.arrangement; if (!a || a.enforced) return 0; const i = monthInterest(a.balance, a.rateBp); return Math.min(Math.max(a.payment, i + 1), a.balance + i); };

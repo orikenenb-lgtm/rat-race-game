@@ -37,6 +37,7 @@ import * as contracts from './contracts.js';
 import * as partnership from './partnership.js';
 import * as home from './home.js';                                // [ch7]
 import * as xp from './export.js';                                // [ch8]
+import * as fm from './family.js';                                // [ch9]
 import { milestones } from '../advisor.js';
 import { stepMarket, stepFund, draw } from './invest.js';
 import { S, indexed, fmt } from '../money.js';
@@ -134,6 +135,8 @@ function storyCtx(st, choice, rec, card, followUp) {
     home: Object.freeze({ view: () => home.viewing(st), inspect: () => home.inspect(st), rent: () => home.decideRent(st), repair: () => home.repairNow(st), quotes: () => home.quotes(st), leave: () => home.leave(st) }),
     // v1.6 — chapter 8: the client abroad (sim/export.js). A card asks for the client's record (a reference); an order, a forward and a cancellation are board decisions only.   [ch8]
     xport: Object.freeze({ check: () => xp.check(st), skip: () => xp.skip(st, xp.currentOffer(st).n) }),
+    // v1.7 — chapter 9: the household (sim/family.js). A card can ask for the parents' monthly help (a contract), a leave, or the family paper; a policy, the child's savings and the plan are board decisions only.   [ch9]
+    fam: Object.freeze({ support: (lvl) => fm.support(st, lvl | 0), leave: (n) => fm.leave(st, n | 0), doc: () => fm.signDoc(st) }),
     day: st.clock ? st.clock.day : null,
     note: (t, d = null) => note(st, String(t), d),
   };

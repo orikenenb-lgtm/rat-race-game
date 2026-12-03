@@ -43,6 +43,7 @@ import { EVENTS, OPPORTUNITIES, SIGNAL_EVENTS, SIGNAL_CARDS, ASSET_NAMES, LATER_
 import { LATER_RULES, LATER_ROLES, LATER_TURNS } from './content/people_later.js';
 import { livingTable } from './sim/credit.js';
 import { opened as xpOpened, currentOffer as xpOffer } from './sim/export.js';      // [ch8]
+import { famOf, kidAge, activePolicy, activeSupport, planParts, inGap } from './sim/family.js';      // [ch9]
 
 export const STORY_V = 1;
 export const CARD_BP = 4000;       // chance that a free month draws a base card at all (the rest are quiet months)
@@ -130,6 +131,13 @@ const expTest = (st, a) => { const L = expList(st), w = st.world && st.world.exp
     case 'unpaid': return L.some((c) => c.ex.wo > 0 || ['part', 'lost'].includes(c.ex.stage)); case 'hedged': return live.some((c) => !!c.ex.hedge && !c.ex.hedge.settled); case 'paid': return L.some((c) => c.ex.stage === 'closed' && c.ex.wo === 0 && c.ex.got >= c.ex.balEur);
     case 'checked': return !!w && xpOpened(st) && w.chk === w.n; case 'ninety': return xpOpened(st) && xpOffer(st).ask === 90;
     case 'rise': return first > 0 && now * 100 >= first * 103; case 'drop': return first > 0 && now * 100 <= first * 97; default: throw new Error('story: unknown exp condition ' + a); } };
+/** [ch9] chapter 9 conditions: fam:open (the household record exists) · fam:baby (the child is under a year) · fam:daycare · fam:kinder · fam:school (the age band) · fam:leave (a leave was booked) · fam:paper (the family paper is signed)
+ *  · fam:insured (a policy is active) · fam:inforce (and past its waiting period) · fam:saving (a monthly deposit for the child is set) · fam:funded (it was made this month or last) · fam:parents (the parents' help is set)
+ *  · fam:pause (the pay slip is cut right now) · fam:pausedone (a pause started) · fam:plan (the plan holds this month). Numbers: famAge (the child's age in months), famCushion (months of the household's costs in the account). */
+const famTest = (st, a) => { const f = famOf(st); if (a === 'open') return !!f; if (!f) return false; const age = kidAge(st), pp = () => planParts(st);
+  switch (a) { case 'baby': return age < 12; case 'daycare': return age >= 12 && age < 36; case 'kinder': return age >= 36 && age < 72; case 'school': return age >= 72; case 'leave': return !!f.leave; case 'paper': return f.will != null;
+    case 'insured': return !!activePolicy(st); case 'inforce': return pp().policy; case 'saving': return f.sv.lvl > 0; case 'funded': return pp().funded; case 'parents': return !!activeSupport(st);
+    case 'pause': return inGap(st) && !!st.job; case 'pausedone': return !!f.gap && st.month >= f.gap.from; case 'plan': return pp().holds; default: throw new Error('story: unknown fam condition ' + a); } };
 const working = (st) => !!st.job && !st.job.ending;                 // in the notice month the employer no longer asks for anything
 const castOk = (st, S, pid) => { const p = S.people[pid]; return !!p && p.present && p.met && (pid !== 'employer' || working(st)); };
 function value(key, st, S, x) {
@@ -150,6 +158,8 @@ function value(key, st, S, x) {
     case 'lent': return Math.floor((S.lent[a] || 0) / AG);
     case 'staked': return S.assets[a] && S.assets[a].status === 'active' ? Math.floor(S.assets[a].stake / AG) : 0;
     case 'expOrders': return expList(st).length;      // [ch8]
+    case 'famAge': return kidAge(st);      // [ch9]
+    case 'famCushion': return Math.floor(planParts(st).cushionM);      // [ch9]
     case 'homeMonths': { const w = st.world, p = w && Array.isArray(w.props) ? w.props.find((x) => x && x.home && x.status !== 'sold') : null; return p ? Math.max(0, st.month - p.sinceM) : 0; }      // [ch7]
     case 'ptnMonths': { const c = ptnOf(st); return c ? Math.max(0, st.month - c.pt.since) : 0; }          // chapter 4: months of the running partnership
     case 'energy': return st.time && Number.isInteger(st.time.energy) ? st.time.energy : 7;
@@ -178,6 +188,7 @@ function atom(c, st, S, x) {
     case 'ptn': return ptnTest(st, a);
     case 'hom': return homTest(st, a);                                  // [ch7]
     case 'exp': return expTest(st, a);                                  // [ch8]
+    case 'fam': return famTest(st, a);                                  // [ch9]
     case 'shop': return !!S.shop && a.split(',').includes(S.shop.state);
     case 'opp': return a === 'idle' ? S.opp.started == null || S.opp.ended != null : a === 'active' ? S.opp.started != null && S.opp.ended == null : S.opp.id === a;
     case 'variant': return !!x.variant && a.split(',').includes(x.variant);
@@ -252,6 +263,7 @@ function run(st, S, ev, vr, src, list, r5, out) {
       if (e.payout) { asset('close', id, { back, stake }, memo); A.stake = 0; A.status = 'sold'; A.ended = m; }
       else { asset('yield', id, { value: back, stake }, memo); if (back < stake) A.stake = back; }
     }
+    else if (e.fam) out.push({ type: 'fam', op: e.fam[0], args: e.fam.slice(1), tag: tag(), src });           // [ch9] chapter 9: the story asks the household module (ctx.fam)
     else if (e.exp) out.push({ type: 'exp', op: e.exp[0], args: e.exp.slice(1), tag: tag(), src });           // [ch8] chapter 8: the story asks the client module (ctx.xport)
     else if (e.hom) out.push({ type: 'hom', op: e.hom[0], args: e.hom.slice(1), tag: tag(), src });           // [ch7] chapter 7: the story asks the home module (ctx.home)
     else if (e.ptn) out.push({ type: 'ptn', op: e.ptn[0], args: e.ptn.slice(1), tag: tag(), src });           // chapter 4: the story asks the partnership module (ctx.partner)
@@ -594,6 +606,7 @@ export function hook(st, ctx) {
     else if (e.type === 'receive') ctx.receive(e.tag, e.memo, e.amount, e.account);
     else if (e.type === 'time') { if (e.blocks > 0 && ctx.spendBlocks) ctx.spendBlocks(e.blocks, e.label); }
     else if (e.type === 'energy') { if (ctx.addEnergy) ctx.addEnergy(e.delta, e.label); }
+    else if (e.type === 'fam') { if (ctx.fam && typeof ctx.fam[e.op] === 'function') ctx.fam[e.op](...e.args); }      // [ch9]
     else if (e.type === 'exp') { if (ctx.xport && typeof ctx.xport[e.op] === 'function') ctx.xport[e.op](...e.args); }      // [ch8]
     else if (e.type === 'hom') { if (ctx.home && typeof ctx.home[e.op] === 'function') ctx.home[e.op](...e.args); }      // [ch7]
     else if (e.type === 'ptn') { if (ctx.partner && typeof ctx.partner[e.op] === 'function') ctx.partner[e.op](...e.args); }

@@ -185,6 +185,18 @@ export const ECON = Object.freeze({
       risk: { 30: { late: 1200, part: 300, lost: 100 }, 60: { late: 1800, part: 500, lost: 250 }, 90: { late: 2600, part: 800, lost: 450 } },
       rec: [7000, 10000, 16000], recCut: [3000, 8000], stress: { slow: 15000, normal: 10000, boom: 7500 }, lateDays: 30, chaseDays: 60, partBp: [3000, 7000], maxOpen: 3, lesson: 3, checkFee: 0,
       goods: ['מארזי מתנה', 'כלי מטבח מעוצבים', 'ציוד קמפינג קל', 'משחקי קופסה', 'פריטי עיצוב לבית'], clients: ['אגאון סחר', 'פרוס יבוא', 'תאליה הום', 'אורמוס', 'נאוס בע"מ'] },
+    // chapter 9 (sim/family.js, sim/family_cost.js): a household with a child. GAME ASSUMPTIONS, not law or advice; the shekel amounts are in shekels (indexed to prices), the rest relative to the household's own month (`unit`).   [ch9]
+    //   bands   the child's monthly cost by age in months (`to` = the first month of the next band): a baby, daycare, kindergarten, school; `blocks` = the time blocks the child takes from the month;  lifeBp = by lifestyle
+    //   leave   parental leave: up to `maxMonths` months, booked while the child is younger than `maxAge` months, from next month; the pay slip is `payBp` of the usual gross in those months (reduced income, no illness)
+    //   gap     a pause in the pay slip that comes to some lives (`chanceBp` by a hash of the seed, never a stream): `months` months, from `after` + 0…`span` months after the chapter opens, at `payBp` of the usual gross
+    //   ins     two plain policies for the income of the household: premium = premBp of the unit a month, pays covBp of the pay that is missing in a gap, at most `cap` months, only after `waitMonths` months of cover; leaving needs `noticeMonths`
+    //   save    the child's savings: a monthly deposit of levelsBp of the unit (nothing is added, nothing is promised); taking it out early costs earlyBp;  doc = the family arrangements paper (a fee of docBp of the unit)
+    //   support what the parents ask for every month, bp of the unit; ended by notice
+    fam: {
+      bands: [{ to: 12, cost: 1600, blocks: 2 }, { to: 36, cost: 3200, blocks: 1 }, { to: 72, cost: 2000, blocks: 1 }, { to: 100000, cost: 1700, blocks: 1 }], lifeBp: { frugal: 8500, normal: 10000, comfortable: 12500 }, allowance: 170,
+      leave: { maxMonths: 4, maxAge: 12, payBp: 6000 }, gap: { chanceBp: 4000, after: 10, span: 30, months: 4, payBp: 5000 },
+      ins: { p1: { premBp: 350, covBp: 5000, cap: 3 }, p2: { premBp: 700, covBp: 7500, cap: 6 }, waitMonths: 6, noticeMonths: 1 },
+      save: { levelsBp: [0, 400, 800, 1200], earlyBp: 500, docBp: 1500 }, support: { levelsBp: [500, 900, 1400], noticeMonths: 2 }, needMonths: { path: 2, cushion: 6 } },
   },
 });
 /** What each rules number switches on. A life keeps the number it started with (a schema-1 save stays on rules 1 until the

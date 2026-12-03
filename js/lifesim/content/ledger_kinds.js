@@ -14,6 +14,7 @@ export const LEDGER_KINDS = Object.freeze({
   partnership: 'שותפות', 'partnership-buyout': 'שותפות — סיום ופיצוי', 'partnership-fee': 'שותפות — גישור', 'partnership-capital': 'שותפות — הון',
   'home-move': 'מעבר דירה', 'home-repair': 'תיקון בבית', 'home-refi': 'מחזור משכנתה', 'loan-index': 'הצמדה למדד',      // [ch7]
   export: 'הזמנה ללקוח מעבר לים', 'export-fee': 'הזמנה לחו"ל — עמלה', 'export-fwd': 'קיבוע שער — הסדר', 'export-writeoff': 'חשבון שלא שולם — נמחק', 'export-tax': 'מס על רווח הזמנה',      // [ch8]
+  'family-allowance': 'קצבת ילדים', 'family-save': 'חיסכון לילד', 'family-save-out': 'משיכה מחיסכון הילד', 'family-doc': 'מסמך הסדרים משפחתי', 'family-cover': 'תגמול מהפוליסה',      // [ch9]
   test: 'בדיקה פנימית',
 });
 export const OTHER = 'תנועה אחרת';

@@ -14,6 +14,7 @@ import { promoQuote } from './sim/career.js';
 import { activeOf as activePartnership } from './sim/partnership.js';
 import * as home from './sim/home.js';                          // [ch7]
 import * as xp from './sim/export.js';                          // [ch8]
+import * as fam from './sim/family.js';                         // [ch9]
 import { ECON, rulesOf } from './content/economy.js';
 
 export const SIZE = BOARD.ring.length;
@@ -64,6 +65,7 @@ export function shortEffect(st, type, detail) {
     return cash > 0 ? { type, amount: -cash, memo, text: `${memo}: המחיר ${fmt(amt)}, ובחשבון היו רק ${fmt(cash)}. נמצא פתרון זול יותר ב־${fmt(cash)}. שום חוב לא נרשם.` }
       : { type, amount: 0, memo, text: `${memo} (${fmt(amt)}): אין כסף בחשבון, אז זה נדחה. שום חוב לא נרשם.` };
   }
+  if (type === 'fam') { const f = fam.stateOf(st); return { type, amount: 0, memo: null, text: f ? `משק הבית: הילד עולה ${fmt(fam.famCost(st))} בחודש, ולוקח ${fam.famBlocks(st)} ${fam.famBlocks(st) === 1 ? 'בלוק' : 'בלוקים'} מהחודש. את התוכנית, הפוליסה והחיסכון רואים בכרטיס "משק הבית" בלוח.` : 'משק הבית: עוד אין מה להחליט.' }; }      // [ch9]
   if (type === 'exp') { const o = xp.opened(st) ? xp.currentOffer(st) : null; return { type, amount: 0, memo: null, text: o ? `הלקוח מיוון: ${o.client} מבקש הצעה על ${o.goods}. את התנאים והמספרים רואים בכרטיס "הלקוח" בלוח.` : 'הלקוח מיוון: אין הצעה על השולחן.' }; }      // [ch8]
   if (type === 'hom') { const own = home.homeOf(st); return { type, amount: 0, memo: null, text: own ? 'הבית: הכול בבית. את ההחזר, המסלול והעלויות רואים בכרטיס "הבית" בלוח.' : 'הבית: יש דירות להסתכל עליהן. לראות אחת בכל חודש, ולהחליט עם המספרים: לקנות או להמשיך לשכור.' }; }      // [ch7]
   if (type === 'ptn') { const c = activePartnership(st); return { type, amount: 0, memo: null, text: c ? 'שולחן השותפים: השותף מחכה עם הדפים של הרבעון.' : 'שולחן השותפים: אין היום שותפות פעילה, והשולחן ריק.' }; }
@@ -102,6 +104,7 @@ export function smallChoice(st, type, detail) {
   if (!rulesOf(st).v5 || !CT) return null;
   if (type === 'ptn' && !activePartnership(st)) return null;
   if (type === 'exp' && !xp.opened(st)) return null;      // [ch8]
+  if (type === 'fam' && !fam.stateOf(st)) return null;    // [ch9]
   if (type === 'hom' && (home.homeOf(st) || st.arrangement)) return null;      // [ch7] a square with two ways only while there is a viewing to go to
   const C = CT, base = shortEffect(st, type, detail), cash = st.household.cash, ix = (x) => indexed(S(x), st.macro.cpiPpm);
   const costA = C.a.cost ? ix(C.a.cost) : 0;
@@ -112,6 +115,7 @@ export function smallChoice(st, type, detail) {
     news: [`${C.a.label}: ${fmt(costA)} על הגיליון, ומבינים מה זה אומר לכסף שלך.`, `${C.b.label}: בחינם, רק המספרים.`],
     people: [`${C.a.label}: ${fmt(costA)}, ${e(C.a.energy)} — ושיחה של ממש.`, `${C.b.label}: בלי עלות. הפגישה קצרה.`],
     hom: [`${C.a.label}: ${e(C.a.energy)}. ${st.world && st.world.home && st.world.home.viewM === st.month ? 'ראית דירה החודש, והיא כבר בלוח.' : 'דירה אחת, והמספרים שלה ייפתחו בכרטיס "הבית" בלוח.'}`, `${C.b.label}: בלי עלות. הדירה שבלוח נשארת כמו שהיא.`],      // [ch7]
+    fam: [`${C.a.label}: ${e(C.a.energy)}. שעה עם המספרים: מה הילד עולה, מה נכנס, כמה חודשי הוצאות יש בחשבון, ומה כבר סגור בתוכנית.`, `${C.b.label}: בלי עלות. כל המספרים נשארים בכרטיס "משק הבית".`],      // [ch9]
     exp: [`${C.a.label}: ${e(C.a.energy)}. שיחה של חצי שעה, ובסופה ההיסטוריה של הלקוח ברורה יותר: מי הוא, ואיך הוא נוהג לשלם.`, `${C.b.label}: בלי עלות. ההצעה מחכה בכרטיס.`],      // [ch8]
     ptn: [`${C.a.label}: ${e(C.a.energy)}. שעה של שיחה על מה שהשותף רוצה לעשות עם הרווח — ובהחלטה המשותפת של הרבעון הוא ישמע מה שיש לך להגיד.`, `${C.b.label}: בלי עלות. ההחלטה של הרבעון תיפתח בלי שיחה מוקדמת, ואם תהיה מחלוקת היא תהיה מחלוקת.`] }[type];
   return { a: { ...C.a, cost: costA }, b: { ...C.b, earn }, title: BOARD.types[type].name + (base.memo ? ' — ' + base.memo : ''), lines: [base.text, ...say] };
@@ -135,6 +139,7 @@ function applyTwo(st, key, turn, way, turnId) {
   const d = energyBy(st, o.energy); if (d) { res.energy = d; parts.push(`אנרגיה ${d > 0 ? '+' : '−'}${Math.abs(d)}`); }
   if (o.learn) { res.lesson = newsLesson(st); parts.push(...res.lesson); }
   if (o.view) { const r = home.viewing(st); parts.push(r.ok && !r.repeat ? 'דירה חדשה בלוח' : 'הדירה שבלוח'); }      // [ch7]
+  if (o.plan) { const f = fam.stateOf(st), v = fam.view(st); if (f) { f.plan = st.month; parts.push(`הילד עולה ${fmt(v.cost)} בחודש, קצבת הילדים ${fmt(v.allowance)}, בחשבון ${v.cushionM} חודשי הוצאות · ${v.parts.doc ? 'מסמך ההסדרים חתום' : 'מסמך ההסדרים עוד לא נחתם'} · ${v.parts.funded ? 'החיסכון לילד מתמלא' : 'החיסכון לילד לא הופקד החודש'}`); } }      // [ch9]
   if (o.check) { const r = xp.check(st); parts.push(r.repeat ? 'ההפניות על הלקוח כבר אצלך' : 'שיחה עם הלקוח ובקשת הפניות: ההיסטוריה שלו מופיעה בכרטיס'); }      // [ch8]
   if (o.sync) { const c = activePartnership(st); if (c) { c.pt.synced = st.month; parts.push('שיחה על המספרים עם השותף: בהחלטה של הרבעון הוא יקשיב'); } }
   res.text = (turn.type === 'news' ? base.text + ' · ' : '') + parts.join(' · ');

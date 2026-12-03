@@ -31,6 +31,8 @@ import { carryCost } from './property.js';
 import { lessonHeld, partnerBestMonths } from './partnership.js';
 import { protectedDone as xpDone, tickMonths as xpTick, monthPaid as xpPaid, exposureBp as xpExpo } from './export.js';      // [ch8]
 import { tickMonths as homeTick, shareBp as homeShare, stateOf as homeRecord, homeOf } from './home.js';      // [ch7]
+import { start as famStart, tickMonths as famTick, planParts, savedMonths, savedOf } from './family.js';      // [ch9]
+import { famCost } from './family_cost.js';
 import { render, formOf } from '../lang.js';
 
 export { CHAPTERS, chapterOf, TRACKS, remember, goalsFor };
@@ -79,6 +81,8 @@ const HOLDS = {
   partner: (st) => lessonHeld(st),                                 // chapter 4 (sim/partnership.js): the `must` goal
   export: (st, g) => xpDone(st) >= g.orders,                       // [ch8] chapter 8 (sim/export.js): the `must` goal — three orders paid in full under terms that protected
   expo: (st, g, gw) => (gw.c.expo | 0) >= g.months,                // [ch8] a limit on what is owed without protection
+  plan: (st, g, gw) => (gw.c.fam | 0) >= g.months,                 // [ch9] chapter 9 (sim/family.js): the `must` goal — a household plan held for a year
+  kidsave: (st, g) => savedMonths(st) >= g.fundMonths,             // [ch9] the child's savings covers months of the child's own cost
   home: (st, g, gw) => (gw.c.home | 0) >= g.months,                // [ch7] chapter 7 (sim/home.js): the `must` goal — a documented decision, held a year within the share of the income, with a cushion
 };
 function openChapter(st, n) {
@@ -101,6 +105,7 @@ export function updateChapters(st, netSalary, missedNow, more = {}) {
     if (st.goals.completedMonth != null && w.opened[2] == null && chapterOf(2, st.rules).status === 'built') { openChapter(st, 2); out.opened = 2; }
     return out;
   }
+  if (w.opened[9] != null) famStart(st);                           // [ch9] the household record and its first month (once)
   const ch = chapterOf(w.chapter, st.rules), gw = w.goals[w.chapter]; if (!ch || !ch.goals || !gw) return out;
   const mo = w.month && w.month.m === st.month ? w.month : { rent: false, abroad: false, delegated: false }, biz = w.bizRan === st.month;
   const now = { clean: st.arrears.balance === 0 && !missedNow };
@@ -112,6 +117,7 @@ export function updateChapters(st, netSalary, missedNow, more = {}) {
   const sg = ch.goals.find((g) => g.strong4); if (sg && v4(st)) { const earned = netSalary + (more.bizNet | 0), spent = spentIn(st, st.month); if (earned > 0 && earned * 10000 >= spent * sg.strong4.bp) gw.c.strong = (gw.c.strong | 0) + 1; }
   if (mo.delegated || (w.bizProfit === st.month)) gw.c.lead += 1;
   { const xg = ch.goals.find((g) => g.kind === 'expo'); if (xg) gw.c.expo = xpTick(st, gw.c.expo | 0, xg); }      // [ch8]
+  if (ch.goals.some((g) => g.kind === 'plan')) famTick(st, gw);      // [ch9]
   if (ch.goals.some((g) => g.kind === 'home')) gw.c.home = homeTick(st, gw.c.home | 0, now);      // [ch7]
   const goals = goalsOfLife(st, ch);
   for (const g of goals) {
@@ -136,6 +142,11 @@ export function markBusiness(st, ran, profit) {
 }
 
 const PROGRESS = {
+  plan: (st, g, gw) => { const p = planParts(st), have = gw.c.fam | 0, yes = (b) => (b ? 'כן' : 'עוד לא');
+    return { have, need: g.months, unit: 'months', progress: `חודשים שהתוכנית החזיקה: ${Math.min(have, g.months)} מתוך ${g.months} · מסמך הסדרים: ${yes(p.doc)} · הפקדה לילד החודש: ${yes(p.funded)} · הגנה: ${p.protect ? (p.large && !(p.policy && p.small) ? 'כרית גדולה' : 'פוליסה וכרית') : 'עוד לא'} · כרית עכשיו: ${p.cushionM} חודשי הוצאות`,
+      counts: `נספר חודש שבו כל אלה נכונים יחד: מסמך ההסדרים המשפחתי נחתם; הופקד החודש (או בחודש שלפניו) חיסכון לילד; ויש הגנה על ההכנסה — פוליסה שכבר בתוקף (אחרי תקופת ההמתנה) וכרית של חודשיים הוצאות, או כרית של שישה חודשי הוצאות בלי פוליסה; בלי מינוס, בלי חשבון שלא שולם ובלי הסדר חוב. חודשיים רצופים שבהם זה לא נכון מתחילים את הספירה מחדש. ${g.months} חודשים נספרים והיעד נשאר.` }; },
+  kidsave: (st, g) => ({ have: Math.round(savedMonths(st) * 10) / 10, need: g.fundMonths, unit: 'months', progress: `בחיסכון של הילד ${fmt(savedOf(st))} · זה ${Math.round(savedMonths(st) * 10) / 10} מתוך ${g.fundMonths} חודשים של העלות החודשית של הילד (${fmt(famCost(st, 'normal'))})`,
+    counts: `נספר ברגע שהכסף בחיסכון של הילד מכסה ${g.fundMonths} חודשים של מה שהילד עולה בחודש. הפקדה נעשית רק כשנשאר בחשבון חודש הוצאות, ואין הפקדה בזמן הסדר חוב. נשאר לתמיד.` }),
   export: (st, g) => { const have = xpDone(st); return { have, need: g.orders, unit: 'orders', progress: `${Math.min(have, g.orders)} מתוך ${g.orders} הזמנות ששולמו במלואן בתנאים שהגנו`,
     counts: 'נספרת הזמנה שהלקוח שילם עליה את כולה, כשהיו לה מקדמה של 30% לפחות, מכתב אשראי או שער קבוע ליתרה. הזמנה שנמחק ממנה חוב, או שבוטלה, לא נספרת. ההתקדמות נרשמת ביום שההזמנה נסגרת.' }; },
   expo: (st, g, gw) => ({ have: gw.c.expo | 0, need: g.months, unit: 'months', progress: `${Math.min(gw.c.expo | 0, g.months)} מתוך ${g.months} חודשים · עכשיו: ${Math.round(xpExpo(st) / 100) / 100} חודשי הוצאות חשופים`,
