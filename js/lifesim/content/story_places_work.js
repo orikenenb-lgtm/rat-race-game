@@ -13,6 +13,8 @@
 //   pose     'sit' | 'stand'
 // Every place is for lives on the later rules only (LATER_RULES): a life on rules 4 never gets one of these pictures.
 const BUYER = { name: 'הלקוח מיוון', role: 'קונה מאתונה', g: 'm', model: 'buyer-m' };      // [ch9] model: his own cast entry (buyer-m), not the mentor's      // [ch8] the client is a company's buyer: the one person of the call (no story person, G12)
+const ADVISER = { name: 'היועצת מהבנק', role: 'בנק', g: 'f', model: 'realtor-f' };      // [ch11] the bank's business adviser: the one person of the call (no story person, G12)
+const LANDLORD = { name: 'בעל הדירה', role: 'משכיר', g: 'm', model: 'colleague-m' };      // [ch11]
 const SUPPLIER = { name: 'הספק מוולנסיה', role: 'איש מכירות', g: 'm', model: 'colleague-m' };      // [ch10] the supplier's salesman: the one person of the call (no story person, G12); colleague-m (char_young_man): no recurring person of the chapter uses it
 const CAFE = 'work-cafe', OFFICE = 'office-open', MEET = 'meet-room', LISBON = 'lisbon-street', HOME = 'home-new';   // [ch7] HOME
 export const WORK_PLACES = Object.freeze({
@@ -51,6 +53,10 @@ export const WORK_PLACES = Object.freeze({
   c8_video_call: Object.freeze([{ env: MEET, who: null, npc: BUYER, answer: 'לענות ללקוח', pose: 'sit', aged: true }]),
   c8_ninety_days: Object.freeze([{ env: MEET, who: null, npc: BUYER, answer: 'לענות ללקוח', pose: 'sit', aged: true }]),
   c8_mentor_currency: Object.freeze([{ env: MEET, who: 'mentor', pose: 'sit', aged: true }]),
+  // chapter 11 [ch11]: the call from the bank, the landlord, the hour with the mentor on the runway — the meeting room, the player thirty-five (`aged`)
+  c11_bank_calls: Object.freeze([{ env: MEET, who: null, npc: ADVISER, answer: 'לענות ליועצת', pose: 'sit', aged: true }]),
+  c11_landlord: Object.freeze([{ env: MEET, who: null, npc: LANDLORD, answer: 'לענות לבעל הדירה', pose: 'sit', aged: true }]),
+  c11_mentor_runway: Object.freeze([{ env: MEET, who: 'mentor', pose: 'sit', aged: true }]),
 });
 /** The 3D models that exist for the other person of each place, by form (view3d/character.js CAST). A form with no model → the plain card. */
 /** The person's own models where the place has more than one (the meeting room: the mentor, or the partner of chapter 4 in either form). */
