@@ -2712,7 +2712,7 @@ export function railSync() {
     R.btn.addEventListener('keydown', (e) => { if (e.key === 'Escape' && moreOpen) { e.stopPropagation(); hudMore(false, { focus: true }); } });
     document.addEventListener('pointerdown', (e) => { if (moreOpen && !e.target.closest('#hudMore, #hudMoreBtn, #hLifeMore, #gm, #evm')) hudMore(false); }, { passive: true });
     landMQ?.addEventListener?.('change', () => railSync());
-    if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(() => railFit()); ro.observe(R.hud); const c = $('#bar .ctrls'); if (c) ro.observe(c); }
+    if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(() => railFit()); ro.observe(R.hud); const c = $('#bar .ctrls'); if (c) ro.observe(c); const mm = $('#mentor'); if (mm) ro.observe(mm); }
   }
   railFit();
   if (was !== on) {
@@ -2739,6 +2739,7 @@ function railFit() {
     const room = budget - c.getBoundingClientRect().height - (parseFloat(bcs.rowGap) || 6) - (parseFloat(mcs.paddingTop) || 0) - (parseFloat(mcs.paddingBottom) || 0) - nameH - (parseFloat(tcs.marginTop) || 0) - 1;
     const n = String(Math.max(1, Math.min(innerHeight >= 380 ? 4 : 3, Math.floor(room / lh))));
     if (m.style.getPropertyValue('--mlines') !== n) { m.style.setProperty('--mlines', n); if (!m.classList.contains('open')) markMore(); }
+    const v = $('#verdict'); if (v && v.classList.contains('on')) v.style.bottom = Math.round(innerHeight - m.getBoundingClientRect().top + 6) + 'px';   // stays above the mentor as it grows
   } catch (e) { /* layout not ready */ }
 }
 
@@ -3372,15 +3373,23 @@ function dockTools(box) {
     chipSpan(x0, x1, y1, pick[0], pick[1], W, H);
   } catch (e) { box.style.visibility = ''; }
 }
-/** The turn chip keeps its place (bottom centre of the free rect, as in the live game) unless the board tools stand in that row
- *  across its middle (a phone: three tools from the corner): then it is centred in the part of the row beside them.
- *  --tc-x0 / --tc-x1 = the row's span the chip is centred in (css #turnChip). */
+/** The turn chip keeps its place (bottom centre of the free rect, as in the live game) unless something stands in that row across
+ *  its middle — the board tools (a phone: three tools from the corner) or the history panel: then it is centred in the widest free
+ *  part of the row. --tc-x0 / --tc-x1 = the row's span the chip is centred in (css #turnChip). */
 function chipSpan(x0, x1, y1, tx, ty, tw, th) {
   try {
-    const s = document.documentElement.style; let a = x0, b = x1;
+    const s = document.documentElement.style;
     const rowTop = y1 - 46, rowBot = y1 - 8, cx = (x0 + x1) / 2, half = 75;   // the chip's row; a typical chip is ≤ 150 px wide
-    if (ty < rowBot && ty + th > rowTop && tx < cx + half && tx + tw > cx - half) {
-      if (tx + tw / 2 < cx) a = Math.max(x0, tx + tw + 8); else b = Math.min(x1, tx - 8);
+    const obs = [[tx, ty, tx + tw, ty + th]];
+    const h = $('#hist'); if (h && !h.hidden && h.getClientRects().length) { const q = h.getBoundingClientRect(); obs.push([q.left, q.top, q.right, q.bottom]); }
+    const inRow = obs.filter((o) => o[1] < rowBot && o[3] > rowTop && o[2] > x0 && o[0] < x1);
+    let a = x0, b = x1;
+    if (inRow.some((o) => o[0] < cx + half && o[2] > cx - half)) {   // the centre is taken: the widest free stretch of the row
+      const cuts = inRow.map((o) => [Math.max(x0, o[0] - 8), Math.min(x1, o[2] + 8)]).sort((p, q) => p[0] - q[0]);
+      let at = x0, best = [x0, x0];
+      for (const [c0, c1] of cuts) { if (c0 - at > best[1] - best[0]) best = [at, c0]; at = Math.max(at, c1); }
+      if (x1 - at > best[1] - best[0]) best = [at, x1];
+      [a, b] = best;
     }
     s.setProperty('--tc-x0', Math.round(a) + 'px'); s.setProperty('--tc-x1', Math.round(b) + 'px');
   } catch (e) { /* ignore */ }

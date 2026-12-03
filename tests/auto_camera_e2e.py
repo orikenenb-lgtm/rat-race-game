@@ -27,7 +27,7 @@ ONLY = set(OPT['only'].split(',')) if OPT.get('only') else None
 SIZES = OPT.get('sizes', 'p390,p360,land,land740,land915,desk').split(',')
 ROLLS = int(OPT.get('rolls', '4'))
 VP = {'p390': {'width': 390, 'height': 844}, 'p360': {'width': 360, 'height': 640}, 'land': {'width': 844, 'height': 390}, 'land740': {'width': 740, 'height': 360},
-      'land915': {'width': 915, 'height': 412}, 'desk': {'width': 1280, 'height': 800}}
+      'land915': {'width': 915, 'height': 412}, 'desk': {'width': 1280, 'height': 800}, 'tab': {'width': 768, 'height': 1024}}
 LAND = ('land', 'land740', 'land915')
 ARGS = FB.chrome_args(MODE, ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'])
 SEED = "localStorage.setItem('rr2-onboarded','1'); localStorage.setItem('rr2-coach', JSON.stringify({w1:true,w2:true,w3:true,w4:true}));"
@@ -641,8 +641,10 @@ async def run_histp(b, size):
     r = await pg.evaluate("""() => { const vis = (e) => !!e && !e.hidden && e.getClientRects().length > 0; const R = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
       const ov = (a, b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 1 && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > 1;
       const h = document.querySelector('#hist'); if (!vis(h)) return null; const hr = R(h);
-      return { hist: hr.map(Math.round), tools: [...document.querySelectorAll('#boardTools > .ibtn')].filter(vis).filter(e => ov(R(e), hr)).map(e => e.id), bar: ov(R(document.querySelector('#bar')), hr) }; }""")
-    check(sc, 'the history panel is shown and no board tool stands on it', r and not r['tools'], r)
+      const c = document.querySelector('#turnChip.on');
+      return { hist: hr.map(Math.round), tools: [...document.querySelectorAll('#boardTools > .ibtn')].filter(vis).filter(e => ov(R(e), hr)).map(e => e.id), bar: ov(R(document.querySelector('#bar')), hr),
+        tall: hr[3] - hr[1] > innerHeight * 0.4, chip: !!c && !!c.textContent && ov(R(c), hr) }; }""")
+    check(sc, 'the history panel is shown, not stretched, and neither a board tool, the bar (mentor) nor the turn chip stands on it', r and not r['tools'] and not r['bar'] and not r['tall'] and not r['chip'], r)
     await shot(pg, f'histp_{size}')
     await ctx.close()
 
@@ -743,7 +745,7 @@ async def main():
             for size in [s for s in SIZES if s in LAND]:
                 for w in OPT.get('worlds', 'w1,w2,w3,w4,h').split(','): await run_railfit(b, size, w)
         if want('histp'):
-            for size in [s for s in SIZES if s in ('p390', 'desk')]: await run_histp(b, size)
+            for size in [s for s in SIZES if s in ('p390', 'desk')] + ['tab']: await run_histp(b, size)
         if want('zoomcap') and 'p390' in SIZES: await run_zoomcap(b, 'p390')
         if want('rotfocus'): await run_rotfocus(b)
         if want('offfollow'):
