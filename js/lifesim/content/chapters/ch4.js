@@ -19,6 +19,6 @@ export const CHAPTER4_GOALS = Object.freeze([
     text: 'כרית ביטחון: ארבעה חודשי הוצאות בחשבון, ועוד שלושה חודשי עלויות קבועות לכל נכס, בלי מינוס' },
   { id: 'clean', kind: 'clean', tracks: ['stability'], keep: 'held', months: 12, regain: 3,
     text: '12 חודשים רצופים בפרק הזה בלי חשבון שלא שולם ובלי פיגור בהלוואה' },
-  { id: 'grow', kind: 'grow', tracks: ['assets', 'career'], keep: 'held', months: 12, months5: 12, words: { 12: '־12' }, floor5: true, ownOnly5: true, unit5: 'own', baseBp5: 4000,
-    text: 'השווי הנקי גדל ב{months} חודשי הוצאות מאז שהפרק נפתח', text5: 'השווי הנקי גדל מאז שהפרק נפתח ב{months} חודשי הוצאות, ולפחות ב־40% ממה שהיה כשהפרק נפתח' },
+  { id: 'grow', kind: 'grow', tracks: ['assets', 'career'], keep: 'held', months: 12, months5: 12, words: { 12: '־12' }, floor5: true, ownOnly5: true, unit5: 'own', baseBp5: 6000,
+    text: 'השווי הנקי גדל ב{months} חודשי הוצאות מאז שהפרק נפתח', text5: 'השווי הנקי גדל מאז שהפרק נפתח ב{months} חודשי הוצאות, ולפחות ב־60% ממה שהיה כשהפרק נפתח' },
 ]);
