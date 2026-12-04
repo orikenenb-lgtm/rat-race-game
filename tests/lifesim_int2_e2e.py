@@ -108,8 +108,22 @@ async def sec_places(b):
         finally: await ctx.close()
 
 # ---------------------------------------------------------------- tap: a real tap on the person's marker — one action (café, and the home room of life-int)
+async def points_settled(pg, quiet=0.45):
+    """[life-int2 flake] The markers have stood still for `quiet` seconds of WALL-CLOCK time. The tap guard (view3d/tap-guard.js, GRACE_MS 150) takes a tap
+    on a spot for the marker that stood there up to 150 ms before — a finger takes time to come down. `debug.advance` moves the stage's own clock in a
+    few milliseconds of real time, so a marker that has just swapped places with another (the exit and the talk marker do, when the hero is in range of
+    both) is still "the one that stood there" for a real tap that comes at once: the tap then closed the picture (`plain`) instead of answering, and the
+    stage was gone (`__stage` of null). A person waits longer than that; so does the test."""
+    last, since = None, 0.0; loop = asyncio.get_event_loop()
+    for _ in range(200):
+        cur = await ev(pg, f"{ST}.debug.points().map((p) => [p.id, Math.round(p.x), Math.round(p.y), p.shown])"); t = loop.time()
+        if cur != last: last, since = cur, t
+        elif t - since >= quiet: return True
+        await pg.wait_for_timeout(50)
+    return False
 async def tap_talk(pg, tag):
     await pg.wait_for_function(f"{ST}.debug.points().some((p) => p.id === 'pt-talk' && p.shown)", timeout=TO)
+    check(await points_settled(pg), f'{tag}: the markers stand still before the finger comes down (longer than the tap guard\'s grace)')
     p = next(p for p in await ev(pg, f"{ST}.debug.points()") if p['id'] == 'pt-talk'); r = await pg.evaluate("(() => { const r = document.getElementById('lsStoryStage').getBoundingClientRect(); return { x: r.left, y: r.top }; })()")
     f0 = (await ev(pg, f"{ST}.debug.counters"))['fired']; t0 = (await ev(pg, f"{ST}.debug.tap.stats()"))
     await pg.touchscreen.tap(r['x'] + p['x'], r['y'] + p['y'])
