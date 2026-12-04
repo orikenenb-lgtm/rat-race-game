@@ -7,7 +7,7 @@
 // within a month of the branch's costs and local savings of four of the household's months. Every number is relative (`unitOf`, `growUnit`): no goal names a shekel amount. Texts are impersonal (G11).
 export const CHAPTER17_GOALS = Object.freeze([
   { id: 'voreal', kind: 'voreal', must: true, tracks: ['stability', 'career', 'business', 'assets'], keep: 'once', months: 12, sendUnits: 5, sendWords: 'חמישה',
-    text: 'שנה בשוק תנודתי: 12 חודשים ברצף שבהם הרווח הריאלי של הסניף בברזיל חיובי (אחרי מה שהאינפלציה לקחה), ובהם הועברו הביתה לפחות חמישה חודשי הוצאות של הבית, בתוך התקרה. דרך שנייה: 12 חודשים ברצף של רווח ריאלי חיובי, כשהכסף המקומי לא עומד בריאלים אלא בהפקדה צמודה, ויש בסניף חיסכון של חודשיים של הוצאות' },
+    text: 'שנה בשוק תנודתי: 12 חודשים ברצף שבהם הרווח הריאלי של הסניף בברזיל חיובי (אחרי מה שהאינפלציה לקחה), ובהם הועברו הביתה לפחות חמישה חודשי הוצאות של הבית, בתוך התקרה. דרך שנייה: 12 חודשים ברצף של רווח ריאלי חיובי, כשהכסף המקומי לא עומד בריאלים אלא בהפקדה צמודה, ויש בסניף חיסכון של כמעט חודשיים של הוצאות' },
   { id: 'voprice', kind: 'voprice', tracks: ['business', 'assets', 'career', 'stability'], keep: 'once', months: 6, band: 7,
     text: 'מחירים שעוקבים אחרי המדד: שישה חודשים ברצף שבהם המחירון של הסניף קרוב למדד, בטווח של {band} אחוזים' },
   { id: 'vohold', kind: 'vohold', tracks: ['stability', 'business', 'assets', 'career'], keep: 'once', months: 6,

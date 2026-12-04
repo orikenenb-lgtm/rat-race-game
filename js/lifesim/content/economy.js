@@ -267,7 +267,7 @@ export const ECON = Object.freeze({
       dist: { reachBp: [2800, 4000], marginBp: [1600, 1200], cutBp: [3000, 3000], term: [12, 24], penaltyMonths: [0, 6] },
       legal: { chanceBp: [0, 300, 500, 700], claimBp: [0, 10000, 22000, 40000], lawyerBp: 800, settleBp: 6000, fightBp: 2500, winBp: 4500, loseBp: 13000, defBp: 13000, answer: 2, verdictMonths: 3, levels: [200, 500] },
       exit: { saleBp: 10000, feeBp: 300 },
-      goal: { months: 12, revBp: 40000, altBp: 15000 },
+      goal: { months: 12, revBp: 40000, altBp: 18000 },
     },
     // chapter 17 (sim/volatile.js): a branch in a high-inflation economy with capital controls (the real). GAME ASSUMPTIONS, not law or advice; every amount is relative to the household's own month (`unit`).   [ch17]
     //   rate    the real in ppm of agorot per centavo at the opening (a hashed band), then a hashed monthly path that follows part of the inflation gap (passBp), has its own noise and a rare jump (more often down); never below floorBp of the start
@@ -290,7 +290,7 @@ export const ECON = Object.freeze({
       dep: { realBp: 40, taxBp: 1500, term: 6, penBp: 300 },
       hair: { bp: 3000 },
       parc: { shareBp: 4000, n: 3, volBp: 800 },
-      goal: { months: 12, repBp: 50000, idleBp: 8000, altBp: 20000, priceMonths: 6, priceBand: 700, holdMonths: 6 },
+      goal: { months: 12, repBp: 50000, idleBp: 8000, altBp: 18000, priceMonths: 6, priceBand: 700, holdMonths: 6 },
     },
     // chapter 9 (sim/family.js, sim/family_cost.js): a household with a child. GAME ASSUMPTIONS, not law or advice; the shekel amounts are in shekels (indexed to prices), the rest relative to the household's own month (`unit`).   [ch9]
     //   bands   the child's monthly cost by age in months (`to` = the first month of the next band): a baby, daycare, kindergarten, school; `blocks` = the time blocks the child takes from the month;  lifeBp = by lifestyle
