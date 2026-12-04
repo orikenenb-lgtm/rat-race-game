@@ -36,9 +36,9 @@ const keysOf = (st, id) => Object.keys(st.ledger.keys).filter((k) => k.includes(
   const p = clone(old); const a = clone(L.toSchema6(p)); ok(a.schema === 6 && !('contracts' in a), 'A toSchema6 is the state as schema 6 stored it');
   // rules ≤ 5 lives play exactly as before: a rules-6 life with no contract equals the same life on rules 5 apart from `rules`, `schema` and `contracts`
   const s5 = L.generateOpening(21, { bg: 'poor', rules: 5 }), s6 = L.generateOpening(21, { bg: 'poor', rules: 6 });
-  W.month(s5, W.steady, 40); W.month(s6, W.steady, 40);
+  W.month(s5, W.steady, 5); W.month(s6, W.steady, 5);      // 5 months: the pacing overrides (`r6` on a goal of chapter 2 on) cannot have bound yet
   const strip = (s) => { const c = clone(s); c.rules = 0; c.schema = 0; delete c.contracts; return J(c); };
-  eq(strip(s5) === strip(s6), true, 'A rules 6 plays as rules 5 until a chapter adds content (40 months)');
+  eq(strip(s5) === strip(s6), true, 'A rules 6 plays as rules 5 until a chapter adds content or a pacing override binds (5 months)');
 }
 
 const IDX = await import('../js/lifesim/content/chapters/index.js');

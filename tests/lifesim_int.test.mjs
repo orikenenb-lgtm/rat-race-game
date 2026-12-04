@@ -195,7 +195,7 @@ const openCh = (st, n) => { const w = st.world; for (let k = 2; k <= n; k++) { i
     const ve = viewOf(e); ok(ve && ve.place.env === 'flat-first' && ve.cast[0].g === 'f' && PLACE_CAST['flat-first'].f === 'friend-f', 'F a friend whose form is f opens the flat too, with the model friend-f'); }
   ok(Object.keys(STORY_PLACES).length === 8 && Object.keys(STORY_PLACES).every((id) => { const ev = Story.eventById(id), P = STORY_PLACES[id]; return ev && ev.cast.includes(P.who) && ['home-room', 'flat-first'].includes(P.env); }), 'F eight cards have a room (four each), and each casts the person the room shows');
   { const st = state('bill_empty'), c = G.storyCard(st); ok(c.bill && c.unpaid && c.choices.every((x) => !x.enabled), 'F (the bill card of the browser suite has nothing that can be chosen)'); }
-  { const st = state('ch3_status'), rows = G.boardView(st).chapter.rows; ok(st.world.chapter === 3 && rows.length === 7 && /ב־16 חודשי/.test(rows.find((r) => r.id === 'grow').text) && Story.peopleView(state('ch2_card')).length === 7, 'F (the chapter-3 save shows seven goals with fifteen months of growth; the chapter-2 life has seven people)'); }
+  { const st = state('ch3_status'), rows = G.boardView(st).chapter.rows; ok(st.world.chapter === 3 && rows.length === 7 && /בשישה חודשי/.test(rows.find((r) => r.id === 'grow').text) && Story.peopleView(state('ch2_card')).length === 7, 'F (the chapter-3 save shows seven goals with six months of growth on rules 6; the chapter-2 life has seven people)'); }
 }
 
 /* ------------------------------------------------------------------ G. wording of what was added */

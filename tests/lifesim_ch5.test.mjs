@@ -204,7 +204,7 @@ withSeam(() => {
     ok(gw.done.payroll != null, 'I twelve on-time months with an employee count the must goal (month ' + gw.done.payroll + ')'); ok(gw.done.tenure != null, 'I an employee who stayed twelve months counts');
     const rows = goalsOf(st, 5).rows; eq(rows.length, 6, 'I six counted goals'); eq(goalsOf(st, 5).need, 5, 'I five are needed');
     ok(rows.every((r) => r.text && !/[{}]/.test(r.text) && r.counts && r.progress), 'I every goal has a sentence, a rule of what counts and a progress line, with no raw token');
-    ok(rows.find((r) => r.id === 'grow').text.includes('12'), 'I the growth sentence takes its number from the data');
+    ok(rows.find((r) => r.id === 'grow').text.includes('6'), 'I the growth sentence takes its number from the data (rules 6: six months, r6)');
     const grow = CHAPTER5_GOALS.find((g) => g.id === 'grow'); ok(grow.floor5 && grow.ownOnly5 && grow.baseBp5 > 0 && CHAPTER5_GOALS.every((g) => !/₪|\d{3,}/.test(g.text)), 'I the thresholds are relative: no goal names a shekel amount');
     // a late month starts the run again
     const l = life(7, { cash: S(150000) }); SF.hire(l, 'f'); months(l, 5); ok(l.world.staff.c.paid >= 4, 'I a run of ' + l.world.staff.c.paid); toPayroll(l, true); eq(l.world.staff.c.paid, 0, 'I a late wage starts the run again');

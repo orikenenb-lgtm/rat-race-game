@@ -274,6 +274,12 @@
   "turns_to_ch16_median": 2688,
   "actions_to_ch16_median": 2688,
   "ch9_completed_pct_of_all": 35.5,
-  "ch16_completed_pct_of_all": 6.1
+  "ch16_completed_pct_of_all": 6.1,
+  "pctOfAllLivesDone": {
+   "ch9By180": 0.3,
+   "ch9By240": 3.8,
+   "ch16By300": 0,
+   "ch16By400": 0.5
+  }
  }
 }

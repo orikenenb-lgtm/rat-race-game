@@ -1112,3 +1112,10 @@ Worktree `/home/claude/wt-life-ch`. No chapter content; not pushed, no PR, not d
 - Real saves: `tools/lifesim-int2-saves.mjs` plays ONE life 4 → 16 (480 months max) and adds `meet_fr`, `meet_sc`, `meet_cm` (broker, `realtor-f`); `RR_EXTRA_SAVES` is gone. Balance signal: the bot reaches chapter 16 only at month 335 (seed 1 rich) to 470 (about 28–39 years of play); chapters 10–16 take 25–45 months each.
 - Screenshots 390×844 of the three cards: /home/claude/audit/shots/ch14-16/. Not done: re-balancing ch14–16 in the real order.
 
+
+## life-ch — pacing (2026-12-04, branch `work/life-ch`; not pushed, flag `lifesim` off)
+
+- Rules 6: turn length by chapter (5 / 10 / 15 / 30 days, `board.turnDaysOf`), quiet-stretch skip (`flow.skipQuiet`, button "לדלג עד ההחלטה הבאה" in the board view), `r6` goal overrides (shorter pure waits), quicker first offers of chapters 4–7, grey hair from 45.
+- Before → after (careful, 100 seeds × 5 tracks): ch9 300 → 210, ch16 448 → 336 (targets 180 / 300 not met), turns to ch16 2,688 → 1,035, quiet turns ≤ 23 % with the skip. Tables: data/pacing-before.json, pacing-after.json; 03-ECONOMY "Pacing".
+- golden rules 3/4/5 identical; golden rules 6 regenerated (unreleased). Tests: tests/lifesim_pacing.test.mjs, section `pacing` of lifesim_ui_e2e.py.
+- Not done: ch9 ≤ 180 / ch16 ≤ 300 (the tail of chapters 4–6 is the bot waiting for money or a draw), posture of the aged hero.

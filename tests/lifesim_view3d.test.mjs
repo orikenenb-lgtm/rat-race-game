@@ -46,7 +46,7 @@ const DIR = 'js/lifesim/view3d';
 for (const f of readdirSync(join(ROOT, DIR)).filter((n) => n.endsWith('.js'))) {
   const src = read(`${DIR}/${f}`);
   for (const m of src.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*)(['"])([^'"]+)\1/g)) {
-    const s = m[2]; const fine = s === 'three' || s.startsWith('three/addons/') || /^\.\/[a-z-]+\.js$/.test(s) || (f === 'qa-boot.js' && s === '../../flags.js');
+    const s = m[2]; const fine = s === 'three' || s.startsWith('three/addons/') || /^\.\/[a-z-]+\.js$/.test(s) || (f === 'qa-boot.js' && s === '../../flags.js') || s === '../content/aging.js';
     ok(fine, `${f} imports only three / its siblings (${s})`);
     if (s.startsWith('three/addons/')) ok(existsSync(join(ROOT, 'vendor/three/examples/jsm', s.slice(13))), `${s} is vendored`);
   }
