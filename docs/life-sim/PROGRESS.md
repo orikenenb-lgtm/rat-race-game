@@ -1064,3 +1064,12 @@ Worktree `/home/claude/wt-life-ch`. No chapter content; not pushed, no PR, not d
 - Goals `content/chapters/ch18.js`: 6, need 5, `must` = `qrep`; words `content/quality.js`; board panel `ls-ql`; square 10 (generic ring); decisions `ql-open` / `ql-set`.
 - Story: 14 base + 5 follow-ups (`events/ch18_*.js`), condition `ql:<name>`, number `qlRun`, effect `{ql:['inv',0|1]}` (CONTRACT-story v1.14). 3D: three meeting-room cards (supplier `buyer-m`, customer `realtor-f`, mentor), aged hero.
 - Tests: tests/lifesim_ch18.test.mjs (163); balance in 03-ECONOMY. Gaps: chapters 5, 6, 12, 16 stand-ins; greedy mixed/poor under 25 %.
+
+## life-ch20 — chapter 20 "צוות רחוק" (branch `work/life-ch20` from `work/life-ch18`, rules 6; not pushed, flag `lifesim` still off)
+
+- Engine `sim/remote.js` (+ leaf `sim/remote_cost.js`, state `world.rm`, clock item `rm-month`): a team in India, hired through an agency (wage + margin, 1-month notice) or directly (employer costs, payroll service, 2-month notice); output in delivered units with hashed quality variance; rupee payroll and a 2-month float through the fx helpers; the lead leaves at a hashed month (a raise helps).
+- Time: management is charged in time blocks (`time.js`, never the last free block; a missing block adds to the failure chance); a handover document (2 levels, 2-month lag) lowers blocks and errors; a wide overlap window cuts errors and costs one block until the process is written.
+- Interactions: business revenue (margin and units), arrangement (notice is an obligation), non-bank credit (monthly result is income), fx book (INR line). Probes: hire/fire loops, process toggling and reload re-rolls cannot make money (tests K, L, M).
+- Goals `content/chapters/ch20.js`: 6, need 5, `must` = `rmrun` (12 months, enough units, at most one block, or the open way); words `content/remote.js`; board panel `ls-rm`; square 19 (generic ring); decisions `rm-open` / `rm-set`.
+- Story: 14 base + 5 follow-ups (`events/ch20_*.js`), condition `rm:<name>`, number `rmRun`, effect `{rm:[…]}` (CONTRACT-story v1.15). 3D: four meeting-room/office cards (agency `buyer-m`, lead `local-m`, mentor, aged hero in the first call).
+- Tests: tests/lifesim_ch20.test.mjs (189); balance in 03-ECONOMY. Gaps: chapters 5, 6, 12, 16, 19 stand-ins (meet_rm save skipped where absent).
