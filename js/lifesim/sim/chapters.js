@@ -36,6 +36,7 @@ import { famCost } from './family_cost.js';
 import { lessonRun as supRun, profit as supProfit, monthPaid as supPaid, stateOf as supState, stockMonthsBp } from './supply.js';      // [ch10]
 import { unitOf } from './partnership.js';      // [ch10]
 import { start as recStart, through as recThrough, ready as recReady, stateOf as recState } from './recession.js';      // [ch11]
+import { start as fxStart, lessonRun as fxRun, lessonDone as fxDone, paidInvoices as fxPaidN, monthPaid as fxPaid, stateOf as fxState, result as fxResult } from './fx.js';      // [ch13]
 import { render, formOf } from '../lang.js';
 
 export { CHAPTERS, chapterOf, TRACKS, remember, goalsFor };
@@ -85,6 +86,8 @@ const HOLDS = {
   export: (st, g) => xpDone(st) >= g.orders,                       // [ch8] chapter 8 (sim/export.js): the `must` goal — three orders paid in full under terms that protected
   expo: (st, g, gw) => (gw.c.expo | 0) >= g.months,                // [ch8] a limit on what is owed without protection
   chain: (st, g) => supRun(st) >= g.months,                        // [ch10] chapter 10 (sim/supply.js): the `must` goal — a year of selling with no empty shelf, lean or cushioned
+  fxlimit: (st) => fxDone(st),                                     // [ch13] chapter 13 (sim/fx.js): the `must` goal — twelve months with the open exposure inside the limit that was set, or the open way that ended ahead
+  ukline: (st, g) => fxPaidN(st) >= g.invoices,                     // [ch13] invoices from London paid in pounds
   through: (st) => recThrough(st),                                 // [ch11] chapter 11 (sim/recession.js): the `must` goal — the twelve months of the hard year with no unpaid bill and no enforced arrangement, or credit that was used and repaid
   ready: (st) => recReady(st),                                     // [ch11] a committed line, or six months of the household's costs, on the day the downturn started
   margin: (st, g) => supProfit(st) >= g.units * unitOf(st),         // [ch10] the line's own profit, after every cost, relative to the household's own month
@@ -112,6 +115,7 @@ export function updateChapters(st, netSalary, missedNow, more = {}) {
     if (st.goals.completedMonth != null && w.opened[2] == null && chapterOf(2, st.rules).status === 'built') { openChapter(st, 2); out.opened = 2; }
     return out;
   }
+  if (w.opened[13] != null) fxStart(st);                           // [ch13] the pound positions' record (once)
   if (w.opened[11] != null) recStart(st);                          // [ch11] the hard year's record and its first month (once)
   if (w.opened[9] != null) famStart(st);                           // [ch9] the household record and its first month (once)
   const ch = chapterOf(w.chapter, st.rules), gw = w.goals[w.chapter]; if (!ch || !ch.goals || !gw) return out;
@@ -120,7 +124,7 @@ export function updateChapters(st, netSalary, missedNow, more = {}) {
   gw.c.clean = now.clean ? gw.c.clean + 1 : 0;
   if (mo.rent || biz) gw.c.second += 1;
   if (mo.abroad) gw.c.abroad += 1;
-  if ((netSalary > 0 ? 1 : 0) + (biz ? 1 : 0) + (mo.rent ? 1 : 0) + (xpPaid(st) ? 1 : 0) + (supPaid(st) ? 1 : 0) >= 2) gw.c.sources += 1;      // [ch8] an order abroad that paid this month is a source   [ch10] and so is the line from Spain that sold
+  if ((netSalary > 0 ? 1 : 0) + (biz ? 1 : 0) + (mo.rent ? 1 : 0) + (xpPaid(st) ? 1 : 0) + (supPaid(st) ? 1 : 0) + (fxPaid(st) ? 1 : 0) >= 2) gw.c.sources += 1;      // [ch8] an order abroad that paid this month is a source   [ch10] and so is the line from Spain that sold
   // one strong source: what work and business brought this month covered everything the household spent, 1.2 times over
   const sg = ch.goals.find((g) => g.strong4); if (sg && v4(st)) { const earned = netSalary + (more.bizNet | 0), spent = spentIn(st, st.month); if (earned > 0 && earned * 10000 >= spent * sg.strong4.bp) gw.c.strong = (gw.c.strong | 0) + 1; }
   if (mo.delegated || (w.bizProfit === st.month)) gw.c.lead += 1;
@@ -150,6 +154,9 @@ export function markBusiness(st, ran, profit) {
 }
 
 const PROGRESS = {
+  fxlimit: (st, g) => { const w = fxState(st), have = fxRun(st); return { have, need: g.months, unit: 'months', progress: w ? `חודשים ברצף בתוך המגבלה: ${Math.min(have, g.months)} מתוך ${g.months}` + (w.line ? ` · עכשיו: ${w.streak} ברצף · ${w.line.limit == null ? 'עוד לא נקבעה מגבלה' : 'מגבלה שנקבעה'}` : ' · עוד אין קו ללונדון') + (w.win ? (w.win.ok ? ' · השנה הפתוחה נגמרה ברווח' : ' · השנה הראשונה של הקו נגמרה בלי שהדרך הפתוחה התקיימה') : '') : 'עוד אין קו ללונדון',      // [ch13]
+    counts: `נספרים ${g.months} חודשים ברצף שבהם בסוף החודש החשיפה הפתוחה — הלירות שעוד יגיעו, ועוד הלירות בחשבון, פחות הלירות שעוד צריך לשלם, בלי מה שקבעת עליו שער או רצפה — לא עברה את המגבלה שנקבעה מראש, ושהיא לא יותר מחשבונית אחת של הקו. חודש מחוץ למגבלה מאפס את הרצף, וגם שינוי המגבלה. דרך שנייה: להשאיר את החשיפה פתוחה (מעל חשבונית אחת בלפחות שישה מתוך 12 החודשים הראשונים של הקו) ולסיים את החודש ה־12 עם תוצאה חיובית של הלירות, אחרי כל עמלות ההמרה, הקיבוע והפרמיות. נשאר לתמיד.` }; },
+  ukline: (st, g) => { const have = fxPaidN(st); return { have, need: g.invoices, unit: 'count', progress: `חשבוניות מלונדון ששולמו: ${Math.min(have, g.invoices)} מתוך ${g.invoices}`, counts: `נספרת חשבונית שהלקוח מלונדון שילם בלירות, והלירות הגיעו לחשבון (כשהן הומרו או כשהן נשארו בחשבון הלירות). ${g.invoices} כאלה נספרות לתמיד.` }; },
   through: (st, g) => { const r = recState(st), done = r ? r.done : 0, ok = recThrough(st); return { have: r ? r.done - r.dirty : 0, need: g.months, unit: 'months', progress: r ? `חודשי האטה שעברו: ${done} מתוך ${g.months} · בלי חשבון שלא שולם: ${r.done - r.dirty}` + (ok ? ' · נספר' : '') : 'ההאטה עוד לא התחילה',      // [ch11]
     counts: `נספר כשעברו ${g.months} חודשי ההאטה, וכל אחד מהם בלי חשבון שלא שולם ובלי הסדר חוב כפוי. דרך שנייה: אשראי של ממש (לפחות חצי חודש של הוצאות הבית) שנלקח ואוחזר כולו עד סוף ההאטה, בלי הסדר חוב כפוי בשום שלב ובלי חשבון שלא שולם בסוף.` }; },
   ready: (st) => { const r = recState(st); return { have: r && r.ready ? 1 : 0, need: 1, unit: 'count', progress: !r || r.ready == null ? 'ההאטה עוד לא התחילה' : r.ready ? 'היה מוכן' : 'לא הייתה מסגרת מסוכמת וגם לא כרית של שישה חודשים',      // [ch11]

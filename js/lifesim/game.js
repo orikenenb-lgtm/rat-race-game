@@ -29,6 +29,7 @@ import * as home from './sim/home.js';                                          
 import * as xp from './sim/export.js';                                              // [ch8]
 import * as sp from './sim/supply.js';                                              // [ch10]
 import * as rec from './sim/recession.js';                                         // [ch11]
+import * as fx from './sim/fx.js';                                                 // [ch13]
 import * as fam from './sim/family.js';                                             // [ch9]
 import * as FT from './content/family.js';                                          // [ch9]
 import { OPTION_NAME, OPTION_LINE } from './content/partnership.js';
@@ -36,7 +37,7 @@ import { DECISIONS as WORLD_DECISIONS } from './globe/decisions.js';
 import { worldView } from './globe/model.js';
 
 export const SCENES = Object.freeze({ shop, ...DESKS });                       // + the three desks of the first year (scenes/desk.js)
-export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers, ...invest.handlers, ...contracts.handlers, ...partnership.handlers, ...xp.handlers, ...sp.handlers, ...fam.handlers, ...rec.handlers });      // [ch8] [ch9] [ch11]
+export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers, ...invest.handlers, ...contracts.handlers, ...partnership.handlers, ...xp.handlers, ...sp.handlers, ...fam.handlers, ...rec.handlers, ...fx.handlers });      // [ch8] [ch9] [ch11] [ch13]
 
 /** Board-level decisions that need a confirmation (the same confirm → applying path as a scene decision). */
 const BOARD_DECISIONS = {
@@ -159,6 +160,18 @@ BOARD_DECISIONS['rec-line'] = { propose(st, args) { const size = args && args.si
 BOARD_DECISIONS['rec-line-end'] = { propose(st) { const lines = rec.cancelSheet(st); return lines ? rProposal('rlend:' + rec.lineLimit(st), 'rec-line-end', {}, 'לסגור את המסגרת', lines) : rRes({ ok: false, reason: 'in-use', text: 'אי אפשר לסגור את המסגרת עכשיו.' }); }, apply(st) { return rRes(rec.cancelLine(st)); } };
 BOARD_DECISIONS['rec-ask'] = { propose(st, args) { const id = args && typeof args.id === 'string' ? args.id : '', q = rec.askQuote(st, id); return q.ok ? rProposal('rask:' + id, 'rec-ask', { id }, 'לפנות ולבקש', rec.askSheet(st, q)) : rRes(q); }, apply(st, p) { return rRes(rec.ask(st, p.args.id)); } };
 BOARD_DECISIONS['rec-staff'] = { propose(st, args) { const mode = args && ['hours', 'release', 'restore'].includes(args.mode) ? args.mode : '', lines = rec.staffSheet(st, mode); return lines ? rProposal('rstaff:' + mode, 'rec-staff', { mode }, mode === 'restore' ? 'להחזיר הכול' : mode === 'hours' ? 'לקצר משמרות בהסכמה' : 'לסיים את העבודה של העובד', lines) : rRes({ ok: false, reason: 'late', text: 'אין החלטה כזאת עכשיו.' }); }, apply(st, p) { return rRes(rec.staff(st, p.args.mode)); } };
+/** Chapter 13 (sim/fx.js) [ch13]: the third currency's decisions — the line to London, its limit and settings, a forward / floor / ceiling on one invoice, closing a forward early, a conversion into or out of the pound account. Each one propose → confirm → apply once. */
+const fxProposal = (id, kind, args, label, lines) => ({ ok: true, proposal: { id, scene: 'board', instance: 'fx', kind, args, label, lines, cost: { money: 0, days: 0 }, confirm: true, exit: false } });
+const fxRes = (r) => (r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text });
+const fxN = (st) => (fx.stateOf(st) ? fx.stateOf(st).hn : 0);
+BOARD_DECISIONS['fx-open'] = { propose(st, args) { const size = args && args.size === 'b' ? 'b' : 'a', uk = !!(args && args.uk), lines = fx.openSheet(st, size, uk); if (!lines) return fxRes(fx.openQuote(st, size, uk)); return fxProposal('fxo:' + size + (uk ? 'u' : 'n') + ':' + fxN(st), 'fx-open', { size, uk }, 'לפתוח את הקו ללונדון', lines); }, apply(st, p) { return fxRes(fx.open(st, p.args.size, p.args.uk)); } };
+BOARD_DECISIONS['fx-set'] = { propose(st, args) { const what = args && ['limit', 'keep', 'uk', 'close'].includes(args.what) ? args.what : '', v = args ? args.value : null; if (!what || !fx.stateOf(st) || !fx.stateOf(st).line) return fxRes({ ok: false, reason: 'no-line', text: 'אין קו פתוח.' });
+    const label = { limit: 'לקבוע מגבלה', keep: 'לשנות מה קורה בקבלת הכסף', uk: 'לשנות מאיפה קונים', close: 'לסגור את הקו' }[what], lines = what === 'close' ? fx.closeSheet(st) : what === 'limit' ? ['המגבלה היא על החשיפה הפתוחה בסוף כל חודש: לירות שעוד יגיעו וכאלה שמוחזקות, פחות לירות שעוד צריך לשלם, בלי מה שקבעת עליו שער או רצפה.', 'חודש מחוץ למגבלה מאפס את הרצף, וגם שינוי שלה. המגבלה לא מונעת שום פעולה: היא רק מה שנספר.'] : what === 'keep' ? ['מה שישתנה: חשבוניות חדשות שישולמו אחרי האישור. המרה לשקלים עולה עמלה בכל חשבונית. השארה בחשבון הלירות לא עולה עמלה עכשיו, אבל הלירות נשארות חשופות לשער.'] : ['מה שישתנה: חשבוניות חדשות שיצאו אחרי האישור. ספק בבריטניה משלם בלירות ומאפשר לכסות לירות ביוצאות, והסחורה יקרה קצת יותר.'];
+    return fxProposal('fxs:' + what + ':' + String(v) + ':' + fxN(st), 'fx-set', { what, value: v }, label, lines); },
+  apply(st, p) { const { what, value } = p.args; return fxRes(what === 'limit' ? fx.setLimit(st, value === null || value === 'none' ? null : Number(value)) : what === 'keep' ? fx.setKeep(st, value) : what === 'uk' ? fx.setUk(st, !!value) : fx.closeLine(st)); } };
+BOARD_DECISIONS['fx-hedge'] = { propose(st, args) { const ref = args && typeof args.ref === 'string' ? args.ref : '', kind = args && args.kind === 'o' ? 'o' : 'f', lines = fx.hedgeSheet(st, ref, kind); if (!lines) return fxRes(fx.hedgeQuote(st, ref, kind)); return fxProposal('fxh:' + ref + kind + ':' + fxN(st), 'fx-hedge', { ref, kind }, kind === 'f' ? 'לקבע שער' : ref[0] === 'i' ? 'לקנות רצפת שער' : 'לקנות תקרת שער', lines); }, apply(st, p) { return fxRes(fx.hedge(st, p.args.ref, p.args.kind)); } };
+BOARD_DECISIONS['fx-unwind'] = { propose(st, args) { const ref = args && typeof args.ref === 'string' ? args.ref : '', lines = fx.unwindSheet(st, ref); if (!lines) return fxRes(fx.unwindQuote(st, ref)); return fxProposal('fxu:' + ref + ':' + fxN(st), 'fx-unwind', { ref }, 'לסגור את הקיבוע מוקדם', lines); }, apply(st, p) { return fxRes(fx.unwind(st, p.args.ref)); } };
+BOARD_DECISIONS['fx-convert'] = { propose(st, args) { const dir = args && args.dir === 'sell' ? 'sell' : 'buy', share = args && ['a', 'b', 'all'].includes(args.share) ? args.share : 'a', lines = fx.convertSheet(st, dir, share); if (!lines) return fxRes(fx.convertQuote(st, dir, share)); const w = fx.stateOf(st); return fxProposal('fxc:' + dir + share + ':' + w.n + ':' + w.acct.gbp, 'fx-convert', { dir, share }, dir === 'buy' ? 'לקנות לירות לחשבון' : 'להמיר לירות לשקלים', lines); }, apply(st, p) { return fxRes(fx.convert(st, p.args.dir, p.args.share)); } };
 /** Chapter 9 (sim/family.js) [ch9]: the household's decisions — a leave, a policy, the child's monthly deposit and taking it out, the family paper, ending a policy or the parents' help. Each one propose → confirm → apply once. */
 const fProposal = (id, kind, args, label, lines) => ({ ok: true, proposal: { id, scene: 'board', instance: 'family', kind, args, label, lines, cost: { money: 0, days: 0 }, confirm: true, exit: false } });
 const fRes = (r) => (r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text });
@@ -277,6 +290,7 @@ export function boardView(st) {
     ...(st.world && st.world.opened && st.world.opened[7] != null ? { home: home.view(st) } : {}),      // [ch7]
     ...(fam.stateOf(st) ? { family: fam.view(st) } : {}),      // [ch9]
     ...(rec.stateOf(st) ? { recession: rec.view(st) } : {}),      // [ch11]
+    ...(fx.stateOf(st) ? { fx: fx.view(st) } : {}),      // [ch13]
     ...(sp.opened(st) || (Array.isArray(st.contracts) && st.contracts.some((c) => c && c.kind === 'import')) ? { supply: sp.view(st) } : {}),      // [ch10]
     ...(xp.opened(st) || (Array.isArray(st.contracts) && st.contracts.some((c) => c && c.kind === 'export')) ? { xport: xp.view(st) } : {}),      // [ch8]
     ...(Array.isArray(st.contracts) && st.contracts.length ? (() => { const pv = partnership.view(st); return pv.active || pv.proposals.length ? { partnership: pv } : {}; })() : {}),

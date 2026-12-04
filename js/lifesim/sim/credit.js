@@ -16,6 +16,7 @@ import { stepNonbank, accrueCalled } from './nonbank.js';       // (a cycle: use
 import { receivables } from './export.js';                  // [ch8] (a cycle: used inside functions only)
 import { limitFor as recLimitFor, tightBp as recTight } from './recession.js';          // [ch11] (a cycle: used inside functions only)
 import { cover as supplyCover } from './supply.js';          // [ch10] (a cycle: used inside functions only)
+import { cover as fxCover } from './fx.js';                  // [ch13] (a cycle: used inside functions only)
 import { indexLoan } from './home.js';                          // [ch7] (a cycle: used inside functions only)
 
 const C = ECON.credit;
@@ -244,6 +245,7 @@ export function debtCover(st) {
   if (rulesOf(st).v5) c += assetsRealisable(st);                  // rules ≥ 5: a shop (or a share in one) at what closing it today would bring
   c += fundRealisable(st);
   c += receivables(st);                                           // [ch8] what clients abroad still owe, counted until it is written off
+  c += fxCover(st);                                               // [ch13] the pound account (net of the cost of selling) and the invoices from London, with a tenth off
   c += supplyCover(st);                                           // [ch10] the deposits with a supplier that would come back, and the stock, at a conservative value
   for (const p of w.props) { if (p.status === 'sold') continue; const l = p.loanId == null ? null : st.loans.find((x) => x.id === p.loanId); c += Math.max(0, propRealisable(st, p) - (l ? l.balance : 0)); }
   return c;

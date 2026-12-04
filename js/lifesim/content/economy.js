@@ -218,6 +218,17 @@ export const ECON = Object.freeze({
       lay: { chanceBp: 3000, at: 1, span: 5, perYear: 1, minMonths: 1, maxMonths: 6 },
       goal: { readyMonths: 4, creditBp: 5000 },
     },
+    // chapter 13 (sim/fx.js): a third currency, the pound. GAME ASSUMPTIONS, not law or advice; shekel amounts relative to the household's own month (`unit`). The pound's path is a pure function of the seed and the month (G7), loosely tied to the euro's own noise.   [ch13]
+    //   rate     start/mid/min/max in ppm (agorot for one penny), pull towards the middle, the month's own noise, the share (bp) of the euro's noise it follows, a rare jump (down more often than up); a conversion costs `spreadBp` each way
+    //   line     the London client: a monthly invoice of `sales` × the household's month, paid after `payM` months; the cost of what is sold is `costBp` of the sale in shekels, or `ukCostBp` paid in pounds `ukPayM` months after the invoice (a UK supplier: the natural hedge); the opening fee `openBp` of one invoice
+    //   fwd/opt  a forward on one invoice (fee = baseBp + perMonthBp × months left, on its value, never returned); a floor (sell) or a ceiling (buy) with a premium (baseBp + perMonthBp × months left) at `strikeBp` away from the day's rate; closing a forward early costs the fee again
+    //   goal     the lesson: `months` months with the net open exposure within the limit set (at most `limits[last]`), or the open-exposure way: `altOpen` of the first `months` over `altBp` and the result of the pound positions after every cost above zero
+    fx: {
+      rate: { start: 4700000, mid: 4700000, min: 3700000, max: 5700000, pullBp: 350, noiseBp: 300, eurBp: 5000, jumpDownBp: 300, jumpDownSize: 600, jumpUpBp: 150, jumpUpSize: 400, spreadBp: 120 },
+      line: { sales: { a: 6000, b: 12000 }, openBp: 100, payM: 3, costBp: 7500, ukCostBp: 7800, ukPayM: 2, maxOpen: 6 },
+      fwd: { baseBp: 40, perMonthBp: 25, unwindBp: 40 }, opt: { baseBp: 30, perMonthBp: 30, strikeBp: 150 },
+      limits: [5000, 10000], goal: { months: 12, altOpen: 6, altBp: 10000, ukLine: 6 },
+    },
     // chapter 9 (sim/family.js, sim/family_cost.js): a household with a child. GAME ASSUMPTIONS, not law or advice; the shekel amounts are in shekels (indexed to prices), the rest relative to the household's own month (`unit`).   [ch9]
     //   bands   the child's monthly cost by age in months (`to` = the first month of the next band): a baby, daycare, kindergarten, school; `blocks` = the time blocks the child takes from the month;  lifeBp = by lifestyle
     //   leave   parental leave: up to `maxMonths` months, booked while the child is younger than `maxAge` months, from next month; the pay slip is `payBp` of the usual gross in those months (reduced income, no illness)

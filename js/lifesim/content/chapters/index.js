@@ -16,6 +16,7 @@ import { CHAPTER8_GOALS } from './ch8.js';                       // [ch8]
 import { CHAPTER9_GOALS } from './ch9.js';                       // [ch9]
 import { CHAPTER10_GOALS } from './ch10.js';                     // [ch10]
 import { CHAPTER11_GOALS } from './ch11.js';                     // [ch11]
+import { CHAPTER13_GOALS } from './ch13.js';                     // [ch13]
 
 export { TRACKS };
 const planned = (n, name, country, adds, fromRules = null) => Object.freeze({ n, name, country, status: 'planned', needBp: 8000, goals: null, adds: Object.freeze([adds]), opens: Object.freeze([]), ...(fromRules ? { fromRules } : {}) });
@@ -42,7 +43,8 @@ export const CHAPTERS = Object.freeze([
   Object.freeze({ n: 11, name: 'שנה קשה', country: 'il', status: 'built', needBp: 8000, goals: CHAPTER11_GOALS, fromRules: 6, place: 'rec',      // [ch11]
     adds: Object.freeze(['מיתון: קווי אשראי, פיטורים, ומשא ומתן מחדש על חוזים.']), opens: Object.freeze([]) }),
   planned(12, 'רישיון', 'de', 'רגולציה: רישיונות, ביקורת ועלות העמידה בכללים.'),
-  planned(13, 'מטבע שלישי', 'uk', 'גידור מול חשיפה פתוחה: כמה עולה לקבע שער.'),
+  Object.freeze({ n: 13, name: 'מטבע שלישי', country: 'uk', status: 'built', needBp: 8000, goals: CHAPTER13_GOALS, fromRules: 6, place: 'fx',      // [ch13]
+    adds: Object.freeze(['גידור מול חשיפה פתוחה: כמה עולה לקבע שער.']), opens: Object.freeze([]) }),
   planned(14, 'זיכיון', 'ae', 'שם של מישהו אחר: דמי זיכיון, סטנדרטים ותלות בבעל המותג.'),
   planned(15, 'שוק גדול', 'us', 'גודל: סיכון משפטי, שותף מקומי ומימון צמיחה.'),
   planned(16, 'נדל"ן מסחרי', 'ca', 'שוכרים עסקיים: חוזים ארוכים ותלות בשוכר אחד גדול.'),
