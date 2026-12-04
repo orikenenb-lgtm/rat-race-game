@@ -221,7 +221,7 @@ export function createStage(host, opts = {}) {
     const list = (view.points || []).filter((p) => ANCHORS[p.anchor] && acts.has(p.action)).map((p) => ({ ...p, a: acts.get(p.action), spot: ANCHORS[p.anchor] }));
     list.push({ id: 'way-in', kind: 'way', label: 'להיכנס לחנות', anchor: 'way-in', action: null, a: null, spot: WAY_IN });
     const sig = list.map((p) => [p.id, p.action, p.a ? p.a.state : '', p.a ? p.a.reason || '' : '', p.label].join('~')).join('|');
-    if (sig === pointSig) return; pointSig = sig;
+    if (sig === pointSig) return; pointSig = sig; guard.changed();
     const focusId = document.activeElement && pointsEl.contains(document.activeElement) ? document.activeElement.dataset.point : null;
     pointsEl.replaceChildren(); points.clear(); menuSig = '~';
     for (const p of list) {
@@ -232,7 +232,7 @@ export function createStage(host, opts = {}) {
       const ic = el('span', 's3-ic', { 'aria-hidden': 'true' }); ic.textContent = st === 'blocked' ? '🔒' : ICON[p.kind] || '•';
       const lb = el('span', 's3-lb'); lb.textContent = p.label; b.append(ic, lb);
       if (st === 'done') { const ok = el('span', 's3-ok', { 'aria-hidden': 'true' }); ok.textContent = '✓'; b.append(ok); }
-      b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (guard.claimed(e)) return; usePoint(p.id, 'tap'); });   // [life-env3] a pointer's tap was already answered at pointerup (tap-guard.js)
+      b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (guard.claimed(e, true)) return; usePoint(p.id, 'tap'); });
       b.addEventListener('focus', () => { if (!locked()) caption(p.label + why, st === 'blocked' ? 'blocked' : 'near'); });
       const ld = el('i', 's3-ld', { 'aria-hidden': 'true' }); ld.hidden = true; b.hidden = true; pointsEl.append(ld, b); points.set(p.id, { ...p, el: b, ld, x: 0, y: 0, ax: 0, ay: 0, shown: false, inRange: false, inMenu: false, offered: false });
     }
@@ -403,14 +403,14 @@ export function createStage(host, opts = {}) {
   function layoutPoints() {
     const w = stageEl.clientWidth, h = stageEl.clientHeight, lock = locked(), near = lock ? null : nearestPoint(), placed = [], people = peopleBoxes(), menu = [];
     const hp = heroXZ(), list = [...points.values()].sort((a, b) => (near && a.id === near.id ? -1 : near && b.id === near.id ? 1 : Math.hypot(hp[0] - a.spot.stand[0], hp[1] - a.spot.stand[1]) - Math.hypot(hp[0] - b.spot.stand[0], hp[1] - b.spot.stand[1])));
-    const hold = guard.held();   // [life-env3] while a pointer is down no marker moves, appears or goes
+    const hold = guard.held(), gapOf = (pt, q) => (pt.kind === 'exit' || q.exit ? 78 : MIN_GAP);   // [life-env3] while a pointer is down no marker moves, appears or goes
     for (const pt of list) {
-      if (hold) { if (pt.shown) placed.push({ x: pt.x, y: pt.y }); continue; }
+      if (hold) { if (pt.shown) placed.push({ x: pt.x, y: pt.y, exit: pt.kind === 'exit' }); continue; }
       const offered = !lock && (S.mode === 'fixed' ? pt.spot.zone === S.zone : !!pt.action || S.zone === 'out') && !(pt.id === 'way-in' && S.zone === 'in');
       let spot = null; const a = offered ? proj(pt.spot.pos[0], pt.spot.pos[1], pt.spot.pos[2]) : null;
       if (a && a.x > -20 && a.x < w + 20 && a.y > -20 && a.y < h + 20) for (const o of OFFS) {
         const x = a.x + o[0], y = a.y + o[1]; if (x < 30 || x > w - 30 || y < 30 || y > h - 72) continue;
-        if (placed.some((q) => Math.hypot(q.x - x, q.y - y) < MIN_GAP) || people.some((b) => hits(x, y, b.body))) continue;
+        if (placed.some((q) => Math.hypot(q.x - x, q.y - y) < gapOf(pt, q)) || people.some((b) => hits(x, y, b.body))) continue;
         spot = { x, y }; break;
       }
       const show = !!spot; pt.offered = offered; pt.inMenu = offered && !spot; if (pt.inMenu) menu.push(pt);
@@ -418,7 +418,7 @@ export function createStage(host, opts = {}) {
       if (pt.shown !== show) { pt.shown = show; pt.el.hidden = !show; pt.ld.hidden = !show; if (!show && document.activeElement === pt.el && canvas) canvas.focus({ preventScroll: true }); }   // a point that leaves never takes the focus with it
       pt.inRange = offered && !!pt.action && inRange(pt);
       if (!show) continue;
-      placed.push(spot); guard.moved(pt, spot.x, spot.y); pt.x = spot.x; pt.y = spot.y; pt.ax = a.x; pt.ay = a.y;
+      placed.push({ ...spot, exit: pt.kind === 'exit' }); guard.moved(pt, spot.x, spot.y); pt.x = spot.x; pt.y = spot.y; pt.ax = a.x; pt.ay = a.y;
       pt.el.style.transform = `translate(${Math.round(spot.x)}px, ${Math.round(spot.y)}px)`; pt.el.dataset.near = near && near.id === pt.id ? '1' : '0'; pt.el.dataset.side = spot.x > w / 2 ? 'r' : 'l';
       const dx = a.x - spot.x, dy = a.y - spot.y, len = Math.max(0, Math.hypot(dx, dy) - HALF);
       pt.ld.style.width = Math.round(len) + 'px'; pt.ld.style.transform = `translate(${Math.round(spot.x)}px, ${Math.round(spot.y)}px) rotate(${Math.atan2(dy, dx).toFixed(3)}rad) translateX(${HALF}px)`;

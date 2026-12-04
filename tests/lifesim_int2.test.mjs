@@ -77,4 +77,55 @@ const ENVS = ['work-cafe', 'office-open', 'meet-room', 'lisbon-street', 'home-ne
   ok(G.claimed(up3) && !G.claimed(ev('click', 100, 50, 1, { detail: 1 })), 'T a click 600 ms after the marker\'s release is no longer claimed (the window still closes)');
   ok(!G.claimed(ev('click', 100, 50, 1, { detail: 0 })), 'T a click without a pointer (keyboard) is never claimed');
 }
+/* ------------------------------------------------------------------ X. [life-tap] a tap meant for an action never kicks the player out through the exit */
+{
+  let t = 5000; const L = {}, used = [];
+  const host = { addEventListener: (k, f) => { L[k] = f; }, removeEventListener() {}, getBoundingClientRect: () => ({ left: 0, top: 0 }) };
+  const pts = [{ id: 'pt-desk', kind: 'inspect', x: 100, y: 50, shown: true }, { id: 'pt-exit', kind: 'exit', x: 200, y: 50, shown: true }];
+  const G = createTapGuard(host, { points: () => pts, use: (id) => used.push(id), sensitive: (id) => id === 'pt-exit', now: () => t });
+  const ev = (type, x, y, id = 1, extra = {}) => ({ type, clientX: x, clientY: y, pointerId: id, button: 0, target: {}, ...extra });
+  const tap = (x, y, gap = 0) => { const d = ev('pointerdown', x, y), u = ev('pointerup', x, y); L.pointerdown(d); t += gap; L.pointerup(u); t += 5; return u; };
+  t += 1000;
+  // 1. the layout swaps the two markers just before the finger comes down where the action was: the action is what is hit (grace), never the exit
+  const d = pts[0], e = pts[1]; G.moved(d, 200, 50); d.x = 200; G.moved(e, 100, 50); e.x = 100;   // swapped
+  tap(100, 50);
+  eq(used, ['pt-desk'], 'X1 markers swapped a moment before the tap: the tap lands on the action it was aimed at, not on the exit that now stands there');
+  // 2. the marker set changes (built again) and the finger comes down on the exit within the quiet window: no exit
+  t += 1000; used.length = 0; G.changed(); t += 100; const up = tap(100, 50);
+  eq(used, [], 'X2 100 ms after the set of markers changed a tap on the exit is not taken');
+  ok(G.claimed(up) && G.stats().dropped === 1, 'X2 … and it is claimed (the stage does not walk, the click is swallowed)');
+  t += 600; tap(100, 50); eq(used, ['pt-exit'], 'X2 600 ms after the change the exit works');
+  // 3. the set changes between pointerdown and pointerup on the exit: dropped
+  t += 1000; used.length = 0; const d3 = ev('pointerdown', 100, 50), u3 = ev('pointerup', 100, 50); L.pointerdown(d3); t += 60; G.changed(); t += 20; L.pointerup(u3);
+  eq(used, [], 'X3 the markers changed while the finger was down on the exit: dropped');
+  // 4. the finger came down on the floor; an exit appears under it before the click: the click is swallowed; a keyboard click is not
+  t += 1000; L.pointerdown(ev('pointerdown', 300, 300)); L.pointerup(ev('pointerup', 300, 300));
+  ok(G.claimed(ev('click', 300, 300, 1, { detail: 1 }), true) && !G.claimed(ev('click', 300, 300, 1, { detail: 0 })), 'X4 a pointer\'s stray click is swallowed, a keyboard click (detail 0) never');
+  // 5. an action tap is not delayed by a change
+  t += 1000; used.length = 0; pts[0].x = 100; pts[1].x = 200; G.changed(); t += 10; tap(100, 50);
+  eq(used, ['pt-desk'], 'X5 an action marker is tappable at once after a change (only the exit sits out)');
+}
+/* ------------------------------------------------------------------ Y. [life-tap] the label, drift, feedback */
+{
+  let t = 9000; const L = {}, used = []; let pulsed = 0;
+  const host = { addEventListener: (k, f) => { L[k] = f; }, removeEventListener() {}, getBoundingClientRect: () => ({ left: 0, top: 0 }) };
+  const pts = [{ id: 'pt-desk', kind: 'inspect', x: 100, y: 50, shown: true, el: { id: 'desk' } }, { id: 'pt-exit', kind: 'exit', x: 220, y: 50, shown: true, el: { animate: () => { pulsed++; } } }];
+  const G = createTapGuard(host, { points: () => pts, use: (id) => used.push(id), now: () => t });
+  const ev = (type, x, y, extra = {}) => ({ type, clientX: x, clientY: y, pointerId: 1, button: 0, target: {}, ...extra });
+  // label: the finger is 60 px from the disc's middle, on the label span of the marker's button
+  const onLabel = { closest: (q) => (q === '.s3-pt' ? pts[0].el : null) };
+  L.pointerdown(ev('pointerdown', 160, 50, { target: onLabel })); const up = ev('pointerup', 160, 50, { target: onLabel }); L.pointerup(up); t += 5;
+  eq(used, ['pt-desk'], 'Y1 a tap on the label of a marker (outside its disc) fires that marker');
+  ok(G.claimed(up) && G.claimed(ev('click', 160, 50, { detail: 1 }), true), 'Y1 … and its click is swallowed once');
+  // drift: both markers follow the camera by 1-3 px a frame for a second; the exit still works at once
+  used.length = 0; t += 2000;
+  for (let i = 0; i < 60; i++) { t += 16; for (const p of pts) { G.moved(p, p.x + 2, p.y + 1); p.x += 2; p.y += 1; } }
+  const ex = pts[1]; L.pointerdown(ev('pointerdown', ex.x, ex.y)); L.pointerup(ev('pointerup', ex.x, ex.y)); t += 5;
+  eq(used, ['pt-exit'], 'Y2 markers drifting smoothly do not hold the exit back (also while drifting)');
+  // a jump of a slot (swap) does
+  used.length = 0; t += 1000; G.moved(pts[0], pts[0].x - 120, pts[0].y); pts[0].x -= 120; t += 50;
+  L.pointerdown(ev('pointerdown', ex.x, ex.y)); L.pointerup(ev('pointerup', ex.x, ex.y)); t += 5;
+  eq(used, [], 'Y3 a marker that jumped to another slot holds the exit back'); ok(pulsed === 1, 'Y3 … and the exit answers with one pulse');
+  t += 600; L.pointerdown(ev('pointerdown', ex.x, ex.y)); L.pointerup(ev('pointerup', ex.x, ex.y)); eq(used, ['pt-exit'], 'Y3 later it works');
+}
 done();
