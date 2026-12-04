@@ -11,7 +11,7 @@ const OPEN = 'ptn:open|ptn:active';
 export const CH4_BASE = Object.freeze([
   // ---------------------------------------------------------------- the offer
   { id: 'c4_partner_intro', kind: 'story', base: true, tone: 'good', feel: 'hope', title: 'מישהו שרוצה להיכנס',
-    when: { need: ['chapter>=4', '!ptn:active', '!ptn:open', '!flag:ptn_intro'], notWithin: { self: 5 } }, max: 3, weight: 9, cast: [], about: ['partner'], amounts: { coffee: 70 },
+    when: { need: ['chapter>=4', '!ptn:active', '!ptn:open', '!flag:ptn_intro'], notWithin: { self: 5 } }, max: 3, weight: 45, cast: [], about: ['partner'], amounts: { coffee: 70 },
     context: '{name:partner} {g.partner:מזמין|מזמינה} אותך לקפה. "אני רוצה להציע לך משהו, ואני רוצה שנכתוב את זה. לא כי אני לא {g.partner:סומך|סומכת} עליך. כי בעוד שנה כל אחד מהצדדים יזכור אחרת, ויהיה בטוח שהוא צודק."',
     choices: [
       { id: 'shop', kind: 'check', label: 'שותף בחנות: לבקש שני נוסחים להשוואה', need: ['biz'], later: 'אחד בכתב ואחד בלחיצת יד. הם יחכו לך בלוח, עם כל המספרים, ואף אחד לא חתום.',

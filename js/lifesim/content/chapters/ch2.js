@@ -13,6 +13,6 @@ export const CHAPTER2_GOALS = Object.freeze([
     text: 'כרית ביטחון: שלושה חודשי הוצאות בחשבון, ועוד שלושה חודשי עלויות קבועות לכל נכס — בלי מינוס' },
   { id: 'clean', kind: 'clean', tracks: ['stability'], keep: 'held', months: 12, regain: 3,
     text: '12 חודשים רצופים בפרק הזה בלי חשבון שלא שולם ובלי פיגור בהלוואה' },
-  { id: 'grow', kind: 'grow', tracks: ['assets', 'career'], keep: 'held', months: 6,
+  { id: 'grow', kind: 'grow', r6: { months: 4, text: 'השווי הנקי גדל בארבעה חודשי הוצאות מאז שהפרק נפתח' }, tracks: ['assets', 'career'], keep: 'held', months: 6,
     text: 'השווי הנקי גדל בשישה חודשי הוצאות מאז שהפרק נפתח' },
 ]);

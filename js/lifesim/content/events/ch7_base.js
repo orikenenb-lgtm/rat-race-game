@@ -9,7 +9,7 @@
 export const CH7_BASE = Object.freeze([
   // ---------------------------------------------------------------- the viewing
   { id: 'c7_open_house', kind: 'story', base: true, tone: 'neutral', feel: 'hope', title: 'בית פתוח',
-    when: { need: ['chapter>=7', '!hom:own', '!hom:viewed'] }, max: 2, weight: 14, cast: [], amounts: {},
+    when: { need: ['chapter>=7', '!hom:own', '!hom:viewed'] }, max: 2, weight: 40, cast: [], amounts: {},
     context: 'שלט צהוב על הגדר: "בית פתוח, היום עד שש". המתווכת מחכה בכניסה עם קלסר ירוק, ומציגה את הדירה כאילו זו הפעם הראשונה שהיא רואה אותה. "ארבעה חדרים, קומה שלישית, שכנים שקטים. שום הבטחה חוץ ממה שכתוב בדף. {g:תסתכל|תסתכלי} כמה שצריך."',
     choices: [
       { id: 'look', kind: 'check', label: 'להסתובב בדירה ולבדוק ברז, חלון וקיר', later: 'שעה בדירה. הדירה שבלוח היא הדירה הזאת, עם כל המספרים שלה.',
@@ -20,7 +20,7 @@ export const CH7_BASE = Object.freeze([
     ], wait: 1, default: 'leave' },
 
   { id: 'c7_bank_adviser', kind: 'story', base: true, tone: 'neutral', feel: 'doubt', title: 'דף אחד בבנק',
-    when: { need: ['chapter>=7', '!hom:own', 'hom:viewed', '!flag:hom_bank'] }, weight: 8, cast: [],
+    when: { need: ['chapter>=7', '!hom:own', 'hom:viewed', '!flag:hom_bank'] }, weight: 20, cast: [],
     context: 'בבנק מחכה דף אחד על השולחן. "שלושה מסלולים," אומר היועץ ומצביע. "בפריים, התשלום נקבע לפי הפריים של היום ועוד תוספת קבועה ("פריים ועוד X%"), והוא זז כשהפריים זז. בקבועה, התנאי נקבע היום ולא זז, ומתחילים גבוה יותר. בצמודה למדד מתחילים נמוך, והקרן עולה עם המחירים." "אני לא אגיד {g:לך|לך} מה לקחת. אני אגיד מה כל אחד עושה להחזר כשמשהו משתנה."',
     choices: [
       { id: 'sheet', kind: 'check', label: 'לבקש את המספרים של שלושת המסלולים', later: 'שעה של שאלות. אותם מספרים נמצאים גם בלוח, ליד הדירה.', effects: [{ time: 1 }, { flag: 'hom_bank' }, { flag: 'hom_tracks_seen' }] },

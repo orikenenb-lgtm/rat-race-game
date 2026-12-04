@@ -13,7 +13,7 @@ export const CHAPTER13_GOALS = Object.freeze([
     text: 'הקו ללונדון עבד: שש חשבוניות ששולמו בלירות והגיעו לחשבון' },
   { id: 'reserve', kind: 'reserve', tracks: ['stability'], keep: 'held', months: 12, propMonths: 1,
     text: 'כרית ביטחון: 12 חודשי הוצאות בחשבון, ועוד חודש של עלויות קבועות לכל נכס להשכרה, בלי מינוס' },
-  { id: 'clean', kind: 'clean', tracks: ['stability'], keep: 'held', months: 30, regain: 3,
+  { id: 'clean', kind: 'clean', r6: { months: 12, text: '12 חודשים רצופים בפרק הזה בלי חשבון שלא שולם ובלי פיגור בהלוואה' }, tracks: ['stability'], keep: 'held', months: 30, regain: 3,
     text: '30 חודשים רצופים בפרק הזה בלי חשבון שלא שולם ובלי פיגור בהלוואה' },
   { id: 'sources', kind: 'sources', tracks: ['assets', 'business', 'stability'], keep: 'once', sources: 2, months: 6, strong4: { months: 12, bp: 10000 },
     text: 'הכנסה שלא עומדת על רגל אחת: שישה חודשים עם שני מקורות הכנסה שונים (משכורת, עסק, לקוח מלונדון, שכר דירה), או שנה שבה מקור אחד מכסה את ההוצאות פי 1.2' },

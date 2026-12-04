@@ -33,7 +33,7 @@ export const CHAPTER3_GOALS = Object.freeze([
   // the chapter opened with (`baseBp5`: the goal is relative to the player's own starting point); family money that arrived
   // during the chapter is not growth. [life-tune] 14 → 16 months (03-ECONOMY §26, balance-log §10: the human-like styles
   // completed chapter 3 in 53–85 % with a middle background; the sentence takes the number from `months5`).
-  { id: 'grow', kind: 'grow', tracks: ['assets', 'career'], keep: 'held', months: 9, months5: 16, words: { 9: 'תשעה', 14: '־14', 15: '־15' }, floor5: true, ownOnly5: true, unit5: 'own', baseBp5: 10000,
+  { id: 'grow', kind: 'grow', r6: { months5: 6, baseBp5: 1000, words: { 6: 'שישה' }, text5: 'השווי הנקי גדל מאז שהפרק נפתח בשישה חודשי הוצאות, ולא פחות מ־10% ממה שהיה כשהפרק נפתח' }, tracks: ['assets', 'career'], keep: 'held', months: 9, months5: 16, words: { 9: 'תשעה', 14: '־14', 15: '־15' }, floor5: true, ownOnly5: true, unit5: 'own', baseBp5: 10000,
     text: 'השווי הנקי גדל ב{months} חודשי הוצאות מאז שהפרק נפתח',
     text5: 'השווי הנקי גדל מאז שהפרק נפתח ב{months} חודשי הוצאות, ולא פחות ממה שהיה כשהפרק נפתח' },
   { id: 'depth', kind: 'depth', rules: 4, tracks: ['career', 'business', 'assets'], keep: 'once', level: 3, cert: true, seniorMonths: 24, bizMonths: 24, bizProfitMonths: 12, rentMonths: 24,

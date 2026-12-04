@@ -9,7 +9,7 @@
 export const CH6_BASE = Object.freeze([
   // ---------------------------------------------------------------- the idea, the partner, the place
   { id: 'c6_idea', kind: 'story', base: true, tone: 'neutral', feel: 'hope', title: 'עוד מקום אחד', tags: ['branch'],
-    when: { need: ['chapter>=6', 'biz', 'brOpenable', '!brClosed'], notWithin: { self: 5 } }, weight: 9, max: 2, cast: ['regular'],
+    when: { need: ['chapter>=6', 'biz', 'brOpenable', '!brClosed'], notWithin: { self: 5 } }, weight: 35, max: 2, cast: ['regular'],
     context: 'לקוחה קבועה שואלת אם יש חנות גם בצד השני של העיר, כי שם היא גרה. אין. החנות עובדת, הצוות מסתדר, ובחשבון יש קצת יותר ממה שהיה. מקום שני הוא לא החנות הראשונה בעותק: הוא עוד שכירות, עוד מלאי, וצריך מישהו שיחליט שם כשבעל העסק נמצא במקום אחר.',
     choices: [
       { id: 'look', kind: 'time', label: 'לעבור על כמה מקומות פנויים (שעה)', later: 'שעה ברחובות. שני מקומות נראים אפשריים, ואחד מהם קרוב מדי לחנות.', effects: [{ time: 1 }, { flag: 'c6_idea' }] },
@@ -18,7 +18,7 @@ export const CH6_BASE = Object.freeze([
     ], wait: 1, default: 'wait' },
 
   { id: 'c6_partner_view', kind: 'story', base: true, tone: 'neutral', feel: 'doubt', title: 'מה השותף אומר על סניף', tags: ['branch', 'partner'],
-    when: { need: ['chapter>=6', 'ptn:active', 'ptn:shop', 'flag:c6_idea', '!branch', '!flag:c6_pv'], notWithin: { self: 6 } }, weight: 10, max: 1, cast: ['partner'], about: ['partner'], amounts: { fee: 7500 },
+    when: { need: ['chapter>=6', 'ptn:active', 'ptn:shop', 'flag:c6_idea', '!branch', '!flag:c6_pv'], notWithin: { self: 6 } }, weight: 30, max: 1, cast: ['partner'], about: ['partner'], amounts: { fee: 7500 },
     context: '{name:partner} שמע על הרעיון לסניף שני. "ההסכם שלנו הוא על העסק", {g.partner:הוא אומר|היא אומרת}. "אם יש עוד מקום, או שהוא חלק מההסכם, או שמסכמים עכשיו משהו אחר. אחר כך כבר קשה להסכים." מה שנאמר כאן נשאר בזיכרון של שני הצדדים, גם אם לא נכתב.',
     choices: [
       { id: 'all', kind: 'other', label: 'הסניף נכנס להסכם, עם אותו חלק', later: 'השותף לוקח את אותו אחוז גם מהרווח של הסניף, כשיש רווח. בהפסד אין חלק, ואין גם החזר.', effects: [{ flag: 'c6_pv' }, { trust: ['partner', 1] }, { mem: ['partner', 'branch_in_deal'] }] },
@@ -27,7 +27,7 @@ export const CH6_BASE = Object.freeze([
     ], wait: 1, default: 'open' },
 
   { id: 'c6_where', kind: 'story', base: true, tone: 'neutral', feel: 'hope', title: 'שני מקומות פנויים', tags: ['branch'],
-    when: { need: ['chapter>=6', 'biz', 'brFree', 'flag:c6_idea'], notWithin: { self: 4 } }, weight: 12, max: 3, cast: ['lessor'], about: ['lessor'],
+    when: { need: ['chapter>=6', 'biz', 'brFree', 'flag:c6_idea'], notWithin: { self: 4 } }, weight: 35, max: 3, cast: ['lessor'], about: ['lessor'],
     context: '{name:lessor} {g.lessor:מראה|מראה} שני מקומות. הראשון ברחוב ליד החנות: שכירות נמוכה יותר, לקוחות מוכרים, ו{g.lessor:הוא אומר|היא אומרת} בגלוי שחלק מהם כבר קונים אצלך. השני בשכונה אחרת, עם חניה: שכירות גבוהה יותר, המחזור יכול להיות גדול יותר, וכל ביקור שם עולה זמן נסיעה. בשניהם: פיקדון של שלושה חודשי שכירות שחוזר, התאמה שלא חוזרת, ומחזור שמתחיל נמוך (הנחת סימולציה).',
     choices: [
       { id: 'near', kind: 'money', label: 'לשכור ברחוב ליד החנות', later: 'קרוב: אפשר לקפוץ בהפסקה. ומי שקונה אצלך כבר יכול לקנות שם, במקום כאן.',
@@ -39,7 +39,7 @@ export const CH6_BASE = Object.freeze([
 
   // ---------------------------------------------------------------- who decides when the owner is not there
   { id: 'c6_manager', kind: 'story', base: true, tone: 'neutral', feel: 'doubt', title: 'מי מחליט בסניף', tags: ['branch', 'hire'],
-    when: { need: ['chapter>=6', 'branch', 'brNoMgr'], notWithin: { self: 5 } }, weight: 12, max: 3, cast: ['staffa', 'staffb'], amounts: { fee: 1800 },
+    when: { need: ['chapter>=6', 'branch', 'brNoMgr'], notWithin: { self: 5 } }, weight: 35, max: 3, cast: ['staffa', 'staffb'], amounts: { fee: 1800 },
     context: 'בסניף יש מי שפותח בבוקר ומי שעומד מאחורי הדלפק, אבל כשצריך להחליט, להחזיר סחורה, להוריד מחיר או להגיד לספק כן, אין שם אף אחד שמחליט. מי שנמצא שם רק לעתים, מתקשר ומחליט מרחוק. אפשר למנות מנהל מהצוות של החנות הראשונה, עם תוספת שכר, ואז החנות הראשונה נשארת בלי העובד הזה.',
     choices: [
       { id: 'f', kind: 'money', label: 'למנות את העובדת למנהלת הסניף', need: ['brCanMgr:f'], later: 'עובדת מהחנות הראשונה עוברת לשם, עם תוספת שכר. היא מכירה את הלקוחות פחות מהמנהל המנוסה, ולומדת תוך כדי תנועה.',

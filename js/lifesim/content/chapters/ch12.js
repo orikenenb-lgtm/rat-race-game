@@ -13,7 +13,7 @@ export const CHAPTER12_GOALS = Object.freeze([
     text: 'תעודת מוצר לאיחוד האירופי בתוקף שישה חודשים, כדי שמשלוח לא ייעצר בגבול' },
   { id: 'reserve', kind: 'reserve', tracks: ['stability'], keep: 'held', months: 10, propMonths: 3,
     text: 'כרית ביטחון: 10 חודשי הוצאות בחשבון, ועוד שלושה חודשים של עלויות קבועות לכל נכס להשכרה, בלי מינוס' },
-  { id: 'clean', kind: 'clean', tracks: ['stability'], keep: 'held', months: 36, regain: 3,
+  { id: 'clean', kind: 'clean', r6: { months: 12, text: '12 חודשים רצופים בפרק הזה בלי חשבון שלא שולם ובלי פיגור בהלוואה' }, tracks: ['stability'], keep: 'held', months: 36, regain: 3,
     text: '36 חודשים רצופים בפרק הזה בלי חשבון שלא שולם ובלי פיגור בהלוואה' },
   { id: 'build', kind: 'grow', tracks: ['stability', 'assets', 'business', 'career'], keep: 'held', months: 0, months5: 0, floor5: true, ownOnly5: true, unit5: 'own', baseBp5: 900,
     text: 'השווי הנקי גדל מאז שהפרק נפתח', text5: 'השווי הנקי גדל מאז שהפרק נפתח' },

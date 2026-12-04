@@ -85,6 +85,9 @@ export function table(raw, sched = 'engine', quietTurns = 2) {
   out.cumulative = cum;
   const ch = (n) => chapters[n - 1];
   out.headline = { month_done9_median: ch(9).doneMonthMedian, month_done16_median: ch(16).doneMonthMedian, turns_to_ch16_median: cum.toEndOfCh16.turnsMedian, actions_to_ch16_median: cum.toEndOfCh16.actionsMedian, ch9_completed_pct_of_all: Math.round(ch(9).completed * 1000 / raw.lives.length) / 10, ch16_completed_pct_of_all: Math.round(ch(16).completed * 1000 / raw.lives.length) / 10 };
+  // the share of ALL lives (a life that never got there counts as not done) that has finished the chapter by a month: the table's medians are over the lives that did
+  const by = (n, m) => Math.round(raw.lives.filter((l) => l.done[n] != null && l.done[n] <= m).length * 1000 / Math.max(1, raw.lives.length)) / 10;
+  out.headline.pctOfAllLivesDone = { ch9By180: by(9, 180), ch9By240: by(9, 240), ch16By300: by(16, 300), ch16By400: by(16, 400) };
   return out;
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

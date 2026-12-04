@@ -11,7 +11,7 @@
 export const CH5_BASE = Object.freeze([
   // ---------------------------------------------------------------- a place to employ in
   { id: 'c5_stall', kind: 'story', base: true, tone: 'neutral', feel: 'hope', title: 'דוכן קטן',
-    when: { need: ['chapter>=5', 'canStall', 'cash>=12000'], notWithin: { self: 4 } }, weight: 7, max: 3, cast: [], amounts: { price: 7500 },
+    when: { need: ['chapter>=5', 'canStall', 'cash>=12000'], notWithin: { self: 4 } }, weight: 40, max: 3, cast: [], amounts: { price: 7500 },
     context: 'שכן מהשוק מוכר את הדוכן שלו: מדפים, שלט, שכירות לשנה קדימה ומלאי של חודש. בסביבות {amt:price}. "זה לא הרבה, אבל מהיום הראשון זה שלך." כדי להעסיק מישהו צריך קודם מקום שיש בו עבודה.',
     choices: [
       { id: 'open', kind: 'money', label: 'לקנות את הדוכן', later: 'הדוכן לא מרוויח מעצמו. הוא צריך זמן, ובשלב מסוים גם עוד זוג ידיים.', effects: [{ staff: ['stall'] }, { flag: 'stall_open' }] },
@@ -21,7 +21,7 @@ export const CH5_BASE = Object.freeze([
 
   // ---------------------------------------------------------------- hiring
   { id: 'c5_interview_f', kind: 'story', base: true, tone: 'neutral', feel: 'hope', title: 'ראיון בחנות', tags: ['hire'],
-    when: { need: ['chapter>=5', 'biz', 'staffFree:f', 'cash>=4000'], notWithin: { self: 5 } }, weight: 7, max: 3, cast: ['staffa'], amounts: { fee: 1800 },
+    when: { need: ['chapter>=5', 'biz', 'staffFree:f', 'cash>=4000'], notWithin: { self: 5 } }, weight: 35, max: 3, cast: ['staffa'], amounts: { fee: 1800 },
     context: '{name:staffa} {g.staffa:הגיע|הגיעה} לראיון בחנות, עם סינר מקופל על הזרוע. {g.staffa:הוא עבד|היא עבדה} שנתיים בבית קפה ו{g.staffa:יכול|יכולה} לבוא ארבעה ימים בשבוע. "אני לא {g.staffa:מחפש|מחפשת} ללמוד אצלך הכול. אני {g.staffa:רוצה|רוצה} לדעת שמה שסוכם מגיע בזמן."',
     choices: [
       { id: 'hire', kind: 'money', label: 'להעסיק, עם שלושה חודשי ניסיון', later: 'שכר ברוטו, ועוד אחוזים על המעסיק, כל חודש, גם בחודש חלש. הפרטים בכתב לפני החתימה. ({amt:fee} דמי גיוס)',
@@ -32,7 +32,7 @@ export const CH5_BASE = Object.freeze([
     ], wait: 1, default: 'later' },
 
   { id: 'c5_interview_m', kind: 'story', base: true, tone: 'neutral', feel: 'doubt', title: 'מנהל משמרות עם ניסיון', tags: ['hire'],
-    when: { need: ['chapter>=5', 'biz', 'staffFree:m', 'cash>=7000'], notWithin: { self: 6 } }, weight: 4, max: 3, cast: ['staffb'], amounts: { fee: 3200 },
+    when: { need: ['chapter>=5', 'biz', 'staffFree:m', 'cash>=7000'], notWithin: { self: 6 } }, weight: 35, max: 3, cast: ['staffb'], amounts: { fee: 3200 },
     context: '{name:staffb} {g.staffb:מגיע|מגיעה} עם המלצה משני מקומות, ושנים של ניהול משמרות. {g.staffb:הוא אומר|היא אומרת}: "אני {g.staffb:יודע|יודעת} לנהל חנות בלי שתעמדו מעליי. זה עולה יותר. ומי שמחזיק את הכול, צריך לדעת שמחזיקים אותו בחזרה."',
     choices: [
       { id: 'hire', kind: 'money', label: 'להעסיק כמנהל משמרות', later: 'שכר גבוה בהרבה מעובד חדש. בחנות קטנה ההחזר ממנו לא מובטח: מה שמשתחרר זה הזמן שלך.',

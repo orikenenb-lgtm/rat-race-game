@@ -14,10 +14,10 @@ export const CHAPTER8_GOALS = Object.freeze([
     text: 'חשיפה מוגבלת: שישה חודשים שבהם מה שלקוחות חייבים לך ועוד לא שולם, בלי מכתב אשראי ובלי שער קבוע, לא עבר ארבעה חודשי הוצאות של הבית' },
   { id: 'reserve', kind: 'reserve', tracks: ['stability'], keep: 'held', months: 6, propMonths: 1,
     text: 'כרית ביטחון: שישה חודשי הוצאות בחשבון, ועוד חודש של עלויות קבועות לכל נכס להשכרה, בלי מינוס' },
-  { id: 'clean', kind: 'clean', tracks: ['stability'], keep: 'held', months: 24, regain: 3,
+  { id: 'clean', kind: 'clean', r6: { months: 12, text: '12 חודשים רצופים בפרק הזה בלי חשבון שלא שולם ובלי פיגור בהלוואה' }, tracks: ['stability'], keep: 'held', months: 24, regain: 3,
     text: '24 חודשים רצופים בפרק הזה בלי חשבון שלא שולם ובלי פיגור בהלוואה' },
   { id: 'sources', kind: 'sources', tracks: ['assets', 'business', 'stability'], keep: 'once', sources: 2, months: 9, strong4: { months: 12, bp: 12000 },
     text: 'הכנסה שלא עומדת על רגל אחת: תשעה חודשים עם שני מקורות הכנסה שונים (משכורת, עסק, הזמנה מעבר לים, שכר דירה), או שנה שבה מקור אחד מכסה את ההוצאות פי 1.2' },
-  { id: 'grow', kind: 'grow', tracks: ['assets', 'career'], keep: 'held', months: 6, months5: 6, words: { 6: 'שישה' }, floor5: true, ownOnly5: true, unit5: 'own', baseBp5: 7500,
+  { id: 'grow', kind: 'grow', r6: { baseBp5: 3000, text5: 'השווי הנקי גדל מאז שהפרק נפתח ב{months} חודשי הוצאות, ולא פחות מ־30% ממה שהיה כשהפרק נפתח' }, tracks: ['assets', 'career'], keep: 'held', months: 6, months5: 6, words: { 6: 'שישה' }, floor5: true, ownOnly5: true, unit5: 'own', baseBp5: 7500,
     text: 'השווי הנקי גדל ב{months} חודשי הוצאות מאז שהפרק נפתח', text5: 'השווי הנקי גדל מאז שהפרק נפתח ב{months} חודשי הוצאות, ולא פחות ממה שהיה כשהפרק נפתח' },
 ]);
