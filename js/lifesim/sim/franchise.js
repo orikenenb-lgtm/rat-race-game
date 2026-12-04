@@ -150,7 +150,7 @@ function amounts(st, c, f, k) {
   const T = pctBp(pctBp(pctBp(pctBp(idx(f.T), reg), season), ramp), terr), goods = pegAed(pegUsd(pctBp(T, C.size.goodsBp)));
   return { T, goods, run: idx(f.run), up: idx(f.up[f.std]), roy: pctBp(T, f.royBp), levy: pctBp(T, f.levyBp), dem: pctBp(pctBp(reg, season), terr) };
 }
-function failBp(f) { const A = X().aud, win = (f.stdH + 'llllll').slice(0, 6), full = [...win].filter((x) => x === 'f').length; return A.full + floorMulDiv(A.lean - A.full, 6 - full, 6); }
+export function failBp(f) { const A = X().aud, win = (f.stdH + 'llllll').slice(0, 6), full = [...win].filter((x) => x === 'f').length; return A.full + floorMulDiv(A.lean - A.full, 6 - full, 6); }
 function auditUnit(st, w, c, f, k) {
   const A = X().aud, bad = draw(st, 'fr:aud:' + c.id + ':' + k) * 10000 < failBp(f);
   f.aud.push([k, bad ? 0 : 1]); if (f.aud.length > 12) f.aud.shift();
@@ -252,7 +252,7 @@ function stepFe(st, w, c) {
   const k = ++f.k, idx = (x) => mulDiv(x, st.macro.cpiPpm, f.cpi0), reg = ECON.v5.bizDemandBp[st.macro.regime] || 10000, season = 10000 + Math.round((draw(st, 'fr:s:' + c.id + ':' + k) * 2 - 1) * C.size.seasonBp), ramp = k <= C.size.ramp.length ? C.size.ramp[k - 1] : 10000;
   const T = pctBp(pctBp(pctBp(idx(f.T), reg), season), ramp), roy = toLocal(pctBp(T, f.royBp), spot(st)), fixing = f.fix != null && k <= f.fix, third = (bp) => (fixing ? Math.floor(bp / 3) : bp), memo = 'זיכיון שניתן — ' + (c.label || 'העסק');
   const late = draw(st, 'fr:late:' + c.id + ':' + k) * 10000 < third(L.lateBp[f.q]), inc = draw(st, 'fr:inc:' + c.id + ':' + k) * 10000 < third(L.incBp[f.q]);
-  const sup = pctBp(f.U0, f.support); pay(st, key(st, c, k, 'sup'), 'franchise-lic', memo + ' — תמיכה במפעיל', 'X:fr:cost', sup); let net = -sup;
+  const sup = f.support; pay(st, key(st, c, k, 'sup'), 'franchise-lic', memo + ' — תמיכה במפעיל', 'X:fr:cost', sup); let net = -sup;
   if (late) { f.owed += roy; f.late += 1; f.run0 = 0; hist(st, w, 'late', roy); }
   else {
     const got = roy + f.owed, fee = feeBp(got, C.rate.spreadBp), tax = taxOn(Math.max(0, got - fee - sup)), cash = got - fee;
