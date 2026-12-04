@@ -435,7 +435,7 @@ function scStep(st, style, mem) {
 function voStep(st, style, mem) {
   const w = st.world; if (!w.opened || w.opened[17] == null) return; VOL.start(st);
   const f = VOL.stateOf(st); if (!f) return; const outgo = Math.max(1, L.view(st).outgo), cash = st.household.cash, ra = (t) => whim(st, t), v = () => VOL.view(st);
-  if (!f.lv && !f.sold) { const k = style === 'cautious' ? 10 : style === 'steady' ? 8 : style === 'greedy' ? 2 : 3; if (cash > outgo * k && !st.arrangement && (style !== 'random' || ra('vo0') < 0.5) && VOL.openQuote(st).ok && cash - VOL.openQuote(st).total >= outgo * (style === 'cautious' ? 5 : style === 'steady' ? 4 : 1) && VOL.open(st).ok) mem.voo = st.month; return; }
+  if (!f.lv && !f.sold) { const k = style === 'cautious' ? 10 : style === 'steady' ? 9 : style === 'greedy' ? 2 : 3; if (cash > outgo * k && !st.arrangement && (style !== 'random' || ra('vo0') < 0.5) && VOL.openQuote(st).ok && cash - VOL.openQuote(st).total >= outgo * (style === 'cautious' || style === 'steady' ? 5 : 1) && VOL.open(st).ok) mem.voo = st.month; return; }
   if (!f.lv) return;
   const view = v(), rp = view.rp, ctl = view.limit;
   if (style !== 'random' || ra('vor' + st.month) < 0.3) { if (rp < (style === 'spender' ? 8300 : 9400) && (style !== 'spender' || ra('vsp' + st.month) < 0.4) && VOL.repriceQuote(st, style === 'greedy' ? 'plus' : 'cpi').ok && VOL.reprice(st, style === 'greedy' ? 'plus' : 'cpi').ok) mem.vor = (mem.vor || 0) + 1; }
@@ -444,10 +444,10 @@ function voStep(st, style, mem) {
   const rep = (sh) => { if (VOL.repQuote(st, sh).ok && VOL.repatriate(st, sh).ok) mem.vorep = (mem.vorep || 0) + 1; }, dep = (sh) => { if (VOL.depQuote(st, sh).ok && VOL.deposit(st, sh).ok) mem.vodep = (mem.vodep || 0) + 1; };
   const cashIls = view.cash.ils, warn = ctl.state !== 'normal' || !!ctl.notice;
   if (style === 'cautious' || style === 'steady') {
-    if (f.sweep === 0) VOL.sweepSet(st, style === 'cautious' ? 5000 : 2500);
-    if (warn && cashIls > outgo * 0.5) { rep('all'); dep('all'); } else if (cashIls > outgo * (style === 'cautious' ? 1.5 : 2.5)) { rep(style === 'cautious' ? 'b' : 'a'); if (VOL.stateOf(st).cash > 0 && view.cash.ils > outgo * 3) dep('b'); }
+    if (f.sweep === 0) VOL.sweepSet(st, 5000);
+    if (warn && cashIls > outgo * 0.5) { rep('all'); dep('all'); } else if (cashIls > outgo * 2) { rep('a'); if (VOL.stateOf(st).cash > 0 && view.cash.ils > outgo * 3) dep('b'); }
   } else if (style === 'spender') { if (st.month % 2 === 0) rep('all'); }
-  else if (style === 'greedy') { if (cashIls > outgo * 1.2) dep('all'); }
+  else if (style === 'greedy') { if (cash < outgo * 3) rep('b'); else if (cashIls > outgo * 0.25) dep('all'); }
   else { const r = ra('vom' + st.month); if (r < 0.2) rep('b'); else if (r < 0.35) dep('b'); else if (r < 0.4) VOL.sweepSet(st, 2500); }
   if (f.dep && (style === 'greedy' || style === 'spender') && f.cash <= 0 && f.last && f.last.real < 0 && VOL.wdrQuote(st).ok && !VOL.wdrQuote(st).early) VOL.withdraw(st);
 }

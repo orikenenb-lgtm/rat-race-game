@@ -6,9 +6,9 @@
 // twelve months in a row of a positive REAL profit with at least three of the household's own months sent home in them — or, the way for a life that keeps its money local, twelve months in a row of a positive real profit with idle plain money
 // within a month of the branch's costs and local savings of four of the household's months. Every number is relative (`unitOf`, `growUnit`): no goal names a shekel amount. Texts are impersonal (G11).
 export const CHAPTER17_GOALS = Object.freeze([
-  { id: 'voreal', kind: 'voreal', must: true, tracks: ['stability', 'career', 'business', 'assets'], keep: 'once', months: 12,
-    text: 'שנה בשוק תנודתי: 12 חודשים ברצף שבהם הרווח הריאלי של הסניף בברזיל חיובי (אחרי מה שהאינפלציה לקחה), ובהם הועברו הביתה לפחות שלושה חודשי הוצאות של הבית, בתוך התקרה. דרך שנייה: 12 חודשים ברצף של רווח ריאלי חיובי, כשהכסף המקומי לא עומד בריאלים אלא בהפקדה צמודה, ויש בסניף חיסכון של ארבעה חודשי הוצאות' },
-  { id: 'voprice', kind: 'voprice', tracks: ['business', 'assets', 'career', 'stability'], keep: 'once', months: 6, band: 9,
+  { id: 'voreal', kind: 'voreal', must: true, tracks: ['stability', 'career', 'business', 'assets'], keep: 'once', months: 12, sendUnits: 5, sendWords: 'חמישה',
+    text: 'שנה בשוק תנודתי: 12 חודשים ברצף שבהם הרווח הריאלי של הסניף בברזיל חיובי (אחרי מה שהאינפלציה לקחה), ובהם הועברו הביתה לפחות חמישה חודשי הוצאות של הבית, בתוך התקרה. דרך שנייה: 12 חודשים ברצף של רווח ריאלי חיובי, כשהכסף המקומי לא עומד בריאלים אלא בהפקדה צמודה, ויש בסניף חיסכון של חודשיים של הוצאות' },
+  { id: 'voprice', kind: 'voprice', tracks: ['business', 'assets', 'career', 'stability'], keep: 'once', months: 6, band: 7,
     text: 'מחירים שעוקבים אחרי המדד: שישה חודשים ברצף שבהם המחירון של הסניף קרוב למדד, בטווח של {band} אחוזים' },
   { id: 'vohold', kind: 'vohold', tracks: ['stability', 'business', 'assets', 'career'], keep: 'once', months: 6,
     text: 'כסף שלא עומד בחוץ: שישה חודשים ברצף שבהם הריאלים שעומדים בסניף בלי ריבית הם פחות מחודש וקצת של עלויות הסניף' },
@@ -16,6 +16,6 @@ export const CHAPTER17_GOALS = Object.freeze([
     text: 'כרית ביטחון: 6 חודשי הוצאות בחשבון, ועוד חודשיים של עלויות קבועות לכל נכס להשכרה, בלי מינוס' },
   { id: 'sources', kind: 'sources', tracks: ['assets', 'business', 'stability'], keep: 'once', sources: 2, months: 6, strong4: { months: 12, bp: 10000 },
     text: 'הכנסה שלא עומדת על רגל אחת: שישה חודשים עם שני מקורות הכנסה שונים (משכורת, עסק, העברות מהסניף בברזיל, שכר דירה), או שנה שבה מקור אחד מכסה את ההוצאות פי 1.2' },
-  { id: 'build', kind: 'grow', tracks: ['stability', 'assets', 'business', 'career'], keep: 'held', months: 0, months5: 0, floor5: true, ownOnly5: true, unit5: 'own', baseBp5: 300,
+  { id: 'build', kind: 'grow', tracks: ['stability', 'assets', 'business', 'career'], keep: 'held', months: 0, months5: 0, floor5: true, ownOnly5: true, unit5: 'own', baseBp5: 0,
     text: 'השווי הנקי גדל מאז שהפרק נפתח', text5: 'השווי הנקי גדל מאז שהפרק נפתח' },
 ]);

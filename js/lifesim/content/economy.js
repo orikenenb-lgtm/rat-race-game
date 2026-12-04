@@ -283,14 +283,14 @@ export const ECON = Object.freeze({
     vo: {
       rate: { band: [560000, 720000, 20000], floorBp: 2500, noiseBp: 160, passBp: 8500, jumpBp: 350, jumpSize: 600, upBp: 120, upSize: 400, ilsBp: 20 },
       infl: { levels: [60, 100, 150, 230], phase: 6, noiseBp: 30 },
-      open: { salesBp: 28000, setupBp: 40000, goodsBp: 5000, runBp: 2300, homeBp: 300, taxBp: 3000, spreadBp: 150, ramp: [5000, 7500, 9000], seasonBp: 600, lawyerBp: 300, exitBp: 8000, exitFeeBp: 300 },
+      open: { salesBp: 20000, setupBp: 36000, goodsBp: 5300, runBp: 2400, homeBp: 300, taxBp: 3200, spreadBp: 150, ramp: [5000, 7500, 9000], seasonBp: 600, lawyerBp: 300, exitBp: 8000, exitFeeBp: 300 },
       price: { elasBp: 22000, volMin: 4000, volMax: 14000, feeBp: 120, cool: 2, plusBp: 600 },
       ct: { shareBp: 3000, feeBp: 300, fixed: { volBp: 1500, term: 6 }, linked: { volBp: 700, lag: 2, term: 12 } },
-      ctl: { limitBp: 8000, feeBp: 200, taxBp: 380, chanceBp: 450, pressBp: 800, fall: 1000, look: 6, tightBp: 5000, freezeBp: 4000, dur: [2, 3], sweepMax: 2 },
+      ctl: { limitBp: 4000, feeBp: 200, taxBp: 380, chanceBp: 600, pressBp: 800, fall: 1000, look: 6, tightBp: 5000, freezeBp: 4000, dur: [2, 3], sweepMax: 2 },
       dep: { realBp: 40, taxBp: 1500, term: 6, penBp: 300 },
       hair: { bp: 3000 },
       parc: { shareBp: 4000, n: 3, volBp: 800 },
-      goal: { months: 12, repBp: 30000, idleBp: 11000, altBp: 40000, priceMonths: 6, priceBand: 900, holdMonths: 6 },
+      goal: { months: 12, repBp: 50000, idleBp: 8000, altBp: 20000, priceMonths: 6, priceBand: 700, holdMonths: 6 },
     },
     // chapter 9 (sim/family.js, sim/family_cost.js): a household with a child. GAME ASSUMPTIONS, not law or advice; the shekel amounts are in shekels (indexed to prices), the rest relative to the household's own month (`unit`).   [ch9]
     //   bands   the child's monthly cost by age in months (`to` = the first month of the next band): a baby, daycare, kindergarten, school; `blocks` = the time blocks the child takes from the month;  lifeBp = by lifestyle

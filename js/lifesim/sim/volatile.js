@@ -62,7 +62,7 @@ export const fell = (st, m = st.month) => { const C = VO().ctl, a = rateAt(st, M
 
 /* ------------------------------------------------------------------ the record */
 const blank = (st) => ({ b: st.world.opened[17], hn: 0, on: 1, lv: 0, since: 0, am: 0, k: 0, chain: false, cap0: 0, pl: 0, plM: -9, cash: 0, book: 0, dep: null, ct: null, parc: 0, usd: 0, sweep: 0,
-  rp: { m: -1, used: 0 }, ep: null, nt: null, recv: [], last: null, tail: [], run0: 0, repS: 0, best: 0, alt0: 0, done: 0, pr0: 0, prBest: 0, h0: 0, hBest: 0, inN: 0, outN: 0, repT: 0, nomS: [], hist: [], sold: false, paidM: -9, repM: -9, repLast: 0, opens: 0, reprices: 0, cts: 0, cpi0: 0 });
+  rp: { m: -1, used: 0 }, ep: null, nt: null, recv: [], last: null, tail: [], run0: 0, rh: [], repCur: 0, best: 0, alt0: 0, done: 0, pr0: 0, prBest: 0, h0: 0, hBest: 0, inN: 0, outN: 0, repT: 0, nomS: [], hist: [], sold: false, paidM: -9, repM: -9, repLast: 0, opens: 0, reprices: 0, cts: 0, cpi0: 0 });
 export function start(st) { if (!opened(st) || !st.world || st.world.vo) return false; st.world.vo = blank(st); remember(st, 'br', null, 'vo-open', { b: st.world.vo.b }); return true; }
 const W = (st) => { if (!st.world.vo) st.world.vo = blank(st); return st.world.vo; };
 const hist = (st, w, tag, n) => { w.hist.push([st.month, tag, n | 0]); if (w.hist.length > 24) w.hist.shift(); };
@@ -70,7 +70,7 @@ const live = (w) => !!w && w.lv > 0 && !w.sold;
 const idx = (st, w, x) => mulDiv(x, st.macro.cpiPpm, w.cpi0 || st.macro.cpiPpm);
 const chain = (st, w) => { if (!w.chain && (live(w) || w.cash > 0 || (w.dep && w.dep.bal > 0))) { w.chain = schedule(st, { id: 'vo:' + (w.k + 1), due: st.clock.day + MD, kind: ITEM.month, data: { k: w.k + 1 } }, { late: true }).ok !== false; } };
 const unit = (st) => unitOf(st);
-const sumTail = (w) => w.tail.reduce((s, x) => s + x, 0);
+const sentYear = (w) => w.rh.reduce((t, x) => t + x, 0), sumTail = (w) => w.tail.reduce((s, x) => s + x, 0);
 
 /* ------------------------------------------------------------------ the controls: the limit of the month, an episode and its notice */
 export const limitState = (st) => { const w = stateOf(st); return w && w.ep ? (w.ep.kind === 2 ? 'freeze' : 'tight') : 'normal'; };
@@ -105,7 +105,7 @@ export function open(st) {
   const q = openQuote(st), w = stateOf(st); if (!q.ok) return w && live(w) ? { ok: true, repeat: true } : q;
   w.hn += 1; const D = (l) => dkey(st, w, l);
   post(st, D('setup'), 'volatile', 'שוק תנודתי — פתיחת סניף', [['X:vo:setup', q.base], ['X:vo:fee', q.fee + q.law], ['A:cash', -q.total]]); st.household.cash -= q.total; w.inN += q.total;
-  w.cpi0 = st.macro.cpiPpm; w.lv = 1; w.since = 0; w.cap0 = toForeign(q.sales, q.rate); w.pl = piAt(st, st.month); w.plM = st.month; w.opens += 1; w.run0 = 0; w.repS = 0; w.alt0 = 0; w.pr0 = 0; w.h0 = 0;
+  w.cpi0 = st.macro.cpiPpm; w.lv = 1; w.since = 0; w.cap0 = toForeign(q.sales, q.rate); w.pl = piAt(st, st.month); w.plM = st.month; w.opens += 1; w.run0 = 0; w.alt0 = 0; w.pr0 = 0; w.h0 = 0;
   hist(st, w, 'open', q.total); note(st, 'vo-open', null); remember(st, 'br', null, 'vo-opened', {}); chain(st, w); return { ok: true, total: q.total };
 }
 
@@ -167,7 +167,7 @@ export const repSheet = (st, share) => { const q = repQuote(st, share); return q
 function repDo(st, w, q, k) {
   const d = q.bookOut - q.base;
   post(st, k, 'volatile-ctl', 'שוק תנודתי — העברה לישראל', [['A:cash', q.net], ['X:vo:fee', q.fee], ['X:vo:xtax', q.tax], ['A:vo:local', -q.bookOut], d === 0 ? null : [d > 0 ? 'X:vo:fxres' : 'I:vo:fxres', d]].filter(Boolean));
-  st.household.cash += q.net; w.cash -= q.brl; w.book -= q.bookOut; w.outN += q.net; w.repT += q.net; w.repS += q.net; if (w.repM !== st.month) w.repLast = 0; w.repLast += q.net; w.repM = st.month;
+  st.household.cash += q.net; w.cash -= q.brl; w.book -= q.bookOut; w.outN += q.net; w.repT += q.net; w.repCur += q.net; if (w.repM !== st.month) w.repLast = 0; w.repLast += q.net; w.repM = st.month;
   if (w.rp.m !== st.month) w.rp = { m: st.month, used: 0 }; w.rp.used += q.base; hist(st, w, 'rep', q.net); note(st, 'vo-rep', q.state);
 }
 export function repatriate(st, share) { const q = repQuote(st, share), w = stateOf(st); if (!q.ok) return q; w.hn += 1; repDo(st, w, q, dkey(st, w, 'rep')); return { ok: true, net: q.net, capped: q.capped }; }
@@ -241,9 +241,10 @@ function stepBranch(st, w) {
   const nom = op - tax, erosion = pctBp(cashOpen, a.infl) + pctBp(depOpen, a.infl), real = nom - erosion + dInt;
   w.last = { m: st.month, R, op, nom, real, rp: a.rp, infl: a.infl, rate: r, nomIls: sLocal(nom, r), realIls: sLocal(real, r), margin: R > 0 ? Math.floor(real * 10000 / R) : 0, goods: a.goods + a.run, vf: a.vf };
   w.paidM = st.month; w.tail.push(op); if (w.tail.length > 3) w.tail.shift(); w.nomS.push([w.last.nomIls, w.last.realIls]); if (w.nomS.length > 12) w.nomS.shift();
-  if (real > 0) { w.run0 += 1; } else { w.run0 = 0; w.repS = 0; }
+  if (real > 0) { w.run0 += 1; } else { w.run0 = 0; }
+  w.rh.push(w.repCur); w.repCur = 0; if (w.rh.length > C.goal.months) w.rh.shift();
   const need = pctBp(U, C.goal.repBp), idle = toLocal(w.cash, r), idleOk = idle <= pctBp(toLocal(a.goods + a.run, r), C.goal.idleBp), saveOk = toLocal(w.cash + (w.dep ? w.dep.bal : 0), r) >= pctBp(U, C.goal.altBp);
-  if (w.run0 >= C.goal.months && w.repS >= need) w.done = 1; if (w.run0 > w.best) w.best = w.run0;
+  if (w.run0 >= C.goal.months && sentYear(w) >= need) w.done = 1; if (w.run0 > w.best) w.best = w.run0;
   if (real > 0 && idleOk && saveOk) { w.alt0 += 1; if (w.alt0 >= C.goal.months) w.done = 1; } else w.alt0 = 0;
   if (Math.abs(a.rp - 10000) <= C.goal.priceBand) { w.pr0 += 1; if (w.pr0 > w.prBest) w.prBest = w.pr0; } else w.pr0 = 0;
   if (idleOk) { w.h0 += 1; if (w.h0 > w.hBest) w.hBest = w.h0; } else w.h0 = 0;
@@ -264,6 +265,8 @@ export const handlers = Object.freeze({ [ITEM.month]: onMonth });
 /* ------------------------------------------------------------------ what the goals, the screens and the other chapters read */
 export const lessonRun = (st) => { const w = stateOf(st); return w ? (w.done ? VO().goal.months : Math.max(w.run0, w.alt0)) : 0; };
 export const lessonDone = (st) => { const w = stateOf(st); return !!w && w.done === 1; };
+/** What was sent home in the last twelve months (the lesson's second part). */
+export const sentLately = (st) => { const w = stateOf(st); return w ? sentYear(w) + w.repCur : 0; };
 export const priceRun = (st) => { const w = stateOf(st); return w ? w.prBest : 0; };
 export const holdRun = (st) => { const w = stateOf(st); return w ? w.hBest : 0; };
 export const months = (st) => { const w = stateOf(st); return w ? w.am : 0; };
@@ -286,11 +289,11 @@ export function view(st) {
     can: { open: openQuote(st).ok, why: openQuote(st).ok ? null : openQuote(st).text, repA: repQuote(st, 'a').ok, repB: repQuote(st, 'b').ok, repAll: repQuote(st, 'all').ok, whyRep: repQuote(st, 'a').ok ? null : repQuote(st, 'a').text, injA: injectQuote(st, 'a').ok, injB: injectQuote(st, 'b').ok, whyInj: injectQuote(st, 'a').ok ? null : injectQuote(st, 'a').text,
       depA: depQuote(st, 'a').ok, depB: depQuote(st, 'b').ok, depAll: depQuote(st, 'all').ok, wdr: wdrQuote(st).ok, exit: exitQuote(st).ok, cpi: repriceQuote(st, 'cpi').ok, plus: repriceQuote(st, 'plus').ok, whyPrice: repriceQuote(st, 'cpi').ok ? null : repriceQuote(st, 'cpi').text, fixed: contractQuote(st, 'fixed').ok, linked: contractQuote(st, 'linked').ok, whyCt: contractQuote(st, 'fixed').ok ? null : contractQuote(st, 'fixed').text },
     sheets: sh, limit: L, cash: { brl: w.cash, ils: toLocal(w.cash, r), book: w.book }, dep: d ? { brl: d.bal, ils: toLocal(d.bal, r), left: Math.max(0, d.m0 + C.dep.term - st.month) } : null, ct: w.ct ? { kind: w.ct.kind, left: Math.max(0, w.ct.term - w.ct.k) } : null, parc: w.parc, usd: w.usd, sweep: w.sweep,
-    last: w.last, trailing: { nom: tail[0], real: tail[1], n: w.nomS.length }, count: { run: w.run0, alt: w.alt0, need: C.goal.months, rep: w.repS, repNeed: pctBp(U, C.goal.repBp), done: !!w.done }, result: result(st), sent: w.repT, local: localIls(st, w) };
+    last: w.last, trailing: { nom: tail[0], real: tail[1], n: w.nomS.length }, count: { run: w.run0, alt: w.alt0, need: C.goal.months, rep: sentYear(w) + w.repCur, repNeed: pctBp(U, C.goal.repBp), done: !!w.done }, result: result(st), sent: w.repT, local: localIls(st, w) };
 }
 export function voProblems(st) {
   const p = [], bad = (m) => p.push('volatile ' + m), w = st.world && st.world.vo; if (w === undefined || w === null) return p;
-  for (const k of ['hn', 'lv', 'since', 'am', 'k', 'cash', 'book', 'run0', 'repS', 'best', 'alt0', 'inN', 'outN', 'repT']) if (!isInt(w[k]) || w[k] < 0) bad(k);
+  for (const k of ['hn', 'lv', 'since', 'am', 'k', 'cash', 'book', 'run0', 'repCur', 'best', 'alt0', 'inN', 'outN', 'repT']) if (!isInt(w[k]) || w[k] < 0) bad(k);
   if (w.lv > 1) bad('lv'); if (w.dep && (!isInt(w.dep.bal) || w.dep.bal < 0 || !isInt(w.dep.book) || w.dep.book < 0)) bad('deposit'); if (w.ct && !['fixed', 'linked'].includes(w.ct.kind)) bad('contract');
   if (st.ledger && st.ledger.bal) { if (balance(st, 'A:vo:local') !== w.book) bad('ledger local'); if (balance(st, 'A:vo:dep') !== (w.dep ? w.dep.book : 0)) bad('ledger deposit'); }
   return p;

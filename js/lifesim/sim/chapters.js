@@ -38,7 +38,7 @@ import { unitOf } from './partnership.js';      // [ch10]
 import { start as recStart, through as recThrough, ready as recReady, stateOf as recState } from './recession.js';      // [ch11]
 import { start as fxStart, lessonRun as fxRun, lessonDone as fxDone, paidInvoices as fxPaidN, monthPaid as fxPaid, stateOf as fxState, result as fxResult } from './fx.js';      // [ch13]
 import { start as scStart, lessonRun as scRun, lessonDone as scDone, monthPaid as scPaid, result as scResult, claimsHandled as scClaims, legalHeld as scLegal, months as scMonths, stateOf as scState } from './scale.js';      // [ch15]
-import { start as voStart, lessonRun as voRun, lessonDone as voDone, incomeFor as voIncome, priceRun as voPrice, holdRun as voHold, stateOf as voState } from './volatile.js';      // [ch17]
+import { start as voStart, lessonRun as voRun, lessonDone as voDone, incomeFor as voIncome, sentLately as voSent, priceRun as voPrice, holdRun as voHold, stateOf as voState } from './volatile.js';      // [ch17]
 import { start as frStart, lessonRun as frRun, lessonDone as frDone, monthPaid as frPaid, result as frResult, months as frMonths, stateOf as frState } from './franchise.js';      // [ch14]
 import { render, formOf } from '../lang.js';
 
@@ -168,8 +168,8 @@ export function markBusiness(st, ran, profit) {
 }
 
 const PROGRESS = {
-  voreal: (st, g) => { const w = voState(st), have = voRun(st); return { have, need: g.months, unit: 'months', progress: w ? `חודשים ברצף של רווח ריאלי חיובי: ${Math.min(have, g.months)} מתוך ${g.months}` + (w.lv > 0 ? ` · הועבר הביתה בשרשרת ${fmt(w.repS)}; היעד ${fmt(Math.floor(unitOf(st) * 3))}` : ' · עוד אין סניף') : 'עוד אין סניף בברזיל',      // [ch17]
-    counts: `נספרים ${g.months} חודשים ברצף שבהם הרווח הריאלי של הסניף חיובי (הרווח הנקוב פחות מה שהאינפלציה לקחה מכסף שעמד, ועוד ריבית אמיתית על הפקדה), ובהם הועברו הביתה לפחות שלושה חודשי הוצאות של הבית; או ${g.months} חודשים ברצף של רווח ריאלי חיובי כשהריאלים הלא־מושקעים בסניף הם פחות מחודש וקצת של עלויות, ויש בסניף חיסכון של ארבעה חודשי הוצאות. חודש שלא עומד בזה מאפס את הרצף. נשאר לתמיד.` }; },
+  voreal: (st, g) => { const w = voState(st), have = voRun(st); return { have, need: g.months, unit: 'months', progress: w ? `חודשים ברצף של רווח ריאלי חיובי: ${Math.min(have, g.months)} מתוך ${g.months}` + (w.lv > 0 ? ` · הועבר הביתה ב־12 החודשים האחרונים ${fmt(voSent(st))}; היעד ${fmt(Math.floor(unitOf(st) * g.sendUnits))}` : ' · עוד אין סניף') : 'עוד אין סניף בברזיל',      // [ch17]
+    counts: `נספרים ${g.months} חודשים ברצף שבהם הרווח הריאלי של הסניף חיובי (הרווח הנקוב פחות מה שהאינפלציה לקחה מכסף שעמד, ועוד ריבית אמיתית על הפקדה), ובהם הועברו הביתה לפחות ${g.sendWords} חודשי הוצאות של הבית; או ${g.months} חודשים ברצף של רווח ריאלי חיובי כשהריאלים הלא־מושקעים בסניף הם פחות מחודש וקצת של עלויות, ויש בסניף חיסכון של חודשיים של הוצאות. חודש שלא עומד בזה מאפס את הרצף. נשאר לתמיד.` }; },
   voprice: (st, g) => { const have = voPrice(st); return { have, need: g.months, unit: 'months', progress: `חודשים ברצף עם מחירון קרוב למדד: ${Math.min(have, g.months)} מתוך ${g.months}`, counts: `נספרים ${g.months} חודשים ברצף שבהם המחירון של הסניף עומד בטווח של ${g.band} אחוזים מהמדד (לא יותר מדי נמוך ולא יותר מדי גבוה). נשאר לתמיד.` }; },
   vohold: (st, g) => { const have = voHold(st); return { have, need: g.months, unit: 'months', progress: `חודשים ברצף בלי כסף שעומד: ${Math.min(have, g.months)} מתוך ${g.months}`, counts: `נספרים ${g.months} חודשים ברצף שבהם הריאלים שעומדים בסניף בלי ריבית הם פחות מחודש וקצת של עלויות הסניף (העברה הביתה או הפקדה צמודה). נשאר לתמיד.` }; },
   scgrow: (st, g) => { const w = scState(st), have = scRun(st); return { have, need: g.months, unit: 'months', progress: w ? `חודשים ברצף בשוק הגדול: ${Math.min(have, g.months)} מתוך ${g.months}` + (w.lv > 0 ? ` · שלב ${w.lv} מתוך 3` : ' · עוד אין פעילות') + (w.loan ? ` · הלוואה: ${w.loan.br > 0 ? 'אזהרה מהבנק' : 'התנאים נשמרים'}` : '') : 'עוד אין פעילות בארה"ב',      // [ch15]
