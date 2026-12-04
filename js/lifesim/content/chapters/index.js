@@ -22,6 +22,7 @@ import { CHAPTER15_GOALS } from './ch15.js';                     // [ch15]
 import { CHAPTER17_GOALS } from './ch17.js';                     // [ch17]
 import { CHAPTER18_GOALS } from './ch18.js';                     // [ch18]
 import { CHAPTER20_GOALS } from './ch20.js';                     // [ch20]
+import { CHAPTER22_GOALS } from './ch22.js';                     // [ch22]
 
 export { TRACKS };
 const planned = (n, name, country, adds, fromRules = null) => Object.freeze({ n, name, country, status: 'planned', needBp: 8000, goals: null, adds: Object.freeze([adds]), opens: Object.freeze([]), ...(fromRules ? { fromRules } : {}) });
@@ -63,7 +64,8 @@ export const CHAPTERS = Object.freeze([
   Object.freeze({ n: 20, name: 'צוות רחוק', country: 'in', status: 'built', needBp: 8000, goals: CHAPTER20_GOALS, fromRules: 6, place: 'rm',      // [ch20]
     adds: Object.freeze(['צוות באזור זמן אחר: האצלה בלי לראות, שכר ברופי, סוכנות או העסקה ישירה, והזמן שלך כמשאב.']), opens: Object.freeze([]) }),
   planned(21, 'מחזור', 'au', 'ענף מחזורי: שנים טובות ושנים רעות שאי אפשר לתזמן.'),
-  planned(22, 'להחזיר', 'za', 'ירושה ונתינה: חניכה, קרן, ומי ממשיך אחריך.'),
+  Object.freeze({ n: 22, name: 'להחזיר', country: 'za', status: 'built', needBp: 8000, goals: CHAPTER22_GOALS, fromRules: 6, place: 'lg',      // [ch22]
+    adds: Object.freeze(['ירושה ונתינה: חניכה, קרן לנתינה, תכנון להמשכיות והחלטה מי ממשיך את העסק. סוף הדרך של החיים האלה.']), opens: Object.freeze([]) }),
 ]);
 /** The counted goals of a chapter for a life on rules number `rules`: a goal that carries `rules: n` exists from rules n on
  *  (a life keeps the goals it started with until the player accepts the new rules). */

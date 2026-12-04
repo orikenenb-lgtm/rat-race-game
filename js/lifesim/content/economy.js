@@ -339,6 +339,20 @@ export const ECON = Object.freeze({
       sync: { changeBp: 150 },
       goal: { months: 12, units: 22, blocks: 1, altUnits: 20, altBp: 6000, qMonths: 6, qBp: 1200, mMonths: 6, mBp: 2500 },
     },
+    // chapter 22 (sim/legacy22.js, sim/legacy22_cost.js): handing on and giving. GAME ASSUMPTIONS, not law or advice (every rate is "הנחת סימולציה"); every amount is a share of the household's own month (`unitOf`).   [ch22]
+    //   ment    mentoring a young person: `blocks` of the month, `costBp` of the unit a month; `stages` = months of mentoring that bring the young person to step 1..5
+    //   daf     a fund set aside for giving (irrevocable: the money leaves the household's net worth): a deposit of `dep` units; a monthly grant of `gr` shares of the unit; a tax credit of `credBp` of a deposit, on at most `capU` units of deposits a game year (never more than the gift); `ahead` months the fund must cover
+    //   heirs   a plan for continuity (who continues, and a share for the causes): a one-time fee of `feeBp` of the unit, `shares` of the estate for the causes
+    //   succ    handing on a shop that ran at least `minM` months: value = `multBp` of a year's profit (the last twelve results), at most `capBp` of it and at least the liquidation value; sell now (`sell`), hand to a manager or partner over `hand.stage` months (one hashed slip) or a managed transition (`trans`: part now, the rest over `trans.stage` months with a block a month); tax as on a gain; a receivable counts at a haircut of `hairBp`
+    //   goal    the lesson: the plan in force and a fund that covers `ahead` months for `months` in a row, or (the open way) the same months of mentoring; the other goals: `ment` months of mentoring, deposits of `dep` units in all
+    lg: {
+      ageCap: 75,
+      ment: { blocks: 1, costBp: 120, stages: [3, 7, 12, 18, 26] },
+      daf: { dep: [1, 3, 6], gr: [1000, 2500, 5000], credBp: 3500, capU: 10, ahead: 12 },
+      heirs: { feeBp: 600, shares: [0, 1000, 2500] },
+      succ: { minM: 24, multBp: 22000, capBp: 30000, feeBp: 300, hairBp: 1500, sell: { discBp: 8500, stage: 1, upBp: 10000 }, hand: { discBp: 10000, stage: 24, upBp: 1000, slipBp: 1500 }, trans: { discBp: 9500, stage: 12, upBp: 4000 } },
+      goal: { months: 12, mentM: 12, depU: 4, altMent: 12 },
+    },
     // chapter 9 (sim/family.js, sim/family_cost.js): a household with a child. GAME ASSUMPTIONS, not law or advice; the shekel amounts are in shekels (indexed to prices), the rest relative to the household's own month (`unit`).   [ch9]
     //   bands   the child's monthly cost by age in months (`to` = the first month of the next band): a baby, daycare, kindergarten, school; `blocks` = the time blocks the child takes from the month;  lifeBp = by lifestyle
     //   leave   parental leave: up to `maxMonths` months, booked while the child is younger than `maxAge` months, from next month; the pay slip is `payBp` of the usual gross in those months (reduced income, no illness)

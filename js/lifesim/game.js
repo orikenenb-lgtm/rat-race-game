@@ -33,6 +33,7 @@ import * as fx from './sim/fx.js';
 import * as vo from './sim/volatile.js';                                    // [ch17]
 import * as ql from './sim/quality.js';                                     // [ch18]
 import * as rm from './sim/remote.js';                                      // [ch20]
+import * as lg from './sim/legacy22.js';                                    // [ch22]
 import * as sc from './sim/scale.js';                                         // [ch15]
 import * as fr from './sim/franchise.js';                                       // [ch14]                                                 // [ch13]
 import * as fam from './sim/family.js';                                             // [ch9]
@@ -42,7 +43,7 @@ import { DECISIONS as WORLD_DECISIONS } from './globe/decisions.js';
 import { worldView } from './globe/model.js';
 
 export const SCENES = Object.freeze({ shop, ...DESKS });                       // + the three desks of the first year (scenes/desk.js)
-export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers, ...invest.handlers, ...contracts.handlers, ...partnership.handlers, ...xp.handlers, ...sp.handlers, ...fam.handlers, ...rec.handlers, ...fx.handlers, ...fr.handlers, ...sc.handlers, ...vo.handlers, ...ql.handlers, ...rm.handlers });      // [ch15]      // [ch8] [ch9] [ch11] [ch13]
+export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers, ...invest.handlers, ...contracts.handlers, ...partnership.handlers, ...xp.handlers, ...sp.handlers, ...fam.handlers, ...rec.handlers, ...fx.handlers, ...fr.handlers, ...sc.handlers, ...vo.handlers, ...ql.handlers, ...rm.handlers, ...lg.handlers });      // [ch15]      // [ch8] [ch9] [ch11] [ch13]
 
 /** Board-level decisions that need a confirmation (the same confirm → applying path as a scene decision). */
 const BOARD_DECISIONS = {
@@ -188,6 +189,19 @@ BOARD_DECISIONS['sc-set'] = { propose(st, args) { const what = args && ['repay',
     if (!lines) return scRes(what === 'repay' ? sc.repayQuote(st, v === 'all' ? 'all' : 'part') : what === 'buyback' ? sc.buyQuote(st) : what === 'dist' ? sc.distQuote(st, !!v) : what === 'dend' ? sc.distEndQuote(st) : what === 'claim' ? sc.claimQuote(st, v === 'fight' ? 'fight' : 'settle') : sc.exitQuote(st));
     return scProposal('scx:' + what + ':' + String(v) + ':' + scN(st), 'sc-set', { what, value: v }, { repay: 'להחזיר מהלוואה מוקדם', buyback: 'לקנות בחזרה את החלק של המשקיע', dist: 'לחתום עם מפיץ', dend: 'לסיים עם המפיץ', legal: 'לקבוע קרן משפטית', release: 'להחזיר את הקרן לחשבון', claim: 'לענות לדרישה המשפטית', exit: 'למכור את הפעילות בארה"ב', skipinv: 'לוותר על המשקיע' }[what], lines); },
   apply(st, p) { const { what, value } = p.args; return scRes(what === 'repay' ? sc.repay(st, value === 'all' ? 'all' : 'part') : what === 'buyback' ? sc.buyBack(st) : what === 'dist' ? sc.distSign(st, !!value) : what === 'dend' ? sc.distEnd(st) : what === 'legal' ? sc.legalSet(st, Number(value) | 0) : what === 'release' ? sc.legalRelease(st) : what === 'claim' ? sc.claimAnswer(st, value === 'fight' ? 'fight' : 'settle') : what === 'exit' ? sc.exit(st) : sc.skipInv(st)); } };
+/** Chapter 22 (sim/legacy22.js) [ch22]: handing on and giving — mentoring (start, stop), a deposit into the fund, the monthly grant plan, the plan for continuity, handing on the shop, and the end of a life by choice. Each one propose → confirm → apply once. */
+const lgProposal = (id, kind, args, label, lines) => ({ ok: true, proposal: { id, scene: 'board', instance: 'legacy', kind, args, label, lines, cost: { money: 0, days: 0 }, confirm: true, exit: false } });
+const lgRes = (r) => (r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text });
+const lgN = (st) => (lg.stateOf(st) ? lg.stateOf(st).n : 0);
+const LG_SET = ['ment-on', 'ment-off', 'dep', 'plan', 'heirs', 'succ', 'end'], LG_LABEL = { 'ment-on': 'להתחיל חניכה', 'ment-off': 'להפסיק את החניכה', dep: 'להפריש לקרן נתינה', plan: 'לקבוע תוכנית חלוקה', heirs: 'לחתום על תכנון להמשכיות', succ: 'להעביר את העסק', end: 'לסיים את החיים האלה' };
+BOARD_DECISIONS['lg-set'] = { propose(st, args) {
+    const what = args && LG_SET.includes(args.what) ? args.what : '', v = args && Number.isInteger(args.v) ? args.v : 0, c = args && ['edu', 'com', 'mix'].includes(args.c) ? args.c : 'mix', k = args && ['sell', 'hand', 'trans'].includes(args.k) ? args.k : 'sell';
+    if (!what || (what !== 'end' && !lg.stateOf(st))) return lgRes({ ok: false, reason: 'no-op', text: 'אין החלטה כזאת עכשיו.' });
+    const sheet = { 'ment-on': () => lg.mentSheet(st, true), 'ment-off': () => lg.mentSheet(st, false), dep: () => lg.depSheet(st, v), plan: () => lg.planSheet(st, v, c), heirs: () => lg.heirsSheet(st, v), succ: () => lg.succSheet(st, k), end: () => lg.endSheet(st) },
+      quote = { 'ment-on': () => lg.mentQuote(st, true), 'ment-off': () => lg.mentQuote(st, false), dep: () => lg.depQuote(st, v), plan: () => lg.planQuote(st, v, c), heirs: () => lg.heirsQuote(st, v), succ: () => lg.succQuote(st, k), end: () => lg.endQuote(st) };
+    const lines = sheet[what](); if (!lines) return lgRes(quote[what]());
+    return lgProposal('lgx:' + what + ':' + v + ':' + c + ':' + k + ':' + lgN(st) + ':' + st.month, 'lg-set', { what, v, c, k }, LG_LABEL[what], lines); },
+  apply(st, p) { const { what, v, c, k } = p.args; return lgRes(what === 'ment-on' ? lg.mentSet(st, true) : what === 'ment-off' ? lg.mentSet(st, false) : what === 'dep' ? lg.dep(st, v) : what === 'plan' ? lg.planSet(st, v, c) : what === 'heirs' ? lg.heirsSign(st, v) : what === 'succ' ? lg.succDo(st, k) : lg.endLife(st)); } };
 /** Chapter 20 (sim/remote.js) [ch20]: a remote team — opening the desk (an agency or direct), hiring, releasing, the handover document or process, the overlap hours, closing. Each one propose → confirm → apply once. */
 const rmProposal = (id, kind, args, label, lines) => ({ ok: true, proposal: { id, scene: 'board', instance: 'remote', kind, args, label, lines, cost: { money: 0, days: 0 }, confirm: true, exit: false } });
 const rmRes = (r) => (r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text });
@@ -367,6 +381,7 @@ export function boardView(st) {
     ...(vo.stateOf(st) ? { vo: vo.view(st) } : {}),      // [ch17]
     ...(ql.stateOf(st) ? { ql: ql.view(st) } : {}),      // [ch18]
     ...(rm.stateOf(st) ? { rm: rm.view(st) } : {}),      // [ch20]
+    ...(lg.stateOf(st) ? { lg: lg.view(st) } : {}),      // [ch22]
     ...(sp.opened(st) || (Array.isArray(st.contracts) && st.contracts.some((c) => c && c.kind === 'import')) ? { supply: sp.view(st) } : {}),      // [ch10]
     ...(xp.opened(st) || (Array.isArray(st.contracts) && st.contracts.some((c) => c && c.kind === 'export')) ? { xport: xp.view(st) } : {}),      // [ch8]
     ...(Array.isArray(st.contracts) && st.contracts.length ? (() => { const pv = partnership.view(st); return pv.active || pv.proposals.length ? { partnership: pv } : {}; })() : {}),

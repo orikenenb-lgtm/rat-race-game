@@ -45,6 +45,7 @@ import * as scm from './scale.js';                                    // [ch15]
 import * as vom from './volatile.js';                                 // [ch17]
 import * as qlm from './quality.js';                                  // [ch18]
 import * as rmm from './remote.js';                                   // [ch20]
+import * as lgm from './legacy22.js';                                // [ch22]
 import * as frm from './franchise.js';                                 // [ch14]                                 // [ch13]
 import { milestones } from '../advisor.js';
 import { stepMarket, stepFund, draw } from './invest.js';
@@ -155,6 +156,8 @@ function storyCtx(st, choice, rec, card, followUp) {
     // v1.14 — chapter 18: quality (sim/quality.js). A card can start or stop the quality-control investment (`inv`: 0 | 1); signing, leaving, opening and closing are board decisions only (propose → confirm).   [ch18]
     ql: Object.freeze({ inv: (v) => qlm.setInv(st, Number(v) ? 1 : 0) }),
     // v1.15 — chapter 20: a remote team (sim/remote.js). A card can set the overlap hours (`ov`: 'narrow' | 'wide'; paid once, from next month), plan for the festival week (`fest`) or give the lead a raise (`raise`: 0 | 1). Opening, hiring, cutting, writing the handover and closing are board decisions only (propose → confirm).   [ch20]
+    // v1.16 — chapter 22: handing on and giving (sim/legacy22.js). A card can only record the dream's ending (`dream`: 'kept' | 'moved' | 'open'); every decision with money or time is a board decision (propose → confirm).   [ch22]
+    lg: Object.freeze({ dream: (out) => lgm.setDream(st, out) }),
     rm: Object.freeze({ ov: (mode) => rmm.setOv(st, mode === 'wide' ? 'wide' : 'narrow'), fest: () => rmm.planFest(st), raise: (v) => (Number(v) ? rmm.setRaise(st, 1) : { ok: true }) }),
     vo: Object.freeze({ reprice: (mode) => vom.reprice(st, mode === 'plus' ? 'plus' : 'cpi'), sweep: (bp) => vom.sweepSet(st, Number(bp) | 0), usd: (v) => vom.setFlag(st, 'usd', Number(v) ? 1 : 0), parc: (v) => vom.setFlag(st, 'parc', Number(v) ? 1 : 0) }),
     sc: Object.freeze({ legal: (bp) => scm.legalSet(st, Number(bp) | 0), claim: (mode) => scm.claimAnswer(st, mode === 'fight' ? 'fight' : 'settle'), skipinv: () => scm.skipInv(st) }),

@@ -39,6 +39,7 @@ import { start as recStart, through as recThrough, ready as recReady, stateOf as
 import { start as fxStart, lessonRun as fxRun, lessonDone as fxDone, paidInvoices as fxPaidN, monthPaid as fxPaid, stateOf as fxState, result as fxResult } from './fx.js';      // [ch13]
 import { start as scStart, lessonRun as scRun, lessonDone as scDone, monthPaid as scPaid, result as scResult, claimsHandled as scClaims, legalHeld as scLegal, months as scMonths, stateOf as scState } from './scale.js';      // [ch15]
 import { start as qlStart, lessonDone as qlDone, marginRun as qlMargin, warrRun as qlWarr, lessonRun as qlRun, incomeFor as qlIncome, stateOf as qlState } from './quality.js';      // [ch18]
+import { start as lgStart, lessonDone as lgDone, lessonRun as lgRun, mentMonths as lgMent, depTotal as lgDep, ageCheck as lgAge, finish as lgFinish, stateOf as lgState } from './legacy22.js';      // [ch22]
 import { start as rmStart, lessonDone as rmDone, lessonRun as rmRun, qualityRun as rmQual, marginRun as rmMargin, incomeFor as rmIncome, stateOf as rmState } from './remote.js';      // [ch20]
 import { start as voStart, lessonRun as voRun, lessonDone as voDone, incomeFor as voIncome, sentLately as voSent, priceRun as voPrice, holdRun as voHold, stateOf as voState } from './volatile.js';      // [ch17]
 import { start as frStart, lessonRun as frRun, lessonDone as frDone, monthPaid as frPaid, result as frResult, months as frMonths, stateOf as frState } from './franchise.js';      // [ch14]
@@ -95,6 +96,9 @@ const HOLDS = {
   ukline: (st, g) => fxPaidN(st) >= g.invoices,                     // [ch13] invoices from London paid in pounds
   scgrow: (st) => scDone(st),                                      // [ch15] chapter 15 (sim/scale.js): the `must` goal — twelve months of sales abroad at three times the household's month with the loan's covenants and the investor's milestone kept, or at one and a half times with no outside money and no claim waiting
   voreal: (st) => voDone(st),                                      // [ch17] chapter 17 (sim/volatile.js): the `must` goal — twelve months of a positive real profit in the branch with three household months sent home, or with the money held in a deposit tied to the index
+  lgdone: (st) => lgDone(st),                                      // [ch22] chapter 22 (sim/legacy22.js): the `must` goal — a plan for continuity and a fund that covers twelve months ahead, twelve months in a row, or the same plan with twelve months of mentoring
+  lgment: (st, g) => lgMent(st) >= g.months,                       // [ch22] months of mentoring
+  lgfund: (st, g) => lgDep(st) >= g.units * unitOf(st),            // [ch22] what was set aside for giving, relative to the household's month
   rmrun: (st) => rmDone(st),                                       // [ch20] chapter 20 (sim/remote.js): the `must` goal — twelve months with the units sold and the player's blocks low, or the open way with a bigger team and a good monthly result
   rmqual: (st, g) => rmQual(st) >= g.months,                       // [ch20] little rework for months in a row
   rmmargin: (st, g) => rmMargin(st) >= g.months,                   // [ch20] the desk's margin held for months in a row
@@ -135,6 +139,8 @@ export function updateChapters(st, netSalary, missedNow, more = {}) {
     return out;
   }
   if (w.opened[15] != null) scStart(st);                           // [ch15] the scale record (once)
+  if (w.opened[22] != null) lgStart(st);                           // [ch22] the handing-on record and its first clock item (once)
+  if (lgAge(st)) return out;                                       // [ch22] the age cap: the life is summarised (rules ≥ 6 only)
   if (w.opened[20] != null) rmStart(st);                           // [ch20] the remote-team record (once)
   if (w.opened[18] != null) qlStart(st);                           // [ch18] the quality record (once)
   if (w.opened[17] != null) voStart(st);                           // [ch17] the volatile-market record (once)
@@ -164,6 +170,7 @@ export function updateChapters(st, netSalary, missedNow, more = {}) {
   const need = goalsNeeded(goals.length, ch.needBp), mustOk = goals.every((g) => !g.must || gw.done[g.id] != null), holding = goals.filter((g) => gw.done[g.id] != null).length >= need && mustOk;      // G4: a chapter cannot be completed without its `must` goal
   if (gw.completed == null && holding && st.arrears.balance === 0 && !st.arrangement) {
     gw.completed = st.month; remember(st, ch.country, null, 'chapter-done', { n: ch.n });
+    if (ch.n === 22) { lgFinish(st, 'chapter'); return out; }      // [ch22] the last chapter: its completion ends the story of the life
     const next = chapterOf(ch.n + 1, st.rules);
     if (next && next.status === 'built' && w.opened[next.n] == null) { openChapter(st, next.n); out.opened = next.n; }
   }
@@ -178,6 +185,9 @@ export function markBusiness(st, ran, profit) {
 }
 
 const PROGRESS = {
+  lgdone: (st, g) => { const w = lgState(st), have = lgRun(st); return { have, need: g.months, unit: 'months', progress: w ? `חודשים ברצף: ${Math.min(have, g.months)} מתוך ${g.months}` + (w.heirs ? ' · תכנון ההמשכיות חתום' : ' · התכנון עוד לא נחתם') : 'עוד אין נתינה', counts: `נספרים ${g.months} חודשים ברצף שבהם תכנון להמשכיות חתום (ואם יש עסק שרץ מספיק זמן, גם ההחלטה עליו), וקרן הנתינה מכסה ${12} חודשי חלוקה קדימה; או ${g.altMent} חודשים ברצף של חניכה עם אותו תכנון. חודש בלי כיסוי או בלי פגישה מאפס את הרצף.` }; },
+  lgment: (st, g) => { const have = lgMent(st); return { have, need: g.months, unit: 'months', progress: `חודשי חניכה: ${Math.min(have, g.months)} מתוך ${g.months}`, counts: `נספרים ${g.months} חודשים שבהם הייתה פגישה עם מאיה, גם לא ברצף. נשאר לתמיד.` }; },
+  lgfund: (st, g) => { const have = lgDep(st), need = g.units * unitOf(st); return { have, need, unit: 'agorot', progress: `הופרש לקרן ${fmt(have)}; היעד ${fmt(need)}`, counts: `נספרת הפרשה לקרן נתינה בסך ${g.units} חודשי הוצאות של הבית, בכל פעם שמפרישים. נשאר לתמיד.` }; },
   rmrun: (st, g) => { const w = rmState(st), have = rmRun(st); return { have, need: g.months, unit: 'months', progress: w ? `חודשים ברצף: ${Math.min(have, g.months)} מתוך ${g.months}` + (w.last ? ` · בחודש האחרון נמכרו ${Math.floor(w.last.sold / 100)} יחידות, והצוות לקח ${w.last.blocks} ${w.last.blocks === 1 ? 'בלוק' : 'בלוקים'}` : '') : 'עוד אין צוות רחוק',      // [ch20]
     counts: `נספרים ${g.months} חודשים ברצף שבהם הצוות הרחוק מוכר לפחות ${g.units} יחידות עבודה ולוקח מהזמן שלך עד ${g.blocks === 1 ? 'בלוק אחד' : g.blocks + ' בלוקים'} בחודש; או ${g.months} חודשים ברצף עם לפחות ${g.altUnits} יחידות ותוצאה חודשית של ${g.altPct}% מהחודש של משק הבית ומעלה. חודש שלא עומד בזה מאפס את הרצף. נשאר לתמיד.` }; },
   rmqual: (st, g) => { const have = rmQual(st); return { have, need: g.months, unit: 'months', progress: `חודשים ברצף עם מעט עבודה חוזרת: ${Math.min(have, g.months)} מתוך ${g.months}`, counts: `נספרים ${g.months} חודשים ברצף שבהם עד ${g.errPct}% מהיחידות שהצוות עשה חזרו לתיקון. נשאר לתמיד.` }; },

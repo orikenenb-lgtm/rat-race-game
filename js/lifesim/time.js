@@ -20,13 +20,14 @@
 import { ECON, rulesOf } from './content/economy.js';
 import { jobById } from './content/jobs.js';
 import { famBlocks } from './sim/family_cost.js';      // [ch9] the child takes blocks from the month
+import { lgBlocks, lgGrant } from './sim/legacy22_cost.js';      // [ch22] mentoring (and a managed transition) take blocks from the month
 import { rmBlocks, rmGrant } from './sim/remote_cost.js';      // [ch20] the remote team's overlap hours take blocks from the month
 
 const T = ECON.time;
 export const BLOCKS = T.blocks;
 export const PLAN_KEYS = Object.freeze(['extra', 'study', 'side', 'people']);
 export const DROP_ORDER = Object.freeze(['extra', 'side', 'study', 'work']);
-export const NAMES = Object.freeze({ work: 'עבודה', extra: 'משמרות נוספות', study: 'לימודים', side: 'עבודה מהצד', people: 'זמן עם אנשים', story: 'אירוע החודש', rest: 'מנוחה', family: 'משפחה', remote: 'צוות רחוק' });
+export const NAMES = Object.freeze({ work: 'עבודה', extra: 'משמרות נוספות', study: 'לימודים', side: 'עבודה מהצד', people: 'זמן עם אנשים', story: 'אירוע החודש', rest: 'מנוחה', family: 'משפחה', remote: 'צוות רחוק', legacy: 'חניכה' });
 export const REASONS = Object.freeze({
   'bad-value': 'התוכנית מכילה ערך לא תקין',
   'blocks': 'אין מספיק זמן: בחודש יש 8 בלוקים',
@@ -85,7 +86,7 @@ function problemsOf(st, load, p) {
   if (p.side > 0 && !sideAvailable(st)) out.push('side-unavailable');
   if (p.side > T.side.max) out.push('side-max');
   if (p.people > T.people.blocks) out.push('people-max');
-  if (load.blocks + p.extra + p.study + p.side + p.people + famBlocks(st) + rmBlocks(st) + (rmBlocks(st) > 0 ? 1 : 0) > BLOCKS) out.push('blocks');      // [ch9] famBlocks   [ch20] with a team abroad the plan's own activities are trimmed first so that its hours fit and one block stays free (rest)      // [ch9] famBlocks
+  if (load.blocks + p.extra + p.study + p.side + p.people + famBlocks(st) + rmBlocks(st) + (rmBlocks(st) > 0 ? 1 : 0) + lgBlocks(st) + (rmBlocks(st) === 0 && lgBlocks(st) > 0 ? 1 : 0) > BLOCKS) out.push('blocks');      // [ch22] mentoring's blocks, with one block left free      // [ch9] famBlocks   [ch20] with a team abroad the plan's own activities are trimmed first so that its hours fit and one block stays free (rest)      // [ch9] famBlocks
   return out;
 }
 const TRIM = { 'extra-no-job': 'extra', 'extra-max': 'extra', 'study-unavailable': 'study', 'study-blocks': 'study', 'side-unavailable': 'side', 'side-max': 'side', 'people-max': 'people' };
@@ -178,7 +179,8 @@ export function planMonth(st, choice = {}) {
   if (studyOff) blocks.study = 0;
   const fb = famBlocks(st); if (fb > 0) blocks.family = fb;      // [ch9] only a life with a household has the key
   const rbWant = rmBlocks(st), rb = Math.min(rbWant, Math.max(0, BLOCKS - 1 - blocks.work - blocks.extra - blocks.study - blocks.side - blocks.people - fb)); if (rb > 0) blocks.remote = rb;      // [ch20] only a life with a team has the key: the overlap hours take what is free but never the last free block (rest); what does not fit is attended less (sim/remote.js reads the grant)
-  blocks.free = BLOCKS - blocks.work - blocks.extra - blocks.study - blocks.side - blocks.people - fb - rb;
+  const lbWant = lgBlocks(st), lb = Math.min(lbWant, Math.max(0, BLOCKS - 1 - blocks.work - blocks.extra - blocks.study - blocks.side - blocks.people - fb - rb)); if (lb > 0) blocks.legacy = lb;      // [ch22] mentoring takes what is free, never the last free block
+  blocks.free = BLOCKS - blocks.work - blocks.extra - blocks.study - blocks.side - blocks.people - fb - rb - lb;
   return { ok: !rejected.some((r) => r.from === 'choice'), hours, load, plan, blocks, free: blocks.free, rejected, dropped, eased, ...(studyOff ? { studyOff: true } : {}),
     energy: energyOfMonth(before, load, blocks, 0, studyOff), low, studyCounts: blocks.study > 0 && !low,
     extraPay: blocks.extra > 0 && job ? blocks.extra * Math.floor((job.base || job.gross) / T.extra.payDivisor) : 0 };
@@ -187,7 +189,7 @@ export function planMonth(st, choice = {}) {
 /** tick(): the month begins. Stores the plan that runs and returns the working record of the month. */
 export function openMonth(st, choice) {
   const p = planMonth(st, choice);
-  st.time.plan = p.plan; rmGrant(st, p.blocks.remote | 0);      // [ch20] the team's blocks this month are granted (or fewer than wanted)
+  st.time.plan = p.plan; rmGrant(st, p.blocks.remote | 0); lgGrant(st, p.blocks.legacy | 0);      // [ch22]      // [ch20] the team's blocks this month are granted (or fewer than wanted)
   return { ...p, storyEnergy: 0, storyLabels: [] };
 }
 /** tick(): a story event takes `n` free blocks. → true (taken) | false (not enough free time; nothing changed) */
@@ -227,7 +229,7 @@ const signed = (n) => (n > 0 ? '+' + n : n < 0 ? '−' + (-n) : '0');
 export function timeSummary(st) {
   const L = st.time && st.time.last; if (!L) return [];
   const b = L.blocks, out = [];
-  const parts = ['work', 'extra', 'study', 'side', 'people', 'family', 'remote', 'story'].filter((k) => b[k] > 0).map((k) => `${NAMES[k]} ${b[k]}`);
+  const parts = ['work', 'extra', 'study', 'side', 'people', 'family', 'remote', 'legacy', 'story'].filter((k) => b[k] > 0).map((k) => `${NAMES[k]} ${b[k]}`);
   out.push(`זמן: ${parts.length ? parts.join(' · ') : 'אין פעילות קבועה'} · פנוי ${b.free} מתוך ${b.total}`);
   const e = L.energy, causes = e.lines.map(([k, d]) => `${k === 'story' && L.storyLabels.length ? L.storyLabels.join(', ') : NAMES[k]} ${signed(d)}`).join(', ');
   const applied = e.after - e.before;

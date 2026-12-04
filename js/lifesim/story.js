@@ -50,6 +50,7 @@ import { activeBusiness as fxBiz } from './sim/business.js';      // [ch13]
 import { usdAt as usdAtS } from './sim/franchise.js';      // [ch15]
 import { stateOf as scState, view as scView, lessonRun as scRunN } from './sim/scale.js';      // [ch15]
 import { stateOf as qlState, view as qlView, lessonRun as qlRunN } from './sim/quality.js';      // [ch18]
+import { stateOf as lgState, view as lgView, lessonRun as lgRunN } from './sim/legacy22.js';      // [ch22]
 import { stateOf as rmState, view as rmView, lessonRun as rmRunN, festSoon as rmFest } from './sim/remote.js';      // [ch20]
 import { stateOf as voState, view as voView, lessonRun as voRunN, rateAt as voRateAt } from './sim/volatile.js';      // [ch17]
 import { stateOf as frState, currentOffer as frOffer, currentOp as frOp, view as frView } from './sim/franchise.js';      // [ch14]
@@ -159,6 +160,13 @@ const qlTest = (st, a) => { const w = qlState(st); if (!w) return false; const v
 /** [ch20] chapter 20 conditions: rm:desk (the team runs) · rm:nodesk · rm:closed · rm:ag (through an agency) · rm:di (direct) · rm:team (two or more) · rm:big (three or more) · rm:docs (a playbook is in force) · rm:nodocs (the desk runs with none written) · rm:wide / rm:narrow (the overlap)
  *  · rm:ask (the lead is about to be offered elsewhere: a few months before a possible departure, no raise yet) · rm:raised · rm:gone (the lead has left and the dip runs) · rm:fest (the festival week is next month) · rm:miss (a spec was understood another way last month) · rm:rework (rework was 25 % or more of the units last month) · rm:clean (10 % or less)
  *  · rm:busy (the team takes two blocks or more) · rm:loss (last month's result was below zero) · rm:profit · rm:rupeeup / rm:rupeedown (the rate moved 8 % since the opening). Number: rmRun (months in a row toward the chapter's lesson). */
+/** [ch22] chapter 22 conditions: lg:ment (mentoring now) · lg:noment · lg:ment1 … lg:ment5 (her step is at least n) · lg:fund (a fund exists) · lg:nofund · lg:funded (twelve months ahead) · lg:plan (a grant plan) · lg:heirs / lg:noheirs (the plan for continuity)
+ *  · lg:shop (a shop that ran long enough to hand on) · lg:noshop · lg:succ (it was handed on) · lg:nosucc · lg:dream (the dream's ending was recorded) · lg:nodream · lg:late (a month without a meeting last month) · lg:long (twelve months of mentoring). Number: lgRun. */
+const lgTest = (st, a) => { const w = lgState(st); if (!w) return false; const v = lgView(st);
+  switch (a) { case 'ment': return v.ment.on; case 'noment': return !v.ment.on; case 'ment1': case 'ment2': case 'ment3': case 'ment4': case 'ment5': return v.ment.stage >= Number(a.slice(4)); case 'fund': return v.daf.dep > 0; case 'nofund': return v.daf.dep === 0;
+    case 'funded': return v.daf.funded; case 'plan': return !!v.daf.plan; case 'heirs': return !!v.heirs; case 'noheirs': return !v.heirs; case 'shop': return !!v.shop && !v.succ; case 'noshop': return !v.shop; case 'succ': return !!v.succ; case 'nosucc': return !v.succ;
+    case 'dream': return !!v.dream; case 'nodream': return !v.dream; case 'late': return v.ment.on && v.ment.miss > 0 && v.ment.run === 0; case 'long': return v.ment.m >= 12;
+    default: throw new Error('story: unknown lg condition ' + a); } };
 const rmTest = (st, a) => { const w = rmState(st); if (!w) return false; const v = rmView(st), l = v.last;
   switch (a) { case 'desk': return v.live; case 'nodesk': return !v.live && !v.closed; case 'closed': return v.closed; case 'ag': return v.live && v.model === 'ag'; case 'di': return v.live && v.model === 'di'; case 'team': return v.live && v.crew >= 2; case 'big': return v.live && v.crew >= 3;
     case 'docs': return v.doc >= 1; case 'nodocs': return v.live && !v.docs[1]; case 'wide': return v.live && v.ov === 'wide'; case 'narrow': return v.live && v.ov === 'narrow';
@@ -238,6 +246,7 @@ function value(key, st, S, x) {
     case 'voRun': return voRunN(st);      // [ch17]
     case 'qlRun': return qlRunN(st);      // [ch18]
     case 'rmRun': return rmRunN(st);      // [ch20]
+    case 'lgRun': return lgRunN(st);      // [ch22]
     case 'frRun': { const w = frState(st); return w ? w.k : 0; }      // [ch14]
     case 'recMonth': { const r = rcState(st); return r ? rcView(st).monthIn : 0; }      // [ch11]
     case 'famAge': return kidAge(st);      // [ch9]
@@ -277,6 +286,7 @@ function atom(c, st, S, x) {
     case 'vo': return voTest(st, a);                                    // [ch17]
     case 'ql': return qlTest(st, a);                                    // [ch18]
     case 'rm': return rmTest(st, a);                                    // [ch20]
+    case 'lg': return lgTest(st, a);                                    // [ch22]
     case 'fr': return frTest(st, a);                                    // [ch14]
     case 'fam': return famTest(st, a);                                  // [ch9]
     case 'shop': return !!S.shop && a.split(',').includes(S.shop.state);
@@ -355,6 +365,7 @@ function run(st, S, ev, vr, src, list, r5, out) {
     }
     else if (e.fam) out.push({ type: 'fam', op: e.fam[0], args: e.fam.slice(1), tag: tag(), src });           // [ch9] chapter 9: the story asks the household module (ctx.fam)
     else if (e.sc) out.push({ type: 'sc', op: e.sc[0], args: e.sc.slice(1), tag: tag(), src });           // [ch15] chapter 15: the story asks the big-market module (ctx.sc)
+    else if (e.lg) out.push({ type: 'lg', op: e.lg[0], args: e.lg.slice(1), tag: tag(), src });           // [ch22] chapter 22: the story asks the legacy module (ctx.lg): the dream's ending only
     else if (e.rm) out.push({ type: 'rm', op: e.rm[0], args: e.rm.slice(1), tag: tag(), src });           // [ch20] chapter 20: the story asks the remote-team module (ctx.rm)
     else if (e.ql) out.push({ type: 'ql', op: e.ql[0], args: e.ql.slice(1), tag: tag(), src });           // [ch18] chapter 18: the story asks the quality module (ctx.ql)
     else if (e.vo) out.push({ type: 'vo', op: e.vo[0], args: e.vo.slice(1), tag: tag(), src });           // [ch17] chapter 17: the story asks the volatile-market module (ctx.vo)
@@ -706,6 +717,7 @@ export function hook(st, ctx) {
     else if (e.type === 'energy') { if (ctx.addEnergy) ctx.addEnergy(e.delta, e.label); }
     else if (e.type === 'fam') { if (ctx.fam && typeof ctx.fam[e.op] === 'function') ctx.fam[e.op](...e.args); }      // [ch9]
     else if (e.type === 'sc') { if (ctx.sc && typeof ctx.sc[e.op] === 'function') ctx.sc[e.op](...e.args); }      // [ch15]
+    else if (e.type === 'lg') { if (ctx.lg && typeof ctx.lg[e.op] === 'function') ctx.lg[e.op](...e.args); }      // [ch22]
     else if (e.type === 'rm') { if (ctx.rm && typeof ctx.rm[e.op] === 'function') ctx.rm[e.op](...e.args); }      // [ch20]
     else if (e.type === 'ql') { if (ctx.ql && typeof ctx.ql[e.op] === 'function') ctx.ql[e.op](...e.args); }      // [ch18]
     else if (e.type === 'vo') { if (ctx.vo && typeof ctx.vo[e.op] === 'function') ctx.vo[e.op](...e.args); }      // [ch17]

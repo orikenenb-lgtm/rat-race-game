@@ -21,6 +21,7 @@ import * as scx from './sim/scale.js';                      // [ch15]
 import * as vox from './sim/volatile.js';                   // [ch17]
 import * as qlx from './sim/quality.js';                    // [ch18]
 import * as rmx from './sim/remote.js';                     // [ch20]
+import * as lgx from './sim/legacy22.js';                    // [ch22]
 import * as frm from './sim/franchise.js';                    // [ch14]
 import * as fam from './sim/family.js';                         // [ch9]
 import { ECON, rulesOf } from './content/economy.js';
@@ -75,6 +76,7 @@ export function shortEffect(st, type, detail) {
   }
   if (type === 'fam') { const f = fam.stateOf(st); return { type, amount: 0, memo: null, text: f ? `משק הבית: הילד עולה ${fmt(fam.famCost(st))} בחודש, ולוקח ${fam.famBlocks(st)} ${fam.famBlocks(st) === 1 ? 'בלוק' : 'בלוקים'} מהחודש. את התוכנית, הפוליסה והחיסכון רואים בכרטיס "משק הבית" בלוח.` : 'משק הבית: עוד אין מה להחליט.' }; }      // [ch9]
   if (type === 'rec') { const r = rc.stateOf(st), v = r ? rc.view(st) : null; return { type, amount: 0, memo: null, text: v ? `שנה קשה: ${v.phase === 'soon' ? 'ההאטה עוד לא התחילה, ויש חלון להתכונן' : v.phase === 'down' ? `חודש ${v.monthIn} מתוך ${v.len} של האטה` : 'ההאטה נגמרה'}. את המסגרת, הבקשות מבעלי הבית והעובד רואים בכרטיס "שנה קשה" בלוח.` : 'שנה קשה: עוד אין מה להחליט.' }; }      // [ch11]
+  if (type === 'lg') { const v = lgx.stateOf(st) ? lgx.view(st) : null; return { type, amount: 0, memo: null, text: v ? `להחזיר: ${v.ment.on ? 'חניכה פעילה (' + v.ment.m + ' חודשים)' : 'אין חניכה כרגע'}, ${v.daf.plan ? 'תוכנית חלוקה בקרן' : 'עוד אין תוכנית חלוקה'}, ${v.heirs ? 'תכנון ההמשכיות חתום' : 'תכנון ההמשכיות עוד לא נחתם'}. את הכול רואים ומחליטים בכרטיס "להחזיר" בלוח.` : 'להחזיר: הכרטיס יופיע בלוח כשהפרק האחרון ייפתח.' }; }      // [ch22]
   if (type === 'rm') { const v = rmx.stateOf(st) ? rmx.view(st) : null; return { type, amount: 0, memo: null, text: v ? `צוות רחוק: ${v.live ? 'הצוות פועל (' + v.n + ' אנשים)' : v.closed ? 'הצוות נסגר' : 'עוד אין צוות רחוק'}. הצוות לוקח ${v.blocks} ${v.blocks === 1 ? 'בלוק' : 'בלוקים'} בחודש, והשער ${(v.rate / 10000).toFixed(2)} ₪ ל־100 רופי. את הסוכנות, המסמך והחפיפה רואים בכרטיס "צוות רחוק" בלוח.` : 'צוות רחוק: עוד אין מה להחליט.' }; }      // [ch20]
   if (type === 'ql') { const v = qlx.stateOf(st) ? qlx.view(st) : null; return { type, amount: 0, memo: null, text: v ? `איכות: ${v.live ? 'הקו היפני פועל' : v.closed ? 'הקו היפני נסגר' : 'עוד אין קו יפני'}. המוניטין עומד על ${Math.round(v.rep / 100)} מתוך 100, והשער ${(v.rate / 10000).toFixed(3)} ₪ ל־100 ין. את החוזה, ההחזרות ובדיקת האיכות רואים בכרטיס "איכות" בלוח.` : 'איכות: עוד אין מה להחליט.' }; }      // [ch18]
   if (type === 'vo') { const v = vox.stateOf(st) ? vox.view(st) : null; return { type, amount: 0, memo: null, text: v ? `שוק תנודתי: ${v.live ? 'סניף בברזיל פתוח' : v.sold ? 'הסניף נמכר' : 'עוד אין סניף בברזיל'}. המחירים שם עלו החודש ב־${(v.infl / 100).toFixed(1)}%, והשער ${(v.rate / 1000000).toFixed(3)} ₪ לריאל. את המחירון, ההעברות הביתה וההפקדה רואים בכרטיס "שוק תנודתי" בלוח.` : 'שוק תנודתי: עוד אין מה להחליט.' }; }      // [ch17]
@@ -128,6 +130,7 @@ export function smallChoice(st, type, detail) {
   if (type === 'vo' && !vox.stateOf(st)) return null;      // [ch17]
   if (type === 'ql' && !qlx.stateOf(st)) return null;      // [ch18]
   if (type === 'rm' && !rmx.stateOf(st)) return null;      // [ch20]
+  if (type === 'lg' && !lgx.stateOf(st)) return null;      // [ch22]
   if (type === 'fam' && !fam.stateOf(st)) return null;    // [ch9]
   if (type === 'hom' && (home.homeOf(st) || st.arrangement)) return null;      // [ch7] a square with two ways only while there is a viewing to go to
   const C = CT, base = shortEffect(st, type, detail), cash = st.household.cash, ix = (x) => indexed(S(x), st.macro.cpiPpm);
@@ -141,6 +144,7 @@ export function smallChoice(st, type, detail) {
     hom: [`${C.a.label}: ${e(C.a.energy)}. ${st.world && st.world.home && st.world.home.viewM === st.month ? 'ראית דירה החודש, והיא כבר בלוח.' : 'דירה אחת, והמספרים שלה ייפתחו בכרטיס "הבית" בלוח.'}`, `${C.b.label}: בלי עלות. הדירה שבלוח נשארת כמו שהיא.`],      // [ch7]
     fam: [`${C.a.label}: ${e(C.a.energy)}. שעה עם המספרים: מה הילד עולה, מה נכנס, כמה חודשי הוצאות יש בחשבון, ומה כבר סגור בתוכנית.`, `${C.b.label}: בלי עלות. כל המספרים נשארים בכרטיס "משק הבית".`],      // [ch9]
     rec: [`${C.a.label}: ${e(C.a.energy)}. שעה עם המספרים: כמה חודשי הוצאות יש בחשבון, מה הבנק מאפשר, ומה כבר סגור מול בעלי הבית.`, `${C.b.label}: בלי עלות. כל המספרים נשארים בכרטיס "שנה קשה".`],      // [ch11]
+    lg: [`${C.a.label}: ${e(C.a.energy)}. חצי שעה עם המספרים: כמה הופרש לקרן, כמה מחולק בחודש, כמה חודשי חניכה נספרו ומה מחכה בהעברת העסק.`, `${C.b.label}: בלי עלות. כל המספרים נשארים בכרטיס "להחזיר".`],      // [ch22]
     rm: [`${C.a.label}: ${e(C.a.energy)}. חצי שעה עם המספרים: כמה יחידות נמכרו, כמה חזר לתיקון, כמה השכר עולה בשקלים ומה התהליך שכתוב כבר עושה.`, `${C.b.label}: בלי עלות. כל המספרים נשארים בכרטיס "צוות רחוק".`],      // [ch20]
     ql: [`${C.a.label}: ${e(C.a.energy)}. חצי שעה עם המספרים: כמה סחורה חזרה, איפה המוניטין עומד, ואם החוזה עם הספק עדיין עומד בהתחייבות.`, `${C.b.label}: בלי עלות. כל המספרים נשארים בכרטיס "איכות".`],      // [ch18]
     vo: [`${C.a.label}: ${e(C.a.energy)}. חצי שעה עם המספרים: כמה המחירים עלו, איפה המחירון עומד מול המדד, כמה כסף עומד בסניף וכמה מותר להעביר הביתה החודש.`, `${C.b.label}: בלי עלות. כל המספרים נשארים בכרטיס "שוק תנודתי".`],      // [ch17]
@@ -172,6 +176,7 @@ function applyTwo(st, key, turn, way, turnId) {
   if (o.learn) { res.lesson = newsLesson(st); parts.push(...res.lesson); }
   if (o.view) { const r = home.viewing(st); parts.push(r.ok && !r.repeat ? 'דירה חדשה בלוח' : 'הדירה שבלוח'); }      // [ch7]
   if (o.plan) { const f = fam.stateOf(st), v = fam.view(st); if (f) { f.plan = st.month; parts.push(`הילד עולה ${fmt(v.cost)} בחודש, קצבת הילדים ${fmt(v.allowance)}, בחשבון ${v.cushionM} חודשי הוצאות · ${v.parts.doc ? 'מסמך ההסדרים חתום' : 'מסמך ההסדרים עוד לא נחתם'} · ${v.parts.funded ? 'החיסכון לילד מתמלא' : 'החיסכון לילד לא הופקד החודש'}`); } }      // [ch9]
+  if (o.lgbook) { const v = lgx.view(st); parts.push(`בקרן ${fmt(v.daf.bal)} · ${v.daf.plan ? 'חלוקה ' + fmt(v.daf.plan.amt) + ' בחודש' : 'בלי תוכנית חלוקה'} · חניכה ${v.ment.m} חודשים · ${v.heirs ? 'תכנון ההמשכיות חתום' : 'בלי תכנון המשכיות'}`); }      // [ch22]
   if (o.rmbook) { const v = rmx.view(st); parts.push(`${v.live ? 'צוות פועל' : v.closed ? 'הצוות נסגר' : 'עוד אין צוות'} · ${v.n} אנשים · ${v.last ? 'נמכרו ' + Math.floor(v.last.sold / 100) + ' יחידות, עבודה חוזרת ' + (v.last.err / 100).toFixed(1) + '%' : 'עוד אין חודש מלא'} · ${v.blocks} בלוקים בחודש`); }      // [ch20]
   if (o.qlbook) { const v = qlx.view(st); parts.push(`${v.live ? 'קו יפני פועל' : v.closed ? 'הקו נסגר' : 'עוד אין קו'} · מוניטין ${Math.round(v.rep / 100)} מתוך 100 · ${v.src === 'lt' ? 'ספק בחוזה ארוך' : 'ספקים זולים'}${v.last ? ' · החזרות בחודש האחרון ' + (v.last.d / 100).toFixed(1) + '%' : ''}`); }      // [ch18]
   if (o.vobook) { const v = vox.view(st); parts.push(`${v.live ? 'סניף פתוח' : 'עוד אין סניף'} · מחירים: +${(v.infl / 100).toFixed(1)}% החודש · השער ${(v.rate / 1000000).toFixed(3)} ₪ לריאל · ${v.limit.state === 'freeze' ? 'העברות מוקפאות' : v.limit.state === 'tight' ? 'תקרה מצומצמת' : 'התקרה רגילה'}`); }      // [ch17]

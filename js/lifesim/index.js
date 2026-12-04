@@ -20,6 +20,7 @@ export * as scale from './sim/scale.js';                          // [ch15] a bi
 export * as volatile from './sim/volatile.js';                    // [ch17] a volatile market
 export * as quality from './sim/quality.js';                      // [ch18] quality
 export * as remote from './sim/remote.js';                        // [ch20] a remote team
+export * as legacy22 from './sim/legacy22.js';                    // [ch22] handing on and giving, the end of a life
 export * as franchise from './sim/franchise.js';                  // [ch14] a name that is someone else's
 export * as supply from './sim/supply.js';                        // [ch10] the supplier far away
 export * as family from './sim/family.js';                        // [ch9] the household with a child

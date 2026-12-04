@@ -23,6 +23,7 @@ export const LEDGER_KINDS = Object.freeze({
   quality: 'איכות — הקו היפני', 'quality-fee': 'איכות — עמלות, קנסות ושכר טרחה', 'quality-adv': 'איכות — ערבות לספק במטבע יפני',      // [ch18]
   scale: 'שוק גדול — הפעילות בארה"ב', 'scale-fee': 'שוק גדול — עמלות ושכר טרחה', 'scale-loan': 'שוק גדול — הלוואה מהבנק', 'scale-equity': 'שוק גדול — משקיע', 'scale-legal': 'שוק גדול — סיכון משפטי', 'scale-exit': 'שוק גדול — מכירת הפעילות',      // [ch15]
   remote: 'צוות רחוק', 'remote-fee': 'צוות רחוק — עמלות, גיוס והסדרים', 'remote-float': 'צוות רחוק — כסף ברופי',      // [ch20]
+  legacy: 'להחזיר — קרן נתינה', 'legacy-credit': 'להחזיר — זיכוי מס על הפרשה', 'legacy-grant': 'להחזיר — חלוקה מהקרן', 'legacy-ment': 'להחזיר — חניכה', 'legacy-fee': 'להחזיר — שכר טרחה', 'legacy-sale': 'להחזיר — העברת העסק',      // [ch22]
   test: 'בדיקה פנימית',
 });
 export const OTHER = 'תנועה אחרת';

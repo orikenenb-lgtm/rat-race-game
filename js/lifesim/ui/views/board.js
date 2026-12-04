@@ -7,6 +7,7 @@ import { renderStoryCard } from './story.js';
 import { trackName, pct, TRACK_TEXT, MONTHS_NAME } from '../../content/home.js';          // [ch7]
 import { eur, PACK_LINE, SHIP_LINE, SHIP_NAME, HEDGE_LINE, LC_LINE } from '../../content/export.js';          // [ch8]
 import { gbp, rateText as gbpRate, LIMIT_NAME, KEEP_NAME } from '../../content/fx.js';          // [ch13]
+import { renderLegacy } from './legacy22.js';      // [ch22]
 import { pc as rmPc, inrText as rmInr, inr as rmInrN, MODEL_NAME as RM_MODEL, OV_NAME as RM_OV } from '../../content/remote.js';          // [ch20]
 import { pc as qlPc, yenText as qlYen, yen as qlYn, SRC_NAME as QL_SRC } from '../../content/quality.js';          // [ch18]
 import { LIMIT_NAME as VO_LIMIT, CT_NAME as VO_CT, pc as voPc, rateText as voRate, brl as voBrl } from '../../content/volatile.js';          // [ch17]
@@ -301,6 +302,7 @@ function sidePanels(ctx, bv) {
       sv.live && sv.exit ? h('div', { class: 'acts' }, h('button', { k: 'sc-exit', class: 'ls-link', disabledWhy: why || sv.exit.why, act: ready && sv.exit.can ? () => ctx.propose('sc-set', { what: 'exit' }) : null }, 'למכור את הפעילות בארה"ב…')) : null,
       sv.count.run > 0 || sv.count.alt > 0 || sv.result !== 0 ? h('p', { class: 'note' }, 'ספירה: ', num(Math.max(sv.count.run, sv.count.alt)), ' מתוך ', num(sv.count.need), ' חודשים ברצף · התוצאה של הפעילות עד עכשיו, אחרי הקמה, ריבית, עמלות, מס ודרישות: ', money(sv.result), '.') : null));
   }
+  if (bv.lg && bv.lg.on) out.push(renderLegacy(ctx, bv.lg, ready));      // [ch22] chapter 22: handing on and giving — mentoring, the fund, continuity, the shop
   if (bv.rm && bv.rm.on) {                                              // [ch20] chapter 20: a remote team — the desk, the agency or direct hires, the handover, the overlap hours, the rupee
     const rv = bv.rm, why = why0(ready), cn = rv.can, last = rv.last, btn = (k, label, ok, what, wy) => h('button', { k, class: 'ls-link', disabledWhy: why || (ok ? null : wy), act: ready && ok ? () => ctx.propose('rm-set', { what }) : null }, label + '…');
     out.push(h('section', { class: 'ls-panel ls-rm', 'aria-labelledby': 'lsRmH', id: 'lsRm' },
