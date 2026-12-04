@@ -20,7 +20,7 @@
 import { ECON, rulesOf } from './content/economy.js';
 import { jobById } from './content/jobs.js';
 import { famBlocks } from './sim/family_cost.js';      // [ch9] the child takes blocks from the month
-import { rmBlocks } from './sim/remote_cost.js';      // [ch20] the remote team's overlap hours take blocks from the month
+import { rmBlocks, rmGrant } from './sim/remote_cost.js';      // [ch20] the remote team's overlap hours take blocks from the month
 
 const T = ECON.time;
 export const BLOCKS = T.blocks;
@@ -85,7 +85,7 @@ function problemsOf(st, load, p) {
   if (p.side > 0 && !sideAvailable(st)) out.push('side-unavailable');
   if (p.side > T.side.max) out.push('side-max');
   if (p.people > T.people.blocks) out.push('people-max');
-  if (load.blocks + p.extra + p.study + p.side + p.people + famBlocks(st) + rmBlocks(st) > BLOCKS) out.push('blocks');      // [ch9] famBlocks
+  if (load.blocks + p.extra + p.study + p.side + p.people + famBlocks(st) + rmBlocks(st) + (rmBlocks(st) > 0 ? 1 : 0) > BLOCKS) out.push('blocks');      // [ch9] famBlocks   [ch20] with a team abroad the plan's own activities are trimmed first so that its hours fit and one block stays free (rest)      // [ch9] famBlocks
   return out;
 }
 const TRIM = { 'extra-no-job': 'extra', 'extra-max': 'extra', 'study-unavailable': 'study', 'study-blocks': 'study', 'side-unavailable': 'side', 'side-max': 'side', 'people-max': 'people' };
@@ -177,7 +177,7 @@ export function planMonth(st, choice = {}) {
   const studyOff = v4 && low && blocks.study > 0;
   if (studyOff) blocks.study = 0;
   const fb = famBlocks(st); if (fb > 0) blocks.family = fb;      // [ch9] only a life with a household has the key
-  const rb = rmBlocks(st); if (rb > 0) blocks.remote = rb;      // [ch20] only a life with a team has the key
+  const rbWant = rmBlocks(st), rb = Math.min(rbWant, Math.max(0, BLOCKS - 1 - blocks.work - blocks.extra - blocks.study - blocks.side - blocks.people - fb)); if (rb > 0) blocks.remote = rb;      // [ch20] only a life with a team has the key: the overlap hours take what is free but never the last free block (rest); what does not fit is attended less (sim/remote.js reads the grant)
   blocks.free = BLOCKS - blocks.work - blocks.extra - blocks.study - blocks.side - blocks.people - fb - rb;
   return { ok: !rejected.some((r) => r.from === 'choice'), hours, load, plan, blocks, free: blocks.free, rejected, dropped, eased, ...(studyOff ? { studyOff: true } : {}),
     energy: energyOfMonth(before, load, blocks, 0, studyOff), low, studyCounts: blocks.study > 0 && !low,
@@ -187,7 +187,7 @@ export function planMonth(st, choice = {}) {
 /** tick(): the month begins. Stores the plan that runs and returns the working record of the month. */
 export function openMonth(st, choice) {
   const p = planMonth(st, choice);
-  st.time.plan = p.plan;
+  st.time.plan = p.plan; rmGrant(st, p.blocks.remote | 0);      // [ch20] the team's blocks this month are granted (or fewer than wanted)
   return { ...p, storyEnergy: 0, storyLabels: [] };
 }
 /** tick(): a story event takes `n` free blocks. → true (taken) | false (not enough free time; nothing changed) */

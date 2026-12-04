@@ -53,7 +53,7 @@ export const spot = (st) => rateAt(st, st.month);
 export const rate0 = (st) => pathOf(st).r0;
 
 /* ------------------------------------------------------------------ the record */
-const blank = (st) => ({ b: st.world.opened[20], hn: 0, lv: 0, closed: false, k: 0, am: 0, chain: false, cpi0: 0, base: 0, model: 'ag', team: [], docs: { 1: null, 2: null }, ov: 'narrow', ovN: 'narrow', ovC: 0,
+const blank = (st) => ({ given: null, b: st.world.opened[20], hn: 0, lv: 0, closed: false, k: 0, am: 0, chain: false, cpi0: 0, base: 0, model: 'ag', team: [], docs: { 1: null, 2: null }, ov: 'narrow', ovN: 'narrow', ovC: 0,
   lead: { at: 0, raised: 0, gone: null, dipTo: -1, left: 0 }, fest: {}, flt: null, last: null, run0: 0, alt0: 0, best: 0, altBest: 0, done: 0, qs0: 0, qBest: 0, mg0: 0, mgBest: 0, inN: 0, outN: 0, paidM: -9, opens: 0, hires: 0, cuts: 0, fails: 0, dipN: 0, festN: 0, hist: [], uT: 0 });
 export function start(st) { if (!opened(st) || !st.world || st.world.rm) return false; st.world.rm = blank(st); remember(st, 'in', null, 'rm-open', { b: st.world.rm.b }); return true; }
 const hist = (st, w, tag, n) => { w.hist.push([st.month, tag, n | 0]); if (w.hist.length > 24) w.hist.shift(); };
@@ -190,7 +190,8 @@ function amounts(st, w) {
   // the festival week of this year
   const fm = C.fest.from + Math.floor(draw(st, 'rm:fest:' + j) * (C.fest.to - C.fest.from + 1)), fest = MONTH_IN_YEAR(k) === fm;
   let festF = 10000; if (fest) { let lose = C.fest.festBp; if (w.fest[j]) lose = pctBp(lose, C.fest.planF); if (doc >= 1) lose = pctBp(lose, C.fest.docF); festF = 10000 - lose; if (!w.fest['n' + j]) { w.fest['n' + j] = 1; w.festN += 1; } }
-  const fail = crew(w) > 0 && draw(st, 'rm:fail:' + k) * 10000 < (w.ov === 'wide' ? E.failWide : E.failBp), slipF = fail ? 10000 - E.slipBp : 10000;
+  const miss = w.given == null ? 0 : Math.max(0, rmBlocks(st) - w.given), failP = pctBp(w.ov === 'wide' ? E.failWide : E.failBp, 10000 - (doc >= 2 ? E.failCut2 : doc === 1 ? E.failCut1 : 0)) + miss * E.shortBp;
+  const fail = crew(w) > 0 && draw(st, 'rm:fail:' + k) * 10000 < failP, slipF = fail ? 10000 - E.slipBp : 10000;
   let prod = 0, full = 0;
   for (const m of w.team) {
     if (m.vac) continue; const sk = step3(hashN(st, 'skill:' + m.slot), T.skill), age = k - m.k0, rp = age <= T.ramp.length ? T.ramp[age - 1] : 10000, nf = m.notice >= 0 ? 6000 : 10000;
@@ -252,7 +253,7 @@ export const result = (st) => { const w = stateOf(st); return w ? w.outN + float
 export function view(st) {
   const C = Q(), w = stateOf(st); if (!w) return { on: false };
   const lv = live(w), r = spot(st), hq = hireQuote(st), cq = cutQuote(st), clq = closeQuote(st), d1 = docQuote(st, 1), d2 = docQuote(st, 2), oq = ovQuote(st, w.ovN === 'wide' ? 'narrow' : 'wide');
-  return { on: true, live: lv, closed: w.closed, am: w.am, rate: r, rate0: rate0(st), unit: unit(st), model: w.model, n: w.team.length, crew: crew(w), blocks: rmBlocks(st), ov: w.ov, ovN: w.ovN,
+  return { on: true, live: lv, closed: w.closed, am: w.am, rate: r, rate0: rate0(st), unit: unit(st), model: w.model, n: w.team.length, crew: crew(w), blocks: rmBlocks(st), given: w.given == null ? rmBlocks(st) : w.given, ov: w.ov, ovN: w.ovN,
     team: w.team.map((m) => ({ slot: m.slot, lead: m.lead, vac: !!m.vac, notice: m.notice, age: Math.max(0, w.am - m.k0) })), doc: docLevel(st, w), docs: { 1: w.docs[1], 2: w.docs[2] }, lead: { at: w.lead.at, gone: w.lead.gone != null, dip: w.lead.gone != null && w.lead.dipTo >= 0, raised: !!w.lead.raised },
     flt: w.flt ? { sen: w.flt.sen, ils: floatIls(st, w), book: w.flt.book } : null, last: w.last, owed: owed(st, w),
     can: { open: openQuote(st, 'ag').ok || openQuote(st, 'di').ok, why: openQuote(st, 'ag').ok ? null : openQuote(st, 'ag').text, hire: hq.ok, whyHire: hq.ok ? null : hq.text, cut: cq.ok, whyCut: cq.ok ? null : cq.text, doc1: d1.ok, whyDoc1: d1.ok ? null : d1.text, doc2: d2.ok, whyDoc2: d2.ok ? null : d2.text, ov: oq.ok, close: clq.ok },

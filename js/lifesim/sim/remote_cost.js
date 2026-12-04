@@ -12,6 +12,8 @@ export function docLevel(st, w = rmOf(st)) {
 }
 /** The members that count for the player's time: not on notice, not a vacant seat. */
 export const crew = (w) => (w ? w.team.filter((m) => m.notice < 0 && !m.vac).length : 0);
+/** time.js: the blocks the month really gave the team (never the last free block). Read by the desk's monthly step: a missing block means a thinner overlap. */
+export function rmGrant(st, got) { const w = rmOf(st); if (!w) return; w.given = got; }
 /** The blocks of the month the team takes (overlap hours and questions): one for a pair, two from three, one more on a wide overlap, one fewer with a playbook. */
 export function rmBlocks(st) {
   const w = rmOf(st); if (!w || w.lv !== 1 || w.closed) return 0;

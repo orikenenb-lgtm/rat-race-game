@@ -320,7 +320,7 @@ export const ECON = Object.freeze({
     //   ag      the agency: margin on the wage (marginBp), a placement fee per hire, notice (months of a member's wage), a replacement lead at no fee, a shorter dip
     //   di      direct employment: employer costs on the wage (compBp), a payroll service every month (accBp of the unit), a recruiting fee per hire, notice months, the lead's dip is longer
     //   work    what a unit sells for (priceBp of the unit), the demand a member's work meets (demBp of the units), a hashed season; the business gives a small extra demand when the player runs one (bizBp)
-    //   err     rework: baseBp of the units made + a hashed wobble; an overlap that is too narrow adds a misunderstood spec now and then (failBp a month, +failAdd, and a slip of slipBp of the output); the client credit on rework (credBp of its price)
+    //   err     rework: baseBp of the units made + a hashed wobble; an overlap that is too narrow adds a misunderstood spec now and then (failBp a month, less with a playbook: failCut1/2; +failAdd, and a slip of slipBp of the output); the client credit on rework (credBp of its price)
     //   doc     a handover document (docs 1) and a full process (docs 2): once, effective after lag months: the errors fall by cutBp (cumulative), the player's blocks fall by one, the dip of a lost lead shrinks
     //   lead    the lead leaves at a hashed month between lo..hi (since the start); a raise (retainBp: the chance that the lead stays) costs raiseBp of the lead's wage a month; the output dips for dur months
     //   fest    a hashed festival week once a year: the output falls festBp for that month, less if planned for (planF) and with a playbook (docF)
@@ -331,13 +331,13 @@ export const ECON = Object.freeze({
       team: { payBp: 2300, leadMul: 15000, per: 10, ramp: [4000, 7500], skill: [9200, 10800, 100], runBp: 280, max: 4 },
       ag: { marginBp: 3400, placeBp: 1500, notice: 1, dipBp: 3200, dur: 2, minTerm: 3 },
       di: { compBp: 1800, accBp: 350, recBp: 2200, notice: 2, dipBp: 5000, dur: 4 },
-      work: { priceBp: 560, demBp: 11500, seasonBp: 800, bizBp: 1200 },
-      err: { baseBp: 1800, wobBp: 700, failBp: 1400, failWide: 500, failAdd: 2600, slipBp: 1500, credBp: 3500 },
+      work: { priceBp: 640, demBp: 11500, seasonBp: 800, bizBp: 1200 },
+      err: { baseBp: 1800, wobBp: 700, failBp: 1400, failWide: 500, failAdd: 2600, slipBp: 1500, credBp: 3500, failCut1: 4000, failCut2: 6500, shortBp: 2500 },
       doc: { c1Bp: 9000, c2Bp: 14000, lag: 2, cut1Bp: 3500, cut2Bp: 5500, dip1: 6000, dip2: 4000 },
       lead: { lo: 10, hi: 20, retainBp: 6500, raiseBp: 2000 },
       fest: { festBp: 1800, planF: 3000, docF: 7000, from: 8, to: 10 },
       sync: { changeBp: 150 },
-      goal: { months: 12, units: 24, blocks: 1, altUnits: 16, altBp: 3500, qMonths: 6, qBp: 1000, mMonths: 6, mBp: 2500 },
+      goal: { months: 12, units: 22, blocks: 1, altUnits: 20, altBp: 6000, qMonths: 6, qBp: 1200, mMonths: 6, mBp: 2500 },
     },
     // chapter 9 (sim/family.js, sim/family_cost.js): a household with a child. GAME ASSUMPTIONS, not law or advice; the shekel amounts are in shekels (indexed to prices), the rest relative to the household's own month (`unit`).   [ch9]
     //   bands   the child's monthly cost by age in months (`to` = the first month of the next band): a baby, daycare, kindergarten, school; `blocks` = the time blocks the child takes from the month;  lifeBp = by lifestyle
