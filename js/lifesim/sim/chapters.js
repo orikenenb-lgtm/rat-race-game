@@ -37,7 +37,7 @@ import { lessonRun as supRun, profit as supProfit, monthPaid as supPaid, stateOf
 import { unitOf } from './partnership.js';      // [ch10]
 import { start as recStart, through as recThrough, ready as recReady, stateOf as recState } from './recession.js';      // [ch11]
 import { start as fxStart, lessonRun as fxRun, lessonDone as fxDone, paidInvoices as fxPaidN, monthPaid as fxPaid, stateOf as fxState, result as fxResult } from './fx.js';      // [ch13]
-import { start as scStart, lessonRun as scRun, lessonDone as scDone, monthPaid as scPaid, claimsHandled as scClaims, legalHeld as scLegal, months as scMonths, stateOf as scState } from './scale.js';      // [ch15]
+import { start as scStart, lessonRun as scRun, lessonDone as scDone, monthPaid as scPaid, result as scResult, claimsHandled as scClaims, legalHeld as scLegal, months as scMonths, stateOf as scState } from './scale.js';      // [ch15]
 import { start as frStart, lessonRun as frRun, lessonDone as frDone, monthPaid as frPaid, result as frResult, months as frMonths, stateOf as frState } from './franchise.js';      // [ch14]
 import { render, formOf } from '../lang.js';
 
@@ -91,6 +91,7 @@ const HOLDS = {
   fxlimit: (st) => fxDone(st),                                     // [ch13] chapter 13 (sim/fx.js): the `must` goal — twelve months with the open exposure inside the limit that was set, or the open way that ended ahead
   ukline: (st, g) => fxPaidN(st) >= g.invoices,                     // [ch13] invoices from London paid in pounds
   scgrow: (st) => scDone(st),                                      // [ch15] chapter 15 (sim/scale.js): the `must` goal — twelve months of sales abroad at three times the household's month with the loan's covenants and the investor's milestone kept, or at one and a half times with no outside money and no claim waiting
+  scpaid: (st, g) => scResult(st) >= g.units * unitOf(st) && scMonths(st) >= g.after,      // [ch15] the arm paid for itself, after every cost
   sclegal: (st, g) => scClaims(st) || scLegal(st) >= g.months * unitOf(st),      // [ch15] a claim answered in time, or a legal reserve of months of the household's own costs
   frstand: (st) => frDone(st),                                     // [ch14] chapter 14 (sim/franchise.js): the `must` goal — twelve months under a franchise agreement with every audit passed and the royalty paid, or an operator of the player's own concept who paid on time twelve months
   frpaid: (st, g) => frResult(st) >= g.units * unitOf(st) && frMonths(st) >= g.after,         // [ch14] the franchise paid for itself, after every fee, levy, fine and penalty
@@ -163,7 +164,8 @@ export function markBusiness(st, ran, profit) {
 
 const PROGRESS = {
   scgrow: (st, g) => { const w = scState(st), have = scRun(st); return { have, need: g.months, unit: 'months', progress: w ? `חודשים ברצף בשוק הגדול: ${Math.min(have, g.months)} מתוך ${g.months}` + (w.lv > 0 ? ` · שלב ${w.lv} מתוך 3` : ' · עוד אין פעילות') + (w.loan ? ` · הלוואה: ${w.loan.br > 0 ? 'אזהרה מהבנק' : 'התנאים נשמרים'}` : '') : 'עוד אין פעילות בארה"ב',      // [ch15]
-    counts: `נספרים ${g.months} חודשים ברצף שבהם המכירות בארה"ב הן לפחות פי שלושה מהוצאות החודש של הבית, בלי אזהרה מהבנק על התנאים של ההלוואה ובלי אבן דרך שהוחמצה אצל משקיע; או ${g.months} חודשים ברצף במכירות של פי אחד וחצי, כשאין הלוואה, אין משקיע ואין דרישה משפטית שמחכה. חודש שלא עומד בזה מאפס את הרצף. נשאר לתמיד.` }; },
+    counts: `נספרים ${g.months} חודשים ברצף שבהם המכירות בארה"ב הן לפחות פי ארבעה מהוצאות החודש של הבית, בלי אזהרה מהבנק על התנאים של ההלוואה ובלי אבן דרך שהוחמצה אצל משקיע; או ${g.months} חודשים ברצף במכירות של פי אחד וחצי, כשאין הלוואה, אין משקיע ואין דרישה משפטית שמחכה. חודש שלא עומד בזה מאפס את הרצף. נשאר לתמיד.` }; },
+  scpaid: (st, g) => { const have = scResult(st), need = g.units * unitOf(st); return { have, need, unit: 'agorot', progress: `תוצאת הפעילות עד עכשיו ${fmt(have)}; היעד ${fmt(need)}; חודשי פעילות: ${Math.min(scMonths(st), g.after)} מתוך ${g.after}`, counts: `נספרת התוצאה של כל מה שקשור לפרק, אחרי הקמה ועמלות, ריבית, חלק של משקיע וקנייה בחזרה, חלק של שותף, מס, עמלות המרה ודרישות משפטיות. נספרת רק אחרי ${g.after} חודשים של פעילות, ונשארת לתמיד.` }; },
   sclegal: (st, g) => { const have = scLegal(st), need = g.months * unitOf(st); return { have, need, unit: 'agorot', progress: `בקרן המשפטית ${fmt(have)}; היעד ${fmt(need)} · דרישה שנענתה בזמן: ${scClaims(st) ? 'כן' : 'עוד לא'}`, counts: `נספר ברגע שדרישה משפטית נענתה בזמן (פשרה, או הליך שהוחלט להילחם בו) בלי שאחרת נסגרה מעצמה, או כשבקרן המשפטית יש ${g.months} חודשי הוצאות של הבית. נשאר לתמיד.` }; },
   frstand: (st, g) => { const w = frState(st), have = frRun(st); return { have, need: g.months, unit: 'months', progress: w ? `חודשים ברצף תחת שם של אחר: ${Math.min(have, g.months)} מתוך ${g.months} · ביקורות שנעברו: ${w.aud.pass}, שנכשלו: ${w.aud.fail}` : 'עוד אין זיכיון',      // [ch14]
     counts: `נספרים ${g.months} חודשים ברצף תחת הסכם זיכיון שבהם כל הביקורות נעברו והתמלוגים שולמו (ביקורת שנכשלה, או תמלוג שלא שולם, מאפסים את הרצף), או ${g.months} חודשים ברצף שבהם מפעיל של הרעיון שלך שילם תמלוגים בזמן. נשאר לתמיד.` }; },

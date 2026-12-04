@@ -7,15 +7,15 @@
 // with no outside money left (the loan repaid, the investor bought back) and no claim waiting. Every number is relative (`unitOf`, `growUnit`): no goal names a shekel amount. Texts are impersonal (G11).
 export const CHAPTER15_GOALS = Object.freeze([
   { id: 'scgrow', kind: 'scgrow', must: true, tracks: ['stability', 'career', 'business', 'assets'], keep: 'once', months: 12,
-    text: 'שנה בשוק הגדול: 12 חודשים ברצף שבהם המכירות בארה"ב הן פי שלושה מההוצאות החודשיות של הבית, כשהתנאים של ההלוואה ושל המשקיע נשמרים. דרך שנייה: 12 חודשים ברצף במכירות של פי אחד וחצי, בלי הלוואה ובלי משקיע ובלי דרישה שמחכה' },
+    text: 'שנה בשוק הגדול: 12 חודשים ברצף שבהם המכירות בארה"ב הן פי ארבעה מההוצאות החודשיות של הבית, כשהתנאים של ההלוואה ושל המשקיע נשמרים. דרך שנייה: 12 חודשים ברצף במכירות של פי אחד וחצי, בלי הלוואה ובלי משקיע ובלי דרישה שמחכה' },
   { id: 'sclegal', kind: 'sclegal', tracks: ['stability', 'business', 'assets', 'career'], keep: 'once', months: 2, words: { 2: 'שני' },
     text: 'סיכון משפטי שנלקח ברצינות: דרישה משפטית שנענתה בזמן, או קרן משפטית של {months} חודשי הוצאות שנצברה בצד' },
-  { id: 'reserve', kind: 'reserve', tracks: ['stability'], keep: 'held', months: 10, propMonths: 2,
-    text: 'כרית ביטחון: 10 חודשי הוצאות בחשבון, ועוד חודשיים של עלויות קבועות לכל נכס להשכרה, בלי מינוס' },
+  { id: 'reserve', kind: 'reserve', tracks: ['stability'], keep: 'held', months: 6, propMonths: 2,
+    text: 'כרית ביטחון: 6 חודשי הוצאות בחשבון, ועוד חודשיים של עלויות קבועות לכל נכס להשכרה, בלי מינוס' },
   { id: 'sources', kind: 'sources', tracks: ['assets', 'business', 'stability'], keep: 'once', sources: 2, months: 6, strong4: { months: 12, bp: 10000 },
     text: 'הכנסה שלא עומדת על רגל אחת: שישה חודשים עם שני מקורות הכנסה שונים (משכורת, עסק, פעילות בארה"ב, שכר דירה), או שנה שבה מקור אחד מכסה את ההוצאות פי 1.2' },
   { id: 'build', kind: 'grow', tracks: ['stability', 'assets', 'business', 'career'], keep: 'held', months: 0, months5: 0, floor5: true, ownOnly5: true, unit5: 'own', baseBp5: 300,
     text: 'השווי הנקי גדל מאז שהפרק נפתח', text5: 'השווי הנקי גדל מאז שהפרק נפתח' },
-  { id: 'grow', kind: 'grow', tracks: ['assets', 'career'], keep: 'held', months: 3, months5: 3, words: { 3: 'שלושה' }, floor5: true, ownOnly5: true, unit5: 'own', baseBp5: 2500,
-    text: 'השווי הנקי גדל ב{months} חודשי הוצאות מאז שהפרק נפתח', text5: 'השווי הנקי גדל מאז שהפרק נפתח ב{months} חודשי הוצאות, ולא פחות ממה שהיה כשהפרק נפתח' },
+  { id: 'scpaid', kind: 'scpaid', tracks: ['assets', 'business', 'career', 'stability'], keep: 'once', units: 3, after: 42,
+    text: 'הפעילות בארה"ב החזירה את עצמה: אחרי 42 חודשים של פעילות, התוצאה של כל מה שקשור אליה (הקמה, ריבית, חלק של משקיע, עמלות, מס, דרישות משפטיות) גבוהה משלושה חודשי הוצאות' },
 ]);

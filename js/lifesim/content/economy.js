@@ -261,13 +261,13 @@ export const ECON = Object.freeze({
     //   exit    the arm is sold for saleBp of a year of its profit (trailing quarter), less feeBp; a loan is repaid first, the investor takes the greater of its preference and its share
     //   goal    the lesson: months in a row at `revBp` of the unit in sales with the terms kept, or at `altBp` with no outside money
     sc: {
-      lvl: { mulBp: [0, 14000, 28000, 52000], costBp: [0, 30000, 50000, 90000], runBp: 2800, homeBp: 300, goodsBp: 5000, ramp: [5000, 7500, 9000], seasonBp: 700, spreadBp: 120, claimStart: 4 },
+      lvl: { mulBp: [0, 14000, 28000, 52000], costBp: [0, 40000, 65000, 110000], runBp: 2800, homeBp: 300, goodsBp: 5100, ramp: [5000, 7500, 9000], seasonBp: 700, spreadBp: 120, claimStart: 4 },
       debt: { ltvBp: 7000, months: 36, spreadBp: 350, feeBp: 100, every: 3, covBp: 11000, cashM: 2, raiseBp: 250, raiseChance: 6000, maxRaise: 2, prepayBp: 50 },
       eq: { eqBp: 5000, valBand: [8000, 14000, 500], valMul: 15000, prefBp: 10000, mileBp: 8000, mileMonths: 12, ratchetBp: 500, buyBp: 13000, dealBp: 300, offerMax: 8 },
       dist: { reachBp: [2800, 4000], marginBp: [1600, 1200], cutBp: [3000, 3000], term: [12, 24], penaltyMonths: [0, 6] },
-      legal: { chanceBp: [0, 250, 400, 550], claimBp: [0, 6000, 12000, 20000], lawyerBp: 800, settleBp: 6000, fightBp: 2500, winBp: 4500, loseBp: 13000, defBp: 13000, answer: 2, verdictMonths: 3, levels: [200, 500] },
+      legal: { chanceBp: [0, 300, 500, 700], claimBp: [0, 10000, 22000, 40000], lawyerBp: 800, settleBp: 6000, fightBp: 2500, winBp: 4500, loseBp: 13000, defBp: 13000, answer: 2, verdictMonths: 3, levels: [200, 500] },
       exit: { saleBp: 10000, feeBp: 300 },
-      goal: { months: 12, revBp: 30000, altBp: 11000 },
+      goal: { months: 12, revBp: 40000, altBp: 15000 },
     },
     // chapter 9 (sim/family.js, sim/family_cost.js): a household with a child. GAME ASSUMPTIONS, not law or advice; the shekel amounts are in shekels (indexed to prices), the rest relative to the household's own month (`unit`).   [ch9]
     //   bands   the child's monthly cost by age in months (`to` = the first month of the next band): a baby, daycare, kindergarten, school; `blocks` = the time blocks the child takes from the month;  lifeBp = by lifestyle
