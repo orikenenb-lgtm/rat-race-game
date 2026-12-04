@@ -214,7 +214,7 @@ async def sec_walk(b):
         (await pg.locator('[data-k="qe-end-talk"]').tap()) if touch else (await pg.click('[data-k="qe-end-talk"]')); await adv(pg, 1.2); st = await ev(pg, f"{ST}.state()")
         check(st['flow'] == 'scene-active' and st['camera'] == 'room' and not st['locked'], f'{tag}: ending the conversation gives the room and the control back')
         # the way out, and back in
-        await adv(pg, 0.6); await pg.evaluate("document.getElementById('qeBox').scrollIntoView({ block: 'start' })"); await tap_point(pg, 'pt-exit', touch)   # [ch7] a beat after the talk ends (the camera is back, the markers are re-laid) before the way out
+        await adv(pg, 0.6); await pg.evaluate("document.getElementById('qeBox').scrollIntoView({ block: 'start' })"); await pg.wait_for_timeout(450); await tap_point(pg, 'pt-exit', touch)   # [life-tap] the exit sits out 400 ms of wall time after the markers are re-laid · [ch7] a beat after the talk ends (the camera is back, the markers are re-laid) before the way out
         for _ in range(80):
             if (await qstate(pg))['out']: break
             await ev(pg, f"{HAS} ? {ST}.debug.advance(0.3) : null")
@@ -413,7 +413,7 @@ async def sec_tap(b):
         allp = await ev(pg, f"{ST}.debug.points()"); X = next((p for p in allp if p['shown'] and p['id'] == 'pt-exit'), None); Q = next((p for p in allp if p['shown'] and p['id'] not in ('pt-exit', 'pt-talk')), None)
         if X and Q:
             await ev(pg, f"{ST}.debug.tap.grace(-1)"); await pg.wait_for_timeout(450); s0 = await ev(pg, f"{ST}.debug.tap.stats()"); c0 = await ev(pg, f"{ST}.debug.counters")
-            await ev(pg, f"{ST}.debug.tap.reflow('{Q['id']}', {Q['x'] + 3}, {Q['y']})"); await pg.touchscreen.tap(box['x'] + X['x'], box['y'] + X['y']); s1 = await ev(pg, f"{ST}.debug.tap.stats()"); c1 = await ev(pg, f"{ST}.debug.counters")
+            await ev(pg, f"{ST}.debug.tap.reflow('{Q['id']}', {Q['x'] + 70}, {Q['y']})"); await pg.touchscreen.tap(box['x'] + X['x'], box['y'] + X['y']); s1 = await ev(pg, f"{ST}.debug.tap.stats()"); c1 = await ev(pg, f"{ST}.debug.counters")
             check(s1['dropped'] == s0['dropped'] + 1 and s1['fired'] == s0['fired'] and c1['fired'] == c0['fired'], f'{tag}: the markers changed an instant before the finger came down on the exit — the exit is not taken (dropped {s1["dropped"] - s0["dropped"]}, fired {c1["fired"] - c0["fired"]})')
             await ev(pg, f"{ST}.debug.tap.reflow('{Q['id']}', {Q['x']}, {Q['y']})"); await pg.touchscreen.tap(box['x'] + Q['x'], box['y'] + Q['y']); s2 = await ev(pg, f"{ST}.debug.tap.stats()")
             check(s2['fired'] == s1['fired'] + 1 and s2['last']['id'] == Q['id'], f'{tag}: … and a tap on the action {Q["id"]} right after a change is taken at once')

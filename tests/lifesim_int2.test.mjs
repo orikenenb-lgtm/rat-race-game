@@ -105,4 +105,27 @@ const ENVS = ['work-cafe', 'office-open', 'meet-room', 'lisbon-street', 'home-ne
   t += 1000; used.length = 0; pts[0].x = 100; pts[1].x = 200; G.changed(); t += 10; tap(100, 50);
   eq(used, ['pt-desk'], 'X5 an action marker is tappable at once after a change (only the exit sits out)');
 }
+/* ------------------------------------------------------------------ Y. [life-tap] the label, drift, feedback */
+{
+  let t = 9000; const L = {}, used = []; let pulsed = 0;
+  const host = { addEventListener: (k, f) => { L[k] = f; }, removeEventListener() {}, getBoundingClientRect: () => ({ left: 0, top: 0 }) };
+  const pts = [{ id: 'pt-desk', kind: 'inspect', x: 100, y: 50, shown: true, el: { id: 'desk' } }, { id: 'pt-exit', kind: 'exit', x: 220, y: 50, shown: true, el: { animate: () => { pulsed++; } } }];
+  const G = createTapGuard(host, { points: () => pts, use: (id) => used.push(id), now: () => t });
+  const ev = (type, x, y, extra = {}) => ({ type, clientX: x, clientY: y, pointerId: 1, button: 0, target: {}, ...extra });
+  // label: the finger is 60 px from the disc's middle, on the label span of the marker's button
+  const onLabel = { closest: (q) => (q === '.s3-pt' ? pts[0].el : null) };
+  L.pointerdown(ev('pointerdown', 160, 50, { target: onLabel })); const up = ev('pointerup', 160, 50, { target: onLabel }); L.pointerup(up); t += 5;
+  eq(used, ['pt-desk'], 'Y1 a tap on the label of a marker (outside its disc) fires that marker');
+  ok(G.claimed(up) && G.claimed(ev('click', 160, 50, { detail: 1 }), true), 'Y1 … and its click is swallowed once');
+  // drift: both markers follow the camera by 1-3 px a frame for a second; the exit still works at once
+  used.length = 0; t += 2000;
+  for (let i = 0; i < 60; i++) { t += 16; for (const p of pts) { G.moved(p, p.x + 2, p.y + 1); p.x += 2; p.y += 1; } }
+  const ex = pts[1]; L.pointerdown(ev('pointerdown', ex.x, ex.y)); L.pointerup(ev('pointerup', ex.x, ex.y)); t += 5;
+  eq(used, ['pt-exit'], 'Y2 markers drifting smoothly do not hold the exit back (also while drifting)');
+  // a jump of a slot (swap) does
+  used.length = 0; t += 1000; G.moved(pts[0], pts[0].x - 120, pts[0].y); pts[0].x -= 120; t += 50;
+  L.pointerdown(ev('pointerdown', ex.x, ex.y)); L.pointerup(ev('pointerup', ex.x, ex.y)); t += 5;
+  eq(used, [], 'Y3 a marker that jumped to another slot holds the exit back'); ok(pulsed === 1, 'Y3 … and the exit answers with one pulse');
+  t += 600; L.pointerdown(ev('pointerdown', ex.x, ex.y)); L.pointerup(ev('pointerup', ex.x, ex.y)); eq(used, ['pt-exit'], 'Y3 later it works');
+}
 done();
