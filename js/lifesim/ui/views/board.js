@@ -243,6 +243,22 @@ function sidePanels(ctx, bv) {
       r.canHedge ? h('button', { k: 'sp-hedge-' + r.id, class: 'ls-link', disabledWhy: why0(ready), act: ready ? () => ctx.propose('supply-hedge', { id: r.id }) : null }, 'לקבע שער…') : null,
       r.canCancel ? h('button', { k: 'sp-cancel-' + r.id, class: 'ls-link', disabledWhy: why0(ready), act: ready ? () => ctx.propose('supply-cancel', { id: r.id }) : null }, 'לבטל…') : null,
       r.canClaim ? h('button', { k: 'sp-claim-' + r.id, class: 'ls-link', disabledWhy: why0(ready), act: ready ? () => ctx.propose('supply-claim', { id: r.id }) : null }, 'לפנות לספק…') : null)))));
+  if (bv.licence && bv.licence.on) {                                     // [ch12] chapter 12: a licence to sell in Germany — the application, the fit-out, the certificate, selling
+    const lv = bv.licence, why = why0(ready), ap = lv.app, FIT = { none: 'ההתאמה עוד לא נעשתה', basic: 'התאמה בסיסית', full: 'התאמה מלאה' }, ST = { none: 'עוד לא הוגשה בקשה', wait: 'הבקשה אצל הרשות', failed: 'הביקורת לא עברה', granted: 'יש רישיון' };
+    out.push(h('section', { class: 'ls-panel ls-licence', 'aria-labelledby': 'lsLcH', id: 'lsLicence' },
+      h('h2', { id: 'lsLcH' }, 'רישיון בגרמניה'),
+      h('p', null, ST[lv.stage], ap && ap.stage === 'wait' ? [' · עוד ', num(ap.left), ' חודשים'] : null, lv.licence ? [' · ביקורת שנתית בעוד ', num(lv.licence.auditIn), ' חודשים'] : null, ' · ', FIT[lv.fit], lv.cert.valid ? ' · תעודת מוצר בתוקף' : null),
+      lv.pend ? h('p', { class: 'note', id: 'lsLcPend' }, 'קנס שמחכה לתיקון: התאמה מלאה ורישיון בתוך ', num(lv.pend.left), ' חודשים, אחרת הרישיון מושעה.') : null,
+      lv.sell.on ? h('p', null, lv.sell.stop > 0 ? 'המכירה בגרמניה מופסקת' : 'מוכרים בגרמניה', lv.sell.riskBp > 0 ? [' · סיכון לבדיקה בכל חודש: ', num(lv.sell.riskBp / 100), '%'] : ' · אין סיכון לבדיקה מתוך הכרטיס', h('button', { k: 'lic-pause', class: 'ls-link', disabledWhy: why, act: ready ? () => ctx.propose('lic-pause', {}) : null }, 'להפסיק…')) : null,
+      lv.applyOffers.length ? h('div', null, h('h3', null, 'בקשה לרישיון'), h('p', { class: 'note' }, lv.applyOffers[0].lines[0]),
+        h('div', { class: 'acts' }, lv.applyOffers.map((o) => h('button', { k: 'lic-apply-' + (o.cons ? 'cons' : 'solo'), disabledWhy: why || o.why, act: ready && !o.why ? () => ctx.propose('lic-apply', { cons: o.cons }) : null }, (o.cons ? 'עם יועץ מקומי' : 'בלי יועץ') + '…')))) : null,
+      ap ? h('div', { class: 'acts' }, ap.reinspect ? h('button', { k: 'lic-reinspect', disabledWhy: why || (ap.reinspect.can ? null : 'אין מספיק כסף לביקורת חוזרת.'), act: ready && ap.reinspect.can ? () => ctx.propose('lic-reinspect', {}) : null }, 'ביקורת חוזרת…') : null,
+        h('button', { k: 'lic-withdraw', class: 'ls-link', disabledWhy: why, act: ready ? () => ctx.propose('lic-withdraw', {}) : null }, 'למשוך את הבקשה…')) : null,
+      lv.fitOffers.length ? h('div', null, h('h3', null, 'התאמה לתקנים'), h('div', { class: 'acts' }, lv.fitOffers.map((o) => h('button', { k: 'lic-fit-' + o.level, disabledWhy: why || o.why, act: ready && !o.why ? () => ctx.propose('lic-fit', { level: o.level }) : null }, (o.level === 'full' ? 'מלאה' : 'בסיסית') + ' · ' + L.money.fmt(o.cost) + '…')))) : null,
+      lv.cert.offer ? h('div', null, h('h3', null, 'תעודת מוצר לאירופה'), h('div', { class: 'acts' }, h('button', { k: 'lic-cert', disabledWhy: why || lv.cert.offer.why, act: ready && !lv.cert.offer.why ? () => ctx.propose('lic-cert', {}) : null }, L.money.fmt(lv.cert.offer.fee) + '…'))) : null,
+      !lv.sell.on && lv.sell.offer ? h('div', null, h('h3', null, 'מכירה בגרמניה'), h('div', { class: 'acts' }, h('button', { k: 'lic-start', disabledWhy: why || lv.sell.offer.why, act: ready && !lv.sell.offer.why ? () => ctx.propose('lic-start', {}) : null }, 'להתחיל למכור…'))) : null,
+      h('p', { class: 'note' }, 'קנסות: ', num(lv.count.fines), ' · חודשי מכירה ברצף בלי קנס: ', num(lv.count.lm), ' מתוך ', num(lv.count.need), ' · הוצאות רישוי עד עכשיו: ', money(lv.spent))));
+  }
   if (bv.recession && bv.recession.on) {                                 // [ch11] chapter 11: a hard year — the line before it is needed, a request to wait, the shop's worker, a layoff
     const rv = bv.recession, why = why0(ready), ln = rv.line;
     out.push(h('section', { class: 'ls-panel ls-recession', 'aria-labelledby': 'lsRcH', id: 'lsRecession' },
