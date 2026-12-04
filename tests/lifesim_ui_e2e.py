@@ -801,6 +801,22 @@ async def sec_planx(b):
     await ctx.close()
 
 # ---------------------------------------------------------------- a life that ended, the new rules, the debt arrangement
+async def sec_ch22(b):
+    # [ch22] THE END OF A LIFE: the summary screen reached from a chapter-22 save. Chapters 5-21 are not built in the real table, so this section needs a
+    # SCRATCH copy of the checkout whose chapter table marks them built (RR_CH22_BASE = its url, RR_CH22_SAVE = a file with the saved life; see PROGRESS).
+    base, f = os.environ.get('RR_CH22_BASE'), os.environ.get('RR_CH22_SAVE')
+    if not base or not f or not os.path.exists(f): log('SKIP ch22 (RR_CH22_BASE / RR_CH22_SAVE not set: the real table has no chapter 22 yet)'); return
+    txt = open(f).read()
+    for vp, tag in ((P390, 'p390'), (DESK, 'desk')):
+        ctx, pg = await new_page(b, vp, name='ch22-' + tag)
+        await ctx.add_init_script("localStorage.setItem('rr2-onboarded','1')"); await ctx.add_init_script("if(!localStorage.getItem('rr2-life:main')) localStorage.setItem('rr2-life:main', %s)" % json.dumps(txt))
+        await pg.goto(base + 'life.html?ff=lifesim'); await pg.wait_for_selector('#lsSummary[data-ended="1"]'); body = await text(pg, '#lsMain'); saved = await pg.evaluate("localStorage.getItem('rr2-life:main')")
+        check(all(x in body for x in ('הדרך', 'האנשים בדרך', 'החלום', 'מה החיים האלה לימדו', 'הכסף בסוף', 'קוד החיים', 'להתחיל חיים חדשים', 'לראות את היומן')) and await pg.locator('#lsRoll').count() == 0, f'ch22 {tag}: the life summary shows the path, people, dream, lessons, money, the code and its two buttons; no board')
+        w = await pg.evaluate('document.documentElement.scrollWidth <= window.innerWidth + 1'); check(w, f'ch22 {tag}: no sideways scroll')
+        await shot(pg, f'ch22_summary_{tag}')
+        await pg.reload(); await pg.wait_for_selector('#lsSummary[data-ended="1"]'); check(await pg.evaluate("localStorage.getItem('rr2-life:main')") == saved, f'ch22 {tag}: a reload shows the same ended life, the save untouched')
+        await ctx.close()
+
 async def sec_ended(b):
     ctx, pg = await new_page(b, P390, name='ended'); fx = await fixture(pg, kind='ended', seed=5)
     await pg.goto(LIFE); await pg.wait_for_selector('#lsSummary[data-ended="1"]'); saved = await pg.evaluate(f"localStorage.getItem('{KEY}')")
@@ -934,7 +950,7 @@ async def main():
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=FB.chrome_args(MODE, []))
         secs = [('flag', lambda: sec_flag(b)), ('path', lambda: sec_path(b, DESK, 'desk')), ('path390', lambda: sec_path(b, P390, 'p390')), ('resume', lambda: sec_resume(b)), ('keys', lambda: sec_keys(b)),
                 ('recover', lambda: sec_recover(b)), ('layout', lambda: sec_layout(b)), ('axe', lambda: sec_axe(b)), ('motion', lambda: sec_motion(b)), ('plan', lambda: sec_plan(b)),
-                ('gender', lambda: sec_gender(b)), ('chapter', lambda: sec_chapter(b)), ('world3', lambda: sec_world3(b)), ('insult', lambda: sec_insult(b)), ('advisor', lambda: sec_advisor(b)), ('planx', lambda: sec_planx(b)), ('ended', lambda: sec_ended(b)), ('first10', lambda: sec_first10(b)), ('shots', lambda: sec_shots(b))]
+                ('gender', lambda: sec_gender(b)), ('chapter', lambda: sec_chapter(b)), ('world3', lambda: sec_world3(b)), ('insult', lambda: sec_insult(b)), ('advisor', lambda: sec_advisor(b)), ('planx', lambda: sec_planx(b)), ('ended', lambda: sec_ended(b)), ('ch22', lambda: sec_ch22(b)), ('first10', lambda: sec_first10(b)), ('shots', lambda: sec_shots(b))]
         for name, fn in secs:
             if not want(name): continue
             log(f'--- {name}')
