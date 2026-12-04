@@ -314,6 +314,7 @@ function sidePanels(ctx, bv) {
         h('div', { class: 'acts' }, [0, ...sv.legal.levels].map((b) => h('button', { k: 'sc-legal-' + b, disabledWhy: why, act: sv.legal.bp === b ? null : act('sc-set', { what: 'legal', value: b }) }, (b ? scPc(b) : 'בלי קרן') + (sv.legal.bp === b ? ' (עכשיו)' : '') + '…')), sv.legal.bal > 0 ? h('button', { k: 'sc-release', class: 'ls-link', disabledWhy: why, act: act('sc-set', { what: 'release' }) }, 'להחזיר את הקרן לחשבון…') : null)) : null,
       sv.live && sv.exit ? h('div', { class: 'acts' }, h('button', { k: 'sc-exit', class: 'ls-link', disabledWhy: why || sv.exit.why, act: ready && sv.exit.can ? () => ctx.propose('sc-set', { what: 'exit' }) : null }, 'למכור את הפעילות בארה"ב…')) : null,
       sv.count.run > 0 || sv.count.alt > 0 || sv.result !== 0 ? h('p', { class: 'note' }, 'ספירה: ', num(Math.max(sv.count.run, sv.count.alt)), ' מתוך ', num(sv.count.need), ' חודשים ברצף · התוצאה של הפעילות עד עכשיו, אחרי הקמה, ריבית, עמלות, מס ודרישות: ', money(sv.result), '.') : null));
+  }
   if (bv.cm && bv.cm.on) {                                              // [ch16] chapter 16: a commercial property with business tenants — the broker's listing, the tenants and their leases, the empty units, the big tenant's request, the cap rate and the value, the mortgage, selling
     const cv = bv.cm, why = why0(ready), pr = cv.prop, of = cv.offer, act = (n, args) => (ready ? () => ctx.propose(n, args) : null);
     out.push(h('section', { class: 'ls-panel ls-cm', 'aria-labelledby': 'lsCmH', id: 'lsCm' },

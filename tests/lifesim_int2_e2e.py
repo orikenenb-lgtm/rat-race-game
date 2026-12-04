@@ -76,7 +76,7 @@ async def to_choices(pg):
     return False
 
 # ---------------------------------------------------------------- places: every wired card, in its place
-RUNS = [('cafe_trial', P390), ('cafe_contract', DESK), ('office_team', P390), ('office_crisis', DESK), ('meet_lisbon', P390), ('meet_dream', DESK), ('meet_partner_f', P390), ('meet_partner_m', DESK), ('home_viewing', DESK), ('meet_video', P390), ('meet_supplier', DESK), ('meet_bank', P390), ('meet_consultant', DESK), ('office_form', P390), ('meet_inspector', DESK), ('meet_fx', P390), ('meet_fr', DESK), ('meet_sc', P390), ('meet_cm', DESK), ('lisbon_m', P390), ('lisbon_f', DESK), ('lisbon_n', P390), ('branch_rival', P390), ('branch_manager', DESK), ('branch_regular', P390)]
+RUNS = [('cafe_trial', P390), ('cafe_contract', DESK), ('office_team', P390), ('office_crisis', DESK), ('meet_lisbon', P390), ('meet_dream', DESK), ('meet_partner_f', P390), ('meet_partner_m', DESK), ('home_viewing', DESK), ('meet_video', P390), ('meet_supplier', DESK), ('meet_bank', P390), ('meet_consultant', DESK), ('office_form', P390), ('meet_inspector', DESK), ('meet_fx', P390), ('meet_fr', P390), ('meet_sc', P390), ('meet_cm', P390), ('lisbon_m', P390), ('lisbon_f', DESK), ('lisbon_n', P390), ('branch_rival', P390), ('branch_manager', DESK), ('branch_regular', P390)]
 TIERS = {}
 async def sec_places(b):
     for save, vp in RUNS:
