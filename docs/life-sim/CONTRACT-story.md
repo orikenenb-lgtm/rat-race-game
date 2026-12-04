@@ -306,3 +306,7 @@ those are board decisions (`home-buy`, `home-refi`, `home-sell`, …) with a pro
 ## 20. Addendum v1.14 — quality, chapter 18 (no schema change; nothing above changed)
 
 `ctx.ql` (js/lifesim/sim/quality.js) = `{inv}`. A card names it with the effect `{ql: ['inv', 0|1]}`: `inv` starts (1) or stops (0) the quality check at the door (the first payment is posted; a refusal changes nothing). Conditions `ql:<name>` (`branch`, `noline`, `closed`, `lt`, `nolt`, `spot`, `ending`, `onboard`, `inv`, `noinv`, `matured`, `bad`, `clean`, `late`, `short`, `dip`, `high`, `low`, `rising`, `falling`, `ret`, `yenup`, `yendown`); number `qlRun` (months in a row toward the lesson, for `qlRun>=N`). Opening the line, a contract (and its renewal), leaving it, the check and closing the line are board decisions (`ql-open`, `ql-set`), propose then confirm. Hashes only; the reputation is moved only by the defects of goods that reached customers (never by a card). `VOCAB` in tests/lifesim_story_ch23.test.mjs lists the effect names.
+
+## 21. Addendum v1.15 — the centre, chapter 19 (no schema change; nothing above changed)
+
+No new effect: the cards of chapter 19 only read the holding. Conditions `hd:<name>` (js/lifesim/story.js `hdTest`): `none`, `on`, `closed`, `sub`, `nosub`, `eu`, `uk`, `br`, `nobr`, `low` (an entity under its buffer), `idle`, `trapped`, `frozen`, `central`, `loan`, `line`, `dep`, `profit`, `loss`, `cash`, `owed`. All transfers are board decisions (`hd-set`, propose → confirm → apply, sim/holding.js); a card never moves money.

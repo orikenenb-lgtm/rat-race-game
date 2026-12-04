@@ -1064,3 +1064,11 @@ Worktree `/home/claude/wt-life-ch`. No chapter content; not pushed, no PR, not d
 - Goals `content/chapters/ch18.js`: 6, need 5, `must` = `qrep`; words `content/quality.js`; board panel `ls-ql`; square 10 (generic ring); decisions `ql-open` / `ql-set`.
 - Story: 14 base + 5 follow-ups (`events/ch18_*.js`), condition `ql:<name>`, number `qlRun`, effect `{ql:['inv',0|1]}` (CONTRACT-story v1.14). 3D: three meeting-room cards (supplier `buyer-m`, customer `realtor-f`, mentor), aged hero.
 - Tests: tests/lifesim_ch18.test.mjs (163); balance in 03-ECONOMY. Gaps: chapters 5, 6, 12, 16 stand-ins; greedy mixed/poor under 25 %.
+
+## life-ch19 — chapter 19 "מרכז" (branch `work/life-ch19` from `work/life-ch18`, rules 6; not pushed, flag `lifesim` still off)
+
+- Engine `sim/holding.js` (state `world.hd`, clock item `hd-month`): a holding company in Singapore (SGD) over branches in Europe, the UK and Brazil, each with its own cash in its own money; routes capital in/back, dividend up/home, intercompany loan and repayment (one plain rule each, a business reason each); treasury = deposits (buffer 2 months) or a credit line (buffer 1 month); trapped cash in Brazil (reads ch17's limit); a hashed freeze when one pool holds most of the cash.
+- Interactions: arrangement (all entities' cash at a haircut, before any write-off; no new commitments), fx book (one GRP line), non-bank credit (a dividend home is income), ledger kinds `holding*`.
+- Goals `content/chapters/ch19.js`: 6, need 5, `must` = `hdlesson` (12 months with every entity at its buffer, idle cash ≤ 300 % of a month of costs, no urgent cover, or the lean way); words `content/holding.js`; board panel `ls-hd`; square 14 (generic ring); decision `hd-set`.
+- Story: 14 base + 6 follow-ups (`events/ch19_*.js`), condition `hd:<name>` (CONTRACT-story v1.15). 3D: three meeting-room cards (accountant `buyer-m`, bank officer `realtor-f`, mentor), aged hero.
+- Tests: tests/lifesim_ch19.test.mjs; balance in 03-ECONOMY. Gaps: chapters 5, 6, 12, 16 stand-ins; the meeting-room save (`meet_hd`) needs them built.
