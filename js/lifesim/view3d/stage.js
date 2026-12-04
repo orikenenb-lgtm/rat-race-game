@@ -156,7 +156,7 @@ export function createStage(host, opts = {}) {
       if (token.aborted || S.disposed) { disposeObject(res.model); throw Object.assign(new Error('aborted'), { reason: 'aborted' }); }
       S.load.bytes = res.bytes; S.load.ms = Math.round(performance.now() - t0); clips = res.clips; S.heroCast = res.id; S.ownerCast = null;
       setLoad('מסדרים את החנות…', null);
-      model = res.model; if (greyOf(O.age)) import('./aging-look.js').then((m) => m.ageLook(model, greyOf(O.age)), () => {});      // rules ≥ 6: a little grey from 45 on mats = createMaterials();
+      model = res.model; if (greyOf(O.age)) import('./aging-look.js').then((m) => m.ageLook(model, greyOf(O.age)), () => {}); mats = createMaterials();      // rules ≥ 6: a little grey from 45 on (aging-look.js, on demand)
       env = buildShopEnv(mats, tier, O.shop); scene.add(env.group); for (const m of [mats.matte, mats.satin]) m.shadowSide = THREE.FrontSide;
       env.group.traverse((o) => { if (o.isMesh && !tier.shadow) { o.castShadow = false; } });
       buildNav([]);
