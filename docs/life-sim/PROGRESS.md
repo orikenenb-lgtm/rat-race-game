@@ -1073,3 +1073,11 @@ Worktree `/home/claude/wt-life-ch`. No chapter content; not pushed, no PR, not d
 - Goals `content/chapters/ch20.js`: 6, need 5, `must` = `rmrun` (12 months, enough units, at most one block, or the open way); words `content/remote.js`; board panel `ls-rm`; square 19 (generic ring); decisions `rm-open` / `rm-set`.
 - Story: 14 base + 5 follow-ups (`events/ch20_*.js`), condition `rm:<name>`, number `rmRun`, effect `{rm:[…]}` (CONTRACT-story v1.15). 3D: four meeting-room/office cards (agency `buyer-m`, lead `local-m`, mentor, aged hero in the first call).
 - Tests: tests/lifesim_ch20.test.mjs (189); balance in 03-ECONOMY. Gaps: chapters 5, 6, 12, 16, 19 stand-ins (meet_rm save skipped where absent).
+
+## life-ch22 — chapter 22 "להחזיר" and THE END (branch `work/life-ch22` from `work/life-ch20`, rules 6; not pushed, flag `lifesim` still off)
+
+- Engine `sim/legacy22.js` (+ leaf `legacy22_cost.js`, state `world.lg`, clock item `lg-month`): mentoring a young person (time block, 5 steps), a giving fund (deposit, tax credit capped, monthly grants), a continuity plan ("תכנון להמשכיות"), handing on a shop (sell / hand on / managed transition, staged receivable), the dream's ending. All through the ledger; propose, confirm, apply (`lg-set`).
+- THE END: completing chapter 22, the age cap (75) or the player's choice sets `status: 'complete'`, `world.end`; `ending.js` (facts) + `ui/views/ending.js` (summary: path with ages, people, dream, lessons, money, giving, the life code; new life / journal). A shorter summary for early ends. State frozen after the end.
+- Goals `content/chapters/ch22.js`: 6, need 5, `must` `lgdone`; balance in 03-ECONOMY. Story: 14 + 5 cards (`ch22_*.js`), CONTRACT-story v1.16, 3 meeting-room cards (`friend-f`, `partner-m`).
+- Tests: tests/lifesim_ch22.test.mjs (136); browser section `ch22` needs a scratch table (RR_CH22_BASE, RR_CH22_SAVE). Fixed a family-insurance label crash in board.js found by the shot.
+- Gaps: chapters 5, 6, 12, 16, 19, 21 stand-ins.

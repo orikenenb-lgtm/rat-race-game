@@ -1477,3 +1477,20 @@ Seam: chapter 20 opens at the end of chapter 4 (5-19 stand-ins). Run: `node tool
 - Targets: careful and steady poor >= 40 % (met: 42-60), careful career middle <= 70 % (met: 69.2; the mixed track is richer and sits at 82-89), greedy over all backgrounds 31 % (>= 25; mixed poor 1.2 % is under, noted), random under 30 %, a passive life cannot finish (needBp).
 - Lever notes: `work.priceBp` 640, lesson = 12 months, 22 units, at most 1 block (or the open way: 20 units, 60 % of months); the playbook cuts errors 3500/5500 bp and one block; a wide window costs one block until the playbook is at level 2; a missing block adds 2500 bp to the failure chance.
 - Known gap: lives that carry a job and children have no free block for a team, so the lesson is slow for them (by design: time is the resource).
+
+## Chapter 22 "להחזיר" balance (`ECON.v6.lg`; 200 seeds, 216 months, story on, `--ch22=on`, track balanced, 5 styles)
+
+Seam: chapter 22 opens at the end of chapter 4 (5-21 stand-ins). Run: `node tools/lifesim-chapters.mjs --ch22=on --seeds=200 --months=216 --tracks=balanced`. Chapter finished (the life summary reached), % of lives that reached the chapter (lives in brackets):
+
+| style | rich | middle | poor |
+|---|---|---|---|
+| cautious (plan, mentoring, deposit to 9 months, grants) | 78.4 (88) | 69.9 (83) | 48.8 (41) |
+| steady | 64.4 | 58.3 | 38.9 (36) |
+| greedy (sells the shop, mentors early) | 80.6 | 63.6 | 28.2 (78) |
+| random | 32.8 | 26.6 | 21.8 |
+| spender | never reaches the chapter | | |
+
+- Targets: careful middle <= 70 (69.9), careful poor >= 40 (48.8), greedy >= 25 (28.2 poor), a passive life cannot finish (5 of 6, `needBp` 8000). Steady poor 38.9 is just under 40 (time left in the seam, noted).
+- Goals: must `lgdone` (a continuity plan, and the shop decision if one ran long enough, plus a fund covering 12 months ahead for 12 months in a row, or the same plan with 12 months of mentoring); mentoring 18 months, fund deposits 4 months of outgo, grants paid in 18 months, a cushion of 11 months, two income sources. The growth goal of the other chapters is not used: giving is not held against the player.
+- Levers: tax credit 35 % of the deposit, ceiling 10 months of outgo a year, credit never above the gift; succession pays 85 % at once (sale), 100 % over 24 months (hand on), 95 % over 12 months with a block each month (transition); value = the larger of liquidation and 2.2 x the last 12 months' profit; mentoring costs 1.2 % of a month and one time block (it takes the people block first).
+- Known gap: lives with a job and a child have no free block for mentoring unless they drop people-time (by design: time is the resource).
