@@ -29,6 +29,7 @@ import * as home from './sim/home.js';                                          
 import * as xp from './sim/export.js';                                              // [ch8]
 import * as sp from './sim/supply.js';                                              // [ch10]
 import * as rec from './sim/recession.js';                                         // [ch11]
+import * as lic from './sim/licence.js';                                           // [ch12]
 import * as fam from './sim/family.js';                                             // [ch9]
 import * as FT from './content/family.js';                                          // [ch9]
 import { OPTION_NAME, OPTION_LINE } from './content/partnership.js';
@@ -36,7 +37,7 @@ import { DECISIONS as WORLD_DECISIONS } from './globe/decisions.js';
 import { worldView } from './globe/model.js';
 
 export const SCENES = Object.freeze({ shop, ...DESKS });                       // + the three desks of the first year (scenes/desk.js)
-export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers, ...invest.handlers, ...contracts.handlers, ...partnership.handlers, ...xp.handlers, ...sp.handlers, ...fam.handlers, ...rec.handlers });      // [ch8] [ch9] [ch11]
+export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers, ...invest.handlers, ...contracts.handlers, ...partnership.handlers, ...xp.handlers, ...sp.handlers, ...fam.handlers, ...rec.handlers, ...lic.handlers });      // [ch8] [ch9] [ch11] [ch12]
 
 /** Board-level decisions that need a confirmation (the same confirm → applying path as a scene decision). */
 const BOARD_DECISIONS = {
@@ -159,6 +160,16 @@ BOARD_DECISIONS['rec-line'] = { propose(st, args) { const size = args && args.si
 BOARD_DECISIONS['rec-line-end'] = { propose(st) { const lines = rec.cancelSheet(st); return lines ? rProposal('rlend:' + rec.lineLimit(st), 'rec-line-end', {}, 'לסגור את המסגרת', lines) : rRes({ ok: false, reason: 'in-use', text: 'אי אפשר לסגור את המסגרת עכשיו.' }); }, apply(st) { return rRes(rec.cancelLine(st)); } };
 BOARD_DECISIONS['rec-ask'] = { propose(st, args) { const id = args && typeof args.id === 'string' ? args.id : '', q = rec.askQuote(st, id); return q.ok ? rProposal('rask:' + id, 'rec-ask', { id }, 'לפנות ולבקש', rec.askSheet(st, q)) : rRes(q); }, apply(st, p) { return rRes(rec.ask(st, p.args.id)); } };
 BOARD_DECISIONS['rec-staff'] = { propose(st, args) { const mode = args && ['hours', 'release', 'restore'].includes(args.mode) ? args.mode : '', lines = rec.staffSheet(st, mode); return lines ? rProposal('rstaff:' + mode, 'rec-staff', { mode }, mode === 'restore' ? 'להחזיר הכול' : mode === 'hours' ? 'לקצר משמרות בהסכמה' : 'לסיים את העבודה של העובד', lines) : rRes({ ok: false, reason: 'late', text: 'אין החלטה כזאת עכשיו.' }); }, apply(st, p) { return rRes(rec.staff(st, p.args.mode)); } };
+/** Chapter 12 (sim/licence.js) [ch12]: the licence to sell in Germany — the application (alone or with a local consultant), withdrawing it, a second inspection, the fit-out, the product certificate, selling and pausing. Each one propose → confirm → apply once. */
+const lProposal = (id, kind, args, label, lines) => ({ ok: true, proposal: { id, scene: 'board', instance: 'licence', kind, args, label, lines, cost: { money: 0, days: 0 }, confirm: true, exit: false } });
+const lGate = (q, st, cents) => (q.ok ? (lic.canSpend(st, cents) ? { ok: false, ...lic.canSpend(st, cents) } : null) : q);
+BOARD_DECISIONS['lic-apply'] = { propose(st, args) { const cons = !!(args && args.cons), q = lic.applyQuote(st, cons); if (!q.ok) return rRes(q); const bad = lic.canApply(st, q); if (bad) return rRes({ ok: false, ...bad }); return lProposal('lapp:' + (cons ? 'c' : 's'), 'lic-apply', { cons }, cons ? 'להגיש עם יועץ מקומי' : 'להגיש בלי יועץ', lic.applySheet(st, q)); }, apply(st, p) { return rRes(lic.apply(st, !!p.args.cons)); } };
+BOARD_DECISIONS['lic-withdraw'] = { propose(st) { const lines = lic.withdrawSheet(st); return lines ? lProposal('lwd:' + st.world.lic.apps, 'lic-withdraw', {}, 'למשוך את הבקשה', lines) : rRes({ ok: false, reason: 'none', text: 'אין בקשה פתוחה.' }); }, apply(st) { return rRes(lic.withdraw(st)); } };
+BOARD_DECISIONS['lic-reinspect'] = { propose(st) { const lines = lic.reinspectSheet(st); return lines ? lProposal('lre:' + st.world.lic.tries, 'lic-reinspect', {}, 'לבקש ביקורת חוזרת', lines) : rRes({ ok: false, reason: 'none', text: 'אין ביקורת שנכשלה.' }); }, apply(st) { return rRes(lic.reinspect(st)); } };
+BOARD_DECISIONS['lic-fit'] = { propose(st, args) { const level = args && args.level === 'full' ? 'full' : 'basic', q = lic.fitQuote(st, level), bad = lGate(q, st, q.cost); if (bad) return rRes(bad); return lProposal('lfit:' + level, 'lic-fit', { level }, level === 'full' ? 'להתאים במלואו' : 'להתאים בסיסית', lic.fitSheet(st, q)); }, apply(st, p) { return rRes(lic.fit(st, p.args.level)); } };
+BOARD_DECISIONS['lic-cert'] = { propose(st) { const q = lic.certQuote(st), bad = lGate(q, st, q.fee); if (bad) return rRes(bad); return lProposal('lcert:' + st.month, 'lic-cert', {}, 'להוציא תעודת מוצר', lic.certSheet(st, q)); }, apply(st) { return rRes(lic.cert(st)); } };
+BOARD_DECISIONS['lic-start'] = { propose(st) { const q = lic.startQuote(st), bad = lGate(q, st, q.reg); if (bad) return rRes(bad); return lProposal('lstart:' + st.month, 'lic-start', {}, 'להתחיל למכור בגרמניה', lic.startSheet(st, q)); }, apply(st) { return rRes(lic.begin(st)); } };
+BOARD_DECISIONS['lic-pause'] = { propose(st) { const r = lic.stateOf(st); return r && r.op ? lProposal('lpause:' + st.month, 'lic-pause', {}, 'להפסיק למכור בגרמניה', ['הפסקת המכירה בגרמניה. מכירות לא נכנסות ועלויות המכירה לא יוצאות, ואפשר להתחיל שוב בכל חודש.']) : rRes({ ok: false, reason: 'none', text: 'לא מוכרים עכשיו בגרמניה.' }); }, apply(st) { return rRes(lic.pause(st)); } };
 /** Chapter 9 (sim/family.js) [ch9]: the household's decisions — a leave, a policy, the child's monthly deposit and taking it out, the family paper, ending a policy or the parents' help. Each one propose → confirm → apply once. */
 const fProposal = (id, kind, args, label, lines) => ({ ok: true, proposal: { id, scene: 'board', instance: 'family', kind, args, label, lines, cost: { money: 0, days: 0 }, confirm: true, exit: false } });
 const fRes = (r) => (r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text });
@@ -277,6 +288,7 @@ export function boardView(st) {
     ...(st.world && st.world.opened && st.world.opened[7] != null ? { home: home.view(st) } : {}),      // [ch7]
     ...(fam.stateOf(st) ? { family: fam.view(st) } : {}),      // [ch9]
     ...(rec.stateOf(st) ? { recession: rec.view(st) } : {}),      // [ch11]
+    ...(lic.stateOf(st) ? { licence: lic.view(st) } : {}),      // [ch12]
     ...(sp.opened(st) || (Array.isArray(st.contracts) && st.contracts.some((c) => c && c.kind === 'import')) ? { supply: sp.view(st) } : {}),      // [ch10]
     ...(xp.opened(st) || (Array.isArray(st.contracts) && st.contracts.some((c) => c && c.kind === 'export')) ? { xport: xp.view(st) } : {}),      // [ch8]
     ...(Array.isArray(st.contracts) && st.contracts.length ? (() => { const pv = partnership.view(st); return pv.active || pv.proposals.length ? { partnership: pv } : {}; })() : {}),

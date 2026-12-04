@@ -16,6 +16,7 @@ export const LEDGER_KINDS = Object.freeze({
   export: 'הזמנה ללקוח מעבר לים', 'export-fee': 'הזמנה לחו"ל — עמלה', 'export-fwd': 'קיבוע שער — הסדר', 'export-writeoff': 'חשבון שלא שולם — נמחק', 'export-tax': 'מס על רווח הזמנה',      // [ch8]
   'family-allowance': 'קצבת ילדים', 'family-save': 'חיסכון לילד', 'family-save-out': 'משיכה מחיסכון הילד', 'family-doc': 'מסמך הסדרים משפחתי', 'family-cover': 'תגמול מהפוליסה',      // [ch9]
   supply: 'הזמנה מספק רחוק', 'supply-fee': 'קיבוע שער — עמלה', 'supply-fwd': 'קיבוע שער — הסדר', 'supply-tax': 'מס על רווח הקו מספרד',      // [ch10]
+  'licence-fee': 'רישיון — אגרה ויועץ', 'licence-fit': 'רישיון — התאמה לתקנים', 'licence-cert': 'תעודת מוצר לאירופה', 'licence-fine': 'קנס', 'licence-hold': 'משלוח שנעצר בגבול', 'licence-audit': 'ביקורת שנתית', 'licence-sales': 'מכירות בגרמניה', 'licence-goods': 'עלות הסחורה בגרמניה', 'licence-book': 'הנהלת חשבונות ומע"מ', 'licence-tax': 'מס על הרווח מגרמניה',      // [ch12]
   'recession-fee': 'מסגרת אשראי — עמלה', 'recession-relief': 'דחייה שהוסכמה — הנחה בתשלום', 'recession-payback': 'דחייה שהוסכמה — החזר', 'recession-severance': 'פיצויים', 'recession-staff': 'עובד בחנות — גיוס והכשרה',      // [ch11]
   test: 'בדיקה פנימית',
 });

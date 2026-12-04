@@ -218,6 +218,21 @@ export const ECON = Object.freeze({
       lay: { chanceBp: 3000, at: 1, span: 5, perYear: 1, minMonths: 1, maxMonths: 6 },
       goal: { readyMonths: 4, creditBp: 5000 },
     },
+    // chapter 12 (sim/licence.js): a licence to sell in Germany. GAME ASSUMPTIONS, not law or advice; every shekel amount is a share (bp) of the household's own month (`unit`). Every roll is a hash of the seed and a tag (G7); a reload cannot re-roll it.   [ch12]
+    //   app     the application: a fee (the documents and registration papers are in it), `wait` months (a hash: 3 or 4) for the authority, one month less with a local consultant (`cons`: a fee, +passBp on the inspection); a withdrawn application gets nothing back
+    //   fit     the fit-out to the standards, one time: basic (the minimum) or full; going from basic to full costs the difference. insp: the chance (bp) the inspection passes by the fit-out (none / basic / full); a failed one can be asked again for `reBp` after `reWait` month
+    //   audit   a yearly audit (a fee); with less than the full fit-out it can find a fault (`findBp`). risk: the monthly chance of a check while selling (no licence / no fit-out / basic / full); fine = share of the unit; a stop of `stopMonths` for selling with no licence
+    //   fix     a fine asks for the full fit-out and a licence within `fixMonths`; if it is not done the licence is suspended `stopMonths`. cert: the product certificate for the EU (valid `months`); without it a shipment of an export order may be held at the border (a hashed draw, once per order)
+    //   op      selling in Germany: net sales (after VAT, which is passed on to the tax office: one plain rule), the cost of the goods, bookkeeping and VAT filing, registration once; the profit is taxed like the shop's
+    lic: {
+      app: { feeBp: 3500, wait: [3, 4], cons: { feeBp: 9000, waitLess: 1, passBp: 800, minWait: 2 } },
+      fit: { basicBp: 15000, fullBp: 30000 }, insp: { passBp: { none: 3000, basic: 7800, full: 9500 }, capBp: 9900, reBp: 4000, reWait: 1 },
+      audit: { every: 12, feeBp: 8000, findBp: { none: 6000, basic: 3000, full: 0 } },
+      risk: { unlicBp: 1400, noneBp: 600, basicBp: 300, fullBp: 0 }, fine: { unlicBp: 25000, basicBp: 10000 }, stopMonths: 2, fixMonths: 3,
+      cert: { feeBp: 12000, months: 24, holdBp: 3500, holdFeeBp: 700 },
+      op: { regBp: 2000, salesBp: 10000, cogsBp: 6200, bookBp: 400 },
+      goal: { months: 12, altMonths: 6, certMonths: 6 },
+    },
     // chapter 9 (sim/family.js, sim/family_cost.js): a household with a child. GAME ASSUMPTIONS, not law or advice; the shekel amounts are in shekels (indexed to prices), the rest relative to the household's own month (`unit`).   [ch9]
     //   bands   the child's monthly cost by age in months (`to` = the first month of the next band): a baby, daycare, kindergarten, school; `blocks` = the time blocks the child takes from the month;  lifeBp = by lifestyle
     //   leave   parental leave: up to `maxMonths` months, booked while the child is younger than `maxAge` months, from next month; the pay slip is `payBp` of the usual gross in those months (reduced income, no illness)

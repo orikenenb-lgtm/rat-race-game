@@ -14,7 +14,8 @@ import { homeProblems } from './sim/home.js';                   // [ch7]
 import { net as exportNet, bookNet as exportBookNet, exportProblems } from './sim/export.js';      // [ch8]
 import { net as famNet, familyProblems } from './sim/family.js';      // [ch9]
 import { net as supNet, bookNet as supBookNet, supplyProblems } from './sim/supply.js';
-import { net as recNet, recProblems } from './sim/recession.js';      // [ch11]      // [ch10]
+import { net as recNet, recProblems } from './sim/recession.js';      // [ch11]
+import { licProblems } from './sim/licence.js';      // [ch12]      // [ch10]
 import { chapterOf, goalsFor } from './content/chapters/index.js';
 import { CHAPTER1_GOALS } from './content/chapters/ch1.js';
 
@@ -371,6 +372,7 @@ export function problems(st) {
     if (st.goals && st.goals.done && typeof st.goals.done === 'object') for (const id of Object.keys(st.goals.done)) if (!CHAPTER1_GOALS.some((g) => g.id === id)) bad('chapter 1 has no goal ' + id);
     if (!isInt(w.career.senior) || w.career.senior < 0 || !isInt(w.bizRanN) || w.bizRanN < 0 || !isInt(w.bizProfitN) || w.bizProfitN < 0 || w.bizProfitN > w.bizRanN || !isInt(w.rentN) || w.rentN < 0) bad('world depth counters');
     for (const m of familyProblems(st)) bad(m);                    // [ch9] the household: its record, the savings, the policy
+    for (const m of licProblems(st)) bad(m);                       // [ch12] the licence: its record
     for (const m of recProblems(st)) bad(m);                       // [ch11] the hard year: its record, what is deferred, the ledger account
     for (const m of supplyProblems(st)) bad(m);                    // [ch10] the line from Spain: its record, the orders, the ledger accounts
     for (const m of exportProblems(st)) bad(m);                    // [ch8] the orders abroad: records, euro, the ledger accounts

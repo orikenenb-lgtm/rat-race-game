@@ -40,6 +40,7 @@ import * as xp from './export.js';                                // [ch8]
 import * as fm from './family.js';                                // [ch9]
 import * as sp from './supply.js';                                // [ch10]
 import * as rc from './recession.js';                            // [ch11]
+import * as lc from './licence.js';                              // [ch12]
 import { milestones } from '../advisor.js';
 import { stepMarket, stepFund, draw } from './invest.js';
 import { S, indexed, fmt } from '../money.js';
@@ -143,6 +144,8 @@ function storyCtx(st, choice, rec, card, followUp) {
     supply: Object.freeze({ check: () => sp.check(st), skip: () => sp.skip(st, sp.currentOffer(st).n), claim: () => { const c = sp.ordersOf(st).find((x) => x.po.defect && !x.po.defect.claimed); return c ? sp.claim(st, c.id) : { ok: false, reason: 'none' }; } }),
     // v1.9 — chapter 11: the hard year (sim/recession.js). A card can ask the landlord or the shop's landlord to wait (`ask`: 'home' | 'shop'), agree with the worker to cut hours (`hours`) or open the committed line of the size the card names (`line`: 'a' | 'b'); the rest are board decisions only.   [ch11]
     recession: Object.freeze({ ask: (id) => rc.ask(st, String(id)), hours: () => rc.staff(st, 'hours'), line: (size) => rc.openLine(st, size === 'b' ? 'b' : 'a') }),
+    // v1.10 — chapter 12: a licence to sell in Germany (sim/licence.js). A card can file the application (`apply`: 'solo' | 'cons'), do the fit-out (`fit`: 'basic' | 'full'), take the product certificate (`cert`), start or pause selling (`sell` | `pause`) or let a visit happen (`visit`); the rest are board decisions only.   [ch12]
+    licence: Object.freeze({ apply: (how) => lc.apply(st, how === 'cons'), fit: (level) => lc.fit(st, level === 'full' ? 'full' : 'basic'), cert: () => lc.cert(st), sell: () => lc.begin(st), pause: () => lc.pause(st), visit: () => lc.visit(st) }),
     day: st.clock ? st.clock.day : null,
     note: (t, d = null) => note(st, String(t), d),
   };
