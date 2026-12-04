@@ -1161,3 +1161,11 @@ Worktree `/home/claude/wt-life-ch`. No chapter content; not pushed, no PR, not d
 - Goals `content/chapters/ch21.js`: 6, need 4, `must` = `cylesson`; words `content/cycle.js`; board panel `ls-cy`; square 23 (generic ring); decision `cy-set`.
 - Story: 13 base + 5 follow-ups (`events/ch21_*.js`), condition `cy:<name>` (CONTRACT-story v1.20). 3D: three meeting-room cards (builder `buyer-m`, hotel buyer `realtor-f`, mentor).
 - Tests: tests/lifesim_ch21.test.mjs (153); balance in 03-ECONOMY. Gaps: chapters 5, 6, 12, 16, 20 stand-ins; careful middle above 70 on several tracks; the meeting-room save `meet_cy` needs them built.
+
+## life-ch — merge of chapters 17–21 (2026-12-04, branch `work/life-ch`; not pushed, flag `lifesim` still off)
+
+- Merged `work/life-ch21` (17 volatile → 18 quality → 19 holding → 21 cycles, from ch15) then `work/life-ch20` (remote team, from ch18): chapters 4–21 are built in order; story contract renumbered v1.16 vo, v1.17 ql, v1.18 hd, v1.19 rm, v1.20 cy (CONTRACT-story §22–26).
+- Harness `tools/lifesim-chapters.mjs`: the real order reports ch4–21 columns; `--chN=on` seams stay. Squares: ch17→6, ch18→10, ch19→14, ch20→19, ch21→23 (generic ring rule, later chapter wins). Fixed on the way: a missing `}` in ui/views/board.js after the first merge, two `ACCOUNTANT` cast names (ch19's is `ACCOUNTANT19`).
+- Pacing: all five modules chain `*-month` items by clock day (`due + monthDays`, late); lessons count by their own month counters, so they do not depend on the turn. tests/lifesim_pacing.test.mjs section I: the same 12 months, money and balanced ledger at 5/10/15/30-day turns for chapters 17–21. Nothing to change in the modules.
+- Real saves: `tools/lifesim-int2-saves.mjs` plays ONE life 4 → 21 (cautious, mixed, rich, seed 1, up to 720 months) and adds `meet_vo`, `meet_ql`, `meet_hd`, `meet_rm`, `meet_cy`; the e2e asserts them (section `played`). Chapters opened in months 262 / 319 / 362 / 406 / 422 (17 / 18 / 19 / 20 / 21; ch16 at 244).
+- Screenshots 390×844 of the ch19 and ch20 cards: /home/claude/audit/shots/ch19-20/. Known: tests/lifesim_chapters.test.mjs J has 6 chapter-3 balance failures that e86cd67 already had (99 → 109 passed, 6 failed both).

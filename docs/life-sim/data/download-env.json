@@ -1,7 +1,7 @@
 {
  "home-room/rich/low": {
   "totalMB": 2.47,
-  "bytes": 2588232,
+  "bytes": 2588379,
   "files": 27,
   "models": {
    "hero-n-lo.glb": 463244,
@@ -23,7 +23,7 @@
  },
  "home-room/rich/medium": {
   "totalMB": 3.91,
-  "bytes": 4098116,
+  "bytes": 4098263,
   "files": 32,
   "models": {
    "hero-n-md.glb": 879628,
@@ -50,7 +50,7 @@
  },
  "home-room/rich/high": {
   "totalMB": 5.33,
-  "bytes": 5583808,
+  "bytes": 5583955,
   "files": 38,
   "models": {
    "hero-n-anims.glb": 269424,
@@ -83,7 +83,7 @@
  },
  "home-room/middle/low": {
   "totalMB": 2.47,
-  "bytes": 2588232,
+  "bytes": 2588379,
   "files": 27,
   "models": {
    "hero-n-lo.glb": 463244,
@@ -105,7 +105,7 @@
  },
  "home-room/middle/medium": {
   "totalMB": 3.91,
-  "bytes": 4098116,
+  "bytes": 4098263,
   "files": 32,
   "models": {
    "hero-n-md.glb": 879628,
@@ -132,7 +132,7 @@
  },
  "home-room/middle/high": {
   "totalMB": 4.92,
-  "bytes": 5161544,
+  "bytes": 5161691,
   "files": 36,
   "models": {
    "hero-n-anims.glb": 269424,
@@ -163,7 +163,7 @@
  },
  "home-room/poor/low": {
   "totalMB": 2.47,
-  "bytes": 2588232,
+  "bytes": 2588379,
   "files": 27,
   "models": {
    "hero-n-lo.glb": 463244,
@@ -185,7 +185,7 @@
  },
  "home-room/poor/medium": {
   "totalMB": 3.77,
-  "bytes": 3948692,
+  "bytes": 3948839,
   "files": 31,
   "models": {
    "hero-n-md.glb": 879628,
@@ -211,7 +211,7 @@
  },
  "home-room/poor/high": {
   "totalMB": 4.59,
-  "bytes": 4812788,
+  "bytes": 4812935,
   "files": 33,
   "models": {
    "hero-n-anims.glb": 269424,
@@ -239,7 +239,7 @@
  },
  "flat-first/moving-in/low": {
   "totalMB": 2.43,
-  "bytes": 2546113,
+  "bytes": 2546260,
   "files": 27,
   "models": {
    "hero-n-lo.glb": 463244,
@@ -261,7 +261,7 @@
  },
  "flat-first/moving-in/medium": {
   "totalMB": 3.92,
-  "bytes": 4113549,
+  "bytes": 4113696,
   "files": 35,
   "models": {
    "hero-n-anims.glb": 269424,
@@ -291,7 +291,7 @@
  },
  "flat-first/moving-in/high": {
   "totalMB": 4.75,
-  "bytes": 4982761,
+  "bytes": 4982908,
   "files": 38,
   "models": {
    "hero-n.glb": 1162288,
@@ -324,7 +324,7 @@
  },
  "flat-first/moving-in/low/friend-f": {
   "totalMB": 2.45,
-  "bytes": 2567122,
+  "bytes": 2567269,
   "files": 27,
   "models": {
    "hero-n-lo.glb": 463244,
@@ -346,7 +346,7 @@
  },
  "flat-first/moving-in/medium/friend-f": {
   "totalMB": 3.96,
-  "bytes": 4147854,
+  "bytes": 4148001,
   "files": 35,
   "models": {
    "hero-n-md.glb": 879628,
@@ -376,7 +376,7 @@
  },
  "flat-first/moving-in/high/friend-f": {
   "totalMB": 4.78,
-  "bytes": 5009206,
+  "bytes": 5009353,
   "files": 38,
   "models": {
    "hero-n-anims.glb": 269424,
@@ -409,7 +409,7 @@
  },
  "flat-first/settled/low": {
   "totalMB": 2.43,
-  "bytes": 2546113,
+  "bytes": 2546260,
   "files": 27,
   "models": {
    "hero-n-lo.glb": 463244,
@@ -431,7 +431,7 @@
  },
  "flat-first/settled/medium": {
   "totalMB": 3.92,
-  "bytes": 4113549,
+  "bytes": 4113696,
   "files": 35,
   "models": {
    "hero-n-md.glb": 879628,
@@ -461,7 +461,7 @@
  },
  "flat-first/settled/high": {
   "totalMB": 4.85,
-  "bytes": 5087821,
+  "bytes": 5087968,
   "files": 38,
   "models": {
    "hero-n.glb": 1162288,
@@ -494,7 +494,7 @@
  },
  "flat-first/settled/low/friend-f": {
   "totalMB": 2.45,
-  "bytes": 2567122,
+  "bytes": 2567269,
   "files": 27,
   "models": {
    "hero-n-anims.glb": 269424,
@@ -516,7 +516,7 @@
  },
  "flat-first/settled/medium/friend-f": {
   "totalMB": 3.96,
-  "bytes": 4147854,
+  "bytes": 4148001,
   "files": 35,
   "models": {
    "hero-n-md.glb": 879628,
@@ -546,7 +546,7 @@
  },
  "flat-first/settled/high/friend-f": {
   "totalMB": 4.88,
-  "bytes": 5114266,
+  "bytes": 5114413,
   "files": 38,
   "models": {
    "hero-n.glb": 1162288,
@@ -579,7 +579,7 @@
  },
  "work-cafe/shift/low": {
   "totalMB": 2.5,
-  "bytes": 2618840,
+  "bytes": 2618987,
   "files": 28,
   "models": {
    "hero-n-lo.glb": 463244,
@@ -601,7 +601,7 @@
  },
  "work-cafe/shift/medium": {
   "totalMB": 3.92,
-  "bytes": 4113576,
+  "bytes": 4113723,
   "files": 33,
   "models": {
    "hero-n-md.glb": 879628,
@@ -628,7 +628,7 @@
  },
  "work-cafe/shift/high": {
   "totalMB": 5.22,
-  "bytes": 5472908,
+  "bytes": 5473055,
   "files": 36,
   "models": {
    "hero-n.glb": 1162288,
@@ -658,7 +658,7 @@
  },
  "meet-room/meeting/low": {
   "totalMB": 2.46,
-  "bytes": 2579060,
+  "bytes": 2579207,
   "files": 28,
   "models": {
    "hero-n-lo.glb": 463244,
@@ -680,7 +680,7 @@
  },
  "meet-room/meeting/medium": {
   "totalMB": 3.58,
-  "bytes": 3750516,
+  "bytes": 3750663,
   "files": 32,
   "models": {
    "hero-n-anims.glb": 269424,
@@ -706,7 +706,7 @@
  },
  "meet-room/meeting/high": {
   "totalMB": 4.31,
-  "bytes": 4522708,
+  "bytes": 4522855,
   "files": 33,
   "models": {
    "hero-n-anims.glb": 269424,
@@ -733,7 +733,7 @@
  },
  "meet-room/with-rival/low": {
   "totalMB": 2.46,
-  "bytes": 2579060,
+  "bytes": 2579207,
   "files": 28,
   "models": {
    "hero-n-lo.glb": 463244,
@@ -755,7 +755,7 @@
  },
  "meet-room/with-rival/medium": {
   "totalMB": 3.58,
-  "bytes": 3750516,
+  "bytes": 3750663,
   "files": 32,
   "models": {
    "hero-n-md.glb": 879628,
@@ -781,7 +781,7 @@
  },
  "meet-room/with-rival/high": {
   "totalMB": 4.31,
-  "bytes": 4522708,
+  "bytes": 4522855,
   "files": 33,
   "models": {
    "hero-n.glb": 1162288,
@@ -808,7 +808,7 @@
  },
  "office-open/workday/low": {
   "totalMB": 2.44,
-  "bytes": 2554697,
+  "bytes": 2554844,
   "files": 28,
   "models": {
    "hero-n-lo.glb": 463244,
@@ -830,7 +830,7 @@
  },
  "office-open/workday/medium": {
   "totalMB": 3.82,
-  "bytes": 4009313,
+  "bytes": 4009460,
   "files": 34,
   "models": {
    "hero-n-md.glb": 879628,
@@ -858,7 +858,7 @@
  },
  "office-open/workday/high": {
   "totalMB": 4.9,
-  "bytes": 5142529,
+  "bytes": 5142676,
   "files": 37,
   "models": {
    "hero-n.glb": 1162288,
@@ -889,7 +889,7 @@
  },
  "lisbon-street/evening/low": {
   "totalMB": 2.48,
-  "bytes": 2595992,
+  "bytes": 2596139,
   "files": 29,
   "models": {
    "hero-n-30-anims.glb": 286356,
@@ -911,7 +911,7 @@
  },
  "lisbon-street/evening/medium": {
   "totalMB": 3.87,
-  "bytes": 4055816,
+  "bytes": 4055963,
   "files": 32,
   "models": {
    "hero-n-30-md.glb": 781756,
@@ -936,7 +936,7 @@
  },
  "lisbon-street/evening/high": {
   "totalMB": 6.51,
-  "bytes": 6822616,
+  "bytes": 6822763,
   "files": 41,
   "models": {
    "hero-n-30.glb": 1076636,
@@ -970,7 +970,7 @@
  },
  "home-new/viewing/low": {
   "totalMB": 2.34,
-  "bytes": 2448454,
+  "bytes": 2448601,
   "files": 28,
   "models": {
    "hero-n-30-lo.glb": 459624,
@@ -992,7 +992,7 @@
  },
  "home-new/viewing/medium": {
   "totalMB": 3.56,
-  "bytes": 3734706,
+  "bytes": 3734853,
   "files": 33,
   "models": {
    "hero-n-30-md.glb": 781756,
@@ -1019,7 +1019,7 @@
  },
  "home-new/viewing/high": {
   "totalMB": 4.42,
-  "bytes": 4637806,
+  "bytes": 4637953,
   "files": 35,
   "models": {
    "hero-n-30.glb": 1076636,
@@ -1048,7 +1048,7 @@
  },
  "home-new/moving-in/low": {
   "totalMB": 2.34,
-  "bytes": 2448454,
+  "bytes": 2448601,
   "files": 28,
   "models": {
    "hero-n-30-lo.glb": 459624,
@@ -1070,7 +1070,7 @@
  },
  "home-new/moving-in/medium": {
   "totalMB": 3.61,
-  "bytes": 3780918,
+  "bytes": 3781065,
   "files": 34,
   "models": {
    "hero-n-30-anims.glb": 286356,
@@ -1098,7 +1098,7 @@
  },
  "home-new/moving-in/high": {
   "totalMB": 4.47,
-  "bytes": 4684018,
+  "bytes": 4684165,
   "files": 36,
   "models": {
    "hero-n-30.glb": 1076636,
@@ -1128,7 +1128,7 @@
  },
  "home-new/family/low": {
   "totalMB": 2.34,
-  "bytes": 2448454,
+  "bytes": 2448601,
   "files": 28,
   "models": {
    "hero-n-30-lo.glb": 459624,
@@ -1150,7 +1150,7 @@
  },
  "home-new/family/medium": {
   "totalMB": 3.54,
-  "bytes": 3715530,
+  "bytes": 3715677,
   "files": 33,
   "models": {
    "hero-n-30-md.glb": 781756,
@@ -1177,7 +1177,7 @@
  },
  "home-new/family/high": {
   "totalMB": 4.4,
-  "bytes": 4618630,
+  "bytes": 4618777,
   "files": 35,
   "models": {
    "hero-n-30.glb": 1076636,
