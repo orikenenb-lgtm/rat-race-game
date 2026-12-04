@@ -17,8 +17,10 @@ import { CH10_BASE } from './ch10_base.js'; // [ch10]
 import { CH10_FOLLOWUPS } from './ch10_followups.js'; // [ch10]
 import { CH11_BASE } from './ch11_base.js'; // [ch11]
 import { CH11_FOLLOWUPS } from './ch11_followups.js'; // [ch11]
+import { CH13_BASE } from './ch13_base.js'; // [ch13]
+import { CH13_FOLLOWUPS } from './ch13_followups.js'; // [ch13]
 import { CH7_FOLLOWUPS } from './ch7_followups.js'; // [ch7]
 import { DREAM_THREAD } from './dream.js';
 
-export const LATER_EVENTS = Object.freeze([...CH2_BASE, ...CH2_FOLLOWUPS, ...CH3_BASE, ...CH3_FOLLOWUPS, ...CH4_BASE, ...CH4_FOLLOWUPS, ...CH7_BASE, ...CH7_FOLLOWUPS, ...CH8_BASE, ...CH8_FOLLOWUPS, ...CH9_BASE, ...CH9_FOLLOWUPS, ...CH10_BASE, ...CH10_FOLLOWUPS, ...CH11_BASE, ...CH11_FOLLOWUPS, ...DREAM_THREAD]);      // [ch8] [ch10] [ch11]
+export const LATER_EVENTS = Object.freeze([...CH2_BASE, ...CH2_FOLLOWUPS, ...CH3_BASE, ...CH3_FOLLOWUPS, ...CH4_BASE, ...CH4_FOLLOWUPS, ...CH7_BASE, ...CH7_FOLLOWUPS, ...CH8_BASE, ...CH8_FOLLOWUPS, ...CH9_BASE, ...CH9_FOLLOWUPS, ...CH10_BASE, ...CH10_FOLLOWUPS, ...CH11_BASE, ...CH11_FOLLOWUPS, ...CH13_BASE, ...CH13_FOLLOWUPS, ...DREAM_THREAD]);      // [ch8] [ch10] [ch11] [ch13]
 export { CH2_BASE, CH2_FOLLOWUPS, CH3_BASE, CH3_FOLLOWUPS, CH4_BASE, CH4_FOLLOWUPS, CH7_BASE, CH7_FOLLOWUPS, CH8_BASE, CH8_FOLLOWUPS, CH9_BASE, CH9_FOLLOWUPS, CH10_BASE, CH10_FOLLOWUPS, DREAM_THREAD };

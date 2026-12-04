@@ -143,6 +143,10 @@ export function renderStatus(ctx) {
         h('h2', { id: 'stOweH' }, 'מה חייבים לך'),
         h('ul', { class: 'ls-lines' }, bv.xport.rows.filter((r) => r.stage !== 'closed' && r.stage !== 'cancelled').map((r) => h('li', null, r.text, r.locked != null ? ' · שער קבוע, שווה ' + money(r.locked) : '', r.dueInDays != null ? ' · לתשלום בעוד ' + num(r.dueInDays) + ' ימים' : ''))),
         h('p', { class: 'note' }, 'כסף שחייבים לך הוא לא כסף בחשבון. בשער של היום הוא שווה ', money(bv.xport.owedNow), ', והשווי זז עם היורו. הוא נכנס לשווי הנקי רק בחלקו, כי לא כל חשבון משולם.')) : null,
+      bv.fx && bv.fx.on && (bv.fx.line || bv.fx.acct.gbp > 0 || bv.fx.inv.length) ? h('section', { class: 'ls-panel', 'aria-labelledby': 'stFxH', id: 'lsCurrencyBook' },      // [ch13] the currency book: the net position in each currency, in shekels at today's rate
+        h('h2', { id: 'stFxH' }, 'ספר המטבעות'),
+        h('ul', { class: 'ls-lines' }, bv.fx.book.map((b) => h('li', { 'data-cur': b.cur }, b.name, ': ', b.net === 0 && b.long === 0 && b.short === 0 ? 'אין חשיפה' : [b.net >= 0 ? 'חשיפה פתוחה ' : 'חוב פתוח ', money(Math.abs(b.net)), b.hedged > 0 ? ' · מוגן ' + money(b.hedged) : '']))),
+        h('p', { class: 'note' }, 'חשיפה פתוחה היא כסף במטבע חוץ שעוד לא הומר, בלי הגנה. הוא שווה היום את מה שכתוב כאן, והשווי זז עם השער בשני הכיוונים.')) : null,
       bv.supply && bv.supply.line && (bv.supply.line.stock > 0 || bv.supply.prepaidNow > 0 || bv.supply.owedNow > 0 || bv.supply.rows.some((r) => r.stage === 'sea' || r.stage === 'port' || r.stage === 'prod')) ? h('section', { class: 'ls-panel', 'aria-labelledby': 'stSupH', id: 'lsSupplyHold' },      // [ch10] what the line holds: money tied up in stock, deposits and goods on the way, and what is owed to the supplier
         h('h2', { id: 'stSupH' }, 'מה תקוע בקו מספרד'),
         h('ul', { class: 'ls-lines' }, h('li', null, 'במחסן: ', money(bv.supply.line.stock)), bv.supply.prepaidNow > 0 ? h('li', null, 'מקדמות אצל ספקים: ', money(bv.supply.prepaidNow)) : null, bv.supply.owedNow > 0 ? h('li', null, 'חוב לספקים בשער של היום: ', money(bv.supply.owedNow)) : null),

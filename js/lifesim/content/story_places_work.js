@@ -16,6 +16,8 @@ const BUYER = { name: 'הלקוח מיוון', role: 'קונה מאתונה', g:
 const ADVISER = { name: 'היועצת מהבנק', role: 'בנק', g: 'f', model: 'realtor-f' };      // [ch11] the bank's business adviser: the one person of the call (no story person, G12)
 const LANDLORD = { name: 'בעל הדירה', role: 'משכיר', g: 'm', model: 'buyer-m' };      // [ch11]
 const SUPPLIER = { name: 'הספק מוולנסיה', role: 'איש מכירות', g: 'm', model: 'colleague-m' };      // [ch10] the supplier's salesman: the one person of the call (no story person, G12); colleague-m (char_young_man): no recurring person of the chapter uses it
+const UKBUYER = { name: 'הקונה מלונדון', role: 'קונה', g: 'm', model: 'local-m' };      // [ch13] the London buyer: the one person of the call (no story person, G12); local-m is a cast entry of its own that no chapter 8–11 meeting uses
+const FXDESK = { name: 'איש שולחן המט"ח', role: 'בנק', g: 'm', model: 'partner-m' };      // [ch13] the bank's FX desk (partner-m: the lean model; chapter 4's partner appears only as a story person)
 const CAFE = 'work-cafe', OFFICE = 'office-open', MEET = 'meet-room', LISBON = 'lisbon-street', HOME = 'home-new';   // [ch7] HOME
 export const WORK_PLACES = Object.freeze({
   // the first job, when it is a shift job: the employer is the shift manager of the café (chapter 2)
@@ -57,6 +59,10 @@ export const WORK_PLACES = Object.freeze({
   c11_bank_calls: Object.freeze([{ env: MEET, who: null, npc: ADVISER, answer: 'לענות ליועצת', pose: 'sit', aged: true }]),
   c11_landlord: Object.freeze([{ env: MEET, who: null, npc: LANDLORD, answer: 'לענות לבעל הדירה', pose: 'sit', aged: true }]),
   c11_mentor_runway: Object.freeze([{ env: MEET, who: 'mentor', pose: 'sit', aged: true }]),
+  // chapter 13 [ch13]: the buyer from London, the bank's FX desk, the mentor's drawing of two arrows — the meeting room, the player thirty-five (`aged`)
+  c13_buyer_pays: Object.freeze([{ env: MEET, who: null, npc: UKBUYER, answer: 'לענות לקונה', pose: 'sit', aged: true }]),
+  c13_fx_desk: Object.freeze([{ env: MEET, who: null, npc: FXDESK, answer: 'לענות לאיש הבנק', pose: 'sit', aged: true }]),
+  c13_mentor_matching: Object.freeze([{ env: MEET, who: 'mentor', pose: 'sit', aged: true }]),
 });
 /** The 3D models that exist for the other person of each place, by form (view3d/character.js CAST). A form with no model → the plain card. */
 /** The person's own models where the place has more than one (the meeting room: the mentor, or the partner of chapter 4 in either form). */

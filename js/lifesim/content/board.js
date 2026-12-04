@@ -45,6 +45,8 @@ export const BOARD = Object.freeze({
     sup: { level: 'A', name: 'הספק מספרד' },
     // chapter 11: the errand square 6 (chapter 5's) becomes the hard year (the bank, the lease, the worker) from the month chapter 11 opens (the generic ring rule)   [ch11]
     rec: { level: 'A', name: 'שנה קשה' },
+    // chapter 13: the errand square 14 (chapter 7's) becomes the third currency (the line to London, its limit and the hedges) from the month chapter 13 opens (the generic ring rule)   [ch13]
+    fx: { level: 'A', name: 'מטבע שלישי' },
   }),
   // RULES ≥ 5 — A SMALL REAL CHOICE ON THE ONE-LINE SQUARES (03-ECONOMY §24): a quiet day, money that comes back, the
   // economic news and a meeting in the street each offer two ways, with a trade-off the game already models — energy,
@@ -58,7 +60,7 @@ export const BOARD = Object.freeze({
     people: Object.freeze({ a: { label: 'לשבת לקפה ביחד', cost: 25, energy: 1 }, b: { label: 'להגיד שלום ולהמשיך' } }),
   }),
   /** the two ways of a chapter's own square (RULES ≥ 6) — kept apart so that the squares of rules 5 are exactly the four above */
-  chapterChoices: Object.freeze({ sup: Object.freeze({ a: { label: 'לדבר עם הספק ולבקש הפניות', energy: -1, ask: true }, b: { label: 'להשאיר את זה למייל' } }), fam: Object.freeze({ a: { label: 'לשבת על התקציב של הבית', energy: -1, plan: true }, b: { label: 'להשאיר את זה לערב' } }), exp: Object.freeze({ a: { label: 'לדבר עם הלקוח ולבקש הפניות', energy: -1, check: true }, b: { label: 'להשאיר את זה למייל' } }), hom: Object.freeze({ a: { label: 'לצאת לראות דירה', energy: -1, view: true }, b: { label: 'להשאיר את זה לטלפון' } }), ptn: Object.freeze({ a: { label: 'לשבת עם השותף על המספרים', energy: -1, sync: true }, b: { label: 'להשאיר את זה לטלפון' } }), rec: Object.freeze({ a: { label: 'לעבור על המספרים של החודש', energy: -1, runway: true }, b: { label: 'להשאיר את זה לכרטיס' } }) }),      // [ch11]
+  chapterChoices: Object.freeze({ sup: Object.freeze({ a: { label: 'לדבר עם הספק ולבקש הפניות', energy: -1, ask: true }, b: { label: 'להשאיר את זה למייל' } }), fam: Object.freeze({ a: { label: 'לשבת על התקציב של הבית', energy: -1, plan: true }, b: { label: 'להשאיר את זה לערב' } }), exp: Object.freeze({ a: { label: 'לדבר עם הלקוח ולבקש הפניות', energy: -1, check: true }, b: { label: 'להשאיר את זה למייל' } }), hom: Object.freeze({ a: { label: 'לצאת לראות דירה', energy: -1, view: true }, b: { label: 'להשאיר את זה לטלפון' } }), ptn: Object.freeze({ a: { label: 'לשבת עם השותף על המספרים', energy: -1, sync: true }, b: { label: 'להשאיר את זה לטלפון' } }), rec: Object.freeze({ a: { label: 'לעבור על המספרים של החודש', energy: -1, runway: true }, b: { label: 'להשאיר את זה לכרטיס' } }), fx: Object.freeze({ a: { label: 'לבדוק את השער והחשיפה', energy: -1, book: true }, b: { label: 'להשאיר את זה לכרטיס' } }) }),      // [ch11] [ch13]
   // RULES ≥ 5 — THE FIRST SIX TURNS OF A LIFE ARE SCHEDULED, NOT ROLLED (03-ECONOMY §20.3): the pawn visits, in order, a
   // meeting in the street (while the first job application is decided), the college, the bank, a small spend that is a
   // choice, the shop street and one more small choice — so each of the first thirty days has something to decide. The
