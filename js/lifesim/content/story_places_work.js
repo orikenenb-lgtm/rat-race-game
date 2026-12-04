@@ -13,6 +13,12 @@
 //   pose     'sit' | 'stand'
 // Every place is for lives on the later rules only (LATER_RULES): a life on rules 4 never gets one of these pictures.
 const BUYER = { name: 'הלקוח מיוון', role: 'קונה מאתונה', g: 'm', model: 'buyer-m' };      // [ch9] model: his own cast entry (buyer-m), not the mentor's      // [ch8] the client is a company's buyer: the one person of the call (no story person, G12)
+const ADVISER = { name: 'היועצת מהבנק', role: 'בנק', g: 'f', model: 'realtor-f' };      // [ch11] the bank's business adviser: the one person of the call (no story person, G12)
+const LANDLORD = { name: 'בעל הדירה', role: 'משכיר', g: 'm', model: 'buyer-m' };      // [ch11]
+const SUPPLIER = { name: 'הספק מוולנסיה', role: 'איש מכירות', g: 'm', model: 'colleague-m' };      // [ch10] the supplier's salesman: the one person of the call (no story person, G12); colleague-m (char_young_man): no recurring person of the chapter uses it
+const ACCOUNTANT = { name: 'רואה החשבון', role: 'רואה חשבון', g: 'm' };      // [ch12] the one person of the paperwork (the office's own cast entry, colleague-m)
+const CONSULTANT = { name: 'היועצת המקומית', role: 'יועצת רישוי', g: 'f', model: 'manager-f' };      // [ch12] a cast entry of its own (the café's manager: no other person of chapters 7–12 uses it in the meeting room)
+const INSPECTOR = { name: 'המבקר מהרשות', role: 'מבקר', g: 'm', model: 'local-m' };      // [ch12] a cast entry of its own (the Lisbon street's local)
 const CAFE = 'work-cafe', OFFICE = 'office-open', MEET = 'meet-room', LISBON = 'lisbon-street', HOME = 'home-new';   // [ch7] HOME
 export const WORK_PLACES = Object.freeze({
   // the first job, when it is a shift job: the employer is the shift manager of the café (chapter 2)
@@ -42,10 +48,22 @@ export const WORK_PLACES = Object.freeze({
   c9_grandparents: Object.freeze([{ env: HOME, dress: 'family', who: 'family', role: 'הורה', answer: 'לענות להורה', pose: 'stand', aged: true }]),
   c9_parents_ask: Object.freeze([{ env: HOME, dress: 'family', who: 'family', role: 'הורה', answer: 'לענות להורה', pose: 'stand', aged: true }]),
   c9_grand_rules: Object.freeze([{ env: HOME, dress: 'family', who: 'family', role: 'הורה', answer: 'לענות להורה', pose: 'stand', aged: true }]),
+  // chapter 10 [ch10]: the video call with the supplier in Valencia, the container held in port, the hour with the mentor on safety stock — the meeting room, the player thirty (`aged`)
+  c10_first_call: Object.freeze([{ env: MEET, who: null, npc: SUPPLIER, answer: 'לענות לספק', pose: 'sit', aged: true }]),
+  c10_container_port: Object.freeze([{ env: MEET, who: null, npc: SUPPLIER, answer: 'לענות לספק', pose: 'sit', aged: true }]),
+  c10_mentor_safety: Object.freeze([{ env: MEET, who: 'mentor', pose: 'sit', aged: true }]),
   // chapter 8 [ch8]: the video call with the buyer in Athens, the ninety days he asks for, the hour with the mentor on currency — the meeting room, the player thirty (`aged`)
   c8_video_call: Object.freeze([{ env: MEET, who: null, npc: BUYER, answer: 'לענות ללקוח', pose: 'sit', aged: true }]),
   c8_ninety_days: Object.freeze([{ env: MEET, who: null, npc: BUYER, answer: 'לענות ללקוח', pose: 'sit', aged: true }]),
   c8_mentor_currency: Object.freeze([{ env: MEET, who: 'mentor', pose: 'sit', aged: true }]),
+  // chapter 11 [ch11]: the call from the bank, the landlord, the hour with the mentor on the runway — the meeting room, the player thirty-five (`aged`)
+  c11_bank_calls: Object.freeze([{ env: MEET, who: null, npc: ADVISER, answer: 'לענות ליועצת', pose: 'sit', aged: true }]),
+  c11_landlord: Object.freeze([{ env: MEET, who: null, npc: LANDLORD, answer: 'לענות לבעל הדירה', pose: 'sit', aged: true }]),
+  // chapter 12 [ch12]: the first form with the accountant at the office desk, the local consultant and the authority's inspector in the meeting room — the player thirty-five (`aged`)
+  c12_form: Object.freeze([{ env: OFFICE, who: null, npc: ACCOUNTANT, answer: 'לענות לרואה החשבון', pose: 'stand', aged: true }]),
+  c12_consultant: Object.freeze([{ env: MEET, who: null, npc: CONSULTANT, answer: 'לענות ליועצת', pose: 'sit', aged: true }]),
+  c12_visit: Object.freeze([{ env: MEET, who: null, npc: INSPECTOR, answer: 'לענות למבקר', pose: 'stand', aged: true }]),
+  c11_mentor_runway: Object.freeze([{ env: MEET, who: 'mentor', pose: 'sit', aged: true }]),
 });
 /** The 3D models that exist for the other person of each place, by form (view3d/character.js CAST). A form with no model → the plain card. */
 /** The person's own models where the place has more than one (the meeting room: the mentor, or the partner of chapter 4 in either form). */

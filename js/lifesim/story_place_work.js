@@ -19,7 +19,7 @@ function pick(st, card) {
     let p;
     if (P.who) { p = st.story.people[P.who]; if (!p || !card.cast.some((c) => c.id === P.who)) continue; p = { name: p.name, g: p.g, person: P.who }; }
     else p = { ...P.npc, person: null };
-    if (!P.model && !((PERSON_CAST[P.env] && PERSON_CAST[P.env][p.person] && PERSON_CAST[P.env][p.person][p.g]) || (!(PERSON_CAST[P.env] && PERSON_CAST[P.env][p.person]) && WORK_CAST[P.env][p.g]))) continue;                                  // no model for this person ([ch5]: an entry names its own model)'s form
+    if (!(P.model || p.model || ((PERSON_CAST[P.env] && PERSON_CAST[P.env][p.person] && PERSON_CAST[P.env][p.person][p.g]) || (!(PERSON_CAST[P.env] && PERSON_CAST[P.env][p.person]) && WORK_CAST[P.env][p.g])))) continue;                                  // no model for this person ([ch5]: an entry names its own model)'s form
     return { P, p };
   }
   return null;

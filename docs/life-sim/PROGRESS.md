@@ -1041,3 +1041,27 @@ Worktree `/home/claude/wt-life-ch`. No chapter content; not pushed, no PR, not d
 - Merged `work/life-ch9` (chain 7 → 8 → 9): chapters 4–9 built in order; ring squares 1/6/10/14/19/23; story contract renumbered v1.4 partner+staff, v1.5 branch, v1.6 home, v1.7 xport, v1.8 fam; CAST, ledger kinds, chapter lists, ctx members, harness (steps act when their chapter is open; seams `--ch7/8/9=on` kept).
 - Balance in 03-ECONOMY (chapter 7 growth base 1000 bp); record `data/chapters-200-r6.json` (216 months).
 - Not done: ch5 employee reaction card in ch8/ch9; staff panel on the board.
+
+## life-ch10 — chapter 10 "ספק רחוק" (branch `work/life-ch10` from `work/life-ch9`, rules 6; not pushed, flag `lifesim` still off)
+
+- Engine `sim/supply.js` (contract kind `import`, record `po`, state `world.sup`; clock items `sup-stage` / `sup-month`): euro POs with deposit and balance, lead time, hashed macro-tied delay, unsellable part, supplier credit, forward on the payable (`forwardFee`/`forwardDiff` in export.js), cancel before shipping, a dispute; the line sells, pays storage, the partner's share and tax.
+- Goals `content/chapters/ch10.js`: 6, need 5, `must` = `chain`. Generic ring rule `squareOfChapter` in content/board.js (chapter n takes the square of n−6; the older place is retired), tested with fake chapters 10–16.
+- Board square `sup` on errand square 1, panels in ui/views/board.js and status.js; words in content/supply.js; story: 14 base + 5 follow-ups, effect `{sup:[…]}`, `ctx.supply` (CONTRACT-story v1.8).
+- 3D: three cards in the meeting room with the aged hero; the supplier is a cast entry of its own (`colleague-m`). No new room or prop (the low tier is at 2.44 MiB of 2.5).
+- Tests: see the report; balance in 03-ECONOMY. Gaps: chapters 5–6 are stand-ins; the int2 e2e save for the supplier card exists only where the table has them; rich cautious 91 %.
+
+## life-ch11 — chapter 11 "שנה קשה" (branch `work/life-ch11` from `work/life-ch10`, rules 6; not pushed, flag `lifesim` still off)
+
+- Engine `sim/recession.js` (record `world.rec`, clock item `rec-month`): a downturn from the seed (macro bend, tighter overdraft), a committed credit line, asking a landlord/lessor/contract to wait (hashed answer, a loan with a premium), the shop's worker (hours or release), a layoff draw with severance; words in content/recession.js.
+- Goals `content/chapters/ch11.js`: 6, need 5, `must` = `through`. Board square `rec` (generic ring rule: square 6), panel `ls-recession`; story: 14 base + 5 follow-ups, effect `{rec:[…]}`, `ctx.recession` (CONTRACT-story v1.9).
+- 3D: three cards in the meeting room, aged hero; bank adviser = `realtor-f`, landlord = `buyer-m` (no new model).
+- Also fixed: ch7 `ls-home` class collision (now `ls-ch7home`), ch8 orders panel no longer runs money through `num()`.
+- Tests: tests/lifesim_ch11.test.mjs (180); balance in 03-ECONOMY. Gaps: chapters 5–6 stand-ins; rich cautious 92 %; `grow` rarely met.
+
+## life-ch12 — chapter 12 "רישיון" (branch `work/life-ch12` from `work/life-ch11`, rules 6; not pushed, flag `lifesim` still off)
+
+- Fixed first: `view3d/env-meet.js castOf` honours any NPC whose `model` has its own cast entry (ch10's supplier showed as the mentor); node test over every meeting-room card.
+- Engine `sim/licence.js` (record `world.lic`, clock items `lic:*`): application, wait, inspection, fit-out, annual audit, certificate for EU export orders, one VAT rule, hashed checks/fines/stops, consultant; all through the ledger; exploit and reload probes tested.
+- Goals `content/chapters/ch12.js`: 6, need 5, `must` = `licensed` (alt path after a corrected fine). Board square `lic`, panel `ls-licence`; story 14 base + 5 follow-ups, effect `{lic:[…]}`, `ctx.licence` (CONTRACT-story v1.10).
+- 3D: office (accountant), meeting room (consultant = `manager-f`, inspector = `local-m`), aged hero; no new asset.
+- Tests: tests/lifesim_ch12.test.mjs (210); balance in 03-ECONOMY. Gaps: chapters 5–6 stand-ins; cautious middle 71.5, greedy poor/middle low.

@@ -16,6 +16,9 @@ import { CHAPTER6_GOALS } from './ch6.js';       // [ch6]
 import { CHAPTER7_GOALS } from './ch7.js';                       // [ch7]
 import { CHAPTER8_GOALS } from './ch8.js';                       // [ch8]
 import { CHAPTER9_GOALS } from './ch9.js';                       // [ch9]
+import { CHAPTER10_GOALS } from './ch10.js';                     // [ch10]
+import { CHAPTER11_GOALS } from './ch11.js';                     // [ch11]
+import { CHAPTER12_GOALS } from './ch12.js';                     // [ch12]
 
 export { TRACKS };
 const planned = (n, name, country, adds, fromRules = null) => Object.freeze({ n, name, country, status: 'planned', needBp: 8000, goals: null, adds: Object.freeze([adds]), opens: Object.freeze([]), ...(fromRules ? { fromRules } : {}) });
@@ -45,9 +48,12 @@ export const CHAPTERS = Object.freeze(withCh6(withCh5([
     adds: Object.freeze(['מכירה לחו"ל: תנאי תשלום, אשראי ללקוח וחשיפה למטבע.']), opens: Object.freeze([]) }),
   Object.freeze({ n: 9, name: 'משפחה', country: 'il', status: 'built', needBp: 8000, goals: CHAPTER9_GOALS, fromRules: 6, place: 'fam',      // [ch9]
     adds: Object.freeze(['אנשים שתלויים בך: ביטוחים, זמן, והחלטות שכבר אינן רק שלך.']), opens: Object.freeze([]) }),
-  planned(10, 'ספק רחוק', 'es', 'שרשרת אספקה: מקדמות, עיכובי משלוח ומלאי ביטחון.'),
-  planned(11, 'שנה קשה', 'il', 'מיתון: קווי אשראי, פיטורים, ומשא ומתן מחדש על חוזים.'),
-  planned(12, 'רישיון', 'de', 'רגולציה: רישיונות, ביקורת ועלות העמידה בכללים.'),
+  Object.freeze({ n: 10, name: 'ספק רחוק', country: 'es', status: 'built', needBp: 8000, goals: CHAPTER10_GOALS, fromRules: 6, place: 'sup',      // [ch10]
+    adds: Object.freeze(['שרשרת אספקה: מקדמות, עיכובי משלוח ומלאי ביטחון.']), opens: Object.freeze([]) }),
+  Object.freeze({ n: 11, name: 'שנה קשה', country: 'il', status: 'built', needBp: 8000, goals: CHAPTER11_GOALS, fromRules: 6, place: 'rec',      // [ch11]
+    adds: Object.freeze(['מיתון: קווי אשראי, פיטורים, ומשא ומתן מחדש על חוזים.']), opens: Object.freeze([]) }),
+  Object.freeze({ n: 12, name: 'רישיון', country: 'de', status: 'built', needBp: 8000, goals: CHAPTER12_GOALS, fromRules: 6, place: 'lic',      // [ch12]
+    adds: Object.freeze(['רגולציה: רישיונות, ביקורת ועלות העמידה בכללים.']), opens: Object.freeze([]) }),
   planned(13, 'מטבע שלישי', 'uk', 'גידור מול חשיפה פתוחה: כמה עולה לקבע שער.'),
   planned(14, 'זיכיון', 'ae', 'שם של מישהו אחר: דמי זיכיון, סטנדרטים ותלות בבעל המותג.'),
   planned(15, 'שוק גדול', 'us', 'גודל: סיכון משפטי, שותף מקומי ומימון צמיחה.'),

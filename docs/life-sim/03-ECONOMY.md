@@ -1401,3 +1401,43 @@ Record: `docs/life-sim/data/chapters-200-r6.json` (75 cells, 15,000 lives, 0 unh
 - Targets (careful 40–70 middle/poor, ≤85 rich; greedy 25–60): MET for steady ch4–6 (ch5 middle 78 and ch6 middle 73 a little over), ch8, ch9; cautious ch5, ch7, ch8 (ch4 88/80 and ch6 77/71 over: the careful style is easy there).
 - NOT met: steady ch7 poor 33; greedy ch7 (22/13/11) and ch8 (few lives reach it); cautious ch4 middle/poor; random ch9. Greedy ch5–6 met.
 - Spender never gets past chapter 3 (0 % in chapter 4, as in the earlier record).
+
+## Chapter 10 — a supplier far away (balance, rules 6, `--ch10=on`)
+
+`node tools/lifesim-chapters.mjs --ch10=on --seeds=200 --months=216 --styles=cautious,greedy` (chapters 5–9 stand in as copies of 4; chapter 10 opens at the end of 4; about 12 minutes). Lives that reached it, share that met five of six goals:
+
+| style | rich | middle | poor | target |
+|---|---|---|---|---|
+| cautious | 91 % (n=883) | 71 % (n=732) | 38 % (n=656) | middle met, poor 38 (a little under 40), rich 91 (over 85) |
+| greedy | 42 % (n=596) | 24 % (n=425) | 14 % (n=280) | 25–60 pooled: about 31 % met; poor greedy mostly misses |
+
+- Six goals, five needed, `chain` is the `must` (24 months in a row with no empty shelf, stock at most four months of sales or six with six months of costs in the account). Others: `margin` (8 household months of line profit), `reserve` (15 months), `clean` (42 months), `sources`, `grow` (5 months and 55 % of the opening net worth: almost never met by the bots).
+- Constants in `ECON.v6.sup`: deposit 30 % (credit 10 %, +6 % price, 60 days; cheap supplier prepaid in full), sea 25 days, air 7 days, delay in 22 % of sea orders (7–35 days, hashed with the supplier's record and the regime), unsellable part 15–40 % in 12 % of batches, a dispute is paid in part by a hash, a cancelled deposit keeps 30 % (50 % at the cheap one). Forward on the balance reuses `ECON.v6.exp.hedgeBp`.
+- The bots: reorder-point rules (cautious 5–6 months of cover, greedy 4.5); greedy runs dry in 40 % of lives that order and loses the run.
+- Exploit probes (tests I): order + forward + cancel loops never beat the same life with no orders; a reload cannot re-roll the offer, the delay or the defect.
+- Known miss: rich cautious lives are above the 85 % ceiling and poor cautious lives are a little under 40 %: the relative goals separate the backgrounds less than the bots' habits do.
+
+## Chapter 11 — a hard year (balance, rules 6, `--ch11=on`)
+
+`node tools/lifesim-chapters.mjs --ch11=on --seeds=200 --months=216 --styles=cautious,greedy` (chapters 5–10 stand in as copies of 4; chapter 11 opens at the end of 4). Lives that reached it, share that met five of six goals:
+
+| style | rich | middle | poor | target |
+|---|---|---|---|---|
+| cautious | 92 % (n=883) | 70 % (n=732) | 40 % (n=656) | middle and poor inside 40–70; rich 92 (over 85) |
+| greedy | 33 % (n=596) | 25 % (n=425) | 13 % (n=280) | about 26 % pooled, at the low edge of 25–60 |
+
+- Six goals, five needed, `through` is the `must` (12 recession months with no unpaid bill and no enforced arrangement; or credit really used, at least half a month of costs, fully repaid, no enforced arrangement ever). Others: `ready` (a committed line, or four months of costs, on the day it starts), `reserve` (12 months), `clean` (30), `sources`, `grow`.
+- `ECON.v6.rec`: starts 3–4 months after the chapter opens, lasts 12; prime +350 bp target (about +100 bp reached), regime slow, bank limits cut to 55 % after 3 months; committed line a/b (opening fee 1.5 %, 0.25 % a month on the unused part, one per downturn, ends 3 months after); a request to wait (30 % of the rent for 6 months, paid back over 12 with a 4 % premium; answer by hash: 25 % no, 35 % half, 40 % full); the shop's worker (hours −25 %, or release with 3 months severance and a 2-month hiring cost); layoff draw 30 % once for a salaried life, severance a month of net pay per year (1–6, a game assumption).
+- Exploit probes (tests I): open + cancel loops, drawing the line, asking to wait, release then hours never end richer than a life that did nothing; a reload cannot re-roll the answer, the layoff or the downturn.
+- Known misses: rich cautious is above 85 % (the relative goals separate backgrounds less than the bots do); `grow` is almost never met by the bots; greedy is at the low edge.
+
+## Chapter 12 — the licence (balance, rules 6, `--ch12=on`)
+
+`node tools/lifesim-chapters.mjs --ch12=on --seeds=200 --months=216 --styles=steady,cautious,random,greedy,spender` (chapters 5–11 stand in as copies of 4; chapter 12 opens at the end of 4). Engine `sim/licence.js`, every amount a share of the household's own month (`ECON.v6.lic`): application fee 0.35u, wait 3–4 months (hash; consultant 0.9u: one month less, +8 points of passing), fit-out basic 1.5u or full 3u, certificate 1.2u for 24 months, registration 0.2u, audit 0.8u a year; a monthly check hits an unlicensed seller 14 %, a basic fit-out 3 %, a full one never; a fine is 2.5u (licensed 1.0u) and a stop of 2 months.
+Goals: 6, need 5, `must` = `licensed` (12 months selling with a licence and no fine, or after a fine corrected in 3 months, 6 months). The two growth goals are relative to the life's own size (`build` 9 % of the opening net worth, `grow` 3 months of own costs or 50 %, the larger).
+Finished (all lives that reach chapter 12, 200 seeds x 4 tracks):
+- cautious: middle 71.5, poor 48.2, rich 82.9, all 69.2 (target 40–70 / 85: middle is 1.5 points over).
+- steady: middle 65.4, poor 38.7, rich 74.0, all 61.3. random: all 49.3 (poor 33.5, rich 62.0).
+- greedy (among those reaching chapter 12): all 25.8, middle 20.7, poor 8.9, rich 37.4 — near the lower edge; the fine is almost certain (96 %+), the alternative path is rarely met by the bot.
+- spender: almost nobody reaches chapter 12 (n small, see the tool output).
+Open: greedy poor/middle low, cautious middle 71.5; the first run with a 12-month cushion put rich careful at 97 %, so the cushion is 10 months and `sources` was replaced by `build`.

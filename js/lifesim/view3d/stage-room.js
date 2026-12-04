@@ -241,7 +241,7 @@ export function createStage(host, opts = {}) {
   /* ---------------------------------------------------------------- the other person */
   function wantNpc(cast) {
     npcWant = cast || null; if (!npcWant) { if (npc) dropNpc(); return; }
-    const id = DEF.NPC.castOf(cast);
+    const id = DEF.NPC.castOf(cast, CAST);
     if (npc && S.npcCast !== id && S.npcCast !== 'hero-copy') dropNpc();
     if (npc) { npc.label = DEF.NPC.label(cast); nameEl.textContent = npc.label; nameEl.title = cast.mood || ''; poseNpc(cast.pose === 'sit'); return; }
     if (npcLoading) return; npcLoading = true; const token = loadToken, tier = TIERS[S.tier];

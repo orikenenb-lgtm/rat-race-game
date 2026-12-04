@@ -276,3 +276,9 @@ export function view(st) {
   return { on: !!o, offer: o ? { ...o, askText: ASK_TEXT[o.ask], checked: !!w && w.chk === o.n, recText: w && w.chk === o.n ? REC_TEXT[o.rec] : null } : null, quotes, packs: Object.keys(C.packs).map((k) => ({ id: k, name: PACK_NAME[k] })), rows,
     rate: { ppm: rate, text: rateText(rate), min: h4.length ? Math.min(...h4) : rate, max: h4.length ? Math.max(...h4) : rate }, done: protectedDone(st), need: C.lesson, written: writtenOff(st), owedNow: rows.reduce((s, r) => s + (r.stage === 'prod' ? 0 : r.openNow), 0) };
 }
+
+/* ------------------------------------------------------------------ [ch10] the forward, for the chapter that pays in euro (sim/supply.js reuses these two, it does not copy the rule) */
+/** The fee of a forward on `cents` of euro at today's rate (rounded up, against the player). */
+export const forwardFee = (st, cents) => feeBp(toLocal(cents, spot(st)), X().hedgeBp);
+/** What a forward on `cents` of euro fixed at `locked` is worth at `now`, for someone who is OWED euro: locked − now, in agorot (positive = received). Someone who OWES euro takes the opposite sign. */
+export const forwardDiff = (cents, locked, now) => toLocal(cents, locked) - toLocal(cents, now);

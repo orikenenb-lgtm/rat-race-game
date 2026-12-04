@@ -13,7 +13,7 @@ export const gg = (st) => (body) => L.lang.g(st, body);
 export const jobName = (j, form) => (!j ? '' : j.title ? L.lang.pick(j.title, form || 'n') : j.name);
 export const jobNameOf = (st, j) => jobName(j, L.lang.formOf(st));
 export const GENDERS = [['n', 'בלי מגדר', 'בשתי הלשונות'], ['f', 'בלשון נקבה', 'את, מוכנה'], ['m', 'בלשון זכר', 'אתה, מוכן']];
-export const SQUARE_ICON = { calm: '🏠', errand: '🧾', news: '📰', refund: '💸', people: '👋', shop: '🏪', college: '🎓', realty: '🏢', bank: '🏦', career: '💼', ptn: '🤝', staffday: '🧑‍🍳', branchday: '🏬', hom: '🏡', exp: '🚢', fam: '👨‍👩‍👧' };
+export const SQUARE_ICON = { calm: '🏠', errand: '🧾', news: '📰', refund: '💸', people: '👋', shop: '🏪', college: '🎓', realty: '🏢', bank: '🏦', career: '💼', ptn: '🤝', staffday: '🧑‍🍳', branchday: '🏬', hom: '🏡', exp: '🚢', sup: '📦', rec: '📉', lic: '📋', fam: '👨‍👩‍👧' };
 export const LIFESTYLE = { frugal: 'חסכונית', normal: 'רגילה', comfortable: 'נוחה' };
 export const HOUSING = { family: 'אצל המשפחה', rent: 'דירה בשכירות', room: 'חדר בדירת שותפים', own: 'דירה בבעלותך' };      // [ch7] own
 export const SOURCE = { owner: 'כך נאמר לך בחנות', seen: 'ראית בעצמך', checked: 'נבדק בידי בעל מקצוע' };

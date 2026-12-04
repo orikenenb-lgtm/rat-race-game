@@ -45,6 +45,12 @@ export const BOARD = Object.freeze({
     exp: { level: 'A', name: 'הלקוח מיוון' },
     // chapter 9: the errand square 23 becomes the household (the plan, the policy, the child's savings, the paper) from the month chapter 9 opens   [ch9]
     fam: { level: 'A', name: 'משק הבית' },
+    // chapter 10: the errand square 1 becomes the supplier far away (the offer, the orders and the stock) from the month chapter 10 opens; it replaces chapter 4's table (08 §0 "The board", `ringFor`)   [ch10]
+    sup: { level: 'A', name: 'הספק מספרד' },
+    // chapter 11: the errand square 6 (chapter 5's) becomes the hard year (the bank, the lease, the worker) from the month chapter 11 opens (the generic ring rule)   [ch11]
+    rec: { level: 'A', name: 'שנה קשה' },
+    // chapter 12: the errand square 10 (chapter 6's) becomes the licence (the authority, the fit-out, the audit) from the month chapter 12 opens (the generic ring rule)   [ch12]
+    lic: { level: 'A', name: 'רישיון בגרמניה' },
   }),
   // RULES ≥ 5 — A SMALL REAL CHOICE ON THE ONE-LINE SQUARES (03-ECONOMY §24): a quiet day, money that comes back, the
   // economic news and a meeting in the street each offer two ways, with a trade-off the game already models — energy,
@@ -58,7 +64,7 @@ export const BOARD = Object.freeze({
     people: Object.freeze({ a: { label: 'לשבת לקפה ביחד', cost: 25, energy: 1 }, b: { label: 'להגיד שלום ולהמשיך' } }),
   }),
   /** the two ways of a chapter's own square (RULES ≥ 6) — kept apart so that the squares of rules 5 are exactly the four above */
-  chapterChoices: Object.freeze({ branchday: Object.freeze({ a: { label: 'לשבת עם המנהל על הספרים', cost: 20, energy: -1 }, b: { label: 'לסמוך עליו ולהמשיך' } }), staffday: Object.freeze({ a: { label: 'לשבת עם הצוות על קפה', cost: 30, energy: 1 }, b: { label: 'לבדוק את הקופה ולהמשיך' } }), fam: Object.freeze({ a: { label: 'לשבת על התקציב של הבית', energy: -1, plan: true }, b: { label: 'להשאיר את זה לערב' } }), exp: Object.freeze({ a: { label: 'לדבר עם הלקוח ולבקש הפניות', energy: -1, check: true }, b: { label: 'להשאיר את זה למייל' } }), hom: Object.freeze({ a: { label: 'לצאת לראות דירה', energy: -1, view: true }, b: { label: 'להשאיר את זה לטלפון' } }), ptn: Object.freeze({ a: { label: 'לשבת עם השותף על המספרים', energy: -1, sync: true }, b: { label: 'להשאיר את זה לטלפון' } }) }),
+  chapterChoices: Object.freeze({ branchday: Object.freeze({ a: { label: 'לשבת עם המנהל על הספרים', cost: 20, energy: -1 }, b: { label: 'לסמוך עליו ולהמשיך' } }), staffday: Object.freeze({ a: { label: 'לשבת עם הצוות על קפה', cost: 30, energy: 1 }, b: { label: 'לבדוק את הקופה ולהמשיך' } }), fam: Object.freeze({ a: { label: 'לשבת על התקציב של הבית', energy: -1, plan: true }, b: { label: 'להשאיר את זה לערב' } }), exp: Object.freeze({ a: { label: 'לדבר עם הלקוח ולבקש הפניות', energy: -1, check: true }, b: { label: 'להשאיר את זה למייל' } }), hom: Object.freeze({ a: { label: 'לצאת לראות דירה', energy: -1, view: true }, b: { label: 'להשאיר את זה לטלפון' } }), ptn: Object.freeze({ a: { label: 'לשבת עם השותף על המספרים', energy: -1, sync: true }, b: { label: 'להשאיר את זה לטלפון' } }), sup: Object.freeze({ a: { label: 'לדבר עם הספק ולבקש הפניות', energy: -1, ask: true }, b: { label: 'להשאיר את זה למייל' } }), rec: Object.freeze({ a: { label: 'לעבור על המספרים של החודש', energy: -1, runway: true }, b: { label: 'להשאיר את זה לכרטיס' } }), lic: Object.freeze({ a: { label: 'לעבור על הרשימה של הרשות', energy: -1, checklist: true }, b: { label: 'להשאיר את זה לכרטיס' } }) }),
   // RULES ≥ 5 — THE FIRST SIX TURNS OF A LIFE ARE SCHEDULED, NOT ROLLED (03-ECONOMY §20.3): the pawn visits, in order, a
   // meeting in the street (while the first job application is decided), the college, the bank, a small spend that is a
   // choice, the shop street and one more small choice — so each of the first thirty days has something to decide. The
@@ -74,6 +80,9 @@ export const BOARD = Object.freeze({
  *  errand square `CHAPTER_SQUARES[n]`; from the month it is opened the square is that chapter's `place` (a key of BOARD.types
  *  that the chapter's team registers) and stays so. Nothing else of the ring, and none of the three draws of a roll, changes. */
 export const CHAPTER_SQUARES = Object.freeze({ 4: 1, 5: 6, 6: 10, 7: 14, 8: 19, 9: 23 });
+/** [ch10] The errand square a chapter's place takes. Chapters 4–9 own the six errand squares; from chapter 10 on, chapter n takes the square of chapter n−6 (10 → 1, 11 → 6, 12 → 10, 13 → 14, 14 → 19, 15 → 23, 16 → 1 …),
+ *  and the older chapter's place is retired for that life (the later opened chapter of a square wins). Generic: chapters 11–22 reuse it without a change. null for chapters 1–3 and for anything that is not a chapter number. */
+export const squareOfChapter = (n) => (Number.isInteger(n) && n >= 4 ? CHAPTER_SQUARES[((n - 4) % 6) + 4] : null);
 /**
  * The ring this life plays on. → BOARD.ring itself (the same array) when nothing is changed — always for a life on rules ≤ 5,
  * for a life with no opened chapter ≥ 4, and for the scheduled first six turns of a life (BOARD.first) — else a new frozen array.
@@ -83,12 +92,12 @@ export function ringFor(st, chapters = CHAPTERS, types = BOARD.types) {
   const ring = BOARD.ring;
   if (!st || !rulesOf(st).v6 || !st.world || !st.world.opened) return ring;
   if (st.board && st.board.laps === 0 && st.board.turn < BOARD.first.length) return ring;
-  let out = null;
-  for (const c of chapters) {
-    const at = CHAPTER_SQUARES[c.n];
+  let out = null; const taken = {};                                        // [ch10] taken[square] = the chapter whose place stands there (a later chapter replaces an older one)
+  for (const c of chapters.slice().sort((a, b) => a.n - b.n)) {
+    const at = squareOfChapter(c.n);
     if (at == null || c.status !== 'built' || !c.place || !types[c.place] || (c.fromRules != null && st.rules < c.fromRules) || st.world.opened[c.n] == null) continue;
-    if (ring[at] !== 'errand') continue;                                   // only an errand square is ever replaced
-    out = out || ring.slice(); out[at] = c.place;
+    if (ring[at] !== 'errand') continue;                                   // only an errand square is ever replaced (and later, a place of an older chapter)
+    out = out || ring.slice(); out[at] = c.place; taken[at] = c.n;
   }
   return out ? Object.freeze(out) : ring;
 }

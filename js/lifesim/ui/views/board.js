@@ -6,6 +6,7 @@ import { SQUARE_ICON, gg, jobNameOf } from '../text.js';
 import { renderStoryCard } from './story.js';
 import { trackName, pct, TRACK_TEXT, MONTHS_NAME } from '../../content/home.js';          // [ch7]
 import { eur, PACK_LINE, SHIP_LINE, SHIP_NAME, HEDGE_LINE, LC_LINE } from '../../content/export.js';          // [ch8]
+import { SIZE_LINE, TERMS_LINE, SHIP_LINE as SP_SHIP_LINE, HEDGE_LINE as SP_HEDGE_LINE } from '../../content/supply.js';          // [ch10]
 
 const SIDE = 7;
 /** Square index → [row, column] on a 7×7 ring; column 1 is the start side (right, in RTL). */
@@ -138,12 +139,12 @@ function sidePanels(ctx, bv) {
     const hv = bv.home, HU = (ctx.ui.home = ctx.ui.home || { months: 240, down: 0 }), why = ready ? null : 'אפשר להחליט כשהלוח מוכן.';
     if (!hv.owner) {
       const o = hv.offer, sel = (k, v) => () => { HU[k] = v; ctx.redraw(); };
-      out.push(h('section', { class: 'ls-panel ls-home', 'aria-labelledby': 'lsHomeH', id: 'lsHome' },
+      out.push(h('section', { class: 'ls-panel ls-ch7home', 'aria-labelledby': 'lsHomeH', id: 'lsHome' },
         h('h2', { id: 'lsHomeH' }, 'הבית: ', o.name),
         h('p', null, 'מחיר ', h('b', null, money(o.price)), hv.inspected && o.defect > 0 ? ' · נמצא ליקוי בבדיקה, ו־80% מעלות התיקון יורדים מהמחיר' : hv.inspected ? ' · הבדיקה לא מצאה ליקוי' : ' · עוד לא נבדקה', ' · שכר הדירה היום ', money(hv.rentNow), ' · עלויות הבית (ועד בית, ארנונה, ביטוח) ', money(o.run), ' לחודש'),
         hv.decision ? h('p', { class: 'note' }, hv.decision.choice === 'rent' ? 'נרשמה החלטה: להמשיך לשכור. אפשר לחזור לזה בכל חודש.' : 'נרשמה החלטה: קנייה.') : h('p', { class: 'note' }, 'החלטה על בית נרשמת בלוח: לקנות, או להמשיך לשכור. שתיהן החלטות.'),
         h('div', { class: 'acts', role: 'group', 'aria-label': 'תקופת המשכנתה' }, [180, 240, 300].map((m) => h('button', { k: 'home-months-' + m, class: HU.months === m ? 'on' : '', 'aria-pressed': String(HU.months === m), act: sel('months', m) }, MONTHS_NAME[m]))),
-        h('ul', { class: 'ls-home-tracks' }, hv.compare.filter((c) => c.months === HU.months).map((c) => h('li', { 'data-track': c.track },
+        h('ul', { class: 'ls-ch7home-tracks' }, hv.compare.filter((c) => c.months === HU.months).map((c) => h('li', { 'data-track': c.track },
           h('b', null, trackName(c.track, c.spreadBp)), ' — ', c.rateBp ? ['ריבית ', pct(c.rateBp), ', החזר ', money(c.payment), ' בחודש, מראש ', money(c.cash)] : '', c.ok ? '' : [' · ', c.text || ''],
           h('br'), h('span', { class: 'note' }, TRACK_TEXT[c.track]),
           c.ok ? h('div', { class: 'acts' }, h('button', { k: 'home-buy-' + c.track, disabledWhy: why, act: ready ? () => ctx.propose('home-buy', { track: c.track, months: HU.months, downBp: HU.down || null, checked: hv.inspected }) : null }, 'לקנות במסלול הזה…')) : null))),
@@ -152,7 +153,7 @@ function sidePanels(ctx, bv) {
           h('button', { k: 'home-rent', disabledWhy: why, act: ready ? () => ctx.propose('home-rent', {}) : null }, 'להמשיך לשכור…'))));
     } else {
       const l = hv.loan;
-      out.push(h('section', { class: 'ls-panel ls-home', 'aria-labelledby': 'lsHomeH', id: 'lsHome' },
+      out.push(h('section', { class: 'ls-panel ls-ch7home', 'aria-labelledby': 'lsHomeH', id: 'lsHome' },
         h('h2', { id: 'lsHomeH' }, 'הבית: ', hv.name),
         h('p', null, num(hv.months), ' חודשים בבית · הבית עולה ', num(Math.round(hv.share / 100)), '% מההכנסה נטו · עלויות הבית ', money(hv.running), ' לחודש', hv.status === 'listed' ? ' · מוצע למכירה' : ''),
         l ? h('p', null, 'משכנתה — ', trackName(l.track, l.track === 'prime' ? l.rateBp - hv.prime : 0), ': נשאר ', money(l.balance), ', ריבית ', pct(l.rateBp), ', החזר ', money(l.payment), ' בחודש, עוד ', num(l.monthsLeft), ' חודשים',
@@ -211,9 +212,68 @@ function sidePanels(ctx, bv) {
   if (bv.xport && bv.xport.rows.length) out.push(h('section', { class: 'ls-panel ls-xport', 'aria-labelledby': 'lsXoH', id: 'lsXorders' },        // [ch8]
     h('h2', { id: 'lsXoH' }, 'הזמנות מעבר לים'),
     h('ul', { class: 'ls-lines' }, bv.xport.rows.map((r) => h('li', { 'data-order': r.id }, r.text,
-      r.dueInDays != null ? ' · עוד ' + num(r.dueInDays) + ' ימים' + (r.stage === 'prod' ? ' למשלוח ולתשלום' : ' לתשלום') : r.lateInDays != null ? ' · עוד ' + num(r.lateInDays) + ' ימים' : '', r.hedged ? ' · שער קבוע' : '', r.lc ? ' · מכתב אשראי' : '',
+      r.dueInDays != null ? [' · עוד ', num(r.dueInDays), ' ימים', r.stage === 'prod' ? ' למשלוח ולתשלום' : ' לתשלום'] : r.lateInDays != null ? [' · עוד ', num(r.lateInDays), ' ימים'] : null, r.hedged ? ' · שער קבוע' : '', r.lc ? ' · מכתב אשראי' : '',
       r.canHedge ? h('button', { k: 'xp-hedge-' + r.id, class: 'ls-link', disabledWhy: why0(ready), act: ready ? () => ctx.propose('export-hedge', { id: r.id }) : null }, 'לקבע שער…') : null,
       r.canCancel ? h('button', { k: 'xp-cancel-' + r.id, class: 'ls-link', disabledWhy: why0(ready), act: ready ? () => ctx.propose('export-cancel', { id: r.id }) : null }, 'לבטל…') : null)))));
+  if (bv.supply && bv.supply.on) {                                       // [ch10] chapter 10: the supplier far away — an offer on the table (size, terms, freight, rate), the line's stock, the orders
+    const sv = bv.supply, SU = (ctx.ui.supply = ctx.ui.supply || { size: 'a', terms: 'std', ship: 'sea', hedge: 0 }), why = ready ? null : 'אפשר להחליט כשהלוח מוכן.', o = sv.offer, cheap = o.kind === 'cheap', sel = (k, v) => () => { SU[k] = v; ctx.redraw(); };
+    const tk = cheap ? 'p' : SU.terms === 'credit' ? 'c' : 's', q = sv.quotes[SU.size + tk + SU.ship[0] + SU.hedge], tog = (k, v, label) => h('button', { k: 'sp-' + k + '-' + v, class: SU[k] === v ? 'on' : '', 'aria-pressed': String(SU[k] === v), act: sel(k, v) }, label), ln = sv.line;
+    out.push(h('section', { class: 'ls-panel ls-supply', 'aria-labelledby': 'lsSpH', id: 'lsSupply' },
+      h('h2', { id: 'lsSpH' }, 'הספק מספרד: ', o.sup),
+      h('p', null, o.goods, ' · ', o.kindText, ' · שער היום ', sv.rate.text, o.recText ? ' · ' + o.recText : ' · ההיסטוריה שלו עוד לא נבדקה (שיחה בלוח, או הפניות)'),
+      ln ? h('p', { class: 'note' }, 'במחסן: ', money(ln.stock), ' (', num(Math.round(ln.coverBp / 100) / 100), ' חודשי מכירות) · בדרך: ', num(ln.inboundM10 / 10), ' חודשי מכירות · רצף בלי מדף ריק: ', num(ln.streak), ' מתוך ', num(ln.need)) : h('p', { class: 'note' }, 'עוד לא נכנסה סחורה. מהרגע שהסחורה מגיעה, הקו מספרד מוכר כל חודש, ומה שלא במחסן לא נמכר.'),
+      h('div', { class: 'acts', role: 'group', 'aria-label': 'גודל ההזמנה' }, sv.sizes.map((s) => tog('size', s.id, s.name))),
+      h('p', { class: 'note' }, SIZE_LINE[SU.size]),
+      cheap ? h('p', { class: 'note' }, TERMS_LINE.prepay) : h('div', { class: 'acts', role: 'group', 'aria-label': 'תנאי תשלום' }, sv.terms.map((t) => tog('terms', t.id, t.name))),
+      cheap ? null : h('p', { class: 'note' }, TERMS_LINE[SU.terms]),
+      h('div', { class: 'acts', role: 'group', 'aria-label': 'שילוח' }, tog('ship', 'sea', 'שילוח בים'), tog('ship', 'air', 'שילוח אווירי')),
+      h('p', { class: 'note' }, SP_SHIP_LINE[SU.ship]),
+      h('div', { class: 'acts', role: 'group', 'aria-label': 'שער' }, tog('hedge', 0, 'בלי קיבוע שער'), tog('hedge', 1, 'קיבוע שער')),
+      h('p', { class: 'note' }, cheap ? 'הכול משולם מראש, ולכן אין יתרה באירו.' : SU.hedge ? SP_HEDGE_LINE.on : SP_HEDGE_LINE.off),
+      q && q.ok ? h('p', null, h('b', null, eur(q.eur)), ' · יוצא מהחשבון עכשיו ', money(q.outlayNow), ' · בהמשך ', money(q.later), ' · הסחורה מגיעה בערך אחרי ', num(q.leadDays), ' ימים · תרחיש אחד, לא הבטחה: ', money(q.scenario), ' אחרי הכול, לפני מס') : null,
+      h('div', { class: 'acts' },
+        h('button', { k: 'sp-order', disabledWhy: !ready ? why : q && q.why ? q.why : null, act: ready && q && q.ok && !q.why ? () => ctx.propose('supply-order', { size: SU.size, terms: SU.terms, ship: SU.ship, hedge: !!SU.hedge }) : null }, 'לשלוח את ההזמנה…'),
+        h('button', { k: 'sp-skip', disabledWhy: why, act: ready ? () => ctx.propose('supply-skip', {}) : null }, 'לדחות את ההצעה…'))));
+  } else if (bv.supply && bv.supply.line) out.push(h('section', { class: 'ls-panel ls-supply', 'aria-labelledby': 'lsSpH', id: 'lsSupply' }, h('h2', { id: 'lsSpH' }, 'הקו מספרד'),
+    h('p', { class: 'note' }, 'במחסן: ', money(bv.supply.line.stock), ' · רצף בלי מדף ריק: ', num(bv.supply.line.streak), ' מתוך ', num(bv.supply.line.need))));
+  if (bv.supply && bv.supply.rows.length) out.push(h('section', { class: 'ls-panel ls-supply', 'aria-labelledby': 'lsSoH', id: 'lsSorders' },        // [ch10]
+    h('h2', { id: 'lsSoH' }, 'הזמנות מספרד'),
+    h('ul', { class: 'ls-lines' }, bv.supply.rows.map((r) => h('li', { 'data-order': r.id }, r.text,
+      r.shipInDays != null ? [' · עוד ', num(r.shipInDays), ' ימים ליציאה'] : r.arriveInDays != null ? [' · עוד ', num(r.arriveInDays), ' ימים להגעה'] : r.dueInDays != null ? [' · עוד ', num(r.dueInDays), ' ימים לתשלום'] : null, r.hedged ? ' · שער קבוע' : null, r.defect > 0 ? [' · פריטים שלא עמדו בבדיקה: ', money(r.defect)] : null,
+      r.canHedge ? h('button', { k: 'sp-hedge-' + r.id, class: 'ls-link', disabledWhy: why0(ready), act: ready ? () => ctx.propose('supply-hedge', { id: r.id }) : null }, 'לקבע שער…') : null,
+      r.canCancel ? h('button', { k: 'sp-cancel-' + r.id, class: 'ls-link', disabledWhy: why0(ready), act: ready ? () => ctx.propose('supply-cancel', { id: r.id }) : null }, 'לבטל…') : null,
+      r.canClaim ? h('button', { k: 'sp-claim-' + r.id, class: 'ls-link', disabledWhy: why0(ready), act: ready ? () => ctx.propose('supply-claim', { id: r.id }) : null }, 'לפנות לספק…') : null)))));
+  if (bv.licence && bv.licence.on) {                                     // [ch12] chapter 12: a licence to sell in Germany — the application, the fit-out, the certificate, selling
+    const lv = bv.licence, why = why0(ready), ap = lv.app, FIT = { none: 'ההתאמה עוד לא נעשתה', basic: 'התאמה בסיסית', full: 'התאמה מלאה' }, ST = { none: 'עוד לא הוגשה בקשה', wait: 'הבקשה אצל הרשות', failed: 'הביקורת לא עברה', granted: 'יש רישיון' };
+    out.push(h('section', { class: 'ls-panel ls-licence', 'aria-labelledby': 'lsLcH', id: 'lsLicence' },
+      h('h2', { id: 'lsLcH' }, 'רישיון בגרמניה'),
+      h('p', null, ST[lv.stage], ap && ap.stage === 'wait' ? [' · עוד ', num(ap.left), ' חודשים'] : null, lv.licence ? [' · ביקורת שנתית בעוד ', num(lv.licence.auditIn), ' חודשים'] : null, ' · ', FIT[lv.fit], lv.cert.valid ? ' · תעודת מוצר בתוקף' : null),
+      lv.pend ? h('p', { class: 'note', id: 'lsLcPend' }, 'קנס שמחכה לתיקון: התאמה מלאה ורישיון בתוך ', num(lv.pend.left), ' חודשים, אחרת הרישיון מושעה.') : null,
+      lv.sell.on ? h('p', null, lv.sell.stop > 0 ? 'המכירה בגרמניה מופסקת' : 'מוכרים בגרמניה', lv.sell.riskBp > 0 ? [' · סיכון לבדיקה בכל חודש: ', num(lv.sell.riskBp / 100), '%'] : ' · אין סיכון לבדיקה מתוך הכרטיס', h('button', { k: 'lic-pause', class: 'ls-link', disabledWhy: why, act: ready ? () => ctx.propose('lic-pause', {}) : null }, 'להפסיק…')) : null,
+      lv.applyOffers.length ? h('div', null, h('h3', null, 'בקשה לרישיון'), h('p', { class: 'note' }, lv.applyOffers[0].lines[0]),
+        h('div', { class: 'acts' }, lv.applyOffers.map((o) => h('button', { k: 'lic-apply-' + (o.cons ? 'cons' : 'solo'), disabledWhy: why || o.why, act: ready && !o.why ? () => ctx.propose('lic-apply', { cons: o.cons }) : null }, (o.cons ? 'עם יועץ מקומי' : 'בלי יועץ') + '…')))) : null,
+      ap ? h('div', { class: 'acts' }, ap.reinspect ? h('button', { k: 'lic-reinspect', disabledWhy: why || (ap.reinspect.can ? null : 'אין מספיק כסף לביקורת חוזרת.'), act: ready && ap.reinspect.can ? () => ctx.propose('lic-reinspect', {}) : null }, 'ביקורת חוזרת…') : null,
+        h('button', { k: 'lic-withdraw', class: 'ls-link', disabledWhy: why, act: ready ? () => ctx.propose('lic-withdraw', {}) : null }, 'למשוך את הבקשה…')) : null,
+      lv.fitOffers.length ? h('div', null, h('h3', null, 'התאמה לתקנים'), h('div', { class: 'acts' }, lv.fitOffers.map((o) => h('button', { k: 'lic-fit-' + o.level, disabledWhy: why || o.why, act: ready && !o.why ? () => ctx.propose('lic-fit', { level: o.level }) : null }, (o.level === 'full' ? 'מלאה' : 'בסיסית') + ' · ' + L.money.fmt(o.cost) + '…')))) : null,
+      lv.cert.offer ? h('div', null, h('h3', null, 'תעודת מוצר לאירופה'), h('div', { class: 'acts' }, h('button', { k: 'lic-cert', disabledWhy: why || lv.cert.offer.why, act: ready && !lv.cert.offer.why ? () => ctx.propose('lic-cert', {}) : null }, L.money.fmt(lv.cert.offer.fee) + '…'))) : null,
+      !lv.sell.on && lv.sell.offer ? h('div', null, h('h3', null, 'מכירה בגרמניה'), h('div', { class: 'acts' }, h('button', { k: 'lic-start', disabledWhy: why || lv.sell.offer.why, act: ready && !lv.sell.offer.why ? () => ctx.propose('lic-start', {}) : null }, 'להתחיל למכור…'))) : null,
+      h('p', { class: 'note' }, 'קנסות: ', num(lv.count.fines), ' · חודשי מכירה ברצף בלי קנס: ', num(lv.count.lm), ' מתוך ', num(lv.count.need), ' · הוצאות רישוי עד עכשיו: ', money(lv.spent))));
+  }
+  if (bv.recession && bv.recession.on) {                                 // [ch11] chapter 11: a hard year — the line before it is needed, a request to wait, the shop's worker, a layoff
+    const rv = bv.recession, why = why0(ready), ln = rv.line;
+    out.push(h('section', { class: 'ls-panel ls-recession', 'aria-labelledby': 'lsRcH', id: 'lsRecession' },
+      h('h2', { id: 'lsRcH' }, 'שנה קשה'),
+      h('p', null, rv.phaseText, rv.phase === 'soon' ? [' · עוד ', num(rv.monthsToStart), ' חודשים'] : rv.phase === 'down' ? [' · חודש ', num(rv.monthIn), ' מתוך ', num(rv.len)] : null, rv.tight ? ' · הבנק מצמצם' : null, ' · פריים ', num(Math.round(rv.prime) / 100), '%'),
+      rv.lay && rv.lay.hit ? h('p', { class: 'note', id: 'lsRcLay' }, 'התפקיד נסגר בקיצוצים של המקום. פיצויים של ', money(rv.lay.sev), rv.lay.searching ? ' נכנסו, והחיפוש אחר העבודה הבאה נמשך.' : ' נכנסו.') : rv.lay ? h('p', { class: 'note' }, 'היה סבב קיצוצים במקום העבודה, והתפקיד נשאר.') : null,
+      ln ? h('p', null, h('b', null, ln.name), ' · משיכה ', money(ln.used), ' מתוך ', money(ln.limit), ln.canCancel ? h('button', { k: 'rec-line-end', class: 'ls-link', disabledWhy: why, act: ready ? () => ctx.propose('rec-line-end', {}) : null }, 'לסגור…') : null) : null,
+      rv.lineOffers.length ? h('div', null, h('h3', null, 'מסגרת אשראי מחויבת'), h('p', { class: 'note' }, rv.lineOffers[0].lines[1], ' ', rv.lineOffers[0].lines[2]),
+        h('div', { class: 'acts' }, rv.lineOffers.map((o) => h('button', { k: 'rec-line-' + o.size, disabledWhy: why || o.why, act: ready && !o.why ? () => ctx.propose('rec-line', { size: o.size }) : null }, o.name + ' · ' + L.money.fmt(o.limit) + '…')))) : null,
+      rv.targets.length ? h('div', null, h('h3', null, 'לבקש להמתין'), h('ul', { class: 'ls-lines' }, rv.targets.map((t) => h('li', { 'data-target': t.id }, t.label, ' · ', money(t.base), ' בחודש',
+        t.asked ? ' · ' + ({ no: 'לא הסכימו', half: 'הסכימו לחלק', full: 'הסכימו' })[t.tier] : t.can ? h('button', { k: 'rec-ask-' + t.id, class: 'ls-link', disabledWhy: why, act: ready ? () => ctx.propose('rec-ask', { id: t.id }) : null }, ' לפנות…') : [' · ', t.why])))) : null,
+      rv.staff ? h('div', null, h('h3', null, 'העובד בחנות'), rv.staff.have ? h('p', null, rv.staff.have === 'hours' ? 'המשמרות מקוצרות בהסכמה' : 'העבודה של העובד הסתיימה', rv.staff.back ? ' · חזר' : '') : null,
+        h('div', { class: 'acts' }, rv.staff.options.map((o) => h('button', { k: 'rec-staff-' + o.mode, disabledWhy: why || o.why, act: ready && !o.why ? () => ctx.propose('rec-staff', { mode: o.mode }) : null }, o.name + '…')))) : null,
+      rv.owed > 0 ? h('p', { class: 'note' }, 'דחיות שעוד צריך להחזיר: ', money(rv.owed), ' (בלי התוספת)') : null));
+  }
   if (bv.partnership) {                                                  // chapter 4: the partnership — the sheet to sign, the quarter's decision, a dispute, the exit
     const pv = bv.partnership, a = pv.active, MODE = { shop: 'שותפות בחנות', venture: 'מיזם משותף' };
     for (const pr of pv.proposals) out.push(h('section', { class: 'ls-panel ls-ptn', 'aria-labelledby': 'lsPtnH' + pr.id, 'data-ptn': pr.id },

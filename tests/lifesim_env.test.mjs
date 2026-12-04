@@ -195,7 +195,7 @@ for (const id of ['parent-f', 'parent-m', 'friend-m', 'friend-f', 'manager-f', '
     // [life-env2] a new environment also downloads its own module, the work kit and (the street) street-env.js; its people are its own
     const E = ENV2[DEF.id], more = E ? ['work-kit', E.mod.slice(2, -3), ...(DEF.outdoor ? ['street-env'] : [])].reduce((a, n) => a + size(`js/lifesim/view3d/${n}.js`), 0) : 0;
     // [life-rc] the home with each parent, the flat with each friend (int: friend-f), a new environment with its own person
-    for (const other of DEF === HOME ? ['parent-f', 'parent-m'] : DEF === FLAT ? ['friend-m', 'friend-f'] : DEF.id === 'meet-room' ? [DEF.NPC.castOf(null), 'partner-f', 'partner-m', 'buyer-m'] : DEF.id === 'work-cafe' ? [DEF.NPC.castOf(null), 'employee-f', 'employee-m', 'customer-f'] : [DEF.NPC.castOf(null)]) {   // [life-ch] the partner of chapter 4 sits in the meeting room
+    for (const other of DEF === HOME ? ['parent-f', 'parent-m'] : DEF === FLAT ? ['friend-m', 'friend-f'] : DEF.id === 'meet-room' ? [DEF.NPC.castOf(null), 'partner-f', 'partner-m', 'buyer-m', 'realtor-f', 'manager-f', 'local-m', 'colleague-m'] : DEF.id === 'work-cafe' ? [DEF.NPC.castOf(null), 'employee-f', 'employee-m', 'customer-f'] : [DEF.NPC.castOf(null)]) {   // [life-ch] the partner of chapter 4 sits in the meeting room
 
     const cast = [E ? E.hero('n') : 'hero-n', other].reduce((a, id) => a + size(CD + id + suffix[tier] + '.glb') + size(CD + id + '-anims.glb') + size(CD + id + '.json'), 0);
     const props = roomProps(DEF, dress, tier).reduce((a, p) => a + size(p[1]), 0), total = (code + more + cast + props) / 1048576;
