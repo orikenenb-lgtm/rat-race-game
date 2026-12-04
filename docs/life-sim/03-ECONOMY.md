@@ -1441,3 +1441,16 @@ Finished (all lives that reach chapter 12, 200 seeds x 4 tracks):
 - greedy (among those reaching chapter 12): all 25.8, middle 20.7, poor 8.9, rich 37.4 — near the lower edge; the fine is almost certain (96 %+), the alternative path is rarely met by the bot.
 - spender: almost nobody reaches chapter 12 (n small, see the tool output).
 Open: greedy poor/middle low, cautious middle 71.5; the first run with a 12-month cushion put rich careful at 97 %, so the cushion is 10 months and `sources` was replaced by `build`.
+
+## Chapter 13 — a third currency (balance, rules 6, `--ch13=on`)
+
+`node tools/lifesim-chapters.mjs --ch13=on --seeds=100 --months=216 --styles=cautious,greedy` (chapters 5–12 stand in; chapter 13 opens at the end of 4). Share that met five of six goals, lives that reached it:
+
+| style | rich | middle | poor | target |
+|---|---|---|---|---|
+| cautious | 97 % (n=448) | 82 % (n=369) | 59 % (n=331) | poor inside 40–70; middle and rich above target |
+| greedy | 22 % (n=287) | 8 % (n=210) | 6 % (n=143) | 14 % pooled, under 25–60 |
+
+- Six goals, five needed, `fxlimit` is the `must`. Others: `ukline` (6 invoices), `reserve` (12 months), `clean` (30), `sources`, `grow` (3 months, base 3500 bp). `ECON.v6.fx`: rate band 3.7–5.7, jumps down 3–6 %, up 1.5–4 %; forward 0.4 % + 0.25 %/month; ceiling 0.3 % + 0.3 %/month.
+- Exploit probes (tests): hedge/unwind loops and account conversions never end richer than doing nothing; a reload cannot re-roll the rate.
+- Known misses: careful middle/rich too high (the relative goals separate backgrounds less than bots do, as in ch11); greedy below 25 % because the bot is almost never in cushion/clean, so five of six needs every other goal. Next knobs: ukline invoices, grow base.

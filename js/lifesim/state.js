@@ -16,6 +16,7 @@ import { net as famNet, familyProblems } from './sim/family.js';      // [ch9]
 import { net as supNet, bookNet as supBookNet, supplyProblems } from './sim/supply.js';
 import { net as recNet, recProblems } from './sim/recession.js';      // [ch11]
 import { licProblems } from './sim/licence.js';      // [ch12]      // [ch10]
+import { net as fxNet, bookNet as fxBookNet, fxProblems } from './sim/fx.js';      // [ch13]      // [ch10]
 import { chapterOf, goalsFor } from './content/chapters/index.js';
 import { problems as staffProblems } from './sim/staff_check.js';       // [ch5]
 import { problems as branchProblems } from './sim/branch_check.js';     // [ch6]
@@ -155,8 +156,8 @@ export const assetsRealisable = (st) => (Array.isArray(st.assets) ? st.assets.re
  * next to the conservative one wherever a business is owned.
  */
 /** Properties and fund units (schema 5): what selling them today would leave, and what they cost. 0 for a life that owns none. */
-export const worldRealisable = (st) => (st.world ? propsRealisable(st) + fundRealisable(st) + exportNet(st) + famNet(st) + supNet(st) + recNet(st) : 0);      // [ch11] − what is deferred and still to be paid back      // [ch10] + the line from Spain      // [ch9] + the child's savings      // [ch8] + the orders abroad (receivables and goods, less advances owed back, signed)
-export const worldBook = (st) => (st.world ? propsBook(st) + fundBook(st) + exportBookNet(st) + famNet(st) + supBookNet(st) + recNet(st) : 0);      // [ch11]      // [ch10]      // [ch9]      // [ch8]
+export const worldRealisable = (st) => (st.world ? propsRealisable(st) + fundRealisable(st) + exportNet(st) + famNet(st) + supNet(st) + recNet(st) + fxNet(st) : 0);      // [ch13] + the pound positions      // [ch11] − what is deferred and still to be paid back      // [ch10] + the line from Spain      // [ch9] + the child's savings      // [ch8] + the orders abroad (receivables and goods, less advances owed back, signed)
+export const worldBook = (st) => (st.world ? propsBook(st) + fundBook(st) + exportBookNet(st) + famNet(st) + supBookNet(st) + recNet(st) + fxBookNet(st) : 0);      // [ch13] + the pound positions at book      // [ch11]      // [ch10]      // [ch9]      // [ch8]
 export const netWorth = (st) => st.household.cash + assetsRealisable(st) + worldRealisable(st) - liabilities(st);
 export const netWorthBook = (st) => st.household.cash + assetsBook(st) + worldBook(st) - liabilities(st);
 
@@ -376,6 +377,7 @@ export function problems(st) {
     for (const m of familyProblems(st)) bad(m);                    // [ch9] the household: its record, the savings, the policy
     for (const m of licProblems(st)) bad(m);                       // [ch12] the licence: its record
     for (const m of recProblems(st)) bad(m);                       // [ch11] the hard year: its record, what is deferred, the ledger account
+      for (const m of fxProblems(st)) bad(m);                        // [ch13] the pound positions: records, the ledger accounts
     for (const m of supplyProblems(st)) bad(m);                    // [ch10] the line from Spain: its record, the orders, the ledger accounts
     for (const m of exportProblems(st)) bad(m);                    // [ch8] the orders abroad: records, euro, the ledger accounts
     for (const m of homeProblems(st)) bad(m);                      // [ch7] the home the player lives in: its record, its mortgage track, the housing it replaces

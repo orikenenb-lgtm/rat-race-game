@@ -6,6 +6,7 @@ import { SQUARE_ICON, gg, jobNameOf } from '../text.js';
 import { renderStoryCard } from './story.js';
 import { trackName, pct, TRACK_TEXT, MONTHS_NAME } from '../../content/home.js';          // [ch7]
 import { eur, PACK_LINE, SHIP_LINE, SHIP_NAME, HEDGE_LINE, LC_LINE } from '../../content/export.js';          // [ch8]
+import { gbp, rateText as gbpRate, LIMIT_NAME, KEEP_NAME } from '../../content/fx.js';          // [ch13]
 import { SIZE_LINE, TERMS_LINE, SHIP_LINE as SP_SHIP_LINE, HEDGE_LINE as SP_HEDGE_LINE } from '../../content/supply.js';          // [ch10]
 
 const SIDE = 7;
@@ -258,6 +259,31 @@ function sidePanels(ctx, bv) {
       lv.cert.offer ? h('div', null, h('h3', null, 'תעודת מוצר לאירופה'), h('div', { class: 'acts' }, h('button', { k: 'lic-cert', disabledWhy: why || lv.cert.offer.why, act: ready && !lv.cert.offer.why ? () => ctx.propose('lic-cert', {}) : null }, L.money.fmt(lv.cert.offer.fee) + '…'))) : null,
       !lv.sell.on && lv.sell.offer ? h('div', null, h('h3', null, 'מכירה בגרמניה'), h('div', { class: 'acts' }, h('button', { k: 'lic-start', disabledWhy: why || lv.sell.offer.why, act: ready && !lv.sell.offer.why ? () => ctx.propose('lic-start', {}) : null }, 'להתחיל למכור…'))) : null,
       h('p', { class: 'note' }, 'קנסות: ', num(lv.count.fines), ' · חודשי מכירה ברצף בלי קנס: ', num(lv.count.lm), ' מתוך ', num(lv.count.need), ' · הוצאות רישוי עד עכשיו: ', money(lv.spent))));
+  }
+  if (bv.fx && bv.fx.on) {                                              // [ch13] chapter 13: the third currency — the line to London, the limit, the hedges on each invoice, the pound account, the currency book
+    const fv = bv.fx, why = why0(ready), ex = fv.exposure, ln = fv.line, act = (n, args) => (ready ? () => ctx.propose(n, args) : null);
+    const hedgeRow = (r) => h('li', { 'data-ref': r.ref }, gbp(r.gbp), ' (', money(r.now), ' היום) · בעוד ', num(r.due), ' ', r.due === 1 ? 'חודש' : 'חודשים', r.hedge ? ' · ' + (r.hedge.kind === 'f' ? 'שער קבוע ' + gbpRate(r.hedge.rate) : (r.side === 'sell' ? 'רצפה ' : 'תקרה ') + gbpRate(r.hedge.rate)) : '',
+      !r.hedge && r.canF ? h('button', { k: 'fx-f-' + r.ref, class: 'ls-link', disabledWhy: why, act: act('fx-hedge', { ref: r.ref, kind: 'f' }) }, ' לקבע שער…') : null,
+      !r.hedge && r.canO ? h('button', { k: 'fx-o-' + r.ref, class: 'ls-link', disabledWhy: why, act: act('fx-hedge', { ref: r.ref, kind: 'o' }) }, r.side === 'sell' ? ' לקנות רצפה…' : ' לקנות תקרה…') : null,
+      r.hedge && r.hedge.kind === 'f' && r.canU ? h('button', { k: 'fx-u-' + r.ref, class: 'ls-link', disabledWhy: why, act: act('fx-unwind', { ref: r.ref }) }, ' לסגור מוקדם…') : null);
+    out.push(h('section', { class: 'ls-panel ls-fx', 'aria-labelledby': 'lsFxH', id: 'lsFx' },
+      h('h2', { id: 'lsFxH' }, 'מטבע שלישי'),
+      h('p', null, fv.phaseText, ' · הליש"ט ', fv.rateText, ' ₪', fv.moved < 0 ? ' · ירדה לאחרונה' : fv.moved > 0 ? ' · עלתה לאחרונה' : null),
+      ln ? h('p', null, h('b', null, 'חשיפה פתוחה'), ': ', num(Math.round(ex.bp / 100)), '% מחשבונית · ', LIMIT_NAME(ln.limit), ex.limit != null ? (ex.within ? ' · בתוך המגבלה' : ' · מחוץ למגבלה') : null,
+        ' · ', h('span', null, 'ספירה: ', num(fv.count.streak), ' ברצף, ', num(fv.count.best), ' מתוך ', num(fv.count.need))) : null,
+      ln ? h('div', { class: 'acts' }, [null, ...fv.exposure.limits].map((b) => h('button', { k: 'fx-lim-' + (b == null ? 'none' : b), disabledWhy: why, act: ln.limit === b ? null : act('fx-set', { what: 'limit', value: b == null ? 'none' : b }) }, 'מגבלה: ' + LIMIT_NAME(b) + '…'))) : null,
+      fv.offers.length ? h('div', null, h('h3', null, 'הקו ללונדון'), h('ul', { class: 'ls-lines' }, fv.offers.map((o) => h('li', null, o.name, o.uk ? ' · עם ספק בבריטניה' : ' · עלות בשקלים', ' · חשבונית של ', money(o.V),
+        h('button', { k: 'fx-open-' + o.size + (o.uk ? 'u' : 'n'), class: 'ls-link', disabledWhy: why || o.why, act: ready && !o.why ? () => ctx.propose('fx-open', { size: o.size, uk: o.uk }) : null }, ' לפתוח…'))))) : null,
+      ln && ln.on ? h('div', { class: 'acts' },
+        h('button', { k: 'fx-keep', disabledWhy: why, act: act('fx-set', { what: 'keep', value: ln.keep === 'keep' ? 'convert' : 'keep' }) }, (ln.keep === 'keep' ? KEEP_NAME.convert : KEEP_NAME.keep) + '…'),
+        h('button', { k: 'fx-uk', disabledWhy: why, act: act('fx-set', { what: 'uk', value: !ln.uk }) }, (ln.uk ? 'לקנות בשקלים, בלי ספק מבריטניה' : 'לקנות מספק בבריטניה') + '…'),
+        h('button', { k: 'fx-close', class: 'ls-link', disabledWhy: why, act: act('fx-set', { what: 'close' }) }, 'לסגור את הקו…')) : null,
+      fv.inv.length ? h('div', null, h('h3', null, 'לירות שעוד יגיעו'), h('ul', { class: 'ls-lines' }, fv.inv.map(hedgeRow))) : null,
+      fv.bills.length ? h('div', null, h('h3', null, 'לירות שעוד צריך לשלם'), h('ul', { class: 'ls-lines' }, fv.bills.map(hedgeRow))) : null,
+      ln ? h('div', null, h('h3', null, 'חשבון לירות'), h('p', null, fv.acct.gbp > 0 ? [gbp(fv.acct.gbp), ' · ', money(fv.acct.now), ' היום'] : 'אין לירות בחשבון.'),
+        h('div', { class: 'acts' }, fv.convert.map((c) => h('button', { k: 'fx-cv-' + c.dir + c.share, disabledWhy: why || c.why, act: ready && !c.why ? () => ctx.propose('fx-convert', { dir: c.dir, share: c.share }) : null }, (c.dir === 'buy' ? 'לקנות ' : 'להמיר ') + (c.share === 'all' ? 'הכול' : c.share === 'a' ? 'חצי חשבונית' : 'חשבונית') + '…')))) : null,
+      h('div', null, h('h3', null, 'ספר המטבעות'), h('ul', { class: 'ls-lines' }, fv.book.map((b) => h('li', { 'data-cur': b.cur }, b.name, ': ', b.net === 0 && b.long === 0 && b.short === 0 ? 'אין חשיפה' : [b.net >= 0 ? 'חשיפה פתוחה ' : 'חוב פתוח ', money(Math.abs(b.net)), b.hedged > 0 ? ' · מוגן ' + L.money.fmt(b.hedged) : ''])))),
+      fv.count.run > 0 ? h('p', { class: 'note' }, 'עד עכשיו התוצאה של הלירות עצמן, אחרי עמלות והפרמיות: ', money(fv.result), '. עלויות המרה וקיבוע ששולמו: ', money(fv.fees), '.') : null));
   }
   if (bv.recession && bv.recession.on) {                                 // [ch11] chapter 11: a hard year — the line before it is needed, a request to wait, the shop's worker, a layoff
     const rv = bv.recession, why = why0(ready), ln = rv.line;

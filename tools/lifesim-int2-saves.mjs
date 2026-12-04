@@ -74,6 +74,9 @@ export function saves() {
     put('meet_consultant', table(st, 'c12_consultant'), 'meet-room: "יועצת שמכירה את המסדרונות" in chapter 12 (the local consultant, the aged hero)');
     const s2 = openCh(life(92, { bg: 'middle', tpl: 'm2', gender: 'm' }, 16), 12); capital(s2, 9000000); put('office_form', table(s2, 'c12_form'), 'office-open: "הטופס הראשון, בגרמנית" in chapter 12 (the accountant, the aged hero)');
     const s3 = openCh(life(93, { bg: 'middle', tpl: 'm2', gender: 'f' }, 16), 12); capital(s3, 9000000); put('meet_inspector', table(s3, 'c12_visit', null, ['c12_competitor_note', 'ignore']), 'meet-room: "מבקר בלי הודעה" in chapter 12 (the inspector, the aged hero)'); }
+  // 3d. chapter 13 [ch13]: the London buyer pays in pounds at the table of the meeting room (cast entry local-m, the hero is aged). Needs chapters 5, 6 and 12 built too (a life in chapter 13 has played them): left out where the table lacks them (this branch; the seam of tests/lifesim_ch13.test.mjs).
+  if (L.chapters && [5, 6, 12, 13].every(k => L.chapters.chapterOf(k, 6) && L.chapters.chapterOf(k, 6).status === 'built')) { const st = openCh(life(93, { bg: 'middle', tpl: 'm2', gender: 'n' }, 16), 13); capital(st, 9000000);
+    put('meet_fx', table(st, 'c13_buyer_pays'), 'meet-room: "הקונה מלונדון" in chapter 13 (the UK buyer, the aged hero)'); }
   // 4. Lisbon: the written offer for a life that flew there (variant `saw`), one life per form of the player (the aged model of that form)
   for (const g of ['m', 'f', 'n']) {
     const st = openCh(life(80 + ['m', 'f', 'n'].indexOf(g), { bg: 'middle', tpl: 'm1', gender: g }, 16), 3); capital(st, 2000000);
