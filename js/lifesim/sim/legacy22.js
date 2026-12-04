@@ -36,7 +36,7 @@ const no = (reason, text) => ({ ok: false, reason, text });
 /* ------------------------------------------------------------------ the record */
 const blank = (st) => ({ b: st.world.opened[22], k: 0, am: 0, chain: false, given: null, n: 0,
   ment: { on: 0, since: null, m: 0, run: 0, best: 0, stage: 0, miss: 0, starts: 0, last: null },
-  daf: { bal: 0, dep: 0, n: 0, out: 0, cred: 0, credY: {}, plan: null, run: 0, best: 0, paidM: -9, lapsed: 0 },
+  daf: { bal: 0, dep: 0, n: 0, out: 0, cred: 0, credY: {}, plan: null, run: 0, best: 0, paidM: -9, gm: 0, lapsed: 0 },
   heirs: null, succ: null, dream: null, r1: 0, r2: 0, done: 0, hist: [] });
 export function start(st) {
   if (!opened(st) || !st.world || st.world.lg) return false; st.world.lg = blank(st); remember(st, 'za', null, 'lg-open', { b: st.world.lg.b });
@@ -172,7 +172,7 @@ function stepMonth(st, w) {
     m.last = { m: st.month, got: mGot }; const sg = stageOf(m.m); if (sg > m.stage) { m.stage = sg; hist(st, w, 'stage', sg); }
   } else m.run = 0;
   const amt = planAmt(st, w);
-  if (amt > 0 && d.bal > 0) { const x = Math.min(d.bal, amt); post(st, key(st, K, 'grant'), 'legacy-grant', 'קרן נתינה — חלוקה', [['X:lg:grant', x], ['A:lg:daf', -x]]); d.bal -= x; d.out += x; d.paidM = st.month; if (x < amt) d.lapsed += 1; }
+  if (amt > 0 && d.bal > 0) { const x = Math.min(d.bal, amt); post(st, key(st, K, 'grant'), 'legacy-grant', 'קרן נתינה — חלוקה', [['X:lg:grant', x], ['A:lg:daf', -x]]); d.bal -= x; d.out += x; d.gm = (d.gm | 0) + 1; d.paidM = st.month; if (x < amt) d.lapsed += 1; }
   else if (amt > 0) d.lapsed += 1;
   if (amt > 0 && funded(st, w)) { d.run += 1; if (d.run > d.best) d.best = d.run; } else d.run = 0;
   const s = w.succ;
@@ -199,6 +199,8 @@ export const handlers = Object.freeze({ [ITEM.month]: onMonth });
 /* ------------------------------------------------------------------ what the goals, the screens and the other chapters read */
 export const lessonDone = (st) => { const w = stateOf(st); return !!w && w.done === 1; };
 export const lessonRun = (st) => { const w = stateOf(st); return w ? (w.done ? Q().goal.months : Math.max(w.r1, w.r2)) : 0; };
+/** The months in which the fund paid a grant (not in a row). */
+export const grantMonths = (st) => { const w = stateOf(st); return w ? w.daf.gm | 0 : 0; };
 export const mentMonths = (st) => { const w = stateOf(st); return w ? w.ment.m : 0; };
 export const depTotal = (st) => { const w = stateOf(st); return w ? w.daf.dep : 0; };
 export const mentStage = (st) => { const w = stateOf(st); return w ? w.ment.stage : 0; };

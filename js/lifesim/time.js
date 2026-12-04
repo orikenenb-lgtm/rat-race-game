@@ -86,7 +86,7 @@ function problemsOf(st, load, p) {
   if (p.side > 0 && !sideAvailable(st)) out.push('side-unavailable');
   if (p.side > T.side.max) out.push('side-max');
   if (p.people > T.people.blocks) out.push('people-max');
-  if (load.blocks + p.extra + p.study + p.side + p.people + famBlocks(st) + rmBlocks(st) + (rmBlocks(st) > 0 ? 1 : 0) + lgBlocks(st) + (rmBlocks(st) === 0 && lgBlocks(st) > 0 ? 1 : 0) > BLOCKS) out.push('blocks');      // [ch22] mentoring's blocks, with one block left free      // [ch9] famBlocks   [ch20] with a team abroad the plan's own activities are trimmed first so that its hours fit and one block stays free (rest)      // [ch9] famBlocks
+  if (load.blocks + p.extra + p.study + p.side + p.people + famBlocks(st) + rmBlocks(st) + (rmBlocks(st) > 0 ? 1 : 0) + lgBlocks(st) > BLOCKS) out.push('blocks');      // [ch22] mentoring's blocks, with one block left free      // [ch9] famBlocks   [ch20] with a team abroad the plan's own activities are trimmed first so that its hours fit and one block stays free (rest)      // [ch9] famBlocks
   return out;
 }
 const TRIM = { 'extra-no-job': 'extra', 'extra-max': 'extra', 'study-unavailable': 'study', 'study-blocks': 'study', 'side-unavailable': 'side', 'side-max': 'side', 'people-max': 'people' };
@@ -179,7 +179,7 @@ export function planMonth(st, choice = {}) {
   if (studyOff) blocks.study = 0;
   const fb = famBlocks(st); if (fb > 0) blocks.family = fb;      // [ch9] only a life with a household has the key
   const rbWant = rmBlocks(st), rb = Math.min(rbWant, Math.max(0, BLOCKS - 1 - blocks.work - blocks.extra - blocks.study - blocks.side - blocks.people - fb)); if (rb > 0) blocks.remote = rb;      // [ch20] only a life with a team has the key: the overlap hours take what is free but never the last free block (rest); what does not fit is attended less (sim/remote.js reads the grant)
-  const lbWant = lgBlocks(st), lb = Math.min(lbWant, Math.max(0, BLOCKS - 1 - blocks.work - blocks.extra - blocks.study - blocks.side - blocks.people - fb - rb)); if (lb > 0) blocks.legacy = lb;      // [ch22] mentoring takes what is free, never the last free block
+  const lbWant = lgBlocks(st), lb = Math.min(lbWant, Math.max(0, BLOCKS - blocks.work - blocks.extra - blocks.study - blocks.side - blocks.people - fb - rb)); if (lb > 0) blocks.legacy = lb;      // [ch22] mentoring takes what is free (a month with no rest left is the price of giving time: it shows in the energy)
   blocks.free = BLOCKS - blocks.work - blocks.extra - blocks.study - blocks.side - blocks.people - fb - rb - lb;
   return { ok: !rejected.some((r) => r.from === 'choice'), hours, load, plan, blocks, free: blocks.free, rejected, dropped, eased, ...(studyOff ? { studyOff: true } : {}),
     energy: energyOfMonth(before, load, blocks, 0, studyOff), low, studyCounts: blocks.study > 0 && !low,

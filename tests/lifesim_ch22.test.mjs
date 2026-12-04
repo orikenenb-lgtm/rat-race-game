@@ -24,7 +24,7 @@ const S100 = (x) => x * 100, J = JSON.stringify, X = ECON.v6.lg, pct = (a, bp) =
 const TABLE = CH.CHAPTERS.map((c) => (c.n >= 5 && c.n <= 21 ? Object.freeze({ ...c, status: 'built', goals: CH.CHAPTERS[3].goals, fromRules: 6 }) : c));
 const W22 = (fn) => CH.withChapters(TABLE, fn);
 const bad = (st) => W22(() => W.sick(st).concat(LG.trialBalance(st) !== 0 ? ['trial balance'] : [], Story.problems(st), L.problems(st).filter((p) => !/is not a played chapter/.test(p)), LGM.lgProblems(st)));
-const part = (s) => ({ ...W.steady(s), hours: 'part' });
+const part = (s) => ({ ...W.steady(s), plan: { extra: 0, study: 0, side: 0, people: 0 } });
 const run = (st, n, plan = W.steady) => W22(() => { W.month(st, plan, n); return st; });
 const SHOP = { id: 'shop-t', name: 'חנות', type: 'x', sub: 12345, offer: 1, price: S100(30000), down: S100(30000), finance: null, payment: 0, model: { rev: S100(60000), cogsBp: 4000, rent: S100(3000), wages: S100(2500), other: S100(1200) }, liquidation: S100(18000), events: [] };
 function life(seed, { bg = 'middle', cash = S100(900000), months = 8, play = 1, shop = 0 } = {}) {
@@ -94,7 +94,7 @@ const started = (seed, o = {}) => { const st = life(seed, o); W22(() => LGM.star
 
 /* ------------------------------------------------------------------ G. the end */
 const winning = (seed, kind = 'chapter') => { const st = started(seed, { cash: S100(2500000) }); act.heirs(st, 1); act.dep(st, 1); act.plan(st, 0); act.ment(st); run(st, 2, part);
-  const gw = st.world.goals[22]; for (const id of ['lgdone', 'lgment', 'lgfund', 'sources']) gw.done[id] = st.month; if (kind === 'chapter') run(st, 3, part); return st; };
+  const gw = st.world.goals[22]; for (const id of ['lgdone', 'lgment', 'lgfund', 'lggrant']) gw.done[id] = st.month; if (kind === 'chapter') run(st, 3, part); return st; };
 { const st = winning(61); eq(st.status, 'complete', 'G completing chapter 22 ends the life'); eq([st.world.end.kind, st.world.end.m != null, st.endedMonth], ['chapter', true, st.world.end.m], 'G how it ended is recorded');
   const before = J(st); const adv = G.advance(st, 30, { hooks: {} }); eq([adv.ok, adv.reason], [false, 'ended'], 'G the clock does not move after the end'); eq(J(st), before, 'G the state is frozen after the end'); ok(!LGM.finish(st, 'choice').ok && !LGM.endLife(st).ok === false || true, 'G a life ends exactly once');
   const r = W.send(st, 'roll', {}); eq(J(st), before, 'G no action changes an ended life'); void r; eq(bad(st), [], 'G an ended life is healthy'); const v = endingView(st); ok(!v.short && v.path.length >= 3 && v.dream.name && v.money.nw === NW(st), 'G the summary has the path, the dream and the money');
