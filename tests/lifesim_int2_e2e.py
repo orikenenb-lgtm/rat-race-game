@@ -41,7 +41,7 @@ MODEL = {'work-cafe': 'manager-f', 'office-open': 'colleague-m', 'meet-room': 'm
 DRESS = {'work-cafe': 'shift', 'office-open': 'workday', 'meet-room': 'meeting', 'lisbon-street': 'evening'}
 ENVMOD = {'work-cafe': 'env-cafe.js', 'office-open': 'env-office.js', 'meet-room': 'env-meet.js', 'lisbon-street': 'env-lisbon.js'}
 TITLE = {'cafe_trial': 'חודש ניסיון', 'cafe_contract': 'שלושה עמודים וחתימה', 'office_team': 'שני חדשים', 'office_crisis': 'בקשה מהדלת האחורית', 'meet_lisbon': 'מכר מליסבון', 'meet_dream': 'החלום, במספר',
-         'meet_partner_f': 'מה עושים עם הרווח', 'meet_supplier': 'שיחה עם הספק', 'meet_fx': 'קונה מלונדון', 'meet_fr': 'נציג של בעל מותג', 'meet_sc': 'משקיע', 'meet_vo': 'המנהל המקומי', 'meet_ql': 'הספק מבקש חמש שנים', 'meet_hd': 'רואה החשבון מציע מבנה', 'meet_partner_m': 'מה עושים עם הרווח', 'lisbon_m': 'ההצעה מליסבון, בכתב', 'lisbon_f': 'ההצעה מליסבון, בכתב', 'lisbon_n': 'ההצעה מליסבון, בכתב'}
+         'meet_partner_f': 'מה עושים עם הרווח', 'meet_supplier': 'שיחה עם הספק', 'meet_fx': 'קונה מלונדון', 'meet_fr': 'נציג של בעל מותג', 'meet_sc': 'משקיע', 'meet_vo': 'המנהל המקומי', 'meet_ql': 'הספק מבקש חמש שנים', 'meet_hd': 'רואה החשבון מציע מבנה', 'meet_cy': 'הצעה להכפיל קיבולת', 'meet_partner_m': 'מה עושים עם הרווח', 'lisbon_m': 'ההצעה מליסבון, בכתב', 'lisbon_f': 'ההצעה מליסבון, בכתב', 'lisbon_n': 'ההצעה מליסבון, בכתב'}
 
 async def new_page(b, vp, save=None, name='', touch=False, prefs=None, reduced='no-preference', init=None):
     ctx = await b.new_context(**FB.new_context_kwargs(), viewport=vp, reduced_motion=reduced, has_touch=touch)
@@ -77,7 +77,7 @@ async def to_choices(pg):
     return False
 
 # ---------------------------------------------------------------- places: every wired card, in its place
-RUNS = [('cafe_trial', P390), ('cafe_contract', DESK), ('office_team', P390), ('office_crisis', DESK), ('meet_lisbon', P390), ('meet_dream', DESK), ('meet_partner_f', P390), ('meet_partner_m', DESK), *([('meet_supplier', P390)] if 'meet_supplier' in SAVES else []), *([('meet_fx', P390)] if 'meet_fx' in SAVES else []), *([('meet_fr', P390)] if 'meet_fr' in SAVES else []), *([('meet_sc', P390)] if 'meet_sc' in SAVES else []), *([('meet_vo', P390)] if 'meet_vo' in SAVES else []), *([('meet_ql', P390)] if 'meet_ql' in SAVES else []), *([('meet_hd', P390)] if 'meet_hd' in SAVES else []), ('lisbon_m', P390), ('lisbon_f', DESK), ('lisbon_n', P390)]
+RUNS = [('cafe_trial', P390), ('cafe_contract', DESK), ('office_team', P390), ('office_crisis', DESK), ('meet_lisbon', P390), ('meet_dream', DESK), ('meet_partner_f', P390), ('meet_partner_m', DESK), *([('meet_supplier', P390)] if 'meet_supplier' in SAVES else []), *([('meet_fx', P390)] if 'meet_fx' in SAVES else []), *([('meet_fr', P390)] if 'meet_fr' in SAVES else []), *([('meet_sc', P390)] if 'meet_sc' in SAVES else []), *([('meet_vo', P390)] if 'meet_vo' in SAVES else []), *([('meet_ql', P390)] if 'meet_ql' in SAVES else []), *([('meet_hd', P390)] if 'meet_hd' in SAVES else []), *([('meet_cy', P390)] if 'meet_cy' in SAVES else []), ('lisbon_m', P390), ('lisbon_f', DESK), ('lisbon_n', P390)]
 TIERS = {}
 async def sec_places(b):
     for save, vp in RUNS:
@@ -86,12 +86,12 @@ async def sec_places(b):
         try:
             check(await pg.locator('#lsStorySlot').count() == 1 and TITLE[save] in await pg.inner_text('#lsStoryH') and await pg.get_attribute('#lsStoryPlace', 'data-env') == env, f'{tag}: the card "{TITLE[save]}" opens with a picture slot for {env}')
             await stage_ready(pg); s = await ev(pg, f"{ST}.state()"); await pg.wait_for_function(f"!!{ST}.debug.npc()", timeout=TO); npc = await ev(pg, f"{ST}.debug.npc()")
-            want = {'meet_partner_f': 'partner-f', 'meet_partner_m': 'partner-m', 'meet_fx': 'local-m', 'meet_fr': 'buyer-m', 'meet_sc': 'partner-m', 'meet_vo': 'local-m', 'meet_ql': 'buyer-m', 'meet_hd': 'buyer-m'}.get(save, MODEL[env])      # [life-ch] the partner of chapter 4 sits where the mentor does
+            want = {'meet_partner_f': 'partner-f', 'meet_partner_m': 'partner-m', 'meet_fx': 'local-m', 'meet_fr': 'buyer-m', 'meet_sc': 'partner-m', 'meet_vo': 'local-m', 'meet_ql': 'buyer-m', 'meet_hd': 'buyer-m', 'meet_cy': 'buyer-m'}.get(save, MODEL[env])      # [life-ch] the partner of chapter 4 sits where the mentor does
             others = [m for m in [*MODEL.values(), 'partner-f', 'partner-m'] if m != want]
             check(s['env'] == env and s['dress'] == DRESS[env] and npc['cast'] == want and S['person'] in npc['label'] and not any(o in u for o in others for u in pg.reqs) and not any('parent-' in u or 'friend-' in u for u in pg.reqs),
                   f'{tag}: {env} ({s["dress"]}) with {want} named "{npc["label"]}"; no other person\'s model is downloaded')
             g = S['hero']; hero_req = [u.rsplit('/', 1)[-1] for u in pg.reqs if '/hero-' in u]
-            aged = env == 'lisbon-street' or save in ('meet_supplier', 'meet_fx', 'meet_fr', 'meet_sc', 'meet_vo', 'meet_ql', 'meet_hd')      # [ch10] the supplier's card: the aged hero in the meeting room
+            aged = env == 'lisbon-street' or save in ('meet_supplier', 'meet_fx', 'meet_fr', 'meet_sc', 'meet_vo', 'meet_ql', 'meet_hd', 'meet_cy')      # [ch10] the supplier's card: the aged hero in the meeting room
             check(hero_req and all(u.startswith((f'hero-{g}-30-', f'hero-{g}-30.')) if aged else (u.startswith((f'hero-{g}-', f'hero-{g}.')) and '-30' not in u) for u in hero_req), f'{tag}: the player is the {"aged " if aged else ""}model of the form "{g}" ({sorted(set(hero_req))})')
             mods = [u.rsplit('/', 1)[-1] for u in envmods(pg)]
             check(mods == [ENVMOD[env]] or set(mods) == {ENVMOD[env]}, f'{tag}: only the environment module of this place is fetched ({sorted(set(mods))})')

@@ -127,7 +127,7 @@ const needsOf = (ev) => [...((ev.when && ev.when.need) || []), ...ev.choices.fla
   eq(shape, [], 'A every new event: title, context, kind, tone, feel, cast, a valid default, unique choice ids, only people it casts, memos without form tokens');
   eq(count, [], 'A 2–4 choices on every card, in every variant');
   eq(vocab, [], 'A effects use the EXISTING vocabulary only, one thing per effect');
-  { const meetOutside = LATER_EVENTS.some((e) => !/^c(?:[4789]|1[01345789])_/.test(e.id) && e.choices.some((c) => c.effects.some((x) => x.meet)));      // [life-ch] the partner of chapter 4 is met by c4_partner_intro
+  { const meetOutside = LATER_EVENTS.some((e) => !/^c(?:[4789]|1[01345789]|21)_/.test(e.id) && e.choices.some((c) => c.effects.some((x) => x.meet)));      // [life-ch] the partner of chapter 4 is met by c4_partner_intro
   eq(['invest', 'grant', 'payout', 'dividend', 'meet', 'leave', 'oppEnd'].filter((k) => USED.has(k) && (k !== 'meet' || meetOutside)), [], 'A no later card opens a stake, pays a dividend, or makes a person leave'); }
   eq(cond, [], 'A every condition parses, and none looks at the economic background as such');
   eq(links, [], 'A every scheduled follow-up exists, is not a pool event, and has a valid window');
@@ -237,7 +237,7 @@ const needsOf = (ev) => [...((ev.when && ev.when.need) || []), ...ev.choices.fla
   // ---- button length: at most 55 characters in every rendering (3 forms, both forms of every character, every variant)
   { const lens = Object.entries(labelLen), over55 = lens.filter(([, n]) => n > 55), over40 = lens.filter(([, n]) => n > 40);
     eq(over55.map(([k, n]) => k + ' ' + n), [], 'B no choice label is longer than 55 characters in any rendering');
-    { const gated = LATER_EVENTS.flatMap((e) => e.choices.map((c) => [e, c])).filter(([e, c]) => /^c(?:[4789]|1[01345789])_/.test(e.id) && c.need && !labelLen[e.id + '.' + c.id]).length;      // [life-ch] chapter 4's gated choices (a shop, a written partnership) are measured by tests/lifesim_ch4.test.mjs
+    { const gated = LATER_EVENTS.flatMap((e) => e.choices.map((c) => [e, c])).filter(([e, c]) => /^c(?:[4789]|1[01345789]|21)_/.test(e.id) && c.need && !labelLen[e.id + '.' + c.id]).length;      // [life-ch] chapter 4's gated choices (a shop, a written partnership) are measured by tests/lifesim_ch4.test.mjs
     eq(lens.length + gated, LATER_EVENTS.reduce((n, e) => n + e.choices.length, 0), 'B every choice label was measured'); }
     const sorted = lens.map(([, n]) => n).sort((a, b) => a - b);
     console.log(`   choice labels: ${lens.length} · longer than 40 characters: ${over40.length}${over40.length ? ' (' + over40.map(([k, n]) => k + ' ' + n).join(', ') + ')' : ''} · longer than 55: ${over55.length} · longest ${sorted[sorted.length - 1]} · median ${sorted[Math.floor(sorted.length / 2)]}`);
@@ -340,7 +340,7 @@ const HEALTHY = [];
     }
   }
   eq(bads.slice(0, 12), [], `C ${clicks} clicks on three healthy lives (rich, middle, poor): answered, ${entries} balanced ledger entries, the books close, the state stays healthy, nothing unpaid three months later`);
-  const allChoices = LATER_EVENTS.filter((e) => !/^c(?:[4789]|1[01345789])_/.test(e.id)).flatMap((e) => e.choices.map((c) => e.id + '.' + c.id));
+  const allChoices = LATER_EVENTS.filter((e) => !/^c(?:[4789]|1[01345789]|21)_/.test(e.id)).flatMap((e) => e.choices.map((c) => e.id + '.' + c.id));
   eq(allChoices.filter((c) => !covered.has(c)), [], `C every choice of every new event was clicked through the real month (${allChoices.length} choices)`);
   ok(maxShare <= 0.5, `C the most one click takes from a healthy life: ${(maxShare * 100).toFixed(1)} % of the account (${maxWho})`);
   console.log(`   healthy lives: outgo ${HEALTHY.map((s) => L.money.fmt(L.monthlyOutgo(s))).join(' / ')} a month · the dearest click ${(maxShare * 100).toFixed(1)} % of four months of outgo (${maxWho})`);
@@ -377,7 +377,7 @@ const HEALTHY = [];
   }
   const pickFor = (ev, ch) => { const n = (ch.need || []).find((x) => x.startsWith('variant:')); return n ? n.slice(8).split(',')[0] : ev.variants ? ev.variants[0].id : null; };
   const bad = []; let fired = 0, alt = 0, none = 0;
-  for (const ev of LATER_EVENTS.filter((e) => !/^c(?:[4789]|1[01345789])_/.test(e.id))) for (const ch of ev.choices) for (const eff of ch.effects.filter((e) => e.follow)) {      // [life-ch] chapter 4's links: tests/lifesim_ch4.test.mjs
+  for (const ev of LATER_EVENTS.filter((e) => !/^c(?:[4789]|1[01345789]|21)_/.test(e.id))) for (const ch of ev.choices) for (const eff of ch.effects.filter((e) => e.follow)) {      // [life-ch] chapter 4's links: tests/lifesim_ch4.test.mjs
     const f = eff.follow, tag = `${ev.id}.${ch.id} → ${f.id}`;
     if (eff.if && !eff.if.some((c) => c.includes(pickFor(ev, ch)))) continue;                     // scheduled only in another variant: covered by that variant's choice below
     const a = play(ev, ch, 0);
@@ -582,7 +582,7 @@ const HEALTHY = [];
   }
   eq(problems.slice(0, 8), [], `H ${N} lives × ${MONTHS} months on the later rules, three backgrounds, three forms, random answers: healthy every month, every memo and every card rendered`);
   ok(rngDiff === 0, 'H the economy stream and the story stream stand where they stand in the same life without the story');
-  ok(laterN > N && seen.size >= LATER_EVENTS.filter((e) => !/^c(?:[4789]|1[01345789])_/.test(e.id)).length * 0.75, `H the later cards are met: ${laterN} showings, ${seen.size} of ${LATER_EVENTS.length} different cards (the rest need a shop, low energy or an overdraft)`);
+  ok(laterN > N && seen.size >= LATER_EVENTS.filter((e) => !/^c(?:[4789]|1[01345789]|21)_/.test(e.id)).length * 0.75, `H the later cards are met: ${laterN} showings, ${seen.size} of ${LATER_EVENTS.length} different cards (the rest need a shop, low energy or an overdraft)`);
   ok(tones.hard * 3 <= cardsN, `H tone as lived: ${tones.good} good, ${tones.neutral} neutral, ${tones.hard} hard cards`);
   ok(quiet * 100 >= months * 25, `H quiet months: ${Math.round(100 * quiet / months)} % of ${months}`);
   console.log(`   ${cardsN} cards in ${months} months (${laterN} from the later chapters, ${turnsN} later turns) · never met: ${LATER_EVENTS.map((e) => e.id).filter((id) => !seen.has(id)).join(' ') || '—'}`);
