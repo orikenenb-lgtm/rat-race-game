@@ -297,7 +297,7 @@ export function createStage(host, opts = {}) {
     const acts = new Map((view.actions || []).map((a) => [a.id, a]));
     const list = (view.points || []).filter((p) => DEF.ANCHORS[p.anchor] && acts.has(p.action) && (!DEF.ANCHORS[p.anchor].npc || npc)).map((p) => ({ ...p, a: acts.get(p.action) }));
     const sig = list.map((p) => [p.id, p.action, p.a.state, p.a.reason || '', p.label].join('~')).join('|');
-    if (sig === pointSig) return; pointSig = sig;
+    if (sig === pointSig) return; pointSig = sig; guard.changed();
     const focusId = document.activeElement && pointsEl.contains(document.activeElement) ? document.activeElement.dataset.point : null;
     pointsEl.replaceChildren(); points.clear(); menuSig = '~';
     for (const p of list) {
@@ -307,7 +307,7 @@ export function createStage(host, opts = {}) {
       const ic = el('span', 's3-ic', { 'aria-hidden': 'true' }); ic.textContent = st === 'blocked' ? '🔒' : ICON[p.kind] || '•';
       const lb = el('span', 's3-lb'); lb.textContent = p.label; b.append(ic, lb);
       if (st === 'done') { const ok = el('span', 's3-ok', { 'aria-hidden': 'true' }); ok.textContent = '✓'; b.append(ok); }
-      b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (guard.claimed(e)) return; usePoint(p.id, 'tap'); });   // [life-env3] a pointer's tap was already answered at pointerup (tap-guard.js)
+      b.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (guard.claimed(e, true)) return; usePoint(p.id, 'tap'); });
       b.addEventListener('focus', () => { if (!locked()) caption(p.label + why, st === 'blocked' ? 'blocked' : 'near'); });
       const ld = el('i', 's3-ld', { 'aria-hidden': 'true' }); ld.hidden = true; b.hidden = true; pointsEl.append(ld, b);
       points.set(p.id, { ...p, el: b, ld, x: 0, y: 0, ax: 0, ay: 0, shown: false, inRange: false, inMenu: false, offered: false, get spot() { return spotOf(p.anchor); } });
@@ -503,18 +503,18 @@ export function createStage(host, opts = {}) {
   const hits = (x, y, r) => x + HALF > r[0] - 3 && x - HALF < r[2] + 3 && y + HALF > r[1] - 3 && y - HALF < r[3] + 3;
   function layoutPoints() {
     const w = stageEl.clientWidth, h = stageEl.clientHeight, lock = locked(), near = lock ? null : nearestPoint(), placed = [], people = peopleBoxes(), menu = [];
-    const tag = !nameEl.hidden, tagW = tag ? nameEl.offsetWidth + 8 : 0, tagB = tag ? nameEl.offsetTop + nameEl.offsetHeight : 0, chip = !moreEl.hidden;   // [life-int2] the tag can be two lines high
+    const tag = !nameEl.hidden, tagW = tag ? nameEl.offsetWidth + 8 : 0, tagB = tag ? nameEl.offsetTop + nameEl.offsetHeight : 0, chip = !moreEl.hidden;
     const hp = heroXZ(), dist = (pt) => { const s = pt.spot; return s ? Math.hypot(hp[0] - s.stand[0], hp[1] - s.stand[1]) : 99; };
     const list = [...points.values()].sort((a, b) => (near && a.id === near.id ? -1 : near && b.id === near.id ? 1 : dist(a) - dist(b)));
-    const hold = guard.held();   // [life-env3] while a pointer is down no marker moves, appears or goes
+    const hold = guard.held(), gapOf = (pt, q) => (pt.kind === 'exit' || q.exit ? 78 : MIN_GAP);   // [life-env3] a pointer is down: nothing moves
     for (const pt of list) {
       const sp = pt.spot, offered = !lock && !!sp && !S.top;
-      if (hold) { pt.inRange = offered && inRange(pt); if (pt.shown) placed.push({ x: pt.x, y: pt.y }); continue; }
+      if (hold) { pt.inRange = offered && inRange(pt); if (pt.shown) placed.push({ x: pt.x, y: pt.y, exit: pt.kind === 'exit' }); continue; }
       let spot = null; const a = offered ? proj(sp.pos[0], sp.pos[1], sp.pos[2]) : null;
       if (a && a.x > -20 && a.x < w + 20 && a.y > -20 && a.y < h + 20) for (const o of OFFS) {
         const x = a.x + o[0], y = a.y + o[1]; if (x < 30 || x > w - 30 || y < 30 || y > h - 72) continue;
         if ((tag && y < tagB + 22 && x > w - tagW - 30) || (chip && y < 76 && x < 190)) continue;                   // never under the name line or the chip
-        if (placed.some((q) => Math.hypot(q.x - x, q.y - y) < MIN_GAP) || people.some((b) => hits(x, y, b.body))) continue;
+        if (placed.some((q) => Math.hypot(q.x - x, q.y - y) < gapOf(pt, q)) || people.some((b) => hits(x, y, b.body))) continue;
         spot = { x, y }; break;
       }
       const show = !!spot; pt.offered = offered; pt.inMenu = offered && !spot; if (pt.inMenu) menu.push(pt);
@@ -522,7 +522,7 @@ export function createStage(host, opts = {}) {
       if (pt.shown !== show) { pt.shown = show; pt.el.hidden = !show; pt.ld.hidden = !show; if (!show && document.activeElement === pt.el && canvas) canvas.focus({ preventScroll: true }); }
       pt.inRange = offered && inRange(pt);
       if (!show) continue;
-      placed.push(spot); guard.moved(pt, spot.x, spot.y); pt.x = spot.x; pt.y = spot.y; pt.ax = a.x; pt.ay = a.y;
+      placed.push({ ...spot, exit: pt.kind === 'exit' }); guard.moved(pt, spot.x, spot.y); pt.x = spot.x; pt.y = spot.y; pt.ax = a.x; pt.ay = a.y;
       pt.el.style.transform = `translate(${Math.round(spot.x)}px, ${Math.round(spot.y)}px)`; pt.el.dataset.near = near && near.id === pt.id ? '1' : '0'; pt.el.dataset.side = spot.x > w / 2 ? 'r' : 'l';
       const dx = a.x - spot.x, dy = a.y - spot.y, len = Math.max(0, Math.hypot(dx, dy) - HALF);
       pt.ld.style.width = Math.round(len) + 'px'; pt.ld.style.transform = `translate(${Math.round(spot.x)}px, ${Math.round(spot.y)}px) rotate(${Math.atan2(dy, dx).toFixed(3)}rad) translateX(${HALF}px)`;
