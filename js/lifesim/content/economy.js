@@ -292,6 +292,27 @@ export const ECON = Object.freeze({
       parc: { shareBp: 4000, n: 3, volBp: 800 },
       goal: { months: 12, repBp: 50000, idleBp: 8000, altBp: 18000, priceMonths: 6, priceBand: 700, holdMonths: 6 },
     },
+    // chapter 18 (sim/quality.js): a trade line from Japan — long-term supplier relationships where quality beats price. GAME ASSUMPTIONS, not law or advice; every amount is relative to the household's own month (`unit`).   [ch18]
+    //   yen     the yen in ppm of agorot per sen at the opening (a hashed band), then a hashed monthly walk that leans back toward the start (pullBp), never outside loBp..hiBp of it
+    //   open    the line: sales at a neutral reputation (salesBp of the unit), goods as a share of those sales at the spot price (goodsBp, paid in yen), running costs (runBp), the cost of opening it (setupBp, never comes back), a lawyer, spread of a conversion, tax on a positive operating profit
+    //   spot    cheap suppliers: the cheapest price (costBp 10000), defects reaching customers = baseBp + a hashed wobble up to wobBp, a bad batch (badBp a month, +badAdd); a late delivery (lateBp a month) loses lateLoseBp of the month's sales
+    //   lt      the long-term supplier: priceBp more per unit, defects ltBp + a small wobble, none late, credits credBp of the defective goods; a commitment (minBp of the neutral volume a month, shortfall pays penBp of its cost), term months, an advance of advM months of the commitment held in yen and returned at the end; leaving early costs exitBp of the committed rest; the first onboard months are worse
+    //   ret     what a defect costs: the refund (the sale) plus handling warrBp of it; a customer review is a hash
+    //   rep     the reputation score (0..10000, starts at startBp): +upBp a month at defects ≤ okBp, falling linearly by slopeBp for every percent above it, never more than capBp either way; it moves the price (±prBp) and the demand (±dmBp)
+    //   inv     a quality-control investment: setupBp once (again if it stops and starts), yearBp every 12 months; after lag clean months the defects reaching customers fall by cutBp; stopping loses the effect at once and never refunds
+    //   season  a hashed seasonal swing of the volume; a hashed dip episode (dipBp a month, dipLoseBp of the volume, dur months) that makes a commitment bite
+    //   goal    the lesson: `months` in a row with the reputation at repBp or more under a running long-term contract — or, the open way, the same months with the six-month returns rate at altBp or less and a positive operating profit
+    ql: {
+      yen: { band: [22000, 29000, 1000], pullBp: 350, noiseBp: 280, loBp: 7200, hiBp: 13500 },
+      open: { salesBp: 24000, goodsBp: 6000, runBp: 1300, setupBp: 22000, lawyerBp: 300, spreadBp: 120, taxBp: 2800, ramp: [5000, 7500, 9000], seasonBp: 900, hairBp: 3000 },
+      spot: { baseBp: 250, wobBp: 650, badBp: 1100, badAdd: 1700, lateBp: 700, lateLoseBp: 2500 },
+      lt: { priceBp: 1350, ltBp: 120, wobBp: 100, onboard: 2, onboardBp: 500, credBp: 8000, minBp: 8800, penBp: 6000, term: 12, advM: 2, exitBp: 2500, feeBp: 400 },
+      ret: { warrBp: 6000 },
+      rep: { startBp: 5000, upBp: 150, okBp: 300, slopeBp: 80, capBp: 260, prBp: 1100, dmBp: 2200 },
+      inv: { setupBp: 9000, yearBp: 3500, lag: 6, cutBp: 5500 },
+      dip: { dipBp: 450, dipLoseBp: 2800, dur: 2 },
+      goal: { months: 12, repBp: 6500, altBp: 500, trail: 6, marginBp: 1200, marginMonths: 6, warrBp: 400, warrMonths: 6 },
+    },
     // chapter 9 (sim/family.js, sim/family_cost.js): a household with a child. GAME ASSUMPTIONS, not law or advice; the shekel amounts are in shekels (indexed to prices), the rest relative to the household's own month (`unit`).   [ch9]
     //   bands   the child's monthly cost by age in months (`to` = the first month of the next band): a baby, daycare, kindergarten, school; `blocks` = the time blocks the child takes from the month;  lifeBp = by lifestyle
     //   leave   parental leave: up to `maxMonths` months, booked while the child is younger than `maxAge` months, from next month; the pay slip is `payBp` of the usual gross in those months (reduced income, no illness)

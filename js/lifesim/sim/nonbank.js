@@ -29,6 +29,7 @@ import { closeBusiness, closeQuote, activeBusiness } from './business.js';
 import { ownBp } from './partnership.js';
 import { incomeFor as scIncome } from './scale.js';      // [ch15]
 import { incomeFor as voIncome } from './volatile.js';      // [ch17]
+import { incomeFor as qlIncome } from './quality.js';      // [ch18]
 import { incomeFor as frIncome } from './franchise.js';      // [ch14]
 
 const N = ECON.v5.nonbank;
@@ -46,6 +47,7 @@ export function income(st) {
   if (st.world) for (const p of st.world.props) if (p.status !== 'sold' && p.lease && p.cur === 'ILS') x += p.rent;
   const b = activeBusiness(st); if (b && b.last && b.last.net > 0) x += b.last.net;
   x += scIncome(st);                                          // [ch15] what the arm in the United States left last month (earned income, like the shop's)
+  x += qlIncome(st);                                          // [ch18] what the trade line from Japan earned last month (a real operating result in the account)
   x += voIncome(st);                                          // [ch17] what the branch in Brazil SENT HOME last month (money stuck over there is not income to a lender)
   x += frIncome(st);                                          // [ch14] what a unit under a brand, or the royalties of the player's concept, left last month
   return x;

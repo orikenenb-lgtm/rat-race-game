@@ -18,6 +18,7 @@ export * as recession from './sim/recession.js';                    // [ch11] th
 export * as fx from './sim/fx.js';                                // [ch13] the third currency
 export * as scale from './sim/scale.js';                          // [ch15] a big market
 export * as volatile from './sim/volatile.js';                    // [ch17] a volatile market
+export * as quality from './sim/quality.js';                      // [ch18] quality
 export * as franchise from './sim/franchise.js';                  // [ch14] a name that is someone else's
 export * as supply from './sim/supply.js';                        // [ch10] the supplier far away
 export * as family from './sim/family.js';                        // [ch9] the household with a child

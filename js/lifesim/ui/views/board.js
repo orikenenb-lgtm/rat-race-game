@@ -7,6 +7,7 @@ import { renderStoryCard } from './story.js';
 import { trackName, pct, TRACK_TEXT, MONTHS_NAME } from '../../content/home.js';          // [ch7]
 import { eur, PACK_LINE, SHIP_LINE, SHIP_NAME, HEDGE_LINE, LC_LINE } from '../../content/export.js';          // [ch8]
 import { gbp, rateText as gbpRate, LIMIT_NAME, KEEP_NAME } from '../../content/fx.js';          // [ch13]
+import { pc as qlPc, yenText as qlYen, yen as qlYn, SRC_NAME as QL_SRC } from '../../content/quality.js';          // [ch18]
 import { LIMIT_NAME as VO_LIMIT, CT_NAME as VO_CT, pc as voPc, rateText as voRate, brl as voBrl } from '../../content/volatile.js';          // [ch17]
 import { FIN_NAME as SC_FIN, LEVEL_NAME as SC_LEVEL, KIND_CLAIM as SC_CLAIM, pc as scPc, rateText as scRate } from '../../content/scale.js';          // [ch15]
 import { SIZE_NAME as FR_SIZE, TERR_NAME as FR_TERR, STD_NAME as FR_STD, pc as frPc, aed as frAed } from '../../content/franchise.js';          // [ch14]
@@ -298,6 +299,25 @@ function sidePanels(ctx, bv) {
         h('div', { class: 'acts' }, [0, ...sv.legal.levels].map((b) => h('button', { k: 'sc-legal-' + b, disabledWhy: why, act: sv.legal.bp === b ? null : act('sc-set', { what: 'legal', value: b }) }, (b ? scPc(b) : 'בלי קרן') + (sv.legal.bp === b ? ' (עכשיו)' : '') + '…')), sv.legal.bal > 0 ? h('button', { k: 'sc-release', class: 'ls-link', disabledWhy: why, act: act('sc-set', { what: 'release' }) }, 'להחזיר את הקרן לחשבון…') : null)) : null,
       sv.live && sv.exit ? h('div', { class: 'acts' }, h('button', { k: 'sc-exit', class: 'ls-link', disabledWhy: why || sv.exit.why, act: ready && sv.exit.can ? () => ctx.propose('sc-set', { what: 'exit' }) : null }, 'למכור את הפעילות בארה"ב…')) : null,
       sv.count.run > 0 || sv.count.alt > 0 || sv.result !== 0 ? h('p', { class: 'note' }, 'ספירה: ', num(Math.max(sv.count.run, sv.count.alt)), ' מתוך ', num(sv.count.need), ' חודשים ברצף · התוצאה של הפעילות עד עכשיו, אחרי הקמה, ריבית, עמלות, מס ודרישות: ', money(sv.result), '.') : null));
+  }
+  if (bv.ql && bv.ql.on) {                                              // [ch18] chapter 18: quality — the line from Japan, the supplier, the returns, the reputation and the quality-control investment
+    const qv = bv.ql, why = why0(ready), cn = qv.can, last = qv.last, btn = (k, label, ok, what, wy) => h('button', { k, class: 'ls-link', disabledWhy: why || (ok ? null : wy), act: ready && ok ? () => ctx.propose('ql-set', { what }) : null }, label + '…');
+    out.push(h('section', { class: 'ls-panel ls-ql', 'aria-labelledby': 'lsQlH', id: 'lsQl' },
+      h('h2', { id: 'lsQlH' }, 'איכות'),
+      h('p', null, qv.closed ? 'הקו היפני נסגר' : qv.live ? 'קו יפני' : 'עוד אין קו יפני', ' · ', qlYen(qv.rate)),
+      h('p', { class: 'note' }, 'הסחורה נקנית ביפן ומשולמת במטבע יפני. ספק זול חוסך במחיר וגורם להחזרות; ספק בחוזה ארוך עולה יותר ומחזיר פחות. המוניטין עולה לאט ויורד מהר, והוא משפיע על המחיר ועל הביקוש.'),
+      !qv.live && !qv.closed ? h('div', null, h('h3', null, 'לפתוח קו'), qv.sheets.open.length ? h('ul', { class: 'ls-lines' }, qv.sheets.open.map((t) => h('li', null, t))) : h('p', null, cn.why), h('div', { class: 'acts' }, h('button', { k: 'ql-open', disabledWhy: why || (cn.open ? null : cn.why), act: ready && cn.open ? () => ctx.propose('ql-open', {}) : null }, 'לפתוח קו…'))) : null,
+      qv.live ? h('div', null,
+        h('h3', null, 'מוניטין'),
+        h('p', null, num(Math.round(qv.rep / 100)), ' מתוך 100 · מחיר ', qlPc(qv.repPrice), ' מהרגיל · ביקוש ', qlPc(qv.repDemand), ' מהרגיל'),
+        last ? h('p', null, 'החודש האחרון — מכירות ', money(last.R), ' · רווח תפעולי ', money(last.op), ' (', qlPc(last.margin), ' מהמכירות) · פגמים שהגיעו ללקוחות ', qlPc(last.d), ' · החזרות ואחריות ', money(last.ret + last.warr - last.cred), last.late ? ' · משלוח התעכב' : '', last.short ? ' · כמות מתחת להתחייבות' : '') : h('p', null, 'עוד אין חודש מלא.'),
+        h('h3', null, 'ספק'),
+        h('p', null, QL_SRC[qv.src], qv.ct ? ' · עוד ' + num(qv.ct.left) + ' חודשים' + (qv.ct.onboard ? ' · חודשי היכרות' : '') + ' · ערבות ' + qlYn(qv.ct.sen) + ' (שווה ' + money(qv.ct.ils) + ')' : ''),
+        h('div', { class: 'acts' }, btn('ql-lt', qv.can.renew ? 'לחדש את החוזה' : 'לחתום חוזה ארוך', cn.lt, 'lt', cn.whyLt), qv.ct ? btn('ql-leave', 'לצאת מהחוזה', cn.leave, 'leave', 'אין חוזה') : null),
+        h('h3', null, 'בדיקת איכות'),
+        h('p', null, qv.inv ? (qv.inv.matured ? 'פועלת, וההשפעה כבר מורגשת' : 'פועלת · ' + num(qv.inv.run) + ' מתוך ' + num(qv.inv.lag) + ' חודשים עד שההשפעה מורגשת') : 'לא פועלת'),
+        h('div', { class: 'acts' }, qv.inv ? btn('ql-invstop', 'להפסיק בדיקת איכות', true, 'invstop') : btn('ql-inv', 'להתחיל בדיקת איכות', cn.inv, 'inv', cn.whyInv), btn('ql-close', 'לסגור את הקו', cn.close, 'close', 'אין קו')),
+        qv.count.run > 0 || qv.count.alt > 0 || qv.result !== 0 ? h('p', { class: 'note' }, 'ספירה: ', num(Math.max(qv.count.run, qv.count.alt)), ' מתוך ', num(qv.count.need), ' חודשים ברצף · התוצאה עד עכשיו, אחרי הקמה, עמלות ומס: ', money(qv.result), '.') : null) : null));
   }
   if (bv.vo && bv.vo.on) {                                              // [ch17] chapter 17: a volatile market — the branch, its price list against the index, the local money, the limit on sending it home, the deposit, and the two profits
     const vv = bv.vo, why = why0(ready), cn = vv.can, L0 = vv.limit, last = vv.last, go = (what, value) => (ready ? () => ctx.propose('vo-set', { what, value }) : null), btn = (k, label, ok, what, value, wy) => h('button', { k, class: 'ls-link', disabledWhy: why || (ok ? null : wy), act: ready && ok ? () => ctx.propose('vo-set', { what, value }) : null }, label + '…');

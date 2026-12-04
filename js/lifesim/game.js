@@ -31,6 +31,7 @@ import * as sp from './sim/supply.js';                                          
 import * as rec from './sim/recession.js';                                         // [ch11]
 import * as fx from './sim/fx.js';
 import * as vo from './sim/volatile.js';                                    // [ch17]
+import * as ql from './sim/quality.js';                                     // [ch18]
 import * as sc from './sim/scale.js';                                         // [ch15]
 import * as fr from './sim/franchise.js';                                       // [ch14]                                                 // [ch13]
 import * as fam from './sim/family.js';                                             // [ch9]
@@ -40,7 +41,7 @@ import { DECISIONS as WORLD_DECISIONS } from './globe/decisions.js';
 import { worldView } from './globe/model.js';
 
 export const SCENES = Object.freeze({ shop, ...DESKS });                       // + the three desks of the first year (scenes/desk.js)
-export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers, ...invest.handlers, ...contracts.handlers, ...partnership.handlers, ...xp.handlers, ...sp.handlers, ...fam.handlers, ...rec.handlers, ...fx.handlers, ...fr.handlers, ...sc.handlers, ...vo.handlers });      // [ch15]      // [ch8] [ch9] [ch11] [ch13]
+export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers, ...invest.handlers, ...contracts.handlers, ...partnership.handlers, ...xp.handlers, ...sp.handlers, ...fam.handlers, ...rec.handlers, ...fx.handlers, ...fr.handlers, ...sc.handlers, ...vo.handlers, ...ql.handlers });      // [ch15]      // [ch8] [ch9] [ch11] [ch13]
 
 /** Board-level decisions that need a confirmation (the same confirm → applying path as a scene decision). */
 const BOARD_DECISIONS = {
@@ -186,6 +187,19 @@ BOARD_DECISIONS['sc-set'] = { propose(st, args) { const what = args && ['repay',
     if (!lines) return scRes(what === 'repay' ? sc.repayQuote(st, v === 'all' ? 'all' : 'part') : what === 'buyback' ? sc.buyQuote(st) : what === 'dist' ? sc.distQuote(st, !!v) : what === 'dend' ? sc.distEndQuote(st) : what === 'claim' ? sc.claimQuote(st, v === 'fight' ? 'fight' : 'settle') : sc.exitQuote(st));
     return scProposal('scx:' + what + ':' + String(v) + ':' + scN(st), 'sc-set', { what, value: v }, { repay: 'להחזיר מהלוואה מוקדם', buyback: 'לקנות בחזרה את החלק של המשקיע', dist: 'לחתום עם מפיץ', dend: 'לסיים עם המפיץ', legal: 'לקבוע קרן משפטית', release: 'להחזיר את הקרן לחשבון', claim: 'לענות לדרישה המשפטית', exit: 'למכור את הפעילות בארה"ב', skipinv: 'לוותר על המשקיע' }[what], lines); },
   apply(st, p) { const { what, value } = p.args; return scRes(what === 'repay' ? sc.repay(st, value === 'all' ? 'all' : 'part') : what === 'buyback' ? sc.buyBack(st) : what === 'dist' ? sc.distSign(st, !!value) : what === 'dend' ? sc.distEnd(st) : what === 'legal' ? sc.legalSet(st, Number(value) | 0) : what === 'release' ? sc.legalRelease(st) : what === 'claim' ? sc.claimAnswer(st, value === 'fight' ? 'fight' : 'settle') : what === 'exit' ? sc.exit(st) : sc.skipInv(st)); } };
+/** Chapter 18 (sim/quality.js) [ch18]: quality — opening the line from Japan, a long-term contract (or its renewal), leaving it early, the quality-control investment (start, stop), closing the line. Each one propose → confirm → apply once. */
+const qlProposal = (id, kind, args, label, lines) => ({ ok: true, proposal: { id, scene: 'board', instance: 'quality', kind, args, label, lines, cost: { money: 0, days: 0 }, confirm: true, exit: false } });
+const qlRes = (r) => (r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text });
+const qlN = (st) => (ql.stateOf(st) ? ql.stateOf(st).hn : 0);
+const QL_SET = ['lt', 'leave', 'inv', 'invstop', 'close'];
+BOARD_DECISIONS['ql-open'] = { propose(st) { const lines = ql.openSheet(st); if (!lines) return qlRes(ql.openQuote(st)); return qlProposal('qlo:' + qlN(st), 'ql-open', {}, 'לפתוח קו יפני', lines); }, apply(st) { return qlRes(ql.open(st)); } };
+BOARD_DECISIONS['ql-set'] = { propose(st, args) {
+    const what = args && QL_SET.includes(args.what) ? args.what : ''; if (!what || !ql.stateOf(st)) return qlRes({ ok: false, reason: 'no-op', text: 'אין החלטה כזאת עכשיו.' });
+    const sheet = { lt: () => ql.ltSheet(st), leave: () => ql.leaveSheet(st), inv: () => ql.invSheet(st), invstop: () => ql.invStopSheet(st), close: () => ql.closeSheet(st) }, quote = { lt: () => ql.ltQuote(st), leave: () => ql.leaveQuote(st), inv: () => ql.invQuote(st), invstop: () => ({ ok: false, reason: 'none', text: 'אין בדיקת איכות פעילה.' }), close: () => ql.closeQuote(st) };
+    const lines = sheet[what](); if (!lines) return qlRes(quote[what]());
+    const w = ql.stateOf(st), label = { lt: w && w.ct ? 'לחדש את החוזה עם הספק' : 'לחתום חוזה ארוך עם ספק', leave: 'לצאת מהחוזה לפני הזמן', inv: 'להתחיל בדיקת איכות', invstop: 'להפסיק את בדיקת האיכות', close: 'לסגור את הקו היפני' }[what];
+    return qlProposal('qlx:' + what + ':' + qlN(st), 'ql-set', { what }, label, lines); },
+  apply(st, p) { const { what } = p.args; return qlRes(what === 'lt' ? ql.lt(st) : what === 'leave' ? ql.leave(st) : what === 'inv' ? ql.inv(st) : what === 'invstop' ? ql.invStop(st) : ql.close(st)); } };
 /** Chapter 17 (sim/volatile.js) [ch17]: a volatile market — opening the branch, a new price list, a contract with a local customer (fixed or linked), sending money home, putting money in, a deposit tied to the index, the standing share sent home, the supplier in dollars, instalments, selling the branch. Each one propose → confirm → apply once. */
 const voProposal = (id, kind, args, label, lines) => ({ ok: true, proposal: { id, scene: 'board', instance: 'volatile', kind, args, label, lines, cost: { money: 0, days: 0 }, confirm: true, exit: false } });
 const voRes = (r) => (r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text });
@@ -337,6 +351,7 @@ export function boardView(st) {
     ...(fr.stateOf(st) ? { fr: fr.view(st) } : {}),      // [ch14]
     ...(sc.stateOf(st) ? { sc: sc.view(st) } : {}),      // [ch15]
     ...(vo.stateOf(st) ? { vo: vo.view(st) } : {}),      // [ch17]
+    ...(ql.stateOf(st) ? { ql: ql.view(st) } : {}),      // [ch18]
     ...(sp.opened(st) || (Array.isArray(st.contracts) && st.contracts.some((c) => c && c.kind === 'import')) ? { supply: sp.view(st) } : {}),      // [ch10]
     ...(xp.opened(st) || (Array.isArray(st.contracts) && st.contracts.some((c) => c && c.kind === 'export')) ? { xport: xp.view(st) } : {}),      // [ch8]
     ...(Array.isArray(st.contracts) && st.contracts.length ? (() => { const pv = partnership.view(st); return pv.active || pv.proposals.length ? { partnership: pv } : {}; })() : {}),

@@ -49,6 +49,7 @@ import { stateOf as fxState, exposure as fxExp, moved as fxMoved } from './sim/f
 import { activeBusiness as fxBiz } from './sim/business.js';      // [ch13]
 import { usdAt as usdAtS } from './sim/franchise.js';      // [ch15]
 import { stateOf as scState, view as scView, lessonRun as scRunN } from './sim/scale.js';      // [ch15]
+import { stateOf as qlState, view as qlView, lessonRun as qlRunN } from './sim/quality.js';      // [ch18]
 import { stateOf as voState, view as voView, lessonRun as voRunN, rateAt as voRateAt } from './sim/volatile.js';      // [ch17]
 import { stateOf as frState, currentOffer as frOffer, currentOp as frOp, view as frView } from './sim/franchise.js';      // [ch14]
 import { famOf, kidAge, activePolicy, activeSupport, planParts, inGap } from './sim/family.js';      // [ch9]
@@ -147,6 +148,13 @@ const scTest = (st, a) => { const w = scState(st); if (!w) return false; const v
     case 'claim': return !!w.claim && !w.claim.mode; case 'fought': return !!w.claim && w.claim.mode === 'fight'; case 'breach': return !!w.loan && w.loan.br > 0; case 'legal': return w.lg.bp > 0 || w.lg.bal > 0; case 'nolegal': return w.lg.bp === 0 && w.lg.bal === 0; case 'lv2': return w.lv >= 2; case 'lv3': return w.lv >= 3;
     case 'drop': return w.rate0 > 0 && scMoved(st) < -300; case 'rise': return w.rate0 > 0 && scMoved(st) > 300; case 'call': return has('call'); case 'ratchet': return has('ratchet'); case 'sold': return w.sold; case 'mile': return !!w.inv && w.inv.met == null && w.inv.m0 + 12 - w.am <= 2; case 'paid': return w.paidM >= st.month - 1;
     default: throw new Error('story: unknown sc condition ' + a); } };
+/** [ch18] chapter 18 conditions: ql:branch (the line runs) · ql:noline · ql:closed · ql:lt (a long-term contract runs) · ql:nolt · ql:spot (buying from cheap suppliers) · ql:ending (a contract has two months or fewer left) · ql:onboard (the first months of a contract) · ql:inv (quality control runs) · ql:noinv · ql:matured (it has taken effect)
+ *  · ql:bad (last month's defects reaching customers were 6 % or more) · ql:clean (3 % or less) · ql:late (a delivery was late last month) · ql:short (a month below the commitment, with a penalty) · ql:dip (a demand dip is running) · ql:high (the reputation is 65 or more of 100) · ql:low (below 40) · ql:rising · ql:falling · ql:ret (the returns of last month cost 2 % of sales or more) · ql:yenup / ql:yendown (the yen stands 8 % above / below where it stood when the line opened). Number: qlRun (months in a row toward the chapter's lesson). */
+const qlTest = (st, a) => { const w = qlState(st); if (!w) return false; const v = qlView(st), l = v.last;
+  switch (a) { case 'branch': return v.live; case 'noline': return !v.live && !v.closed; case 'closed': return v.closed; case 'lt': return !!w.ct; case 'nolt': return v.live && !w.ct; case 'spot': return v.live && !w.ct; case 'ending': return !!w.ct && w.ct.term - w.ct.k <= 2; case 'onboard': return !!v.ct && v.ct.onboard;
+    case 'inv': return !!w.inv; case 'noinv': return v.live && !w.inv; case 'matured': return !!v.inv && v.inv.matured; case 'bad': return !!l && l.d >= 600; case 'clean': return !!l && l.d <= 300; case 'late': return !!l && l.late; case 'short': return !!l && l.short; case 'dip': return v.dip;
+    case 'high': return w.rep >= 6500; case 'low': return w.rep < 4000; case 'rising': return !!l && l.dRep > 0; case 'falling': return !!l && l.dRep < 0; case 'ret': return !!l && l.R > 0 && l.ret * 50 >= l.R; case 'yenup': return v.rate * 100 >= v.rate0 * 108; case 'yendown': return v.rate * 100 <= v.rate0 * 92;
+    default: throw new Error('story: unknown ql condition ' + a); } };
 /** [ch17] chapter 17 conditions: vo:branch (the branch runs) · vo:nobranch · vo:sold · vo:freeze (transfers are frozen) · vo:tight (a tighter limit) · vo:notice (a freeze or a tighter limit is announced for next month) · vo:ctl (any of the three) · vo:hot (prices rose 1.5 % or more this month) · vo:calm (less than 1 %)
  *  · vo:drop (the real fell 3 % or more over two months) · vo:stale (the price list is 7 % or more below the index) · vo:ct (a contract with a local customer) · vo:noct · vo:stuck (plain reais in the branch worth a month of the household or more) · vo:dep (a deposit tied to the index) · vo:nodep
  *  · vo:sweep (a standing monthly transfer) · vo:usd (the supplier is paid by the dollar) · vo:parc (customers pay in instalments) · vo:sent (money was sent home at least once) · vo:real (last month's real profit was positive). Number: voRun (months in a row toward the chapter's lesson). */
@@ -217,6 +225,7 @@ function value(key, st, S, x) {
     case 'fxRun': { const w = fxState(st); return w ? w.run : 0; }      // [ch13]
     case 'scRun': return scRunN(st);      // [ch15]
     case 'voRun': return voRunN(st);      // [ch17]
+    case 'qlRun': return qlRunN(st);      // [ch18]
     case 'frRun': { const w = frState(st); return w ? w.k : 0; }      // [ch14]
     case 'recMonth': { const r = rcState(st); return r ? rcView(st).monthIn : 0; }      // [ch11]
     case 'famAge': return kidAge(st);      // [ch9]
@@ -254,6 +263,7 @@ function atom(c, st, S, x) {
     case 'fx': return fxTest(st, a);                                    // [ch13]
     case 'sc': return scTest(st, a);                                    // [ch15]
     case 'vo': return voTest(st, a);                                    // [ch17]
+    case 'ql': return qlTest(st, a);                                    // [ch18]
     case 'fr': return frTest(st, a);                                    // [ch14]
     case 'fam': return famTest(st, a);                                  // [ch9]
     case 'shop': return !!S.shop && a.split(',').includes(S.shop.state);
@@ -332,6 +342,7 @@ function run(st, S, ev, vr, src, list, r5, out) {
     }
     else if (e.fam) out.push({ type: 'fam', op: e.fam[0], args: e.fam.slice(1), tag: tag(), src });           // [ch9] chapter 9: the story asks the household module (ctx.fam)
     else if (e.sc) out.push({ type: 'sc', op: e.sc[0], args: e.sc.slice(1), tag: tag(), src });           // [ch15] chapter 15: the story asks the big-market module (ctx.sc)
+    else if (e.ql) out.push({ type: 'ql', op: e.ql[0], args: e.ql.slice(1), tag: tag(), src });           // [ch18] chapter 18: the story asks the quality module (ctx.ql)
     else if (e.vo) out.push({ type: 'vo', op: e.vo[0], args: e.vo.slice(1), tag: tag(), src });           // [ch17] chapter 17: the story asks the volatile-market module (ctx.vo)
     else if (e.fr) out.push({ type: 'fr', op: e.fr[0], args: e.fr.slice(1), tag: tag(), src });           // [ch14] chapter 14: the story asks the franchise module (ctx.fr)
     else if (e.fx) out.push({ type: 'fx', op: e.fx[0], args: e.fx.slice(1), tag: tag(), src });           // [ch13] chapter 13: the story asks the third currency's module (ctx.fx)
@@ -681,6 +692,7 @@ export function hook(st, ctx) {
     else if (e.type === 'energy') { if (ctx.addEnergy) ctx.addEnergy(e.delta, e.label); }
     else if (e.type === 'fam') { if (ctx.fam && typeof ctx.fam[e.op] === 'function') ctx.fam[e.op](...e.args); }      // [ch9]
     else if (e.type === 'sc') { if (ctx.sc && typeof ctx.sc[e.op] === 'function') ctx.sc[e.op](...e.args); }      // [ch15]
+    else if (e.type === 'ql') { if (ctx.ql && typeof ctx.ql[e.op] === 'function') ctx.ql[e.op](...e.args); }      // [ch18]
     else if (e.type === 'vo') { if (ctx.vo && typeof ctx.vo[e.op] === 'function') ctx.vo[e.op](...e.args); }      // [ch17]
     else if (e.type === 'fr') { if (ctx.fr && typeof ctx.fr[e.op] === 'function') ctx.fr[e.op](...e.args); }      // [ch14]
     else if (e.type === 'fx') { if (ctx.fx && typeof ctx.fx[e.op] === 'function') ctx.fx[e.op](...e.args); }      // [ch13]
