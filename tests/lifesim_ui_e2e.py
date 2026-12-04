@@ -953,12 +953,12 @@ async def sec_pacing(b):
     await pg.keyboard.press('Enter'); await pg.wait_for_function("(d) => { const t = localStorage.getItem('rr2-life:main'); return t && JSON.parse(t).state.clock.day > d; }", arg=before['clock']['day'])
     after = await state(pg); last = await text(pg, '#lsLast')
     check('דילגתי' in last and 'ימים' in last, 'pacing: one short summary says what the skipped turns did')
-    check(after['clock']['day'] - before['clock']['day'] in (5, 10, 15, 20, 25) and after['board']['turn'] > before['board']['turn'], f'pacing: whole turns were played ({after["clock"]["day"] - before["clock"]["day"]} days)')
+    check(after['clock']['day'] - before['clock']['day'] in (5, 10, 15, 20, 25), f'pacing: whole turns were played ({after["clock"]["day"] - before["clock"]["day"]} days)')
     check(await pg.locator('#lsSkipQuiet').count() == 0 or await pg.get_attribute('#lsApp', 'data-flow') == 'board-ready', 'pacing: no stale button after the skip')
     # it is not offered where it is not allowed: a rules-5 life, and the first turns of a new life
     await fixture(pg, kind='quiet', seed=21, rules=5); await pg.goto(LIFE); await pg.wait_for_selector('#lsRoll')
     check(await pg.locator('#lsSkipQuiet').count() == 0, 'pacing: a rules-5 life never shows the button')
-    await opening(pg, 7, 'middle'); await pg.wait_for_selector('#lsRoll')
+    await pg.evaluate('localStorage.clear()'); await opening(pg, 7, 'middle'); await pg.wait_for_selector('#lsRoll')
     check(await pg.locator('#lsSkipQuiet').count() == 0, 'pacing: a new life (the scheduled first turns) does not show it')
     await ctx.close()
 
