@@ -59,7 +59,7 @@ export const CHAPTERS = Object.freeze([
     adds: Object.freeze(['אינפלציה גבוהה ומגבלות על הוצאת כסף מהמדינה: מחירון שנשחק, הפקדה צמודה, ורווח נקוב מול רווח ריאלי.']), opens: Object.freeze([]) }),
   Object.freeze({ n: 18, name: 'איכות', country: 'jp', status: 'built', needBp: 8000, goals: CHAPTER18_GOALS, fromRules: 6, place: 'ql',      // [ch18]
     adds: Object.freeze(['יחסים ארוכים עם ספקים: איכות מול מחיר, החזרות ואחריות, ומוניטין שנבנה לאט.']), opens: Object.freeze([]) }),
-  Object.freeze({ n: 19, name: 'מרכז', country: 'sg', status: 'built', needBp: 8000, goals: CHAPTER19_GOALS, fromRules: 6, place: 'hd',      // [ch19]
+  Object.freeze({ n: 19, name: 'מרכז', country: 'sg', status: 'built', needBp: 6600, goals: CHAPTER19_GOALS, fromRules: 6, place: 'hd',      // [ch19]
     adds: Object.freeze(['חברת אחזקות: מזומן בכמה מטבעות, העברות בין חברות מסיבה עסקית, כרית ביטחון בכל ישות, וכסף שתקוע בדרך.']), opens: Object.freeze([]) }),
   planned(20, 'צוות רחוק', 'in', 'צוות באזור זמן אחר: האצלה בלי לראות.'),
   planned(21, 'מחזור', 'au', 'ענף מחזורי: שנים טובות ושנים רעות שאי אפשר לתזמן.'),
