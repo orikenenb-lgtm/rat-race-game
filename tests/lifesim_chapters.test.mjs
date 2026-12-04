@@ -21,7 +21,7 @@ const until = (seed, n, { bg = 'middle', max = 80, cash = 0 } = {}) => { const s
 {
   const C = CH.CHAPTERS, built = C.filter((c) => c.status === 'built'), planned = C.filter((c) => c.status === 'planned');
   ok(C.length >= 20 && C.length <= 25 && C.every((c, i) => c.n === i + 1), `A ${C.length} chapters, numbered in order (the brief asks for 20–25)`);
-  eq([built.map((c) => c.n), planned.length, planned.every((c) => c.goals === null && c.adds.length === 1 && c.adds[0].length > 20)], [[1, 2, 3, 4, 7, 8, 9, 10, 11, 13, 14, 15, 17, 18], C.length - 14, true], 'A chapters 1–4, 7–11, 13–15, 17 and 18 are built; every other chapter is a plan with no goals — a name, a place and the one new dependency it is about');   // [ch8] [ch9]
+  eq([built.map((c) => c.n), planned.length, planned.every((c) => c.goals === null && c.adds.length === 1 && c.adds[0].length > 20)], [[1, 2, 3, 4, 7, 8, 9, 10, 11, 13, 14, 15, 17, 18, 19], C.length - 15, true], 'A chapters 1–4, 7–11, 13–15, 17, 18 and 19 are built; every other chapter is a plan with no goals — a name, a place and the one new dependency it is about');   // [ch8] [ch9]
   ok(C.every((c) => L.countryById(c.country)), 'A every chapter names a country that exists');
   ok(new Set(C.map((c) => c.country)).size < C.length && new Set(C.map((c) => c.country)).size >= 10, `A a country is not a chapter: ${C.length} chapters play in ${new Set(C.map((c) => c.country)).size} countries`);
   eq(new Set(C.map((c) => c.adds.join('|'))).size, C.length, 'A no two chapters add the same thing');
