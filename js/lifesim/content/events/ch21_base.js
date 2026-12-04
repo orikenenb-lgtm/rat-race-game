@@ -82,7 +82,7 @@ export const CH21_BASE = Object.freeze([
     when: { need: ['chapter>=21', 'cy:on', '!cy:contract', '!flag:cy_fwd'] }, weight: 32, cast: [], amounts: {},
     context: 'מנהלת רכש של רשת מלונות מציעה לקנות כמות קבועה כל חודש, לחצי שנה או לשנה, במחיר נמוך קצת מהמחיר של היום. "תקבלו הכנסה שאפשר לתכנן," היא אומרת. היא לא מסתירה מה היא מרוויחה מזה: מחיר ידוע בשנה שהיא לא יודעת מה יהיה.',
     choices: [
-      { id: 'ask', kind: 'check', label: 'לשאול מה קורה אם הביקוש יעלה', later: '"אז שילמתם פחות ממה שהשוק היה משלם," היא עונה בפשטות. "ואם הוא ירד, שילמנו יותר." היא לא מוסיפה הסבר, וגם לא צריכה.', effects: [{ time: 1 }, { flag: 'cy_fwd' }, { follow: { id: 'c21_after_forward', after: [2, 4] } }] },
+      { id: 'ask', kind: 'check', label: 'לשאול מה קורה אם הביקוש יעלה', later: '"אז המחיר היה נמוך ממה שהשוק היה משלם," היא עונה בפשטות. "ואם הוא ירד, זה היה גבוה." היא לא מוסיפה הסבר, וגם לא צריכה.', effects: [{ time: 1 }, { flag: 'cy_fwd' }, { follow: { id: 'c21_after_forward', after: [2, 4] } }] },
       { id: 'board', kind: 'check', label: 'לפתוח את הכרטיס "מחזור"', later: 'בכרטיס מוצגים הכמות, ההנחה והתקופה, ומה זה עושה לקיבולת. אין שם המלצה.', effects: [{ time: 1 }, { flag: 'cy_fwd' }, { follow: { id: 'c21_after_forward', after: [2, 4] } }] },
       { id: 'pass', kind: 'postpone', label: 'להשאיר את ההצעה פתוחה', later: 'היא משאירה כרטיס ואומרת שהמחיר בתוקף עוד כמה שבועות.', effects: [{ flag: 'cy_fwd' }] },
     ], wait: 1, default: 'pass' },
