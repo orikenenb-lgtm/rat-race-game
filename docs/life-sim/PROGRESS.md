@@ -1056,3 +1056,11 @@ Worktree `/home/claude/wt-life-ch`. No chapter content; not pushed, no PR, not d
 - Story: 14 base + 5 follow-ups (`events/ch17_*.js`), condition `vo:<name>`, number `voRun`, effect `{vo:[…]}` (CONTRACT-story v1.13).
 - 3D: three cards in the meeting room (aged hero; manager `local-m`, bank officer `realtor-f`, mentor); low tier 2.42 MiB.
 - Tests: tests/lifesim_ch17.test.mjs (157); balance in 03-ECONOMY. Gaps: chapters 5, 6, 12, 16 stand-ins (e2e save runs on a scratch copy with them built); greedy poor 18 % under 25.
+
+## life-ch18 — chapter 18 "איכות" (branch `work/life-ch18` from `work/life-ch17`, rules 6; not pushed, flag `lifesim` still off)
+
+- Engine `sim/quality.js` (state `world.q`, clock item `ql-month`): a trade line from Japan; long-term supplier (premium, few defects, volume commitment with a penalty, guarantee held in yen) vs spot suppliers (returns, late deliveries); reputation score moved only by defects that reached customers; warranty/returns; quality check with a delayed payoff; hashed yen path; all via the ledger (kinds `quality*`).
+- Interactions: fx book (JPY line), arrangement (blocks new commitments; guarantee at a haircut), non-bank credit (the line's monthly operating result is income). No direct coupling to chapter 8/10 orders.
+- Goals `content/chapters/ch18.js`: 6, need 5, `must` = `qrep`; words `content/quality.js`; board panel `ls-ql`; square 10 (generic ring); decisions `ql-open` / `ql-set`.
+- Story: 14 base + 5 follow-ups (`events/ch18_*.js`), condition `ql:<name>`, number `qlRun`, effect `{ql:['inv',0|1]}` (CONTRACT-story v1.14). 3D: three meeting-room cards (supplier `buyer-m`, customer `realtor-f`, mentor), aged hero.
+- Tests: tests/lifesim_ch18.test.mjs (163); balance in 03-ECONOMY. Gaps: chapters 5, 6, 12, 16 stand-ins; greedy mixed/poor under 25 %.

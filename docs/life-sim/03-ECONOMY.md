@@ -1448,3 +1448,16 @@ Record: `docs/life-sim/data/chapters-200-r6.json`. 180 months (not 144) so a lif
 - Six goals, five needed, `voreal` is the `must`: 12 months in a row of a positive REAL profit (nominal minus what inflation took from idle money, plus the net deposit interest) and 5 months of household outgo sent home in the last 12 (`repBp`), or the open way: the same months with at most 0.8 months of plain cash idle and 1.8 months of costs saved in the branch. Others: `voprice` (7 % band, 6 months), `vohold`, `reserve`, `sources`, `build`.
 - Path: a hashed BRL path from the seed (inflation 0.6 / 1 / 1.5 / 2.3 % a month, depreciation follows the gap with noise and rare jumps); transfers cost 1.5 % spread + 2 % fee + 3.8 % tax, a monthly cap of 0.4 of the unit, hashed tight and freeze episodes announced a month ahead; an arrangement counts local money at a 30 % haircut.
 - Exploit probes (tests): convert and reconvert, deposit and early-withdraw, and repeated repricing only lose fees and tax; a reload cannot re-roll a freeze; a repricing waits 2 months. The spender style never reaches chapter 17. Known misses: greedy poor 18 % (target 25 for the style overall: 43 %); cautious middle 69.8 % is just inside 70.
+
+## Chapter 18 "איכות" balance (`ECON.v6.ql`; 200 seeds, 216 months, story on, `--ch18=on`, tracks career+mixed)
+
+| style (career / mixed) | rich | middle | poor |
+|---|---|---|---|
+| cautious | 83 / 98 % | 65 / 82 % | 53 / 69 % |
+| steady | 80 / 99 % | 64 / 89 % | 49 / 70 % |
+| random | 55 / 92 % | 53 / 69 % | 49 / 47 % |
+| greedy | 40 / 25 % | 34 / 4 % | 23 / 2 % |
+
+- Six goals, five needed, `qrep` is the `must`: reputation at 80 % of the scale for 12 months in a row under a running long-term contract; or (no contract) 12 months with six-month returns under 3 % of sales and a positive operating result. Others: `qmargin` (12 %, 6 months), `qwarr` (4 %, 6 months), `reserve`, `sources`, `build`.
+- Model: long-term price +13.5 %, defects ~1.9 % (incident 2 %/month) against spot ~7.6 % (bad batch 11 %/month, late delivery 7 %); commitment 88 % of volume (a month below pays 60 % of the shortfall); guarantee 2 months in yen (haircut 30 % for an arrangement); reputation +120 a month at ≤3 % defects, −0.8 per 1 % above, cap ±260; price ±11 %, demand ±22 %; quality check 0.9 + 0.35 unit, 6 months lag, −55 % defects.
+- Exploit probes (tests): leave and re-sign, toggling the check, and reloading only cost fees or change nothing; defects are hashes of (seed, month). Known misses: greedy mixed (misses `reserve` and the must) and greedy poor 2–23 % (target 25); mixed-track lives are easy (they open the chapter early).
