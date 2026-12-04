@@ -32,6 +32,7 @@ import { incomeFor as voIncome } from './volatile.js';      // [ch17]
 import { incomeFor as qlIncome } from './quality.js';      // [ch18]
 import { incomeFor as hdIncome } from './holding.js';      // [ch19]
 import { incomeFor as cyIncome } from './cycle.js';      // [ch21]
+import { incomeFor as rmIncome } from './remote.js';      // [ch20]
 import { incomeFor as frIncome } from './franchise.js';      // [ch14]
 import { incomeFor as cmIncome, missedLoan as cmMissed } from './commercial.js';      // [ch16]
 
@@ -53,6 +54,7 @@ export function income(st) {
   x += cmIncome(st);                                          // [ch16] the rent of the commercial property that reached the account last month
   x += cyIncome(st);                                          // [ch21] what the line in Australia made last month
   x += hdIncome(st);                                          // [ch19] the dividend the group paid home last month
+  x += rmIncome(st);                                          // [ch20] what the remote team's desk left last month after every cost
   x += qlIncome(st);                                          // [ch18] what the trade line from Japan earned last month (a real operating result in the account)
   x += voIncome(st);                                          // [ch17] what the branch in Brazil SENT HOME last month (money stuck over there is not income to a lender)
   x += frIncome(st);                                          // [ch14] what a unit under a brand, or the royalties of the player's concept, left last month

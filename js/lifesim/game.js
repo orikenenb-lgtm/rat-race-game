@@ -36,6 +36,7 @@ import * as vo from './sim/volatile.js';                                    // [
 import * as hd from './sim/holding.js';                                     // [ch19]
 import * as cy from './sim/cycle.js';                                       // [ch21]
 import * as ql from './sim/quality.js';                                     // [ch18]
+import * as rm from './sim/remote.js';                                      // [ch20]
 import * as sc from './sim/scale.js';                                         // [ch15]
 import * as cm from './sim/commercial.js';                                       // [ch16]
 import * as fam from './sim/family.js';                                             // [ch9]
@@ -47,7 +48,7 @@ import { DECISIONS as WORLD_DECISIONS } from './globe/decisions.js';
 import { worldView } from './globe/model.js';
 
 export const SCENES = Object.freeze({ shop, ...DESKS });                       // + the three desks of the first year (scenes/desk.js)
-export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers, ...invest.handlers, ...contracts.handlers, ...partnership.handlers, ...staff.handlers, ...branch.handlers, ...xp.handlers, ...sp.handlers, ...fam.handlers, ...rec.handlers, ...lic.handlers, ...fx.handlers, ...fr.handlers, ...sc.handlers, ...cm.handlers, ...vo.handlers, ...ql.handlers, ...hd.handlers, ...cy.handlers });      // [ch8] [ch9] [ch10] [ch11] [ch12] [ch13] [ch14] [ch15] [ch16] [ch17] [ch18] [ch19] [ch21]
+export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers, ...invest.handlers, ...contracts.handlers, ...partnership.handlers, ...staff.handlers, ...branch.handlers, ...xp.handlers, ...sp.handlers, ...fam.handlers, ...rec.handlers, ...lic.handlers, ...fx.handlers, ...fr.handlers, ...sc.handlers, ...cm.handlers, ...vo.handlers, ...ql.handlers, ...hd.handlers, ...cy.handlers, ...rm.handlers });      // [ch8] [ch9] [ch10] [ch11] [ch12] [ch13] [ch14] [ch15] [ch16] [ch17] [ch18] [ch19] [ch21]
 
 /** Board-level decisions that need a confirmation (the same confirm → applying path as a scene decision). */
 const BOARD_DECISIONS = {
@@ -256,6 +257,19 @@ BOARD_DECISIONS['hd-set'] = { propose(st, args) {
     const lines = hd.sheet(st, s); if (!lines) return hdRes(hd.quote(st, s));
     return hdProposal('hdx:' + [s.what, s.e || '', s.to || '', s.n || '', s.share || '', s.id || ''].join(':') + ':' + hdN(st), 'hd-set', s, HD_LABEL[s.what], lines); },
   apply(st, p) { return hdRes(hd.decide(st, hdSpec(p.args))); } };
+/** Chapter 20 (sim/remote.js) [ch20]: a remote team — opening the desk (an agency or direct), hiring, releasing, the handover document or process, the overlap hours, closing. Each one propose → confirm → apply once. */
+const rmProposal = (id, kind, args, label, lines) => ({ ok: true, proposal: { id, scene: 'board', instance: 'remote', kind, args, label, lines, cost: { money: 0, days: 0 }, confirm: true, exit: false } });
+const rmRes = (r) => (r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text });
+const rmN = (st) => (rm.stateOf(st) ? rm.stateOf(st).hn : 0);
+const RM_SET = ['hire', 'cut', 'doc1', 'doc2', 'narrow', 'wide', 'close'];
+BOARD_DECISIONS['rm-open'] = { propose(st, args) { const model = args && args.model === 'di' ? 'di' : 'ag', lines = rm.openSheet(st, model); if (!lines) return rmRes(rm.openQuote(st, model)); return rmProposal('rmo:' + model + ':' + rmN(st), 'rm-open', { model }, model === 'di' ? 'לפתוח צוות רחוק בהעסקה ישירה' : 'לפתוח צוות רחוק דרך סוכנות', lines); }, apply(st, p) { return rmRes(rm.open(st, p.args.model)); } };
+BOARD_DECISIONS['rm-set'] = { propose(st, args) {
+    const what = args && RM_SET.includes(args.what) ? args.what : ''; if (!what || !rm.stateOf(st)) return rmRes({ ok: false, reason: 'no-op', text: 'אין החלטה כזאת עכשיו.' });
+    const sheet = { hire: () => rm.hireSheet(st), cut: () => rm.cutSheet(st), doc1: () => rm.docSheet(st, 1), doc2: () => rm.docSheet(st, 2), narrow: () => rm.ovSheet(st, 'narrow'), wide: () => rm.ovSheet(st, 'wide'), close: () => rm.closeSheet(st) }, quote = { hire: () => rm.hireQuote(st), cut: () => rm.cutQuote(st), doc1: () => rm.docQuote(st, 1), doc2: () => rm.docQuote(st, 2), narrow: () => rm.ovQuote(st, 'narrow'), wide: () => rm.ovQuote(st, 'wide'), close: () => rm.closeQuote(st) };
+    const lines = sheet[what](); if (!lines) return rmRes(quote[what]());
+    const label = { hire: 'להוסיף איש צוות', cut: 'לשחרר איש צוות', doc1: 'לכתוב מסמך מסירה', doc2: 'לכתוב תהליך מלא', narrow: 'לעבור לחפיפה קצרה', wide: 'לעבור לחפיפה רחבה', close: 'לסגור את הצוות הרחוק' }[what];
+    return rmProposal('rmx:' + what + ':' + rmN(st), 'rm-set', { what }, label, lines); },
+  apply(st, p) { const { what } = p.args; return rmRes(what === 'hire' ? rm.hire(st) : what === 'cut' ? rm.cut(st) : what === 'doc1' ? rm.docWrite(st, 1) : what === 'doc2' ? rm.docWrite(st, 2) : what === 'narrow' ? rm.setOv(st, 'narrow') : what === 'wide' ? rm.setOv(st, 'wide') : rm.close(st)); } };
 /** Chapter 18 (sim/quality.js) [ch18]: quality — opening the line from Japan, a long-term contract (or its renewal), leaving it early, the quality-control investment (start, stop), closing the line. Each one propose → confirm → apply once. */
 const qlProposal = (id, kind, args, label, lines) => ({ ok: true, proposal: { id, scene: 'board', instance: 'quality', kind, args, label, lines, cost: { money: 0, days: 0 }, confirm: true, exit: false } });
 const qlRes = (r) => (r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text });
@@ -427,6 +441,7 @@ export function boardView(st) {
     ...(ql.stateOf(st) ? { ql: ql.view(st) } : {}),      // [ch18]
     ...(hd.stateOf(st) ? { hd: hd.view(st) } : {}),      // [ch19]
     ...(cy.stateOf(st) ? { cy: cy.view(st) } : {}),      // [ch21]
+    ...(rm.stateOf(st) ? { rm: rm.view(st) } : {}),      // [ch20]
     ...(sp.opened(st) || (Array.isArray(st.contracts) && st.contracts.some((c) => c && c.kind === 'import')) ? { supply: sp.view(st) } : {}),      // [ch10]
     ...(xp.opened(st) || (Array.isArray(st.contracts) && st.contracts.some((c) => c && c.kind === 'export')) ? { xport: xp.view(st) } : {}),      // [ch8]
     ...(Array.isArray(st.contracts) && st.contracts.length ? (() => { const pv = partnership.view(st); return pv.active || pv.proposals.length ? { partnership: pv } : {}; })() : {}),

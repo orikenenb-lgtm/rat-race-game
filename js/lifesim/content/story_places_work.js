@@ -36,6 +36,8 @@ const BANKER = { name: 'פקידת הבנק', role: 'פקידת בנק', g: 'f',
 const CONTRACTOR = { name: 'הקבלן', role: 'קבלן', g: 'm', model: 'buyer-m' };      // [ch21] the builder who asks to double the capacity: the one person of the call (no story person, G12); buyer-m
 const PURCHASER = { name: 'מנהלת הרכש', role: 'מנהלת רכש', g: 'f', model: 'realtor-f' };      // [ch21] the hotel group's buyer who offers a fixed price: the one person of the call (no story person, G12); realtor-f
 const CUSTOMER = { name: 'הלקוחה', role: 'לקוחה', g: 'f', model: 'realtor-f' };      // [ch18] the customer whose review is read: the one person of the call (no story person, G12); realtor-f, the lean woman's model
+const RMAGENCY = { name: 'נציג הסוכנות', role: 'נציג סוכנות', g: 'm', model: 'buyer-m' };      // [ch20] the agency's representative who pitches the team: the one person of the call (no story person, G12); buyer-m, a cast entry of its own in the meeting room
+const RMLEAD = { name: 'ראש הצוות', role: 'ראש הצוות הרחוק', g: 'm', model: 'local-m' };      // [ch20] the team lead who asks for a raise: local-m (the local man's model); the first call is the same lead on the office screen (no model: the office's own)
 const CAFE = 'work-cafe', OFFICE = 'office-open', MEET = 'meet-room', LISBON = 'lisbon-street', HOME = 'home-new';   // [ch7] HOME
 export const WORK_PLACES = Object.freeze({
   // the first job, when it is a shift job: the employer is the shift manager of the café (chapter 2)
@@ -101,6 +103,11 @@ export const WORK_PLACES = Object.freeze({
   c17_bank_tightens: Object.freeze([{ env: MEET, who: null, npc: BRBANKER, answer: 'לענות לפקידה', pose: 'sit', aged: true }]),
   c17_mentor_real: Object.freeze([{ env: MEET, who: 'mentor', pose: 'sit', aged: true }]),
   // chapter 18 [ch18]: the supplier's representative who asks for five years, the customer's review, the hour with the mentor on reputation — the meeting room, the player thirty-five (`aged`)
+  // chapter 20 [ch20]: the agency's pitch, the first call at night (the office, a screen on the desk), the team lead's raise, the hour with the mentor on writing things down — the meeting room (the office for the call), the player thirty-five (`aged`)
+  c20_bangalore_pitch: Object.freeze([{ env: MEET, who: null, npc: RMAGENCY, answer: 'לענות לנציג', pose: 'sit', aged: true }]),
+  c20_first_call: Object.freeze([{ env: OFFICE, job: 'office', who: null, npc: { name: 'ראש הצוות', role: 'ראש הצוות הרחוק, על המסך', g: 'm' }, answer: 'לענות בשיחה', pose: 'sit', aged: true }]),
+  c20_lead_raise: Object.freeze([{ env: MEET, who: null, npc: RMLEAD, answer: 'לענות לראש הצוות', pose: 'sit', aged: true }]),
+  c20_mentor_writing: Object.freeze([{ env: MEET, who: 'mentor', pose: 'sit', aged: true }]),
   c18_supplier_five_years: Object.freeze([{ env: MEET, who: null, npc: JPSUPPLIER, answer: 'לענות לנציג', pose: 'sit', aged: true }]),
   c18_customer_review: Object.freeze([{ env: MEET, who: null, npc: CUSTOMER, answer: 'לענות ללקוחה', pose: 'sit', aged: true }]),
   // chapter 19 [ch19]: the accountant's structure, the bank's questions, the hour with the mentor on simple structures — the meeting room, the player thirty-five (`aged`)

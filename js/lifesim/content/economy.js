@@ -400,6 +400,32 @@ export const ECON = Object.freeze({
       fwd: { volBp: 7000, discBp: 800, maxBp: 7500, terms: [6, 12] },
       goal: { yearUnits: 5, paidUnits: 1, fundMonths: 9, downBp: 9000, upBp: 9600, minM: 8, warmM: 12, ruleMonths: 6 },
     },
+    // chapter 20 (sim/remote.js): a small team in another time zone (India), hired through an agency or directly. GAME ASSUMPTIONS, not law or advice; every amount is relative to the household's own month (`unit`).   [ch20]
+    //   inr     the rupee in ppm of agorot per paisa at the opening (a hashed band), then a hashed monthly walk that leans back toward the start, never outside loBp..hiBp of it
+    //   open    the desk: setup once (a registered entity and a payroll service cost more when direct), a lawyer, float held in rupees (floatM months of the opening payroll, back at the end at that day's rate), spread of a conversion
+    //   team    a member's monthly wage (payBp of the unit, at the opening rate), the lead's multiple, the work units a member makes a month at full speed (per) and the ramp of a new one; skill is a hashed band per slot (never re-rolled by hiring)
+    //   ag      the agency: margin on the wage (marginBp), a placement fee per hire, notice (months of a member's wage), a replacement lead at no fee, a shorter dip
+    //   di      direct employment: employer costs on the wage (compBp), a payroll service every month (accBp of the unit), a recruiting fee per hire, notice months, the lead's dip is longer
+    //   work    what a unit sells for (priceBp of the unit), the demand a member's work meets (demBp of the units), a hashed season; the business gives a small extra demand when the player runs one (bizBp)
+    //   err     rework: baseBp of the units made + a hashed wobble; an overlap that is too narrow adds a misunderstood spec now and then (failBp a month, less with a playbook: failCut1/2; +failAdd, and a slip of slipBp of the output); the client credit on rework (credBp of its price)
+    //   doc     a handover document (docs 1) and a full process (docs 2): once, effective after lag months: the errors fall by cutBp (cumulative), the player's blocks fall by one, the dip of a lost lead shrinks
+    //   lead    the lead leaves at a hashed month between lo..hi (since the start); a raise (retainBp: the chance that the lead stays) costs raiseBp of the lead's wage a month; the output dips for dur months
+    //   fest    a hashed festival week once a year: the output falls festBp for that month, less if planned for (planF) and with a playbook (docF)
+    //   goal    the lesson: `months` in a row with sold units at units or more and at most `blocks` of the player's blocks, or, the open way, the same months with altUnits and a monthly result of altBp of the unit or more
+    rm: {
+      inr: { band: [38000, 48000, 1000], pullBp: 350, noiseBp: 300, loBp: 7200, hiBp: 13500 },
+      open: { agSetupBp: 5000, diSetupBp: 17000, agLawBp: 200, diLawBp: 900, floatM: 2, spreadBp: 120, taxBp: 2800, hairBp: 3000 },
+      team: { payBp: 2300, leadMul: 15000, per: 10, ramp: [4000, 7500], skill: [9200, 10800, 100], runBp: 280, max: 4 },
+      ag: { marginBp: 3400, placeBp: 1500, notice: 1, dipBp: 3200, dur: 2, minTerm: 3 },
+      di: { compBp: 1800, accBp: 350, recBp: 2200, notice: 2, dipBp: 5000, dur: 4 },
+      work: { priceBp: 640, demBp: 11500, seasonBp: 800, bizBp: 1200 },
+      err: { baseBp: 1800, wobBp: 700, failBp: 1400, failWide: 500, failAdd: 2600, slipBp: 1500, credBp: 3500, failCut1: 4000, failCut2: 6500, shortBp: 2500 },
+      doc: { c1Bp: 9000, c2Bp: 14000, lag: 2, cut1Bp: 3500, cut2Bp: 5500, dip1: 6000, dip2: 4000 },
+      lead: { lo: 10, hi: 20, retainBp: 6500, raiseBp: 2000 },
+      fest: { festBp: 1800, planF: 3000, docF: 7000, from: 8, to: 10 },
+      sync: { changeBp: 150 },
+      goal: { months: 12, units: 22, blocks: 1, altUnits: 20, altBp: 6000, qMonths: 6, qBp: 1200, mMonths: 6, mBp: 2500 },
+    },
     // chapter 9 (sim/family.js, sim/family_cost.js): a household with a child. GAME ASSUMPTIONS, not law or advice; the shekel amounts are in shekels (indexed to prices), the rest relative to the household's own month (`unit`).   [ch9]
     //   bands   the child's monthly cost by age in months (`to` = the first month of the next band): a baby, daycare, kindergarten, school; `blocks` = the time blocks the child takes from the month;  lifeBp = by lifestyle
     //   leave   parental leave: up to `maxMonths` months, booked while the child is younger than `maxAge` months, from next month; the pay slip is `payBp` of the usual gross in those months (reduced income, no illness)

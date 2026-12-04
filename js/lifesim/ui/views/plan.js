@@ -19,8 +19,8 @@ export function renderPlan(ctx) {
   const hours = ui.applyHours || 'full';
   const life = st.plan.lifestyle || st.household.lifestyle;
   const next = L.clock.cycleNext(st), payText = L.clock.dateText(st.cycle ? (st.month + 1) * L.CAL.monthDays : next ? next.due : 0);
-  const bar = (b) => h('div', { class: 'ls-blocks', role: 'img', 'aria-label': 'חלוקת 8 הבלוקים: ' + ['work', 'extra', 'study', 'side', 'people', 'family'].filter((k) => b[k] > 0).map((k) => L.time.NAMES[k] + ' ' + b[k]).concat('פנוי ' + b.free).join(', ') },
-    ['work', 'extra', 'study', 'side', 'people', 'family'].flatMap((k) => Array.from({ length: Math.max(0, b[k]) }, () => h('i', { class: 'b-' + k, title: L.time.NAMES[k] }))), Array.from({ length: Math.max(0, b.free) }, () => h('i', { class: 'b-free', title: 'פנוי' })));
+  const bar = (b) => h('div', { class: 'ls-blocks', role: 'img', 'aria-label': 'חלוקת 8 הבלוקים: ' + ['work', 'extra', 'study', 'side', 'people', 'family', 'remote'].filter((k) => b[k] > 0).map((k) => L.time.NAMES[k] + ' ' + b[k]).concat('פנוי ' + b.free).join(', ') },
+    ['work', 'extra', 'study', 'side', 'people', 'family', 'remote'].flatMap((k) => Array.from({ length: Math.max(0, b[k]) }, () => h('i', { class: 'b-' + k, title: L.time.NAMES[k] }))), Array.from({ length: Math.max(0, b.free) }, () => h('i', { class: 'b-free', title: 'פנוי' })));
   return h('div', { class: 'ls-plan' },
     h('h1', { id: 'lsH', tabindex: '-1' }, 'תוכנית החודש'),
     h('p', { class: 'ls-sub' }, h('button', { class: 'ls-link', k: 'pl-help', act: () => { ui.helpOpen = 'plan'; ctx.go('advisor', 'advHelpH'); } }, '❔ איך התוכנית עובדת (חינם)')),
@@ -46,7 +46,7 @@ export function renderPlan(ctx) {
       h('section', { class: 'ls-panel', 'aria-labelledby': 'plTimeH' },
         h('h2', { id: 'plTimeH' }, 'הזמן שלך: 8 בלוקים בחודש'),
         bar(pm.blocks),
-        h('ul', { class: 'ls-legend' }, [['work', pm.blocks.work], ['extra', pm.blocks.extra], ['study', pm.blocks.study], ['side', pm.blocks.side], ['people', pm.blocks.people], ['family', pm.blocks.family | 0]].filter(([, n]) => n > 0).map(([k, n]) => h('li', null, h('i', { class: 'b-' + k }), L.time.NAMES[k], ' ', num(n))), h('li', null, h('i', { class: 'b-free' }), 'פנוי ', num(Math.max(0, pm.blocks.free)))),
+        h('ul', { class: 'ls-legend' }, [['work', pm.blocks.work], ['extra', pm.blocks.extra], ['study', pm.blocks.study], ['side', pm.blocks.side], ['people', pm.blocks.people], ['family', pm.blocks.family | 0], ['remote', pm.blocks.remote | 0]].filter(([, n]) => n > 0).map(([k, n]) => h('li', null, h('i', { class: 'b-' + k }), L.time.NAMES[k], ' ', num(n))), h('li', null, h('i', { class: 'b-free' }), 'פנוי ', num(Math.max(0, pm.blocks.free)))),
         L.time.PLAN_KEYS.map((k) => h('div', { class: 'ls-stepper', role: 'group', 'aria-labelledby': 'plK' + k },
           h('span', { id: 'plK' + k, class: 'ls-stepper-nm' }, h('b', null, L.time.NAMES[k]), h('small', null, HELP[k])),
           h('span', { class: 'ls-stepper-ops' }, LIMIT[k].map((n) => h('button', { class: 'chip', 'aria-pressed': String(draft[k] === n), k: 'pl-' + k + '-' + n, 'data-plan': k + ':' + n, 'aria-label': L.time.NAMES[k] + ': ' + n + ' בלוקים', act: () => { draft[k] = n; ctx.redraw(); } }, num(n)))))),

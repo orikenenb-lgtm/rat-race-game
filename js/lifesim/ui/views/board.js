@@ -9,6 +9,7 @@ import { eur, PACK_LINE, SHIP_LINE, SHIP_NAME, HEDGE_LINE, LC_LINE } from '../..
 import { gbp, rateText as gbpRate, LIMIT_NAME, KEEP_NAME } from '../../content/fx.js';          // [ch13]
 import { PREM as cyPrem, LAB as cyLab } from '../../content/cycle.js';      // [ch21]
 import { pc as hdPc, MODE_NAME as HD_MODE, LIMIT_NAME as HD_LIMIT } from '../../content/holding.js';          // [ch19]
+import { pc as rmPc, inrText as rmInr, inr as rmInrN, MODEL_NAME as RM_MODEL, OV_NAME as RM_OV } from '../../content/remote.js';          // [ch20]
 import { pc as qlPc, yenText as qlYen, yen as qlYn, SRC_NAME as QL_SRC } from '../../content/quality.js';          // [ch18]
 import { LIMIT_NAME as VO_LIMIT, CT_NAME as VO_CT, pc as voPc, rateText as voRate, brl as voBrl } from '../../content/volatile.js';          // [ch17]
 import { FIN_NAME as SC_FIN, LEVEL_NAME as SC_LEVEL, KIND_CLAIM as SC_CLAIM, pc as scPc, rateText as scRate } from '../../content/scale.js';          // [ch15]
@@ -344,6 +345,7 @@ function sidePanels(ctx, bv) {
           h('button', { k: 'cm-buy-' + (v.mgr ? 'm' : 'o') + v.downBp, class: 'ls-link', disabledWhy: why || v.why, act: ready && !v.why ? () => ctx.propose('cm-buy', { n: of.n, mgr: v.mgr, down: v.downBp }) : null }, ' לפרט ולחתום…')))),
         h('div', { class: 'acts' }, !of.known ? h('button', { k: 'cm-check', disabledWhy: why || of.checkWhy, act: ready && !of.checkWhy ? () => ctx.propose('cm-set', { what: 'check' }) : null }, 'לבדוק הפניות…') : null, h('button', { k: 'cm-skip', class: 'ls-link', disabledWhy: why, act: act('cm-set', { what: 'skip' }) }, 'לוותר על ההצעה…'))) : null,
       cv.count.run > 0 || cv.count.alt > 0 || cv.result !== 0 ? h('p', { class: 'note' }, 'ספירה: ', num(Math.max(cv.count.run, cv.count.alt)), ' מתוך ', num(cv.count.need), ' חודשים ברצף · התוצאה במזומן של הנכס עד עכשיו: ', money(cv.result), '.') : null));
+  }
   if (bv.cy && bv.cy.on) {                                              // [ch21] chapter 21: the cycle — the line in Australia, what it asked for in the months that passed, capacity, the structure of costs, the reserve and the forward sales
     const yv = bv.cy, why = why0(ready), cn = yv.can, last = yv.last, bars = '▁▂▃▄▅▆▇█', spark = yv.past.slice(-24).map((x) => bars[Math.max(0, Math.min(7, Math.round((x.d - 5500) / 1000)))]).join(''), btn = (k, label, ok, spec, wy) => h('button', { k, class: 'ls-link', disabledWhy: why || (ok ? null : wy), act: ready && ok ? () => ctx.propose('cy-set', spec) : null }, label + '…');
     out.push(h('section', { class: 'ls-panel ls-cy', 'aria-labelledby': 'lsCyH', id: 'lsCy' },
@@ -385,6 +387,25 @@ function sidePanels(ctx, bv) {
         hv.loans.length ? h('div', null, h('h3', null, 'הלוואות בין החברות'), hv.loans.map((l) => h('p', { key: l.id }, l.aName, ' ← ', l.bName, ': ', money(l.p), ' ', btn('hd-repay-' + l.id, 'להחזיר', true, { what: 'repay', id: l.id, share: 10000 }, '')))) : null,
         h('div', { class: 'acts' }, btn('hd-mode', hv.mode === 'dep' ? 'לעבור למסגרת אשראי' : 'לחזור לפיקדונות', cn.mode, { what: 'mode' }, cn.whyMode), btn('hd-close', 'לסגור את החברה', cn.close, { what: 'close' }, 'אי אפשר לסגור עכשיו')),
         hv.count.run > 0 || hv.count.alt > 0 || hv.result !== 0 ? h('p', { class: 'note' }, 'ספירה: ', num(Math.max(hv.count.run, hv.count.alt)), ' מתוך ', num(hv.count.need), ' חודשים ברצף · התוצאה עד עכשיו, אחרי הקמה, עמלות ומס: ', money(hv.result), '.') : null) : null));
+  }
+  if (bv.rm && bv.rm.on) {                                              // [ch20] chapter 20: a remote team — the desk, the agency or direct hires, the handover, the overlap hours, the rupee
+    const rv = bv.rm, why = why0(ready), cn = rv.can, last = rv.last, btn = (k, label, ok, what, wy) => h('button', { k, class: 'ls-link', disabledWhy: why || (ok ? null : wy), act: ready && ok ? () => ctx.propose('rm-set', { what }) : null }, label + '…');
+    out.push(h('section', { class: 'ls-panel ls-rm', 'aria-labelledby': 'lsRmH', id: 'lsRm' },
+      h('h2', { id: 'lsRmH' }, 'צוות רחוק'),
+      h('p', null, rv.closed ? 'הצוות הרחוק נסגר' : rv.live ? 'צוות רחוק · ' + RM_MODEL[rv.model] : 'עוד אין צוות רחוק', ' · ', rmInr(rv.rate)),
+      h('p', { class: 'note' }, 'עבודה שנעשית באזור זמן אחר. הסוכנות עולה מרווח ופוטרת מחובות מעסיק; העסקה ישירה עולה פחות ודורשת הודעה מראש. מסמך מסירה קונה זמן, והחפיפה קובעת כמה בלוקים הצוות לוקח מהחודש.'),
+      !rv.live && !rv.closed ? h('div', null, h('h3', null, 'לפתוח צוות'), rv.sheets.openAg.length ? h('ul', { class: 'ls-lines' }, rv.sheets.openAg.map((t) => h('li', null, t))) : h('p', null, cn.why),
+        h('div', { class: 'acts' }, h('button', { k: 'rm-open-ag', disabledWhy: why || (cn.open ? null : cn.why), act: ready && cn.open ? () => ctx.propose('rm-open', { model: 'ag' }) : null }, 'לפתוח דרך סוכנות…'), h('button', { k: 'rm-open-di', disabledWhy: why || (cn.open ? null : cn.why), act: ready && cn.open ? () => ctx.propose('rm-open', { model: 'di' }) : null }, 'לפתוח בהעסקה ישירה…'))) : null,
+      rv.live ? h('div', null,
+        h('h3', null, 'הצוות'),
+        h('p', null, num(rv.n), ' אנשים · ', RM_OV[rv.ov], rv.ovN !== rv.ov ? ' (עובר ל' + RM_OV[rv.ovN] + ' בחודש הבא)' : '', ' · לוקח ', num(rv.blocks), rv.blocks === 1 ? ' בלוק' : ' בלוקים', ' בחודש', rv.given < rv.blocks ? ' · החודש אין מספיק בלוקים פנויים, והחפיפה קצרה מהצריך' : '', rv.lead.dip ? ' · ראש הצוות עזב, והמחליף עוד לא מוכן' : '', rv.owed > 0 ? ' · הודעה מראש שעוד לא שולמה ' + money(rv.owed) : ''),
+        last ? h('p', null, 'החודש האחרון — נמכרו ', num(Math.floor(last.sold / 100)), ' יחידות מתוך ', num(Math.floor(last.prod / 100)), ' שנעשו · עבודה חוזרת ', rmPc(last.err), ' · מכירות ', money(last.R), ' · תוצאה ', money(last.op), ' (', rmPc(last.margin), ' מהמכירות)', last.fail ? ' · מפרט שהובן אחרת' : '', last.fest ? ' · שבוע חג' : '') : h('p', null, 'עוד אין חודש מלא.'),
+        rv.flt ? h('p', { class: 'note' }, 'כסף שמוחזק ברופי: ', rmInrN(rv.flt.sen), ' (שווה ', money(rv.flt.ils), ')') : null,
+        h('div', { class: 'acts' }, btn('rm-hire', 'להוסיף איש צוות', cn.hire, 'hire', cn.whyHire), btn('rm-cut', 'לשחרר איש צוות', cn.cut, 'cut', cn.whyCut)),
+        h('h3', null, 'מסירה וחפיפה'),
+        h('p', null, rv.doc >= 2 ? 'תהליך מלא בתוקף' : rv.doc === 1 ? 'מסמך מסירה בתוקף' : rv.docs[1] != null ? 'מסמך המסירה נכתב, וההשפעה עוד לא התחילה' : 'אין מסמך מסירה'),
+        h('div', { class: 'acts' }, rv.docs[1] == null ? btn('rm-doc1', 'לכתוב מסמך מסירה', cn.doc1, 'doc1', cn.whyDoc1) : null, rv.docs[1] != null && rv.docs[2] == null ? btn('rm-doc2', 'לכתוב תהליך מלא', cn.doc2, 'doc2', cn.whyDoc2) : null, btn('rm-ov', rv.ovN === 'wide' ? 'לעבור לחפיפה קצרה' : 'לעבור לחפיפה רחבה', cn.ov, rv.ovN === 'wide' ? 'narrow' : 'wide', 'כבר ההסדר'), btn('rm-close', 'לסגור את הצוות', cn.close, 'close', 'אין צוות')),
+        rv.count.run > 0 || rv.count.alt > 0 || rv.result !== 0 ? h('p', { class: 'note' }, 'ספירה: ', num(Math.max(rv.count.run, rv.count.alt)), ' מתוך ', num(rv.count.need), ' חודשים ברצף · התוצאה עד עכשיו, אחרי הקמה, שכר, עמלות ומס: ', money(rv.result), '.') : null) : null));
   }
   if (bv.ql && bv.ql.on) {                                              // [ch18] chapter 18: quality — the line from Japan, the supplier, the returns, the reputation and the quality-control investment
     const qv = bv.ql, why = why0(ready), cn = qv.can, last = qv.last, btn = (k, label, ok, what, wy) => h('button', { k, class: 'ls-link', disabledWhy: why || (ok ? null : wy), act: ready && ok ? () => ctx.propose('ql-set', { what }) : null }, label + '…');

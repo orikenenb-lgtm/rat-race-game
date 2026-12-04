@@ -49,6 +49,7 @@ import * as scm from './scale.js';                                    // [ch15]
 import * as cmm from './commercial.js';                                 // [ch16]
 import * as vom from './volatile.js';                                 // [ch17]
 import * as qlm from './quality.js';                                  // [ch18]
+import * as rmm from './remote.js';                                   // [ch20]
 import { milestones } from '../advisor.js';
 import { stepMarket, stepFund, draw } from './invest.js';
 import { S, indexed, fmt } from '../money.js';
@@ -159,6 +160,8 @@ function storyCtx(st, choice, rec, card, followUp) {
     // v1.17 — chapter 18: quality (sim/quality.js). A card can start or stop the quality-control investment (`inv`: 0 | 1); signing, leaving, opening and closing are board decisions only (propose → confirm).   [ch18]
     cm: Object.freeze({ check: (slot) => cmm.check(st, Number.isInteger(slot) ? slot : cmm.firstReady(st)), mgr: (on) => cmm.setMgr(st, on === 'on'), cut: () => cmm.answer(st, 'cut'), hold: () => cmm.answer(st, 'hold'), skip: () => { const w = cmm.stateOf(st); return w ? cmm.skip(st, w.n) : { ok: false }; }, oskip: (slot) => { const i = Number.isInteger(slot) ? slot : cmm.firstReady(st); return i == null ? { ok: false } : cmm.letSkip(st, i); } }),
     ql: Object.freeze({ inv: (v) => qlm.setInv(st, Number(v) ? 1 : 0) }),
+    // v1.19 — chapter 20: a remote team (sim/remote.js). A card can set the overlap hours (`ov`: 'narrow' | 'wide'; paid once, from next month), plan for the festival week (`fest`) or give the lead a raise (`raise`: 0 | 1). Opening, hiring, cutting, writing the handover and closing are board decisions only (propose → confirm).   [ch20]
+    rm: Object.freeze({ ov: (mode) => rmm.setOv(st, mode === 'wide' ? 'wide' : 'narrow'), fest: () => rmm.planFest(st), raise: (v) => (Number(v) ? rmm.setRaise(st, 1) : { ok: true }) }),
     vo: Object.freeze({ reprice: (mode) => vom.reprice(st, mode === 'plus' ? 'plus' : 'cpi'), sweep: (bp) => vom.sweepSet(st, Number(bp) | 0), usd: (v) => vom.setFlag(st, 'usd', Number(v) ? 1 : 0), parc: (v) => vom.setFlag(st, 'parc', Number(v) ? 1 : 0) }),
     fr: Object.freeze({ std: (mode) => frm.setStd(st, mode === 'lean' ? 'lean' : 'full'), check: () => frm.licCheck(st), skip: () => { const w = frm.stateOf(st); return w ? frm.skip(st, w.n) : { ok: false }; }, opskip: () => frm.licSkip(st) }),
     // v1.14 — chapter 15: a big market (sim/scale.js). A card can set the legal reserve (`legal`: 0 | 200 | 500 bp of the sales), answer a claim (`claim`: 'settle' | 'fight') or turn the investor's offer down (`skipinv`). Steps, loans, investors, distributors, buying back and selling are board decisions only.   [ch15]

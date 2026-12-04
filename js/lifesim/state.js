@@ -22,6 +22,7 @@ import { net as voNet, bookNet as voBookNet, voProblems } from './sim/volatile.j
 import { net as qlNet, bookNet as qlBookNet, qProblems } from './sim/quality.js';      // [ch18]
 import { net as hdNet, bookNet as hdBookNet, hProblems } from './sim/holding.js';      // [ch19]
 import { net as cyNet, bookNet as cyBookNet, cProblems } from './sim/cycle.js';      // [ch21]
+import { net as rmNet, bookNet as rmBookNet, rmProblems } from './sim/remote.js';      // [ch20]
 import { net as frNet, bookNet as frBookNet, frProblems } from './sim/franchise.js';      // [ch14]      // [ch10]
 import { net as cmNet, bookNet as cmBookNet, cmProblems } from './sim/commercial.js';      // [ch16]      // [ch10]
 import { chapterOf, goalsFor } from './content/chapters/index.js';
@@ -163,8 +164,8 @@ export const assetsRealisable = (st) => (Array.isArray(st.assets) ? st.assets.re
  * next to the conservative one wherever a business is owned.
  */
 /** Properties and fund units (schema 5): what selling them today would leave, and what they cost. 0 for a life that owns none. */
-export const worldRealisable = (st) => (st.world ? propsRealisable(st) + fundRealisable(st) + exportNet(st) + famNet(st) + supNet(st) + recNet(st) + fxNet(st) + frNet(st) + scNet(st) + cmNet(st) + voNet(st) + qlNet(st) + hdNet(st) + cyNet(st) : 0);      // [ch16] + the commercial property after its mortgage and the deposits      // [ch15] + the legal reserve − the bank loan − what the investor paid in      // [ch14] − what is still owed to the brand owner  [ch13] + the pound positions      // [ch11] − what is deferred and still to be paid back      // [ch10] + the line from Spain      // [ch9] + the child's savings      // [ch8] + the orders abroad (receivables and goods, less advances owed back, signed)
-export const worldBook = (st) => (st.world ? propsBook(st) + fundBook(st) + exportBookNet(st) + famNet(st) + supBookNet(st) + recNet(st) + fxBookNet(st) + frBookNet(st) + scBookNet(st) + cmBookNet(st) + voBookNet(st) + qlBookNet(st) + hdBookNet(st) + cyBookNet(st) : 0);      // [ch16] [ch15]      // [ch14] [ch13] + the pound positions at book      // [ch11]      // [ch10]      // [ch9]      // [ch8]
+export const worldRealisable = (st) => (st.world ? propsRealisable(st) + fundRealisable(st) + exportNet(st) + famNet(st) + supNet(st) + recNet(st) + fxNet(st) + frNet(st) + scNet(st) + cmNet(st) + voNet(st) + qlNet(st) + hdNet(st) + cyNet(st) + rmNet(st) : 0);      // [ch16] + the commercial property after its mortgage and the deposits      // [ch15] + the legal reserve − the bank loan − what the investor paid in      // [ch14] − what is still owed to the brand owner  [ch13] + the pound positions      // [ch11] − what is deferred and still to be paid back      // [ch10] + the line from Spain      // [ch9] + the child's savings      // [ch8] + the orders abroad (receivables and goods, less advances owed back, signed)
+export const worldBook = (st) => (st.world ? propsBook(st) + fundBook(st) + exportBookNet(st) + famNet(st) + supBookNet(st) + recNet(st) + fxBookNet(st) + frBookNet(st) + scBookNet(st) + cmBookNet(st) + voBookNet(st) + qlBookNet(st) + hdBookNet(st) + cyBookNet(st) + rmBookNet(st) : 0);      // [ch16] [ch15]      // [ch14] [ch13] + the pound positions at book      // [ch11]      // [ch10]      // [ch9]      // [ch8]
 export const netWorth = (st) => st.household.cash + assetsRealisable(st) + worldRealisable(st) - liabilities(st);
 export const netWorthBook = (st) => st.household.cash + assetsBook(st) + worldBook(st) - liabilities(st);
 
@@ -391,6 +392,7 @@ export function problems(st) {
     for (const m of qProblems(st)) bad(m);                         // [ch18]
     for (const m of hProblems(st)) bad(m);                         // [ch19]
     for (const m of cProblems(st)) bad(m);                         // [ch21]
+    for (const m of rmProblems(st)) bad(m);                        // [ch20]
     for (const m of frProblems(st)) bad(m);                        // [ch14] the pound positions: records, the ledger accounts the hard year: its record, what is deferred, the ledger account
     for (const m of supplyProblems(st)) bad(m);                    // [ch10] the line from Spain: its record, the orders, the ledger accounts
     for (const m of exportProblems(st)) bad(m);                    // [ch8] the orders abroad: records, euro, the ledger accounts

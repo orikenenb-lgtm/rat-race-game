@@ -18,6 +18,7 @@ import { currencyLine as voLine } from './volatile.js';      // [ch17]
 import { currencyLine as qlLine } from './quality.js';      // [ch18]
 import { currencyLine as hdLine } from './holding.js';      // [ch19]
 import { currencyLine as cyLine } from './cycle.js';      // [ch21]
+import { currencyLine as rmLine } from './remote.js';      // [ch20]
 import { pay } from './credit.js';
 import { unitOf } from './partnership.js';
 import { note } from './util.js';
@@ -108,7 +109,7 @@ export function currencyBook(st) {
   return [
     { cur: 'EUR', name: 'יורו', long: eurR ? toLocal(eurLong, eurR) : 0, short: eurR ? toLocal(eurShort, eurR) : 0, hedged: eurR ? toLocal(eurHedged, eurR) : 0, net: eurR ? (eurNet >= 0 ? toLocal(eurNet, eurR) : -toLocal(-eurNet, eurR)) : 0 },
     { cur: 'GBP', name: 'לירה שטרלינג', long: w ? toLocal(ex.long + ex.held, r) : 0, short: w ? toLocal(ex.short, r) : 0, hedged: w ? w.hed.filter((h) => h.open).reduce((s, h) => s + toLocal(h.gbp, r), 0) : 0, net: ex.base },
-  ].concat(voLine(st) ? [voLine(st)] : []).concat(qlLine(st) ? [qlLine(st)] : []).concat(hdLine(st) ? [hdLine(st)] : []).concat(cyLine(st) ? [cyLine(st)] : []);      // [ch21]      // [ch19]      // [ch17] the money held in the branch in Brazil is one more line of the book
+  ].concat(voLine(st) ? [voLine(st)] : []).concat(qlLine(st) ? [qlLine(st)] : []).concat(hdLine(st) ? [hdLine(st)] : []).concat(cyLine(st) ? [cyLine(st)] : []).concat(rmLine(st) ? [rmLine(st)] : []);      // [ch21]      // [ch19]      // [ch17] the money held in the branch in Brazil is one more line of the book
 }
 
 /* ------------------------------------------------------------------ the line */

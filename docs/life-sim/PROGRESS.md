@@ -1145,10 +1145,19 @@ Worktree `/home/claude/wt-life-ch`. No chapter content; not pushed, no PR, not d
 - Tests: tests/lifesim_ch19.test.mjs; balance in 03-ECONOMY. Gaps: chapters 5, 6, 12, 16 stand-ins; the meeting-room save (`meet_hd`) needs them built.
 - Balance gaps (200 seeds): careful middle 68-86 on some tracks, steady poor 16-43, greedy middle career+ 16; see 03-ECONOMY.
 
+## life-ch20 — chapter 20 "צוות רחוק" (branch `work/life-ch20` from `work/life-ch18`, rules 6; not pushed, flag `lifesim` still off)
+
+- Engine `sim/remote.js` (+ leaf `sim/remote_cost.js`, state `world.rm`, clock item `rm-month`): a team in India, hired through an agency (wage + margin, 1-month notice) or directly (employer costs, payroll service, 2-month notice); output in delivered units with hashed quality variance; rupee payroll and a 2-month float through the fx helpers; the lead leaves at a hashed month (a raise helps).
+- Time: management is charged in time blocks (`time.js`, never the last free block; a missing block adds to the failure chance); a handover document (2 levels, 2-month lag) lowers blocks and errors; a wide overlap window cuts errors and costs one block until the process is written.
+- Interactions: business revenue (margin and units), arrangement (notice is an obligation), non-bank credit (monthly result is income), fx book (INR line). Probes: hire/fire loops, process toggling and reload re-rolls cannot make money (tests K, L, M).
+- Goals `content/chapters/ch20.js`: 6, need 5, `must` = `rmrun` (12 months, enough units, at most one block, or the open way); words `content/remote.js`; board panel `ls-rm`; square 19 (generic ring); decisions `rm-open` / `rm-set`.
+- Story: 14 base + 5 follow-ups (`events/ch20_*.js`), condition `rm:<name>`, number `rmRun`, effect `{rm:[…]}` (CONTRACT-story v1.19). 3D: four meeting-room/office cards (agency `buyer-m`, lead `local-m`, mentor, aged hero in the first call).
+- Tests: tests/lifesim_ch20.test.mjs (189); balance in 03-ECONOMY. Gaps: chapters 5, 6, 12, 16, 19 stand-ins (meet_rm save skipped where absent).
+
 ## life-ch21 — chapter 21 "מחזור" (branch `work/life-ch21` from `work/life-ch19`, rules 6; not pushed, flag `lifesim` still off)
 
 - Engine `sim/cycle.js` (state `world.cy`, clock item `cy-month`): an AUD line whose demand follows a hashed multi-year cycle (only lived months are shown); capacity steps, fixed vs variable costs (lease/staff vs by use/contractors), a locked reserve fund (AUD), forward sales at a discount; ledger kinds `cycle`.
 - Interactions: arrangement (no new commitments; fund and capacity count at a haircut), fx book (AUD line), non-bank credit (monthly profit is income); holding cash only read-only (no coupling).
 - Goals `content/chapters/ch21.js`: 6, need 4, `must` = `cylesson`; words `content/cycle.js`; board panel `ls-cy`; square 23 (generic ring); decision `cy-set`.
-- Story: 13 base + 5 follow-ups (`events/ch21_*.js`), condition `cy:<name>` (CONTRACT-story v1.19). 3D: three meeting-room cards (builder `buyer-m`, hotel buyer `realtor-f`, mentor).
+- Story: 13 base + 5 follow-ups (`events/ch21_*.js`), condition `cy:<name>` (CONTRACT-story v1.20). 3D: three meeting-room cards (builder `buyer-m`, hotel buyer `realtor-f`, mentor).
 - Tests: tests/lifesim_ch21.test.mjs (153); balance in 03-ECONOMY. Gaps: chapters 5, 6, 12, 16, 20 stand-ins; careful middle above 70 on several tracks; the meeting-room save `meet_cy` needs them built.

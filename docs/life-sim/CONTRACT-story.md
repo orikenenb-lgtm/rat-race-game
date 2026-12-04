@@ -328,6 +328,10 @@ those are board decisions (`home-buy`, `home-refi`, `home-sell`, …) with a pro
 
 No new effect: the cards of chapter 19 only read the holding. Conditions `hd:<name>` (js/lifesim/story.js `hdTest`): `none`, `on`, `closed`, `sub`, `nosub`, `eu`, `uk`, `br`, `nobr`, `low` (an entity under its buffer), `idle`, `trapped`, `frozen`, `central`, `loan`, `line`, `dep`, `profit`, `loss`, `cash`, `owed`. All transfers are board decisions (`hd-set`, propose → confirm → apply, sim/holding.js); a card never moves money.
 
-## 25. Addendum v1.19 — the cycle, chapter 21 (no schema change; nothing above changed)
+## 25. Addendum v1.19 — a remote team, chapter 20 (no schema change; nothing above changed)
+
+`ctx.rm` (js/lifesim/sim/remote.js) = `{ov, fest, raise}`. A card names it with the effect `{rm: ['ov', 'wide'|'narrow']}` (the overlap window, applies from the next month, one sync fee), `{rm: ['fest']}` (plan ahead for the festival week) or `{rm: ['raise', 1]}` (a raise for the team lead, which lifts the chance that the lead stays); a refusal changes nothing. Conditions `rm:<name>` (`desk`, `nodesk`, `closed`, `ag`, `di`, `team`, `big`, `docs`, `nodocs`, `wide`, `narrow`, `ask`, `raised`, `gone`, `fest`, `miss`, `rework`, `clean`, `busy`, `loss`, `profit`, `rupeeup`, `rupeedown`) and the number `rmRun` (months in the current streak). Every condition reads state only; the hash-only rule holds (a reload re-rolls nothing).
+
+## 26. Addendum v1.20 — the cycle, chapter 21 (no schema change; nothing above changed)
 
 No new effect. Conditions `cy:<name>` (js/lifesim/story.js `cyTest`): `none`, `on`, `closed`, `boom`, `down`, `quiet`, `full`, `fund`, `rule`, `norule`, `fixed`, `var`, `big`, `contract`, `free`, `loss`, `profit`, `owed`, `phase`, `past`, `young`. All money moves are board decisions (`cy-set`, propose → confirm → apply, sim/cycle.js); a card never moves money.

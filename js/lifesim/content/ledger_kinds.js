@@ -28,6 +28,7 @@ export const LEDGER_KINDS = Object.freeze({
   commercial: 'נכס מסחרי', 'commercial-buy': 'נכס מסחרי — קנייה', 'commercial-sale': 'נכס מסחרי — מכירה', 'commercial-let': 'נכס מסחרי — שוכר חדש', 'commercial-loan': 'משכנתה מסחרית',      // [ch16]
   cycle: 'מחזור — הקו באוסטרליה',      // [ch21]
   holding: 'מרכז — חברת האחזקות', 'holding-fee': 'מרכז — ניהול, ביקורת ועמלות', 'holding-move': 'מרכז — העברות בין הישויות',      // [ch19]
+  remote: 'צוות רחוק', 'remote-fee': 'צוות רחוק — עמלות, גיוס והסדרים', 'remote-float': 'צוות רחוק — כסף ברופי',      // [ch20]
   test: 'בדיקה פנימית',
 });
 export const OTHER = 'תנועה אחרת';
