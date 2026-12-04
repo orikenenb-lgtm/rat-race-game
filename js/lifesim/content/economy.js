@@ -313,6 +313,30 @@ export const ECON = Object.freeze({
       dip: { dipBp: 450, dipLoseBp: 2800, dur: 2 },
       goal: { months: 12, repBp: 8000, altBp: 300, trail: 6, marginBp: 1200, marginMonths: 6, warrBp: 400, warrMonths: 6 },
     },
+    // chapter 19 (sim/holding.js) [ch19]: a holding company in Singapore and the cash of a group across countries — GAME ASSUMPTIONS, not law, tax or advice; every amount is relative to the household's own month (`unit`) at the opening of the holding.
+    //   cur     the currencies: a hashed path from the seed in ppm of agorot per minor unit (band = start), a monthly walk that leans back (pullBp), never outside loBp..hiBp of the start; spreadBp is paid on every conversion
+    //   set     the holding: setupBp once + lawBp; each subsidiary (a branch with its own cash in its own money): subBp + subLawBp; the yearly cost: adminBp a month + subAdminBp per subsidiary + auditBp every 12 months
+    //   ent     the entities: costBp of the unit a month (in its own money, at the opening rate, indexed), the subsidiaries' revenue = cost x (1 + mBp +- wobBp) after a ramp; one rule of withholding per route (whtBp)
+    //   buf     the liquidity buffer of an entity: depM months of its costs with the money in short-term deposits, lineM with a credit line; capM = the most cash an entity may be given for a business reason (months of costs)
+    //   rt      the routes: capital in/back (capBp, retBp), a dividend up (the entity's whtBp), a dividend home (homeBp of tax), an intercompany loan (loanBp, then docBp a year of the principal), an urgent cover (urgentBp) or from the line (lineBp)
+    //   tr      the treasury: deposits pay depBp a month on cash above the buffer; a credit line (limit = limM months of the group's costs, commitment lineFeeBp a month of the limit) covers a short month; changing costs swBp of the unit and holds lockM months
+    //   ep      trapped cash in Brazil: a hashed episode (startBp a month; freezeBp of them a full stop, else only tightBp of the cash may leave in a month); fz: one pool holding more than concBp of the group's cash, a hashed review freezes the group's transfers (bp a month, dur months, feeBp of the unit a month)
+    //   goal    the lesson: `months` in a row with every entity at its buffer, the group's idle cash within idleBp of a month of its costs and no urgent cover - or the lean way: no shortfall for `months` and a positive operating result
+    hd: {
+      cur: {
+        SGD: { band: [2400000, 3000000, 100000], loBp: 8200, hiBp: 12200, name: 'דולר סינגפורי' }, EUR: { band: [3800000, 4400000, 100000], loBp: 8000, hiBp: 12500, name: 'יורו' },
+        GBP: { band: [4500000, 5100000, 100000], loBp: 8000, hiBp: 12500, name: 'לירה שטרלינג' }, BRL: { band: [600000, 760000, 20000], loBp: 6500, hiBp: 14000, name: 'ריאל ברזילאי' },
+        noiseBp: 230, pullBp: 300, spreadBp: 100,
+      },
+      set: { setupBp: 15000, lawBp: 800, subBp: 5000, subLawBp: 400, adminBp: 250, subAdminBp: 120, auditBp: 6000, hairBp: 3000 },
+      ent: { sg: { costBp: 300, whtBp: 0 }, eu: { costBp: 6000, mBp: 1800, wobBp: 1400, whtBp: 500 }, uk: { costBp: 5000, mBp: 1500, wobBp: 1800, whtBp: 0 }, br: { costBp: 4000, mBp: 3000, wobBp: 2800, whtBp: 1000 }, ramp: [4000, 7000, 9000], seasonBp: 600 },
+      buf: { depM: 2, lineM: 1, capM: 4 },
+      rt: { capBp: 50, retBp: 50, homeBp: 2500, loanBp: 40, docBp: 80, urgentBp: 250, lineBp: 80, minBp: 1000 },
+      tr: { depBp: 12, limM: 3, lineFeeBp: 25, swBp: 150, lockM: 3 },
+      ep: { startBp: 450, freezeBp: 3000, tightBp: 2500, dur: [2, 4] },
+      fz: { concBp: 7000, bp: 900, dur: 2, feeBp: 120, minUnits: 3 },
+      goal: { months: 12, idleBp: 25000, marginBp: 1000, marginMonths: 6, homeUnits: 3 },
+    },
     // chapter 9 (sim/family.js, sim/family_cost.js): a household with a child. GAME ASSUMPTIONS, not law or advice; the shekel amounts are in shekels (indexed to prices), the rest relative to the household's own month (`unit`).   [ch9]
     //   bands   the child's monthly cost by age in months (`to` = the first month of the next band): a baby, daycare, kindergarten, school; `blocks` = the time blocks the child takes from the month;  lifeBp = by lifestyle
     //   leave   parental leave: up to `maxMonths` months, booked while the child is younger than `maxAge` months, from next month; the pay slip is `payBp` of the usual gross in those months (reduced income, no illness)

@@ -23,6 +23,8 @@ import { CH15_FOLLOWUPS } from './ch15_followups.js'; // [ch15]
 import { CH17_BASE } from './ch17_base.js'; // [ch17]
 import { CH17_FOLLOWUPS } from './ch17_followups.js'; // [ch17]
 import { CH18_BASE } from './ch18_base.js'; // [ch18]
+import { CH19_BASE } from './ch19_base.js'; // [ch19]
+import { CH19_FOLLOWUPS } from './ch19_followups.js'; // [ch19]
 import { CH18_FOLLOWUPS } from './ch18_followups.js'; // [ch18]
 import { CH14_BASE } from './ch14_base.js'; // [ch14]
 import { CH14_FOLLOWUPS } from './ch14_followups.js'; // [ch14]
@@ -30,5 +32,5 @@ import { CH13_FOLLOWUPS } from './ch13_followups.js'; // [ch13]
 import { CH7_FOLLOWUPS } from './ch7_followups.js'; // [ch7]
 import { DREAM_THREAD } from './dream.js';
 
-export const LATER_EVENTS = Object.freeze([...CH2_BASE, ...CH2_FOLLOWUPS, ...CH3_BASE, ...CH3_FOLLOWUPS, ...CH4_BASE, ...CH4_FOLLOWUPS, ...CH7_BASE, ...CH7_FOLLOWUPS, ...CH8_BASE, ...CH8_FOLLOWUPS, ...CH9_BASE, ...CH9_FOLLOWUPS, ...CH10_BASE, ...CH10_FOLLOWUPS, ...CH11_BASE, ...CH11_FOLLOWUPS, ...CH13_BASE, ...CH13_FOLLOWUPS, ...CH14_BASE, ...CH14_FOLLOWUPS, ...CH15_BASE, ...CH15_FOLLOWUPS, ...CH17_BASE, ...CH17_FOLLOWUPS, ...CH18_BASE, ...CH18_FOLLOWUPS, ...DREAM_THREAD]);      // [ch8] [ch10] [ch11] [ch13]
+export const LATER_EVENTS = Object.freeze([...CH2_BASE, ...CH2_FOLLOWUPS, ...CH3_BASE, ...CH3_FOLLOWUPS, ...CH4_BASE, ...CH4_FOLLOWUPS, ...CH7_BASE, ...CH7_FOLLOWUPS, ...CH8_BASE, ...CH8_FOLLOWUPS, ...CH9_BASE, ...CH9_FOLLOWUPS, ...CH10_BASE, ...CH10_FOLLOWUPS, ...CH11_BASE, ...CH11_FOLLOWUPS, ...CH13_BASE, ...CH13_FOLLOWUPS, ...CH14_BASE, ...CH14_FOLLOWUPS, ...CH15_BASE, ...CH15_FOLLOWUPS, ...CH17_BASE, ...CH17_FOLLOWUPS, ...CH18_BASE, ...CH19_BASE, ...CH19_FOLLOWUPS, ...CH18_FOLLOWUPS, ...DREAM_THREAD]);      // [ch8] [ch10] [ch11] [ch13]
 export { CH2_BASE, CH2_FOLLOWUPS, CH3_BASE, CH3_FOLLOWUPS, CH4_BASE, CH4_FOLLOWUPS, CH7_BASE, CH7_FOLLOWUPS, CH8_BASE, CH8_FOLLOWUPS, CH9_BASE, CH9_FOLLOWUPS, CH10_BASE, CH10_FOLLOWUPS, DREAM_THREAD };

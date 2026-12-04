@@ -50,6 +50,7 @@ import { activeBusiness as fxBiz } from './sim/business.js';      // [ch13]
 import { usdAt as usdAtS } from './sim/franchise.js';      // [ch15]
 import { stateOf as scState, view as scView, lessonRun as scRunN } from './sim/scale.js';      // [ch15]
 import { stateOf as qlState, view as qlView, lessonRun as qlRunN } from './sim/quality.js';      // [ch18]
+import { stateOf as hdState, view as hdView } from './sim/holding.js';      // [ch19]
 import { stateOf as voState, view as voView, lessonRun as voRunN, rateAt as voRateAt } from './sim/volatile.js';      // [ch17]
 import { stateOf as frState, currentOffer as frOffer, currentOp as frOp, view as frView } from './sim/franchise.js';      // [ch14]
 import { famOf, kidAge, activePolicy, activeSupport, planParts, inGap } from './sim/family.js';      // [ch9]
@@ -155,6 +156,14 @@ const qlTest = (st, a) => { const w = qlState(st); if (!w) return false; const v
     case 'inv': return !!w.inv; case 'noinv': return v.live && !w.inv; case 'matured': return !!v.inv && v.inv.matured; case 'bad': return !!l && l.d >= 600; case 'clean': return !!l && l.d <= 300; case 'late': return !!l && l.late; case 'short': return !!l && l.short; case 'dip': return v.dip;
     case 'high': return w.rep >= 6500; case 'low': return w.rep < 4000; case 'rising': return !!l && l.dRep > 0; case 'falling': return !!l && l.dRep < 0; case 'ret': return !!l && l.R > 0 && l.ret * 50 >= l.R; case 'yenup': return v.rate * 100 >= v.rate0 * 108; case 'yendown': return v.rate * 100 <= v.rate0 * 92;
     default: throw new Error('story: unknown ql condition ' + a); } };
+/** [ch19] chapter 19 conditions: hd:none (no holding yet) · hd:on (it runs) · hd:closed · hd:sub (a branch runs) · hd:nosub (the holding runs with no branch) · hd:eu | hd:uk | hd:br (that branch runs) · hd:nobr (the holding runs, Brazil does not) · hd:low (an entity is under its buffer) · hd:idle (more idle cash than the goal allows)
+ *  · hd:trapped (money is stuck in Brazil) · hd:frozen (the group's transfers are frozen) · hd:central (one pool holds 70 % or more of the group's cash) · hd:loan (an intercompany loan is open) · hd:line (credit line) · hd:dep (deposits) · hd:profit | hd:loss (last month's result) · hd:cash (the group holds a month of costs or more) · hd:owed (an unpaid bill) */
+const hdTest = (st, a) => { const w = hdState(st); if (!w) return false; const v = hdView(st), l = v.last, on = v.live, br = v.ents.find((e) => e.id === 'br');
+  switch (a) { case 'none': return !on && !v.closed; case 'on': return on; case 'closed': return v.closed; case 'sub': return on && v.ents.some((e) => e.id !== 'sg' && e.open); case 'nosub': return on && !v.ents.some((e) => e.id !== 'sg' && e.open);
+    case 'eu': case 'uk': case 'br': return on && v.ents.find((e) => e.id === a).open; case 'nobr': return on && !br.open; case 'low': return on && v.ents.some((e) => e.open && e.below); case 'idle': return !!l && !l.idleOk; case 'trapped': return on && br.open && br.cash > 0 && v.limit !== 'normal';
+    case 'frozen': return v.frozen; case 'central': return on && v.poolBp >= 7000 && v.total > 0; case 'loan': return v.loans.length > 0; case 'line': return on && v.mode === 'line'; case 'dep': return on && v.mode === 'dep'; case 'profit': return !!l && l.op > 0; case 'loss': return !!l && l.op < 0;
+    case 'cash': return on && v.total >= v.cost; case 'owed': return on && v.ents.some((e) => e.owed > 0);
+    default: throw new Error('story: unknown hd condition ' + a); } };
 /** [ch17] chapter 17 conditions: vo:branch (the branch runs) · vo:nobranch · vo:sold · vo:freeze (transfers are frozen) · vo:tight (a tighter limit) · vo:notice (a freeze or a tighter limit is announced for next month) · vo:ctl (any of the three) · vo:hot (prices rose 1.5 % or more this month) · vo:calm (less than 1 %)
  *  · vo:drop (the real fell 3 % or more over two months) · vo:stale (the price list is 7 % or more below the index) · vo:ct (a contract with a local customer) · vo:noct · vo:stuck (plain reais in the branch worth a month of the household or more) · vo:dep (a deposit tied to the index) · vo:nodep
  *  · vo:sweep (a standing monthly transfer) · vo:usd (the supplier is paid by the dollar) · vo:parc (customers pay in instalments) · vo:sent (money was sent home at least once) · vo:real (last month's real profit was positive). Number: voRun (months in a row toward the chapter's lesson). */
@@ -263,6 +272,7 @@ function atom(c, st, S, x) {
     case 'fx': return fxTest(st, a);                                    // [ch13]
     case 'sc': return scTest(st, a);                                    // [ch15]
     case 'vo': return voTest(st, a);                                    // [ch17]
+    case 'hd': return hdTest(st, a);                                    // [ch19]
     case 'ql': return qlTest(st, a);                                    // [ch18]
     case 'fr': return frTest(st, a);                                    // [ch14]
     case 'fam': return famTest(st, a);                                  // [ch9]

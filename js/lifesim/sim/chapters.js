@@ -38,6 +38,7 @@ import { unitOf } from './partnership.js';      // [ch10]
 import { start as recStart, through as recThrough, ready as recReady, stateOf as recState } from './recession.js';      // [ch11]
 import { start as fxStart, lessonRun as fxRun, lessonDone as fxDone, paidInvoices as fxPaidN, monthPaid as fxPaid, stateOf as fxState, result as fxResult } from './fx.js';      // [ch13]
 import { start as scStart, lessonRun as scRun, lessonDone as scDone, monthPaid as scPaid, result as scResult, claimsHandled as scClaims, legalHeld as scLegal, months as scMonths, stateOf as scState } from './scale.js';      // [ch15]
+import { start as hdStart, lessonDone as hdDone, marginRun as hdMargin, homeUnits as hdHome, incomeFor as hdIncome, stateOf as hdState, lessonRun as hdRun } from './holding.js';      // [ch19]
 import { start as qlStart, lessonDone as qlDone, marginRun as qlMargin, warrRun as qlWarr, lessonRun as qlRun, incomeFor as qlIncome, stateOf as qlState } from './quality.js';      // [ch18]
 import { start as voStart, lessonRun as voRun, lessonDone as voDone, incomeFor as voIncome, sentLately as voSent, priceRun as voPrice, holdRun as voHold, stateOf as voState } from './volatile.js';      // [ch17]
 import { start as frStart, lessonRun as frRun, lessonDone as frDone, monthPaid as frPaid, result as frResult, months as frMonths, stateOf as frState } from './franchise.js';      // [ch14]
@@ -95,6 +96,9 @@ const HOLDS = {
   scgrow: (st) => scDone(st),                                      // [ch15] chapter 15 (sim/scale.js): the `must` goal — twelve months of sales abroad at three times the household's month with the loan's covenants and the investor's milestone kept, or at one and a half times with no outside money and no claim waiting
   voreal: (st) => voDone(st),                                      // [ch17] chapter 17 (sim/volatile.js): the `must` goal — twelve months of a positive real profit in the branch with three household months sent home, or with the money held in a deposit tied to the index
   qrep: (st) => qlDone(st),                                        // [ch18] chapter 18 (sim/quality.js): the `must` goal — twelve months with the reputation high under a running long-term contract, or the open way with returns kept low
+  hdlesson: (st) => hdDone(st),                                    // [ch19] chapter 19 (sim/holding.js): the `must` goal — twelve months with every entity at its buffer and little idle cash, or the lean way without a shortfall
+  hdmargin: (st, g) => hdMargin(st) >= g.months,                   // [ch19] the group's operating margin held for months in a row
+  hdhome: (st, g) => hdHome(st) >= g.homeUnits * 100,              // [ch19] profit brought home, in units of the month
   qmargin: (st, g) => qlMargin(st) >= g.months,                    // [ch18] the line's operating margin held for months in a row
   qwarr: (st, g) => qlWarr(st) >= g.months,                        // [ch18] returns and warranty kept small for months in a row
   voprice: (st, g) => voPrice(st) >= g.months,      // [ch17] the price list stayed close to the index for months in a row
@@ -131,6 +135,7 @@ export function updateChapters(st, netSalary, missedNow, more = {}) {
     return out;
   }
   if (w.opened[15] != null) scStart(st);                           // [ch15] the scale record (once)
+  if (w.opened[19] != null) hdStart(st);                           // [ch19] the holding record (once)
   if (w.opened[18] != null) qlStart(st);                           // [ch18] the quality record (once)
   if (w.opened[17] != null) voStart(st);                           // [ch17] the volatile-market record (once)
   if (w.opened[14] != null) frStart(st);                           // [ch14] the franchise record (once)
@@ -143,7 +148,7 @@ export function updateChapters(st, netSalary, missedNow, more = {}) {
   gw.c.clean = now.clean ? gw.c.clean + 1 : 0;
   if (mo.rent || biz) gw.c.second += 1;
   if (mo.abroad) gw.c.abroad += 1;
-  if ((netSalary > 0 ? 1 : 0) + (biz ? 1 : 0) + (mo.rent ? 1 : 0) + (xpPaid(st) ? 1 : 0) + (supPaid(st) ? 1 : 0) + (fxPaid(st) ? 1 : 0) + (frPaid(st) ? 1 : 0) + (scPaid(st) ? 1 : 0) + (voIncome(st) > 0 ? 1 : 0) + (qlIncome(st) > 0 ? 1 : 0) >= 2) gw.c.sources += 1;      // [ch8] an order abroad that paid this month is a source   [ch10] and so is the line from Spain that sold      // [ch17] money sent home from the branch is an income source (stuck money is not)
+  if ((netSalary > 0 ? 1 : 0) + (biz ? 1 : 0) + (mo.rent ? 1 : 0) + (xpPaid(st) ? 1 : 0) + (supPaid(st) ? 1 : 0) + (fxPaid(st) ? 1 : 0) + (frPaid(st) ? 1 : 0) + (scPaid(st) ? 1 : 0) + (voIncome(st) > 0 ? 1 : 0) + (qlIncome(st) > 0 ? 1 : 0) + (hdIncome(st) > 0 ? 1 : 0) >= 2) gw.c.sources += 1;      // [ch8] an order abroad that paid this month is a source   [ch10] and so is the line from Spain that sold      // [ch17] money sent home from the branch is an income source (stuck money is not)
   // one strong source: what work and business brought this month covered everything the household spent, 1.2 times over
   const sg = ch.goals.find((g) => g.strong4); if (sg && v4(st)) { const earned = netSalary + (more.bizNet | 0), spent = spentIn(st, st.month); if (earned > 0 && earned * 10000 >= spent * sg.strong4.bp) gw.c.strong = (gw.c.strong | 0) + 1; }
   if (mo.delegated || (w.bizProfit === st.month)) gw.c.lead += 1;
@@ -173,6 +178,10 @@ export function markBusiness(st, ran, profit) {
 }
 
 const PROGRESS = {
+  hdlesson: (st, g) => { const w = hdState(st), have = hdRun(st); return { have, need: g.months, unit: 'months', progress: w && w.on ? `חודשים ברצף: ${Math.min(have, g.months)} מתוך ${g.months}` + (w.last ? (w.last.buffered ? ' · בכל ישות יש כרית' : ' · יש ישות מתחת לכרית') + (w.last.idleOk ? '' : ' · יש מזומן פנוי רב מדי') : '') : 'עוד אין חברת אחזקות',      // [ch19]
+    counts: `נספרים ${g.months} חודשים ברצף שבהם בכל ישות בקבוצה יש כרית ביטחון (חודשיים של עלויות עם פיקדונות, חודש עם מסגרת אשראי), המזומן הפנוי מעל הכריות עד ${g.idlePct}% מעלויות של חודש של הקבוצה, ואין חשבון שלא שולם או כיסוי דחוף של הבעלים; או ${g.months} חודשים ברצף בלי חוסר באף ישות, כשהקבוצה מרוויחה. חודש שלא עומד בזה מאפס את הרצף. נשאר לתמיד.` }; },
+  hdmargin: (st, g) => { const have = hdMargin(st); return { have, need: g.months, unit: 'months', progress: `חודשים ברצף עם רווח של ${g.marginPct}% ומעלה מההכנסות: ${Math.min(have, g.months)} מתוך ${g.months}`, counts: `נספרים ${g.months} חודשים ברצף שבהם הרווח של הקבוצה, אחרי עלויות, ניהול, ביקורת, עמלות וריבית, הוא לפחות ${g.marginPct}% מההכנסות של החודש. נשאר לתמיד.` }; },
+  hdhome: (st, g) => { const have = hdHome(st); return { have, need: g.homeUnits * 100, unit: 'pct', progress: `הגיע הביתה: ${Math.min(Math.floor(have / 100), g.homeUnits)} מתוך ${g.homeUnits} חודשי הוצאות`, counts: `נספר רווח שהגיע מהקבוצה לחשבון, אחרי ניכוי במקור, מס ועמלות: ${g.homeUnits} חודשי הוצאות של הבית בסך הכול. החזר הון שהוזרם לא נספר. נשאר לתמיד.` }; },
   qrep: (st, g) => { const w = qlState(st), have = qlRun(st); return { have, need: g.months, unit: 'months', progress: w ? `חודשים ברצף: ${Math.min(have, g.months)} מתוך ${g.months} · המוניטין עכשיו ${Math.round(w.rep / 100)} מתוך 100` + (w.ct ? ' · חוזה ארוך פועל' : ' · אין חוזה ארוך') : 'עוד אין קו יפני',      // [ch18]
     counts: `נספרים ${g.months} חודשים ברצף שבהם המוניטין של העסק הוא ${Math.round(g.repBp / 100)} מתוך 100 ומעלה בזמן שחוזה ארוך עם ספק פועל; או ${g.months} חודשים ברצף בלי חוזה ארוך שבהם ההחזרות מלקוחות, בממוצע של שישה חודשים, נשארות מתחת ל־${Math.round(g.altBp / 100)}% מהמכירות והקו מרוויח. חודש שלא עומד בזה מאפס את הרצף. נשאר לתמיד.` }; },
   qmargin: (st, g) => { const have = qlMargin(st); return { have, need: g.months, unit: 'months', progress: `חודשים ברצף עם רווח של ${g.marginPct}% ומעלה מהמכירות: ${Math.min(have, g.months)} מתוך ${g.months}`, counts: `נספרים ${g.months} חודשים ברצף שבהם הרווח התפעולי של הקו, אחרי סחורה, החזרות, אחריות ועלויות, הוא לפחות ${g.marginPct}% מהמכירות של החודש. נשאר לתמיד.` }; },

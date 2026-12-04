@@ -7,6 +7,7 @@ import { renderStoryCard } from './story.js';
 import { trackName, pct, TRACK_TEXT, MONTHS_NAME } from '../../content/home.js';          // [ch7]
 import { eur, PACK_LINE, SHIP_LINE, SHIP_NAME, HEDGE_LINE, LC_LINE } from '../../content/export.js';          // [ch8]
 import { gbp, rateText as gbpRate, LIMIT_NAME, KEEP_NAME } from '../../content/fx.js';          // [ch13]
+import { pc as hdPc, MODE_NAME as HD_MODE, LIMIT_NAME as HD_LIMIT } from '../../content/holding.js';          // [ch19]
 import { pc as qlPc, yenText as qlYen, yen as qlYn, SRC_NAME as QL_SRC } from '../../content/quality.js';          // [ch18]
 import { LIMIT_NAME as VO_LIMIT, CT_NAME as VO_CT, pc as voPc, rateText as voRate, brl as voBrl } from '../../content/volatile.js';          // [ch17]
 import { FIN_NAME as SC_FIN, LEVEL_NAME as SC_LEVEL, KIND_CLAIM as SC_CLAIM, pc as scPc, rateText as scRate } from '../../content/scale.js';          // [ch15]
@@ -299,6 +300,26 @@ function sidePanels(ctx, bv) {
         h('div', { class: 'acts' }, [0, ...sv.legal.levels].map((b) => h('button', { k: 'sc-legal-' + b, disabledWhy: why, act: sv.legal.bp === b ? null : act('sc-set', { what: 'legal', value: b }) }, (b ? scPc(b) : 'בלי קרן') + (sv.legal.bp === b ? ' (עכשיו)' : '') + '…')), sv.legal.bal > 0 ? h('button', { k: 'sc-release', class: 'ls-link', disabledWhy: why, act: act('sc-set', { what: 'release' }) }, 'להחזיר את הקרן לחשבון…') : null)) : null,
       sv.live && sv.exit ? h('div', { class: 'acts' }, h('button', { k: 'sc-exit', class: 'ls-link', disabledWhy: why || sv.exit.why, act: ready && sv.exit.can ? () => ctx.propose('sc-set', { what: 'exit' }) : null }, 'למכור את הפעילות בארה"ב…')) : null,
       sv.count.run > 0 || sv.count.alt > 0 || sv.result !== 0 ? h('p', { class: 'note' }, 'ספירה: ', num(Math.max(sv.count.run, sv.count.alt)), ' מתוך ', num(sv.count.need), ' חודשים ברצף · התוצאה של הפעילות עד עכשיו, אחרי הקמה, ריבית, עמלות, מס ודרישות: ', money(sv.result), '.') : null));
+  }
+  if (bv.hd && bv.hd.on) {                                              // [ch19] chapter 19: the centre — the holding company, its entities, the cash between them, the buffer and the treasury
+    const hv = bv.hd, why = why0(ready), cn = hv.can, last = hv.last, btn = (k, label, ok, spec, wy) => h('button', { k, class: 'ls-link', disabledWhy: why || (ok ? null : wy), act: ready && ok ? () => ctx.propose('hd-set', spec) : null }, label + '…');
+    out.push(h('section', { class: 'ls-panel ls-hd', 'aria-labelledby': 'lsHdH', id: 'lsHd' },
+      h('h2', { id: 'lsHdH' }, 'מרכז'),
+      h('p', null, hv.closed ? 'חברת האחזקות נסגרה' : hv.live ? 'חברת אחזקות · ' + HD_MODE[hv.mode] + ' · כרית של ' + num(hv.bufM) + ' חודשי עלויות בכל ישות' : 'עוד אין חברת אחזקות'),
+      h('p', { class: 'note' }, 'חברה אחת בסינגפור מחזיקה סניפים במדינות אחרות, כל אחד עם חשבון ומטבע משלו. מעבירים כסף בין הישויות רק מסיבה עסקית, ובכל העברה יש עמלה והמרה. אין כאן ייעוץ ואין דרך לעקוף מס.'),
+      !hv.live && !hv.closed ? h('div', null, h('h3', null, 'להקים חברה'), hv.sheets.setup.length ? h('ul', { class: 'ls-lines' }, hv.sheets.setup.map((t) => h('li', null, t))) : h('p', null, cn.whySetup), h('div', { class: 'acts' }, btn('hd-setup', 'להקים חברת אחזקות', cn.setup, { what: 'setup' }, cn.whySetup))) : null,
+      hv.live ? h('div', null,
+        h('h3', null, 'המזומן של הקבוצה'),
+        h('p', null, 'בשקלים לפי השער של היום: ', money(hv.total), ' · עלויות של חודש: ', money(hv.cost), ' · עלות קבועה של החברה: ', money(hv.fixed), ' בחודש', hv.limit !== 'normal' ? ' · ' + HD_LIMIT[hv.limit] : '', hv.frozen ? ' · בדיקה של הבנק: העברות מוקפאות' : ''),
+        last ? h('p', null, 'החודש האחרון — הכנסות ', money(last.rev), ' · תוצאה ', money(last.op), last.covers ? ' · היה חוסר בישות' : '', last.idleOk ? '' : ' · יש מזומן פנוי רב') : h('p', null, 'עוד אין חודש מלא.'),
+        hv.ents.map((e) => h('div', { class: 'ls-hd-ent', key: e.id },
+          h('h3', null, e.name, ' · ', e.curName),
+          e.open ? h('p', null, 'מזומן ', num(Math.round(e.cash / 100)), ' ', e.cur, ' (שווה ', money(e.ils), ') · כרית ', num(Math.round(e.buf / 100)), ' ', e.cur, e.below ? ' · מתחת לכרית' : '', e.owed > 0 ? ' · חשבון שלא שולם' : '') : h('p', null, 'לא פעיל'),
+          e.open ? h('div', { class: 'acts' }, btn('hd-cap-' + e.id, 'להזרים חודש של עלויות', e.can.cap, { what: 'cap', e: e.id, n: 1 }, e.can.whyCap), btn('hd-div-' + e.id, e.id === 'sg' ? 'דיבידנד הביתה' : 'דיבידנד לחברה בסינגפור', e.can.div, { what: 'div', e: e.id, share: 10000 }, e.can.whyDiv), btn('hd-back-' + e.id, 'להחזיר הון', e.can.back, { what: 'back', e: e.id, share: 10000 }, 'אין הון להחזיר'),
+            e.id !== 'sg' ? btn('hd-loan-' + e.id, 'הלוואה מהחברה בסינגפור', true, { what: 'loan', e: 'sg', to: e.id, n: 1 }, '') : null) : (e.id !== 'sg' ? h('div', { class: 'acts' }, btn('hd-sub-' + e.id, 'לפתוח את ' + e.name, e.can.sub, { what: 'sub', e: e.id }, e.can.whySub)) : null))),
+        hv.loans.length ? h('div', null, h('h3', null, 'הלוואות בין החברות'), hv.loans.map((l) => h('p', { key: l.id }, l.aName, ' ← ', l.bName, ': ', money(l.p), ' ', btn('hd-repay-' + l.id, 'להחזיר', true, { what: 'repay', id: l.id, share: 10000 }, '')))) : null,
+        h('div', { class: 'acts' }, btn('hd-mode', hv.mode === 'dep' ? 'לעבור למסגרת אשראי' : 'לחזור לפיקדונות', cn.mode, { what: 'mode' }, cn.whyMode), btn('hd-close', 'לסגור את החברה', cn.close, { what: 'close' }, 'אי אפשר לסגור עכשיו')),
+        hv.count.run > 0 || hv.count.alt > 0 || hv.result !== 0 ? h('p', { class: 'note' }, 'ספירה: ', num(Math.max(hv.count.run, hv.count.alt)), ' מתוך ', num(hv.count.need), ' חודשים ברצף · התוצאה עד עכשיו, אחרי הקמה, עמלות ומס: ', money(hv.result), '.') : null) : null));
   }
   if (bv.ql && bv.ql.on) {                                              // [ch18] chapter 18: quality — the line from Japan, the supplier, the returns, the reputation and the quality-control investment
     const qv = bv.ql, why = why0(ready), cn = qv.can, last = qv.last, btn = (k, label, ok, what, wy) => h('button', { k, class: 'ls-link', disabledWhy: why || (ok ? null : wy), act: ready && ok ? () => ctx.propose('ql-set', { what }) : null }, label + '…');

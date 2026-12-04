@@ -31,6 +31,7 @@ import * as sp from './sim/supply.js';                                          
 import * as rec from './sim/recession.js';                                         // [ch11]
 import * as fx from './sim/fx.js';
 import * as vo from './sim/volatile.js';                                    // [ch17]
+import * as hd from './sim/holding.js';                                     // [ch19]
 import * as ql from './sim/quality.js';                                     // [ch18]
 import * as sc from './sim/scale.js';                                         // [ch15]
 import * as fr from './sim/franchise.js';                                       // [ch14]                                                 // [ch13]
@@ -41,7 +42,7 @@ import { DECISIONS as WORLD_DECISIONS } from './globe/decisions.js';
 import { worldView } from './globe/model.js';
 
 export const SCENES = Object.freeze({ shop, ...DESKS });                       // + the three desks of the first year (scenes/desk.js)
-export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers, ...invest.handlers, ...contracts.handlers, ...partnership.handlers, ...xp.handlers, ...sp.handlers, ...fam.handlers, ...rec.handlers, ...fx.handlers, ...fr.handlers, ...sc.handlers, ...vo.handlers, ...ql.handlers });      // [ch15]      // [ch8] [ch9] [ch11] [ch13]
+export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers, ...invest.handlers, ...contracts.handlers, ...partnership.handlers, ...xp.handlers, ...sp.handlers, ...fam.handlers, ...rec.handlers, ...fx.handlers, ...fr.handlers, ...sc.handlers, ...vo.handlers, ...ql.handlers, ...hd.handlers });      // [ch15]      // [ch8] [ch9] [ch11] [ch13]
 
 /** Board-level decisions that need a confirmation (the same confirm → applying path as a scene decision). */
 const BOARD_DECISIONS = {
@@ -187,6 +188,17 @@ BOARD_DECISIONS['sc-set'] = { propose(st, args) { const what = args && ['repay',
     if (!lines) return scRes(what === 'repay' ? sc.repayQuote(st, v === 'all' ? 'all' : 'part') : what === 'buyback' ? sc.buyQuote(st) : what === 'dist' ? sc.distQuote(st, !!v) : what === 'dend' ? sc.distEndQuote(st) : what === 'claim' ? sc.claimQuote(st, v === 'fight' ? 'fight' : 'settle') : sc.exitQuote(st));
     return scProposal('scx:' + what + ':' + String(v) + ':' + scN(st), 'sc-set', { what, value: v }, { repay: 'להחזיר מהלוואה מוקדם', buyback: 'לקנות בחזרה את החלק של המשקיע', dist: 'לחתום עם מפיץ', dend: 'לסיים עם המפיץ', legal: 'לקבוע קרן משפטית', release: 'להחזיר את הקרן לחשבון', claim: 'לענות לדרישה המשפטית', exit: 'למכור את הפעילות בארה"ב', skipinv: 'לוותר על המשקיע' }[what], lines); },
   apply(st, p) { const { what, value } = p.args; return scRes(what === 'repay' ? sc.repay(st, value === 'all' ? 'all' : 'part') : what === 'buyback' ? sc.buyBack(st) : what === 'dist' ? sc.distSign(st, !!value) : what === 'dend' ? sc.distEnd(st) : what === 'legal' ? sc.legalSet(st, Number(value) | 0) : what === 'release' ? sc.legalRelease(st) : what === 'claim' ? sc.claimAnswer(st, value === 'fight' ? 'fight' : 'settle') : what === 'exit' ? sc.exit(st) : sc.skipInv(st)); } };
+/** Chapter 19 (sim/holding.js) [ch19]: the holding company and the group's cash — setting it up, a branch, capital in or back, a dividend, an intercompany loan and its repayment, the treasury (deposits or a credit line), closing. Each one propose → confirm → apply once. */
+const hdProposal = (id, kind, args, label, lines) => ({ ok: true, proposal: { id, scene: 'board', instance: 'holding', kind, args, label, lines, cost: { money: 0, days: 0 }, confirm: true, exit: false } });
+const hdRes = (r) => (r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text });
+const hdN = (st) => (hd.stateOf(st) ? hd.stateOf(st).hn : 0);
+const HD_WHAT = ['setup', 'sub', 'cap', 'back', 'div', 'loan', 'repay', 'mode', 'close'], HD_LABEL = { setup: 'להקים חברת אחזקות', sub: 'לפתוח סניף', cap: 'להזרים הון', back: 'להחזיר הון', div: 'לחלק דיבידנד', loan: 'להלוות בין החברות', repay: 'להחזיר הלוואה', mode: 'לשנות את ניהול המזומן', close: 'לסגור את חברת האחזקות' };
+const hdSpec = (a) => ({ what: a && a.what, e: a && a.e, to: a && a.to, n: a && a.n, share: a && a.share, id: a && a.id });
+BOARD_DECISIONS['hd-set'] = { propose(st, args) {
+    const s = hdSpec(args); if (!hd.stateOf(st) || !HD_WHAT.includes(s.what)) return hdRes({ ok: false, reason: 'no-op', text: 'אין החלטה כזאת עכשיו.' });
+    const lines = hd.sheet(st, s); if (!lines) return hdRes(hd.quote(st, s));
+    return hdProposal('hdx:' + [s.what, s.e || '', s.to || '', s.n || '', s.share || '', s.id || ''].join(':') + ':' + hdN(st), 'hd-set', s, HD_LABEL[s.what], lines); },
+  apply(st, p) { return hdRes(hd.decide(st, hdSpec(p.args))); } };
 /** Chapter 18 (sim/quality.js) [ch18]: quality — opening the line from Japan, a long-term contract (or its renewal), leaving it early, the quality-control investment (start, stop), closing the line. Each one propose → confirm → apply once. */
 const qlProposal = (id, kind, args, label, lines) => ({ ok: true, proposal: { id, scene: 'board', instance: 'quality', kind, args, label, lines, cost: { money: 0, days: 0 }, confirm: true, exit: false } });
 const qlRes = (r) => (r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text });
@@ -352,6 +364,7 @@ export function boardView(st) {
     ...(sc.stateOf(st) ? { sc: sc.view(st) } : {}),      // [ch15]
     ...(vo.stateOf(st) ? { vo: vo.view(st) } : {}),      // [ch17]
     ...(ql.stateOf(st) ? { ql: ql.view(st) } : {}),      // [ch18]
+    ...(hd.stateOf(st) ? { hd: hd.view(st) } : {}),      // [ch19]
     ...(sp.opened(st) || (Array.isArray(st.contracts) && st.contracts.some((c) => c && c.kind === 'import')) ? { supply: sp.view(st) } : {}),      // [ch10]
     ...(xp.opened(st) || (Array.isArray(st.contracts) && st.contracts.some((c) => c && c.kind === 'export')) ? { xport: xp.view(st) } : {}),      // [ch8]
     ...(Array.isArray(st.contracts) && st.contracts.length ? (() => { const pv = partnership.view(st); return pv.active || pv.proposals.length ? { partnership: pv } : {}; })() : {}),

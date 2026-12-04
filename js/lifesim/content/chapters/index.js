@@ -21,6 +21,7 @@ import { CHAPTER14_GOALS } from './ch14.js';                     // [ch14]
 import { CHAPTER15_GOALS } from './ch15.js';                     // [ch15]
 import { CHAPTER17_GOALS } from './ch17.js';                     // [ch17]
 import { CHAPTER18_GOALS } from './ch18.js';                     // [ch18]
+import { CHAPTER19_GOALS } from './ch19.js';                     // [ch19]
 
 export { TRACKS };
 const planned = (n, name, country, adds, fromRules = null) => Object.freeze({ n, name, country, status: 'planned', needBp: 8000, goals: null, adds: Object.freeze([adds]), opens: Object.freeze([]), ...(fromRules ? { fromRules } : {}) });
@@ -58,7 +59,8 @@ export const CHAPTERS = Object.freeze([
     adds: Object.freeze(['אינפלציה גבוהה ומגבלות על הוצאת כסף מהמדינה: מחירון שנשחק, הפקדה צמודה, ורווח נקוב מול רווח ריאלי.']), opens: Object.freeze([]) }),
   Object.freeze({ n: 18, name: 'איכות', country: 'jp', status: 'built', needBp: 8000, goals: CHAPTER18_GOALS, fromRules: 6, place: 'ql',      // [ch18]
     adds: Object.freeze(['יחסים ארוכים עם ספקים: איכות מול מחיר, החזרות ואחריות, ומוניטין שנבנה לאט.']), opens: Object.freeze([]) }),
-  planned(19, 'מרכז', 'sg', 'חברת אחזקות: ניהול מזומנים בין מדינות.'),
+  Object.freeze({ n: 19, name: 'מרכז', country: 'sg', status: 'built', needBp: 8000, goals: CHAPTER19_GOALS, fromRules: 6, place: 'hd',      // [ch19]
+    adds: Object.freeze(['חברת אחזקות: מזומן בכמה מטבעות, העברות בין חברות מסיבה עסקית, כרית ביטחון בכל ישות, וכסף שתקוע בדרך.']), opens: Object.freeze([]) }),
   planned(20, 'צוות רחוק', 'in', 'צוות באזור זמן אחר: האצלה בלי לראות.'),
   planned(21, 'מחזור', 'au', 'ענף מחזורי: שנים טובות ושנים רעות שאי אפשר לתזמן.'),
   planned(22, 'להחזיר', 'za', 'ירושה ונתינה: חניכה, קרן, ומי ממשיך אחריך.'),
