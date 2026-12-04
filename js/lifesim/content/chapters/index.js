@@ -18,6 +18,7 @@ import { CHAPTER10_GOALS } from './ch10.js';                     // [ch10]
 import { CHAPTER11_GOALS } from './ch11.js';                     // [ch11]
 import { CHAPTER13_GOALS } from './ch13.js';                     // [ch13]
 import { CHAPTER14_GOALS } from './ch14.js';                     // [ch14]
+import { CHAPTER16_GOALS } from './ch16.js';                     // [ch16]
 
 export { TRACKS };
 const planned = (n, name, country, adds, fromRules = null) => Object.freeze({ n, name, country, status: 'planned', needBp: 8000, goals: null, adds: Object.freeze([adds]), opens: Object.freeze([]), ...(fromRules ? { fromRules } : {}) });
@@ -49,7 +50,8 @@ export const CHAPTERS = Object.freeze([
   Object.freeze({ n: 14, name: 'זיכיון', country: 'ae', status: 'built', needBp: 8000, goals: CHAPTER14_GOALS, fromRules: 6, place: 'fr',      // [ch14]
     adds: Object.freeze(['שם של מישהו אחר: דמי זיכיון, סטנדרטים ותלות בבעל המותג.']), opens: Object.freeze([]) }),
   planned(15, 'שוק גדול', 'us', 'גודל: סיכון משפטי, שותף מקומי ומימון צמיחה.'),
-  planned(16, 'נדל"ן מסחרי', 'ca', 'שוכרים עסקיים: חוזים ארוכים ותלות בשוכר אחד גדול.'),
+  Object.freeze({ n: 16, name: 'נדל"ן מסחרי', country: 'ca', status: 'built', needBp: 8000, goals: CHAPTER16_GOALS, fromRules: 6, place: 'cm',      // [ch16]
+    adds: Object.freeze(['שוכרים עסקיים: חוזים ארוכים ותלות בשוכר אחד גדול.']), opens: Object.freeze([]) }),
   planned(17, 'שוק תנודתי', 'br', 'אינפלציה גבוהה ומגבלות על הוצאת כסף מהמדינה.'),
   planned(18, 'איכות', 'jp', 'יחסים ארוכים עם ספקים: איכות מול מחיר, ומוניטין.'),
   planned(19, 'מרכז', 'sg', 'חברת אחזקות: ניהול מזומנים בין מדינות.'),

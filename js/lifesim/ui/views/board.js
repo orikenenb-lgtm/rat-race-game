@@ -7,6 +7,7 @@ import { renderStoryCard } from './story.js';
 import { trackName, pct, TRACK_TEXT, MONTHS_NAME } from '../../content/home.js';          // [ch7]
 import { eur, PACK_LINE, SHIP_LINE, SHIP_NAME, HEDGE_LINE, LC_LINE } from '../../content/export.js';          // [ch8]
 import { gbp, rateText as gbpRate, LIMIT_NAME, KEEP_NAME } from '../../content/fx.js';          // [ch13]
+import { cad as cmCad, pc as cmPc, TYPE_NAME as CM_TYPE, IDX_NAME as CM_IDX } from '../../content/commercial.js';          // [ch16]
 import { SIZE_NAME as FR_SIZE, TERR_NAME as FR_TERR, STD_NAME as FR_STD, pc as frPc, aed as frAed } from '../../content/franchise.js';          // [ch14]
 import { SIZE_LINE, TERMS_LINE, SHIP_LINE as SP_SHIP_LINE, HEDGE_LINE as SP_HEDGE_LINE } from '../../content/supply.js';          // [ch10]
 
@@ -269,6 +270,29 @@ function sidePanels(ctx, bv) {
         h('div', { class: 'acts' }, fv.convert.map((c) => h('button', { k: 'fx-cv-' + c.dir + c.share, disabledWhy: why || c.why, act: ready && !c.why ? () => ctx.propose('fx-convert', { dir: c.dir, share: c.share }) : null }, (c.dir === 'buy' ? 'לקנות ' : 'להמיר ') + (c.share === 'all' ? 'הכול' : c.share === 'a' ? 'חצי חשבונית' : 'חשבונית') + '…')))) : null,
       h('div', null, h('h3', null, 'ספר המטבעות'), h('ul', { class: 'ls-lines' }, fv.book.map((b) => h('li', { 'data-cur': b.cur }, b.name, ': ', b.net === 0 && b.long === 0 && b.short === 0 ? 'אין חשיפה' : [b.net >= 0 ? 'חשיפה פתוחה ' : 'חוב פתוח ', money(Math.abs(b.net)), b.hedged > 0 ? ' · מוגן ' + L.money.fmt(b.hedged) : ''])))),
       fv.count.run > 0 ? h('p', { class: 'note' }, 'עד עכשיו התוצאה של הלירות עצמן, אחרי עמלות והפרמיות: ', money(fv.result), '. עלויות המרה וקיבוע ששולמו: ', money(fv.fees), '.') : null));
+  }
+  if (bv.cm && bv.cm.on) {                                              // [ch16] chapter 16: a commercial property with business tenants — the broker's listing, the tenants and their leases, the empty units, the big tenant's request, the cap rate and the value, the mortgage, selling
+    const cv = bv.cm, why = why0(ready), pr = cv.prop, of = cv.offer, act = (n, args) => (ready ? () => ctx.propose(n, args) : null);
+    out.push(h('section', { class: 'ls-panel ls-cm', 'aria-labelledby': 'lsCmH', id: 'lsCm' },
+      h('h2', { id: 'lsCmH' }, 'נכס מסחרי'),
+      h('p', null, cv.phaseText, ' · הדולר הקנדי ', cv.rateText, cv.moved < 0 ? ' · ירד לאחרונה מול השקל' : cv.moved > 0 ? ' · עלה לאחרונה מול השקל' : null),
+      h('p', { class: 'note' }, 'השכירות והשווי בדולרים קנדיים, והמשכנתה בשקלים. שווי הנכס הוא השכירות נטו בשנה חלקי שיעור ההיוון, ושיעור ההיוון עולה כשהפריים עולה. שינוי בשווי הוא לא כסף שיצא או נכנס.'),
+      pr ? h('div', null, h('h3', null, pr.name, ' · ', pr.place), h('p', null, 'חודש ', num(pr.k), ' · שווי ', money(pr.value), ' (', cmCad(pr.valueCad), ') · שיעור היוון ', cmPc(pr.capBp), ' · שכירות נטו בחודש ', money(pr.noi), ' · נקנה ב־', money(pr.cost)),
+        h('p', null, 'משכנתה: ', money(pr.loan.bal), ' · ', cmPc(pr.loan.rateBp), ' · ', money(pr.loan.pay), ' בחודש, עוד ', num(pr.loan.left), ' חודשים', pr.loan.missed > 0 ? ' · תשלום שלא שולם' : null, ' · פיקדונות של שוכרים: ', money(pr.dep)),
+        h('ul', { class: 'ls-lines' }, pr.tenants.map((t) => h('li', { 'data-tenant': t.id }, t.name, ' (', CM_TYPE[t.type], ') · ', cmPc(t.shareBp), ' מהשכירות · ', cmCad(t.rentCad), ' בחודש · ', t.idx ? 'צמוד' : 'שטוח', ' · עוד ', num(t.left), ' חודשים', t.late > 0 ? ' · מאחר ' + t.late + ' חודשים' : null, t.cut ? ' · בהנחה' : null, t.hint ? ' · ' + t.hint : null))),
+        pr.ask ? h('div', null, h('h3', null, pr.ask.name, ' מבקש הנחה'), h('ul', { class: 'ls-lines' }, pr.ask.lines.map((l) => h('li', null, l))), h('div', { class: 'acts' }, h('button', { k: 'cm-cut', disabledWhy: why, act: act('cm-set', { what: 'cut' }) }, 'להסכים להנחה…'), h('button', { k: 'cm-hold', disabledWhy: why, act: act('cm-set', { what: 'hold' }) }, 'לסרב…'))) : null,
+        ...pr.voids.map((v) => h('div', { 'data-slot': v.slot }, h('h3', null, 'יחידה ריקה ', num(v.slot + 1)), h('p', null, v.ready ? 'שוכר מבקש את היחידה: ' + v.offer.name + ' (' + CM_TYPE[v.offer.type] + '), חוזה ל־' + num(v.offer.term) + ' חודשים' + (v.offer.hint ? ' · ' + v.offer.hint : '') : 'ריקה כבר ' + num(v.waited) + ' חודשים, ועדיין אף אחד לא ביקש'),
+          v.offer ? h('div', { class: 'acts' }, v.offer.variants.map((x) => h('button', { k: 'cm-let-' + v.slot + (x.idx ? 'i' : 'f'), disabledWhy: why || x.why, act: ready && !x.why ? () => ctx.propose('cm-let', { what: 'sign', slot: v.slot, idx: x.idx }) : null }, (x.idx ? 'לחתום בחוזה צמוד' : 'לחתום בחוזה שטוח') + '…')),
+            !v.offer.known ? h('button', { k: 'cm-lcheck-' + v.slot, disabledWhy: why || v.offer.checkWhy, act: ready && !v.offer.checkWhy ? () => ctx.propose('cm-let', { what: 'check', slot: v.slot }) : null }, 'לבדוק הפניות…') : null,
+            h('button', { k: 'cm-lskip-' + v.slot, class: 'ls-link', disabledWhy: why, act: act('cm-let', { what: 'skip', slot: v.slot }) }, 'לוותר על השוכר…')) : null)),
+        h('div', { class: 'acts' }, h('button', { k: 'cm-mgr', disabledWhy: why, act: act('cm-set', { what: 'mgr', on: !pr.mgr }) }, (pr.mgr ? 'לנהל בעצמך' : 'להעסיק חברת ניהול') + '…'),
+          pr.sale ? (pr.sale.forced ? h('span', { class: 'note' }, 'במכירה מהירה (חודש אחד)') : h('button', { k: 'cm-unlist', disabledWhy: why, act: act('cm-set', { what: 'unlist' }) }, 'לבטל את המכירה…')) : [h('button', { k: 'cm-sell', class: 'ls-link', disabledWhy: why, act: act('cm-set', { what: 'sell' }) }, 'להציע למכירה…'), h('button', { k: 'cm-quick', class: 'ls-link', disabledWhy: why, act: act('cm-set', { what: 'quick' }) }, 'למכור מהר…')])),
+        pr.sale && !pr.sale.forced ? h('p', { class: 'note' }, 'הנכס מוצע למכירה, ונסגר בחודש ', num(pr.sale.due), '.') : null) : null,
+      of && !pr ? h('div', null, h('h3', null, 'הצעה: ', of.name, ' · ', of.place), h('ul', { class: 'ls-lines' }, of.tenants.map((t) => h('li', null, t.name, ' (', CM_TYPE[t.type], ') · ', cmPc(t.shareBp), ' מהשכירות · ', t.idx ? 'חוזה צמוד' : 'חוזה שטוח'))),
+        h('ul', { class: 'ls-lines' }, of.variants.map((v) => h('li', null, v.mgr ? 'עם חברת ניהול' : 'בניהול עצמי', ' · הון עצמי ', cmPc(v.downBp),
+          h('button', { k: 'cm-buy-' + (v.mgr ? 'm' : 'o') + v.downBp, class: 'ls-link', disabledWhy: why || v.why, act: ready && !v.why ? () => ctx.propose('cm-buy', { n: of.n, mgr: v.mgr, down: v.downBp }) : null }, ' לפרט ולחתום…')))),
+        h('div', { class: 'acts' }, !of.known ? h('button', { k: 'cm-check', disabledWhy: why || of.checkWhy, act: ready && !of.checkWhy ? () => ctx.propose('cm-set', { what: 'check' }) : null }, 'לבדוק הפניות…') : null, h('button', { k: 'cm-skip', class: 'ls-link', disabledWhy: why, act: act('cm-set', { what: 'skip' }) }, 'לוותר על ההצעה…'))) : null,
+      cv.count.run > 0 || cv.count.alt > 0 || cv.result !== 0 ? h('p', { class: 'note' }, 'ספירה: ', num(Math.max(cv.count.run, cv.count.alt)), ' מתוך ', num(cv.count.need), ' חודשים ברצף · התוצאה במזומן של הנכס עד עכשיו: ', money(cv.result), '.') : null));
   }
   if (bv.fr && bv.fr.on) {                                              // [ch14] chapter 14: a name that is someone else's — the offer, the unit's standards and audits, the renewal, the operator of the player's own concept, the dirham
     const fv = bv.fr, why = why0(ready), un = fv.unit, op = fv.oper, act = (n, args) => (ready ? () => ctx.propose(n, args) : null), of = fv.offer;

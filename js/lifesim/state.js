@@ -16,7 +16,8 @@ import { net as famNet, familyProblems } from './sim/family.js';      // [ch9]
 import { net as supNet, bookNet as supBookNet, supplyProblems } from './sim/supply.js';
 import { net as recNet, recProblems } from './sim/recession.js';      // [ch11]
 import { net as fxNet, bookNet as fxBookNet, fxProblems } from './sim/fx.js';      // [ch13]
-import { net as frNet, bookNet as frBookNet, frProblems } from './sim/franchise.js';      // [ch14]      // [ch10]
+import { net as frNet, bookNet as frBookNet, frProblems } from './sim/franchise.js';      // [ch14]
+import { net as cmNet, bookNet as cmBookNet, cmProblems } from './sim/commercial.js';      // [ch16]      // [ch10]
 import { chapterOf, goalsFor } from './content/chapters/index.js';
 import { CHAPTER1_GOALS } from './content/chapters/ch1.js';
 
@@ -154,8 +155,8 @@ export const assetsRealisable = (st) => (Array.isArray(st.assets) ? st.assets.re
  * next to the conservative one wherever a business is owned.
  */
 /** Properties and fund units (schema 5): what selling them today would leave, and what they cost. 0 for a life that owns none. */
-export const worldRealisable = (st) => (st.world ? propsRealisable(st) + fundRealisable(st) + exportNet(st) + famNet(st) + supNet(st) + recNet(st) + fxNet(st) + frNet(st) : 0);      // [ch14] − what is still owed to the brand owner  [ch13] + the pound positions      // [ch11] − what is deferred and still to be paid back      // [ch10] + the line from Spain      // [ch9] + the child's savings      // [ch8] + the orders abroad (receivables and goods, less advances owed back, signed)
-export const worldBook = (st) => (st.world ? propsBook(st) + fundBook(st) + exportBookNet(st) + famNet(st) + supBookNet(st) + recNet(st) + fxBookNet(st) + frBookNet(st) : 0);      // [ch14] [ch13] + the pound positions at book      // [ch11]      // [ch10]      // [ch9]      // [ch8]
+export const worldRealisable = (st) => (st.world ? propsRealisable(st) + fundRealisable(st) + exportNet(st) + famNet(st) + supNet(st) + recNet(st) + fxNet(st) + frNet(st) + cmNet(st) : 0);      // [ch16] + the commercial property after its mortgage and the deposits      // [ch14] − what is still owed to the brand owner  [ch13] + the pound positions      // [ch11] − what is deferred and still to be paid back      // [ch10] + the line from Spain      // [ch9] + the child's savings      // [ch8] + the orders abroad (receivables and goods, less advances owed back, signed)
+export const worldBook = (st) => (st.world ? propsBook(st) + fundBook(st) + exportBookNet(st) + famNet(st) + supBookNet(st) + recNet(st) + fxBookNet(st) + frBookNet(st) + cmBookNet(st) : 0);      // [ch16]      // [ch14] [ch13] + the pound positions at book      // [ch11]      // [ch10]      // [ch9]      // [ch8]
 export const netWorth = (st) => st.household.cash + assetsRealisable(st) + worldRealisable(st) - liabilities(st);
 export const netWorthBook = (st) => st.household.cash + assetsBook(st) + worldBook(st) - liabilities(st);
 
@@ -375,6 +376,7 @@ export function problems(st) {
     for (const m of familyProblems(st)) bad(m);                    // [ch9] the household: its record, the savings, the policy
     for (const m of recProblems(st)) bad(m);                       // [ch11]
     for (const m of fxProblems(st)) bad(m);                        // [ch13]
+    for (const m of cmProblems(st)) bad(m);                        // [ch16] the commercial property: its mortgage, deposits and leases
     for (const m of frProblems(st)) bad(m);                        // [ch14] the pound positions: records, the ledger accounts the hard year: its record, what is deferred, the ledger account
     for (const m of supplyProblems(st)) bad(m);                    // [ch10] the line from Spain: its record, the orders, the ledger accounts
     for (const m of exportProblems(st)) bad(m);                    // [ch8] the orders abroad: records, euro, the ledger accounts
@@ -403,7 +405,7 @@ export function problems(st) {
   if (!Array.isArray(st.contracts)) bad('contracts');
   else {
     const C = ECON.v6.contracts, seen = new Set(), people = st.story && st.story.people && typeof st.story.people === 'object' ? st.story.people : {};
-    const partyOk = (x) => typeof x === 'string' && (['bank', 'lender', 'client', 'insurer', 'supplier', 'franchisor', 'franchisee'].includes(x) || Object.prototype.hasOwnProperty.call(people, x) || Object.values(people).some((q) => q && q.id === x));
+    const partyOk = (x) => typeof x === 'string' && (['bank', 'lender', 'client', 'insurer', 'supplier', 'franchisor', 'franchisee', 'tenant'].includes(x) || Object.prototype.hasOwnProperty.call(people, x) || Object.values(people).some((q) => q && q.id === x));
     const nn = (v) => isInt(v) && v >= 0;
     for (const c of st.contracts) {
       if (!c || typeof c !== 'object') { bad('contract shape'); continue; }

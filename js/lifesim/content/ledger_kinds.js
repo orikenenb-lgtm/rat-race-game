@@ -19,6 +19,7 @@ export const LEDGER_KINDS = Object.freeze({
   'recession-fee': 'מסגרת אשראי — עמלה', 'recession-relief': 'דחייה שהוסכמה — הנחה בתשלום', 'recession-payback': 'דחייה שהוסכמה — החזר', 'recession-severance': 'פיצויים', 'recession-staff': 'עובד בחנות — גיוס והכשרה',      // [ch11]
   fx: 'הקו ללונדון', 'fx-fee': 'מטבע — עמלה או פרמיה', 'fx-fwd': 'קיבוע שער — הסדר', 'fx-conv': 'המרת לירות',      // [ch13]
   franchise: 'יחידה תחת מותג של אחר', 'franchise-fee': 'זיכיון — דמי כניסה והסדרים', 'franchise-royalty': 'זיכיון — תמלוגים ומיסי שיווק', 'franchise-fine': 'זיכיון — קנס ביקורת', 'franchise-fin': 'זיכיון — תשלומי מימון', 'franchise-lic': 'זיכיון שניתן — דמי כניסה ותמלוגים', 'franchise-cost': 'זיכיון שניתן — עלויות המותג',      // [ch14]
+  commercial: 'נכס מסחרי', 'commercial-buy': 'נכס מסחרי — קנייה', 'commercial-sale': 'נכס מסחרי — מכירה', 'commercial-let': 'נכס מסחרי — שוכר חדש', 'commercial-loan': 'משכנתה מסחרית',      // [ch16]
   test: 'בדיקה פנימית',
 });
 export const OTHER = 'תנועה אחרת';
