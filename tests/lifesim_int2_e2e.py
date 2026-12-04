@@ -90,7 +90,7 @@ async def sec_places(b):
             check(s['env'] == env and s['dress'] == (S.get('dress') or DRESS[env]) and npc['cast'] == want and S['person'] in npc['label'] and not any(o in u for o in others for u in pg.reqs) and not any('parent-' in u or 'friend-' in u for u in pg.reqs),
                   f'{tag}: {env} ({s["dress"]}) with {want} named "{npc["label"]}"; no other person\'s model is downloaded')
             g = S['hero']; hero_req = [u.rsplit('/', 1)[-1] for u in pg.reqs if '/hero-' in u]
-            aged = env == 'lisbon-street' or bool(S.get('aged'))      # [ch10] the supplier's card: the aged hero in the meeting room
+            aged = env in ('lisbon-street', 'home-new') or bool(S.get('aged'))      # [ch10] the supplier's card: the aged hero in the meeting room
             check(hero_req and all(u.startswith((f'hero-{g}-30-', f'hero-{g}-30.')) if aged else (u.startswith((f'hero-{g}-', f'hero-{g}.')) and '-30' not in u) for u in hero_req), f'{tag}: the player is the {"aged " if aged else ""}model of the form "{g}" ({sorted(set(hero_req))})')
             mods = [u.rsplit('/', 1)[-1] for u in envmods(pg)]
             check(mods == [ENVMOD[env]] or set(mods) == {ENVMOD[env]}, f'{tag}: only the environment module of this place is fetched ({sorted(set(mods))})')
