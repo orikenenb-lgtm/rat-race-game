@@ -1461,3 +1461,15 @@ Record: `docs/life-sim/data/chapters-200-r6.json`. 180 months (not 144) so a lif
 - Six goals, five needed, `qrep` is the `must`: reputation at 80 % of the scale for 12 months in a row under a running long-term contract; or (no contract) 12 months with six-month returns under 3 % of sales and a positive operating result. Others: `qmargin` (12 %, 6 months), `qwarr` (4 %, 6 months), `reserve`, `sources`, `build`.
 - Model: long-term price +13.5 %, defects ~1.9 % (incident 2 %/month) against spot ~7.6 % (bad batch 11 %/month, late delivery 7 %); commitment 88 % of volume (a month below pays 60 % of the shortfall); guarantee 2 months in yen (haircut 30 % for an arrangement); reputation +120 a month at ≤3 % defects, −0.8 per 1 % above, cap ±260; price ±11 %, demand ±22 %; quality check 0.9 + 0.35 unit, 6 months lag, −55 % defects.
 - Exploit probes (tests): leave and re-sign, toggling the check, and reloading only cost fees or change nothing; defects are hashes of (seed, month). Known misses: greedy mixed (misses `reserve` and the must) and greedy poor 2–23 % (target 25); mixed-track lives are easy (they open the chapter early).
+
+## Chapter 19 "מרכז" balance (`ECON.v6.hd`; 200 seeds, 216 months, story on, `--ch19=on`, chapters 5-18 as stand-ins)
+- Goals: 6, need 4 (`needBp` 6600); must = `hdlesson` (12 months, every entity at its כרית ביטחון, idle cash up to 250 % of group cost, or the lean way: no cover, profit > 0, 2+ entities).
+- Thresholds: margin 12 % for 6 months, home dividends 4 units, `hdpaid` once. `idleBp` 25000, `marginBp` 1200, `homeUnits` 4.
+- Completion % (middle / poor), per track career, career+, assets, business, mixed:
+- steady   42/16, 58/28, 65/43, 58/40, 73/32
+- cautious 68/37, 86/70, 76/60, 84/71, 80/59
+- greedy   89/83, 16/16, 29/32, 43/26, 36/30 (rich 61-92)
+- random   26/27, 33/28, 38/24, 33/24, 39/33 (a passive life never finishes: nothing opens without a setup).
+- Known gaps: careful middle is above 70 on career+, business, mixed (cautious acts every month); steady poor is below 40 on career, career+ and mixed; greedy middle is below 25 on career+.
+- Levers if tuned later: `needBp`, `idleBp`, `marginBp`, `homeUnits`, and the `hdStep` policy in `tools/lifesim-chapters.mjs`.
+- Freeze and trapped cash are proven in the tests (section F/G of `lifesim_ch19.test.mjs`); the sim policies rarely meet them (freezes 0).
