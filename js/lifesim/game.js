@@ -12,7 +12,7 @@ import * as board from './board.js';
 import { fmt } from './money.js';
 import { netWorth, netWorthBook, realisable, ageYears } from './state.js';
 import { CAL } from './content/calendar.js';
-import { ECON } from './content/economy.js';
+import { ECON, rulesOf } from './content/economy.js';
 import { shop } from './scenes/shop.js';
 import * as business from './sim/business.js';
 import { view as simView } from './sim/month.js';
@@ -123,7 +123,7 @@ export const playedChapters = (st) => (st.world ? Object.keys(st.world.opened).m
 /** What the advisor may look at for a board question — the same numbers the board screen shows. */
 function advisorView(st) {
   const open = st.scenes.open ? st.scenes.list[st.scenes.open] : null;
-  return { ...simView(st), board: { turnDays: CAL.turnDays, nextTurn: clock.preview(st, CAL.turnDays), nextCycle: clock.cycleNext(st), chapter: currentChapter(st), card: storyCard(st),
+  return { ...simView(st), board: { turnDays: board.turnDaysOf(st), nextTurn: clock.preview(st, board.turnDaysOf(st)), nextCycle: clock.cycleNext(st), chapter: currentChapter(st), card: storyCard(st),
     openScene: open ? { title: open.name, daysLeft: open.deadline - st.clock.day } : null } };
 }
 const answerLines = (a) => [a.snapshot, a.upside, a.risk, 'מה חסר כדי לדעת: ' + a.missing, ...a.options.map((o) => '• ' + o), ...a.assumptions];
@@ -317,7 +317,7 @@ export const help = advisor.help;
 export const helpTopics = advisor.helpTopics;
 
 Object.assign(BOARD_DECISIONS, WORLD_DECISIONS);       // promotion, study, property, fund, the offer abroad (globe/decisions.js)
-const flow = makeFlow({ scenes: SCENES, handlers: HANDLERS, boardDecisions: BOARD_DECISIONS });
+const flow = makeFlow({ scenes: SCENES, handlers: HANDLERS, boardDecisions: BOARD_DECISIONS, quietBlock: (st) => (storyCard(st) ? 'card' : null) });      // rules ≥ 6: a card that waits for an answer is a decision — no skip over it
 /**
  * THE STORY IS PART OF THE GAME: every month that passes on the board runs the story hook (js/lifesim/story.js) on pay
  * day — it reads state.signals (what the board and the scenes did), puts a card on the table, applies the answer the
@@ -329,6 +329,7 @@ const flow = makeFlow({ scenes: SCENES, handlers: HANDLERS, boardDecisions: BOAR
 export const HOOKS = Object.freeze({ story: story.hook });
 const withHooks = (env) => (env && env.hooks !== undefined ? env : { ...(env || {}), hooks: HOOKS });
 export const { allowed, sceneView } = flow;
+export const quietStretch = (st) => flow.quiet(st);
 export const dispatch = (st, action, env) => flow.dispatch(st, action, withHooks(env));
 export const resume = (st, env) => flow.resume(st, withHooks(env));
 export const advance = (st, days, env) => clock.advance(st, days, { handlers: HANDLERS, hooks: withHooks(env).hooks || {} });
@@ -348,7 +349,8 @@ export function boardView(st) {
     cash: st.household.cash, netWorth: netWorth(st), netWorthBook: netWorthBook(st), outgo: v.outgo, job: st.job ? st.job.id : null,
     // netWorth is the conservative number (assets at what they would fetch today); netWorthBook carries them at what was paid
     assets: st.assets.filter((a) => a.status === 'active').map((a) => ({ id: a.id, kind: a.kind, name: a.name, book: a.book, realisable: realisable(a) })),
-    turnDays: CAL.turnDays, nextTurn: clock.preview(st, CAL.turnDays),                // "the next turn takes 5 days and meets: pay day"
+    turnDays: board.turnDaysOf(st), nextTurn: clock.preview(st, board.turnDaysOf(st)),                // "the next turn takes 5 days and meets: pay day"
+    ...(rulesOf(st).v6 ? { quiet: (() => { const q = flow.quiet(st); return { ok: q.ok, turns: q.turns, reason: q.ok ? null : q.reason, label: 'לדלג עד ההחלטה הבאה', nextDay: q.ok ? q.nextDay : null }; })() } : {}),      // rules ≥ 6: the quiet-stretch skip (flow.js quietStretch)
     nextCycle: next ? { kind: next.kind, day: next.due, text: clock.dateText(next.due), inDays: next.due - st.clock.day } : null,
     plan: st.plan,
     openScene: open ? { scene: open.scene, instance: open.id, title: open.name, price: open.price, deadline: open.deadline, daysLeft: open.deadline - st.clock.day, visitDays: CAL.visitDays } : null,

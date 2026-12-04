@@ -28,6 +28,7 @@ import * as board from './board.js';
 import { fmt as fmtMoney } from './money.js';
 import { checkProposal } from './scenes/contract.js';
 import { markOwn } from './sim/goals.js';
+import { rulesOf } from './content/economy.js';
 
 export const STATES = FLOW_STATES;
 /** state → the action types it accepts (the single source for allowed(), the tests and the documentation). */
@@ -49,6 +50,7 @@ const clone = (x) => JSON.parse(JSON.stringify(x));
 const own = (obj, key) => (typeof key === 'string' && Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : null);
 const commit = (st, work) => { for (const k of Object.keys(st)) delete st[k]; Object.assign(st, work); };
 const publicTurn = (c) => (c && c.kind === 'turn' ? { id: c.id, dice: c.dice, steps: c.steps, from: c.from, to: c.to, type: c.type, level: c.level, name: board.squareOfTurn(c).name } : null);
+const skipText = (n, days, day, cash, stopped) => `דילגתי על ${n === 1 ? 'תור שקט אחד' : n + ' תורות שקטים'} (${days} ימים). היום ${clock.dateText(day)}.` + (cash ? ` בחשבון ${cash > 0 ? '+' : '−'}${fmtMoney(Math.abs(cash))}.` : '') + (stopped === 'decision' ? ' בתור האחרון מחכה לך החלטה.' : stopped === 'event' ? ' התור הבא פוגש יום משכורת, יום חיובים או מועד.' : '');
 const timeRows = (sum) => (sum && sum.ok ? { from: sum.from, to: sum.to, days: sum.days, ended: sum.ended, lines: clock.describe(sum) } : null);
 
 /**
@@ -57,7 +59,28 @@ const timeRows = (sum) => (sum && sum.ok ? { from: sum.from, to: sum.to, days: s
  *   handlers: {kind: clock handler} — every kind any scene or system schedules,
  *   boardDecisions: {kind: {propose(st, args) → {ok, proposal} | {ok:false, reason, text}, apply(st, proposal) → {ok, result}}} }
  */
-export function makeFlow({ scenes = {}, handlers = {}, boardDecisions = {} } = {}) {
+/**
+ * rules ≥ 6 — THE QUIET STRETCH. How many whole board turns can be played before something happens: the next pay day, bills day or scheduled
+ * item. A turn that would meet one of them is never part of a stretch (it is played by hand, like every turn that asks for something).
+ * `block(st)` is the game's own "a decision is waiting" (the story card). → {ok, turns, turnDays, nextDay} | {ok:false, reason, turns}
+ */
+export function quietStretch(st, block = null) {
+  const no = (reason, turns = 0) => ({ ok: false, reason, turns });
+  if (!rulesOf(st).v6) return no('rules');
+  if (st.status !== 'active') return no('ended');
+  if (st.flow.state !== 'board-ready') return no('busy');
+  if (board.inFirstTurns(st)) return no('first');
+  const why = block ? block(st) : null; if (why) return no(why);
+  const nextDay = nextEventDay(st); if (!Number.isFinite(nextDay)) return no('no-event');
+  const turns = turnsBeforeEvent(st);
+  if (turns < CAL.quietTurns) return no('near', Math.max(0, turns));
+  return { ok: true, turns: Math.min(turns, CAL.skipMaxTurns), turnDays: board.turnDaysOf(st), nextDay };
+}
+/** The day of the next thing the clock will meet: a pay day, a bills day or the first scheduled item (Infinity: nothing). */
+const nextEventDay = (st) => { const cyc = clock.cycleNext(st), it = st.clock.items[0] || null; return Math.min(cyc ? cyc.due : Infinity, it ? it.due : Infinity); };
+/** Whole turns that end before the next event (turn j ends on day + j·L; clock.advance meets an event whose day is ≤ the end of the turn). */
+const turnsBeforeEvent = (st) => Math.floor((nextEventDay(st) - 1 - st.clock.day) / board.turnDaysOf(st));
+export function makeFlow({ scenes = {}, handlers = {}, boardDecisions = {}, quietBlock = null } = {}) {
   const pass = (w, days, env) => clock.advance(w, days, { handlers, hooks: env.hooks });
   const sceneOf = (w) => { const s = w.flow.cur && w.flow.cur.scene; if (!s || !own(scenes, s.id)) throw new Error('flow: no scene for this turn'); return scenes[s.id]; };
   const toReturn = (w) => { w.flow.state = 'returning'; };
@@ -93,6 +116,27 @@ export function makeFlow({ scenes = {}, handlers = {}, boardDecisions = {} } = {
         w.flow.state = 'scene-loading';
         return { ok: true, time: w.flow.cur.time, scene: { id: inst.scene, instance: inst.id } };
       },
+      /**
+       * rules ≥ 6: "לדלג עד ההחלטה הבאה". Plays the quiet turns that lie before the next event — each one EXACTLY as a hand-played turn
+       * (roll, move, land, return: the same three draws, the same square, the same ledger lines) — and stops before a turn that would meet a
+       * pay day, a bills day or a scheduled item, or after a turn that asks for something (a choice, a scene). So it is a macro of the
+       * ordinary actions, not a second way to move time: N skipped turns and N hand-played turns leave identical states.
+       */
+      skipQuiet(w, a, env) {
+        const q0 = quietStretch(w, quietBlock); if (!q0.ok) return { ok: false, reason: 'not-quiet', text: 'עכשיו אין מה לדלג עליו: משהו קורה בקרוב או מחכה להחלטה.' };
+        const d0 = w.clock.day, cash0 = w.household.cash, run = (state, type) => T[state][type](w, {}, env);
+        let n = 0, stopped = 'event', lines = [];
+        while (n < CAL.skipMaxTurns) {
+          if (turnsBeforeEvent(w) < 1) { stopped = 'event'; break; }       // the next turn would meet an event: it is played by hand
+          const r = run('board-ready', 'roll'); if (!r.ok) { stopped = 'roll'; break; }
+          run('rolling', 'skip'); const l = run('landing', 'land'); n += 1;
+          if (w.status !== 'active') { stopped = 'ended'; break; }
+          if (l && l.landed && l.landed.text) lines.push(l.landed.text);
+          if (w.flow.state === 'returning') { run('returning', 'returned'); continue; }
+          stopped = 'decision'; break;                                        // a choice or a scene: the next thing is the player's, as in a hand-played turn
+        }
+        return { ok: true, skipped: { turns: n, days: w.clock.day - d0, from: d0, to: w.clock.day, cash: w.household.cash - cash0, stopped, lines: lines.slice(-6), text: skipText(n, w.clock.day - d0, w.clock.day, w.household.cash - cash0, stopped) } };
+      },
       propose(w, a) {
         const d = own(boardDecisions, a.kind); if (!d) return { ok: false, reason: 'bad-kind', text: 'פעולה לא מוכרת.' };
         const r = d.propose(w, a.args || {}); if (!r.ok) return r;
@@ -114,7 +158,7 @@ export function makeFlow({ scenes = {}, handlers = {}, boardDecisions = {} } = {
       land(w, a, env) {
         const c = w.flow.cur;
         board.movePawn(w, c);
-        if (!c.timed) { c.time = timeRows(pass(w, CAL.turnDays, env)); c.timed = true; }      // the turn takes its days whatever the dice showed
+        if (!c.timed) { c.time = timeRows(pass(w, board.turnDaysOf(w), env)); c.timed = true; }      // the turn takes its days whatever the dice showed
         if (w.status !== 'active') { toReturn(w); return { ok: true, time: c.time, ended: true }; }
         if (c.level === 'A') {
           const ch = board.shortChoice(w, c);                       // rules ≥ 5: a small spend that is a want is the player's choice
@@ -220,7 +264,7 @@ export function makeFlow({ scenes = {}, handlers = {}, boardDecisions = {} } = {
   }
 
   /** The action types the current state accepts. */
-  const allowed = (st) => (st.status === 'active' || st.flow.state !== 'board-ready' ? ACTIONS[st.flow.state].slice() : []);
+  const allowed = (st) => (st.status === 'active' || st.flow.state !== 'board-ready' ? ACTIONS[st.flow.state].slice().concat(st.flow.state === 'board-ready' && quietStretch(st, quietBlock).ok ? ['skipQuiet'] : []) : []);
 
   /**
    * Send one action. → {ok:true, from, state, ...what happened} | {ok:false, reason, state, allowed, text?}
@@ -275,5 +319,5 @@ export function makeFlow({ scenes = {}, handlers = {}, boardDecisions = {} } = {
     const v = scenes[c.scene.id].view(st, c.scene.instance, { dialogue: st.flow.state === 'dialogue' });
     return { ...v, lite: c.scene.lite, flow: st.flow.state, pending: c.pending, last: c.last };
   }
-  return { dispatch, allowed, resume, sceneView };
+  return { dispatch, allowed, resume, sceneView, quiet: (st) => quietStretch(st, quietBlock) };
 }

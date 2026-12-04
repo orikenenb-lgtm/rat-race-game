@@ -23,9 +23,15 @@ import * as frm from './sim/franchise.js';                    // [ch14]
 import * as cmm from './sim/commercial.js';                   // [ch16]
 import * as fam from './sim/family.js';                         // [ch9]
 import { ECON, rulesOf } from './content/economy.js';
+import { CAL } from './content/calendar.js';
 import { onBoardChoice } from './sim/staff.js';                           // [ch5]
 import { onBoardChoice as onBranchChoice } from './sim/branch.js';        // [ch6]
 
+/** What one board turn takes in this life, in days. Rules ≤ 5: CAL.turnDays, always. Rules ≥ 6: it grows with the chapter being played (CAL.turnDaysFor) —
+ *  a turn is only a unit of play, the day clock meets every pay day, bills day and item inside it exactly once, so no money moves because of it. */
+export const turnDaysOf = (st) => (rulesOf(st).v6 && st.world && Number.isInteger(st.world.chapter) ? CAL.turnDaysFor(st.world.chapter) : CAL.turnDays);
+/** rules ≥ 6: the small flows of a plain square (an errand, money that comes back) are per turn, so they grow with the turn — a month of them is the same whatever the turn. */
+const perTurn = (st, x) => { const d = turnDaysOf(st); return d === CAL.turnDays ? x : Math.round(x * d / CAL.turnDays); };
 export const SIZE = BOARD.ring.length;
 export const LEVELS = BOARD.levels;
 /** {pos, type, level, name, scene|null} */
@@ -64,7 +70,7 @@ export function shortEffect(st, type, detail) {
   const t = BOARD.types[type];
   if (!t || t.level !== 'A') throw new Error('board: not a short square — ' + type);
   if (type === 'errand') {
-    const amt = indexed(S(amountBy(t.amount, detail)), st.macro.cpiPpm), memo = pickBy(t.memos, detail);
+    const amt = perTurn(st, indexed(S(amountBy(t.amount, detail)), st.macro.cpiPpm)), memo = pickBy(t.memos, detail);
     if (!rulesOf(st).v5) return { type, amount: -amt, memo, text: `${memo}: ${fmt(amt)}` };
     // rules ≥ 5: a small spend never becomes a debt. A want is a choice (flow.js asks; `choice`), a need is paid from the account only.
     const cash = st.household.cash, want = t.wants.includes(detail % t.memos.length);
@@ -85,7 +91,7 @@ export function shortEffect(st, type, detail) {
   if (type === 'exp') { const o = xp.opened(st) ? xp.currentOffer(st) : null; return { type, amount: 0, memo: null, text: o ? `הלקוח מיוון: ${o.client} מבקש הצעה על ${o.goods}. את התנאים והמספרים רואים בכרטיס "הלקוח" בלוח.` : 'הלקוח מיוון: אין הצעה על השולחן.' }; }      // [ch8]
   if (type === 'hom') { const own = home.homeOf(st); return { type, amount: 0, memo: null, text: own ? 'הבית: הכול בבית. את ההחזר, המסלול והעלויות רואים בכרטיס "הבית" בלוח.' : 'הבית: יש דירות להסתכל עליהן. לראות אחת בכל חודש, ולהחליט עם המספרים: לקנות או להמשיך לשכור.' }; }      // [ch7]
   if (type === 'ptn') { const c = activePartnership(st); return { type, amount: 0, memo: null, text: c ? 'שולחן השותפים: השותף מחכה עם הדפים של הרבעון.' : 'שולחן השותפים: אין היום שותפות פעילה, והשולחן ריק.' }; }
-  if (type === 'refund') { const amt = indexed(S(amountBy(t.amount, detail)), st.macro.cpiPpm), memo = pickBy(t.memos, detail); return { type, amount: amt, memo, text: `${memo}: ${fmt(amt)}` }; }
+  if (type === 'refund') { const amt = perTurn(st, indexed(S(amountBy(t.amount, detail)), st.macro.cpiPpm)), memo = pickBy(t.memos, detail); return { type, amount: amt, memo, text: `${memo}: ${fmt(amt)}` }; }
   if (type === 'news') {
     const m = st.macro, pc = (bp) => (bp / 100).toFixed(2).replace(/\.?0+$/, '') + '%';
     const mood = m.regime === 'boom' ? 'המשק בצמיחה' : m.regime === 'slow' ? 'המשק בהאטה' : 'המשק יציב';
@@ -154,6 +160,7 @@ export function smallChoice(st, type, detail) {
 /** rules ≥ 5: is the short square of this turn a CHOICE (a want that can be paid for, or a square with two ways)? → the effect, or null */
 /** The scheduled turns of a life's first month (BOARD.first) keep their one-line squares: the street meeting of turn 1 is a
  *  moment while the first application is decided, not a choice — the first turns stay short. The turn is marked `plain`. */
+export const inFirstTurns = (st) => st.board.laps === 0 && st.board.turn < BOARD.first.length;      // the scheduled turns of the first month (the tutorial of the board): never skipped
 const firstPlain = (st) => !!rulesOf(st).v5 && st.board.laps === 0 && st.board.turn < BOARD.first.length;
 const twoWay = (st, turn) => !turn.plain && smallChoice(st, turn.type, turn.detail);
 export const shortChoice = (st, turn) => { const t = BOARD.types[turn.type]; if (!t || t.level !== 'A') return null; if (firstPlain(st)) turn.plain = true; const sc = twoWay(st, turn); if (sc) return { ...shortEffect(st, turn.type, turn.detail), choice: true, two: sc }; const e = shortEffect(st, turn.type, turn.detail); return e.choice ? e : null; };
