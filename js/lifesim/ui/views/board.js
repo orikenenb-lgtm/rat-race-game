@@ -47,6 +47,9 @@ function centre(ctx, bv) {
     // while the picture of the turn plays, the same button skips it: the turn itself is already decided and saved
     anim ? h('button', { class: 'ls-roll', id: 'lsRoll', k: 'roll', 'data-skip': '1', act: () => ctx.skip() }, 'לדלג לתוצאה ←')
       : h('button', { class: 'primary ls-roll', id: 'lsRoll', k: 'roll', disabledWhy: why, act: why ? null : () => ctx.roll() }, '🎲 לזרוק קוביות'),
+    // rules ≥ 6: offered only while the allowed actions say so (flow.js quietStretch): nothing waits and the next event is at least two turns away
+    bv.quiet && bv.quiet.ok && bv.allowed.includes('skipQuiet') ? h('button', { class: 'ls-skipq', id: 'lsSkipQuiet', k: 'skipq', type: 'button', act: () => ctx.skipQuiet(), 'aria-describedby': 'lsSkipQuietWhy' }, bv.quiet.label + ' ⏭') : null,
+    bv.quiet && bv.quiet.ok && bv.allowed.includes('skipQuiet') ? h('p', { class: 'ls-skipq-why note', id: 'lsSkipQuietWhy' }, 'עד ', rich(days(bv.quiet.turns * bv.turnDays)), ' בלי יום משכורת, יום חיובים או מועד — התורות השקטים ישוחקו ויסוכמו כאן. עוצר לפני כל החלטה.') : null,
     h('p', { class: 'ls-turncost', id: 'lsTurnCost' }, 'תור לוקח ', rich(days(bv.turnDays)), ', לא משנה מה יצא בקוביות. ', due ? ['בדרך: ', rich(due), '.'] : 'בדרך אין חיוב או תשלום.'),
   );
 }

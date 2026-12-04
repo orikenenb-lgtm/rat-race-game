@@ -59,6 +59,11 @@ function absorb(a, r, events) {
   if (t === 'roll') { ui.pawnAt = r.turn.from; ui.autoNote = null; ui.dice = r.turn.dice; ui.turnNotes = []; announce(`יצא ${r.turn.dice[0]} ועוד ${r.turn.dice[1]}. הכלי זז ${r.turn.steps} משבצות.`); }
   else if (t === 'rollDone') { /* the pawn starts to walk */ }
   else if (t === 'moveDone' || t === 'skip') ui.pawnAt = null;
+  else if (t === 'skipQuiet') {       // rules ≥ 6: the quiet-stretch skip — one short summary of what the skipped turns did
+    const k = r.skipped; ui.pawnAt = null; ui.turnNotes = []; ui.dice = null;
+    ui.last = { title: 'דילגתי עד ההחלטה הבאה', text: k.text, amount: k.cash, time: [], events, story: [], dice: null, lines: k.lines || [] };
+    announce(k.text); wantFocus = wantFocus || '[data-k="roll"]';
+  }
   else if (t === 'land' || t === 'revisit') {
     if (t === 'revisit') ui.turnNotes = [];
     const turn = st.flow.cur, name = t === 'land' && turn && turn.to != null ? (turn.type ? L.board.squareOfTurn(turn) : L.board.squareAt(turn.to, st)).name : null;
@@ -161,6 +166,8 @@ const ctx = {
   /** Another screen of the game, with the keyboard focus on a heading of it. */
   go(tab, focusId) { ui.tab = tab; if (tab !== 'plan') ui.planDraft = null; wantFocus = '#' + (focusId || 'lsH'); render(); },
   skip() { return send({ type: 'skip' }, 'roll'); },
+  /** rules ≥ 6: "לדלג עד ההחלטה הבאה" — the quiet turns before the next event are played in one action (flow.js skipQuiet). */
+  skipQuiet() { ui.tab = 'board'; return send({ type: 'skipQuiet' }, 'roll'); },
   sceneTab(id, focus) { ui.sceneTab = id; if (focus) wantFocus = '#lsSec-' + id; render(); },
   /** "להמשיך לפי הכללים החדשים" — a life that started on older rules (a migrated save). Explained first; cannot be undone. */
   askUpgrade() {

@@ -19,7 +19,7 @@
 // character can stand next to it: within its range AND with a straight walkable line to its standing spot.
 import * as THREE from 'three';
 import { TIERS, autoTier, probeWebGL, stepDown, envOf } from './quality.js';
-import { loadCast, heroCast, CAST, WORLD_TINT, disposeObject, createRig, cloneCharacter } from './character.js';
+import { ageLook, loadCast, heroCast, CAST, WORLD_TINT, disposeObject, createRig, cloneCharacter } from './character.js';
 import { createAnimator } from './anim.js';
 import { createNav } from './nav.js';
 import { createMaterials, disposeKit } from './kit.js';
@@ -174,7 +174,7 @@ export function createStage(host, opts = {}) {
       if (token.aborted || S.disposed) { disposeObject(res.model); throw Object.assign(new Error('aborted'), { reason: 'aborted' }); }
       S.load.bytes = res.bytes; S.load.ms = Math.round(performance.now() - t0); clips = res.clips; S.heroCast = res.id; S.npcCast = null;
       setLoad('מסדרים את החדר…', null);
-      model = res.model; mats = createMaterials(); for (const m of [mats.matte, mats.satin]) m.shadowSide = THREE.FrontSide;
+      model = res.model; ageLook(model, O.age); mats = createMaterials(); for (const m of [mats.matte, mats.satin]) m.shadowSide = THREE.FrontSide;
       hero = makeActor(model, clips, res.walkSpeed, res.height, res.arms); S.heroRes = { walkSpeed: res.walkSpeed, height: res.height };
       buildEnv(DEF.dressOf(S.view, O));
       const st0 = O.start || DEF.ENTRY.door; hero.anim.place(st0.pos[0], st0.pos[1], st0.yaw);

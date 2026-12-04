@@ -75,7 +75,10 @@ export const CHAPTERS = Object.freeze(withCh6(withCh5([
 ])));
 /** The counted goals of a chapter for a life on rules number `rules`: a goal that carries `rules: n` exists from rules n on
  *  (a life keeps the goals it started with until the player accepts the new rules). */
-export const goalsFor = (ch, rules) => (ch && ch.goals ? ch.goals.filter((g) => g.rules == null || rules >= g.rules) : []);
+/** RULES ≥ 6 (pacing, 03-ECONOMY §Pacing): a goal may carry `r6: {...}` — what changes for a life on rules 6 (a shorter wait: `months`, `months5`, and the text that says it). Rules ≤ 5 never see it. */
+const r6Cache = new WeakMap();
+const forRules = (g, rules) => { if (rules < 6 || !g.r6) return g; let x = r6Cache.get(g); if (!x) { x = Object.freeze({ ...g, ...g.r6 }); r6Cache.set(g, x); } return x; };
+export const goalsFor = (ch, rules) => (ch && ch.goals ? ch.goals.filter((g) => g.rules == null || rules >= g.rules).map((g) => forRules(g, rules)) : []);
 /** A chapter that exists only from a rules number on (`fromRules`, 08-CHAPTERS-4-9 G2) is a plan for a life on older rules:
  *  the same entry with status 'planned' and no goals — so a rules-5 life that completes chapter 3 never opens chapter 4.
  *  Called without `rules` it returns the entry as written. */

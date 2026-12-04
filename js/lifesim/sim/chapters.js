@@ -147,12 +147,12 @@ export function updateChapters(st, netSalary, missedNow, more = {}) {
   if (mo.abroad) gw.c.abroad += 1;
   if ((netSalary > 0 ? 1 : 0) + (biz ? 1 : 0) + (mo.rent ? 1 : 0) + (xpPaid(st) ? 1 : 0) + (supPaid(st) ? 1 : 0) + (licSold(st) ? 1 : 0) + (fxPaid(st) ? 1 : 0) + (frPaid(st) ? 1 : 0) + (scPaid(st) ? 1 : 0) + (cmPaid(st) ? 1 : 0) >= 2) gw.c.sources += 1;      // [ch8] an order abroad that paid this month is a source   [ch10] and so is the line from Spain that sold
   // one strong source: what work and business brought this month covered everything the household spent, 1.2 times over
-  const sg = ch.goals.find((g) => g.strong4); if (sg && v4(st)) { const earned = netSalary + (more.bizNet | 0), spent = spentIn(st, st.month); if (earned > 0 && earned * 10000 >= spent * sg.strong4.bp) gw.c.strong = (gw.c.strong | 0) + 1; }
+  const sg = goalsOfLife(st, ch).find((g) => g.strong4); if (sg && v4(st)) { const earned = netSalary + (more.bizNet | 0), spent = spentIn(st, st.month); if (earned > 0 && earned * 10000 >= spent * sg.strong4.bp) gw.c.strong = (gw.c.strong | 0) + 1; }
   if (mo.delegated || (w.bizProfit === st.month)) gw.c.lead += 1;
   if (ch.n === 6 && rulesOf(st).v6) tick6(st, gw, mo);                                  // [ch6] the second route of its lesson
-  { const xg = ch.goals.find((g) => g.kind === 'expo'); if (xg) gw.c.expo = xpTick(st, gw.c.expo | 0, xg); }      // [ch8]
-  if (ch.goals.some((g) => g.kind === 'plan')) famTick(st, gw);      // [ch9]
-  if (ch.goals.some((g) => g.kind === 'home')) gw.c.home = homeTick(st, gw.c.home | 0, now);      // [ch7]
+  { const xg = goalsOfLife(st, ch).find((g) => g.kind === 'expo'); if (xg) gw.c.expo = xpTick(st, gw.c.expo | 0, xg); }      // [ch8]
+  if (goalsOfLife(st, ch).some((g) => g.kind === 'plan')) famTick(st, gw);      // [ch9]
+  if (goalsOfLife(st, ch).some((g) => g.kind === 'home')) gw.c.home = homeTick(st, gw.c.home | 0, now);      // [ch7]
   const goals = goalsOfLife(st, ch);
   for (const g of goals) {
     const ok = !!HOLDS[g.kind](st, g, gw, now);
