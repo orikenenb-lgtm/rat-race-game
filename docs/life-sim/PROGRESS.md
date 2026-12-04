@@ -1104,3 +1104,11 @@ Worktree `/home/claude/wt-life-ch`. No chapter content; not pushed, no PR, not d
 - Tests: tests/lifesim_ch16.test.mjs (159). Registration counts patched in contracts, recovery, chapters, story_ch23, int2.
 - Balance: see 03-ECONOMY; cautious middle 43 %, poor 16 %, greedy 15 % pooled: below targets for poor and greedy (known misses).
 - Gaps: chapters 5, 6, 12, 15 stand-ins; int2 save for the ch16 cards not added.
+
+## life-ch — merge of chapters 14–16 (2026-12-04, branch `work/life-ch`; not pushed, flag `lifesim` still off)
+
+- Merged `work/life-ch15` (ch14 franchise + ch15 scale, from ch13) then `work/life-ch16` (commercial property, sibling from ch14): chapters 4–16 built in order. Story contract: v1.12 fx, v1.13 fr (ch14), v1.14 sc (ch15), v1.15 cm (ch16); ctx members `fr`, `sc`, `cm`; board squares by the generic rule (n >= 10 takes the square of n-6): ch16 takes square 1 a third time (ch4, ch10, ch16), the latest opened chapter wins.
+- Harness `tools/lifesim-chapters.mjs`: the real order reports ch4–16 columns; `--chN=on` seams stay for the isolated runs.
+- Real saves: `tools/lifesim-int2-saves.mjs` plays ONE life 4 → 16 (480 months max) and adds `meet_fr`, `meet_sc`, `meet_cm` (broker, `realtor-f`); `RR_EXTRA_SAVES` is gone. Balance signal: the bot reaches chapter 16 only at month 335 (seed 1 rich) to 470 (about 28–39 years of play); chapters 10–16 take 25–45 months each.
+- Screenshots 390×844 of the three cards: /home/claude/audit/shots/ch14-16/. Not done: re-balancing ch14–16 in the real order.
+
