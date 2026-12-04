@@ -74,7 +74,7 @@ export function saves() {
   // 3f. [ch15] the investor's pitch: the investor at the table of the meeting room (cast entry partner-m, aged hero). Left out where chapters 5, 6, 12 are not built.
   if (L.chapters && [5, 6, 12, 13, 14, 15].every(k => L.chapters.chapterOf(k, 6) && L.chapters.chapterOf(k, 6).status === 'built')) { const st = openCh(life(95, { bg: 'middle', tpl: 'm2', gender: 'n' }, 16), 15); capital(st, 9000000);
     put('meet_sc', table(st, 'c15_investor_pitch'), 'meet-room: "משקיע בשוק גדול" in chapter 15 (the investor, the aged hero)'); }
-  // 3g. [ch17] the manager who asks to reprice: the branch's manager at the table of the meeting room (cast entry colleague-m, aged hero). Left out where chapters 5, 6, 12, 16 are not built.
+  // 3g. [ch17] the manager who asks to reprice: the branch's manager at the table of the meeting room (cast entry local-m, aged hero). Left out where chapters 5, 6, 12, 16 are not built.
   if (L.chapters && [5, 6, 12, 13, 14, 15, 16, 17].every(k => L.chapters.chapterOf(k, 6) && L.chapters.chapterOf(k, 6).status === 'built')) { const st = openCh(life(96, { bg: 'middle', tpl: 'm2', gender: 'n' }, 16), 17); capital(st, 9000000);
     put('meet_vo', table(st, 'c17_manager_reprice'), 'meet-room: "המנהל של הסניף בברזיל" in chapter 17 (the local manager, the aged hero)'); }
   // 4. Lisbon: the written offer for a life that flew there (variant `saw`), one life per form of the player (the aged model of that form)

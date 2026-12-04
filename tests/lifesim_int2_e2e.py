@@ -41,7 +41,7 @@ MODEL = {'work-cafe': 'manager-f', 'office-open': 'colleague-m', 'meet-room': 'm
 DRESS = {'work-cafe': 'shift', 'office-open': 'workday', 'meet-room': 'meeting', 'lisbon-street': 'evening'}
 ENVMOD = {'work-cafe': 'env-cafe.js', 'office-open': 'env-office.js', 'meet-room': 'env-meet.js', 'lisbon-street': 'env-lisbon.js'}
 TITLE = {'cafe_trial': 'חודש ניסיון', 'cafe_contract': 'שלושה עמודים וחתימה', 'office_team': 'שני חדשים', 'office_crisis': 'בקשה מהדלת האחורית', 'meet_lisbon': 'מכר מליסבון', 'meet_dream': 'החלום, במספר',
-         'meet_partner_f': 'מה עושים עם הרווח', 'meet_supplier': 'שיחה עם הספק', 'meet_fx': 'קונה מלונדון', 'meet_fr': 'נציג של בעל מותג', 'meet_sc': 'משקיע', 'meet_vo': 'מנהל הסניף', 'meet_partner_m': 'מה עושים עם הרווח', 'lisbon_m': 'ההצעה מליסבון, בכתב', 'lisbon_f': 'ההצעה מליסבון, בכתב', 'lisbon_n': 'ההצעה מליסבון, בכתב'}
+         'meet_partner_f': 'מה עושים עם הרווח', 'meet_supplier': 'שיחה עם הספק', 'meet_fx': 'קונה מלונדון', 'meet_fr': 'נציג של בעל מותג', 'meet_sc': 'משקיע', 'meet_vo': 'המנהל המקומי', 'meet_partner_m': 'מה עושים עם הרווח', 'lisbon_m': 'ההצעה מליסבון, בכתב', 'lisbon_f': 'ההצעה מליסבון, בכתב', 'lisbon_n': 'ההצעה מליסבון, בכתב'}
 
 async def new_page(b, vp, save=None, name='', touch=False, prefs=None, reduced='no-preference', init=None):
     ctx = await b.new_context(**FB.new_context_kwargs(), viewport=vp, reduced_motion=reduced, has_touch=touch)
@@ -86,7 +86,7 @@ async def sec_places(b):
         try:
             check(await pg.locator('#lsStorySlot').count() == 1 and TITLE[save] in await pg.inner_text('#lsStoryH') and await pg.get_attribute('#lsStoryPlace', 'data-env') == env, f'{tag}: the card "{TITLE[save]}" opens with a picture slot for {env}')
             await stage_ready(pg); s = await ev(pg, f"{ST}.state()"); await pg.wait_for_function(f"!!{ST}.debug.npc()", timeout=TO); npc = await ev(pg, f"{ST}.debug.npc()")
-            want = {'meet_partner_f': 'partner-f', 'meet_partner_m': 'partner-m', 'meet_fx': 'local-m', 'meet_fr': 'buyer-m', 'meet_sc': 'partner-m', 'meet_vo': 'colleague-m'}.get(save, MODEL[env])      # [life-ch] the partner of chapter 4 sits where the mentor does
+            want = {'meet_partner_f': 'partner-f', 'meet_partner_m': 'partner-m', 'meet_fx': 'local-m', 'meet_fr': 'buyer-m', 'meet_sc': 'partner-m', 'meet_vo': 'local-m'}.get(save, MODEL[env])      # [life-ch] the partner of chapter 4 sits where the mentor does
             others = [m for m in [*MODEL.values(), 'partner-f', 'partner-m'] if m != want]
             check(s['env'] == env and s['dress'] == DRESS[env] and npc['cast'] == want and S['person'] in npc['label'] and not any(o in u for o in others for u in pg.reqs) and not any('parent-' in u or 'friend-' in u for u in pg.reqs),
                   f'{tag}: {env} ({s["dress"]}) with {want} named "{npc["label"]}"; no other person\'s model is downloaded')

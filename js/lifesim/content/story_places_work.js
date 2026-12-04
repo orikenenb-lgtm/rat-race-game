@@ -23,7 +23,7 @@ const LAWYER = { name: 'עורכת הדין', role: 'עורכת דין', g: 'f',
 const OPERATOR = { name: 'המפעיל מדובאי', role: 'מפעיל', g: 'm', model: 'local-m' };      // [ch14] the operator who asks for the concept (local-m)
 const INVESTOR = { name: 'המשקיע', role: 'משקיע', g: 'm', model: 'partner-m' };      // [ch15] the investor who pitches: the one person of the call (no story person, G12); partner-m, the lean model (chapter 13's FX desk uses it in another card)
 const USLAWYER = { name: 'עורכת הדין מארה"ב', role: 'עורכת דין', g: 'f', model: 'realtor-f' };      // [ch15] the lawyer who sends the demand letter (realtor-f: the lean woman's model)
-const BRMANAGER = { name: 'המנהל המקומי', role: 'מנהל הסניף', g: 'm', model: 'colleague-m' };      // [ch17] the branch's local manager, who asks to reprice: the one person of the call (no story person, G12); colleague-m (char_young_man)
+const BRMANAGER = { name: 'המנהל המקומי', role: 'מנהל הסניף', g: 'm', model: 'local-m' };      // [ch17] the branch's local manager, who asks to reprice: the one person of the call (no story person, G12); local-m (the local man's model)
 const BRBANKER = { name: 'פקידת הבנק', role: 'בנק', g: 'f', model: 'realtor-f' };      // [ch17] the bank officer who explains the new transfer rules (realtor-f: the lean woman's model)
 const CAFE = 'work-cafe', OFFICE = 'office-open', MEET = 'meet-room', LISBON = 'lisbon-street', HOME = 'home-new';   // [ch7] HOME
 export const WORK_PLACES = Object.freeze({
