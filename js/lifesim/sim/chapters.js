@@ -38,6 +38,8 @@ import { unitOf } from './partnership.js';      // [ch10]
 import { start as licStart, lesson as licLesson, certified as licCert, stateOf as licState, monthSold as licSold } from './licence.js';      // [ch12]
 import { start as recStart, through as recThrough, ready as recReady, stateOf as recState } from './recession.js';      // [ch11]
 import { start as fxStart, lessonRun as fxRun, lessonDone as fxDone, paidInvoices as fxPaidN, monthPaid as fxPaid, stateOf as fxState, result as fxResult } from './fx.js';      // [ch13]
+import { start as scStart, lessonRun as scRun, lessonDone as scDone, monthPaid as scPaid, result as scResult, claimsHandled as scClaims, legalHeld as scLegal, months as scMonths, stateOf as scState } from './scale.js';      // [ch15]
+import { start as frStart, lessonRun as frRun, lessonDone as frDone, monthPaid as frPaid, result as frResult, months as frMonths, stateOf as frState } from './franchise.js';      // [ch14]
 import { render, formOf } from '../lang.js';
 import { CH5_HOLDS, CH5_PROGRESS } from './staff_goals.js';       // [ch5]
 import { CH6_HOLDS, CH6_PROGRESS, tick6 } from './branch_goals.js';     // [ch6]
@@ -95,6 +97,11 @@ const HOLDS = {
   certified: (st) => licCert(st),                                  // [ch12] the product certificate held for six months
   fxlimit: (st) => fxDone(st),                                     // [ch13] chapter 13 (sim/fx.js): the `must` goal — twelve months with the open exposure inside the limit that was set, or the open way that ended ahead
   ukline: (st, g) => fxPaidN(st) >= g.invoices,                     // [ch13] invoices from London paid in pounds
+  scgrow: (st) => scDone(st),                                      // [ch15] chapter 15 (sim/scale.js): the `must` goal — twelve months of sales abroad at three times the household's month with the loan's covenants and the investor's milestone kept, or at one and a half times with no outside money and no claim waiting
+  scpaid: (st, g) => scResult(st) >= g.units * unitOf(st) && scMonths(st) >= g.after,      // [ch15] the arm paid for itself, after every cost
+  sclegal: (st, g) => scClaims(st) || scLegal(st) >= g.months * unitOf(st),      // [ch15] a claim answered in time, or a legal reserve of months of the household's own costs
+  frstand: (st) => frDone(st),                                     // [ch14] chapter 14 (sim/franchise.js): the `must` goal — twelve months under a franchise agreement with every audit passed and the royalty paid, or an operator of the player's own concept who paid on time twelve months
+  frpaid: (st, g) => frResult(st) >= g.units * unitOf(st) && frMonths(st) >= g.after,         // [ch14] the franchise paid for itself, after every fee, levy, fine and penalty
   through: (st) => recThrough(st),                                 // [ch11] chapter 11 (sim/recession.js): the `must` goal — the twelve months of the hard year with no unpaid bill and no enforced arrangement, or credit that was used and repaid
   ready: (st) => recReady(st),                                     // [ch11] a committed line, or six months of the household's costs, on the day the downturn started
   margin: (st, g) => supProfit(st) >= g.units * unitOf(st),         // [ch10] the line's own profit, after every cost, relative to the household's own month
@@ -123,6 +130,8 @@ export function updateChapters(st, netSalary, missedNow, more = {}) {
     return out;
   }
   if (w.opened[12] != null) licStart(st);                          // [ch12] the licence's record and its first month (once)
+  if (w.opened[14] != null) frStart(st);                           // [ch14] the franchise record (once)
+  if (w.opened[15] != null) scStart(st);                           // [ch15] the scale record (once)
   if (w.opened[13] != null) fxStart(st);                           // [ch13] the pound positions' record (once)
   if (w.opened[11] != null) recStart(st);                          // [ch11] the hard year's record and its first month (once)
   if (w.opened[9] != null) famStart(st);                           // [ch9] the household record and its first month (once)
@@ -132,7 +141,7 @@ export function updateChapters(st, netSalary, missedNow, more = {}) {
   gw.c.clean = now.clean ? gw.c.clean + 1 : 0;
   if (mo.rent || biz) gw.c.second += 1;
   if (mo.abroad) gw.c.abroad += 1;
-  if ((netSalary > 0 ? 1 : 0) + (biz ? 1 : 0) + (mo.rent ? 1 : 0) + (xpPaid(st) ? 1 : 0) + (supPaid(st) ? 1 : 0) + (licSold(st) ? 1 : 0) + (fxPaid(st) ? 1 : 0) >= 2) gw.c.sources += 1;      // [ch8] an order abroad that paid this month is a source   [ch10] and so is the line from Spain that sold
+  if ((netSalary > 0 ? 1 : 0) + (biz ? 1 : 0) + (mo.rent ? 1 : 0) + (xpPaid(st) ? 1 : 0) + (supPaid(st) ? 1 : 0) + (licSold(st) ? 1 : 0) + (fxPaid(st) ? 1 : 0) + (frPaid(st) ? 1 : 0) + (scPaid(st) ? 1 : 0) >= 2) gw.c.sources += 1;      // [ch8] an order abroad that paid this month is a source   [ch10] and so is the line from Spain that sold
   // one strong source: what work and business brought this month covered everything the household spent, 1.2 times over
   const sg = ch.goals.find((g) => g.strong4); if (sg && v4(st)) { const earned = netSalary + (more.bizNet | 0), spent = spentIn(st, st.month); if (earned > 0 && earned * 10000 >= spent * sg.strong4.bp) gw.c.strong = (gw.c.strong | 0) + 1; }
   if (mo.delegated || (w.bizProfit === st.month)) gw.c.lead += 1;
@@ -167,6 +176,13 @@ const PROGRESS = {
     counts: `נספר כשיש רישיון בתוקף ויש ${g.months} חודשים ברצף של מכירה בגרמניה בלי קנס ובלי הפסקה שנכפתה. דרך שנייה: אחרי קנס שתוקן במועד (התאמה מלאה ורישיון בתוך שלושה חודשים) נספרים ${g.altMonths} חודשי מכירה ברצף בלי קנס נוסף. הפסקת מכירה בחירה לא מאפסת, וקנס מאפס.` }; },
   certified: (st, g) => { const r = licState(st), have = r ? r.certMonths : 0; return { have: Math.min(have, g.months), need: g.months, unit: 'months', progress: r ? `חודשים עם תעודת מוצר בתוקף: ${Math.min(have, g.months)} מתוך ${g.months}` : 'הפרק עוד לא התחיל',
     counts: `נספר כשתעודת המוצר לאיחוד האירופי הייתה בתוקף ${g.months} חודשים (לא חייבים ברצף). נשאר לתמיד.` }; },
+  scgrow: (st, g) => { const w = scState(st), have = scRun(st); return { have, need: g.months, unit: 'months', progress: w ? `חודשים ברצף בשוק הגדול: ${Math.min(have, g.months)} מתוך ${g.months}` + (w.lv > 0 ? ` · שלב ${w.lv} מתוך 3` : ' · עוד אין פעילות') + (w.loan ? ` · הלוואה: ${w.loan.br > 0 ? 'אזהרה מהבנק' : 'התנאים נשמרים'}` : '') : 'עוד אין פעילות בארה"ב',      // [ch15]
+    counts: `נספרים ${g.months} חודשים ברצף שבהם המכירות בארה"ב הן לפחות פי ארבעה מהוצאות החודש של הבית, בלי אזהרה מהבנק על התנאים של ההלוואה ובלי אבן דרך שהוחמצה אצל משקיע; או ${g.months} חודשים ברצף במכירות של פי אחד וחצי, כשאין הלוואה, אין משקיע ואין דרישה משפטית שמחכה. חודש שלא עומד בזה מאפס את הרצף. נשאר לתמיד.` }; },
+  scpaid: (st, g) => { const have = scResult(st), need = g.units * unitOf(st); return { have, need, unit: 'agorot', progress: `תוצאת הפעילות עד עכשיו ${fmt(have)}; היעד ${fmt(need)}; חודשי פעילות: ${Math.min(scMonths(st), g.after)} מתוך ${g.after}`, counts: `נספרת התוצאה של כל מה שקשור לפרק, אחרי הקמה ועמלות, ריבית, חלק של משקיע וקנייה בחזרה, חלק של שותף, מס, עמלות המרה ודרישות משפטיות. נספרת רק אחרי ${g.after} חודשים של פעילות, ונשארת לתמיד.` }; },
+  sclegal: (st, g) => { const have = scLegal(st), need = g.months * unitOf(st); return { have, need, unit: 'agorot', progress: `בקרן המשפטית ${fmt(have)}; היעד ${fmt(need)} · דרישה שנענתה בזמן: ${scClaims(st) ? 'כן' : 'עוד לא'}`, counts: `נספר ברגע שדרישה משפטית נענתה בזמן (פשרה, או הליך שהוחלט להילחם בו) בלי שאחרת נסגרה מעצמה, או כשבקרן המשפטית יש ${g.months} חודשי הוצאות של הבית. נשאר לתמיד.` }; },
+  frstand: (st, g) => { const w = frState(st), have = frRun(st); return { have, need: g.months, unit: 'months', progress: w ? `חודשים ברצף תחת שם של אחר: ${Math.min(have, g.months)} מתוך ${g.months} · ביקורות שנעברו: ${w.aud.pass}, שנכשלו: ${w.aud.fail}` : 'עוד אין זיכיון',      // [ch14]
+    counts: `נספרים ${g.months} חודשים ברצף תחת הסכם זיכיון שבהם כל הביקורות נעברו והתמלוגים שולמו (ביקורת שנכשלה, או תמלוג שלא שולם, מאפסים את הרצף), או ${g.months} חודשים ברצף שבהם מפעיל של הרעיון שלך שילם תמלוגים בזמן. נשאר לתמיד.` }; },
+  frpaid: (st, g) => { const have = frResult(st), need = g.units * unitOf(st); return { have, need, unit: 'agorot', progress: `תוצאת הזיכיון עד עכשיו ${fmt(have)}; היעד ${fmt(need)}; חודשים תחת הסכם: ${Math.min(frMonths(st), g.after)} מתוך ${g.after}`, counts: `נספרת התוצאה של כל מה שקשור לפרק, אחרי דמי כניסה והתאמה, תמלוגים, מס שיווק, קנסות, עמלות המרה, מס וקנס יציאה, וכולל תמלוגים שהתקבלו מהמפעיל. נספרת רק אחרי ${g.after} חודשים של זיכיון, ונשארת לתמיד.` }; },
   fxlimit: (st, g) => { const w = fxState(st), have = fxRun(st); return { have, need: g.months, unit: 'months', progress: w ? `חודשים ברצף בתוך המגבלה: ${Math.min(have, g.months)} מתוך ${g.months}` + (w.line ? ` · עכשיו: ${w.streak} ברצף · ${w.line.limit == null ? 'עוד לא נקבעה מגבלה' : 'מגבלה שנקבעה'}` : ' · עוד אין קו ללונדון') + (w.win ? (w.win.ok ? ' · השנה הפתוחה נגמרה ברווח' : ' · השנה הראשונה של הקו נגמרה בלי שהדרך הפתוחה התקיימה') : '') : 'עוד אין קו ללונדון',      // [ch13]
     counts: `נספרים ${g.months} חודשים ברצף שבהם בסוף החודש החשיפה הפתוחה — הלירות שעוד יגיעו, ועוד הלירות בחשבון, פחות הלירות שעוד צריך לשלם, בלי מה שקבעת עליו שער או רצפה — לא עברה את המגבלה שנקבעה מראש, ושהיא לא יותר מחשבונית אחת של הקו. חודש מחוץ למגבלה מאפס את הרצף, וגם שינוי המגבלה. דרך שנייה: להשאיר את החשיפה פתוחה (מעל חשבונית אחת בלפחות שישה מתוך 12 החודשים הראשונים של הקו) ולסיים את החודש ה־12 עם תוצאה חיובית של הלירות, אחרי כל עמלות ההמרה, הקיבוע והפרמיות. נשאר לתמיד.` }; },
   ukline: (st, g) => { const have = fxPaidN(st); return { have, need: g.invoices, unit: 'count', progress: `חשבוניות מלונדון ששולמו: ${Math.min(have, g.invoices)} מתוך ${g.invoices}`, counts: `נספרת חשבונית שהלקוח מלונדון שילם בלירות, והלירות הגיעו לחשבון (כשהן הומרו או כשהן נשארו בחשבון הלירות). ${g.invoices} כאלה נספרות לתמיד.` }; },

@@ -35,12 +35,13 @@ HAS = "(document.getElementById('lsStoryStage') && document.getElementById('lsSt
 STATE = "() => { const t = localStorage.getItem('rr2-life:main'); return t ? JSON.parse(t).state : null; }"
 SAVES = json.loads(subprocess.run(['node', os.path.join(ROOT, 'tools', 'lifesim-int2-saves.mjs')], capture_output=True, text=True, check=True).stdout)
 ROOMS = json.loads(subprocess.run(['node', os.path.join(ROOT, 'tools', 'lifesim-int-saves.mjs')], capture_output=True, text=True, check=True).stdout)
+if os.environ.get('RR_EXTRA_SAVES'): SAVES.update(json.load(open(os.environ['RR_EXTRA_SAVES'])))      # [ch15] a save built under the test seam (chapters 5, 6, 12 stand-ins)
 ALL = {**ROOMS, **SAVES}
 MODEL = {'work-cafe': 'cafe-manager-f', 'office-open': 'colleague-m', 'meet-room': 'mentor-m', 'lisbon-street': 'local-m', 'home-new': 'realtor-f'}
 DRESS = {'work-cafe': 'shift', 'office-open': 'workday', 'meet-room': 'meeting', 'lisbon-street': 'evening', 'home-new': 'viewing'}
 ENVMOD = {'work-cafe': 'env-cafe.js', 'office-open': 'env-office.js', 'meet-room': 'env-meet.js', 'lisbon-street': 'env-lisbon.js', 'home-new': 'env-home-new.js'}
 TITLE = {'branch_rival': 'שלט חדש ממול', 'branch_manager': 'ההחלטה שהתקבלה בלעדיך', 'branch_regular': 'היא הגיעה גם לכאן', 'cafe_trial': 'חודש ניסיון', 'cafe_contract': 'שלושה עמודים וחתימה', 'office_team': 'שני חדשים', 'office_crisis': 'בקשה מהדלת האחורית', 'meet_lisbon': 'מכר מליסבון', 'meet_dream': 'החלום, במספר',
-         'meet_partner_f': 'מה עושים עם הרווח', 'meet_partner_m': 'מה עושים עם הרווח', 'home_viewing': 'בית פתוח', 'meet_video': 'שיחת וידאו', 'meet_supplier': 'שיחה עם הספק', 'meet_bank': 'היועצת מהבנק מתקשרת', 'meet_fx': 'קונה מלונדון', 'meet_consultant': 'יועצת שמכירה את המסדרונות', 'office_form': 'הטופס הראשון, בגרמנית', 'meet_inspector': 'מבקר בלי הודעה', 'lisbon_m': 'ההצעה מליסבון, בכתב', 'lisbon_f': 'ההצעה מליסבון, בכתב', 'lisbon_n': 'ההצעה מליסבון, בכתב'}
+         'meet_partner_f': 'מה עושים עם הרווח', 'meet_partner_m': 'מה עושים עם הרווח', 'home_viewing': 'בית פתוח', 'meet_video': 'שיחת וידאו', 'meet_supplier': 'שיחה עם הספק', 'meet_bank': 'היועצת מהבנק מתקשרת', 'meet_fx': 'קונה מלונדון', 'meet_fr': 'נציג של בעל מותג', 'meet_sc': 'משקיע', 'meet_consultant': 'יועצת שמכירה את המסדרונות', 'office_form': 'הטופס הראשון, בגרמנית', 'meet_inspector': 'מבקר בלי הודעה', 'lisbon_m': 'ההצעה מליסבון, בכתב', 'lisbon_f': 'ההצעה מליסבון, בכתב', 'lisbon_n': 'ההצעה מליסבון, בכתב'}
 
 async def new_page(b, vp, save=None, name='', touch=False, prefs=None, reduced='no-preference', init=None):
     ctx = await b.new_context(**FB.new_context_kwargs(), viewport=vp, reduced_motion=reduced, has_touch=touch)
@@ -76,7 +77,7 @@ async def to_choices(pg):
     return False
 
 # ---------------------------------------------------------------- places: every wired card, in its place
-RUNS = [('cafe_trial', P390), ('cafe_contract', DESK), ('office_team', P390), ('office_crisis', DESK), ('meet_lisbon', P390), ('meet_dream', DESK), ('meet_partner_f', P390), ('meet_partner_m', DESK), ('home_viewing', DESK), ('meet_video', P390), ('meet_supplier', DESK), ('meet_bank', P390), ('meet_consultant', DESK), ('office_form', P390), ('meet_inspector', DESK), ('meet_fx', P390), ('lisbon_m', P390), ('lisbon_f', DESK), ('lisbon_n', P390), ('branch_rival', P390), ('branch_manager', DESK), ('branch_regular', P390)]
+RUNS = [('cafe_trial', P390), ('cafe_contract', DESK), ('office_team', P390), ('office_crisis', DESK), ('meet_lisbon', P390), ('meet_dream', DESK), ('meet_partner_f', P390), ('meet_partner_m', DESK), ('home_viewing', DESK), ('meet_video', P390), ('meet_supplier', DESK), ('meet_bank', P390), ('meet_consultant', DESK), ('office_form', P390), ('meet_inspector', DESK), ('meet_fx', P390), ('meet_fr', DESK), ('meet_sc', P390), ('lisbon_m', P390), ('lisbon_f', DESK), ('lisbon_n', P390), ('branch_rival', P390), ('branch_manager', DESK), ('branch_regular', P390)]
 TIERS = {}
 async def sec_places(b):
     for save, vp in RUNS:
@@ -85,7 +86,7 @@ async def sec_places(b):
         try:
             check(await pg.locator('#lsStorySlot').count() == 1 and TITLE[save] in await pg.inner_text('#lsStoryH') and await pg.get_attribute('#lsStoryPlace', 'data-env') == env, f'{tag}: the card "{TITLE[save]}" opens with a picture slot for {env}')
             await stage_ready(pg); s = await ev(pg, f"{ST}.state()"); await pg.wait_for_function(f"!!{ST}.debug.npc()", timeout=TO); npc = await ev(pg, f"{ST}.debug.npc()")
-            want = {'meet_partner_f': 'partner-f', 'meet_partner_m': 'partner-m', 'branch_rival': 'shop-rival', 'branch_manager': 'employee-f', 'branch_regular': 'customer-f', 'meet_consultant': 'manager-f', 'meet_inspector': 'local-m', 'meet_fx': 'local-m'}.get(save, S.get('model') or MODEL[env])      # [ch12] the consultant and the inspector have models of their own   # [life-ch] the partner of chapter 4 sits where the mentor does
+            want = {'meet_partner_f': 'partner-f', 'meet_partner_m': 'partner-m', 'branch_rival': 'shop-rival', 'branch_manager': 'employee-f', 'branch_regular': 'customer-f', 'meet_consultant': 'manager-f', 'meet_inspector': 'local-m', 'meet_fx': 'local-m', 'meet_fr': 'buyer-m', 'meet_sc': 'partner-m'}.get(save, S.get('model') or MODEL[env])      # [ch12] the consultant and the inspector have models of their own   # [life-ch] the partner of chapter 4 sits where the mentor does
             others = [m for m in [*MODEL.values(), 'partner-f', 'partner-m'] if m != want]
             check(s['env'] == env and s['dress'] == (S.get('dress') or DRESS[env]) and npc['cast'] == want and S['person'] in npc['label'] and not any(o in u for o in others for u in pg.reqs) and not any('parent-' in u or 'friend-' in u for u in pg.reqs),
                   f'{tag}: {env} ({s["dress"]}) with {want} named "{npc["label"]}"; no other person\'s model is downloaded')

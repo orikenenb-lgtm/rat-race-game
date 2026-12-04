@@ -17,6 +17,8 @@ export * as xport from './sim/export.js';                         // [ch8] the c
 export * as licence from './sim/licence.js';                        // [ch12] a licence to sell in Germany
 export * as recession from './sim/recession.js';                    // [ch11] the hard year
 export * as fx from './sim/fx.js';                                // [ch13] the third currency
+export * as scale from './sim/scale.js';                          // [ch15] a big market
+export * as franchise from './sim/franchise.js';                  // [ch14] a name that is someone else's
 export * as supply from './sim/supply.js';                        // [ch10] the supplier far away
 export * as family from './sim/family.js';                        // [ch9] the household with a child
 export * as study from './sim/study.js';

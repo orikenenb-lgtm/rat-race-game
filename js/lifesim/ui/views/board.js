@@ -7,6 +7,8 @@ import { renderStoryCard } from './story.js';
 import { trackName, pct, TRACK_TEXT, MONTHS_NAME } from '../../content/home.js';          // [ch7]
 import { eur, PACK_LINE, SHIP_LINE, SHIP_NAME, HEDGE_LINE, LC_LINE } from '../../content/export.js';          // [ch8]
 import { gbp, rateText as gbpRate, LIMIT_NAME, KEEP_NAME } from '../../content/fx.js';          // [ch13]
+import { FIN_NAME as SC_FIN, LEVEL_NAME as SC_LEVEL, KIND_CLAIM as SC_CLAIM, pc as scPc, rateText as scRate } from '../../content/scale.js';          // [ch15]
+import { SIZE_NAME as FR_SIZE, TERR_NAME as FR_TERR, STD_NAME as FR_STD, pc as frPc, aed as frAed } from '../../content/franchise.js';          // [ch14]
 import { SIZE_LINE, TERMS_LINE, SHIP_LINE as SP_SHIP_LINE, HEDGE_LINE as SP_HEDGE_LINE } from '../../content/supply.js';          // [ch10]
 
 const SIDE = 7;
@@ -284,6 +286,57 @@ function sidePanels(ctx, bv) {
         h('div', { class: 'acts' }, fv.convert.map((c) => h('button', { k: 'fx-cv-' + c.dir + c.share, disabledWhy: why || c.why, act: ready && !c.why ? () => ctx.propose('fx-convert', { dir: c.dir, share: c.share }) : null }, (c.dir === 'buy' ? 'לקנות ' : 'להמיר ') + (c.share === 'all' ? 'הכול' : c.share === 'a' ? 'חצי חשבונית' : 'חשבונית') + '…')))) : null,
       h('div', null, h('h3', null, 'ספר המטבעות'), h('ul', { class: 'ls-lines' }, fv.book.map((b) => h('li', { 'data-cur': b.cur }, b.name, ': ', b.net === 0 && b.long === 0 && b.short === 0 ? 'אין חשיפה' : [b.net >= 0 ? 'חשיפה פתוחה ' : 'חוב פתוח ', money(Math.abs(b.net)), b.hedged > 0 ? ' · מוגן ' + L.money.fmt(b.hedged) : ''])))),
       fv.count.run > 0 ? h('p', { class: 'note' }, 'עד עכשיו התוצאה של הלירות עצמן, אחרי עמלות והפרמיות: ', money(fv.result), '. עלויות המרה וקיבוע ששולמו: ', money(fv.fees), '.') : null));
+  }
+  if (bv.sc && bv.sc.on) {                                              // [ch15] chapter 15: a big market — the step and how it is paid for, the bank's loan and its tests, the investor, the distributor, a claim and the legal reserve, the dollar
+    const sv = bv.sc, why = why0(ready), act = (n, args) => (ready ? () => ctx.propose(n, args) : null), ln = sv.loan, iv = sv.inv, ds = sv.dist, cl = sv.claim;
+    out.push(h('section', { class: 'ls-panel ls-sc', 'aria-labelledby': 'lsScH', id: 'lsSc' },
+      h('h2', { id: 'lsScH' }, 'שוק גדול'),
+      h('p', null, sv.sold ? 'הפעילות בארה"ב נמכרה' : SC_LEVEL[sv.lv], ' · ', scRate(sv.rate)),
+      h('p', { class: 'note' }, 'המכירות והסחורה בדולרים, חלק מהעלויות בשקלים. כשהדולר יורד אותה פעילות משאירה פחות שקלים, וההמרה עולה עמלה.'),
+      sv.steps.length ? h('div', null, h('h3', null, sv.lv === 0 ? 'לפתוח פעילות בארה"ב' : 'לעלות לשלב ' + (sv.lv + 1)),
+        h('ul', { class: 'ls-lines' }, sv.steps.map((v) => h('li', null, SC_FIN[v.fin], v.can ? ' · מהחשבון עכשיו ' + money(v.down) : null,
+          h('button', { k: 'sc-step-' + v.fin, class: 'ls-link', disabledWhy: why || v.why, act: ready && !v.why ? () => ctx.propose('sc-step', { fin: v.fin, L: sv.lv + 1 }) : null }, ' לפרט ולהמשיך…'))))) : null,
+      sv.invOffer && !sv.steps.length ? null : (sv.invOffer ? h('div', { class: 'acts' }, h('button', { k: 'sc-skipinv', class: 'ls-link', disabledWhy: why, act: act('sc-set', { what: 'skipinv' }) }, 'לוותר על המשקיע הנוכחי…')) : null),
+      ln ? h('div', null, h('h3', null, 'הלוואה מהבנק'), h('p', null, 'נשאר ', money(ln.rem), ' · עוד ', num(ln.left), ' תשלומים · פריים ועוד ', scPc(ln.spr), ln.br > 0 ? ' · אזהרה מהבנק: הבדיקה האחרונה נכשלה' : ln.last && ln.last.ok ? ' · הבדיקה האחרונה עברה' : ' · עוד לא נבדק'),
+        h('ul', { class: 'ls-lines' }, ln.lines.map((t) => h('li', null, t))),
+        h('div', { class: 'acts' }, h('button', { k: 'sc-repay-part', disabledWhy: why || (ln.repay.canPart ? null : ln.repay.whyAll), act: ready && ln.repay.canPart ? () => ctx.propose('sc-set', { what: 'repay', value: 'part' }) : null }, 'להחזיר רבע מההלוואה…'), h('button', { k: 'sc-repay-all', class: 'ls-link', disabledWhy: why || (ln.repay.canAll ? null : ln.repay.whyAll), act: ready && ln.repay.canAll ? () => ctx.propose('sc-set', { what: 'repay', value: 'all' }) : null }, 'לסגור את ההלוואה…'))) : null,
+      iv ? h('div', null, h('h3', null, 'משקיע'), h('p', null, 'מחזיק ', scPc(iv.bp), ' · שילם ', money(iv.put), iv.met == null ? ' · אבן הדרך בעוד ' + iv.m + ' חודשים' : iv.met ? ' · אבן הדרך הושגה' : ' · אבן הדרך הוחמצה'),
+        h('ul', { class: 'ls-lines' }, iv.lines.map((t) => h('li', null, t))),
+        h('div', { class: 'acts' }, h('button', { k: 'sc-buyback', disabledWhy: why || (iv.canBuy ? null : iv.whyBuy), act: ready && iv.canBuy ? () => ctx.propose('sc-set', { what: 'buyback' }) : null }, 'לקנות את החלק בחזרה…'))) : null,
+      ds && ds.offers ? h('div', null, h('h3', null, 'מפיץ בארה"ב'),
+        h('div', { class: 'acts' }, ds.offers.map((o) => h('button', { k: 'sc-dist-' + (o.ex ? 'ex' : 'open'), disabledWhy: why || o.why, act: ready && !o.why ? () => ctx.propose('sc-set', { what: 'dist', value: o.ex }) : null }, (o.ex ? 'מפיץ בלעדי' : 'מפיץ רגיל') + '…')))) : null,
+      ds && !ds.offers ? h('div', null, h('h3', null, 'מפיץ בארה"ב'), h('p', null, ds.ex ? 'בלעדי' : 'רגיל', ' · עמלה ', scPc(ds.marginBp), ' · מכירות גבוהות ב־', scPc(ds.reachBp), ds.ex && ds.left > 0 ? ' · עוד ' + ds.left + ' חודשים בלעדיות' : null),
+        h('div', { class: 'acts' }, h('button', { k: 'sc-dend', class: 'ls-link', disabledWhy: why || (ds.canEnd ? null : 'אין כסף לקנס'), act: ready && ds.canEnd ? () => ctx.propose('sc-set', { what: 'dend' }) : null }, 'לסיים עם המפיץ…'))) : null,
+      cl ? h('div', null, h('h3', null, 'דרישה משפטית'), h('p', null, SC_CLAIM[cl.kind], ' · ', money(cl.now), cl.mode ? ' · הפסק בעוד ' + cl.vk + ' חודשים' : ' · נשארו ' + cl.due + ' חודשים לענות'),
+        cl.mode ? null : h('div', { class: 'acts' }, h('button', { k: 'sc-claim-settle', disabledWhy: why || (cl.canSettle ? null : 'אין מספיק כסף'), act: ready && cl.canSettle ? () => ctx.propose('sc-set', { what: 'claim', value: 'settle' }) : null }, 'פשרה…'), h('button', { k: 'sc-claim-fight', disabledWhy: why || (cl.canFight ? null : 'אין מספיק כסף'), act: ready && cl.canFight ? () => ctx.propose('sc-set', { what: 'claim', value: 'fight' }) : null }, 'להילחם…'))) : null,
+      sv.live ? h('div', null, h('h3', null, 'קרן משפטית'), h('p', null, sv.legal.bp > 0 ? 'מועבר ' + scPc(sv.legal.bp) + ' מהמכירות כל חודש' : 'לא נבנית קרן', ' · בקרן ', money(sv.legal.bal)),
+        h('div', { class: 'acts' }, [0, ...sv.legal.levels].map((b) => h('button', { k: 'sc-legal-' + b, disabledWhy: why, act: sv.legal.bp === b ? null : act('sc-set', { what: 'legal', value: b }) }, (b ? scPc(b) : 'בלי קרן') + (sv.legal.bp === b ? ' (עכשיו)' : '') + '…')), sv.legal.bal > 0 ? h('button', { k: 'sc-release', class: 'ls-link', disabledWhy: why, act: act('sc-set', { what: 'release' }) }, 'להחזיר את הקרן לחשבון…') : null)) : null,
+      sv.live && sv.exit ? h('div', { class: 'acts' }, h('button', { k: 'sc-exit', class: 'ls-link', disabledWhy: why || sv.exit.why, act: ready && sv.exit.can ? () => ctx.propose('sc-set', { what: 'exit' }) : null }, 'למכור את הפעילות בארה"ב…')) : null,
+      sv.count.run > 0 || sv.count.alt > 0 || sv.result !== 0 ? h('p', { class: 'note' }, 'ספירה: ', num(Math.max(sv.count.run, sv.count.alt)), ' מתוך ', num(sv.count.need), ' חודשים ברצף · התוצאה של הפעילות עד עכשיו, אחרי הקמה, ריבית, עמלות, מס ודרישות: ', money(sv.result), '.') : null));
+  }
+  if (bv.fr && bv.fr.on) {                                              // [ch14] chapter 14: a name that is someone else's — the offer, the unit's standards and audits, the renewal, the operator of the player's own concept, the dirham
+    const fv = bv.fr, why = why0(ready), un = fv.unit, op = fv.oper, act = (n, args) => (ready ? () => ctx.propose(n, args) : null), of = fv.offer;
+    out.push(h('section', { class: 'ls-panel ls-fr', 'aria-labelledby': 'lsFrH', id: 'lsFr' },
+      h('h2', { id: 'lsFrH' }, 'זיכיון'),
+      h('p', null, fv.phaseText, ' · הדירהם ', fv.rateText, fv.moved < 0 ? ' · ירד לאחרונה מול השקל' : fv.moved > 0 ? ' · עלה לאחרונה מול השקל' : null),
+      h('p', { class: 'note' }, 'הדירהם צמוד לדולר: 3.67 דירהם לדולר, תמיד. לכן מחיר בדולרים הוא מספר קבוע של דירהם. מול השקל הוא זז כמו הדולר.'),
+      un ? h('div', null, h('h3', null, 'היחידה: ', un.name), h('p', null, FR_SIZE[un.size], ' · ', FR_TERR[un.terr], ' · חודש ', num(un.k), ' מתוך ', num(un.term), ' · תמלוגים ', frPc(un.royBp), ' ומס שיווק ', frPc(un.levyBp), un.hit ? ' · נפתחה יחידה אחרת של המותג קרוב' : null),
+        h('p', null, 'ספירה: ', num(fv.count.run), ' מתוך ', num(fv.count.need), ' חודשים ברצף · ביקורות שנעברו ', num(fv.count.pass), ', שנכשלו ', num(fv.count.fail), un.last ? ' · חודש אחרון: ' : null, un.last ? money(un.last.net) : null),
+        h('div', { class: 'acts' }, ['full', 'lean'].map((m) => h('button', { k: 'fr-std-' + m, disabledWhy: why, act: un.std === m ? null : act('fr-set', { what: 'std', value: m }) }, FR_STD[m] + (un.std === m ? ' (עכשיו)' : '') + '…'))),
+        un.ren ? h('div', { class: 'acts' }, h('button', { k: 'fr-renew', disabledWhy: why, act: act('fr-set', { what: 'renew' }) }, 'לחדש את ההסכם…')) : null,
+        h('div', { class: 'acts' }, h('button', { k: 'fr-leave', class: 'ls-link', disabledWhy: why, act: act('fr-set', { what: 'leave' }) }, 'לצאת מההסכם…')),
+        un.fin > 0 ? h('p', { class: 'note' }, 'עוד לתשלום לבעל המותג, על דמי הכניסה: ', money(un.fin), '.') : null) : null,
+      of && !un ? h('div', null, h('h3', null, 'הצעה: ', of.name), h('p', null, 'סחורה מהספקים של המותג (', of.up, ') · תמלוגים ', frPc(of.royBp), ' · מס שיווק ', frPc(of.levyBp), ' · ', num(of.term), ' חודשים'),
+        h('ul', { class: 'ls-lines' }, of.variants.map((v) => h('li', null, FR_SIZE[v.size], ' · ', FR_TERR[v.terr], v.fin ? ' · עם מימון מבעל המותג' : ' · משלמים מראש',
+          h('button', { k: 'fr-sign-' + v.size + v.terr[0] + (v.fin ? 'f' : 'n'), class: 'ls-link', disabledWhy: why || v.why, act: ready && !v.why ? () => ctx.propose('fr-sign', { n: of.n, size: v.size, terr: v.terr, fin: v.fin }) : null }, ' לפרט ולחתום…')))),
+        h('div', { class: 'acts' }, h('button', { k: 'fr-skip', class: 'ls-link', disabledWhy: why, act: act('fr-set', { what: 'skip' }) }, 'לוותר על ההצעה…'))) : null,
+      op ? h('div', null, h('h3', null, 'הרעיון שלך אצל מפעיל'), h('p', null, op.name, ' · חודש ', num(op.k), ' מתוך ', num(op.term), ' · תמלוגים בזמן ברצף: ', num(op.run), op.late > 0 ? ' · איחור: ' + op.late + ' חודשים ברצף' : null, op.hint ? ' · ' + op.hint : ' · על המפעיל עוד לא נבדקו הפניות'),
+        h('div', { class: 'acts' }, h('button', { k: 'fr-audit', disabledWhy: why || op.audWhy, act: ready && !op.audWhy ? () => ctx.propose('fr-lic', { what: 'audit' }) : null }, 'ביקורת על המפעיל…'), h('button', { k: 'fr-opend', class: 'ls-link', disabledWhy: why, act: act('fr-lic', { what: 'end' }) }, 'לסיים עם המפעיל…'))) : null,
+      fv.op ? h('div', null, h('h3', null, 'מפעיל מבקש את הרעיון'), h('p', null, fv.op.hint ? fv.op.hint : 'על המפעיל לא ידוע כמעט כלום.', !fv.op.hasBiz ? ' · רעיון אפשר לתת רק לעסק שקיים' : null),
+        h('div', { class: 'acts' }, !fv.op.checked ? h('button', { k: 'fr-check', disabledWhy: why || fv.op.checkWhy, act: ready && !fv.op.checkWhy ? () => ctx.propose('fr-lic', { what: 'check' }) : null }, 'לבדוק הפניות…') : null,
+          ...fv.op.variants.map((v) => h('button', { k: 'fr-lic-' + v.size, disabledWhy: why || v.why, act: ready && !v.why ? () => ctx.propose('fr-lic', { what: 'sign', size: v.size }) : null }, 'לתת ' + (v.size === 'a' ? 'ליחידה קטנה' : 'לסניף מלא') + '…')),
+          h('button', { k: 'fr-opskip', class: 'ls-link', disabledWhy: why, act: act('fr-lic', { what: 'skip' }) }, 'לוותר על המפעיל…'))) : null,
+      fv.count.run > 0 || fv.count.alt > 0 || fv.result !== 0 ? h('p', { class: 'note' }, 'התוצאה של הזיכיון עד עכשיו, אחרי דמי כניסה, תמלוגים, מס שיווק, קנסות, עמלות ומס: ', money(fv.result), '.') : null));
   }
   if (bv.recession && bv.recession.on) {                                 // [ch11] chapter 11: a hard year — the line before it is needed, a request to wait, the shop's worker, a layoff
     const rv = bv.recession, why = why0(ready), ln = rv.line;

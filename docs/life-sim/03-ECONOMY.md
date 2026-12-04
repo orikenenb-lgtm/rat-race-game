@@ -1454,3 +1454,33 @@ Open: greedy poor/middle low, cautious middle 71.5; the first run with a 12-mont
 - Six goals, five needed, `fxlimit` is the `must`. Others: `ukline` (6 invoices), `reserve` (12 months), `clean` (30), `sources`, `grow` (3 months, base 3500 bp). `ECON.v6.fx`: rate band 3.7–5.7, jumps down 3–6 %, up 1.5–4 %; forward 0.4 % + 0.25 %/month; ceiling 0.3 % + 0.3 %/month.
 - Exploit probes (tests): hedge/unwind loops and account conversions never end richer than doing nothing; a reload cannot re-roll the rate.
 - Known misses: careful middle/rich too high (the relative goals separate backgrounds less than bots do, as in ch11); greedy below 25 % because the bot is almost never in cushion/clean, so five of six needs every other goal. Next knobs: ukline invoices, grow base.
+
+## Chapter 14 — a franchise (balance, rules 6, `--ch14=on`)
+
+`node tools/lifesim-chapters.mjs --ch14=on --seeds=200 --months=216` (chapters 5–13 stand in; chapter 14 opens at the end of 4). Share that met five of six goals, lives that reached it:
+
+| style | rich | middle | poor | target |
+|---|---|---|---|---|
+| cautious | 84 % (n=883) | 74 % (n=732) | 47 % (n=656) | middle a little above 70 |
+| steady | 76 % | 69 % | 34 % | poor under 40 |
+| random | 66 % | 53 % | 40 % | inside |
+| greedy (60 seeds) | 35 % | 21 % | 9 % | 25 % pooled, at the low edge |
+
+- Six goals, five needed, `frstand` is the `must` (12 months under a franchise with every audit passed, or the open way: a licensee that paid royalties 12 months). Others: `frpaid` (result of two units after 18 months), `reserve` (10 months), `sources`, `build` (base 300 bp), `grow` (3 months, base 2500 bp). Spender never reaches the chapter (as in 11 and 13).
+- `ECON.v6.fr`: dollar path from the seed (60 % of the euro's noise), AED = USD / 3.6725 (peg), spread 1.2 %; entry 2–3.2 × the life's unit (+10 % for a protected territory), fit-out 0.8, turnover 2.4, goods 42 %, running costs 76 %, royalty 5–8 %, levy 1.5–3 %, the full standard 10 % (lean 3 %); audit every 6 months, chance of failing 4 % (full) to 35 % (lean) by the last six months, fine 0.9 unit, two in a row ends the agreement; renewal asks +1.5 pt royalty and 35 % of the entry; the first term pays back in about 28 months.
+- Exploit probes (tests): sign → leave loops and operator sign → end loops only lose money; a reload cannot re-roll an audit; switching to the full standard just before an audit helps only by the share of the window.
+- Known misses: careful middle/rich high (relative goals separate backgrounds less than the bots do); greedy poor 9 % (the bot rarely reaches the chapter with a reserve); `grow` is rarely met by the bots.
+
+## Chapter 15 "שוק גדול" balance (`ECON.v6.sc`; 200 seeds, 216 months, story on, `--ch15=on`)
+
+| style | rich | middle | poor |
+|---|---|---|---|
+| cautious | 90 % | 68 % | 40 % |
+| steady | 90 % | 68 % | 35 % |
+| random | 66 % | 44 % | 30 % |
+| greedy | 58 % | 35 % | 30 % |
+
+- Six goals, five needed, `scgrow` is the `must` (12 months at 4x the household unit in sales, or the open way: 1.5x with no loan, no investor and no claim). Others: `sclegal`, `reserve`, `sources`, `build`, `scpaid`.
+- Levels 1-3 cost 0.4 / 0.65 / 1.1 of the unit x multiple; debt = 70 % of cost, 36 months, prime + 3.5 %, covenant check every 3 months (cover 1.1x, 2 months of cash), two misses in a row raise the rate or call the loan (hash of seed and month). Equity: 50 % cap, valuation band by hash, liquidation preference 1x shown as a liability, so a raise is net-worth neutral.
+- Exploit probes (tests): raise then buy-back loops only lose the 3 % fee and premium; reload cannot re-roll a covenant or a claim; the distributor margin is lost control for the same sales.
+- Known misses: steady poor 35 % (target 40); careful middle just inside 70; the poor/middle gap stays about 30 points.

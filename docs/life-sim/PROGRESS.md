@@ -1080,3 +1080,19 @@ Worktree `/home/claude/wt-life-ch`. No chapter content; not pushed, no PR, not d
 - Real saves: `tools/lifesim-int2-saves.mjs` plays ONE life 4 → 13 (chapters bot, nothing opened by hand) and puts the ch7, ch8, ch10, ch11, ch12 (x3) and ch13 cards on the table of its snapshots; int2 e2e reads aged/dress/model from the save.
 - Flake (int2 e2e `tap`, home_a loses `__stage`): cause = the TEST. The tap guard (view3d/tap-guard.js, grace 150 ms) treats a tap on a spot as aimed at the marker that stood there up to 150 ms before; the test aimed at the talk marker the moment it appeared, a few ms (wall clock) after it swapped places with the exit marker, so `plain` fired and the picture closed. Fix: wait until the markers stood still 450 ms wall-clock (`points_settled`). 10 passes in a row under 2 busy loops.
 - Not done: re-balancing ch10–13 in the real order; ch9 home card save in int2.
+
+## life-ch14 — chapter 14 "זיכיון" (branch `work/life-ch14` from `work/life-ch13`, rules 6; not pushed, flag `lifesim` still off)
+
+- Engine `sim/franchise.js` (state `world.fr`, clock item `fr-month`): a franchise bought from a brand owner (entry, fit-out, royalty, levy, mandatory goods, territory clause, term, renewal at higher royalty, owner's financing) and a concept licensed out to an operator (entry fee, royalties, support, brand risk); contract kinds `franchise` / `franchisee`; all through the ledger (kinds franchise-*); dirham pegged to the dollar (AED = USD / 3.6725).
+- Audits every 6 months (hash of contract and month, so no re-roll): fail → fine, two in a row → termination; royalty unpaid 3 months → exit with penalty. Words in content/franchise.js; board square `fr` (square 19), panel `ls-fr`.
+- Goals `content/chapters/ch14.js`: 6, need 5, `must` = `frstand`. Story: 14 base + 5 follow-ups (`events/ch14_*.js`), condition `fr:<name>`, number `frRun`, effect `{fr:[…]}` (CONTRACT-story v1.13).
+- 3D: three cards in the meeting room (aged hero; brand owner `buyer-m`, lawyer `realtor-f`, operator `local-m`). No new model.
+- Tests: tests/lifesim_ch14.test.mjs (175); balance in 03-ECONOMY. Gaps: chapters 5, 6, 12 stand-ins; the int2 save `meet_fr` exists only where those are built.
+
+## life-ch15 — chapter 15 "שוק גדול" (branch `work/life-ch15` from `work/life-ch14`, rules 6; not pushed, flag `lifesim` still off)
+
+- Engine `sim/scale.js` (state `world.sc`, clock item per month): growth in three levels financed by a covenant loan, an investor (valuation, dilution, preference, buy-back, exit), or slowly; local distributor contract; legal reserve and commercial claim; USD via the fx helpers. All balanced ledger, hashes only, propose then confirm.
+- Goals `content/chapters/ch15.js`: 6, need 5, `must` = `scgrow` (strict 4x or open path 1.5x). Words in content/scale.js; board panel `ls-sc`; square 23.
+- Story: 14 base + 5 follow-ups (`events/ch15_*.js`), condition `sc:<name>`, number `scRun`, effect `{sc:[…]}` (CONTRACT-story v1.14).
+- 3D: three cards in the meeting room (aged hero; investor `partner-m`, US lawyer `realtor-f`, mentor).
+- Tests: tests/lifesim_ch15.test.mjs (181); balance in 03-ECONOMY. Gaps: chapters 5, 6, 12 stand-ins; steady poor 35 % under the 40 target.
