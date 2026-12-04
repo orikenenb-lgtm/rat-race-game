@@ -5,12 +5,14 @@ import { h, rich, money, num, lines } from '../dom.js';
 import { L, story } from '../store.js';
 import { BG_NAME, HOUSING, jobNameOf } from '../text.js';
 import { storyNote } from './board.js';
+import { renderEnding } from './ending.js';      // [ch22]
 
 const row = (a, b, cls = '') => h('div', { class: 'row ' + cls }, h('span', null, a), h('b', null, b));
 const CLOSE = ['עוד רחוק', 'מכרים', 'קשר רגיל', 'קשר טוב', 'קרובים', 'קרובים מאוד'];
 const monthsText = (n) => (n === 1 ? 'חודש אחד' : n + ' חודשים');
 
 export function renderSummary(ctx) {
+  if (ctx.st.status === 'complete') return renderEnding(ctx);      // [ch22] the story of the life ended: the life summary
   const st = ctx.st, p = st.person, O = L.openings, ended = st.status !== 'active';
   const tpl = O.TEMPLATES.find((t) => t.id === p.tpl) || { name: '' }, dream = O.DREAMS.find((d) => d.id === p.dream) || { name: p.dream };
   // every chapter that was played, not only the first (game.js playedChapters); `ch` is the one being played now
@@ -66,6 +68,7 @@ export function renderSummary(ctx) {
         crises.length ? lines(crises) : h('p', { class: 'empty' }, 'עד עכשיו בלי משבר: בלי פיטורים, בלי הסדר חוב ובלי הוצאה לא צפויה.'))),
     notes.length ? h('section', { class: 'ls-panel ls-journal', 'aria-labelledby': 'smStoryH' }, h('h2', { id: 'smStoryH' }, 'רגעים מהדרך'),
       h('div', { class: 'ls-notes' }, notes.slice(-8).reverse().map((n) => h('div', { class: 'ls-note-wrap' }, h('p', { class: 'ls-note-d' }, rich(n.date)), storyNote(n))))) : null,
-    ended ? null : h('div', { class: 'acts' }, h('button', { class: 'primary', k: 'sum-back', id: 'lsSumBack', act: () => ctx.go('board', 'lsH') }, 'חזרה ללוח ←')),
+    ended ? null : h('div', { class: 'acts' }, h('button', { class: 'primary', k: 'sum-back', id: 'lsSumBack', act: () => ctx.go('board', 'lsH') }, 'חזרה ללוח ←'),
+      st.rules >= 6 && st.flow.state === 'board-ready' ? h('button', { k: 'sum-end', id: 'lsSumEnd', act: () => { ctx.go('board', 'lsH'); ctx.propose('lg-set', { what: 'end' }); } }, 'לסיים את החיים האלה…') : null),      // [ch22] the player may end the life and see the short summary
   );
 }

@@ -6,7 +6,7 @@ import { fmt } from '../money.js';
 const mon = (n) => (n === 1 ? 'חודש' : n === 2 ? 'חודשיים' : `${n} חודשים`);
 export const pc = (bp) => (bp / 100).toFixed(bp % 100 ? (bp % 10 ? 2 : 1) : 0).replace(/\.0+$/, '') + '%';
 /** The young person the player mentors (one fixed name, a woman: the 3D place uses the young woman's model). */
-export const MENTEE = Object.freeze({ name: 'מאיה', form: 'f' });
+export const MENTEE = Object.freeze({ name: 'תמר', form: 'f' });
 export const STAGE_NAME = Object.freeze(['עוד לא התחלתם', 'מחפשת כיוון', 'הצעד הראשון', 'עבודה ראשונה', 'עומדת ברגליים', 'מנחה בעצמה']);
 export const KIND_NAME = Object.freeze({ sell: 'מכירה עכשיו', hand: 'העברה למנהל או לשותף', trans: 'מעבר מנוהל' });
 export const CAUSE_NAME = Object.freeze({ edu: 'חינוך', com: 'קהילה מקומית', mix: 'חינוך וקהילה' });
@@ -15,8 +15,8 @@ export const END_NAME = Object.freeze({ chapter: 'הפרק האחרון הושל
 
 export function mentLines(q) {
   return q.on
-    ? ['להפסיק את החניכה: הפגישות נעצרות, ומאיה ממשיכה בלעדיך. אפשר להתחיל שוב מאוחר יותר, והחודשים שכבר נספרו נשארים.']
-    : [`חניכה של מאיה: בלוק אחד מהחודש לפגישה, ועוד ${fmt(q.cost)} בחודש לקפה, לספרים ולנסיעות.`,
+    ? ['להפסיק את החניכה: הפגישות נעצרות, ותמר ממשיכה בלעדיך. אפשר להתחיל שוב מאוחר יותר, והחודשים שכבר נספרו נשארים.']
+    : [`חניכה של תמר: בלוק אחד מהחודש לפגישה, ועוד ${fmt(q.cost)} בחודש לקפה, לספרים ולנסיעות.`,
       'חודש בלי בלוק פנוי הוא חודש בלי פגישה, וההתקדמות שלה נעצרת עד הפגישה הבאה. כמה חודשים הצעד הראשון לוקח, אי אפשר לדעת מראש.',
       'זו הנחת סימולציה: אין כאן תוצאה מובטחת, ואין בחירה נכונה.'];
 }
