@@ -1421,3 +1421,16 @@ Record: `docs/life-sim/data/chapters-200-r6.json`. 180 months (not 144) so a lif
 - `ECON.v6.fr`: dollar path from the seed (60 % of the euro's noise), AED = USD / 3.6725 (peg), spread 1.2 %; entry 2–3.2 × the life's unit (+10 % for a protected territory), fit-out 0.8, turnover 2.4, goods 42 %, running costs 76 %, royalty 5–8 %, levy 1.5–3 %, the full standard 10 % (lean 3 %); audit every 6 months, chance of failing 4 % (full) to 35 % (lean) by the last six months, fine 0.9 unit, two in a row ends the agreement; renewal asks +1.5 pt royalty and 35 % of the entry; the first term pays back in about 28 months.
 - Exploit probes (tests): sign → leave loops and operator sign → end loops only lose money; a reload cannot re-roll an audit; switching to the full standard just before an audit helps only by the share of the window.
 - Known misses: careful middle/rich high (relative goals separate backgrounds less than the bots do); greedy poor 9 % (the bot rarely reaches the chapter with a reserve); `grow` is rarely met by the bots.
+
+## Chapter 16 — commercial property (Canada)  [ch16]
+`node tools/lifesim-chapters.mjs --ch16=on --seeds=100 --months=216 --styles=cautious,greedy,steady` (chapters 5–15 stand in; 16 opens at the end of 4). Share that met five of six goals, lives that reached it:
+| style | rich | middle | poor | target |
+|---|---|---|---|---|
+| cautious | 59 % (n=448) | 43 % (n=369) | 16 % (n=331) | middle inside; poor under 40 |
+| steady | 45 % | 27 % | 6 % | — |
+| greedy | 25 % (n=287) | 9 % (n=210) | 3 % (n=143) | 15 % pooled, under 25 |
+- `ECON.v6.cm`: CAD path from the seed (50 % of the euro's noise, 1.3 % spread); listings strip / anchor / unit at 10–21 months of the life's own unit; commercial mortgage prime + 2.2 %, own share 40 / 55 %, 15 years, 1 % prepayment; purchase tax 5 %, lawyer 1 %.
+- Value = max(40 % of price, net rent / cap rate); cap = base + 0.5 x (prime - 6 %), 5.5-11.5 %. A revaluation is never posted; net worth counts 95 % of it after sale costs, minus mortgage and deposits.
+- Tenant that goes out of business, late month and renewal are hashes of seed, lease and month (a reload cannot re-roll); void 2-5 months at 35 % of rent in costs; deposit kept on default.
+- Six goals, five needed, `cmspread` is the `must` (12 months with two tenants, none over 55 %, all indexed; or an anchor tenant on time 12 months). 20-30 % of cautious lives miss it, 6-8 % of greedy win only via the anchor way.
+- Known misses: poor lives rarely have cash for the 40 % own share plus tax (bought 60-80 %), `build` / `grow` are the goals most often missing; greedy middle/poor under target. Next knobs: own share 40 -> 35 %, tax 5 -> 4 %, reserve months.

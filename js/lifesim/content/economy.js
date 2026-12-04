@@ -265,7 +265,7 @@ export const ECON = Object.freeze({
     cm: {
       rate: { start: 2650000, mid: 2650000, min: 2150000, max: 3250000, pullBp: 300, noiseBp: 200, eurBp: 5000, spreadBp: 130 },
       list: { max: 6, gap: 2, costBp: 180, taxBp: 500, lawyerBp: 100,
-        kinds: { unit: { mul: [100000, 150000, 5000], cap: 820, shares: [10000] }, strip: { mul: [140000, 200000, 5000], cap: 780, shares: [3200, 2600, 2400, 1800] }, anchor: { mul: [170000, 240000, 5000], cap: 760, shares: [6500, 2000, 1500] } } },
+        kinds: { unit: { mul: [100000, 150000, 5000], cap: 820, shares: [10000] }, strip: { mul: [130000, 185000, 5000], cap: 780, shares: [3200, 2600, 2400, 1800] }, anchor: { mul: [150000, 210000, 5000], cap: 760, shares: [6500, 2000, 1500] } } },
       loan: { downBp: [4000, 5500], spreadBp: 220, months: 180, dscrBp: 9000, dtiBp: 2500, keepUnits: 10000, prepayBp: 100, lateFeeBp: 300, force: 3 },
       cap: { refPrimeBp: 600, passBp: 5000, floorBp: 550, ceilBp: 1150, landBp: 4000 },
       mgr: { feeBp: 700, lateBp: 6000, reletBp: 5000, lcMonths: 10000, ad: 400 },
@@ -276,7 +276,7 @@ export const ECON = Object.freeze({
       },
       void: { voidBp: 3500, wait: [2, 5], gap: 2, taxBp: 1000, guarMonths: 3, guarBp: 3000 },
       ask: { cutBp: 1500, months: 12, due: 2, minShareBp: 4000, fromK: 12, askBp: { boom: 0, normal: 150, slow: 600 }, again: 18 },
-      sale: { months: { boom: [1, 3], normal: [2, 4], slow: [3, 6] }, quickBp: 9000, agentBp: 200, lawyerBp: 50, gainTaxBp: 2500, haircutBp: 9000 },
+      sale: { months: { boom: [1, 3], normal: [2, 4], slow: [3, 6] }, quickBp: 9000, agentBp: 200, lawyerBp: 50, gainTaxBp: 2500, haircutBp: 9500 },
       chk: 1200, offerMax: 12,
       goal: { months: 12, maxBp: 5500, anchorBp: 6000 },
     },

@@ -391,7 +391,7 @@ function cmStep(st, style, mem) {
     const o = CM.currentOffer(st); if (!o || st.arrangement) return;
     const want = style === 'cautious' ? ['strip'] : style === 'steady' ? ['strip', 'anchor'] : style === 'random' ? ['strip', 'anchor', 'unit'] : ['anchor'];
     const mgr = style === 'cautious' || style === 'steady' || (style === 'random' && whim(st, 'cmm' + o.n) < 0.5), down = style === 'cautious' || (style === 'random' && whim(st, 'cmd' + o.n) < 0.5) ? 5500 : 4000;
-    if (!want.includes(o.kind) && o.n < 4) { CM.skip(st, o.n); return; }
+    if (!want.includes(o.kind) && o.n < (style === 'greedy' ? 2 : 4)) { CM.skip(st, o.n); return; }
     const q = CM.buyQuote(st, o.n, mgr, down);
     if (q.ok && st.household.cash - q.need >= outgo * (style === 'cautious' ? 6 : style === 'steady' ? 4 : 2)) { if (style === 'cautious' && !q.known && CM.checkQuote(st, null).ok) CM.check(st, null); if (CM.buy(st, o.n, mgr, down).ok) mem.cmbuy = (mem.cmbuy || 0) + 1; }
     else if (!q.ok && q.reason !== 'cannot-afford' && q.reason !== 'arrangement' && q.reason !== 'busy') CM.skip(st, o.n);
