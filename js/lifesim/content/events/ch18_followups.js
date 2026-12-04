@@ -43,6 +43,6 @@ export const CH18_FOLLOWUPS = Object.freeze([
     choices: [
       { id: 'board', kind: 'other', label: 'לפתוח את הכרטיס ולראות כמה זה עובד', later: 'בכרטיס רואים כמה חודשים של בדיקה עברו, ומתי ההשפעה אמורה להתחיל. אין שם הבטחה, רק ספירה.', effects: [] },
       { id: 'thank', kind: 'check', label: 'להגיד לעובד מה השתנה בזכותו', later: 'הוא מחייך ומוסיף הצעה קטנה לשיפור הטופס. כך זה בדרך כלל: מי ששומעים אותו ממשיך לשאול.', effects: [{ time: 1 }] },
-      { id: 'sleep', kind: 'postpone', label: 'להמשיך כמו שזה', later: 'שום דבר לא משתנה היום. ההשפעה, אם תבוא, תבוא לאט.', effects: [] },
+      { id: 'sleep', kind: 'postpone', label: 'להמשיך כמו שזה', later: 'שום דבר לא משתנה היום. ההשפעה, אם יש כזאת, באה לאט.', effects: [] },
     ], wait: 1, default: 'sleep' },
 ]);

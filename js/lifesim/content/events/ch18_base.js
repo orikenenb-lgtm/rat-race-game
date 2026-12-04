@@ -67,7 +67,7 @@ export const CH18_BASE = Object.freeze([
     choices: [
       { id: 'numbers', kind: 'check', label: 'לבקש לראות את ההחזרות בשני הצדדים', later: 'שורה אחרי שורה, עם החזרות, טיפול וזיכויים. {name:partner} {g.partner:שותקת|שותק} רגע ואומר שזה מספר שלא כלל בחישוב.', effects: [{ time: 1 }, { rel: ['partner', 1] }, { flag: 'ql_ptn' }] },
       { id: 'agree', kind: 'other', label: 'להסכים לבדוק את זה אחרי החוזה', later: 'מחליטים לחכות לסוף התקופה ולהחליט אז. {name:partner} {g.partner:מהנהן|מהנהן}, ומציין שכל חודש של המתנה זה עוד חודש של התחייבות.', effects: [{ time: 1 }, { flag: 'ql_ptn' }] },
-      { id: 'hold', kind: 'postpone', label: 'להשאיר את זה כמו שזה', later: 'השיחה מסתיימת בלי החלטה. הגיליון נשאר פתוח אצל שניכם.', effects: [{ flag: 'ql_ptn' }] },
+      { id: 'hold', kind: 'postpone', label: 'להשאיר את זה כמו שזה', later: 'השיחה מסתיימת בלי החלטה. הגיליון נשאר פתוח.', effects: [{ flag: 'ql_ptn' }] },
     ], wait: 1, default: 'hold' },
 
   { id: 'c18_employee_check', kind: 'story', base: true, tone: 'neutral', feel: 'hope', title: 'עובד מציע בדיקה בקליטה',
@@ -126,7 +126,7 @@ export const CH18_BASE = Object.freeze([
 
   { id: 'c18_good_name', kind: 'story', base: true, tone: 'neutral', feel: 'hope', title: 'לקוחות שחוזרים בשם',
     when: { need: ['chapter>=18', 'ql:branch', 'ql:high', 'ql:rising', '!flag:ql_name'] }, weight: 30, cast: [], amounts: {},
-    context: 'לקוח חדש נכנס ושואל בשם: "זה אתם? שמעתי שאצלכם אין צורך לבדוק." משפט כזה לא מופיע בשום פרסומת. הוא מגיע ממישהו שקנה לפני חצי שנה ולא הוחזר לו כלום. יש בזה רווח: אפשר לבקש קצת יותר, ולא צריך להתמקח. ויש גם מחיר: מישהו עכשיו מצפה שהחודש הבא יהיה כמו שהיה.',
+    context: 'לקוח חדש נכנס ושואל בשם: "זה העסק ההוא? שמעתי שאין צורך לבדוק מה קונים כאן." משפט כזה לא מופיע בשום פרסומת. הוא מגיע ממישהו שקנה לפני חצי שנה ולא הוחזר לו כלום. יש בזה רווח: אפשר לבקש קצת יותר, ולא צריך להתמקח. ויש גם מחיר: מישהו עכשיו מצפה שהחודש הבא יהיה כמו שהיה.',
     choices: [
       { id: 'thanks', kind: 'check', label: 'להודות ולשאול מי המליץ', later: 'הוא מזכיר שם של מי שקנה בקיץ. כמה לקוחות מגיעים ככה, ונשארים מאחורי אותו משפט.', effects: [{ time: 1 }, { flag: 'ql_name' }] },
       { id: 'board', kind: 'check', label: 'לבדוק מה המוניטין עושה למחיר', later: 'בכרטיס רואים מה המחיר והביקוש בגלל המוניטין, מול האמצע. זה לא כסף בבנק, אבל הוא משפיע על כל מכירה.', effects: [{ time: 1 }, { flag: 'ql_name' }] },
