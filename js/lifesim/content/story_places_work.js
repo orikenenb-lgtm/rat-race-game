@@ -36,6 +36,8 @@ const BANKER = { name: 'פקידת הבנק', role: 'פקידת בנק', g: 'f',
 const CONTRACTOR = { name: 'הקבלן', role: 'קבלן', g: 'm', model: 'buyer-m' };      // [ch21] the builder who asks to double the capacity: the one person of the call (no story person, G12); buyer-m
 const PURCHASER = { name: 'מנהלת הרכש', role: 'מנהלת רכש', g: 'f', model: 'realtor-f' };      // [ch21] the hotel group's buyer who offers a fixed price: the one person of the call (no story person, G12); realtor-f
 const CUSTOMER = { name: 'הלקוחה', role: 'לקוחה', g: 'f', model: 'realtor-f' };      // [ch18] the customer whose review is read: the one person of the call (no story person, G12); realtor-f, the lean woman's model
+const TAMAR = { name: 'תמר', role: 'צעירה, בת 22', g: 'f', model: 'friend-f' };      // [ch22] the young woman who asks for advice (the mirror of chapter 1): the one person of the call (no story person, G12); friend-f (char_young_woman), a cast entry of the meeting room
+const MANAGER22 = { name: 'מנהל העסק', role: 'מנהל', g: 'm', model: 'partner-m' };      // [ch22] the manager who wants to buy the business (partner-m: the lean model)
 const RMAGENCY = { name: 'נציג הסוכנות', role: 'נציג סוכנות', g: 'm', model: 'buyer-m' };      // [ch20] the agency's representative who pitches the team: the one person of the call (no story person, G12); buyer-m, a cast entry of its own in the meeting room
 const RMLEAD = { name: 'ראש הצוות', role: 'ראש הצוות הרחוק', g: 'm', model: 'local-m' };      // [ch20] the team lead who asks for a raise: local-m (the local man's model); the first call is the same lead on the office screen (no model: the office's own)
 const CAFE = 'work-cafe', OFFICE = 'office-open', MEET = 'meet-room', LISBON = 'lisbon-street', HOME = 'home-new';   // [ch7] HOME
@@ -108,6 +110,10 @@ export const WORK_PLACES = Object.freeze({
   c20_first_call: Object.freeze([{ env: OFFICE, job: 'office', who: null, npc: { name: 'ראש הצוות', role: 'ראש הצוות הרחוק, על המסך', g: 'm' }, answer: 'לענות בשיחה', pose: 'sit', aged: true }]),
   c20_lead_raise: Object.freeze([{ env: MEET, who: null, npc: RMLEAD, answer: 'לענות לראש הצוות', pose: 'sit', aged: true }]),
   c20_mentor_writing: Object.freeze([{ env: MEET, who: 'mentor', pose: 'sit', aged: true }]),
+  // chapter 22 [ch22]: the young woman who asks how to begin, the manager who wants to buy, the mentor's last hour — the meeting room, the player thirty-five (`aged`)
+  c22_young_asks: Object.freeze([{ env: MEET, who: null, npc: TAMAR, answer: 'לענות לתמר', pose: 'sit', aged: true }]),
+  c22_manager_buys: Object.freeze([{ env: MEET, who: null, npc: MANAGER22, answer: 'לענות למנהל', pose: 'sit', aged: true }]),
+  c22_mentor_last: Object.freeze([{ env: MEET, who: 'mentor', pose: 'sit', aged: true }]),
   c18_supplier_five_years: Object.freeze([{ env: MEET, who: null, npc: JPSUPPLIER, answer: 'לענות לנציג', pose: 'sit', aged: true }]),
   c18_customer_review: Object.freeze([{ env: MEET, who: null, npc: CUSTOMER, answer: 'לענות ללקוחה', pose: 'sit', aged: true }]),
   // chapter 19 [ch19]: the accountant's structure, the bank's questions, the hour with the mentor on simple structures — the meeting room, the player thirty-five (`aged`)

@@ -335,3 +335,7 @@ No new effect: the cards of chapter 19 only read the holding. Conditions `hd:<na
 ## 26. Addendum v1.20 — the cycle, chapter 21 (no schema change; nothing above changed)
 
 No new effect. Conditions `cy:<name>` (js/lifesim/story.js `cyTest`): `none`, `on`, `closed`, `boom`, `down`, `quiet`, `full`, `fund`, `rule`, `norule`, `fixed`, `var`, `big`, `contract`, `free`, `loss`, `profit`, `owed`, `phase`, `past`, `young`. All money moves are board decisions (`cy-set`, propose → confirm → apply, sim/cycle.js); a card never moves money.
+
+## 27. Addendum v1.21 — handing on and giving, chapter 22 (no schema change except status `complete`; nothing above changed)
+
+`ctx.lg` (js/lifesim/sim/month.js) = `{dream(out)}`. A card names it with the effect `{lg: ['dream', 'kept'|'moved'|'open']}`: the dream's ending is recorded once, no money moves. Conditions: `lg:ment`, `lg:noment`, `lg:ment1`…`lg:ment5` (her step), `lg:fund`, `lg:nofund`, `lg:funded`, `lg:plan`, `lg:heirs`, `lg:noheirs`, `lg:shop`, `lg:noshop`, `lg:succ`, `lg:nosucc`, `lg:dream`, `lg:nodream`, `lg:late`, `lg:long`; number `lgRun` (months in a row of the lesson). The young person is a fixed name in the state (no new story person); three cards play in the meeting room (`friend-f`, `partner-m`). Completing chapter 22 (or the age cap, or the player's choice) sets `status: 'complete'` and `world.end = {m, kind}`; the summary screen (`ui/views/ending.js`, facts in `ending.js`) replaces the game screen.

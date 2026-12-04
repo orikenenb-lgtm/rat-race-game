@@ -40,7 +40,7 @@ MODEL = {'work-cafe': 'cafe-manager-f', 'office-open': 'colleague-m', 'meet-room
 DRESS = {'work-cafe': 'shift', 'office-open': 'workday', 'meet-room': 'meeting', 'lisbon-street': 'evening', 'home-new': 'viewing'}
 ENVMOD = {'work-cafe': 'env-cafe.js', 'office-open': 'env-office.js', 'meet-room': 'env-meet.js', 'lisbon-street': 'env-lisbon.js', 'home-new': 'env-home-new.js'}
 TITLE = {'branch_rival': 'שלט חדש ממול', 'branch_manager': 'ההחלטה שהתקבלה בלעדיך', 'branch_regular': 'היא הגיעה גם לכאן', 'cafe_trial': 'חודש ניסיון', 'cafe_contract': 'שלושה עמודים וחתימה', 'office_team': 'שני חדשים', 'office_crisis': 'בקשה מהדלת האחורית', 'meet_lisbon': 'מכר מליסבון', 'meet_dream': 'החלום, במספר',
-         'meet_partner_f': 'מה עושים עם הרווח', 'meet_partner_m': 'מה עושים עם הרווח', 'home_viewing': 'בית פתוח', 'meet_video': 'שיחת וידאו', 'meet_supplier': 'שיחה עם הספק', 'meet_bank': 'היועצת מהבנק מתקשרת', 'meet_fx': 'קונה מלונדון', 'meet_fr': 'נציג של בעל מותג', 'meet_sc': 'משקיע', 'meet_vo': 'המנהל המקומי', 'meet_ql': 'הספק מבקש חמש שנים', 'meet_hd': 'רואה החשבון מציע מבנה', 'meet_cy': 'הצעה להכפיל קיבולת', 'meet_rm': 'הצעה מסוכנות בבנגלור', 'meet_cm': 'מתווכת עם מבנה בקנדה', 'meet_consultant': 'יועצת שמכירה את המסדרונות', 'office_form': 'הטופס הראשון, בגרמנית', 'meet_inspector': 'מבקר בלי הודעה', 'lisbon_m': 'ההצעה מליסבון, בכתב', 'lisbon_f': 'ההצעה מליסבון, בכתב', 'lisbon_n': 'ההצעה מליסבון, בכתב'}
+         'meet_partner_f': 'מה עושים עם הרווח', 'meet_partner_m': 'מה עושים עם הרווח', 'home_viewing': 'בית פתוח', 'meet_video': 'שיחת וידאו', 'meet_supplier': 'שיחה עם הספק', 'meet_bank': 'היועצת מהבנק מתקשרת', 'meet_fx': 'קונה מלונדון', 'meet_fr': 'נציג של בעל מותג', 'meet_sc': 'משקיע', 'meet_vo': 'המנהל המקומי', 'meet_ql': 'הספק מבקש חמש שנים', 'meet_hd': 'רואה החשבון מציע מבנה', 'meet_ch22': 'מישהי שואלת איך מתחילים', 'meet_cy': 'הצעה להכפיל קיבולת', 'meet_rm': 'הצעה מסוכנות בבנגלור', 'meet_cm': 'מתווכת עם מבנה בקנדה', 'meet_consultant': 'יועצת שמכירה את המסדרונות', 'office_form': 'הטופס הראשון, בגרמנית', 'meet_inspector': 'מבקר בלי הודעה', 'lisbon_m': 'ההצעה מליסבון, בכתב', 'lisbon_f': 'ההצעה מליסבון, בכתב', 'lisbon_n': 'ההצעה מליסבון, בכתב'}
 
 async def new_page(b, vp, save=None, name='', touch=False, prefs=None, reduced='no-preference', init=None):
     ctx = await b.new_context(**FB.new_context_kwargs(), viewport=vp, reduced_motion=reduced, has_touch=touch)
@@ -76,7 +76,7 @@ async def to_choices(pg):
     return False
 
 # ---------------------------------------------------------------- places: every wired card, in its place
-RUNS = [('cafe_trial', P390), ('cafe_contract', DESK), ('office_team', P390), ('office_crisis', DESK), ('meet_lisbon', P390), ('meet_dream', DESK), ('meet_partner_f', P390), ('meet_partner_m', DESK), ('home_viewing', DESK), ('meet_video', P390), ('meet_supplier', DESK), ('meet_bank', P390), ('meet_consultant', DESK), ('office_form', P390), ('meet_inspector', DESK), ('meet_fx', P390), ('meet_fr', P390), ('meet_sc', P390), ('meet_cm', P390), ('meet_vo', P390), ('meet_ql', P390), ('meet_hd', P390), ('meet_rm', P390), ('meet_cy', P390), ('lisbon_m', P390), ('lisbon_f', DESK), ('lisbon_n', P390), ('branch_rival', P390), ('branch_manager', DESK), ('branch_regular', P390)]
+RUNS = [('cafe_trial', P390), ('cafe_contract', DESK), ('office_team', P390), ('office_crisis', DESK), ('meet_lisbon', P390), ('meet_dream', DESK), ('meet_partner_f', P390), ('meet_partner_m', DESK), ('home_viewing', DESK), ('meet_video', P390), ('meet_supplier', DESK), ('meet_bank', P390), ('meet_consultant', DESK), ('office_form', P390), ('meet_inspector', DESK), ('meet_fx', P390), ('meet_fr', P390), ('meet_sc', P390), ('meet_cm', P390), ('meet_vo', P390), ('meet_ql', P390), ('meet_hd', P390), ('meet_rm', P390), ('meet_cy', P390), ('meet_ch22', P390), ('lisbon_m', P390), ('lisbon_f', DESK), ('lisbon_n', P390), ('branch_rival', P390), ('branch_manager', DESK), ('branch_regular', P390)]
 TIERS = {}
 async def sec_places(b):
     for save, vp in RUNS:
@@ -85,9 +85,9 @@ async def sec_places(b):
         try:
             check(await pg.locator('#lsStorySlot').count() == 1 and TITLE[save] in await pg.inner_text('#lsStoryH') and await pg.get_attribute('#lsStoryPlace', 'data-env') == env, f'{tag}: the card "{TITLE[save]}" opens with a picture slot for {env}')
             await stage_ready(pg); s = await ev(pg, f"{ST}.state()"); await pg.wait_for_function(f"!!{ST}.debug.npc()", timeout=TO); npc = await ev(pg, f"{ST}.debug.npc()")
-            want = {'meet_partner_f': 'partner-f', 'meet_partner_m': 'partner-m', 'branch_rival': 'shop-rival', 'branch_manager': 'employee-f', 'branch_regular': 'customer-f', 'meet_consultant': 'manager-f', 'meet_inspector': 'local-m', 'meet_fx': 'local-m', 'meet_fr': 'buyer-m', 'meet_sc': 'partner-m', 'meet_cm': 'realtor-f', 'meet_vo': 'local-m', 'meet_ql': 'buyer-m', 'meet_hd': 'buyer-m', 'meet_rm': 'buyer-m', 'meet_cy': 'buyer-m'}.get(save, S.get('model') or MODEL[env])      # [ch12] the consultant and the inspector have models of their own   # [life-ch] the partner of chapter 4 sits where the mentor does
+            want = {'meet_partner_f': 'partner-f', 'meet_partner_m': 'partner-m', 'branch_rival': 'shop-rival', 'branch_manager': 'employee-f', 'branch_regular': 'customer-f', 'meet_consultant': 'manager-f', 'meet_inspector': 'local-m', 'meet_fx': 'local-m', 'meet_fr': 'buyer-m', 'meet_sc': 'partner-m', 'meet_cm': 'realtor-f', 'meet_vo': 'local-m', 'meet_ql': 'buyer-m', 'meet_hd': 'buyer-m', 'meet_rm': 'buyer-m', 'meet_cy': 'buyer-m', 'meet_ch22': 'friend-f'}.get(save, S.get('model') or MODEL[env])      # [ch12] the consultant and the inspector have models of their own   # [life-ch] the partner of chapter 4 sits where the mentor does
             others = [m for m in [*MODEL.values(), 'partner-f', 'partner-m'] if m != want]
-            check(s['env'] == env and s['dress'] == (S.get('dress') or DRESS[env]) and npc['cast'] == want and S['person'] in npc['label'] and not any(o in u for o in others for u in pg.reqs) and not any('parent-' in u or 'friend-' in u for u in pg.reqs),
+            check(s['env'] == env and s['dress'] == (S.get('dress') or DRESS[env]) and npc['cast'] == want and S['person'] in npc['label'] and not any(o in u for o in others for u in pg.reqs) and not any('parent-' in u or ('friend-' in u and not want.startswith('friend-')) for u in pg.reqs),
                   f'{tag}: {env} ({s["dress"]}) with {want} named "{npc["label"]}"; no other person\'s model is downloaded')
             g = S['hero']; hero_req = [u.rsplit('/', 1)[-1] for u in pg.reqs if '/hero-' in u]
             aged = env in ('lisbon-street', 'home-new') or bool(S.get('aged'))      # [ch10] the supplier's card: the aged hero in the meeting room
@@ -204,7 +204,7 @@ async def sec_rules4(b):
 async def sec_played(b):
     # [life-ch] the late-chapter saves are lives PLAYED through the real chapter table (nothing opened by hand): each card sits in its own chapter, the
     # chapter opened at least a month before, all earlier chapters opened in order — and the month each opened in is printed (the pacing signal).
-    CARDS = {'meet_vo': (17, 'c17_manager_reprice'), 'meet_ql': (18, 'c18_supplier_five_years'), 'meet_hd': (19, 'c19_accountant_hub'), 'meet_rm': (20, 'c20_bangalore_pitch'), 'meet_cy': (21, 'c21_boom_double')}
+    CARDS = {'meet_vo': (17, 'c17_manager_reprice'), 'meet_ql': (18, 'c18_supplier_five_years'), 'meet_hd': (19, 'c19_accountant_hub'), 'meet_rm': (20, 'c20_bangalore_pitch'), 'meet_cy': (21, 'c21_boom_double'), 'meet_ch22': (22, 'c22_young_asks')}
     months = {}
     for save, (n, card) in CARDS.items():
         check(save in SAVES, f'{save}: the save exists (real table, chapter {n})')
@@ -214,6 +214,10 @@ async def sec_played(b):
         check(w['chapter'] == n and st['story']['current']['id'] == card, f'{save}: chapter {n} is the chapter played and {card} is on the table')
         check(all(x is not None for x in order) and order == sorted(order) and st['month'] >= op[str(n)] + 1, f'{save}: chapters 4 to {n} opened in order, at least a month before the card')
         months[n] = op[str(n)]
+    check('life_end' in SAVES, 'life_end: the end of the played life exists')
+    if 'life_end' in SAVES:
+        st = json.loads(SAVES['life_end']['text'])['state']; w = st['world']; op = w['opened']; order = [op.get(str(k)) for k in range(4, 23)]
+        check(st['status'] == 'complete' and w['end'] and w['end']['kind'] == 'chapter' and all(x is not None for x in order) and order == sorted(order), 'life_end: the life ended by finishing chapter 22, after chapters 4 to 22 opened in order')
     log('chapter opening months in the played life: ' + json.dumps(months))
 
 async def main():

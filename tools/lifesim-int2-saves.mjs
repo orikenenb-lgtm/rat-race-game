@@ -47,8 +47,8 @@ function playedSnapshots(want) {
   if (PLAYED) return PLAYED;
   for (let seed = 1; seed <= 80; seed++) for (const bg of ['rich', 'middle']) {
     const snap = {}, opened = {};
-    chLife(seed, bg, 'mixed', 720, 'cautious', { stop: (st) => { const o = st.world.opened; for (const n of want) if (snap[n] == null && o[n] != null && st.month >= o[n] + 1) { snap[n] = L.storage.serialize(st); opened[n] = o[n]; } return want.every((n) => snap[n] != null); } });
-    if (want.every((n) => snap[n] != null)) { OPENED = opened; WHICH = { seed, bg }; return (PLAYED = snap); }
+    chLife(seed, bg, 'mixed', 720, 'cautious', { stop: (st) => { const o = st.world.opened; for (const n of want) if (snap[n] == null && o[n] != null && st.month >= o[n] + 1) { snap[n] = L.storage.serialize(st); opened[n] = o[n]; } if (snap.end == null && st.world.end) { snap.end = L.storage.serialize(st); opened.end = st.month; } return want.every((n) => snap[n] != null) && snap.end != null; } });      // [ch22] 'end': the state in the month the life ended (the summary)
+    if (want.every((n) => snap[n] != null) && snap.end != null) { OPENED = opened; WHICH = { seed, bg }; return (PLAYED = snap); }
   }
   throw new Error('int2-saves: no played life reached chapter ' + Math.max(...want));
 }
@@ -78,10 +78,10 @@ export function saves() {
     const pe = st.story.people.partner; pe.met = true; pe.present = true;
     put('meet_partner_' + g, table(st, 'c4_money_disagree'), 'meet-room: "' + 'שיחה על הרווח' + '" with the partner (' + g + ')');
   }
-  // 3c. [ch7] [ch8] [ch10] [ch11] [ch12] [ch13] [ch14] [ch15] [ch16] [ch17] [ch18] [ch19] [ch20] [ch21] the late chapters on the REAL chapter table: one life PLAYED by the chapters bot (tools/lifesim-chapters.mjs, real order 4 → 21, nothing opened by hand),
+  // 3c. [ch7] [ch8] [ch10] [ch11] [ch12] [ch13] [ch14] [ch15] [ch16] [ch17] [ch18] [ch19] [ch20] [ch21] [ch22] the late chapters on the REAL chapter table: one life PLAYED by the chapters bot (tools/lifesim-chapters.mjs, real order 4 → 22, nothing opened by hand),
   //     snapshotted in the first month after each chapter opened; the card goes on the table of that snapshot. `problems()` accepts them because the life really opened every chapter before.
   //     The month each chapter opened in that life (the pacing signal) is in the note of its card.
-  { const snap = playedSnapshots([7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]), at = (n) => L.storage.parse(snap[n]).state, mo = (n) => ' · chapter ' + n + ' opened in month ' + OPENED[n];
+  { const snap = playedSnapshots([7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]), at = (n) => L.storage.parse(snap[n]).state, mo = (n) => ' · chapter ' + n + ' opened in month ' + OPENED[n];
     put('home_viewing', table(at(7), 'c7_open_house'), 'home-new, dressed as a viewing: "בית פתוח" in chapter 7 (the agent; a life that played chapters 4–6)');
     put('meet_video', table(at(8), 'c8_video_call'), 'meet-room: "שיחה בווידאו" in chapter 8 (the client abroad; a life that played chapters 4–7)');
     put('meet_supplier', table(at(10), 'c10_first_call'), 'meet-room: "שיחה עם הספק" in chapter 10 (the supplier, the aged hero; a life that played chapters 4–9)');
@@ -97,7 +97,9 @@ export function saves() {
     put('meet_ql', table(at(18), 'c18_supplier_five_years'), 'meet-room: "הספק מבקש חמש שנים" in chapter 18 (the long-term supplier, the aged hero; a life that played chapters 4–17)' + mo(18));
     put('meet_hd', table(at(19), 'c19_accountant_hub'), 'meet-room: "רואה החשבון מציע מבנה" in chapter 19 (the accountant, the aged hero; a life that played chapters 4–18)' + mo(19));
     put('meet_rm', table(at(20), 'c20_bangalore_pitch'), 'meet-room: "הצעה מסוכנות בבנגלור" in chapter 20 (the agency\'s representative, the aged hero; a life that played chapters 4–19)' + mo(20));
-    put('meet_cy', table(at(21), 'c21_boom_double'), 'meet-room: "הצעה להכפיל קיבולת" in chapter 21 (the builder, the aged hero; a life that played chapters 4–20)' + mo(21)); }
+    put('meet_cy', table(at(21), 'c21_boom_double'), 'meet-room: "הצעה להכפיל קיבולת" in chapter 21 (the builder, the aged hero; a life that played chapters 4–20)' + mo(21));
+    put('meet_ch22', table(at(22), 'c22_young_asks'), 'meet-room: "מישהי שואלת איך מתחילים" in chapter 22 (the young person, the aged hero; a life that played chapters 4–21)' + mo(22));
+    { const en = L.storage.parse(snap.end).state; out.life_end = pack(en, 'the life summary of the played life: chapters 4–22 in the real order, ended in month ' + OPENED.end + ' (the end screen; seed ' + WHICH.seed + ', ' + WHICH.bg + ')', { ended: true }); } }      // [ch22]
   // 4. Lisbon: the written offer for a life that flew there (variant `saw`), one life per form of the player (the aged model of that form)
   for (const g of ['m', 'f', 'n']) {
     const st = openCh(life(80 + ['m', 'f', 'n'].indexOf(g), { bg: 'middle', tpl: 'm1', gender: g }, 16), 3); capital(st, 2000000);

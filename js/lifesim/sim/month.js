@@ -50,6 +50,7 @@ import * as cmm from './commercial.js';                                 // [ch16
 import * as vom from './volatile.js';                                 // [ch17]
 import * as qlm from './quality.js';                                  // [ch18]
 import * as rmm from './remote.js';                                   // [ch20]
+import * as lgm from './legacy22.js';                                // [ch22]
 import { milestones } from '../advisor.js';
 import { stepMarket, stepFund, draw } from './invest.js';
 import { S, indexed, fmt } from '../money.js';
@@ -161,6 +162,8 @@ function storyCtx(st, choice, rec, card, followUp) {
     cm: Object.freeze({ check: (slot) => cmm.check(st, Number.isInteger(slot) ? slot : cmm.firstReady(st)), mgr: (on) => cmm.setMgr(st, on === 'on'), cut: () => cmm.answer(st, 'cut'), hold: () => cmm.answer(st, 'hold'), skip: () => { const w = cmm.stateOf(st); return w ? cmm.skip(st, w.n) : { ok: false }; }, oskip: (slot) => { const i = Number.isInteger(slot) ? slot : cmm.firstReady(st); return i == null ? { ok: false } : cmm.letSkip(st, i); } }),
     ql: Object.freeze({ inv: (v) => qlm.setInv(st, Number(v) ? 1 : 0) }),
     // v1.19 — chapter 20: a remote team (sim/remote.js). A card can set the overlap hours (`ov`: 'narrow' | 'wide'; paid once, from next month), plan for the festival week (`fest`) or give the lead a raise (`raise`: 0 | 1). Opening, hiring, cutting, writing the handover and closing are board decisions only (propose → confirm).   [ch20]
+    // v1.21 — chapter 22: handing on and giving (sim/legacy22.js). A card can only record the dream's ending (`dream`: 'kept' | 'moved' | 'open'); every decision with money or time is a board decision (propose → confirm).   [ch22]
+    lg: Object.freeze({ dream: (out) => lgm.setDream(st, out) }),
     rm: Object.freeze({ ov: (mode) => rmm.setOv(st, mode === 'wide' ? 'wide' : 'narrow'), fest: () => rmm.planFest(st), raise: (v) => (Number(v) ? rmm.setRaise(st, 1) : { ok: true }) }),
     vo: Object.freeze({ reprice: (mode) => vom.reprice(st, mode === 'plus' ? 'plus' : 'cpi'), sweep: (bp) => vom.sweepSet(st, Number(bp) | 0), usd: (v) => vom.setFlag(st, 'usd', Number(v) ? 1 : 0), parc: (v) => vom.setFlag(st, 'parc', Number(v) ? 1 : 0) }),
     fr: Object.freeze({ std: (mode) => frm.setStd(st, mode === 'lean' ? 'lean' : 'full'), check: () => frm.licCheck(st), skip: () => { const w = frm.stateOf(st); return w ? frm.skip(st, w.n) : { ok: false }; }, opskip: () => frm.licSkip(st) }),

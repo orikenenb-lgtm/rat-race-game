@@ -2,7 +2,7 @@
 // Sections: A the turn length schedule (rules ≤ 5 untouched) · B pay day and bills day exactly once per month across variable turn lengths
 // (50 seeds × 300 months) · C skip = the same turns played by hand · D save / resume around a skip · E when the skip is allowed ·
 // F no money from pacing (per-turn flows grow with the turn) · G goals r6 seam · H the grey of the hair ·
-// I the month items of chapters 17–21 are the same on 5 / 10 / 15 / 30-day turns.
+// I the month items of chapters 17–22 are the same on 5 / 10 / 15 / 30-day turns.
 import * as L from '../js/lifesim/index.js';
 import * as board from '../js/lifesim/board.js';
 import { greyOf } from '../js/lifesim/content/aging.js';
@@ -114,13 +114,13 @@ const toQuiet = (st) => { for (let g = 0; g < 200 && !(st.board.turn >= 7 && G.q
   for (const c of CHAPTERS) if (c.goals) for (const g of c.goals) if (g.r6) { const o = goalsFor(c, 6).find((x) => x.id === g.id); ok(!o || Object.keys(g.r6).every((k) => o[k] === g.r6[k]), 'G r6 applied to ' + c.n + ':' + g.id); ok(goalsFor(c, 5).find((x) => x.id === g.id) === g, 'G rules 5 unchanged ' + c.n + ':' + g.id); }
 }
 
-/* ------------------------------------------------------------------ I. the month items of chapters 17–21 run on the day clock */
+/* ------------------------------------------------------------------ I. the month items of chapters 17–22 run on the day clock */
 {
-  // [life-ch] each chapter's module (volatile, quality, holding, remote team, cycle) chains one item a month by the clock day: the same twelve months, the same
+  // [life-ch] each chapter's module (volatile, quality, holding, remote team, cycle, handing on) chains one item a month by the clock day: the same twelve months, the same
   // money and a balanced ledger whether the turns are 5, 10, 15 or 30 days. Opened by the module's own first decision on a life with the chapter forced open.
   const W = await import('./lib/lifesim_world.mjs'), Story = await import('../js/lifesim/story.js');
   const M = { 17: ['volatile', 'vo', (m, st) => m.open(st)], 18: ['quality', 'q', (m, st) => m.open(st)], 19: ['holding', 'hd', (m, st) => m.decide(st, { what: 'setup' })],
-    20: ['remote', 'rm', (m, st) => m.open(st, 'ag')], 21: ['cycle', 'cy', (m, st) => m.decide(st, { what: 'open' })] };
+    20: ['remote', 'rm', (m, st) => m.open(st, 'ag')], 21: ['cycle', 'cy', (m, st) => m.decide(st, { what: 'open' })], 22: ['legacy22', 'lg', (m, st) => m.mentSet(st, true)] };
   for (const [n, [file, key, open]] of Object.entries(M)) {
     const mod = await import('../js/lifesim/sim/' + file + '.js'), res = {};
     for (const D of [30, 15, 10, 5]) {

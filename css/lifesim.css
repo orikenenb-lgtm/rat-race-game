@@ -222,6 +222,7 @@ dialog.ls-dialog::backdrop{background:rgba(20,10,0,.55)}
 .b-people{background:var(--pink)}
 .b-family{background:var(--teal,#2a9d8f)}
 .b-remote{background:var(--indigo,#5c6bc0)} /* [ch20] */
+.b-legacy{background:var(--teal,#2a9d8f)} /* [ch22] */
 .b-free{background:var(--paper);border-style:dashed!important}
 .ls-stepper{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-2);padding:var(--sp-2) 0;border-bottom:1px dashed var(--line)}
 .ls-stepper-nm{flex:1 1 180px}
@@ -334,3 +335,25 @@ dialog.ls-dialog::backdrop{background:rgba(20,10,0,.55)}
 
 /* [ch21] the past demand of the line in Australia: one character per month, oldest first */
 .ls-spark { direction: ltr; font-size: 1.6em; letter-spacing: 2px; line-height: 1.2; }
+/* ---- [ch22] the end of a life: the life summary screen (ui/views/ending.js). Every text sits on --paper / --paper2. ---- */
+.ls-end22{display:block}
+.ls-endhero{text-align:center;padding:clamp(18px,5vw,40px) var(--sp-3) var(--sp-4);border-radius:var(--r-lg);background:linear-gradient(180deg,var(--paper2),var(--paper));border-bottom:4px solid var(--gold)}
+.ls-endhero h1{font:clamp(1.9rem,7vw,2.8rem)/1.1 var(--title);margin-top:var(--sp-1)}
+.ls-endsub{max-width:34ch;margin-inline:auto;font-size:var(--fs-md)}
+.ls-endage{font-weight:800;color:var(--mut);letter-spacing:.02em}
+.ls-endsec{margin-top:var(--sp-5)}
+.ls-endsec>h2{font:var(--fs-xl)/1.2 var(--title);padding-bottom:var(--sp-1);border-bottom:2px solid var(--paper3)}
+.ls-endpath{list-style:none;margin:var(--sp-3) 0 0;padding:0;position:relative}
+.ls-endpath::before{content:"";position:absolute;inset-block:10px;inset-inline-start:7px;width:2px;background:var(--paper3)}
+.ls-endpath li{position:relative;display:flex;gap:var(--sp-3);align-items:flex-start;padding:var(--sp-2) 0}
+.ls-enddot{flex:none;width:16px;height:16px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 4px var(--paper);margin-top:3px;position:relative}
+.ls-endpath small{display:block;color:var(--mut)}
+.ls-endpeople{list-style:none;margin:var(--sp-3) 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:var(--sp-2)}
+.ls-endpeople li{background:var(--paper2);border-radius:var(--r-md);padding:var(--sp-3);display:flex;flex-wrap:wrap;gap:2px 6px}
+.ls-endpeople small{flex-basis:100%;color:var(--mut)}
+.ls-enddream{font-size:var(--fs-md)}
+.ls-endnw{font:clamp(2.2rem,9vw,3.4rem)/1.1 var(--title);margin:var(--sp-2) 0 0;font-variant-numeric:tabular-nums}
+.ls-endlessons li{margin-top:var(--sp-2)}
+.ls-endcode{display:inline-block;margin:var(--sp-2) 0 0;padding:var(--sp-2) var(--sp-4);background:var(--paper2);border-radius:var(--r-md);font:800 1.6rem/1.2 var(--title);letter-spacing:.08em;font-variant-numeric:tabular-nums;user-select:all}
+.ls-endacts{margin-top:var(--sp-5)}
+@media (min-width:760px){.ls-endhero{padding-block:48px 32px}.ls-end22{max-width:760px;margin-inline:auto}}

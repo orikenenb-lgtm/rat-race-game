@@ -1169,3 +1169,11 @@ Worktree `/home/claude/wt-life-ch`. No chapter content; not pushed, no PR, not d
 - Pacing: all five modules chain `*-month` items by clock day (`due + monthDays`, late); lessons count by their own month counters, so they do not depend on the turn. tests/lifesim_pacing.test.mjs section I: the same 12 months, money and balanced ledger at 5/10/15/30-day turns for chapters 17–21. Nothing to change in the modules.
 - Real saves: `tools/lifesim-int2-saves.mjs` plays ONE life 4 → 21 (cautious, mixed, rich, seed 1, up to 720 months) and adds `meet_vo`, `meet_ql`, `meet_hd`, `meet_rm`, `meet_cy`; the e2e asserts them (section `played`). Chapters opened in months 262 / 319 / 362 / 406 / 422 (17 / 18 / 19 / 20 / 21; ch16 at 244).
 - Screenshots 390×844 of the ch19 and ch20 cards: /home/claude/audit/shots/ch19-20/. Known: tests/lifesim_chapters.test.mjs J has 6 chapter-3 balance failures that e86cd67 already had (99 → 109 passed, 6 failed both).
+
+## life-ch22 — chapter 22 "להחזיר" and THE END (branch `work/life-ch22` from `work/life-ch20`; merged into `work/life-ch` after ch21, rules 6; not pushed, flag `lifesim` still off)
+
+- Engine `sim/legacy22.js` (+ leaf `legacy22_cost.js`, state `world.lg`, clock item `lg-month`): mentoring a young person (time block, 5 steps), a giving fund (deposit, tax credit capped, monthly grants), a continuity plan ("תכנון להמשכיות"), handing on a shop (sell / hand on / managed transition, staged receivable), the dream's ending. All through the ledger; propose, confirm, apply (`lg-set`).
+- THE END: completing chapter 22, the age cap (75) or the player's choice sets `status: 'complete'`, `world.end`; `ending.js` (facts) + `ui/views/ending.js` (summary: path with ages, people, dream, lessons, money, giving, the life code; new life / journal). A shorter summary for early ends. State frozen after the end.
+- Goals `content/chapters/ch22.js`: 6, need 5, `must` `lgdone`; balance in 03-ECONOMY. Story: 14 + 5 cards (`ch22_*.js`), CONTRACT-story v1.21, 3 meeting-room cards (`friend-f`, `partner-m`).
+- Tests: tests/lifesim_ch22.test.mjs (136); browser section `ch22` needs a scratch table (RR_CH22_BASE, RR_CH22_SAVE). Fixed a family-insurance label crash in board.js found by the shot.
+- Gaps: chapters 5, 6, 12, 16, 19, 21 stand-ins.

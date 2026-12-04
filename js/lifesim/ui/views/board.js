@@ -9,6 +9,7 @@ import { eur, PACK_LINE, SHIP_LINE, SHIP_NAME, HEDGE_LINE, LC_LINE } from '../..
 import { gbp, rateText as gbpRate, LIMIT_NAME, KEEP_NAME } from '../../content/fx.js';          // [ch13]
 import { PREM as cyPrem, LAB as cyLab } from '../../content/cycle.js';      // [ch21]
 import { pc as hdPc, MODE_NAME as HD_MODE, LIMIT_NAME as HD_LIMIT } from '../../content/holding.js';          // [ch19]
+import { renderLegacy } from './legacy22.js';      // [ch22]
 import { pc as rmPc, inrText as rmInr, inr as rmInrN, MODEL_NAME as RM_MODEL, OV_NAME as RM_OV } from '../../content/remote.js';          // [ch20]
 import { pc as qlPc, yenText as qlYen, yen as qlYn, SRC_NAME as QL_SRC } from '../../content/quality.js';          // [ch18]
 import { LIMIT_NAME as VO_LIMIT, CT_NAME as VO_CT, pc as voPc, rateText as voRate, brl as voBrl } from '../../content/volatile.js';          // [ch17]
@@ -194,7 +195,7 @@ function sidePanels(ctx, bv) {
       h('p', { class: 'note' }, fv.ins.covers),
       fv.ins.active ? h('p', null, fv.ins.active.name, ' · ', money(fv.ins.active.monthly), ' בחודש · ', fv.ins.active.inForce ? 'בתוקף' : 'תקופת המתנה', fv.ins.active.ending ? ' · ההודעה על סיום נמסרה' : '',
           fv.ins.active.ending ? null : h('button', { k: 'fam-end-' + fv.ins.active.id, class: 'ls-link', disabledWhy: why, act: go('fam-end', { id: fv.ins.active.id }) }, 'לסיים…'))
-        : h('div', { class: 'acts', role: 'group', 'aria-label': 'פוליסות' }, fv.ins.prods.map((p) => h('button', { k: 'fam-ins-' + p.id, disabledWhy: why || p.why, act: !why && p.canBuy ? go('fam-insure', { prod: p.id }) : null }, p.name + ' · ' + money(p.monthly).replace(/\s/g, ' ') + '…'))),
+        : h('div', { class: 'acts', role: 'group', 'aria-label': 'פוליסות' }, fv.ins.prods.map((p) => h('button', { k: 'fam-ins-' + p.id, disabledWhy: why || p.why, act: !why && p.canBuy ? go('fam-insure', { prod: p.id }) : null }, p.name + ' · ' + money(p.monthly).textContent.replace(/\s/g, ' ') + '…'))),
       h('h3', null, 'חיסכון לילד'),
       h('p', null, 'בחיסכון ', money(fv.save.balance), fv.save.months ? ' · ' + fv.save.months + ' חודשים של העלות החודשית של הילד' : '', ' · הפקדה: ', fv.save.levels[fv.save.level].name),
       h('div', { class: 'acts', role: 'group', 'aria-label': 'הפקדה חודשית לילד' }, fv.save.levels.map((l) => h('button', { k: 'fam-save-' + l.level, class: fv.save.level === l.level ? 'on' : '', 'aria-pressed': String(fv.save.level === l.level), disabledWhy: why, act: go('fam-save', { level: l.level }) }, l.level ? l.name + ' · ' + money(l.deposit) : l.name)),
@@ -388,6 +389,7 @@ function sidePanels(ctx, bv) {
         h('div', { class: 'acts' }, btn('hd-mode', hv.mode === 'dep' ? 'לעבור למסגרת אשראי' : 'לחזור לפיקדונות', cn.mode, { what: 'mode' }, cn.whyMode), btn('hd-close', 'לסגור את החברה', cn.close, { what: 'close' }, 'אי אפשר לסגור עכשיו')),
         hv.count.run > 0 || hv.count.alt > 0 || hv.result !== 0 ? h('p', { class: 'note' }, 'ספירה: ', num(Math.max(hv.count.run, hv.count.alt)), ' מתוך ', num(hv.count.need), ' חודשים ברצף · התוצאה עד עכשיו, אחרי הקמה, עמלות ומס: ', money(hv.result), '.') : null) : null));
   }
+  if (bv.lg && bv.lg.on) out.push(renderLegacy(ctx, bv.lg, ready));      // [ch22] chapter 22: handing on and giving — mentoring, the fund, continuity, the shop
   if (bv.rm && bv.rm.on) {                                              // [ch20] chapter 20: a remote team — the desk, the agency or direct hires, the handover, the overlap hours, the rupee
     const rv = bv.rm, why = why0(ready), cn = rv.can, last = rv.last, btn = (k, label, ok, what, wy) => h('button', { k, class: 'ls-link', disabledWhy: why || (ok ? null : wy), act: ready && ok ? () => ctx.propose('rm-set', { what }) : null }, label + '…');
     out.push(h('section', { class: 'ls-panel ls-rm', 'aria-labelledby': 'lsRmH', id: 'lsRm' },

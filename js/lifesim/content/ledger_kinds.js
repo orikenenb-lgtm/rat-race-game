@@ -29,6 +29,7 @@ export const LEDGER_KINDS = Object.freeze({
   cycle: 'מחזור — הקו באוסטרליה',      // [ch21]
   holding: 'מרכז — חברת האחזקות', 'holding-fee': 'מרכז — ניהול, ביקורת ועמלות', 'holding-move': 'מרכז — העברות בין הישויות',      // [ch19]
   remote: 'צוות רחוק', 'remote-fee': 'צוות רחוק — עמלות, גיוס והסדרים', 'remote-float': 'צוות רחוק — כסף ברופי',      // [ch20]
+  legacy: 'להחזיר — קרן נתינה', 'legacy-credit': 'להחזיר — זיכוי מס על הפרשה', 'legacy-grant': 'להחזיר — חלוקה מהקרן', 'legacy-ment': 'להחזיר — חניכה', 'legacy-fee': 'להחזיר — שכר טרחה', 'legacy-sale': 'להחזיר — העברת העסק',      // [ch22]
   test: 'בדיקה פנימית',
 });
 export const OTHER = 'תנועה אחרת';
