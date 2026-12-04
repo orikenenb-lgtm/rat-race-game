@@ -27,6 +27,7 @@ import { g } from '../lang.js';
 import { buyQuote, minDownOf, propOf, forceList, rentCountsOf } from './property.js';
 import { closeBusiness, closeQuote, activeBusiness } from './business.js';
 import { ownBp } from './partnership.js';
+import { incomeFor as frIncome } from './franchise.js';      // [ch14]
 
 const N = ECON.v5.nonbank;
 export const SUBS = Object.freeze(['card', 'guarantee', 'second']);
@@ -42,6 +43,7 @@ export function income(st) {
   let x = st.job && !st.job.ending ? netPay(st.job.gross) : 0;
   if (st.world) for (const p of st.world.props) if (p.status !== 'sold' && p.lease && p.cur === 'ILS') x += p.rent;
   const b = activeBusiness(st); if (b && b.last && b.last.net > 0) x += b.last.net;
+  x += frIncome(st);                                          // [ch14] what a unit under a brand, or the royalties of the player's concept, left last month
   return x;
 }
 /** The payment the lender would still accept on top of every loan that is already paid. */

@@ -47,6 +47,7 @@ import { opened as spOpened, currentOffer as spOffer, stockMonthsBp as spCover, 
 import { stateOf as rcState, view as rcView } from './sim/recession.js';      // [ch11]
 import { stateOf as fxState, exposure as fxExp, moved as fxMoved } from './sim/fx.js';      // [ch13]
 import { activeBusiness as fxBiz } from './sim/business.js';      // [ch13]
+import { stateOf as frState, currentOffer as frOffer, currentOp as frOp, view as frView } from './sim/franchise.js';      // [ch14]
 import { famOf, kidAge, activePolicy, activeSupport, planParts, inGap } from './sim/family.js';      // [ch9]
 
 export const STORY_V = 1;
@@ -135,6 +136,13 @@ const rcTest = (st, a) => { const r = rcState(st); if (!r) return false; const v
     case 'shop': return !!v.staff; case 'staff': return !!r.staff; case 'laid': return !!r.lay && r.lay.hit; case 'kept': return !!r.lay && !r.lay.hit; case 'search': return !!v.lay && v.lay.searching; case 'asked': return Object.keys(r.ren).length > 0; case 'yes': return Object.values(r.ren).some((e) => e.tier === 'full'); case 'half': return Object.values(r.ren).some((e) => e.tier === 'half'); case 'refused': return Object.values(r.ren).some((e) => e.tier === 'no'); case 'owed': return r.owed > 0;
     case 'renter': return st.household.housing.kind === 'rent'; case 'tight': return v.tight; case 'strain': return st.arrears.balance > 0 || (st.overdraft.limit > 0 && st.overdraft.balance * 2 > st.overdraft.limit);
     default: throw new Error('story: unknown rec condition ' + a); } };
+/** [ch14] chapter 14 conditions: fr:offer (a brand owner's offer is on the table) · fr:unit (a unit runs under a brand) · fr:nounit · fr:open (its territory clause is open) · fr:prot · fr:hit (the owner opened another unit nearby) · fr:lean (the unit is kept to the minimum) · fr:full · fr:audit (an audit happened) · fr:fine (one was failed)
+ *  · fr:renew (a renewal is offered) · fr:fin (the entry fee is still being paid to the owner) · fr:biz (a business exists to give as a concept) · fr:opoffer (an operator asks for the concept) · fr:op (an operator runs it) · fr:noop · fr:checked (the operator's references were checked) · fr:late (the operator was late last month)
+ *  · fr:found (an audit of the operator found shortcuts) · fr:paid (money from the chapter reached the account). Number: frRun (months of the chapter's clock). */
+const frTest = (st, a) => { const w = frState(st); if (!w) return false; const v = frView(st), u = v.unit, o = v.oper;
+  switch (a) { case 'offer': return !!frOffer(st) && !u; case 'unit': return !!u; case 'nounit': return !u; case 'open': return !!u && u.terr === 'open'; case 'prot': return !!u && u.terr === 'prot'; case 'hit': return !!u && u.hit; case 'lean': return !!u && u.std === 'lean'; case 'full': return !!u && u.std === 'full';
+    case 'audit': return w.aud.pass + w.aud.fail > 0; case 'fine': return w.aud.fail > 0; case 'renew': return !!u && !!u.ren; case 'fin': return !!u && u.fin > 0; case 'biz': return !!fxBiz(st); case 'opoffer': return !!frOp(st) && !o && !!fxBiz(st); case 'op': return !!o; case 'noop': return !o;
+    case 'checked': return !!o ? o.known : w.chk === w.on; case 'late': return !!o && !!o.last && o.last.late; case 'found': return !!o && o.found > 0; case 'paid': return w.paidM >= st.month - 1; default: throw new Error('story: unknown fr condition ' + a); } };
 /** [ch13] chapter 13 conditions: fx:line (the line to London is open) · fx:noline · fx:uk (new invoices are bought from a UK supplier) · fx:invoice (an invoice from London is not yet paid) · fx:bill (a supplier bill in pounds is not yet paid) · fx:hedged (a forward, floor or ceiling is open)
  *  · fx:limit (a limit was set) · fx:nolimit · fx:acct (pounds are held in the account) · fx:exposed (the net open exposure is over half an invoice) · fx:paid (an invoice was paid) · fx:worker (a business with a worker on the payroll) · fx:drop / fx:rise (the pound moved 3 % or more over the last two months). Number: fxRun (months the line has been open). */
 const fxTest = (st, a) => { const w = fxState(st); if (!w) return false; const L = w.line;
@@ -186,6 +194,7 @@ function value(key, st, S, x) {
     case 'expOrders': return expList(st).length;      // [ch8]
     case 'supOrders': return supList(st).length;      // [ch10]
     case 'fxRun': { const w = fxState(st); return w ? w.run : 0; }      // [ch13]
+    case 'frRun': { const w = frState(st); return w ? w.k : 0; }      // [ch14]
     case 'recMonth': { const r = rcState(st); return r ? rcView(st).monthIn : 0; }      // [ch11]
     case 'famAge': return kidAge(st);      // [ch9]
     case 'famCushion': return Math.floor(planParts(st).cushionM);      // [ch9]
@@ -220,6 +229,7 @@ function atom(c, st, S, x) {
     case 'sup': return supTest(st, a);                                  // [ch10]
     case 'rec': return rcTest(st, a);                                   // [ch11]
     case 'fx': return fxTest(st, a);                                    // [ch13]
+    case 'fr': return frTest(st, a);                                    // [ch14]
     case 'fam': return famTest(st, a);                                  // [ch9]
     case 'shop': return !!S.shop && a.split(',').includes(S.shop.state);
     case 'opp': return a === 'idle' ? S.opp.started == null || S.opp.ended != null : a === 'active' ? S.opp.started != null && S.opp.ended == null : S.opp.id === a;
@@ -296,6 +306,7 @@ function run(st, S, ev, vr, src, list, r5, out) {
       else { asset('yield', id, { value: back, stake }, memo); if (back < stake) A.stake = back; }
     }
     else if (e.fam) out.push({ type: 'fam', op: e.fam[0], args: e.fam.slice(1), tag: tag(), src });           // [ch9] chapter 9: the story asks the household module (ctx.fam)
+    else if (e.fr) out.push({ type: 'fr', op: e.fr[0], args: e.fr.slice(1), tag: tag(), src });           // [ch14] chapter 14: the story asks the franchise module (ctx.fr)
     else if (e.fx) out.push({ type: 'fx', op: e.fx[0], args: e.fx.slice(1), tag: tag(), src });           // [ch13] chapter 13: the story asks the third currency's module (ctx.fx)
     else if (e.rec) out.push({ type: 'rec', op: e.rec[0], args: e.rec.slice(1), tag: tag(), src });           // [ch11] chapter 11: the story asks the hard year's module (ctx.recession)
     else if (e.sup) out.push({ type: 'sup', op: e.sup[0], args: e.sup.slice(1), tag: tag(), src });           // [ch10] chapter 10: the story asks the supplier module (ctx.supply)
@@ -642,6 +653,7 @@ export function hook(st, ctx) {
     else if (e.type === 'time') { if (e.blocks > 0 && ctx.spendBlocks) ctx.spendBlocks(e.blocks, e.label); }
     else if (e.type === 'energy') { if (ctx.addEnergy) ctx.addEnergy(e.delta, e.label); }
     else if (e.type === 'fam') { if (ctx.fam && typeof ctx.fam[e.op] === 'function') ctx.fam[e.op](...e.args); }      // [ch9]
+    else if (e.type === 'fr') { if (ctx.fr && typeof ctx.fr[e.op] === 'function') ctx.fr[e.op](...e.args); }      // [ch14]
     else if (e.type === 'fx') { if (ctx.fx && typeof ctx.fx[e.op] === 'function') ctx.fx[e.op](...e.args); }      // [ch13]
     else if (e.type === 'rec') { if (ctx.recession && typeof ctx.recession[e.op] === 'function') ctx.recession[e.op](...e.args); }      // [ch11]
     else if (e.type === 'sup') { if (ctx.supply && typeof ctx.supply[e.op] === 'function') ctx.supply[e.op](...e.args); }      // [ch10]

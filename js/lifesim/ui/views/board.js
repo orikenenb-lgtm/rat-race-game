@@ -7,6 +7,7 @@ import { renderStoryCard } from './story.js';
 import { trackName, pct, TRACK_TEXT, MONTHS_NAME } from '../../content/home.js';          // [ch7]
 import { eur, PACK_LINE, SHIP_LINE, SHIP_NAME, HEDGE_LINE, LC_LINE } from '../../content/export.js';          // [ch8]
 import { gbp, rateText as gbpRate, LIMIT_NAME, KEEP_NAME } from '../../content/fx.js';          // [ch13]
+import { SIZE_NAME as FR_SIZE, TERR_NAME as FR_TERR, STD_NAME as FR_STD, pc as frPc, aed as frAed } from '../../content/franchise.js';          // [ch14]
 import { SIZE_LINE, TERMS_LINE, SHIP_LINE as SP_SHIP_LINE, HEDGE_LINE as SP_HEDGE_LINE } from '../../content/supply.js';          // [ch10]
 
 const SIDE = 7;
@@ -268,6 +269,30 @@ function sidePanels(ctx, bv) {
         h('div', { class: 'acts' }, fv.convert.map((c) => h('button', { k: 'fx-cv-' + c.dir + c.share, disabledWhy: why || c.why, act: ready && !c.why ? () => ctx.propose('fx-convert', { dir: c.dir, share: c.share }) : null }, (c.dir === 'buy' ? 'לקנות ' : 'להמיר ') + (c.share === 'all' ? 'הכול' : c.share === 'a' ? 'חצי חשבונית' : 'חשבונית') + '…')))) : null,
       h('div', null, h('h3', null, 'ספר המטבעות'), h('ul', { class: 'ls-lines' }, fv.book.map((b) => h('li', { 'data-cur': b.cur }, b.name, ': ', b.net === 0 && b.long === 0 && b.short === 0 ? 'אין חשיפה' : [b.net >= 0 ? 'חשיפה פתוחה ' : 'חוב פתוח ', money(Math.abs(b.net)), b.hedged > 0 ? ' · מוגן ' + L.money.fmt(b.hedged) : ''])))),
       fv.count.run > 0 ? h('p', { class: 'note' }, 'עד עכשיו התוצאה של הלירות עצמן, אחרי עמלות והפרמיות: ', money(fv.result), '. עלויות המרה וקיבוע ששולמו: ', money(fv.fees), '.') : null));
+  }
+  if (bv.fr && bv.fr.on) {                                              // [ch14] chapter 14: a name that is someone else's — the offer, the unit's standards and audits, the renewal, the operator of the player's own concept, the dirham
+    const fv = bv.fr, why = why0(ready), un = fv.unit, op = fv.oper, act = (n, args) => (ready ? () => ctx.propose(n, args) : null), of = fv.offer;
+    out.push(h('section', { class: 'ls-panel ls-fr', 'aria-labelledby': 'lsFrH', id: 'lsFr' },
+      h('h2', { id: 'lsFrH' }, 'זיכיון'),
+      h('p', null, fv.phaseText, ' · הדירהם ', fv.rateText, fv.moved < 0 ? ' · ירד לאחרונה מול השקל' : fv.moved > 0 ? ' · עלה לאחרונה מול השקל' : null),
+      h('p', { class: 'note' }, 'הדירהם צמוד לדולר: 3.67 דירהם לדולר, תמיד. לכן מחיר בדולרים הוא מספר קבוע של דירהם. מול השקל הוא זז כמו הדולר.'),
+      un ? h('div', null, h('h3', null, 'היחידה: ', un.name), h('p', null, FR_SIZE[un.size], ' · ', FR_TERR[un.terr], ' · חודש ', num(un.k), ' מתוך ', num(un.term), ' · תמלוגים ', frPc(un.royBp), ' ומס שיווק ', frPc(un.levyBp), un.hit ? ' · נפתחה יחידה אחרת של המותג קרוב' : null),
+        h('p', null, 'ספירה: ', num(fv.count.run), ' מתוך ', num(fv.count.need), ' חודשים ברצף · ביקורות שנעברו ', num(fv.count.pass), ', שנכשלו ', num(fv.count.fail), un.last ? ' · חודש אחרון: ' : null, un.last ? money(un.last.net) : null),
+        h('div', { class: 'acts' }, ['full', 'lean'].map((m) => h('button', { k: 'fr-std-' + m, disabledWhy: why, act: un.std === m ? null : act('fr-set', { what: 'std', value: m }) }, FR_STD[m] + (un.std === m ? ' (עכשיו)' : '') + '…'))),
+        un.ren ? h('div', { class: 'acts' }, h('button', { k: 'fr-renew', disabledWhy: why, act: act('fr-set', { what: 'renew' }) }, 'לחדש את ההסכם…')) : null,
+        h('div', { class: 'acts' }, h('button', { k: 'fr-leave', class: 'ls-link', disabledWhy: why, act: act('fr-set', { what: 'leave' }) }, 'לצאת מההסכם…')),
+        un.fin > 0 ? h('p', { class: 'note' }, 'עוד לתשלום לבעל המותג, על דמי הכניסה: ', money(un.fin), '.') : null) : null,
+      of && !un ? h('div', null, h('h3', null, 'הצעה: ', of.name), h('p', null, 'סחורה מהספקים של המותג (', of.up, ') · תמלוגים ', frPc(of.royBp), ' · מס שיווק ', frPc(of.levyBp), ' · ', num(of.term), ' חודשים'),
+        h('ul', { class: 'ls-lines' }, of.variants.map((v) => h('li', null, FR_SIZE[v.size], ' · ', FR_TERR[v.terr], v.fin ? ' · עם מימון מבעל המותג' : ' · משלמים מראש',
+          h('button', { k: 'fr-sign-' + v.size + v.terr[0] + (v.fin ? 'f' : 'n'), class: 'ls-link', disabledWhy: why || v.why, act: ready && !v.why ? () => ctx.propose('fr-sign', { n: of.n, size: v.size, terr: v.terr, fin: v.fin }) : null }, ' לפרט ולחתום…')))),
+        h('div', { class: 'acts' }, h('button', { k: 'fr-skip', class: 'ls-link', disabledWhy: why, act: act('fr-set', { what: 'skip' }) }, 'לוותר על ההצעה…'))) : null,
+      op ? h('div', null, h('h3', null, 'הרעיון שלך אצל מפעיל'), h('p', null, op.name, ' · חודש ', num(op.k), ' מתוך ', num(op.term), ' · תמלוגים בזמן ברצף: ', num(op.run), op.late > 0 ? ' · איחור: ' + op.late + ' חודשים ברצף' : null, op.hint ? ' · ' + op.hint : ' · על המפעיל עוד לא נבדקו הפניות'),
+        h('div', { class: 'acts' }, h('button', { k: 'fr-audit', disabledWhy: why || op.audWhy, act: ready && !op.audWhy ? () => ctx.propose('fr-lic', { what: 'audit' }) : null }, 'ביקורת על המפעיל…'), h('button', { k: 'fr-opend', class: 'ls-link', disabledWhy: why, act: act('fr-lic', { what: 'end' }) }, 'לסיים עם המפעיל…'))) : null,
+      fv.op ? h('div', null, h('h3', null, 'מפעיל מבקש את הרעיון'), h('p', null, fv.op.hint ? fv.op.hint : 'על המפעיל לא ידוע כמעט כלום.', !fv.op.hasBiz ? ' · רעיון אפשר לתת רק לעסק שקיים' : null),
+        h('div', { class: 'acts' }, !fv.op.checked ? h('button', { k: 'fr-check', disabledWhy: why || fv.op.checkWhy, act: ready && !fv.op.checkWhy ? () => ctx.propose('fr-lic', { what: 'check' }) : null }, 'לבדוק הפניות…') : null,
+          ...fv.op.variants.map((v) => h('button', { k: 'fr-lic-' + v.size, disabledWhy: why || v.why, act: ready && !v.why ? () => ctx.propose('fr-lic', { what: 'sign', size: v.size }) : null }, 'לתת ' + (v.size === 'a' ? 'ליחידה קטנה' : 'לסניף מלא') + '…')),
+          h('button', { k: 'fr-opskip', class: 'ls-link', disabledWhy: why, act: act('fr-lic', { what: 'skip' }) }, 'לוותר על המפעיל…'))) : null,
+      fv.count.run > 0 || fv.count.alt > 0 || fv.result !== 0 ? h('p', { class: 'note' }, 'התוצאה של הזיכיון עד עכשיו, אחרי דמי כניסה, תמלוגים, מס שיווק, קנסות, עמלות ומס: ', money(fv.result), '.') : null));
   }
   if (bv.recession && bv.recession.on) {                                 // [ch11] chapter 11: a hard year — the line before it is needed, a request to wait, the shop's worker, a layoff
     const rv = bv.recession, why = why0(ready), ln = rv.line;

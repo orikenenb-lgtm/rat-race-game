@@ -17,6 +17,7 @@ import * as xp from './sim/export.js';                          // [ch8]
 import * as sp from './sim/supply.js';                          // [ch10]
 import * as rc from './sim/recession.js';                      // [ch11]
 import * as fxm from './sim/fx.js';                           // [ch13]
+import * as frm from './sim/franchise.js';                    // [ch14]
 import * as fam from './sim/family.js';                         // [ch9]
 import { ECON, rulesOf } from './content/economy.js';
 
@@ -70,6 +71,7 @@ export function shortEffect(st, type, detail) {
   }
   if (type === 'fam') { const f = fam.stateOf(st); return { type, amount: 0, memo: null, text: f ? `משק הבית: הילד עולה ${fmt(fam.famCost(st))} בחודש, ולוקח ${fam.famBlocks(st)} ${fam.famBlocks(st) === 1 ? 'בלוק' : 'בלוקים'} מהחודש. את התוכנית, הפוליסה והחיסכון רואים בכרטיס "משק הבית" בלוח.` : 'משק הבית: עוד אין מה להחליט.' }; }      // [ch9]
   if (type === 'rec') { const r = rc.stateOf(st), v = r ? rc.view(st) : null; return { type, amount: 0, memo: null, text: v ? `שנה קשה: ${v.phase === 'soon' ? 'ההאטה עוד לא התחילה, ויש חלון להתכונן' : v.phase === 'down' ? `חודש ${v.monthIn} מתוך ${v.len} של האטה` : 'ההאטה נגמרה'}. את המסגרת, הבקשות מבעלי הבית והעובד רואים בכרטיס "שנה קשה" בלוח.` : 'שנה קשה: עוד אין מה להחליט.' }; }      // [ch11]
+  if (type === 'fr') { const v = frm.stateOf(st) ? frm.view(st) : null; return { type, amount: 0, memo: null, text: v ? `זיכיון: ${v.phaseText}. הדירהם צמוד לדולר וזז מול השקל: ${v.rateText}. את ההצעות, הסטנדרטים והמפעיל רואים בכרטיס "זיכיון" בלוח.` : 'זיכיון: עוד אין מה להחליט.' }; }      // [ch14]
   if (type === 'fx') { const v = fxm.stateOf(st) ? fxm.view(st) : null; return { type, amount: 0, memo: null, text: v ? `מטבע שלישי: הליש"ט עומדת על ${v.rateText} ₪, ${v.line && v.line.on ? 'הקו ללונדון פתוח' : 'הקו ללונדון עוד לא פתוח'}. את החשבוניות, ההגנות וספר המטבעות רואים בכרטיס "מטבע שלישי" בלוח.` : 'מטבע שלישי: עוד אין מה להחליט.' }; }      // [ch13]
   if (type === 'sup') { const o = sp.opened(st) ? sp.currentOffer(st) : null; return { type, amount: 0, memo: null, text: o ? `הספק מספרד: ${o.sup} מציע ${o.goods}. את הגדלים, התנאים והמספרים רואים בכרטיס "הספק" בלוח.` : 'הספק מספרד: אין הצעה על השולחן.' }; }      // [ch10]
   if (type === 'exp') { const o = xp.opened(st) ? xp.currentOffer(st) : null; return { type, amount: 0, memo: null, text: o ? `הלקוח מיוון: ${o.client} מבקש הצעה על ${o.goods}. את התנאים והמספרים רואים בכרטיס "הלקוח" בלוח.` : 'הלקוח מיוון: אין הצעה על השולחן.' }; }      // [ch8]
@@ -113,6 +115,7 @@ export function smallChoice(st, type, detail) {
   if (type === 'sup' && !sp.opened(st)) return null;      // [ch10]
   if (type === 'rec' && !rc.stateOf(st)) return null;      // [ch11]
   if (type === 'fx' && !fxm.stateOf(st)) return null;      // [ch13]
+  if (type === 'fr' && !frm.stateOf(st)) return null;      // [ch14]
   if (type === 'fam' && !fam.stateOf(st)) return null;    // [ch9]
   if (type === 'hom' && (home.homeOf(st) || st.arrangement)) return null;      // [ch7] a square with two ways only while there is a viewing to go to
   const C = CT, base = shortEffect(st, type, detail), cash = st.household.cash, ix = (x) => indexed(S(x), st.macro.cpiPpm);
@@ -126,6 +129,7 @@ export function smallChoice(st, type, detail) {
     hom: [`${C.a.label}: ${e(C.a.energy)}. ${st.world && st.world.home && st.world.home.viewM === st.month ? 'ראית דירה החודש, והיא כבר בלוח.' : 'דירה אחת, והמספרים שלה ייפתחו בכרטיס "הבית" בלוח.'}`, `${C.b.label}: בלי עלות. הדירה שבלוח נשארת כמו שהיא.`],      // [ch7]
     fam: [`${C.a.label}: ${e(C.a.energy)}. שעה עם המספרים: מה הילד עולה, מה נכנס, כמה חודשי הוצאות יש בחשבון, ומה כבר סגור בתוכנית.`, `${C.b.label}: בלי עלות. כל המספרים נשארים בכרטיס "משק הבית".`],      // [ch9]
     rec: [`${C.a.label}: ${e(C.a.energy)}. שעה עם המספרים: כמה חודשי הוצאות יש בחשבון, מה הבנק מאפשר, ומה כבר סגור מול בעלי הבית.`, `${C.b.label}: בלי עלות. כל המספרים נשארים בכרטיס "שנה קשה".`],      // [ch11]
+    fr: [`${C.a.label}: ${e(C.a.energy)}. חצי שעה עם ההסכם והמספרים: מה משלמים לבעל המותג, מתי הביקורת הבאה, ומה השער של הדירהם.`, `${C.b.label}: בלי עלות. כל המספרים נשארים בכרטיס "זיכיון".`],      // [ch14]
     fx: [`${C.a.label}: ${e(C.a.energy)}. חצי שעה עם המספרים: איפה השער, כמה לירות עוד מגיעות וכמה יוצאות, ומה מהן נשאר בלי הגנה.`, `${C.b.label}: בלי עלות. כל המספרים נשארים בכרטיס "מטבע שלישי".`],      // [ch13]
     sup: [`${C.a.label}: ${e(C.a.energy)}. שיחה עם הספק ועם לקוח אחר שלו: ההיסטוריה שלו ברורה יותר — אם הוא עומד בזמנים, ואיך נראית הסחורה כשהיא מגיעה.`, `${C.b.label}: בלי עלות. ההצעה מחכה בכרטיס.`],      // [ch10]
     exp: [`${C.a.label}: ${e(C.a.energy)}. שיחה של חצי שעה, ובסופה ההיסטוריה של הלקוח ברורה יותר: מי הוא, ואיך הוא נוהג לשלם.`, `${C.b.label}: בלי עלות. ההצעה מחכה בכרטיס.`],      // [ch8]
@@ -152,6 +156,7 @@ function applyTwo(st, key, turn, way, turnId) {
   if (o.learn) { res.lesson = newsLesson(st); parts.push(...res.lesson); }
   if (o.view) { const r = home.viewing(st); parts.push(r.ok && !r.repeat ? 'דירה חדשה בלוח' : 'הדירה שבלוח'); }      // [ch7]
   if (o.plan) { const f = fam.stateOf(st), v = fam.view(st); if (f) { f.plan = st.month; parts.push(`הילד עולה ${fmt(v.cost)} בחודש, קצבת הילדים ${fmt(v.allowance)}, בחשבון ${v.cushionM} חודשי הוצאות · ${v.parts.doc ? 'מסמך ההסדרים חתום' : 'מסמך ההסדרים עוד לא נחתם'} · ${v.parts.funded ? 'החיסכון לילד מתמלא' : 'החיסכון לילד לא הופקד החודש'}`); } }      // [ch9]
+  if (o.frbook) { const v = frm.view(st); parts.push(`הדירהם ${v.rateText} · ${v.phaseText}${v.unit ? ` · חודש ${v.unit.k} מתוך ${v.unit.term}` : ''}${v.oper ? ` · מפעיל: חודש ${v.oper.k}` : ''}`); }      // [ch14]
   if (o.book) { const v = fxm.view(st); parts.push(`הליש"ט ${v.rateText} ₪ · חשיפה פתוחה ${Math.round(v.exposure.bp / 100)}% מחשבונית${v.exposure.limit != null ? ' · מגבלה ' + Math.round(v.exposure.limit / 100) + '%' : ' · בלי מגבלה'}`); }      // [ch13]
   if (o.runway) { const v = rc.view(st), U = Math.max(1, unitOfBoard(st)); parts.push(`בחשבון ${Math.floor((st.household.cash - st.overdraft.balance) * 10 / U) / 10} חודשי הוצאות · ${v.line ? 'יש מסגרת מחויבת' : 'אין מסגרת מחויבת'} · ${v.deferred.length ? 'יש דחייה שמחזירים' : 'אין דחיות'}`); }      // [ch11]
   if (o.ask) { const r = sp.check(st); parts.push(r.repeat ? 'ההפניות על הספק כבר אצלך' : 'שיחה עם הספק ובקשת הפניות: ההיסטוריה שלו מופיעה בכרטיס'); }      // [ch10]

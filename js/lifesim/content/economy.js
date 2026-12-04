@@ -152,7 +152,7 @@ export const ECON = Object.freeze({
   //              `maxNoticeMonths` / `maxActive` bound what a contract (or a card) can ask for; `kinds` are the ones the ledger and the save accept
   v6: {
     contracts: { breachMonths: 3, maxNoticeMonths: 12, maxActive: 12, maxHistory: 24, penaltyMaxMonths: 12,
-      kinds: ['partnership', 'employment', 'lease', 'supply', 'mortgage', 'credit', 'support', 'insurance', 'custom', 'export', 'import'] },      // [ch8] 'export'  [ch10] 'import'
+      kinds: ['partnership', 'employment', 'lease', 'supply', 'mortgage', 'credit', 'support', 'insurance', 'custom', 'export', 'import', 'franchise', 'franchisee'] },      // [ch8] 'export'  [ch10] 'import'  [ch14] 'franchise' (a unit under someone else's brand) 'franchisee' (your concept, run by someone else)
     // chapter 4 (sim/partnership.js): a partner joins the shop or a joint venture. Every amount is a multiple of the household's own month (`unit`).
     //   capK / shareBps / notices / multiples are picked by a hash of the seed and the proposal's tag (no stream); avgMonths = the months the buy-out formula averages
     partner: { quarterMonths: 3, avgMonths: 6, capK: [6, 8, 10], ventureK: [5, 6, 8], shareBps: [2000, 2500, 3000], notices: [3, 3, 6], multiples: [6, 9, 12],
@@ -228,6 +228,26 @@ export const ECON = Object.freeze({
       line: { sales: { a: 6000, b: 12000 }, openBp: 100, payM: 3, costBp: 7500, ukCostBp: 7800, ukPayM: 2, maxOpen: 6 },
       fwd: { baseBp: 40, perMonthBp: 25, unwindBp: 40 }, opt: { baseBp: 30, perMonthBp: 30, strikeBp: 150 },
       limits: [5000, 10000], goal: { months: 12, altOpen: 6, altBp: 10000, ukLine: 6 },
+    },
+    // chapter 14 (sim/franchise.js): a name that is someone else's. GAME ASSUMPTIONS, not law or advice; every amount is a share (bp) of the household's own month (`unit`, 10000 = one month), so a rich life and a poor one meet the same story.
+    //   rate     the dirham: agorot for one fils (ppm). It is pegged to the dollar (`pegBp`: 36725 = 3.6725 dirhams for a dollar, never moves), so the dirham moves against the shekel exactly as the dollar does; the dollar's path is a pure function of the seed
+    //            (it follows `eurBp` of the euro's own noise of the month); a conversion costs `spreadBp`
+    //   size     a small unit (a) or a full one (b): `mul` of the base unit below; `T` turnover at maturity, `goodsBp` of it goes to the franchisor's mandatory suppliers (priced in dollars), `run` rent + staff, `up` the standards upkeep (full) or what a lean one costs, `ramp` the first months' share of turnover
+    //   offer    the franchisor's terms, by a hash of the seed and the offer number: entry fee, royalty and marketing levy (bp of turnover), term (months), the territory clause (protected costs `protBp` more; open: a hashed month in `terr.from…to` after which another unit of the brand opens nearby with chance `terr.hitBp`, turnover −`terr.cutBp`)
+    //   aud      a standards audit every `every` months (and `again` months after a failed one): the chance to fail is `lean` bp when none of the last six months was kept to the full standard, `full` bp when all of them were, in between by the months kept; a failed audit is a fine of `fine` bp; a second one in a row ends the agreement
+    //   renew    near the end of the term the franchisor offers a renewal: `royUp` bp more royalty, a fee of `feeBp` of the entry fee; no answer = the term ends
+    //   fin      the franchisor lends the entry fee: `downBp` now, the rest in `months` instalments with `premBp` more (not a bank loan, never counted as one)
+    //   lic      the other side: your concept run by an operator abroad. Entry fee `entry`, royalty `roy` bp of its turnover, set-up `setup` and training; the operator is good / average / a corner-cutter by a hash (`mixBp`), an unchecked one shows late royalties (`lateBp` a month by type) and a brand incident (`incBp`, repair `inc`); a check of the operator costs `chk`, an audit `aud`
+    //   goal     the lesson: `months` months in a row under an agreement with every audit passed and the royalty paid, or the other way: an operator who paid the royalty on time `months` months in a row
+    fr: {
+      rate: { start: 3500000, mid: 3500000, min: 2900000, max: 4300000, pullBp: 350, noiseBp: 220, eurBp: 6000, spreadBp: 120, pegBp: 36725 },
+      size: { mul: { a: 10000, b: 21000 }, T: 24000, goodsBp: 4200, run: 8500, up: { full: 1000, lean: 300 }, ramp: [4000, 6500, 8500], seasonBp: 600 },
+      offer: { max: 6, gap: 2, entry: [52000, 70000, 1000], roy: [500, 800, 50], levy: [150, 300, 50], terms: [36, 48, 60], protBp: 1200, fitout: 15000, penaltyMonths: 6, terr: { from: 10, to: 24, hitBp: 6000, cutBp: 1800 } },
+      aud: { every: 6, again: 3, fine: 9000, lean: 3500, full: 400 },
+      renew: { royUp: 150, feeBp: 3500, ask: 3 },
+      fin: { downBp: 2500, months: 12, premBp: 800 },
+      lic: { mul: { a: 10000, b: 21000 }, term: 48, entry: 20000, roy: 600, setup: 4000, train: 5000, support: 500, mixBp: [4500, 3500, 2000], lateBp: [200, 900, 2800], incBp: [20, 100, 500], inc: 10000, chk: 1500, aud: 1200, fine: 4000, fix: 6, breach: 3 },
+      goal: { months: 12 },
     },
     // chapter 9 (sim/family.js, sim/family_cost.js): a household with a child. GAME ASSUMPTIONS, not law or advice; the shekel amounts are in shekels (indexed to prices), the rest relative to the household's own month (`unit`).   [ch9]
     //   bands   the child's monthly cost by age in months (`to` = the first month of the next band): a baby, daycare, kindergarten, school; `blocks` = the time blocks the child takes from the month;  lifeBp = by lifestyle

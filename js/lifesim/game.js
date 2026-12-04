@@ -29,7 +29,8 @@ import * as home from './sim/home.js';                                          
 import * as xp from './sim/export.js';                                              // [ch8]
 import * as sp from './sim/supply.js';                                              // [ch10]
 import * as rec from './sim/recession.js';                                         // [ch11]
-import * as fx from './sim/fx.js';                                                 // [ch13]
+import * as fx from './sim/fx.js';
+import * as fr from './sim/franchise.js';                                       // [ch14]                                                 // [ch13]
 import * as fam from './sim/family.js';                                             // [ch9]
 import * as FT from './content/family.js';                                          // [ch9]
 import { OPTION_NAME, OPTION_LINE } from './content/partnership.js';
@@ -37,7 +38,7 @@ import { DECISIONS as WORLD_DECISIONS } from './globe/decisions.js';
 import { worldView } from './globe/model.js';
 
 export const SCENES = Object.freeze({ shop, ...DESKS });                       // + the three desks of the first year (scenes/desk.js)
-export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers, ...invest.handlers, ...contracts.handlers, ...partnership.handlers, ...xp.handlers, ...sp.handlers, ...fam.handlers, ...rec.handlers, ...fx.handlers });      // [ch8] [ch9] [ch11] [ch13]
+export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers, ...invest.handlers, ...contracts.handlers, ...partnership.handlers, ...xp.handlers, ...sp.handlers, ...fam.handlers, ...rec.handlers, ...fx.handlers, ...fr.handlers });      // [ch8] [ch9] [ch11] [ch13]
 
 /** Board-level decisions that need a confirmation (the same confirm → applying path as a scene decision). */
 const BOARD_DECISIONS = {
@@ -172,6 +173,21 @@ BOARD_DECISIONS['fx-set'] = { propose(st, args) { const what = args && ['limit',
 BOARD_DECISIONS['fx-hedge'] = { propose(st, args) { const ref = args && typeof args.ref === 'string' ? args.ref : '', kind = args && args.kind === 'o' ? 'o' : 'f', lines = fx.hedgeSheet(st, ref, kind); if (!lines) return fxRes(fx.hedgeQuote(st, ref, kind)); return fxProposal('fxh:' + ref + kind + ':' + fxN(st), 'fx-hedge', { ref, kind }, kind === 'f' ? 'לקבע שער' : ref[0] === 'i' ? 'לקנות רצפת שער' : 'לקנות תקרת שער', lines); }, apply(st, p) { return fxRes(fx.hedge(st, p.args.ref, p.args.kind)); } };
 BOARD_DECISIONS['fx-unwind'] = { propose(st, args) { const ref = args && typeof args.ref === 'string' ? args.ref : '', lines = fx.unwindSheet(st, ref); if (!lines) return fxRes(fx.unwindQuote(st, ref)); return fxProposal('fxu:' + ref + ':' + fxN(st), 'fx-unwind', { ref }, 'לסגור את הקיבוע מוקדם', lines); }, apply(st, p) { return fxRes(fx.unwind(st, p.args.ref)); } };
 BOARD_DECISIONS['fx-convert'] = { propose(st, args) { const dir = args && args.dir === 'sell' ? 'sell' : 'buy', share = args && ['a', 'b', 'all'].includes(args.share) ? args.share : 'a', lines = fx.convertSheet(st, dir, share); if (!lines) return fxRes(fx.convertQuote(st, dir, share)); const w = fx.stateOf(st); return fxProposal('fxc:' + dir + share + ':' + w.n + ':' + w.acct.gbp, 'fx-convert', { dir, share }, dir === 'buy' ? 'לקנות לירות לחשבון' : 'להמיר לירות לשקלים', lines); }, apply(st, p) { return fxRes(fx.convert(st, p.args.dir, p.args.share)); } };
+/** Chapter 14 (sim/franchise.js) [ch14]: a name that is someone else's — signing a franchise (size, territory clause, the owner's financing), the standard the unit is kept to, renewing or leaving, and the other side: an operator for the player's own concept (a check of references, signing, an audit, ending it). Each one propose → confirm → apply once. */
+const frProposal = (id, kind, args, label, lines) => ({ ok: true, proposal: { id, scene: 'board', instance: 'franchise', kind, args, label, lines, cost: { money: 0, days: 0 }, confirm: true, exit: false } });
+const frRes = (r) => (r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text });
+const frN = (st) => (fr.stateOf(st) ? fr.stateOf(st).hn : 0);
+BOARD_DECISIONS['fr-sign'] = { propose(st, args) { const n = args && Number.isInteger(args.n) ? args.n : 0, size = args && args.size === 'b' ? 'b' : 'a', terr = args && args.terr === 'prot' ? 'prot' : 'open', fin = !!(args && args.fin), lines = fr.signSheet(st, n, size, terr, fin); if (!lines) return frRes(fr.quote(st, n, size, terr, fin)); return frProposal('frs:' + n + size + terr[0] + (fin ? 'f' : 'n') + ':' + frN(st), 'fr-sign', { n, size, terr, fin }, 'לחתום על הזיכיון', lines); }, apply(st, p) { return frRes(fr.sign(st, p.args.n, p.args.size, p.args.terr, p.args.fin)); } };
+BOARD_DECISIONS['fr-set'] = { propose(st, args) { const what = args && ['std', 'renew', 'leave', 'skip'].includes(args.what) ? args.what : '', v = args ? args.value : null; if (!what || !fr.stateOf(st)) return frRes({ ok: false, reason: 'no-unit', text: 'אין החלטה כזאת עכשיו.' });
+    const lines = what === 'std' ? fr.stdSheet(st, v === 'lean' ? 'lean' : 'full') : what === 'renew' ? fr.renewSheet(st) : what === 'leave' ? fr.leaveSheet(st) : ['לוותר על ההצעה הזאת: לא משלמים כלום, וההצעה הבאה של בעל מותג מגיעה בעוד חודשיים.'];
+    if (!lines) return frRes(what === 'renew' ? fr.renewQuote(st) : { ok: false, reason: 'no-unit', text: 'אין יחידה פעילה.' });
+    return frProposal('frx:' + what + ':' + String(v) + ':' + frN(st), 'fr-set', { what, value: v }, { std: 'לשנות את הסטנדרט', renew: 'לחדש את ההסכם', leave: 'לצאת מההסכם', skip: 'לוותר על ההצעה' }[what], lines); },
+  apply(st, p) { const { what, value } = p.args; return frRes(what === 'std' ? fr.setStd(st, value === 'lean' ? 'lean' : 'full') : what === 'renew' ? fr.renew(st) : what === 'leave' ? fr.leave(st) : fr.skip(st, fr.stateOf(st).n)); } };
+BOARD_DECISIONS['fr-lic'] = { propose(st, args) { const what = args && ['check', 'sign', 'audit', 'end', 'skip'].includes(args.what) ? args.what : '', size = args && args.size === 'b' ? 'b' : 'a'; if (!what || !fr.stateOf(st)) return frRes({ ok: false, reason: 'no-op', text: 'אין החלטה כזאת עכשיו.' });
+    const lines = what === 'check' ? fr.licCheckSheet(st) : what === 'sign' ? fr.licSheet(st, size) : what === 'audit' ? fr.licAuditSheet(st) : what === 'end' ? fr.licEndSheet(st) : ['לוותר על המפעיל הזה: לא משלמים כלום, ומפעיל אחר יפנה בעוד חודשיים.'];
+    if (!lines) return frRes(what === 'check' ? fr.licCheckQuote(st) : what === 'sign' ? fr.licQuote(st, size) : what === 'audit' ? fr.licAuditQuote(st) : fr.licEndQuote(st));
+    return frProposal('frl:' + what + size + ':' + frN(st), 'fr-lic', { what, size }, { check: 'לבדוק הפניות על המפעיל', sign: 'לתת את הרעיון למפעיל', audit: 'לבצע ביקורת על המפעיל', end: 'לסיים עם המפעיל', skip: 'לוותר על המפעיל' }[what], lines); },
+  apply(st, p) { const { what, size } = p.args; return frRes(what === 'check' ? fr.licCheck(st) : what === 'sign' ? fr.licSign(st, size) : what === 'audit' ? fr.licAudit(st) : what === 'end' ? fr.licEnd(st) : fr.licSkip(st)); } };
 /** Chapter 9 (sim/family.js) [ch9]: the household's decisions — a leave, a policy, the child's monthly deposit and taking it out, the family paper, ending a policy or the parents' help. Each one propose → confirm → apply once. */
 const fProposal = (id, kind, args, label, lines) => ({ ok: true, proposal: { id, scene: 'board', instance: 'family', kind, args, label, lines, cost: { money: 0, days: 0 }, confirm: true, exit: false } });
 const fRes = (r) => (r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text });
@@ -291,6 +307,7 @@ export function boardView(st) {
     ...(fam.stateOf(st) ? { family: fam.view(st) } : {}),      // [ch9]
     ...(rec.stateOf(st) ? { recession: rec.view(st) } : {}),      // [ch11]
     ...(fx.stateOf(st) ? { fx: fx.view(st) } : {}),      // [ch13]
+    ...(fr.stateOf(st) ? { fr: fr.view(st) } : {}),      // [ch14]
     ...(sp.opened(st) || (Array.isArray(st.contracts) && st.contracts.some((c) => c && c.kind === 'import')) ? { supply: sp.view(st) } : {}),      // [ch10]
     ...(xp.opened(st) || (Array.isArray(st.contracts) && st.contracts.some((c) => c && c.kind === 'export')) ? { xport: xp.view(st) } : {}),      // [ch8]
     ...(Array.isArray(st.contracts) && st.contracts.length ? (() => { const pv = partnership.view(st); return pv.active || pv.proposals.length ? { partnership: pv } : {}; })() : {}),
