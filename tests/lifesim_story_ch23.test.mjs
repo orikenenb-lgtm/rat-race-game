@@ -70,7 +70,7 @@ const needsOf = (ev) => [...((ev.when && ev.when.need) || []), ...ev.choices.fla
   const withFollow = (list) => list.filter((e) => e.choices.some((c) => follows(c).length)).length;
   ok(withFollow(BASE2) * 3 >= BASE2.length && withFollow(BASE3) * 3 >= BASE3.length, `A at least a third of the base events of each chapter have a delayed follow-up (${withFollow(BASE2)}/${BASE2.length}, ${withFollow(BASE3)}/${BASE3.length})`);
   const roleIds = [...ROLES, ...LATER_ROLES].map((r) => r.id);
-  const VOCAB = ['if', 'rel', 'trust', 'mem', 'flag', 'unflag', 'time', 'energy', 'out', 'in', 'lend', 'repay', 'writeoff', 'invest', 'grant', 'payout', 'dividend', 'meet', 'leave', 'back', 'oppEnd', 'follow', 'ptn', 'hom', 'exp', 'fam', 'sup', 'rec', 'lic', 'fx', 'fr', 'sc'];     // [ch13] fx; [ch11] rec; [life-ch] ptn: chapter 4 asks the partnership module (ctx.partner) — covered by tests/lifesim_ch4.test.mjs
+  const VOCAB = ['if', 'rel', 'trust', 'mem', 'flag', 'unflag', 'time', 'energy', 'out', 'in', 'lend', 'repay', 'writeoff', 'invest', 'grant', 'payout', 'dividend', 'meet', 'leave', 'back', 'oppEnd', 'follow', 'ptn', 'hom', 'exp', 'fam', 'sup', 'rec', 'lic', 'fx', 'fr', 'sc', 'cm'];     // [ch13] fx; [ch11] rec; [life-ch] ptn: chapter 4 asks the partnership module (ctx.partner) — covered by tests/lifesim_ch4.test.mjs
   const USED = new Set();
   const sample = life(11, { bg: 'middle', tpl: 'm2' }, 3);
   sample.job = { id: 'service', gross: 720000, since: 0, raises: 0, ending: false }; sample.story.people.partner.met = true; sample.story.people.employer.present = true;
@@ -127,7 +127,7 @@ const needsOf = (ev) => [...((ev.when && ev.when.need) || []), ...ev.choices.fla
   eq(shape, [], 'A every new event: title, context, kind, tone, feel, cast, a valid default, unique choice ids, only people it casts, memos without form tokens');
   eq(count, [], 'A 2–4 choices on every card, in every variant');
   eq(vocab, [], 'A effects use the EXISTING vocabulary only, one thing per effect');
-  { const meetOutside = LATER_EVENTS.some((e) => !/^c(?:[4789]|1[0-5])_/.test(e.id) && e.choices.some((c) => c.effects.some((x) => x.meet)));      // [life-ch] the partner of chapter 4 is met by c4_partner_intro
+  { const meetOutside = LATER_EVENTS.some((e) => !/^c(?:[4789]|1[0-6])_/.test(e.id) && e.choices.some((c) => c.effects.some((x) => x.meet)));      // [life-ch] the partner of chapter 4 is met by c4_partner_intro
   eq(['invest', 'grant', 'payout', 'dividend', 'meet', 'leave', 'oppEnd'].filter((k) => USED.has(k) && (k !== 'meet' || meetOutside)), [], 'A no later card opens a stake, pays a dividend, or makes a person leave'); }
   eq(cond, [], 'A every condition parses, and none looks at the economic background as such');
   eq(links, [], 'A every scheduled follow-up exists, is not a pool event, and has a valid window');
@@ -237,7 +237,7 @@ const needsOf = (ev) => [...((ev.when && ev.when.need) || []), ...ev.choices.fla
   // ---- button length: at most 55 characters in every rendering (3 forms, both forms of every character, every variant)
   { const lens = Object.entries(labelLen), over55 = lens.filter(([, n]) => n > 55), over40 = lens.filter(([, n]) => n > 40);
     eq(over55.map(([k, n]) => k + ' ' + n), [], 'B no choice label is longer than 55 characters in any rendering');
-    { const gated = LATER_EVENTS.flatMap((e) => e.choices.map((c) => [e, c])).filter(([e, c]) => /^c(?:[4789]|1[0-5])_/.test(e.id) && c.need && !labelLen[e.id + '.' + c.id]).length;      // [life-ch] chapter 4's gated choices (a shop, a written partnership) are measured by tests/lifesim_ch4.test.mjs
+    { const gated = LATER_EVENTS.flatMap((e) => e.choices.map((c) => [e, c])).filter(([e, c]) => /^c(?:[4789]|1[0-6])_/.test(e.id) && c.need && !labelLen[e.id + '.' + c.id]).length;      // [life-ch] chapter 4's gated choices (a shop, a written partnership) are measured by tests/lifesim_ch4.test.mjs
     eq(lens.length + gated, LATER_EVENTS.reduce((n, e) => n + e.choices.length, 0), 'B every choice label was measured'); }
     const sorted = lens.map(([, n]) => n).sort((a, b) => a - b);
     console.log(`   choice labels: ${lens.length} · longer than 40 characters: ${over40.length}${over40.length ? ' (' + over40.map(([k, n]) => k + ' ' + n).join(', ') + ')' : ''} · longer than 55: ${over55.length} · longest ${sorted[sorted.length - 1]} · median ${sorted[Math.floor(sorted.length / 2)]}`);
@@ -275,7 +275,8 @@ const needsOf = (ev) => [...((ev.when && ev.when.need) || []), ...ev.choices.fla
   const THIRD = new Set([ 'c12_form::אומר', 'c12_consultant::יכולה', 'c12_consultant::שולחת', 'c12_consultant::מחייכת', 'c12_employee::יודעת', 'c12_employee::אומרת', 'c12_employee::מחייכת', 'c12_employee::מהנהנת', 'c12_competitor_note::כותב', 'c12_competitor_note::בטוח', 'c12_visit::אומר', 'c12_visit::מבקש', 'c12_visit::כותב', 'c12_visit::מוציא', 'c12_visit::יודע', 'c12_fine_after::ממליץ', /* [ch12] one-off people (the accountant, the consultant, a worker, a competitor, the inspector) */ 'c13_news::אומר', 'c13_buyer_pays::יוצאת', 'c13_buyer_pays::שולח', 'c13_fx_desk::מניח', 'c13_fx_desk::אומר', 'c13_pound_drops::מקשיב', 'c13_pound_rises::נשאר', 'c13_employee_pound::נכנסת', 'c13_employee_pound::ביקש', 'c13_accountant_asks::כותבת', 'c13_uk_supplier::שמע', 'c13_uk_supplier::מציע', 'c13_uk_supplier::מבטיח', 'c13_uk_supplier::אמר', 'c13_buyer_again::מבין',      // [ch13] reviewed: an unnamed buyer, the bank's desk, the accountant, a supplier, a worker, or a thing (the rate)
     'c15_after_dist::נשארת', 'c15_demand_letter::יצא', 'c15_demand_letter::משלמת', 'c15_dollar_moves::ימשיך', 'c15_investor_pitch::מבקש', 'c15_investor_pitch::מדבר', 'c15_investor_update::שואל', 'c15_legal_cushion::משלם', 'c15_mentor_covenants::מסתכלת', 'c15_stock_options::אומרת', 'c15_stock_options::מבקשת', 'c15_stock_options::שואלת', 'c15_stock_options::שלה', 'c15_three_ways::הולך',      // [ch14] [ch15] reviewed
     'c10_dispute_after::בדק', 'c8_video_call::מתכוון', 'c10_cheaper_supplier::אומר', 'c10_container_port::מציע', 'c10_first_call::אומר', 'c10_first_call::מבטיח', 'c10_first_call::עובר', 'c10_first_email::עומד', 'c10_mentor_safety::שהוא', 'c10_port_after::מעריך', 'c10_shelf_empty::אומרת', 'c10_shelf_empty::יודעת', 'c10_shelf_empty::לוקחת', 'c10_shelf_empty::מבינה', 'c10_worker_boxes::יכול', 'c10_worker_boxes::מבקש', 'c10_worker_boxes::מהנהן', 'c2_guarantee_called::מעדיף', 'c2_guarantee_called::מבקש', 'c2_guarantee_after::אמר', 'c3_sister_payslip::מבינה', 'c3_sister_payslip::מניחה', 'c2_mentor_intro::משלם', 'c3_lisbon_offer::מחפש', 'c3_crew_repays::מחזיר',
-    'c2_raise_talk::מבטיח', 'c2_guarantor::משלם', 'c2_washing_machine::נשארה', 'c3_hold_result::יצא', 'c2_parent_car::יכולה', 'c3_first_team::נותנת', 'c3_friend_business::יכול', 'c3_tax_letter::מגיע', 'c3_hold_result::מגיע', 'dream_price::צריך']);
+    'c2_raise_talk::מבטיח', 'c2_guarantor::משלם', 'c2_washing_machine::נשארה', 'c3_hold_result::יצא', 'c2_parent_car::יכולה', 'c3_first_team::נותנת', 'c3_friend_business::יכול', 'c3_tax_letter::מגיע', 'c3_hold_result::מגיע', 'dream_price::צריך',
+    'c16_anchor_cut::אומר', 'c16_anchor_cut::יבין', 'c16_anchor_cut::מבין', 'c16_anchor_cut::מדבר', 'c16_broker::מביא', 'c16_broker::מדברת', 'c16_caprate::אומרת', 'c16_caprate::בוחר', 'c16_chain::מציע', 'c16_flat_lease::נשאר', 'c16_mentor_conc::מבקש', 'c16_tenant_gone::לוקחת', 'c16_tenant_gone::נכנס', 'c16_toronto::חותם', 'c16_bank_reval::מעריך', 'c16_after_late::מבקש', 'c16_after_cut::נשאר']);
   const srcById = [...LATER_EVENTS.flatMap((ev) => textsOf(ev).map((t) => [ev.id, t])), ...LATER_TURNS.map((t) => [t.id, t.text]), ...LATER_ROLES.flatMap((r) => [r.wants, r.limit, r.helps, r.remembers].map((t) => [r.id, t]))];
   const found = [...new Set(srcById.flatMap(([id, t]) => agree(id, t)))];
   eq(found.filter((x) => !THIRD.has(x.split(' (')[0])), [], `B no gendered word stands bare after a character's name, after "אני" in a character's mouth or after "הוא / היא" (${lex.size} words that the game writes in two forms; ${srcById.length} source strings)`);
@@ -341,7 +342,7 @@ const HEALTHY = [];
     }
   }
   eq(bads.slice(0, 12), [], `C ${clicks} clicks on three healthy lives (rich, middle, poor): answered, ${entries} balanced ledger entries, the books close, the state stays healthy, nothing unpaid three months later`);
-  const allChoices = LATER_EVENTS.filter((e) => !/^c(?:[4789]|1[0-5])_/.test(e.id)).flatMap((e) => e.choices.map((c) => e.id + '.' + c.id));
+  const allChoices = LATER_EVENTS.filter((e) => !/^c(?:[4789]|1[0-6])_/.test(e.id)).flatMap((e) => e.choices.map((c) => e.id + '.' + c.id));
   eq(allChoices.filter((c) => !covered.has(c)), [], `C every choice of every new event was clicked through the real month (${allChoices.length} choices)`);
   ok(maxShare <= 0.5, `C the most one click takes from a healthy life: ${(maxShare * 100).toFixed(1)} % of the account (${maxWho})`);
   console.log(`   healthy lives: outgo ${HEALTHY.map((s) => L.money.fmt(L.monthlyOutgo(s))).join(' / ')} a month · the dearest click ${(maxShare * 100).toFixed(1)} % of four months of outgo (${maxWho})`);
@@ -378,7 +379,7 @@ const HEALTHY = [];
   }
   const pickFor = (ev, ch) => { const n = (ch.need || []).find((x) => x.startsWith('variant:')); return n ? n.slice(8).split(',')[0] : ev.variants ? ev.variants[0].id : null; };
   const bad = []; let fired = 0, alt = 0, none = 0;
-  for (const ev of LATER_EVENTS.filter((e) => !/^c(?:[4789]|1[0-5])_/.test(e.id))) for (const ch of ev.choices) for (const eff of ch.effects.filter((e) => e.follow)) {      // [life-ch] chapter 4's links: tests/lifesim_ch4.test.mjs
+  for (const ev of LATER_EVENTS.filter((e) => !/^c(?:[4789]|1[0-6])_/.test(e.id))) for (const ch of ev.choices) for (const eff of ch.effects.filter((e) => e.follow)) {      // [life-ch] chapter 4's links: tests/lifesim_ch4.test.mjs
     const f = eff.follow, tag = `${ev.id}.${ch.id} → ${f.id}`;
     if (eff.if && !eff.if.some((c) => c.includes(pickFor(ev, ch)))) continue;                     // scheduled only in another variant: covered by that variant's choice below
     const a = play(ev, ch, 0);
@@ -583,7 +584,7 @@ const HEALTHY = [];
   }
   eq(problems.slice(0, 8), [], `H ${N} lives × ${MONTHS} months on the later rules, three backgrounds, three forms, random answers: healthy every month, every memo and every card rendered`);
   ok(rngDiff === 0, 'H the economy stream and the story stream stand where they stand in the same life without the story');
-  ok(laterN > N && seen.size >= LATER_EVENTS.filter((e) => !/^c(?:[4789]|1[0-5])_/.test(e.id)).length * 0.75, `H the later cards are met: ${laterN} showings, ${seen.size} of ${LATER_EVENTS.length} different cards (the rest need a shop, low energy or an overdraft)`);
+  ok(laterN > N && seen.size >= LATER_EVENTS.filter((e) => !/^c(?:[4789]|1[0-6])_/.test(e.id)).length * 0.75, `H the later cards are met: ${laterN} showings, ${seen.size} of ${LATER_EVENTS.length} different cards (the rest need a shop, low energy or an overdraft)`);
   ok(tones.hard * 3 <= cardsN, `H tone as lived: ${tones.good} good, ${tones.neutral} neutral, ${tones.hard} hard cards`);
   ok(quiet * 100 >= months * 25, `H quiet months: ${Math.round(100 * quiet / months)} % of ${months}`);
   console.log(`   ${cardsN} cards in ${months} months (${laterN} from the later chapters, ${turnsN} later turns) · never met: ${LATER_EVENTS.map((e) => e.id).filter((id) => !seen.has(id)).join(' ') || '—'}`);

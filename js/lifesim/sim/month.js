@@ -46,6 +46,7 @@ import * as lc from './licence.js';                              // [ch12]
 import * as fxm from './fx.js';                                 // [ch13]
 import * as frm from './franchise.js';                                 // [ch14]
 import * as scm from './scale.js';                                    // [ch15]
+import * as cmm from './commercial.js';                                 // [ch16]
 import { milestones } from '../advisor.js';
 import { stepMarket, stepFund, draw } from './invest.js';
 import { S, indexed, fmt } from '../money.js';
@@ -151,6 +152,8 @@ function storyCtx(st, choice, rec, card, followUp) {
     supply: Object.freeze({ check: () => sp.check(st), skip: () => sp.skip(st, sp.currentOffer(st).n), claim: () => { const c = sp.ordersOf(st).find((x) => x.po.defect && !x.po.defect.claimed); return c ? sp.claim(st, c.id) : { ok: false, reason: 'none' }; } }),
     // v1.10 — chapter 11: the hard year (sim/recession.js). A card can ask the landlord or the shop's landlord to wait (`ask`: 'home' | 'shop'), agree with the worker to cut hours (`hours`) or open the committed line of the size the card names (`line`: 'a' | 'b'); the rest are board decisions only.   [ch11]
     // v1.13 — chapter 14: a name that is someone else's (sim/franchise.js). A card can set the standard the unit is kept to (`std`: 'full' | 'lean'), check the references of the operator who asks for the concept (`check`) or turn an offer down (`skip`, `opskip`). Signing, renewing, leaving and the operator's audit are board decisions only.   [ch14]
+    // v1.15 — chapter 16: a commercial property with business tenants (sim/commercial.js). A card can have the tenants' references checked (`check`: the listing, or the unit that is empty), switch the property manager (`mgr`: 'on' | 'off'), answer the big tenant's request for a cut (`cut` | `hold`) or turn a listing or a tenant down (`skip`, `oskip`). Buying, letting, selling and the sheets are board decisions only.   [ch16]
+    cm: Object.freeze({ check: (slot) => cmm.check(st, Number.isInteger(slot) ? slot : cmm.firstReady(st)), mgr: (on) => cmm.setMgr(st, on === 'on'), cut: () => cmm.answer(st, 'cut'), hold: () => cmm.answer(st, 'hold'), skip: () => { const w = cmm.stateOf(st); return w ? cmm.skip(st, w.n) : { ok: false }; }, oskip: (slot) => { const i = Number.isInteger(slot) ? slot : cmm.firstReady(st); return i == null ? { ok: false } : cmm.letSkip(st, i); } }),
     fr: Object.freeze({ std: (mode) => frm.setStd(st, mode === 'lean' ? 'lean' : 'full'), check: () => frm.licCheck(st), skip: () => { const w = frm.stateOf(st); return w ? frm.skip(st, w.n) : { ok: false }; }, opskip: () => frm.licSkip(st) }),
     // v1.14 — chapter 15: a big market (sim/scale.js). A card can set the legal reserve (`legal`: 0 | 200 | 500 bp of the sales), answer a claim (`claim`: 'settle' | 'fight') or turn the investor's offer down (`skipinv`). Steps, loans, investors, distributors, buying back and selling are board decisions only.   [ch15]
     sc: Object.freeze({ legal: (bp) => scm.legalSet(st, Number(bp) | 0), claim: (mode) => scm.claimAnswer(st, mode === 'fight' ? 'fight' : 'settle'), skipinv: () => scm.skipInv(st) }),

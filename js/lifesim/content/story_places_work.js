@@ -26,6 +26,8 @@ const LAWYER = { name: 'עורכת הדין', role: 'עורכת דין', g: 'f',
 const OPERATOR = { name: 'המפעיל מדובאי', role: 'מפעיל', g: 'm', model: 'local-m' };      // [ch14] the operator who asks for the concept (local-m)
 const INVESTOR = { name: 'המשקיע', role: 'משקיע', g: 'm', model: 'partner-m' };      // [ch15] the investor who pitches: the one person of the call (no story person, G12); partner-m, the lean model (chapter 13's FX desk uses it in another card)
 const USLAWYER = { name: 'עורכת הדין מארה"ב', role: 'עורכת דין', g: 'f', model: 'realtor-f' };      // [ch15] the lawyer who sends the demand letter (realtor-f: the lean woman's model)
+const BROKER = { name: 'המתווכת מקנדה', role: 'מתווכת', g: 'f', model: 'realtor-f' };      // [ch16] the broker: the one person of the call (no story person, G12); realtor-f, the lean woman's model
+const CHAINREP = { name: 'נציג הרשת', role: 'נציג הרשת', g: 'm', model: 'buyer-m' };      // [ch16] the chain's representative (buyer-m: a cast entry of its own, distinct from the broker's)
 const CAFE = 'work-cafe', OFFICE = 'office-open', MEET = 'meet-room', LISBON = 'lisbon-street', HOME = 'home-new';   // [ch7] HOME
 export const WORK_PLACES = Object.freeze({
   // the first job, when it is a shift job: the employer is the shift manager of the café (chapter 2)
@@ -83,6 +85,9 @@ export const WORK_PLACES = Object.freeze({
   c15_investor_pitch: Object.freeze([{ env: MEET, who: null, npc: INVESTOR, answer: 'לענות למשקיע', pose: 'sit', aged: true }]),
   c15_demand_letter: Object.freeze([{ env: MEET, who: null, npc: USLAWYER, answer: 'לענות לעורכת הדין', pose: 'sit', aged: true }]),
   c15_mentor_covenants: Object.freeze([{ env: MEET, who: 'mentor', pose: 'sit', aged: true }]),
+  c16_broker: Object.freeze([{ env: MEET, who: null, npc: BROKER, answer: 'לענות למתווכת', pose: 'sit', aged: true }]),
+  c16_chain: Object.freeze([{ env: MEET, who: null, npc: CHAINREP, answer: 'לענות לנציג', pose: 'sit', aged: true }]),
+  c16_mentor_conc: Object.freeze([{ env: MEET, who: 'mentor', pose: 'sit', aged: true }]),
 });
 /** The 3D models that exist for the other person of each place, by form (view3d/character.js CAST). A form with no model → the plain card. */
 /** The person's own models where the place has more than one (the meeting room: the mentor, or the partner of chapter 4 in either form). */

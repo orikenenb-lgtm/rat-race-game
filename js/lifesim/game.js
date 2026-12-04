@@ -33,6 +33,7 @@ import * as lic from './sim/licence.js';                                        
 import * as fx from './sim/fx.js';                                                 // [ch13]
 import * as fr from './sim/franchise.js';                                       // [ch14]
 import * as sc from './sim/scale.js';                                         // [ch15]
+import * as cm from './sim/commercial.js';                                       // [ch16]
 import * as fam from './sim/family.js';                                             // [ch9]
 import * as FT from './content/family.js';                                          // [ch9]
 import { OPTION_NAME, OPTION_LINE } from './content/partnership.js';
@@ -42,7 +43,7 @@ import { DECISIONS as WORLD_DECISIONS } from './globe/decisions.js';
 import { worldView } from './globe/model.js';
 
 export const SCENES = Object.freeze({ shop, ...DESKS });                       // + the three desks of the first year (scenes/desk.js)
-export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers, ...invest.handlers, ...contracts.handlers, ...partnership.handlers, ...staff.handlers, ...branch.handlers, ...xp.handlers, ...sp.handlers, ...fam.handlers, ...rec.handlers, ...lic.handlers, ...fx.handlers, ...fr.handlers, ...sc.handlers });      // [ch8] [ch9] [ch10] [ch11] [ch12] [ch13] [ch14] [ch15]
+export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers, ...invest.handlers, ...contracts.handlers, ...partnership.handlers, ...staff.handlers, ...branch.handlers, ...xp.handlers, ...sp.handlers, ...fam.handlers, ...rec.handlers, ...lic.handlers, ...fx.handlers, ...fr.handlers, ...sc.handlers, ...cm.handlers });      // [ch8] [ch9] [ch10] [ch11] [ch12] [ch13] [ch14] [ch15] [ch16]
 
 /** Board-level decisions that need a confirmation (the same confirm → applying path as a scene decision). */
 const BOARD_DECISIONS = {
@@ -213,6 +214,22 @@ BOARD_DECISIONS['sc-set'] = { propose(st, args) { const what = args && ['repay',
     if (!lines) return scRes(what === 'repay' ? sc.repayQuote(st, v === 'all' ? 'all' : 'part') : what === 'buyback' ? sc.buyQuote(st) : what === 'dist' ? sc.distQuote(st, !!v) : what === 'dend' ? sc.distEndQuote(st) : what === 'claim' ? sc.claimQuote(st, v === 'fight' ? 'fight' : 'settle') : sc.exitQuote(st));
     return scProposal('scx:' + what + ':' + String(v) + ':' + scN(st), 'sc-set', { what, value: v }, { repay: 'להחזיר מהלוואה מוקדם', buyback: 'לקנות בחזרה את החלק של המשקיע', dist: 'לחתום עם מפיץ', dend: 'לסיים עם המפיץ', legal: 'לקבוע קרן משפטית', release: 'להחזיר את הקרן לחשבון', claim: 'לענות לדרישה המשפטית', exit: 'למכור את הפעילות בארה"ב', skipinv: 'לוותר על המשקיע' }[what], lines); },
   apply(st, p) { const { what, value } = p.args; return scRes(what === 'repay' ? sc.repay(st, value === 'all' ? 'all' : 'part') : what === 'buyback' ? sc.buyBack(st) : what === 'dist' ? sc.distSign(st, !!value) : what === 'dend' ? sc.distEnd(st) : what === 'legal' ? sc.legalSet(st, Number(value) | 0) : what === 'release' ? sc.legalRelease(st) : what === 'claim' ? sc.claimAnswer(st, value === 'fight' ? 'fight' : 'settle') : what === 'exit' ? sc.exit(st) : sc.skipInv(st)); } };
+/** Chapter 16 (sim/commercial.js) [ch16]: a commercial property with business tenants — signing a listing (manager or not, the own share), a tenant for an empty unit (indexed or flat), the references, the manager, the big tenant's request, selling. Each one propose → confirm → apply once. */
+const cmProposal = (id, kind, args, label, lines) => ({ ok: true, proposal: { id, scene: 'board', instance: 'commercial', kind, args, label, lines, cost: { money: 0, days: 0 }, confirm: true, exit: false } });
+const cmRes = (r) => (r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text });
+const cmN = (st) => (cm.stateOf(st) ? cm.stateOf(st).hn : 0);
+BOARD_DECISIONS['cm-buy'] = { propose(st, args) { const n = args && Number.isInteger(args.n) ? args.n : 0, mgr = !!(args && args.mgr), down = args && Number.isInteger(args.down) ? args.down : 0, lines = cm.buySheet(st, n, mgr, down); if (!lines) return cmRes(cm.buyQuote(st, n, mgr, down)); return cmProposal('cmb:' + n + ':' + (mgr ? 'm' : 'o') + down, 'cm-buy', { n, mgr, down }, 'לקנות נכס מסחרי', lines); },
+  apply(st, p) { const { n, mgr, down } = p.args; return cmRes(cm.buy(st, n, mgr, down)); } };
+BOARD_DECISIONS['cm-let'] = { propose(st, args) { const what = args && ['sign', 'skip', 'check'].includes(args.what) ? args.what : '', i = args && Number.isInteger(args.slot) ? args.slot : -1, idx = !!(args && args.idx); if (!what || !cm.propOf(st)) return cmRes({ ok: false, reason: 'no-prop', text: 'אין נכס מסחרי.' });
+    const lines = what === 'sign' ? cm.letSheet(st, i, idx) : what === 'check' ? cm.checkSheet(st, i) : ['לוותר על השוכר הזה: לא משלמים כלום, והשוכר הבא ייתכן שיבקש בעוד חודשיים בערך. היחידה נשארת ריקה, ויחידה ריקה עולה כסף כל חודש.'];
+    if (!lines) return cmRes(what === 'sign' ? cm.letQuote(st, i, idx) : cm.checkQuote(st, i));
+    return cmProposal('cml:' + what + i + (idx ? 'i' : 'f') + ':' + cmN(st), 'cm-let', { what, slot: i, idx }, { sign: 'לחתום עם השוכר', skip: 'לוותר על השוכר', check: 'לבדוק הפניות' }[what], lines); },
+  apply(st, p) { const { what, slot, idx } = p.args; return cmRes(what === 'sign' ? cm.let_(st, slot, idx) : what === 'check' ? cm.check(st, slot) : cm.letSkip(st, slot)); } };
+BOARD_DECISIONS['cm-set'] = { propose(st, args) { const what = args && ['mgr', 'check', 'cut', 'hold', 'sell', 'quick', 'unlist', 'skip'].includes(args.what) ? args.what : ''; if (!what || !cm.stateOf(st)) return cmRes({ ok: false, reason: 'no-prop', text: 'אין נכס מסחרי.' });
+    const on = !!(args && args.on), lines = what === 'mgr' ? cm.mgrSheet(st, on) : what === 'check' ? cm.checkSheet(st, null) : what === 'cut' || what === 'hold' ? cm.cutSheet(st) : what === 'sell' || what === 'quick' ? cm.sellSheet(st, what === 'quick') : what === 'unlist' ? ['לבטל את המכירה: הנכס נשאר שלך, בלי עלות.'] : ['לוותר על ההצעה הזאת: לא משלמים כלום, וההצעה הבאה של המתווך מגיעה בעוד חודשיים בערך.'];
+    if (!lines) return cmRes(what === 'check' ? cm.checkQuote(st, null) : what === 'cut' || what === 'hold' ? cm.cutQuote(st) : { ok: false, reason: 'no-prop', text: 'אין נכס מסחרי.' });
+    return cmProposal('cms:' + what + (on ? '1' : '0') + ':' + cmN(st), 'cm-set', { what, on }, { mgr: on ? 'להעסיק חברת ניהול' : 'לנהל בעצמך', check: 'לבדוק הפניות', cut: 'להסכים להנחה', hold: 'לסרב להנחה', sell: 'להציע למכירה', quick: 'למכור מהר', unlist: 'לבטל את המכירה', skip: 'לוותר על ההצעה' }[what], lines); },
+  apply(st, p) { const { what, on } = p.args; return cmRes(what === 'mgr' ? cm.setMgr(st, on) : what === 'check' ? cm.check(st, null) : what === 'cut' ? cm.answer(st, 'cut') : what === 'hold' ? cm.answer(st, 'hold') : what === 'sell' ? cm.sell(st, false) : what === 'quick' ? cm.sell(st, true) : what === 'unlist' ? cm.cancelSale(st) : cm.skip(st, cm.stateOf(st).n)); } };
 /** Chapter 14 (sim/franchise.js) [ch14]: a name that is someone else's — signing a franchise (size, territory clause, the owner's financing), the standard the unit is kept to, renewing or leaving, and the other side: an operator for the player's own concept (a check of references, signing, an audit, ending it). Each one propose → confirm → apply once. */
 const frProposal = (id, kind, args, label, lines) => ({ ok: true, proposal: { id, scene: 'board', instance: 'franchise', kind, args, label, lines, cost: { money: 0, days: 0 }, confirm: true, exit: false } });
 const frRes = (r) => (r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text });
@@ -350,6 +367,7 @@ export function boardView(st) {
     ...(fx.stateOf(st) ? { fx: fx.view(st) } : {}),      // [ch13]
     ...(fr.stateOf(st) ? { fr: fr.view(st) } : {}),      // [ch14]
     ...(sc.stateOf(st) ? { sc: sc.view(st) } : {}),      // [ch15]
+    ...(cm.stateOf(st) ? { cm: cm.view(st) } : {}),      // [ch16]
     ...(sp.opened(st) || (Array.isArray(st.contracts) && st.contracts.some((c) => c && c.kind === 'import')) ? { supply: sp.view(st) } : {}),      // [ch10]
     ...(xp.opened(st) || (Array.isArray(st.contracts) && st.contracts.some((c) => c && c.kind === 'export')) ? { xport: xp.view(st) } : {}),      // [ch8]
     ...(Array.isArray(st.contracts) && st.contracts.length ? (() => { const pv = partnership.view(st); return pv.active || pv.proposals.length ? { partnership: pv } : {}; })() : {}),

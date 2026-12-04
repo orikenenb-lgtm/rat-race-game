@@ -1096,3 +1096,11 @@ Worktree `/home/claude/wt-life-ch`. No chapter content; not pushed, no PR, not d
 - Story: 14 base + 5 follow-ups (`events/ch15_*.js`), condition `sc:<name>`, number `scRun`, effect `{sc:[…]}` (CONTRACT-story v1.14).
 - 3D: three cards in the meeting room (aged hero; investor `partner-m`, US lawyer `realtor-f`, mentor).
 - Tests: tests/lifesim_ch15.test.mjs (181); balance in 03-ECONOMY. Gaps: chapters 5, 6, 12 stand-ins; steady poor 35 % under the 40 target.
+
+## life-ch16 — chapter 16 "נדל"ן מסחרי" (branch `work/life-ch16` from `work/life-ch14`, rules 6; not pushed, flag `lifesim` still off)
+)
+- Engine `sim/commercial.js` (world.cm, clock item `cm-month`; contracts `commercial` + `comlease`), words `content/commercial.js`, goals `content/chapters/ch16.js` (6, need 5, must = cmspread), 14 + 6 cards `events/ch16_*.js`, board square 1 (`cm`), 3 cards in the meeting room.
+- Ledger accounts A:cm:prop, L:cm:loan, L:cm:deposit, I:cm:*, X:cm:*; new kinds commercial, commercial-buy/-sale/-let/-loan. Credit hooks: loanPayments, debtCover, seizeAssets (forced quick sale), non-bank income and arrears.
+- Tests: tests/lifesim_ch16.test.mjs (159). Registration counts patched in contracts, recovery, chapters, story_ch23, int2.
+- Balance: see 03-ECONOMY; cautious middle 43 %, poor 16 %, greedy 15 % pooled: below targets for poor and greedy (known misses).
+- Gaps: chapters 5, 6, 12, 15 stand-ins; int2 save for the ch16 cards not added.

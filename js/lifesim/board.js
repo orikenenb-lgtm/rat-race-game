@@ -20,6 +20,7 @@ import * as li from './sim/licence.js';                        // [ch12]
 import * as fxm from './sim/fx.js';                           // [ch13]
 import * as scx from './sim/scale.js';                      // [ch15]
 import * as frm from './sim/franchise.js';                    // [ch14]
+import * as cmm from './sim/commercial.js';                   // [ch16]
 import * as fam from './sim/family.js';                         // [ch9]
 import { ECON, rulesOf } from './content/economy.js';
 import { onBoardChoice } from './sim/staff.js';                           // [ch5]
@@ -77,6 +78,7 @@ export function shortEffect(st, type, detail) {
   if (type === 'rec') { const r = rc.stateOf(st), v = r ? rc.view(st) : null; return { type, amount: 0, memo: null, text: v ? `שנה קשה: ${v.phase === 'soon' ? 'ההאטה עוד לא התחילה, ויש חלון להתכונן' : v.phase === 'down' ? `חודש ${v.monthIn} מתוך ${v.len} של האטה` : 'ההאטה נגמרה'}. את המסגרת, הבקשות מבעלי הבית והעובד רואים בכרטיס "שנה קשה" בלוח.` : 'שנה קשה: עוד אין מה להחליט.' }; }      // [ch11]
   if (type === 'lic') { const r = li.stateOf(st); return { type, amount: 0, memo: null, text: r ? `רישיון בגרמניה: ${r.licence ? 'יש רישיון' : r.app ? (r.app.stage === 'failed' ? 'הביקורת לא עברה' : 'הבקשה אצל הרשות') : 'עוד לא הוגשה בקשה'}. את ההגשה, ההתאמה והמכירה רואים בכרטיס "רישיון בגרמניה" בלוח.` : 'רישיון בגרמניה: עוד אין מה להחליט.' }; }      // [ch12]
   if (type === 'sc') { const v = scx.stateOf(st) ? scx.view(st) : null; return { type, amount: 0, memo: null, text: v ? `שוק גדול: ${v.live ? 'פעילות בארה"ב בשלב ' + v.lv + ' מתוך 3' : v.sold ? 'הפעילות נמכרה' : 'עוד אין פעילות בארה"ב'}. השער ${(v.rate / 1000000).toFixed(2)} ₪ לדולר. את השלבים, ההלוואה, המשקיע, המפיץ והדרישות רואים בכרטיס "שוק גדול" בלוח.` : 'שוק גדול: עוד אין מה להחליט.' }; }      // [ch15]
+  if (type === 'cm') { const v = cmm.stateOf(st) ? cmm.view(st) : null; return { type, amount: 0, memo: null, text: v ? `נכס מסחרי: ${v.phaseText}. השכירות והשווי בדולרים קנדיים, והמשכנתה בשקלים: ${v.rateText}. את ההצעות, השוכרים והחוזים רואים בכרטיס "נכס מסחרי" בלוח.` : 'נכס מסחרי: עוד אין מה להחליט.' }; }      // [ch16]
   if (type === 'fr') { const v = frm.stateOf(st) ? frm.view(st) : null; return { type, amount: 0, memo: null, text: v ? `זיכיון: ${v.phaseText}. הדירהם צמוד לדולר וזז מול השקל: ${v.rateText}. את ההצעות, הסטנדרטים והמפעיל רואים בכרטיס "זיכיון" בלוח.` : 'זיכיון: עוד אין מה להחליט.' }; }      // [ch14]
   if (type === 'fx') { const v = fxm.stateOf(st) ? fxm.view(st) : null; return { type, amount: 0, memo: null, text: v ? `מטבע שלישי: הליש"ט עומדת על ${v.rateText} ₪, ${v.line && v.line.on ? 'הקו ללונדון פתוח' : 'הקו ללונדון עוד לא פתוח'}. את החשבוניות, ההגנות וספר המטבעות רואים בכרטיס "מטבע שלישי" בלוח.` : 'מטבע שלישי: עוד אין מה להחליט.' }; }      // [ch13]
   if (type === 'sup') { const o = sp.opened(st) ? sp.currentOffer(st) : null; return { type, amount: 0, memo: null, text: o ? `הספק מספרד: ${o.sup} מציע ${o.goods}. את הגדלים, התנאים והמספרים רואים בכרטיס "הספק" בלוח.` : 'הספק מספרד: אין הצעה על השולחן.' }; }      // [ch10]
@@ -124,6 +126,7 @@ export function smallChoice(st, type, detail) {
   if (type === 'fx' && !fxm.stateOf(st)) return null;      // [ch13]
   if (type === 'fr' && !frm.stateOf(st)) return null;      // [ch14]
   if (type === 'sc' && !scx.stateOf(st)) return null;      // [ch15]
+  if (type === 'cm' && !cmm.stateOf(st)) return null;      // [ch16]
   if (type === 'fam' && !fam.stateOf(st)) return null;    // [ch9]
   if (type === 'hom' && (home.homeOf(st) || st.arrangement)) return null;      // [ch7] a square with two ways only while there is a viewing to go to
   const C = CT, base = shortEffect(st, type, detail), cash = st.household.cash, ix = (x) => indexed(S(x), st.macro.cpiPpm);
@@ -169,6 +172,7 @@ function applyTwo(st, key, turn, way, turnId) {
   if (o.view) { const r = home.viewing(st); parts.push(r.ok && !r.repeat ? 'דירה חדשה בלוח' : 'הדירה שבלוח'); }      // [ch7]
   if (o.plan) { const f = fam.stateOf(st), v = fam.view(st); if (f) { f.plan = st.month; parts.push(`הילד עולה ${fmt(v.cost)} בחודש, קצבת הילדים ${fmt(v.allowance)}, בחשבון ${v.cushionM} חודשי הוצאות · ${v.parts.doc ? 'מסמך ההסדרים חתום' : 'מסמך ההסדרים עוד לא נחתם'} · ${v.parts.funded ? 'החיסכון לילד מתמלא' : 'החיסכון לילד לא הופקד החודש'}`); } }      // [ch9]
   if (o.scbook) { const v = scx.view(st); parts.push(`${v.live ? 'שלב ' + v.lv + ' מתוך 3' : 'עוד אין פעילות'} · השער ${(v.rate / 1000000).toFixed(2)} ₪ לדולר${v.loan ? ' · הלוואה: ' + (v.loan.br > 0 ? 'אזהרה מהבנק' : 'התנאים נשמרים') : ''}${v.inv ? ' · יש משקיע' : ''}`); }      // [ch15]
+  if (o.cmbook) { const v = cmm.view(st); parts.push(`הדולר הקנדי ${v.rateText} · ${v.phaseText}${v.prop ? ` · ${v.prop.tenants.length} שוכרים · שיעור היוון ${(v.prop.capBp / 100).toFixed(2)}%` : ''}`); }      // [ch16]
   if (o.frbook) { const v = frm.view(st); parts.push(`הדירהם ${v.rateText} · ${v.phaseText}${v.unit ? ` · חודש ${v.unit.k} מתוך ${v.unit.term}` : ''}${v.oper ? ` · מפעיל: חודש ${v.oper.k}` : ''}`); }      // [ch14]
   if (o.book) { const v = fxm.view(st); parts.push(`הליש"ט ${v.rateText} ₪ · חשיפה פתוחה ${Math.round(v.exposure.bp / 100)}% מחשבונית${v.exposure.limit != null ? ' · מגבלה ' + Math.round(v.exposure.limit / 100) + '%' : ' · בלי מגבלה'}`); }      // [ch13]
   if (o.runway) { const v = rc.view(st), U = Math.max(1, unitOfBoard(st)); parts.push(`בחשבון ${Math.floor((st.household.cash - st.overdraft.balance) * 10 / U) / 10} חודשי הוצאות · ${v.line ? 'יש מסגרת מחויבת' : 'אין מסגרת מחויבת'} · ${v.deferred.length ? 'יש דחייה שמחזירים' : 'אין דחיות'}`); }      // [ch11]

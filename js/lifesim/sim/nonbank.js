@@ -29,6 +29,7 @@ import { closeBusiness, closeQuote, activeBusiness } from './business.js';
 import { ownBp } from './partnership.js';
 import { incomeFor as scIncome } from './scale.js';      // [ch15]
 import { incomeFor as frIncome } from './franchise.js';      // [ch14]
+import { incomeFor as cmIncome, missedLoan as cmMissed } from './commercial.js';      // [ch16]
 
 const N = ECON.v5.nonbank;
 export const SUBS = Object.freeze(['card', 'guarantee', 'second']);
@@ -45,6 +46,7 @@ export function income(st) {
   if (st.world) for (const p of st.world.props) if (p.status !== 'sold' && p.lease && p.cur === 'ILS') x += p.rent;
   const b = activeBusiness(st); if (b && b.last && b.last.net > 0) x += b.last.net;
   x += scIncome(st);                                          // [ch15] what the arm in the United States left last month (earned income, like the shop's)
+  x += cmIncome(st);                                          // [ch16] the rent of the commercial property that reached the account last month
   x += frIncome(st);                                          // [ch14] what a unit under a brand, or the royalties of the player's concept, left last month
   return x;
 }
@@ -55,7 +57,7 @@ export function blocked(st) {
   if (!rulesOf(st).v5) return 'rules';
   if (st.arrangement) return 'arrangement';
   if (st.record && st.record.lastEnd != null && st.month - st.record.lastEnd < ECON.arrangement.coolMonths) return 'record';
-  if (st.arrears.balance > 0 || st.loans.some((l) => l.missed > 0 || l.called != null)) return 'arrears';
+  if (st.arrears.balance > 0 || st.loans.some((l) => l.missed > 0 || l.called != null) || cmMissed(st)) return 'arrears';
   if (nonbankLoans(st).length >= N.maxLoans) return 'too-many';
   return null;
 }

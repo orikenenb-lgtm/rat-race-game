@@ -152,7 +152,7 @@ export const ECON = Object.freeze({
   //              `maxNoticeMonths` / `maxActive` bound what a contract (or a card) can ask for; `kinds` are the ones the ledger and the save accept
   v6: {
     contracts: { breachMonths: 3, maxNoticeMonths: 12, maxActive: 12, maxHistory: 24, penaltyMaxMonths: 12,
-      kinds: ['partnership', 'employment', 'lease', 'supply', 'mortgage', 'credit', 'support', 'insurance', 'custom', 'export', 'import', 'franchise', 'franchisee'] },      // [ch8] 'export'  [ch10] 'import'  [ch14] 'franchise' (a unit under someone else's brand) 'franchisee' (your concept, run by someone else)
+      kinds: ['partnership', 'employment', 'lease', 'supply', 'mortgage', 'credit', 'support', 'insurance', 'custom', 'export', 'import', 'franchise', 'franchisee', 'commercial', 'comlease'] },      // [ch8] 'export'  [ch10] 'import'  [ch14] 'franchise' (a unit under someone else's brand) 'franchisee' (your concept, run by someone else)
     // chapter 4 (sim/partnership.js): a partner joins the shop or a joint venture. Every amount is a multiple of the household's own month (`unit`).
     //   capK / shareBps / notices / multiples are picked by a hash of the seed and the proposal's tag (no stream); avgMonths = the months the buy-out formula averages
     partner: { quarterMonths: 3, avgMonths: 6, capK: [6, 8, 10], ventureK: [5, 6, 8], shareBps: [2000, 2500, 3000], notices: [3, 3, 6], multiples: [6, 9, 12],
@@ -283,6 +283,37 @@ export const ECON = Object.freeze({
       legal: { chanceBp: [0, 300, 500, 700], claimBp: [0, 10000, 22000, 40000], lawyerBp: 800, settleBp: 6000, fightBp: 2500, winBp: 4500, loseBp: 13000, defBp: 13000, answer: 2, verdictMonths: 3, levels: [200, 500] },
       exit: { saleBp: 10000, feeBp: 300 },
       goal: { months: 12, revBp: 40000, altBp: 15000 },
+    },
+    // chapter 16 (sim/commercial.js): a small commercial property in Canada with business tenants. GAME ASSUMPTIONS, not law or advice; every price is a share (bp) of the household's own month (`unit`, 10000 = one month), so a rich life and a poor one meet the same story.
+    //   rate    the Canadian dollar: agorot for one cent (ppm), a path that is a pure function of the seed (it follows `eurBp` of the euro's noise of the month); a conversion costs `spreadBp`
+    //   list    the broker's listings: kind unit (one tenant) / strip (four small tenants) / anchor (one big tenant and two small ones) by a hash of the seed and the listing's number; `mul` = price in units [lo, hi, step] (bp of the unit),
+    //           `cap` = the cap rate it is priced at (bp a year), `shares` = each tenant's share of the rent (bp); costBp = taxes, insurance and upkeep a year, of the price; taxBp / lawyerBp = purchase tax and lawyer, of the price
+    //   loan    a commercial mortgage in shekels: own share `downBp` (min / higher), prime + `spreadBp`, `months` (shorter than a home's), the lender counts `dscrBp` of the net rent plus `dtiBp` of net pay; `keepUnits` of a month stays in the account; prepaying costs `prepayBp`
+    //   cap     value = net rent a year / cap rate; cap rate = the listing's base + `passBp` of every bp the prime is above `refPrimeBp`; never below `landBp` of the price (the land)
+    //   mgr     a property manager takes `feeBp` of the rent, tenants are late `lateBp` as often and a void is `reletBp` as long; a new tenant costs `lcMonths` months of rent (manager) or an ad (`ad`, bp of the unit)
+    //   ten     tenant kinds small / mid / chain: `term` months, `idxBp` yearly indexation (a flat lease starts `flatBp` higher and never moves), `dep` months of deposit, `ti` bp of ONE month's rent paid upfront (tenant improvements),
+    //           `mix` = good / average / fragile (bp), `late` / `gone` = chance a month (bp) to pay late / to go out of business, by that quality (the macro scales `gone`), `renew` = chance to stay at the end of the term, `leave` = chance to leave when a cut is refused
+    //   void    a vacant unit costs `voidBp` of its rent a month and waits `wait` months for the next offer (hashed); an offer waits for an answer, a no moves the next one `gap` months away
+    //   ask     the big tenant asks for a cut in a slow economy: `cutBp` of its rent for `months` months; no answer in `due` months = no
+    //   sale    takes `months` months at the ask (or one month at `quickBp`); agent / lawyer, tax on a gain `gainTaxBp`, the conversion spread; the conservative value is `haircutBp` of the market value
+    //   goal    the lesson: `months` months in a row with at least two paying tenants, none above `maxBp` of the rent, every lease indexed; or the other way: an anchor tenant (`anchorBp` of the rent or more) that paid on time `months` months in a row
+    cm: {
+      rate: { start: 2650000, mid: 2650000, min: 2150000, max: 3250000, pullBp: 300, noiseBp: 200, eurBp: 5000, spreadBp: 130 },
+      list: { max: 6, gap: 2, costBp: 180, taxBp: 500, lawyerBp: 100,
+        kinds: { unit: { mul: [100000, 150000, 5000], cap: 820, shares: [10000] }, strip: { mul: [130000, 185000, 5000], cap: 780, shares: [3200, 2600, 2400, 1800] }, anchor: { mul: [150000, 210000, 5000], cap: 760, shares: [6500, 2000, 1500] } } },
+      loan: { downBp: [4000, 5500], spreadBp: 220, months: 180, dscrBp: 9000, dtiBp: 2500, keepUnits: 10000, prepayBp: 100, lateFeeBp: 300, force: 3 },
+      cap: { refPrimeBp: 600, passBp: 5000, floorBp: 550, ceilBp: 1150, landBp: 4000 },
+      mgr: { feeBp: 700, lateBp: 6000, reletBp: 5000, lcMonths: 10000, ad: 400 },
+      ten: {
+        small: { term: [24, 36, 48], idxBp: 250, flatBp: 700, dep: 3, ti: 20000, mix: [4500, 3500, 2000], late: [150, 500, 1400], gone: [8, 30, 90], renew: [8500, 7000, 4500], leave: [1500, 3500, 6000] },
+        mid: { term: [60, 84], idxBp: 250, flatBp: 700, dep: 3, ti: 60000, mix: [6000, 3000, 1000], late: [100, 350, 1000], gone: [5, 20, 60], renew: [9000, 8000, 6000], leave: [1500, 3500, 6000] },
+        chain: { term: [120], idxBp: 250, flatBp: 700, dep: 6, ti: 120000, mix: [7000, 2500, 500], late: [60, 200, 700], gone: [3, 12, 40], renew: [9500, 8500, 7000], leave: [1000, 2500, 5000] },
+      },
+      void: { voidBp: 3500, wait: [2, 5], gap: 2, taxBp: 1000, guarMonths: 3, guarBp: 3000 },
+      ask: { cutBp: 1500, months: 12, due: 2, minShareBp: 4000, fromK: 12, askBp: { boom: 0, normal: 150, slow: 600 }, again: 18 },
+      sale: { months: { boom: [1, 3], normal: [2, 4], slow: [3, 6] }, quickBp: 9000, agentBp: 200, lawyerBp: 50, gainTaxBp: 2500, haircutBp: 9500 },
+      chk: 1200, offerMax: 12,
+      goal: { months: 12, maxBp: 5500, anchorBp: 6000 },
     },
     // chapter 9 (sim/family.js, sim/family_cost.js): a household with a child. GAME ASSUMPTIONS, not law or advice; the shekel amounts are in shekels (indexed to prices), the rest relative to the household's own month (`unit`).   [ch9]
     //   bands   the child's monthly cost by age in months (`to` = the first month of the next band): a baby, daycare, kindergarten, school; `blocks` = the time blocks the child takes from the month;  lifeBp = by lifestyle

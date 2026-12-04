@@ -18,6 +18,7 @@ import { limitFor as recLimitFor, tightBp as recTight } from './recession.js';  
 import { cover as supplyCover } from './supply.js';          // [ch10] (a cycle: used inside functions only)
 import { cover as fxCover } from './fx.js';                  // [ch13] (a cycle: used inside functions only)
 import { indexLoan } from './home.js';                          // [ch7] (a cycle: used inside functions only)
+import { payFor as cmPay, cover as cmCover, forceSale as cmForce } from './commercial.js';      // [ch16] (a cycle: used inside functions only)
 
 const C = ECON.credit;
 
@@ -34,7 +35,7 @@ export const lifestyleCreep = (st, lifestyle = st.household.lifestyle) => (rules
 /** The living table of where the life lives: on rules ≥ 5 a room in a shared flat has its own (ECON.v5.roomLiving). */
 export const livingTable = (st) => (rulesOf(st).v5 && st.household.housing.kind === 'room' ? ECON.v5.roomLiving : ECON.living[st.household.housing.kind === 'own' ? 'rent' : st.household.housing.kind]);      // [ch7] an own home lives like a renter's flat
 export const livingCost = (st, lifestyle = st.household.lifestyle) => indexed(S(livingTable(st)[lifestyle]), st.macro.cpiPpm) + lifestyleCreep(st, lifestyle) + famCost(st, lifestyle);      // [ch9] + the child
-export const loanPayments = (st) => st.loans.reduce((s, l) => s + Math.min(l.payment, l.balance + monthInterest(l.balance, l.rateBp)), 0);
+export const loanPayments = (st) => st.loans.reduce((s, l) => s + Math.min(l.payment, l.balance + monthInterest(l.balance, l.rateBp)), 0) + cmPay(st);      // [ch16] + the commercial mortgage (it is a bank loan of the household, kept outside st.loans)
 /** This month's payment of a running debt arrangement (0 when there is none). */
 export const arrangementDue = (st) => { const a = st.arrangement; if (!a || a.enforced) return 0; const i = monthInterest(a.balance, a.rateBp); return Math.min(Math.max(a.payment, i + 1), a.balance + i); };
 /** What a normal month costs now: housing + living + family + loan payments (+ the payment of a debt arrangement). */
@@ -246,6 +247,7 @@ export function debtCover(st) {
   c += fundRealisable(st);
   c += receivables(st);                                           // [ch8] what clients abroad still owe, counted until it is written off
   c += fxCover(st);                                               // [ch13] the pound account (net of the cost of selling) and the invoices from London, with a tenth off
+  c += cmCover(st);                                               // [ch16] the commercial property after its mortgage, the deposits and the cost of selling, with a tenth off
   c += supplyCover(st);                                           // [ch10] the deposits with a supplier that would come back, and the stock, at a conservative value
   for (const p of w.props) { if (p.status === 'sold') continue; const l = p.loanId == null ? null : st.loans.find((x) => x.id === p.loanId); c += Math.max(0, propRealisable(st, p) - (l ? l.balance : 0)); }
   return c;
@@ -295,6 +297,7 @@ function seizeAssets(st) {
   if (w.fund.units > 0) { const r = sellFund(st, w.fund.units); if (r.ok) { out.fund = r.net; note(st, 'collapse-fund-sold', r.net); } }
   for (const x of w.fund.pending) { x.toDebt = true; out.pending += x.amount; }
   for (const p of w.props) if (p.status !== 'sold' && securedLoan(st, st.loans.find((l) => l.id === p.loanId))) { if (forceList(st, p.id).ok) { out.props.push(p.id); note(st, 'collapse-forced-sale', p.id); } }
+  if (cmForce(st)) { out.props.push('commercial'); note(st, 'collapse-forced-sale', 'commercial'); }      // [ch16] a commercial property goes on a quick sale too
   return out;
 }
 /** Money from a sale (a property, fund units) that arrives while a debt arrangement runs: the arrangement is paid first.
