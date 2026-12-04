@@ -41,7 +41,7 @@ MODEL = {'work-cafe': 'manager-f', 'office-open': 'colleague-m', 'meet-room': 'm
 DRESS = {'work-cafe': 'shift', 'office-open': 'workday', 'meet-room': 'meeting', 'lisbon-street': 'evening'}
 ENVMOD = {'work-cafe': 'env-cafe.js', 'office-open': 'env-office.js', 'meet-room': 'env-meet.js', 'lisbon-street': 'env-lisbon.js'}
 TITLE = {'cafe_trial': 'חודש ניסיון', 'cafe_contract': 'שלושה עמודים וחתימה', 'office_team': 'שני חדשים', 'office_crisis': 'בקשה מהדלת האחורית', 'meet_lisbon': 'מכר מליסבון', 'meet_dream': 'החלום, במספר',
-         'meet_partner_f': 'מה עושים עם הרווח', 'meet_supplier': 'שיחה עם הספק', 'meet_fx': 'קונה מלונדון', 'meet_fr': 'נציג של בעל מותג', 'meet_sc': 'משקיע', 'meet_vo': 'המנהל המקומי', 'meet_ql': 'נציג הספק', 'meet_partner_m': 'מה עושים עם הרווח', 'lisbon_m': 'ההצעה מליסבון, בכתב', 'lisbon_f': 'ההצעה מליסבון, בכתב', 'lisbon_n': 'ההצעה מליסבון, בכתב'}
+         'meet_partner_f': 'מה עושים עם הרווח', 'meet_supplier': 'שיחה עם הספק', 'meet_fx': 'קונה מלונדון', 'meet_fr': 'נציג של בעל מותג', 'meet_sc': 'משקיע', 'meet_vo': 'המנהל המקומי', 'meet_ql': 'הספק מבקש חמש שנים', 'meet_partner_m': 'מה עושים עם הרווח', 'lisbon_m': 'ההצעה מליסבון, בכתב', 'lisbon_f': 'ההצעה מליסבון, בכתב', 'lisbon_n': 'ההצעה מליסבון, בכתב'}
 
 async def new_page(b, vp, save=None, name='', touch=False, prefs=None, reduced='no-preference', init=None):
     ctx = await b.new_context(**FB.new_context_kwargs(), viewport=vp, reduced_motion=reduced, has_touch=touch)
