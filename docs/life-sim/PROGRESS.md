@@ -1072,3 +1072,4 @@ Worktree `/home/claude/wt-life-ch`. No chapter content; not pushed, no PR, not d
 - Goals `content/chapters/ch19.js`: 6, need 4 of 6, `must` = `hdlesson` (12 months with every entity at its buffer, idle cash ≤ 250 % of a month of costs, no urgent cover, or the lean way); words `content/holding.js`; board panel `ls-hd`; square 14 (generic ring); decision `hd-set`.
 - Story: 14 base + 6 follow-ups (`events/ch19_*.js`), condition `hd:<name>` (CONTRACT-story v1.15). 3D: three meeting-room cards (accountant `buyer-m`, bank officer `realtor-f`, mentor), aged hero.
 - Tests: tests/lifesim_ch19.test.mjs; balance in 03-ECONOMY. Gaps: chapters 5, 6, 12, 16 stand-ins; the meeting-room save (`meet_hd`) needs them built.
+- Balance gaps (200 seeds): careful middle 68-86 on some tracks, steady poor 16-43, greedy middle career+ 16; see 03-ECONOMY.
