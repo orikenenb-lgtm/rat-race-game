@@ -10,6 +10,7 @@
 // The player is one of three entries, picked by the life's form (m / f / n); an NPC role maps to an entry by the form the
 // scene view gives. Materials are used as baked, matte, under one shared tint (WORLD_TINT) — the same tint the generated
 // props get, so cast and props sit in one light.
+import { greyOf } from '../content/aging.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
@@ -113,8 +114,7 @@ export function cloneCharacter(model, tier, tint = [0.62, 0.74, 0.8]) {
   const copy = cloneSkinned(model); copy.traverse((o) => { if (o.isMesh) o.material = o.material.clone(); }); fixBaked(copy, tier, tint); return copy;
 }
 
-/** RULES ≥ 6 (pacing, "the hero grows older"): how grey the hair of the hero looks at this age. The model is about 33; from 45 on a little grey, never more than two thirds. 0 → nothing is touched. */
-export const greyOf = (age) => (Number.isFinite(age) && age > 45 ? Math.min(0.65, Math.round((age - 45) * 3) / 100) : 0);
+export { greyOf };
 /**
  * No new asset: the hero is ONE baked mesh with ONE texture, so there is no hair material to tint. The material is told to grey the DARK pixels of the
  * top of the head (the hair) by `grey` (0–0.65). The face and the clothes are not dark-and-high at the same time, so they stay as they were.
