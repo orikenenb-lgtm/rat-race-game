@@ -1073,3 +1073,10 @@ Worktree `/home/claude/wt-life-ch`. No chapter content; not pushed, no PR, not d
 - Story: 14 base + 5 follow-ups (`events/ch13_*.js`), condition `fx:<name>`, number `fxRun`, effect `{fx:[…]}` (CONTRACT-story v1.12).
 - 3D: three cards in the meeting room, aged hero; London buyer `local-m`, bank desk `partner-m`. No new model.
 - Tests: tests/lifesim_ch13.test.mjs (224); balance in 03-ECONOMY. Gaps: chapters 5, 6, 12 stand-ins; the int2 e2e save exists only where those are built; ceiling offered per invoice only.
+
+## life-ch — merge of chapters 10–13 (2026-12-04, branch `work/life-ch`; not pushed, flag `lifesim` still off)
+- Merged `work/life-ch12` (ch10 supplier, ch11 recession, ch12 licence) then `work/life-ch13` (third currency): chapters 4–13 built in order; story contract v1.9 supply, v1.10 recession, v1.11 licence, v1.12 fx; ring squares 1/6/10/14/19/23, chapter n ≥ 10 on the square of n−6.
+- Harness `tools/lifesim-chapters.mjs`: the real order reports every chapter's columns (ch4–13); `--chN=on` seams stay for the isolated measurements (balance for ch10–13 in 03-ECONOMY was measured with the seam, not yet in the real order).
+- Real saves: `tools/lifesim-int2-saves.mjs` plays ONE life 4 → 13 (chapters bot, nothing opened by hand) and puts the ch7, ch8, ch10, ch11, ch12 (x3) and ch13 cards on the table of its snapshots; int2 e2e reads aged/dress/model from the save.
+- Flake (int2 e2e `tap`, home_a loses `__stage`): cause = the TEST. The tap guard (view3d/tap-guard.js, grace 150 ms) treats a tap on a spot as aimed at the marker that stood there up to 150 ms before; the test aimed at the talk marker the moment it appeared, a few ms (wall clock) after it swapped places with the exit marker, so `plain` fired and the picture closed. Fix: wait until the markers stood still 450 ms wall-clock (`points_settled`). 10 passes in a row under 2 busy loops.
+- Not done: re-balancing ch10–13 in the real order; ch9 home card save in int2.
