@@ -1498,6 +1498,52 @@ Open: greedy poor/middle low, cautious middle 71.5; the first run with a 12-mont
 - Six goals, five needed, `cmspread` is the `must` (12 months with two tenants, none over 55 %, all indexed; or an anchor tenant on time 12 months). 20-30 % of cautious lives miss it, 6-8 % of greedy win only via the anchor way.
 - Known misses: poor lives rarely have cash for the 40 % own share plus tax (bought 60-80 %), `build` / `grow` are the goals most often missing; greedy middle/poor under target. Next knobs: own share 40 -> 35 %, tax 5 -> 4 %, reserve months.
 
+## Chapter 17 "שוק תנודתי" balance (`ECON.v6.vo`; 200 seeds, 216 months, story on, `--ch17=on`)
+
+| style | rich | middle | poor |
+|---|---|---|---|
+| cautious | 83 % | 70 % | 56 % |
+| steady | 76 % | 62 % | 43 % |
+| random | 82 % | 68 % | 54 % |
+| greedy | 62 % | 33 % | 18 % |
+
+- Six goals, five needed, `voreal` is the `must`: 12 months in a row of a positive REAL profit (nominal minus what inflation took from idle money, plus the net deposit interest) and 5 months of household outgo sent home in the last 12 (`repBp`), or the open way: the same months with at most 0.8 months of plain cash idle and 1.8 months of costs saved in the branch. Others: `voprice` (7 % band, 6 months), `vohold`, `reserve`, `sources`, `build`.
+- Path: a hashed BRL path from the seed (inflation 0.6 / 1 / 1.5 / 2.3 % a month, depreciation follows the gap with noise and rare jumps); transfers cost 1.5 % spread + 2 % fee + 3.8 % tax, a monthly cap of 0.4 of the unit, hashed tight and freeze episodes announced a month ahead; an arrangement counts local money at a 30 % haircut.
+- Exploit probes (tests): convert and reconvert, deposit and early-withdraw, and repeated repricing only lose fees and tax; a reload cannot re-roll a freeze; a repricing waits 2 months. The spender style never reaches chapter 17. Known misses: greedy poor 18 % (target 25 for the style overall: 43 %); cautious middle 69.8 % is just inside 70.
+
+## Chapter 18 "איכות" balance (`ECON.v6.ql`; 200 seeds, 216 months, story on, `--ch18=on`, tracks career+mixed)
+
+| style (career / mixed) | rich | middle | poor |
+|---|---|---|---|
+| cautious | 83 / 98 % | 65 / 82 % | 53 / 69 % |
+| steady | 80 / 99 % | 64 / 89 % | 49 / 70 % |
+| random | 55 / 92 % | 53 / 69 % | 49 / 47 % |
+| greedy | 40 / 25 % | 34 / 4 % | 23 / 2 % |
+
+- Six goals, five needed, `qrep` is the `must`: reputation at 80 % of the scale for 12 months in a row under a running long-term contract; or (no contract) 12 months with six-month returns under 3 % of sales and a positive operating result. Others: `qmargin` (12 %, 6 months), `qwarr` (4 %, 6 months), `reserve`, `sources`, `build`.
+- Model: long-term price +13.5 %, defects ~1.9 % (incident 2 %/month) against spot ~7.6 % (bad batch 11 %/month, late delivery 7 %); commitment 88 % of volume (a month below pays 60 % of the shortfall); guarantee 2 months in yen (haircut 30 % for an arrangement); reputation +120 a month at ≤3 % defects, −0.8 per 1 % above, cap ±260; price ±11 %, demand ±22 %; quality check 0.9 + 0.35 unit, 6 months lag, −55 % defects.
+- Exploit probes (tests): leave and re-sign, toggling the check, and reloading only cost fees or change nothing; defects are hashes of (seed, month). Known misses: greedy mixed (misses `reserve` and the must) and greedy poor 2–23 % (target 25); mixed-track lives are easy (they open the chapter early).
+
+## Chapter 19 "מרכז" balance (`ECON.v6.hd`; 200 seeds, 216 months, story on, `--ch19=on`, chapters 5-18 as stand-ins)
+- Goals: 6, need 4 (`needBp` 6600); must = `hdlesson` (12 months, every entity at its כרית ביטחון, idle cash up to 250 % of group cost, or the lean way: no cover, profit > 0, 2+ entities).
+- Thresholds: margin 12 % for 6 months, home dividends 4 units, `hdpaid` once. `idleBp` 25000, `marginBp` 1200, `homeUnits` 4.
+- Completion % (middle / poor), per track career, career+, assets, business, mixed:
+- steady   42/16, 58/28, 65/43, 58/40, 73/32
+- cautious 68/37, 86/70, 76/60, 84/71, 80/59
+- greedy   89/83, 16/16, 29/32, 43/26, 36/30 (rich 61-92)
+- random   26/27, 33/28, 38/24, 33/24, 39/33 (a passive life never finishes: nothing opens without a setup).
+- Known gaps: careful middle is above 70 on career+, business, mixed (cautious acts every month); steady poor is below 40 on career, career+ and mixed; greedy middle is below 25 on career+.
+- Levers if tuned later: `needBp`, `idleBp`, `marginBp`, `homeUnits`, and the `hdStep` policy in `tools/lifesim-chapters.mjs`.
+- Freeze and trapped cash are proven in the tests (section F/G of `lifesim_ch19.test.mjs`); the sim policies rarely meet them (freezes 0).
+
+## Chapter 21 "מחזור" balance (`ECON.v6.cy`; 40 seeds, 216 months, story on, `--ch21=on`, chapters 5-20 as stand-ins; middle / poor)
+- Goals: 6, need 4 (`needBp` 6600); must = `cylesson` (one whole down-phase, demand index under 90 % for 8+ months then back over 96 %, with the line running 12+ months before it: reserve at its rule (6 months of normal-month costs) all through and no unpaid bill; or the variable way: rent by use + contractors, no loss month, no unpaid bill).
+- Others: `cyfund` 9 months at the rule, `cyyear` 5 units in 12 months, `cypaid` 1 unit, `reserve`, `sources`.
+- Model: demand = hashed turning points (halves 11-20 months, peaks +22-36 %, troughs -28-42 %) + noise; fixed costs 30 % of a normal month per capacity (lease 9, staff 21), by use 41 %; a step costs 32 % of the unit, sells back 50 %; fund locked 6 months, +0.25 %/month, spread 1 % each way; forward 70 % of a month at -8 %.
+- Completion % (middle / poor): steady career 69/33, career+ 82/72, assets 75/82, business 75/65, mixed 93/93; cautious 67/30, 82/79, 79/80, 83/71, 73/62; greedy (variable way) 84/57, 0/0, 25/0, 10/0, 19/8; random 0-5.
+- Known gaps: careful middle is above 70 on career+, assets, business, mixed; careful/steady poor career is 30-33 (under 40); greedy is under 25 on career+, assets poor, business, mixed. Levers: `needBp`, `yearUnits`, `minM`/`warmM`, and the `cyStep` policy in `tools/lifesim-chapters.mjs`.
+- Exploit probes (tests J): capacity buy/sell and deposit/withdraw loops lose; the path is a hash of (seed, month of opening), the screen carries only lived months.
+
 ## Pacing (rules 6; `data/pacing-before.json`, `data/pacing-after.json`, `tools/lifesim-pacing.mjs`)
 - Measured with the chapters bot: 100 seeds × (careful, random, greedy) × 5 tracks, middle background, 480 months, story on. A board turn is counted from the clock (the bots never roll); a turn is quiet when it crosses no pay day, bills day or item and lands on no square that asks for a decision.
 - Before: careful lives finished chapter 9 at month 300 and chapter 16 at 448 (median of the lives that got there; 56 % / 18 % got there), 2,688 turns to chapter 16, 22–47 % of the turns quiet (47 % in chapters 1–3).

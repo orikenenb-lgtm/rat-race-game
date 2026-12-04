@@ -47,6 +47,8 @@ import * as fxm from './fx.js';                                 // [ch13]
 import * as frm from './franchise.js';                                 // [ch14]
 import * as scm from './scale.js';                                    // [ch15]
 import * as cmm from './commercial.js';                                 // [ch16]
+import * as vom from './volatile.js';                                 // [ch17]
+import * as qlm from './quality.js';                                  // [ch18]
 import { milestones } from '../advisor.js';
 import { stepMarket, stepFund, draw } from './invest.js';
 import { S, indexed, fmt } from '../money.js';
@@ -153,7 +155,11 @@ function storyCtx(st, choice, rec, card, followUp) {
     // v1.10 — chapter 11: the hard year (sim/recession.js). A card can ask the landlord or the shop's landlord to wait (`ask`: 'home' | 'shop'), agree with the worker to cut hours (`hours`) or open the committed line of the size the card names (`line`: 'a' | 'b'); the rest are board decisions only.   [ch11]
     // v1.13 — chapter 14: a name that is someone else's (sim/franchise.js). A card can set the standard the unit is kept to (`std`: 'full' | 'lean'), check the references of the operator who asks for the concept (`check`) or turn an offer down (`skip`, `opskip`). Signing, renewing, leaving and the operator's audit are board decisions only.   [ch14]
     // v1.15 — chapter 16: a commercial property with business tenants (sim/commercial.js). A card can have the tenants' references checked (`check`: the listing, or the unit that is empty), switch the property manager (`mgr`: 'on' | 'off'), answer the big tenant's request for a cut (`cut` | `hold`) or turn a listing or a tenant down (`skip`, `oskip`). Buying, letting, selling and the sheets are board decisions only.   [ch16]
+    // v1.16 — chapter 17: a volatile market (sim/volatile.js). A card can set a new price list (`reprice`: 'cpi' | 'plus'), the standing share of local money sent home each month (`sweep`: 0 | 2500 | 5000 bp), whether the supplier is paid in dollars (`usd`: 0 | 1) or customers pay in instalments (`parc`: 0 | 1). Opening the branch, contracts, transfers, deposits and the sale are board decisions only (propose → confirm).   [ch17]
+    // v1.17 — chapter 18: quality (sim/quality.js). A card can start or stop the quality-control investment (`inv`: 0 | 1); signing, leaving, opening and closing are board decisions only (propose → confirm).   [ch18]
     cm: Object.freeze({ check: (slot) => cmm.check(st, Number.isInteger(slot) ? slot : cmm.firstReady(st)), mgr: (on) => cmm.setMgr(st, on === 'on'), cut: () => cmm.answer(st, 'cut'), hold: () => cmm.answer(st, 'hold'), skip: () => { const w = cmm.stateOf(st); return w ? cmm.skip(st, w.n) : { ok: false }; }, oskip: (slot) => { const i = Number.isInteger(slot) ? slot : cmm.firstReady(st); return i == null ? { ok: false } : cmm.letSkip(st, i); } }),
+    ql: Object.freeze({ inv: (v) => qlm.setInv(st, Number(v) ? 1 : 0) }),
+    vo: Object.freeze({ reprice: (mode) => vom.reprice(st, mode === 'plus' ? 'plus' : 'cpi'), sweep: (bp) => vom.sweepSet(st, Number(bp) | 0), usd: (v) => vom.setFlag(st, 'usd', Number(v) ? 1 : 0), parc: (v) => vom.setFlag(st, 'parc', Number(v) ? 1 : 0) }),
     fr: Object.freeze({ std: (mode) => frm.setStd(st, mode === 'lean' ? 'lean' : 'full'), check: () => frm.licCheck(st), skip: () => { const w = frm.stateOf(st); return w ? frm.skip(st, w.n) : { ok: false }; }, opskip: () => frm.licSkip(st) }),
     // v1.14 — chapter 15: a big market (sim/scale.js). A card can set the legal reserve (`legal`: 0 | 200 | 500 bp of the sales), answer a claim (`claim`: 'settle' | 'fight') or turn the investor's offer down (`skipinv`). Steps, loans, investors, distributors, buying back and selling are board decisions only.   [ch15]
     sc: Object.freeze({ legal: (bp) => scm.legalSet(st, Number(bp) | 0), claim: (mode) => scm.claimAnswer(st, mode === 'fight' ? 'fight' : 'settle'), skipinv: () => scm.skipInv(st) }),

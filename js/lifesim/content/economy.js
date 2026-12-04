@@ -315,6 +315,91 @@ export const ECON = Object.freeze({
       chk: 1200, offerMax: 12,
       goal: { months: 12, maxBp: 5500, anchorBp: 6000 },
     },
+    // chapter 17 (sim/volatile.js): a branch in a high-inflation economy with capital controls (the real). GAME ASSUMPTIONS, not law or advice; every amount is relative to the household's own month (`unit`).   [ch17]
+    //   rate    the real in ppm of agorot per centavo at the opening (a hashed band), then a hashed monthly path that follows part of the inflation gap (passBp), has its own noise and a rare jump (more often down); never below floorBp of the start
+    //   infl    monthly price rise in bp: a level per `phase` months (a hashed walk over `levels`) plus a hashed wobble; the cost index is its running product
+    //   open    the branch: real sales at the opening prices (salesBp of the unit), the cost of opening it (setupBp, never comes back), goods / staff as a share of those sales (both follow the price index), overhead at home, tax on the NOMINAL profit, spread of a conversion
+    //   price   a price list that does not move by itself: volume reacts to the real price (elasBp), repricing costs feeBp of the unit and needs `cool` months between two repricings
+    //   ct      a local customer that takes shareBp of the volume: fixed price for `term` months (more volume, the price stays) or linked to the index with a lag (less volume)
+    //   ctl     capital controls: a monthly limit (limitBp of the unit, gross), a fee and a transfer tax; a hashed episode (chanceBp a month, more when the real fell) of tight limits or a freeze, announced a month ahead
+    //   dep     an inflation-linked deposit: index + realBp a month, tax on its interest; leaving before `term` costs penBp
+    //   hair    what an arrangement counts of the money stuck in the branch: this share is taken off its value
+    //   parc    customers paying in instalments: shareBp of the month's sales comes in `n` equal nominal instalments, for a little more volume
+    //   goal    the lesson: `months` in a row of a positive REAL profit and at least repBp of the unit sent home in them — or, for a life that keeps its money local, the same months with idle money within idleBp of the month's costs and local savings of altBp of the unit
+    vo: {
+      rate: { band: [560000, 720000, 20000], floorBp: 2500, noiseBp: 160, passBp: 8500, jumpBp: 350, jumpSize: 600, upBp: 120, upSize: 400, ilsBp: 20 },
+      infl: { levels: [60, 100, 150, 230], phase: 6, noiseBp: 30 },
+      open: { salesBp: 20000, setupBp: 36000, goodsBp: 5300, runBp: 2400, homeBp: 300, taxBp: 3200, spreadBp: 150, ramp: [5000, 7500, 9000], seasonBp: 600, lawyerBp: 300, exitBp: 8000, exitFeeBp: 300 },
+      price: { elasBp: 22000, volMin: 4000, volMax: 14000, feeBp: 120, cool: 2, plusBp: 600 },
+      ct: { shareBp: 3000, feeBp: 300, fixed: { volBp: 1500, term: 6 }, linked: { volBp: 700, lag: 2, term: 12 } },
+      ctl: { limitBp: 4000, feeBp: 200, taxBp: 380, chanceBp: 600, pressBp: 800, fall: 1000, look: 6, tightBp: 5000, freezeBp: 4000, dur: [2, 3], sweepMax: 2 },
+      dep: { realBp: 40, taxBp: 1500, term: 6, penBp: 300 },
+      hair: { bp: 3000 },
+      parc: { shareBp: 4000, n: 3, volBp: 800 },
+      goal: { months: 12, repBp: 50000, idleBp: 8000, altBp: 18000, priceMonths: 6, priceBand: 700, holdMonths: 6 },
+    },
+    // chapter 18 (sim/quality.js): a trade line from Japan — long-term supplier relationships where quality beats price. GAME ASSUMPTIONS, not law or advice; every amount is relative to the household's own month (`unit`).   [ch18]
+    //   yen     the yen in ppm of agorot per sen at the opening (a hashed band), then a hashed monthly walk that leans back toward the start (pullBp), never outside loBp..hiBp of it
+    //   open    the line: sales at a neutral reputation (salesBp of the unit), goods as a share of those sales at the spot price (goodsBp, paid in yen), running costs (runBp), the cost of opening it (setupBp, never comes back), a lawyer, spread of a conversion, tax on a positive operating profit
+    //   spot    cheap suppliers: the cheapest price (costBp 10000), defects reaching customers = baseBp + a hashed wobble up to wobBp, a bad batch (badBp a month, +badAdd); a late delivery (lateBp a month) loses lateLoseBp of the month's sales
+    //   lt      the long-term supplier: priceBp more per unit, defects ltBp + a small wobble, none late, credits credBp of the defective goods; a commitment (minBp of the neutral volume a month, shortfall pays penBp of its cost), term months, an advance of advM months of the commitment held in yen and returned at the end; leaving early costs exitBp of the committed rest; the first onboard months are worse
+    //   ret     what a defect costs: the refund (the sale) plus handling warrBp of it; a customer review is a hash
+    //   rep     the reputation score (0..10000, starts at startBp): +upBp a month at defects ≤ okBp, falling linearly by slopeBp for every percent above it, never more than capBp either way; it moves the price (±prBp) and the demand (±dmBp)
+    //   inv     a quality-control investment: setupBp once (again if it stops and starts), yearBp every 12 months; after lag clean months the defects reaching customers fall by cutBp; stopping loses the effect at once and never refunds
+    //   season  a hashed seasonal swing of the volume; a hashed dip episode (dipBp a month, dipLoseBp of the volume, dur months) that makes a commitment bite
+    //   goal    the lesson: `months` in a row with the reputation at repBp or more under a running long-term contract — or, the open way, the same months without a contract with the six-month returns rate at altBp or less and a positive operating profit
+    ql: {
+      yen: { band: [22000, 29000, 1000], pullBp: 350, noiseBp: 280, loBp: 7200, hiBp: 13500 },
+      open: { salesBp: 24000, goodsBp: 6000, runBp: 1300, setupBp: 22000, lawyerBp: 300, spreadBp: 120, taxBp: 2800, ramp: [5000, 7500, 9000], seasonBp: 900, hairBp: 3000 },
+      spot: { baseBp: 250, wobBp: 650, badBp: 1100, badAdd: 1700, lateBp: 700, lateLoseBp: 2500 },
+      lt: { priceBp: 1350, ltBp: 120, wobBp: 100, badBp: 200, badAdd: 1100, onboard: 2, onboardBp: 500, credBp: 8000, minBp: 8800, penBp: 6000, term: 12, advM: 2, exitBp: 2500, feeBp: 400 },
+      ret: { warrBp: 6000 },
+      rep: { startBp: 5000, upBp: 120, okBp: 300, slopeBp: 80, capBp: 260, prBp: 1100, dmBp: 2200 },
+      inv: { setupBp: 9000, yearBp: 3500, lag: 6, cutBp: 5500 },
+      dip: { dipBp: 450, dipLoseBp: 2800, dur: 2 },
+      goal: { months: 12, repBp: 8000, altBp: 300, trail: 6, marginBp: 1200, marginMonths: 6, warrBp: 400, warrMonths: 6 },
+    },
+    // chapter 19 (sim/holding.js) [ch19]: a holding company in Singapore and the cash of a group across countries — GAME ASSUMPTIONS, not law, tax or advice; every amount is relative to the household's own month (`unit`) at the opening of the holding.
+    //   cur     the currencies: a hashed path from the seed in ppm of agorot per minor unit (band = start), a monthly walk that leans back (pullBp), never outside loBp..hiBp of the start; spreadBp is paid on every conversion
+    //   set     the holding: setupBp once + lawBp; each subsidiary (a branch with its own cash in its own money): subBp + subLawBp; the yearly cost: adminBp a month + subAdminBp per subsidiary + auditBp every 12 months
+    //   ent     the entities: costBp of the unit a month (in its own money, at the opening rate, indexed), the subsidiaries' revenue = cost x (1 + mBp +- wobBp) after a ramp; one rule of withholding per route (whtBp)
+    //   buf     the liquidity buffer of an entity: depM months of its costs with the money in short-term deposits, lineM with a credit line; capM = the most cash an entity may be given for a business reason (months of costs)
+    //   rt      the routes: capital in/back (capBp, retBp), a dividend up (the entity's whtBp), a dividend home (homeBp of tax), an intercompany loan (loanBp, then docBp a year of the principal), an urgent cover (urgentBp) or from the line (lineBp)
+    //   tr      the treasury: deposits pay depBp a month on cash above the buffer; a credit line (limit = limM months of the group's costs, commitment lineFeeBp a month of the limit) covers a short month; changing costs swBp of the unit and holds lockM months
+    //   ep      trapped cash in Brazil: a hashed episode (startBp a month; freezeBp of them a full stop, else only tightBp of the cash may leave in a month); fz: one pool holding more than concBp of the group's cash, a hashed review freezes the group's transfers (bp a month, dur months, feeBp of the unit a month)
+    //   goal    the lesson: `months` in a row with every entity at its buffer, the group's idle cash within idleBp of a month of its costs and no urgent cover - or the lean way: no shortfall for `months` and a positive operating result
+    hd: {
+      cur: {
+        SGD: { band: [2400000, 3000000, 100000], loBp: 8200, hiBp: 12200, name: 'דולר סינגפורי' }, EUR: { band: [3800000, 4400000, 100000], loBp: 8000, hiBp: 12500, name: 'יורו' },
+        GBP: { band: [4500000, 5100000, 100000], loBp: 8000, hiBp: 12500, name: 'לירה שטרלינג' }, BRL: { band: [600000, 760000, 20000], loBp: 6500, hiBp: 14000, name: 'ריאל ברזילאי' },
+        noiseBp: 230, pullBp: 300, spreadBp: 100,
+      },
+      set: { setupBp: 12000, lawBp: 700, subBp: 4000, subLawBp: 400, adminBp: 200, subAdminBp: 100, auditBp: 5000, hairBp: 2000 },
+      ent: { sg: { costBp: 300, whtBp: 0 }, eu: { costBp: 4500, mBp: 2500, wobBp: 1400, whtBp: 500 }, uk: { costBp: 3800, mBp: 2200, wobBp: 1800, whtBp: 0 }, br: { costBp: 3000, mBp: 3500, wobBp: 2800, whtBp: 1000 }, ramp: [4000, 7000, 9000], seasonBp: 600 },
+      buf: { depM: 2, lineM: 1, capM: 4 },
+      rt: { capBp: 50, retBp: 50, homeBp: 2500, loanBp: 40, docBp: 80, urgentBp: 250, lineBp: 80, minBp: 1000 },
+      tr: { depBp: 12, limM: 3, lineFeeBp: 25, swBp: 150, lockM: 3 },
+      ep: { startBp: 450, freezeBp: 3000, tightBp: 2500, dur: [2, 4] },
+      fz: { concBp: 7000, bp: 900, dur: 2, feeBp: 120, minUnits: 3 },
+      goal: { months: 12, idleBp: 25000, marginBp: 1200, marginMonths: 6, homeUnits: 4 },
+    },
+    // chapter 21 (sim/cycle.js) [ch21]: a cyclical line in Australia (a supplier to building and tourism) — GAME ASSUMPTIONS, not advice; every amount is relative to the household's own month (`unit`) at the opening of the line.
+    //   cur     the Australian dollar: a hashed path in ppm of agorot per cent (band = start), a monthly walk that leans back (pullBp), never outside loBp..hiBp of the start; spreadBp is paid on every conversion
+    //   cyc     the demand index (10000 = a normal year): a hashed path of turning points, each half-cycle halfM[0]..halfM[1] months, a peak of upBp[0]..upBp[1] above normal and a trough of dnBp[0]..dnBp[1] below it, plus a monthly noise; the player sees only the past
+    //   ln      the line: setupBp once; revBp = a normal month of sales at the starting capacity (share of the unit); capSteps: starting steps, the most, the fewest; matBp/leaseBp/useBp/staffBp/contrBp = shares of a normal month of sales per capacity (leases and staff) or of the volume sold (rent by use, contractors)
+    //   cap     one more step of capacity costs stepBp of the unit + feeBp; sold back it returns saleBp of its book less feeBp; a change of structure costs swBp of the unit and holds lockM months
+    //   fund    the reserve (blockBp = one deposit step, a share of the unit): a deposit is locked lockM months, earns retBp a month, pays the conversion spread both ways and wdBp on the way out; the rule: ruleM months of the costs of a normal month with the fixed structure
+    //   fwd     a forward sale: volume = volBp of a normal month for 6 or 12 months at a discount of discBp; never more than maxBp of the capacity
+    //   goal    the lesson: a whole down-phase (demand under downBp for at least minM months, then back over upBp) lived through with the fund at the rule and no unpaid bill - or the variable way: both costs by use, no loss month, no unpaid bill
+    cy: {
+      cur: { AUD: { band: [2100000, 2700000, 50000], loBp: 8200, hiBp: 12200, name: 'דולר אוסטרלי' }, noiseBp: 230, pullBp: 300, spreadBp: 100 },
+      cyc: { halfM: [11, 20], upBp: [2200, 3600], dnBp: [2800, 4200], noiseBp: 350 },
+      ln: { setupBp: 15000, revBp: 11000, capSteps: [10, 16, 6], matBp: 3000, leaseBp: 900, useBp: 1400, staffBp: 2100, contrBp: 2700 },
+      cap: { stepBp: 3200, feeBp: 200, saleBp: 5000, swBp: 600, lockM: 3 },
+      fund: { lockM: 6, retBp: 25, wdBp: 50, ruleM: 6, hairBp: 1500, blockBp: 5000 },
+      fwd: { volBp: 7000, discBp: 800, maxBp: 7500, terms: [6, 12] },
+      goal: { yearUnits: 5, paidUnits: 1, fundMonths: 9, downBp: 9000, upBp: 9600, minM: 8, warmM: 12, ruleMonths: 6 },
+    },
     // chapter 9 (sim/family.js, sim/family_cost.js): a household with a child. GAME ASSUMPTIONS, not law or advice; the shekel amounts are in shekels (indexed to prices), the rest relative to the household's own month (`unit`).   [ch9]
     //   bands   the child's monthly cost by age in months (`to` = the first month of the next band): a baby, daycare, kindergarten, school; `blocks` = the time blocks the child takes from the month;  lifeBp = by lifestyle
     //   leave   parental leave: up to `maxMonths` months, booked while the child is younger than `maxAge` months, from next month; the pay slip is `payBp` of the usual gross in those months (reduced income, no illness)

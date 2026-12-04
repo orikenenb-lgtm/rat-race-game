@@ -315,3 +315,19 @@ those are board decisions (`home-buy`, `home-refi`, `home-sell`, …) with a pro
 ## 21. Addendum v1.15 — commercial property, chapter 16 (no schema change; nothing above changed)
 
 `ctx.cm` (js/lifesim/sim/commercial.js) = `{check, mgr, cut, hold, skip, oskip}`. A card names it with the effect `{cm: [op, arg…]}`: `check` (references of the tenant in question), `mgr` (`'on'`/`'off'`: a property manager), `cut` / `hold` (answer the big tenant's request for a rent cut), `skip` (leave the empty unit's candidate), `oskip` (leave the broker's listing). Conditions `cm:<name>` (offer, prop, noprop, void, newt, late, gone, ask, anchor, spread, flat, mgr, nomgr, checked, listed, cad, rate) and the number `cmRun` (months of the lesson). A stand-in ctx without `cm` makes every op a no-op.
+
+## 22. Addendum v1.16 — a volatile market, chapter 17 (no schema change; nothing above changed)
+
+`ctx.vo` (js/lifesim/sim/volatile.js) = `{reprice, sweep, usd, parc}`. A card names it with the effect `{vo: [op, arg…]}`: `reprice` (`'cpi'` or `'plus'`: a new price list, once in two months; a refusal changes nothing), `sweep` (0, 2500 or 5000 bp of the branch's reais sent home each month, within the limit), `usd` (0 or 1: the supplier is paid by the dollar), `parc` (0 or 1: customers pay in instalments). Conditions `vo:<name>` (`branch`, `nobranch`, `sold`, `freeze`, `tight`, `notice`, `ctl`, `hot`, `calm`, `drop`, `stale`, `ct`, `noct`, `stuck`, `dep`, `nodep`, `sweep`, `usd`, `parc`, `sent`, `real`); number `voRun` (consecutive months of a positive real profit, for `voRun>=N`). Opening the branch, contracts, transfers home, deposits and the sale are board decisions only (`vo-open`, `vo-set`), propose then confirm. Hashes only. `VOCAB` in tests/lifesim_story_ch23.test.mjs lists the effect names.
+
+## 23. Addendum v1.17 — quality, chapter 18 (no schema change; nothing above changed)
+
+`ctx.ql` (js/lifesim/sim/quality.js) = `{inv}`. A card names it with the effect `{ql: ['inv', 0|1]}`: `inv` starts (1) or stops (0) the quality check at the door (the first payment is posted; a refusal changes nothing). Conditions `ql:<name>` (`branch`, `noline`, `closed`, `lt`, `nolt`, `spot`, `ending`, `onboard`, `inv`, `noinv`, `matured`, `bad`, `clean`, `late`, `short`, `dip`, `high`, `low`, `rising`, `falling`, `ret`, `yenup`, `yendown`); number `qlRun` (months in a row toward the lesson, for `qlRun>=N`). Opening the line, a contract (and its renewal), leaving it, the check and closing the line are board decisions (`ql-open`, `ql-set`), propose then confirm. Hashes only; the reputation is moved only by the defects of goods that reached customers (never by a card). `VOCAB` in tests/lifesim_story_ch23.test.mjs lists the effect names.
+
+## 24. Addendum v1.18 — the centre, chapter 19 (no schema change; nothing above changed)
+
+No new effect: the cards of chapter 19 only read the holding. Conditions `hd:<name>` (js/lifesim/story.js `hdTest`): `none`, `on`, `closed`, `sub`, `nosub`, `eu`, `uk`, `br`, `nobr`, `low` (an entity under its buffer), `idle`, `trapped`, `frozen`, `central`, `loan`, `line`, `dep`, `profit`, `loss`, `cash`, `owed`. All transfers are board decisions (`hd-set`, propose → confirm → apply, sim/holding.js); a card never moves money.
+
+## 25. Addendum v1.19 — the cycle, chapter 21 (no schema change; nothing above changed)
+
+No new effect. Conditions `cy:<name>` (js/lifesim/story.js `cyTest`): `none`, `on`, `closed`, `boom`, `down`, `quiet`, `full`, `fund`, `rule`, `norule`, `fixed`, `var`, `big`, `contract`, `free`, `loss`, `profit`, `owed`, `phase`, `past`, `young`. All money moves are board decisions (`cy-set`, propose → confirm → apply, sim/cycle.js); a card never moves money.

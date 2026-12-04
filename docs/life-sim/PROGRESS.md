@@ -1119,3 +1119,36 @@ Worktree `/home/claude/wt-life-ch`. No chapter content; not pushed, no PR, not d
 - Before → after (careful, 100 seeds × 5 tracks): ch9 300 → 210, ch16 448 → 336 (targets 180 / 300 not met), turns to ch16 2,688 → 1,035, quiet turns ≤ 23 % with the skip. Tables: data/pacing-before.json, pacing-after.json; 03-ECONOMY "Pacing".
 - golden rules 3/4/5 identical; golden rules 6 regenerated (unreleased). Tests: tests/lifesim_pacing.test.mjs, section `pacing` of lifesim_ui_e2e.py.
 - Not done: ch9 ≤ 180 / ch16 ≤ 300 (the tail of chapters 4–6 is the bot waiting for money or a draw), posture of the aged hero.
+## life-ch17 — chapter 17 "שוק תנודתי" (branch `work/life-ch17` from `work/life-ch15`, rules 6; not pushed, flag `lifesim` still off)
+
+- Engine `sim/volatile.js` (state `world.vo`, clock item `vo-month`): a Brazilian branch earning in reais under high inflation; a hashed BRL path from the seed; repricing (2-month cool-down), fixed vs inflation-linked contracts, instalments, supplier in dollars; local cash vs conversion vs a linked deposit; capital controls (cap, fee, tax, tight and freeze episodes, announced ahead, reload-safe); real vs nominal profit on the status screen. Everything through the ledger (kinds `volatile*`).
+- Interactions: fx book (BRL line), arrangement (local money at a 30 % haircut), non-bank credit (only money sent home counts as income).
+- Goals `content/chapters/ch17.js`: 6, need 5, `must` = `voreal` (12 real-positive months with enough sent home, or the open path). Words in content/volatile.js; board panel `ls-vo`; square 6 (generic ring rule); decisions `vo-open` / `vo-set`.
+- Story: 14 base + 5 follow-ups (`events/ch17_*.js`), condition `vo:<name>`, number `voRun`, effect `{vo:[…]}` (CONTRACT-story v1.16).
+- 3D: three cards in the meeting room (aged hero; manager `local-m`, bank officer `realtor-f`, mentor); low tier 2.42 MiB.
+- Tests: tests/lifesim_ch17.test.mjs (157); balance in 03-ECONOMY. Gaps: chapters 5, 6, 12, 16 stand-ins (e2e save runs on a scratch copy with them built); greedy poor 18 % under 25.
+
+## life-ch18 — chapter 18 "איכות" (branch `work/life-ch18` from `work/life-ch17`, rules 6; not pushed, flag `lifesim` still off)
+
+- Engine `sim/quality.js` (state `world.q`, clock item `ql-month`): a trade line from Japan; long-term supplier (premium, few defects, volume commitment with a penalty, guarantee held in yen) vs spot suppliers (returns, late deliveries); reputation score moved only by defects that reached customers; warranty/returns; quality check with a delayed payoff; hashed yen path; all via the ledger (kinds `quality*`).
+- Interactions: fx book (JPY line), arrangement (blocks new commitments; guarantee at a haircut), non-bank credit (the line's monthly operating result is income). No direct coupling to chapter 8/10 orders.
+- Goals `content/chapters/ch18.js`: 6, need 5, `must` = `qrep`; words `content/quality.js`; board panel `ls-ql`; square 10 (generic ring); decisions `ql-open` / `ql-set`.
+- Story: 14 base + 5 follow-ups (`events/ch18_*.js`), condition `ql:<name>`, number `qlRun`, effect `{ql:['inv',0|1]}` (CONTRACT-story v1.17). 3D: three meeting-room cards (supplier `buyer-m`, customer `realtor-f`, mentor), aged hero.
+- Tests: tests/lifesim_ch18.test.mjs (163); balance in 03-ECONOMY. Gaps: chapters 5, 6, 12, 16 stand-ins; greedy mixed/poor under 25 %.
+
+## life-ch19 — chapter 19 "מרכז" (branch `work/life-ch19` from `work/life-ch18`, rules 6; not pushed, flag `lifesim` still off)
+
+- Engine `sim/holding.js` (state `world.hd`, clock item `hd-month`): a holding company in Singapore (SGD) over branches in Europe, the UK and Brazil, each with its own cash in its own money; routes capital in/back, dividend up/home, intercompany loan and repayment (one plain rule each, a business reason each); treasury = deposits (buffer 2 months) or a credit line (buffer 1 month); trapped cash in Brazil (reads ch17's limit); a hashed freeze when one pool holds most of the cash.
+- Interactions: arrangement (all entities' cash at a haircut, before any write-off; no new commitments), fx book (one GRP line), non-bank credit (a dividend home is income), ledger kinds `holding*`.
+- Goals `content/chapters/ch19.js`: 6, need 4 of 6, `must` = `hdlesson` (12 months with every entity at its buffer, idle cash ≤ 250 % of a month of costs, no urgent cover, or the lean way); words `content/holding.js`; board panel `ls-hd`; square 14 (generic ring); decision `hd-set`.
+- Story: 14 base + 6 follow-ups (`events/ch19_*.js`), condition `hd:<name>` (CONTRACT-story v1.18). 3D: three meeting-room cards (accountant `buyer-m`, bank officer `realtor-f`, mentor), aged hero.
+- Tests: tests/lifesim_ch19.test.mjs; balance in 03-ECONOMY. Gaps: chapters 5, 6, 12, 16 stand-ins; the meeting-room save (`meet_hd`) needs them built.
+- Balance gaps (200 seeds): careful middle 68-86 on some tracks, steady poor 16-43, greedy middle career+ 16; see 03-ECONOMY.
+
+## life-ch21 — chapter 21 "מחזור" (branch `work/life-ch21` from `work/life-ch19`, rules 6; not pushed, flag `lifesim` still off)
+
+- Engine `sim/cycle.js` (state `world.cy`, clock item `cy-month`): an AUD line whose demand follows a hashed multi-year cycle (only lived months are shown); capacity steps, fixed vs variable costs (lease/staff vs by use/contractors), a locked reserve fund (AUD), forward sales at a discount; ledger kinds `cycle`.
+- Interactions: arrangement (no new commitments; fund and capacity count at a haircut), fx book (AUD line), non-bank credit (monthly profit is income); holding cash only read-only (no coupling).
+- Goals `content/chapters/ch21.js`: 6, need 4, `must` = `cylesson`; words `content/cycle.js`; board panel `ls-cy`; square 23 (generic ring); decision `cy-set`.
+- Story: 13 base + 5 follow-ups (`events/ch21_*.js`), condition `cy:<name>` (CONTRACT-story v1.19). 3D: three meeting-room cards (builder `buyer-m`, hotel buyer `realtor-f`, mentor).
+- Tests: tests/lifesim_ch21.test.mjs (153); balance in 03-ECONOMY. Gaps: chapters 5, 6, 12, 16, 20 stand-ins; careful middle above 70 on several tracks; the meeting-room save `meet_cy` needs them built.
