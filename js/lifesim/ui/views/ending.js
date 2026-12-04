@@ -36,7 +36,7 @@ export function renderEnding(ctx) {
     v.lessons.length ? sec('lsEndLessons', 'מה החיים האלה לימדו', h('ul', { class: 'ls-lines ls-endlessons' }, v.lessons.map((t) => h('li', null, t)))) : null,
     sec('lsEndMoney', 'הכסף בסוף',
       h('p', { class: 'ls-endnw' }, money(mo.nw)),
-      h('p', { class: 'note' }, 'שווי נקי: מה שיש, פחות מה שחייבים. בגיל 18 זה היה ', money(mo.open), mo.delta >= 0 ? ', והיום יותר ב־' + money(mo.delta).replace('-', '') : ', והיום פחות ב־' + money(mo.delta).replace('-', ''), '.'),
+      h('p', { class: 'note' }, 'שווי נקי: מה שיש, פחות מה שחייבים. בגיל 18 זה היה ', money(mo.open), mo.delta >= 0 ? ', והיום יותר ב־' + money(mo.delta).textContent.replace('-', '') : ', והיום פחות ב־' + money(mo.delta).textContent.replace('-', ''), '.'),
       h('div', { class: 'grid' }, [['בחשבון', money(mo.cash)], ['חובות', money(mo.debts)], mo.years > 0 ? ['מה שיש מכסה', yearsText(mo.years) + ' של הוצאות'] : null].filter(Boolean).map(([a, b]) => h('div', { class: 'row' }, h('span', null, a), h('b', null, b))))),
     g && (g.dep > 0 || g.ment > 0 || g.heirs || g.succ) ? sec('lsEndGive', 'מה עבר הלאה',
       h('ul', { class: 'ls-lines' }, [

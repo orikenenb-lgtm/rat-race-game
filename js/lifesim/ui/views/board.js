@@ -189,7 +189,7 @@ function sidePanels(ctx, bv) {
       h('p', { class: 'note' }, fv.ins.covers),
       fv.ins.active ? h('p', null, fv.ins.active.name, ' · ', money(fv.ins.active.monthly), ' בחודש · ', fv.ins.active.inForce ? 'בתוקף' : 'תקופת המתנה', fv.ins.active.ending ? ' · ההודעה על סיום נמסרה' : '',
           fv.ins.active.ending ? null : h('button', { k: 'fam-end-' + fv.ins.active.id, class: 'ls-link', disabledWhy: why, act: go('fam-end', { id: fv.ins.active.id }) }, 'לסיים…'))
-        : h('div', { class: 'acts', role: 'group', 'aria-label': 'פוליסות' }, fv.ins.prods.map((p) => h('button', { k: 'fam-ins-' + p.id, disabledWhy: why || p.why, act: !why && p.canBuy ? go('fam-insure', { prod: p.id }) : null }, p.name + ' · ' + money(p.monthly).replace(/\s/g, ' ') + '…'))),
+        : h('div', { class: 'acts', role: 'group', 'aria-label': 'פוליסות' }, fv.ins.prods.map((p) => h('button', { k: 'fam-ins-' + p.id, disabledWhy: why || p.why, act: !why && p.canBuy ? go('fam-insure', { prod: p.id }) : null }, p.name + ' · ' + money(p.monthly).textContent.replace(/\s/g, ' ') + '…'))),
       h('h3', null, 'חיסכון לילד'),
       h('p', null, 'בחיסכון ', money(fv.save.balance), fv.save.months ? ' · ' + fv.save.months + ' חודשים של העלות החודשית של הילד' : '', ' · הפקדה: ', fv.save.levels[fv.save.level].name),
       h('div', { class: 'acts', role: 'group', 'aria-label': 'הפקדה חודשית לילד' }, fv.save.levels.map((l) => h('button', { k: 'fam-save-' + l.level, class: fv.save.level === l.level ? 'on' : '', 'aria-pressed': String(fv.save.level === l.level), disabledWhy: why, act: go('fam-save', { level: l.level }) }, l.level ? l.name + ' · ' + money(l.deposit) : l.name)),

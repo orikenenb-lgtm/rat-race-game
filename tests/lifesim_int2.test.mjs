@@ -24,7 +24,7 @@ const ENVS = ['work-cafe', 'office-open', 'meet-room', 'lisbon-street', 'home-ne
   ok(ids.every((id) => WORK_PLACES[id].every((P) => !P.variant || (Story.eventById(id).variants || []).some((v) => v.id === P.variant))), 'W1 a place bound to a variant names a variant of that card');
   ok(Object.values(WORK_CAST).every((m) => Object.values(m).every(inCast)) && ENVS.every((e) => WORK_DRESS[e]), 'W1 every model the places ask for is in the cast of view3d/character.js');
   const per = (env) => ids.filter((id) => WORK_PLACES[id].some((P) => P.env === env)).length;
-  eq(ENVS.map(per), [4, 5, 33, 1, 6], 'W1 four café cards, four office cards, three with the mentor and three with the partner of chapter 4, one in Lisbon, three of chapter 8 [ch8], three family cards of chapter 9 [ch9], three with the supplier or the mentor of chapter 10 [ch10], three of chapter 13 [ch13], three of chapter 14 [ch14], three of chapter 15 [ch15], three of chapter 17 [ch17], three of chapter 18 [ch18], three meeting-room cards and one office card of chapter 20 [ch20]');
+  eq(ENVS.map(per), [4, 5, 36, 1, 6], 'W1 four café cards, four office cards, three with the mentor and three with the partner of chapter 4, one in Lisbon, three of chapter 8 [ch8], three family cards of chapter 9 [ch9], three with the supplier or the mentor of chapter 10 [ch10], three of chapter 13 [ch13], three of chapter 14 [ch14], three of chapter 15 [ch15], three of chapter 17 [ch17], three of chapter 18 [ch18], three meeting-room cards and one office card of chapter 20 [ch20]');
 }
 
 /* ------------------------------------------------------------------ W2. the saved lives open where they should */
