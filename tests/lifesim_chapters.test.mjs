@@ -114,7 +114,7 @@ const until = (seed, n, { bg = 'middle', max = 80, cash = 0 } = {}) => { const s
     [4, undefined, 'done', 'current', 'locked', CH.CHAPTERS.length - 13, false, false, false], 'E after chapter 3: it is done; chapter 4 (built, rules 6) is open; chapter 5 (built) is not opened, not current, not done');
   month(st, steady, 24); eq([st.world.chapter, st.world.opened[5], st.world.goals[3].completed <= st.month, sick(st)], [4, undefined, true, []], 'E two more years: still chapter 4, nothing planned was opened, healthy');
   ok(wv.countries.filter((c) => c.status === 'planned').every((c) => !c.open && c.assets.length === 0 && c.opportunities.length === 0 && c.goals.length === 0 && /עוד לא נבנה/.test(c.statusText)), 'E a country of a planned chapter is shown locked, with nothing to do in it, and says it is not built');
-  const bad = clone(st); bad.world.chapter = 10; bad.world.opened[10] = bad.month; bad.world.goals[10] = { done: {}, base: {} }; ok(L.problems(bad).some((p) => /world chapter 10/.test(p)), 'E a state that claims to play a planned chapter is not a healthy state');
+  const bad = clone(st); bad.world.chapter = 14; bad.world.opened[14] = bad.month; bad.world.goals[14] = { done: {}, base: {} }; ok(L.problems(bad).some((p) => /world chapter 14/.test(p)), 'E a state that claims to play a planned chapter is not a healthy state');
   const bad2 = clone(st); bad2.world.opened[5] = bad2.month; ok(L.problems(bad2).length > 0, 'E …nor one that claims to have opened it');
   const s = mem(); s.setItem('rr2-life:a', ST.serialize(bad)); eq(ST.load(s, 'a').ok, false, 'E such a save does not load as a game');
 }
