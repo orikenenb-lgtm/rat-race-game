@@ -1023,3 +1023,11 @@ Worktree `/home/claude/wt-life-ch`. No chapter content; not pushed, no PR, not d
 - 3D: three cards in the meeting room, aged hero; bank adviser = `realtor-f`, landlord = `buyer-m` (no new model).
 - Also fixed: ch7 `ls-home` class collision (now `ls-ch7home`), ch8 orders panel no longer runs money through `num()`.
 - Tests: tests/lifesim_ch11.test.mjs (180); balance in 03-ECONOMY. Gaps: chapters 5–6 stand-ins; rich cautious 92 %; `grow` rarely met.
+
+## life-ch12 — chapter 12 "רישיון" (branch `work/life-ch12` from `work/life-ch11`, rules 6; not pushed, flag `lifesim` still off)
+
+- Fixed first: `view3d/env-meet.js castOf` honours any NPC whose `model` has its own cast entry (ch10's supplier showed as the mentor); node test over every meeting-room card.
+- Engine `sim/licence.js` (record `world.lic`, clock items `lic:*`): application, wait, inspection, fit-out, annual audit, certificate for EU export orders, one VAT rule, hashed checks/fines/stops, consultant; all through the ledger; exploit and reload probes tested.
+- Goals `content/chapters/ch12.js`: 6, need 5, `must` = `licensed` (alt path after a corrected fine). Board square `lic`, panel `ls-licence`; story 14 base + 5 follow-ups, effect `{lic:[…]}`, `ctx.licence` (CONTRACT-story v1.10).
+- 3D: office (accountant), meeting room (consultant = `manager-f`, inspector = `local-m`), aged hero; no new asset.
+- Tests: tests/lifesim_ch12.test.mjs (210); balance in 03-ECONOMY. Gaps: chapters 5–6 stand-ins; cautious middle 71.5, greedy poor/middle low.

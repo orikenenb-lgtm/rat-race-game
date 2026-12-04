@@ -1392,3 +1392,14 @@ Record: `docs/life-sim/data/chapters-200-r6.json`. 180 months (not 144) so a lif
 - `ECON.v6.rec`: starts 3–4 months after the chapter opens, lasts 12; prime +350 bp target (about +100 bp reached), regime slow, bank limits cut to 55 % after 3 months; committed line a/b (opening fee 1.5 %, 0.25 % a month on the unused part, one per downturn, ends 3 months after); a request to wait (30 % of the rent for 6 months, paid back over 12 with a 4 % premium; answer by hash: 25 % no, 35 % half, 40 % full); the shop's worker (hours −25 %, or release with 3 months severance and a 2-month hiring cost); layoff draw 30 % once for a salaried life, severance a month of net pay per year (1–6, a game assumption).
 - Exploit probes (tests I): open + cancel loops, drawing the line, asking to wait, release then hours never end richer than a life that did nothing; a reload cannot re-roll the answer, the layoff or the downturn.
 - Known misses: rich cautious is above 85 % (the relative goals separate backgrounds less than the bots do); `grow` is almost never met by the bots; greedy is at the low edge.
+
+## Chapter 12 — the licence (balance, rules 6, `--ch12=on`)
+
+`node tools/lifesim-chapters.mjs --ch12=on --seeds=200 --months=216 --styles=steady,cautious,random,greedy,spender` (chapters 5–11 stand in as copies of 4; chapter 12 opens at the end of 4). Engine `sim/licence.js`, every amount a share of the household's own month (`ECON.v6.lic`): application fee 0.35u, wait 3–4 months (hash; consultant 0.9u: one month less, +8 points of passing), fit-out basic 1.5u or full 3u, certificate 1.2u for 24 months, registration 0.2u, audit 0.8u a year; a monthly check hits an unlicensed seller 14 %, a basic fit-out 3 %, a full one never; a fine is 2.5u (licensed 1.0u) and a stop of 2 months.
+Goals: 6, need 5, `must` = `licensed` (12 months selling with a licence and no fine, or after a fine corrected in 3 months, 6 months). The two growth goals are relative to the life's own size (`build` 9 % of the opening net worth, `grow` 3 months of own costs or 50 %, the larger).
+Finished (all lives that reach chapter 12, 200 seeds x 4 tracks):
+- cautious: middle 71.5, poor 48.2, rich 82.9, all 69.2 (target 40–70 / 85: middle is 1.5 points over).
+- steady: middle 65.4, poor 38.7, rich 74.0, all 61.3. random: all 49.3 (poor 33.5, rich 62.0).
+- greedy (among those reaching chapter 12): all 25.8, middle 20.7, poor 8.9, rich 37.4 — near the lower edge; the fine is almost certain (96 %+), the alternative path is rarely met by the bot.
+- spender: almost nobody reaches chapter 12 (n small, see the tool output).
+Open: greedy poor/middle low, cautious middle 71.5; the first run with a 12-month cushion put rich careful at 97 %, so the cushion is 10 months and `sources` was replaced by `build`.
