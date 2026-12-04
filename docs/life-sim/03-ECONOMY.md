@@ -1421,3 +1421,17 @@ Record: `docs/life-sim/data/chapters-200-r6.json`. 180 months (not 144) so a lif
 - `ECON.v6.fr`: dollar path from the seed (60 % of the euro's noise), AED = USD / 3.6725 (peg), spread 1.2 %; entry 2–3.2 × the life's unit (+10 % for a protected territory), fit-out 0.8, turnover 2.4, goods 42 %, running costs 76 %, royalty 5–8 %, levy 1.5–3 %, the full standard 10 % (lean 3 %); audit every 6 months, chance of failing 4 % (full) to 35 % (lean) by the last six months, fine 0.9 unit, two in a row ends the agreement; renewal asks +1.5 pt royalty and 35 % of the entry; the first term pays back in about 28 months.
 - Exploit probes (tests): sign → leave loops and operator sign → end loops only lose money; a reload cannot re-roll an audit; switching to the full standard just before an audit helps only by the share of the window.
 - Known misses: careful middle/rich high (relative goals separate backgrounds less than the bots do); greedy poor 9 % (the bot rarely reaches the chapter with a reserve); `grow` is rarely met by the bots.
+
+## Chapter 15 "שוק גדול" balance (`ECON.v6.sc`; 200 seeds, 216 months, story on, `--ch15=on`)
+
+| style | rich | middle | poor |
+|---|---|---|---|
+| cautious | 90 % | 68 % | 40 % |
+| steady | 90 % | 68 % | 35 % |
+| random | 66 % | 44 % | 30 % |
+| greedy | 58 % | 35 % | 30 % |
+
+- Six goals, five needed, `scgrow` is the `must` (12 months at 4x the household unit in sales, or the open way: 1.5x with no loan, no investor and no claim). Others: `sclegal`, `reserve`, `sources`, `build`, `scpaid`.
+- Levels 1-3 cost 0.4 / 0.65 / 1.1 of the unit x multiple; debt = 70 % of cost, 36 months, prime + 3.5 %, covenant check every 3 months (cover 1.1x, 2 months of cash), two misses in a row raise the rate or call the loan (hash of seed and month). Equity: 50 % cap, valuation band by hash, liquidation preference 1x shown as a liability, so a raise is net-worth neutral.
+- Exploit probes (tests): raise then buy-back loops only lose the 3 % fee and premium; reload cannot re-roll a covenant or a claim; the distributor margin is lost control for the same sales.
+- Known misses: steady poor 35 % (target 40); careful middle just inside 70; the poor/middle gap stays about 30 points.

@@ -1039,3 +1039,11 @@ Worktree `/home/claude/wt-life-ch`. No chapter content; not pushed, no PR, not d
 - Goals `content/chapters/ch14.js`: 6, need 5, `must` = `frstand`. Story: 14 base + 5 follow-ups (`events/ch14_*.js`), condition `fr:<name>`, number `frRun`, effect `{fr:[…]}` (CONTRACT-story v1.11).
 - 3D: three cards in the meeting room (aged hero; brand owner `buyer-m`, lawyer `realtor-f`, operator `local-m`). No new model.
 - Tests: tests/lifesim_ch14.test.mjs (175); balance in 03-ECONOMY. Gaps: chapters 5, 6, 12 stand-ins; the int2 save `meet_fr` exists only where those are built.
+
+## life-ch15 — chapter 15 "שוק גדול" (branch `work/life-ch15` from `work/life-ch14`, rules 6; not pushed, flag `lifesim` still off)
+
+- Engine `sim/scale.js` (state `world.sc`, clock item per month): growth in three levels financed by a covenant loan, an investor (valuation, dilution, preference, buy-back, exit), or slowly; local distributor contract; legal reserve and commercial claim; USD via the fx helpers. All balanced ledger, hashes only, propose then confirm.
+- Goals `content/chapters/ch15.js`: 6, need 5, `must` = `scgrow` (strict 4x or open path 1.5x). Words in content/scale.js; board panel `ls-sc`; square 23.
+- Story: 14 base + 5 follow-ups (`events/ch15_*.js`), condition `sc:<name>`, number `scRun`, effect `{sc:[…]}` (CONTRACT-story v1.12).
+- 3D: three cards in the meeting room (aged hero; investor `partner-m`, US lawyer `realtor-f`, mentor).
+- Tests: tests/lifesim_ch15.test.mjs (181); balance in 03-ECONOMY. Gaps: chapters 5, 6, 12 stand-ins; steady poor 35 % under the 40 target.
