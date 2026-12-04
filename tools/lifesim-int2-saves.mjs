@@ -41,13 +41,13 @@ function withJob(jobId, opts, months, from, empG, fresh = []) {
   for (let seed = from; seed < from + 600; seed++) { const st = life(seed, opts, months); if (st.job && !st.job.ending && st.job.id === jobId && st.story.people.employer.g === empG && fresh.every((id) => st.story.seen[id] == null)) return st; }
   throw new Error('int2-saves: no life with the job ' + jobId);
 }
-/** One life played in the real order by the chapters bot until chapter 13 is open; the state (serialized) one month after each chapter in `want` opened. The first (seed, background) that gets there. */
+/** One life played in the real order by the chapters bot until chapter 16 is open; the state (serialized) one month after each chapter in `want` opened. The first (seed, background) that gets there. */
 let PLAYED = null;
 function playedSnapshots(want) {
   if (PLAYED) return PLAYED;
   for (let seed = 1; seed <= 80; seed++) for (const bg of ['rich', 'middle']) {
     const snap = {};
-    chLife(seed, bg, 'mixed', 420, 'cautious', { stop: (st) => { const o = st.world.opened; for (const n of want) if (snap[n] == null && o[n] != null && st.month >= o[n] + 1) snap[n] = L.storage.serialize(st); return want.every((n) => snap[n] != null); } });
+    chLife(seed, bg, 'mixed', 480, 'cautious', { stop: (st) => { const o = st.world.opened; for (const n of want) if (snap[n] == null && o[n] != null && st.month >= o[n] + 1) snap[n] = L.storage.serialize(st); return want.every((n) => snap[n] != null); } });
     if (want.every((n) => snap[n] != null)) return (PLAYED = snap);
   }
   throw new Error('int2-saves: no played life reached chapter ' + Math.max(...want));
@@ -78,9 +78,9 @@ export function saves() {
     const pe = st.story.people.partner; pe.met = true; pe.present = true;
     put('meet_partner_' + g, table(st, 'c4_money_disagree'), 'meet-room: "' + 'שיחה על הרווח' + '" with the partner (' + g + ')');
   }
-  // 3c. [ch7] [ch8] [ch10] [ch11] [ch12] [ch13] the late chapters on the REAL chapter table: one life PLAYED by the chapters bot (tools/lifesim-chapters.mjs, real order 4 → 13, nothing opened by hand) is
+  // 3c. [ch7] [ch8] [ch10] [ch11] [ch12] [ch13] [ch14] [ch15] [ch16] the late chapters on the REAL chapter table: one life PLAYED by the chapters bot (tools/lifesim-chapters.mjs, real order 4 → 16, nothing opened by hand) is
   //     snapshotted in the first month after each chapter opened; the card goes on the table of that snapshot. `problems()` accepts them because the life really opened every chapter before.
-  { const snap = playedSnapshots([7, 8, 10, 11, 12, 13]), at = (n) => L.storage.parse(snap[n]).state;
+  { const snap = playedSnapshots([7, 8, 10, 11, 12, 13, 14, 15, 16]), at = (n) => L.storage.parse(snap[n]).state;
     put('home_viewing', table(at(7), 'c7_open_house'), 'home-new, dressed as a viewing: "בית פתוח" in chapter 7 (the agent; a life that played chapters 4–6)');
     put('meet_video', table(at(8), 'c8_video_call'), 'meet-room: "שיחה בווידאו" in chapter 8 (the client abroad; a life that played chapters 4–7)');
     put('meet_supplier', table(at(10), 'c10_first_call'), 'meet-room: "שיחה עם הספק" in chapter 10 (the supplier, the aged hero; a life that played chapters 4–9)');
@@ -88,7 +88,10 @@ export function saves() {
     put('meet_consultant', table(at(12), 'c12_consultant'), 'meet-room: "יועצת שמכירה את המסדרונות" in chapter 12 (the local consultant, the aged hero)');
     put('office_form', table(at(12), 'c12_form'), 'office-open: "הטופס הראשון, בגרמנית" in chapter 12 (the accountant, the aged hero)');
     put('meet_inspector', table(at(12), 'c12_visit', null, ['c12_competitor_note', 'ignore']), 'meet-room: "מבקר בלי הודעה" in chapter 12 (the inspector, the aged hero)');
-    put('meet_fx', table(at(13), 'c13_buyer_pays'), 'meet-room: "הקונה מלונדון" in chapter 13 (the UK buyer, the aged hero; a life that played chapters 4–12)'); }
+    put('meet_fx', table(at(13), 'c13_buyer_pays'), 'meet-room: "הקונה מלונדון" in chapter 13 (the UK buyer, the aged hero; a life that played chapters 4–12)');
+    put('meet_fr', table(at(14), 'c14_owner_offer'), 'meet-room: "נציג של בעל מותג" in chapter 14 (the brand owner, the aged hero; a life that played chapters 4–13)');
+    put('meet_sc', table(at(15), 'c15_investor_pitch'), 'meet-room: "משקיע בשוק גדול" in chapter 15 (the investor, the aged hero; a life that played chapters 4–14)');
+    put('meet_cm', table(at(16), 'c16_broker'), 'meet-room: "מתווכת עם מבנה בקנדה" in chapter 16 (the broker, the aged hero; a life that played chapters 4–15)'); }
   // 4. Lisbon: the written offer for a life that flew there (variant `saw`), one life per form of the player (the aged model of that form)
   for (const g of ['m', 'f', 'n']) {
     const st = openCh(life(80 + ['m', 'f', 'n'].indexOf(g), { bg: 'middle', tpl: 'm1', gender: g }, 16), 3); capital(st, 2000000);

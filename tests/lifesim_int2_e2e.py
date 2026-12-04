@@ -35,7 +35,6 @@ HAS = "(document.getElementById('lsStoryStage') && document.getElementById('lsSt
 STATE = "() => { const t = localStorage.getItem('rr2-life:main'); return t ? JSON.parse(t).state : null; }"
 SAVES = json.loads(subprocess.run(['node', os.path.join(ROOT, 'tools', 'lifesim-int2-saves.mjs')], capture_output=True, text=True, check=True).stdout)
 ROOMS = json.loads(subprocess.run(['node', os.path.join(ROOT, 'tools', 'lifesim-int-saves.mjs')], capture_output=True, text=True, check=True).stdout)
-if os.environ.get('RR_EXTRA_SAVES'): SAVES.update(json.load(open(os.environ['RR_EXTRA_SAVES'])))      # [ch15] a save built under the test seam (chapters 5, 6, 12 stand-ins)
 ALL = {**ROOMS, **SAVES}
 MODEL = {'work-cafe': 'cafe-manager-f', 'office-open': 'colleague-m', 'meet-room': 'mentor-m', 'lisbon-street': 'local-m', 'home-new': 'realtor-f'}
 DRESS = {'work-cafe': 'shift', 'office-open': 'workday', 'meet-room': 'meeting', 'lisbon-street': 'evening', 'home-new': 'viewing'}
