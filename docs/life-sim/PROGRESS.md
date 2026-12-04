@@ -1023,3 +1023,11 @@ Worktree `/home/claude/wt-life-ch`. No chapter content; not pushed, no PR, not d
 - 3D: three cards in the meeting room, aged hero; bank adviser = `realtor-f`, landlord = `buyer-m` (no new model).
 - Also fixed: ch7 `ls-home` class collision (now `ls-ch7home`), ch8 orders panel no longer runs money through `num()`.
 - Tests: tests/lifesim_ch11.test.mjs (180); balance in 03-ECONOMY. Gaps: chapters 5–6 stand-ins; rich cautious 92 %; `grow` rarely met.
+
+## life-ch13 — chapter 13 "מטבע שלישי" (branch `work/life-ch13` from `work/life-ch11`, rules 6; not pushed, flag `lifesim` still off)
+
+- Engine `sim/fx.js` (state `world.fx`, clock item `fx-month`): pound rate from the seed (loosely tied to the euro), a monthly UK invoice, forward / ceiling / UK supplier / pound account (conversion fee), currency book on the status screen; all through the ledger (kinds fx, fx-fee, fx-fwd, fx-conv).
+- Goals `content/chapters/ch13.js`: 6, need 5, `must` = `fxlimit` (12 months inside a limit the player sets, or the open way: exposed 6 of 12 months and ahead after costs). Words in content/fx.js; board square `fx` (generic ring rule: square 14), panel `ls-fx`.
+- Story: 14 base + 5 follow-ups (`events/ch13_*.js`), condition `fx:<name>`, number `fxRun`, effect `{fx:[…]}` (CONTRACT-story v1.10).
+- 3D: three cards in the meeting room, aged hero; London buyer `local-m`, bank desk `partner-m`. No new model.
+- Tests: tests/lifesim_ch13.test.mjs (224); balance in 03-ECONOMY. Gaps: chapters 5, 6, 12 stand-ins; the int2 e2e save exists only where those are built; ceiling offered per invoice only.

@@ -1392,3 +1392,16 @@ Record: `docs/life-sim/data/chapters-200-r6.json`. 180 months (not 144) so a lif
 - `ECON.v6.rec`: starts 3–4 months after the chapter opens, lasts 12; prime +350 bp target (about +100 bp reached), regime slow, bank limits cut to 55 % after 3 months; committed line a/b (opening fee 1.5 %, 0.25 % a month on the unused part, one per downturn, ends 3 months after); a request to wait (30 % of the rent for 6 months, paid back over 12 with a 4 % premium; answer by hash: 25 % no, 35 % half, 40 % full); the shop's worker (hours −25 %, or release with 3 months severance and a 2-month hiring cost); layoff draw 30 % once for a salaried life, severance a month of net pay per year (1–6, a game assumption).
 - Exploit probes (tests I): open + cancel loops, drawing the line, asking to wait, release then hours never end richer than a life that did nothing; a reload cannot re-roll the answer, the layoff or the downturn.
 - Known misses: rich cautious is above 85 % (the relative goals separate backgrounds less than the bots do); `grow` is almost never met by the bots; greedy is at the low edge.
+
+## Chapter 13 — a third currency (balance, rules 6, `--ch13=on`)
+
+`node tools/lifesim-chapters.mjs --ch13=on --seeds=100 --months=216 --styles=cautious,greedy` (chapters 5–12 stand in; chapter 13 opens at the end of 4). Share that met five of six goals, lives that reached it:
+
+| style | rich | middle | poor | target |
+|---|---|---|---|---|
+| cautious | 97 % (n=448) | 82 % (n=369) | 59 % (n=331) | poor inside 40–70; middle and rich above target |
+| greedy | 22 % (n=287) | 8 % (n=210) | 6 % (n=143) | 14 % pooled, under 25–60 |
+
+- Six goals, five needed, `fxlimit` is the `must`. Others: `ukline` (6 invoices), `reserve` (12 months), `clean` (30), `sources`, `grow` (3 months, base 3500 bp). `ECON.v6.fx`: rate band 3.7–5.7, jumps down 3–6 %, up 1.5–4 %; forward 0.4 % + 0.25 %/month; ceiling 0.3 % + 0.3 %/month.
+- Exploit probes (tests): hedge/unwind loops and account conversions never end richer than doing nothing; a reload cannot re-roll the rate.
+- Known misses: careful middle/rich too high (the relative goals separate backgrounds less than bots do, as in ch11); greedy below 25 % because the bot is almost never in cushion/clean, so five of six needs every other goal. Next knobs: ukline invoices, grow base.
