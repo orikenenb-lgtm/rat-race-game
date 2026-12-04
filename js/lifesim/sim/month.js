@@ -41,6 +41,7 @@ import * as fm from './family.js';                                // [ch9]
 import * as sp from './supply.js';                                // [ch10]
 import * as rc from './recession.js';                            // [ch11]
 import * as fxm from './fx.js';
+import * as scm from './scale.js';                                    // [ch15]
 import * as frm from './franchise.js';                                 // [ch14]                                 // [ch13]
 import { milestones } from '../advisor.js';
 import { stepMarket, stepFund, draw } from './invest.js';
@@ -146,6 +147,8 @@ function storyCtx(st, choice, rec, card, followUp) {
     // v1.9 — chapter 11: the hard year (sim/recession.js). A card can ask the landlord or the shop's landlord to wait (`ask`: 'home' | 'shop'), agree with the worker to cut hours (`hours`) or open the committed line of the size the card names (`line`: 'a' | 'b'); the rest are board decisions only.   [ch11]
     // v1.10 — chapter 13: the third currency (sim/fx.js). A card can open the line to London (`open`: 'a' | 'b'), ask for the UK supplier (`uk`) or set the limit on the open exposure (`limit`, bp of one invoice). Hedges, conversions and closing the line are board decisions only.   [ch13]
     // v1.11 — chapter 14: a name that is someone else's (sim/franchise.js). A card can set the standard the unit is kept to (`std`: 'full' | 'lean'), check the references of the operator who asks for the concept (`check`) or turn an offer down (`skip`, `opskip`). Signing, renewing, leaving and the operator's audit are board decisions only.   [ch14]
+    // v1.12 — chapter 15: a big market (sim/scale.js). A card can set the legal reserve (`legal`: 0 | 200 | 500 bp of the sales), answer a claim (`claim`: 'settle' | 'fight') or turn the investor's offer down (`skipinv`). Steps, loans, investors, distributors, buying back and selling are board decisions only.   [ch15]
+    sc: Object.freeze({ legal: (bp) => scm.legalSet(st, Number(bp) | 0), claim: (mode) => scm.claimAnswer(st, mode === 'fight' ? 'fight' : 'settle'), skipinv: () => scm.skipInv(st) }),
     fr: Object.freeze({ std: (mode) => frm.setStd(st, mode === 'lean' ? 'lean' : 'full'), check: () => frm.licCheck(st), skip: () => { const w = frm.stateOf(st); return w ? frm.skip(st, w.n) : { ok: false }; }, opskip: () => frm.licSkip(st) }),
     fx: Object.freeze({ open: (size, uk) => fxm.open(st, size === 'b' ? 'b' : 'a', !!uk), uk: () => fxm.setUk(st, true), limit: (bp) => fxm.setLimit(st, Number(bp)), keep: (mode) => fxm.setKeep(st, mode === 'keep' ? 'keep' : 'convert') }),
     recession: Object.freeze({ ask: (id) => rc.ask(st, String(id)), hours: () => rc.staff(st, 'hours'), line: (size) => rc.openLine(st, size === 'b' ? 'b' : 'a') }),

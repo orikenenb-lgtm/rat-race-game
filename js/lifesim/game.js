@@ -30,6 +30,7 @@ import * as xp from './sim/export.js';                                          
 import * as sp from './sim/supply.js';                                              // [ch10]
 import * as rec from './sim/recession.js';                                         // [ch11]
 import * as fx from './sim/fx.js';
+import * as sc from './sim/scale.js';                                         // [ch15]
 import * as fr from './sim/franchise.js';                                       // [ch14]                                                 // [ch13]
 import * as fam from './sim/family.js';                                             // [ch9]
 import * as FT from './content/family.js';                                          // [ch9]
@@ -38,7 +39,7 @@ import { DECISIONS as WORLD_DECISIONS } from './globe/decisions.js';
 import { worldView } from './globe/model.js';
 
 export const SCENES = Object.freeze({ shop, ...DESKS });                       // + the three desks of the first year (scenes/desk.js)
-export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers, ...invest.handlers, ...contracts.handlers, ...partnership.handlers, ...xp.handlers, ...sp.handlers, ...fam.handlers, ...rec.handlers, ...fx.handlers, ...fr.handlers });      // [ch8] [ch9] [ch11] [ch13]
+export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers, ...invest.handlers, ...contracts.handlers, ...partnership.handlers, ...xp.handlers, ...sp.handlers, ...fam.handlers, ...rec.handlers, ...fx.handlers, ...fr.handlers, ...sc.handlers });      // [ch15]      // [ch8] [ch9] [ch11] [ch13]
 
 /** Board-level decisions that need a confirmation (the same confirm → applying path as a scene decision). */
 const BOARD_DECISIONS = {
@@ -173,6 +174,17 @@ BOARD_DECISIONS['fx-set'] = { propose(st, args) { const what = args && ['limit',
 BOARD_DECISIONS['fx-hedge'] = { propose(st, args) { const ref = args && typeof args.ref === 'string' ? args.ref : '', kind = args && args.kind === 'o' ? 'o' : 'f', lines = fx.hedgeSheet(st, ref, kind); if (!lines) return fxRes(fx.hedgeQuote(st, ref, kind)); return fxProposal('fxh:' + ref + kind + ':' + fxN(st), 'fx-hedge', { ref, kind }, kind === 'f' ? 'לקבע שער' : ref[0] === 'i' ? 'לקנות רצפת שער' : 'לקנות תקרת שער', lines); }, apply(st, p) { return fxRes(fx.hedge(st, p.args.ref, p.args.kind)); } };
 BOARD_DECISIONS['fx-unwind'] = { propose(st, args) { const ref = args && typeof args.ref === 'string' ? args.ref : '', lines = fx.unwindSheet(st, ref); if (!lines) return fxRes(fx.unwindQuote(st, ref)); return fxProposal('fxu:' + ref + ':' + fxN(st), 'fx-unwind', { ref }, 'לסגור את הקיבוע מוקדם', lines); }, apply(st, p) { return fxRes(fx.unwind(st, p.args.ref)); } };
 BOARD_DECISIONS['fx-convert'] = { propose(st, args) { const dir = args && args.dir === 'sell' ? 'sell' : 'buy', share = args && ['a', 'b', 'all'].includes(args.share) ? args.share : 'a', lines = fx.convertSheet(st, dir, share); if (!lines) return fxRes(fx.convertQuote(st, dir, share)); const w = fx.stateOf(st); return fxProposal('fxc:' + dir + share + ':' + w.n + ':' + w.acct.gbp, 'fx-convert', { dir, share }, dir === 'buy' ? 'לקנות לירות לחשבון' : 'להמיר לירות לשקלים', lines); }, apply(st, p) { return fxRes(fx.convert(st, p.args.dir, p.args.share)); } };
+/** Chapter 15 (sim/scale.js) [ch15]: a big market — a step up (paid from the account, by a bank loan or by an investor), repaying the loan early, buying the investor back, a distributor (open or exclusive), the legal reserve, a claim (settle or fight), selling the arm. Each one propose → confirm → apply once. */
+const scProposal = (id, kind, args, label, lines) => ({ ok: true, proposal: { id, scene: 'board', instance: 'scale', kind, args, label, lines, cost: { money: 0, days: 0 }, confirm: true, exit: false } });
+const scRes = (r) => (r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text });
+const scN = (st) => (sc.stateOf(st) ? sc.stateOf(st).hn : 0);
+BOARD_DECISIONS['sc-step'] = { propose(st, args) { const fin = args && ['own', 'debt', 'equity'].includes(args.fin) ? args.fin : 'own', L = args && Number.isInteger(args.L) ? args.L : 0, lines = sc.stepSheet(st, fin, L); if (!lines) return scRes(sc.stepQuote(st, fin, L)); return scProposal('scs:' + fin + L + ':' + scN(st), 'sc-step', { fin, L }, 'לעלות שלב בשוק הגדול', lines); }, apply(st, p) { return scRes(sc.step(st, p.args.fin, p.args.L)); } };
+BOARD_DECISIONS['sc-set'] = { propose(st, args) { const what = args && ['repay', 'buyback', 'dist', 'dend', 'legal', 'release', 'claim', 'exit', 'skipinv'].includes(args.what) ? args.what : '', v = args ? args.value : null; if (!what || !sc.stateOf(st)) return scRes({ ok: false, reason: 'no-op', text: 'אין החלטה כזאת עכשיו.' });
+    const lines = what === 'repay' ? sc.repaySheet(st, v === 'all' ? 'all' : 'part') : what === 'buyback' ? sc.buySheet(st) : what === 'dist' ? sc.distSheet(st, !!v) : what === 'dend' ? sc.distEndSheet(st) : what === 'claim' ? sc.claimSheet(st, v === 'fight' ? 'fight' : 'settle') : what === 'exit' ? sc.exitSheet(st)
+      : what === 'legal' ? [v ? 'מעבירים ' + (v / 100) + '% מהמכירות של כל חודש לקרן משפטית. הכסף נשאר שלך, משלם קודם דרישות משפטיות, ואפשר להחזיר אותו לחשבון בכל רגע. הוא לא נספר כמזומן בבדיקה של הבנק.' : 'מפסיקים להעביר כסף לקרן המשפטית. מה שנצבר נשאר בה עד שמחזירים אותו.'] : what === 'release' ? ['מחזירים את כל הקרן המשפטית לחשבון. בלי עלות, אבל דרישה משפטית תיפול אז על החשבון.'] : ['לוותר על המשקיע הזה: לא משלמים כלום, ומשקיע אחר יפנה בעוד חודשיים.'];
+    if (!lines) return scRes(what === 'repay' ? sc.repayQuote(st, v === 'all' ? 'all' : 'part') : what === 'buyback' ? sc.buyQuote(st) : what === 'dist' ? sc.distQuote(st, !!v) : what === 'dend' ? sc.distEndQuote(st) : what === 'claim' ? sc.claimQuote(st, v === 'fight' ? 'fight' : 'settle') : sc.exitQuote(st));
+    return scProposal('scx:' + what + ':' + String(v) + ':' + scN(st), 'sc-set', { what, value: v }, { repay: 'להחזיר מהלוואה מוקדם', buyback: 'לקנות בחזרה את החלק של המשקיע', dist: 'לחתום עם מפיץ', dend: 'לסיים עם המפיץ', legal: 'לקבוע קרן משפטית', release: 'להחזיר את הקרן לחשבון', claim: 'לענות לדרישה המשפטית', exit: 'למכור את הפעילות בארה"ב', skipinv: 'לוותר על המשקיע' }[what], lines); },
+  apply(st, p) { const { what, value } = p.args; return scRes(what === 'repay' ? sc.repay(st, value === 'all' ? 'all' : 'part') : what === 'buyback' ? sc.buyBack(st) : what === 'dist' ? sc.distSign(st, !!value) : what === 'dend' ? sc.distEnd(st) : what === 'legal' ? sc.legalSet(st, Number(value) | 0) : what === 'release' ? sc.legalRelease(st) : what === 'claim' ? sc.claimAnswer(st, value === 'fight' ? 'fight' : 'settle') : what === 'exit' ? sc.exit(st) : sc.skipInv(st)); } };
 /** Chapter 14 (sim/franchise.js) [ch14]: a name that is someone else's — signing a franchise (size, territory clause, the owner's financing), the standard the unit is kept to, renewing or leaving, and the other side: an operator for the player's own concept (a check of references, signing, an audit, ending it). Each one propose → confirm → apply once. */
 const frProposal = (id, kind, args, label, lines) => ({ ok: true, proposal: { id, scene: 'board', instance: 'franchise', kind, args, label, lines, cost: { money: 0, days: 0 }, confirm: true, exit: false } });
 const frRes = (r) => (r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text });
@@ -308,6 +320,7 @@ export function boardView(st) {
     ...(rec.stateOf(st) ? { recession: rec.view(st) } : {}),      // [ch11]
     ...(fx.stateOf(st) ? { fx: fx.view(st) } : {}),      // [ch13]
     ...(fr.stateOf(st) ? { fr: fr.view(st) } : {}),      // [ch14]
+    ...(sc.stateOf(st) ? { sc: sc.view(st) } : {}),      // [ch15]
     ...(sp.opened(st) || (Array.isArray(st.contracts) && st.contracts.some((c) => c && c.kind === 'import')) ? { supply: sp.view(st) } : {}),      // [ch10]
     ...(xp.opened(st) || (Array.isArray(st.contracts) && st.contracts.some((c) => c && c.kind === 'export')) ? { xport: xp.view(st) } : {}),      // [ch8]
     ...(Array.isArray(st.contracts) && st.contracts.length ? (() => { const pv = partnership.view(st); return pv.active || pv.proposals.length ? { partnership: pv } : {}; })() : {}),

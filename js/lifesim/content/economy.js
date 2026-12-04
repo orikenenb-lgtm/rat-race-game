@@ -249,6 +249,26 @@ export const ECON = Object.freeze({
       lic: { mul: { a: 10000, b: 21000 }, term: 48, entry: 20000, roy: 600, setup: 4000, train: 5000, support: 500, mixBp: [4500, 3500, 2000], lateBp: [200, 900, 2800], incBp: [20, 100, 500], inc: 10000, chk: 1500, aud: 1200, fine: 4000, fix: 6, breach: 3 },
       goal: { months: 12 },
     },
+    // chapter 15 (sim/scale.js): scaling into a big market (the dollar). GAME ASSUMPTIONS, not law or advice; every amount is relative to the household's own month (`unit`, bp), converted to dollars at the rate of the day the step is taken.   [ch15]
+    //   lvl     three sizes of the arm abroad: full-capacity monthly sales (mulBp of the unit), the cost of the step up to it (costBp of the unit, never comes back), the fixed cost of running it (runBp of its sales) and the overhead at home (homeBp);
+    //           goodsBp of the sales is the price of the goods; ramp = the share of the new capacity in the first months after a step; seasonBp = a hashed swing of the month
+    //   debt    a bank loan for ltvBp of a step: prime + spreadBp, `months` equal instalments, a fee of feeBp, covenants tested every `every` months (profit of the quarter at least covBp of its debt service; cash at least cashM months of the household's own costs);
+    //           a first failed test is a warning, a second in a row lets the bank act: raise the spread by raiseBp (raiseBp chance of `raiseChance`) or call the loan
+    //   eq      an investor pays eqBp of a step for a share: pre-money = projected yearly profit at full capacity × valBp (a hashed band), liquidation preference prefBp of what was paid in (non-participating), a seat that must approve new debt and an exclusive distributor,
+    //           a milestone (mileBp of the new level's sales, `mileMonths` after the money came) missed = a ratchet of ratchetBp more shares; buying the share back costs the greater of buyBp of what was paid in and the share of today's value
+    //   dist    a distributor abroad: reach (more sales), takes a margin, takes part of the running cost; exclusive = a longer term, a lower margin, a penalty
+    //   legal   a claim by a customer, an agent or a supplier (a commercial dispute) by a hash: chanceBp a month by level, settle (settleBp now) or fight (a lawyer's fee, a verdict after `verdictMonths`: winBp to win, otherwise loseBp of the claim); a claim not answered in `answer` months is settled at defBp
+    //   exit    the arm is sold for saleBp of a year of its profit (trailing quarter), less feeBp; a loan is repaid first, the investor takes the greater of its preference and its share
+    //   goal    the lesson: months in a row at `revBp` of the unit in sales with the terms kept, or at `altBp` with no outside money
+    sc: {
+      lvl: { mulBp: [0, 12000, 26000, 50000], costBp: [0, 50000, 80000, 140000], runBp: 3000, homeBp: 400, goodsBp: 5200, ramp: [5000, 7500, 9000], seasonBp: 700, spreadBp: 120, claimStart: 4 },
+      debt: { ltvBp: 7000, months: 36, spreadBp: 350, feeBp: 100, every: 3, covBp: 11000, cashM: 2, raiseBp: 250, raiseChance: 6000, maxRaise: 2, prepayBp: 50 },
+      eq: { eqBp: 5000, valBand: [8000, 14000, 500], valMul: 15000, prefBp: 10000, mileBp: 8000, mileMonths: 12, ratchetBp: 500, buyBp: 13000, dealBp: 300, offerMax: 8 },
+      dist: { reachBp: [2800, 4000], marginBp: [1600, 1200], cutBp: [3000, 3000], term: [12, 24], penaltyMonths: [0, 6] },
+      legal: { chanceBp: [0, 250, 400, 550], claimBp: [0, 6000, 12000, 20000], lawyerBp: 800, settleBp: 6000, fightBp: 2500, winBp: 4500, loseBp: 13000, defBp: 13000, answer: 2, verdictMonths: 3, levels: [200, 500] },
+      exit: { saleBp: 15000, feeBp: 300 },
+      goal: { months: 12, revBp: 30000, altBp: 15000 },
+    },
     // chapter 9 (sim/family.js, sim/family_cost.js): a household with a child. GAME ASSUMPTIONS, not law or advice; the shekel amounts are in shekels (indexed to prices), the rest relative to the household's own month (`unit`).   [ch9]
     //   bands   the child's monthly cost by age in months (`to` = the first month of the next band): a baby, daycare, kindergarten, school; `blocks` = the time blocks the child takes from the month;  lifeBp = by lifestyle
     //   leave   parental leave: up to `maxMonths` months, booked while the child is younger than `maxAge` months, from next month; the pay slip is `payBp` of the usual gross in those months (reduced income, no illness)
