@@ -18,5 +18,5 @@ export function rmGrant(st, got) { const w = rmOf(st); if (!w) return; w.given =
 export function rmBlocks(st) {
   const w = rmOf(st); if (!w || w.lv !== 1 || w.closed) return 0;
   const n = crew(w); if (n <= 0) return 0;
-  return Math.max(0, (n >= 3 ? 2 : 1) + (w.ov === 'wide' ? 1 : 0) - (docLevel(st, w) >= 1 ? 1 : 0));
+  return Math.max(0, (n >= 3 ? 2 : 1) + (w.ov === 'wide' ? 1 : 0) - (docLevel(st, w) >= 1 ? 1 : 0) - (w.ov === 'wide' && docLevel(st, w) >= 2 ? 1 : 0));   // [ch20] a written process makes the wide window cheaper
 }

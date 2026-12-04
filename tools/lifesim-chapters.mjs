@@ -465,7 +465,7 @@ function rmStep(st, style, mem) {
   if (!f.lv) return; const n = f.team.length;
   const hire = (target, min) => { if (n < target && cash > outgo * min && RMM.hireQuote(st).ok && RMM.hire(st).ok) mem.rmh = (mem.rmh || 0) + 1; };
   const doc = (lv, min) => { if (RMM.docQuote(st, lv).ok && cash > outgo * min && RMM.docWrite(st, lv).ok) mem.rmd = (mem.rmd || 0) + 1; };
-  if (style === 'cautious' || style === 'steady') { if (f.am >= 1) doc(1, 5); hire(3, 6); if (f.docs[1] != null && f.am >= (style === 'cautious' ? 8 : 12)) doc(2, style === 'cautious' ? 8 : 7); }
+  if (style === 'cautious' || style === 'steady') { if (f.am >= 1) doc(1, 5); hire(3, 6); if (f.docs[1] != null && f.am >= (style === 'cautious' ? 8 : 10)) doc(2, style === 'cautious' ? 8 : 5); }
   else if (style === 'greedy') { hire(4, 2); if (f.am >= 10 && ra('rmd' + st.month) < 0.2) doc(1, 2); }
   else if (style === 'spender') { hire(2, 4); }
   else if (style === 'random') { const r = ra('rmm' + st.month); if (r < 0.15) hire(3, 3); else if (r < 0.25) doc(1, 3); else if (r > 0.97 && f.team.length > 1 && RMM.cutQuote(st).ok) RMM.cut(st); }
