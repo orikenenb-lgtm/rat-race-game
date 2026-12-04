@@ -23,6 +23,8 @@ const LAWYER = { name: 'עורכת הדין', role: 'עורכת דין', g: 'f',
 const OPERATOR = { name: 'המפעיל מדובאי', role: 'מפעיל', g: 'm', model: 'local-m' };      // [ch14] the operator who asks for the concept (local-m)
 const INVESTOR = { name: 'המשקיע', role: 'משקיע', g: 'm', model: 'partner-m' };      // [ch15] the investor who pitches: the one person of the call (no story person, G12); partner-m, the lean model (chapter 13's FX desk uses it in another card)
 const USLAWYER = { name: 'עורכת הדין מארה"ב', role: 'עורכת דין', g: 'f', model: 'realtor-f' };      // [ch15] the lawyer who sends the demand letter (realtor-f: the lean woman's model)
+const BRMANAGER = { name: 'המנהל המקומי', role: 'מנהל הסניף', g: 'm', model: 'colleague-m' };      // [ch17] the branch's local manager, who asks to reprice: the one person of the call (no story person, G12); colleague-m (char_young_man)
+const BRBANKER = { name: 'פקידת הבנק', role: 'בנק', g: 'f', model: 'realtor-f' };      // [ch17] the bank officer who explains the new transfer rules (realtor-f: the lean woman's model)
 const CAFE = 'work-cafe', OFFICE = 'office-open', MEET = 'meet-room', LISBON = 'lisbon-street', HOME = 'home-new';   // [ch7] HOME
 export const WORK_PLACES = Object.freeze({
   // the first job, when it is a shift job: the employer is the shift manager of the café (chapter 2)
@@ -76,6 +78,10 @@ export const WORK_PLACES = Object.freeze({
   c15_investor_pitch: Object.freeze([{ env: MEET, who: null, npc: INVESTOR, answer: 'לענות למשקיע', pose: 'sit', aged: true }]),
   c15_demand_letter: Object.freeze([{ env: MEET, who: null, npc: USLAWYER, answer: 'לענות לעורכת הדין', pose: 'sit', aged: true }]),
   c15_mentor_covenants: Object.freeze([{ env: MEET, who: 'mentor', pose: 'sit', aged: true }]),
+  // chapter 17 [ch17]: the branch's manager who asks to reprice, the bank officer on the new transfer rules, the hour with the mentor on real and nominal — the meeting room, the player thirty-five (`aged`)
+  c17_manager_reprice: Object.freeze([{ env: MEET, who: null, npc: BRMANAGER, answer: 'לענות למנהל', pose: 'sit', aged: true }]),
+  c17_bank_tightens: Object.freeze([{ env: MEET, who: null, npc: BRBANKER, answer: 'לענות לפקידה', pose: 'sit', aged: true }]),
+  c17_mentor_real: Object.freeze([{ env: MEET, who: 'mentor', pose: 'sit', aged: true }]),
 });
 /** The 3D models that exist for the other person of each place, by form (view3d/character.js CAST). A form with no model → the plain card. */
 /** The person's own models where the place has more than one (the meeting room: the mentor, or the partner of chapter 4 in either form). */

@@ -30,6 +30,7 @@ import * as xp from './sim/export.js';                                          
 import * as sp from './sim/supply.js';                                              // [ch10]
 import * as rec from './sim/recession.js';                                         // [ch11]
 import * as fx from './sim/fx.js';
+import * as vo from './sim/volatile.js';                                    // [ch17]
 import * as sc from './sim/scale.js';                                         // [ch15]
 import * as fr from './sim/franchise.js';                                       // [ch14]                                                 // [ch13]
 import * as fam from './sim/family.js';                                             // [ch9]
@@ -39,7 +40,7 @@ import { DECISIONS as WORLD_DECISIONS } from './globe/decisions.js';
 import { worldView } from './globe/model.js';
 
 export const SCENES = Object.freeze({ shop, ...DESKS });                       // + the three desks of the first year (scenes/desk.js)
-export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers, ...invest.handlers, ...contracts.handlers, ...partnership.handlers, ...xp.handlers, ...sp.handlers, ...fam.handlers, ...rec.handlers, ...fx.handlers, ...fr.handlers, ...sc.handlers });      // [ch15]      // [ch8] [ch9] [ch11] [ch13]
+export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers, ...invest.handlers, ...contracts.handlers, ...partnership.handlers, ...xp.handlers, ...sp.handlers, ...fam.handlers, ...rec.handlers, ...fx.handlers, ...fr.handlers, ...sc.handlers, ...vo.handlers });      // [ch15]      // [ch8] [ch9] [ch11] [ch13]
 
 /** Board-level decisions that need a confirmation (the same confirm → applying path as a scene decision). */
 const BOARD_DECISIONS = {
@@ -185,6 +186,20 @@ BOARD_DECISIONS['sc-set'] = { propose(st, args) { const what = args && ['repay',
     if (!lines) return scRes(what === 'repay' ? sc.repayQuote(st, v === 'all' ? 'all' : 'part') : what === 'buyback' ? sc.buyQuote(st) : what === 'dist' ? sc.distQuote(st, !!v) : what === 'dend' ? sc.distEndQuote(st) : what === 'claim' ? sc.claimQuote(st, v === 'fight' ? 'fight' : 'settle') : sc.exitQuote(st));
     return scProposal('scx:' + what + ':' + String(v) + ':' + scN(st), 'sc-set', { what, value: v }, { repay: 'להחזיר מהלוואה מוקדם', buyback: 'לקנות בחזרה את החלק של המשקיע', dist: 'לחתום עם מפיץ', dend: 'לסיים עם המפיץ', legal: 'לקבוע קרן משפטית', release: 'להחזיר את הקרן לחשבון', claim: 'לענות לדרישה המשפטית', exit: 'למכור את הפעילות בארה"ב', skipinv: 'לוותר על המשקיע' }[what], lines); },
   apply(st, p) { const { what, value } = p.args; return scRes(what === 'repay' ? sc.repay(st, value === 'all' ? 'all' : 'part') : what === 'buyback' ? sc.buyBack(st) : what === 'dist' ? sc.distSign(st, !!value) : what === 'dend' ? sc.distEnd(st) : what === 'legal' ? sc.legalSet(st, Number(value) | 0) : what === 'release' ? sc.legalRelease(st) : what === 'claim' ? sc.claimAnswer(st, value === 'fight' ? 'fight' : 'settle') : what === 'exit' ? sc.exit(st) : sc.skipInv(st)); } };
+/** Chapter 17 (sim/volatile.js) [ch17]: a volatile market — opening the branch, a new price list, a contract with a local customer (fixed or linked), sending money home, putting money in, a deposit tied to the index, the standing share sent home, the supplier in dollars, instalments, selling the branch. Each one propose → confirm → apply once. */
+const voProposal = (id, kind, args, label, lines) => ({ ok: true, proposal: { id, scene: 'board', instance: 'volatile', kind, args, label, lines, cost: { money: 0, days: 0 }, confirm: true, exit: false } });
+const voRes = (r) => (r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text });
+const voN = (st) => (vo.stateOf(st) ? vo.stateOf(st).hn : 0);
+const VO_SET = ['reprice', 'contract', 'rep', 'inject', 'dep', 'wdr', 'sweep', 'usd', 'parc', 'exit'];
+BOARD_DECISIONS['vo-open'] = { propose(st) { const lines = vo.openSheet(st); if (!lines) return voRes(vo.openQuote(st)); return voProposal('voo:' + voN(st), 'vo-open', {}, 'לפתוח סניף בברזיל', lines); }, apply(st) { return voRes(vo.open(st)); } };
+BOARD_DECISIONS['vo-set'] = { propose(st, args) {
+    const what = args && VO_SET.includes(args.what) ? args.what : '', v = args ? args.value : null; if (!what || !vo.stateOf(st)) return voRes({ ok: false, reason: 'no-op', text: 'אין החלטה כזאת עכשיו.' });
+    const flag = (x) => (x ? 'כן' : 'לא'), sheet = { reprice: () => vo.repriceSheet(st, v === 'plus' ? 'plus' : 'cpi'), contract: () => vo.contractSheet(st, v === 'linked' ? 'linked' : 'fixed'), rep: () => vo.repSheet(st, v), inject: () => vo.injectSheet(st, v), dep: () => vo.depSheet(st, v), wdr: () => vo.wdrSheet(st), exit: () => vo.exitSheet(st),
+      sweep: () => (vo.sweepSet === null ? null : [Number(v) ? 'כל חודש מועבר הביתה ' + (Number(v) / 100) + '% מהריאלים שבסניף, בתוך התקרה ואחרי העמלה והמס. בחודש מוקפא לא מועבר כלום. אפשר לשנות בכל רגע.' : 'מפסיקים את ההעברה החודשית הקבועה. הריאלים נשארים בסניף עד שמעבירים אותם.']),
+      usd: () => [Number(v) ? 'הספק יקבל תשלום שצמוד לדולר: מחיר הסחורה בריאלים ינוע עם השער ולא עם המחירים בברזיל. מתי זה עולה יותר ומתי פחות תלוי במה שיקרה.' : 'חוזרים לתשלום לספק לפי המחירים בברזיל.'], parc: () => [Number(v) ? 'לקוחות יוכלו לשלם בשלושה תשלומים שווים, בלי ריבית: מוכרים קצת יותר, אבל חלק מהמכירות מגיע בעוד חודש וחודשיים, כשהריאלים כבר שווים פחות.' : 'מפסיקים לתת תשלומים. תשלומים שכבר נקבעו עדיין יגיעו.'] };
+    const lines = sheet[what](); if (!lines) return voRes(what === 'reprice' ? vo.repriceQuote(st, v === 'plus' ? 'plus' : 'cpi') : what === 'contract' ? vo.contractQuote(st, v === 'linked' ? 'linked' : 'fixed') : what === 'rep' ? vo.repQuote(st, v) : what === 'inject' ? vo.injectQuote(st, v) : what === 'dep' ? vo.depQuote(st, v) : what === 'wdr' ? vo.wdrQuote(st) : vo.exitQuote(st));
+    return voProposal('vox:' + what + ':' + String(v) + ':' + voN(st), 'vo-set', { what, value: v }, { reprice: 'לעדכן את המחירון', contract: 'לחתום על חוזה עם לקוח מקומי', rep: 'להעביר כסף לישראל', inject: 'להעביר כסף לסניף', dep: 'להפקיד בהפקדה צמודה', wdr: 'למשוך מההפקדה', sweep: 'להעביר הביתה כל חודש', usd: 'תשלום לספק לפי הדולר', parc: 'תשלומים ללקוחות', exit: 'למכור את הסניף בברזיל' }[what], lines); },
+  apply(st, p) { const { what, value } = p.args; return voRes(what === 'reprice' ? vo.reprice(st, value === 'plus' ? 'plus' : 'cpi') : what === 'contract' ? vo.contract(st, value === 'linked' ? 'linked' : 'fixed') : what === 'rep' ? vo.repatriate(st, value) : what === 'inject' ? vo.inject(st, value) : what === 'dep' ? vo.deposit(st, value) : what === 'wdr' ? vo.withdraw(st) : what === 'sweep' ? vo.sweepSet(st, Number(value) | 0) : what === 'usd' || what === 'parc' ? vo.setFlag(st, what, Number(value) ? 1 : 0) : vo.exit(st)); } };
 /** Chapter 14 (sim/franchise.js) [ch14]: a name that is someone else's — signing a franchise (size, territory clause, the owner's financing), the standard the unit is kept to, renewing or leaving, and the other side: an operator for the player's own concept (a check of references, signing, an audit, ending it). Each one propose → confirm → apply once. */
 const frProposal = (id, kind, args, label, lines) => ({ ok: true, proposal: { id, scene: 'board', instance: 'franchise', kind, args, label, lines, cost: { money: 0, days: 0 }, confirm: true, exit: false } });
 const frRes = (r) => (r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text });
@@ -321,6 +336,7 @@ export function boardView(st) {
     ...(fx.stateOf(st) ? { fx: fx.view(st) } : {}),      // [ch13]
     ...(fr.stateOf(st) ? { fr: fr.view(st) } : {}),      // [ch14]
     ...(sc.stateOf(st) ? { sc: sc.view(st) } : {}),      // [ch15]
+    ...(vo.stateOf(st) ? { vo: vo.view(st) } : {}),      // [ch17]
     ...(sp.opened(st) || (Array.isArray(st.contracts) && st.contracts.some((c) => c && c.kind === 'import')) ? { supply: sp.view(st) } : {}),      // [ch10]
     ...(xp.opened(st) || (Array.isArray(st.contracts) && st.contracts.some((c) => c && c.kind === 'export')) ? { xport: xp.view(st) } : {}),      // [ch8]
     ...(Array.isArray(st.contracts) && st.contracts.length ? (() => { const pv = partnership.view(st); return pv.active || pv.proposals.length ? { partnership: pv } : {}; })() : {}),

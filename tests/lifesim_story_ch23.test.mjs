@@ -70,7 +70,7 @@ const needsOf = (ev) => [...((ev.when && ev.when.need) || []), ...ev.choices.fla
   const withFollow = (list) => list.filter((e) => e.choices.some((c) => follows(c).length)).length;
   ok(withFollow(BASE2) * 3 >= BASE2.length && withFollow(BASE3) * 3 >= BASE3.length, `A at least a third of the base events of each chapter have a delayed follow-up (${withFollow(BASE2)}/${BASE2.length}, ${withFollow(BASE3)}/${BASE3.length})`);
   const roleIds = [...ROLES, ...LATER_ROLES].map((r) => r.id);
-  const VOCAB = ['if', 'rel', 'trust', 'mem', 'flag', 'unflag', 'time', 'energy', 'out', 'in', 'lend', 'repay', 'writeoff', 'invest', 'grant', 'payout', 'dividend', 'meet', 'leave', 'back', 'oppEnd', 'follow', 'ptn', 'hom', 'exp', 'fam', 'sup', 'rec', 'fx', 'fr', 'sc'];     // [ch13] fx; [ch11] rec; [life-ch] ptn: chapter 4 asks the partnership module (ctx.partner) — covered by tests/lifesim_ch4.test.mjs
+  const VOCAB = ['if', 'rel', 'trust', 'mem', 'flag', 'unflag', 'time', 'energy', 'out', 'in', 'lend', 'repay', 'writeoff', 'invest', 'grant', 'payout', 'dividend', 'meet', 'leave', 'back', 'oppEnd', 'follow', 'ptn', 'hom', 'exp', 'fam', 'sup', 'rec', 'fx', 'fr', 'sc', 'vo'];     // [ch13] fx; [ch11] rec; [life-ch] ptn: chapter 4 asks the partnership module (ctx.partner) — covered by tests/lifesim_ch4.test.mjs
   const USED = new Set();
   const sample = life(11, { bg: 'middle', tpl: 'm2' }, 3);
   sample.job = { id: 'service', gross: 720000, since: 0, raises: 0, ending: false }; sample.story.people.partner.met = true; sample.story.people.employer.present = true;

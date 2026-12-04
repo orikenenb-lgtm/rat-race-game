@@ -269,6 +269,29 @@ export const ECON = Object.freeze({
       exit: { saleBp: 10000, feeBp: 300 },
       goal: { months: 12, revBp: 40000, altBp: 15000 },
     },
+    // chapter 17 (sim/volatile.js): a branch in a high-inflation economy with capital controls (the real). GAME ASSUMPTIONS, not law or advice; every amount is relative to the household's own month (`unit`).   [ch17]
+    //   rate    the real in ppm of agorot per centavo at the opening (a hashed band), then a hashed monthly path that follows part of the inflation gap (passBp), has its own noise and a rare jump (more often down); never below floorBp of the start
+    //   infl    monthly price rise in bp: a level per `phase` months (a hashed walk over `levels`) plus a hashed wobble; the cost index is its running product
+    //   open    the branch: real sales at the opening prices (salesBp of the unit), the cost of opening it (setupBp, never comes back), goods / staff as a share of those sales (both follow the price index), overhead at home, tax on the NOMINAL profit, spread of a conversion
+    //   price   a price list that does not move by itself: volume reacts to the real price (elasBp), repricing costs feeBp of the unit and needs `cool` months between two repricings
+    //   ct      a local customer that takes shareBp of the volume: fixed price for `term` months (more volume, the price stays) or linked to the index with a lag (less volume)
+    //   ctl     capital controls: a monthly limit (limitBp of the unit, gross), a fee and a transfer tax; a hashed episode (chanceBp a month, more when the real fell) of tight limits or a freeze, announced a month ahead
+    //   dep     an inflation-linked deposit: index + realBp a month, tax on its interest; leaving before `term` costs penBp
+    //   hair    what an arrangement counts of the money stuck in the branch: this share is taken off its value
+    //   parc    customers paying in instalments: shareBp of the month's sales comes in `n` equal nominal instalments, for a little more volume
+    //   goal    the lesson: `months` in a row of a positive REAL profit and at least repBp of the unit sent home in them — or, for a life that keeps its money local, the same months with idle money within idleBp of the month's costs and local savings of altBp of the unit
+    vo: {
+      rate: { band: [560000, 720000, 20000], floorBp: 2500, noiseBp: 160, passBp: 8500, jumpBp: 350, jumpSize: 600, upBp: 120, upSize: 400, ilsBp: 20 },
+      infl: { levels: [60, 100, 150, 230], phase: 6, noiseBp: 30 },
+      open: { salesBp: 28000, setupBp: 40000, goodsBp: 5000, runBp: 2300, homeBp: 300, taxBp: 3000, spreadBp: 150, ramp: [5000, 7500, 9000], seasonBp: 600, lawyerBp: 300, exitBp: 8000, exitFeeBp: 300 },
+      price: { elasBp: 22000, volMin: 4000, volMax: 14000, feeBp: 120, cool: 2, plusBp: 600 },
+      ct: { shareBp: 3000, feeBp: 300, fixed: { volBp: 1500, term: 6 }, linked: { volBp: 700, lag: 2, term: 12 } },
+      ctl: { limitBp: 8000, feeBp: 200, taxBp: 380, chanceBp: 450, pressBp: 800, fall: 1000, look: 6, tightBp: 5000, freezeBp: 4000, dur: [2, 3], sweepMax: 2 },
+      dep: { realBp: 40, taxBp: 1500, term: 6, penBp: 300 },
+      hair: { bp: 3000 },
+      parc: { shareBp: 4000, n: 3, volBp: 800 },
+      goal: { months: 12, repBp: 30000, idleBp: 11000, altBp: 40000, priceMonths: 6, priceBand: 900, holdMonths: 6 },
+    },
     // chapter 9 (sim/family.js, sim/family_cost.js): a household with a child. GAME ASSUMPTIONS, not law or advice; the shekel amounts are in shekels (indexed to prices), the rest relative to the household's own month (`unit`).   [ch9]
     //   bands   the child's monthly cost by age in months (`to` = the first month of the next band): a baby, daycare, kindergarten, school; `blocks` = the time blocks the child takes from the month;  lifeBp = by lifestyle
     //   leave   parental leave: up to `maxMonths` months, booked while the child is younger than `maxAge` months, from next month; the pay slip is `payBp` of the usual gross in those months (reduced income, no illness)

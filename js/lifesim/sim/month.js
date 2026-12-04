@@ -42,6 +42,7 @@ import * as sp from './supply.js';                                // [ch10]
 import * as rc from './recession.js';                            // [ch11]
 import * as fxm from './fx.js';
 import * as scm from './scale.js';                                    // [ch15]
+import * as vom from './volatile.js';                                 // [ch17]
 import * as frm from './franchise.js';                                 // [ch14]                                 // [ch13]
 import { milestones } from '../advisor.js';
 import { stepMarket, stepFund, draw } from './invest.js';
@@ -148,6 +149,8 @@ function storyCtx(st, choice, rec, card, followUp) {
     // v1.10 — chapter 13: the third currency (sim/fx.js). A card can open the line to London (`open`: 'a' | 'b'), ask for the UK supplier (`uk`) or set the limit on the open exposure (`limit`, bp of one invoice). Hedges, conversions and closing the line are board decisions only.   [ch13]
     // v1.11 — chapter 14: a name that is someone else's (sim/franchise.js). A card can set the standard the unit is kept to (`std`: 'full' | 'lean'), check the references of the operator who asks for the concept (`check`) or turn an offer down (`skip`, `opskip`). Signing, renewing, leaving and the operator's audit are board decisions only.   [ch14]
     // v1.12 — chapter 15: a big market (sim/scale.js). A card can set the legal reserve (`legal`: 0 | 200 | 500 bp of the sales), answer a claim (`claim`: 'settle' | 'fight') or turn the investor's offer down (`skipinv`). Steps, loans, investors, distributors, buying back and selling are board decisions only.   [ch15]
+    // v1.13 — chapter 17: a volatile market (sim/volatile.js). A card can set a new price list (`reprice`: 'cpi' | 'plus'), the standing share of local money sent home each month (`sweep`: 0 | 2500 | 5000 bp), whether the supplier is paid in dollars (`usd`: 0 | 1) or customers pay in instalments (`parc`: 0 | 1). Opening the branch, contracts, transfers, deposits and the sale are board decisions only (propose → confirm).   [ch17]
+    vo: Object.freeze({ reprice: (mode) => vom.reprice(st, mode === 'plus' ? 'plus' : 'cpi'), sweep: (bp) => vom.sweepSet(st, Number(bp) | 0), usd: (v) => vom.setFlag(st, 'usd', Number(v) ? 1 : 0), parc: (v) => vom.setFlag(st, 'parc', Number(v) ? 1 : 0) }),
     sc: Object.freeze({ legal: (bp) => scm.legalSet(st, Number(bp) | 0), claim: (mode) => scm.claimAnswer(st, mode === 'fight' ? 'fight' : 'settle'), skipinv: () => scm.skipInv(st) }),
     fr: Object.freeze({ std: (mode) => frm.setStd(st, mode === 'lean' ? 'lean' : 'full'), check: () => frm.licCheck(st), skip: () => { const w = frm.stateOf(st); return w ? frm.skip(st, w.n) : { ok: false }; }, opskip: () => frm.licSkip(st) }),
     fx: Object.freeze({ open: (size, uk) => fxm.open(st, size === 'b' ? 'b' : 'a', !!uk), uk: () => fxm.setUk(st, true), limit: (bp) => fxm.setLimit(st, Number(bp)), keep: (mode) => fxm.setKeep(st, mode === 'keep' ? 'keep' : 'convert') }),

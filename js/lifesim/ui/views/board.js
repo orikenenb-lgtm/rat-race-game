@@ -7,6 +7,7 @@ import { renderStoryCard } from './story.js';
 import { trackName, pct, TRACK_TEXT, MONTHS_NAME } from '../../content/home.js';          // [ch7]
 import { eur, PACK_LINE, SHIP_LINE, SHIP_NAME, HEDGE_LINE, LC_LINE } from '../../content/export.js';          // [ch8]
 import { gbp, rateText as gbpRate, LIMIT_NAME, KEEP_NAME } from '../../content/fx.js';          // [ch13]
+import { LIMIT_NAME as VO_LIMIT, CT_NAME as VO_CT, pc as voPc, rateText as voRate, brl as voBrl } from '../../content/volatile.js';          // [ch17]
 import { FIN_NAME as SC_FIN, LEVEL_NAME as SC_LEVEL, KIND_CLAIM as SC_CLAIM, pc as scPc, rateText as scRate } from '../../content/scale.js';          // [ch15]
 import { SIZE_NAME as FR_SIZE, TERR_NAME as FR_TERR, STD_NAME as FR_STD, pc as frPc, aed as frAed } from '../../content/franchise.js';          // [ch14]
 import { SIZE_LINE, TERMS_LINE, SHIP_LINE as SP_SHIP_LINE, HEDGE_LINE as SP_HEDGE_LINE } from '../../content/supply.js';          // [ch10]
@@ -297,6 +298,33 @@ function sidePanels(ctx, bv) {
         h('div', { class: 'acts' }, [0, ...sv.legal.levels].map((b) => h('button', { k: 'sc-legal-' + b, disabledWhy: why, act: sv.legal.bp === b ? null : act('sc-set', { what: 'legal', value: b }) }, (b ? scPc(b) : 'בלי קרן') + (sv.legal.bp === b ? ' (עכשיו)' : '') + '…')), sv.legal.bal > 0 ? h('button', { k: 'sc-release', class: 'ls-link', disabledWhy: why, act: act('sc-set', { what: 'release' }) }, 'להחזיר את הקרן לחשבון…') : null)) : null,
       sv.live && sv.exit ? h('div', { class: 'acts' }, h('button', { k: 'sc-exit', class: 'ls-link', disabledWhy: why || sv.exit.why, act: ready && sv.exit.can ? () => ctx.propose('sc-set', { what: 'exit' }) : null }, 'למכור את הפעילות בארה"ב…')) : null,
       sv.count.run > 0 || sv.count.alt > 0 || sv.result !== 0 ? h('p', { class: 'note' }, 'ספירה: ', num(Math.max(sv.count.run, sv.count.alt)), ' מתוך ', num(sv.count.need), ' חודשים ברצף · התוצאה של הפעילות עד עכשיו, אחרי הקמה, ריבית, עמלות, מס ודרישות: ', money(sv.result), '.') : null));
+  }
+  if (bv.vo && bv.vo.on) {                                              // [ch17] chapter 17: a volatile market — the branch, its price list against the index, the local money, the limit on sending it home, the deposit, and the two profits
+    const vv = bv.vo, why = why0(ready), cn = vv.can, L0 = vv.limit, last = vv.last, go = (what, value) => (ready ? () => ctx.propose('vo-set', { what, value }) : null), btn = (k, label, ok, what, value, wy) => h('button', { k, class: 'ls-link', disabledWhy: why || (ok ? null : wy), act: ready && ok ? () => ctx.propose('vo-set', { what, value }) : null }, label + '…');
+    out.push(h('section', { class: 'ls-panel ls-vo', 'aria-labelledby': 'lsVoH', id: 'lsVo' },
+      h('h2', { id: 'lsVoH' }, 'שוק תנודתי'),
+      h('p', null, vv.sold ? 'הסניף בברזיל נמכר' : vv.live ? 'סניף בברזיל' : 'עוד אין סניף בברזיל', ' · ', voRate(vv.rate), ' · המחירים עלו החודש ב־', voPc(vv.infl)),
+      h('p', { class: 'note' }, 'המכירות והעלויות בריאלים. מחירון שלא מעדכנים נשחק, ריאלים שעומדים קונים פחות מחודש לחודש, וכל העברה לישראל עוברת תקרה, עמלה ומס.'),
+      !vv.live && !vv.sold ? h('div', null, h('h3', null, 'לפתוח סניף'), vv.sheets.open ? h('ul', { class: 'ls-lines' }, vv.sheets.open.map((t) => h('li', null, t))) : h('p', null, cn.why), h('div', { class: 'acts' }, h('button', { k: 'vo-open', disabledWhy: why || (cn.open ? null : cn.why), act: ready && cn.open ? () => ctx.propose('vo-open', {}) : null }, 'לפתוח סניף…'))) : null,
+      vv.live ? h('div', null,
+        h('h3', null, 'שני רווחים'),
+        last ? h('p', null, 'החודש האחרון — רווח נקוב ', money(last.nomIls), ' · רווח ריאלי ', money(last.realIls), ' · מרווח ריאלי ', voPc(last.margin), '. הנקוב הוא מה שהספרים אומרים; הריאלי אחרי מה שהאינפלציה לקחה מכסף שעמד.') : h('p', null, 'עוד אין חודש מלא.'),
+        vv.trailing.n > 1 ? h('p', { class: 'note' }, 'ב־', num(vv.trailing.n), ' החודשים האחרונים: נקוב ', money(vv.trailing.nom), ' · ריאלי ', money(vv.trailing.real)) : null,
+        h('h3', null, 'מחירון'),
+        h('p', null, 'המחירון עומד על ', voPc(vv.rp), ' מהמדד (100% = מרווח כמו בפתיחה) · עודכן לפני ', num(vv.plAgo), ' חודשים'),
+        h('div', { class: 'acts' }, btn('vo-cpi', 'לעדכן לפי המדד', cn.cpi, 'reprice', 'cpi', cn.whyPrice), btn('vo-plus', 'לעדכן מעל המדד', cn.plus, 'reprice', 'plus', cn.whyPrice)),
+        h('h3', null, 'לקוח מקומי'),
+        vv.ct ? h('p', null, VO_CT[vv.ct.kind], ' · עוד ', num(vv.ct.left), ' חודשים') : h('div', { class: 'acts' }, btn('vo-fixed', 'חוזה במחיר קבוע', cn.fixed, 'contract', 'fixed', cn.whyCt), btn('vo-linked', 'חוזה צמוד למדד', cn.linked, 'contract', 'linked', cn.whyCt)),
+        h('h3', null, 'הכסף בסניף'),
+        h('p', null, 'במזומן ', voBrl(vv.cash.brl), ' (שווים ', money(vv.cash.ils), ')', vv.dep ? ' · בהפקדה צמודה ' + voBrl(vv.dep.brl) + ' (שווים ' + money(vv.dep.ils) + ')' + (vv.dep.left > 0 ? ', משיכה בלי קנס בעוד ' + vv.dep.left + ' חודשים' : ', אפשר למשוך בלי קנס') : '', ' · הועבר הביתה עד עכשיו ', money(vv.sent)),
+        h('p', null, VO_LIMIT[L0.state], ' · נשאר החודש להעברה ', money(L0.left), ' מתוך ', money(L0.gross), L0.notice ? ' · הודעה לחודש הבא: ' + (L0.notice.kind === 'freeze' ? 'העברות מוקפאות' : 'תקרה מצומצמת') : ''),
+        h('div', { class: 'acts' }, btn('vo-rep-a', 'להעביר הביתה רבע', cn.repA, 'rep', 'a', cn.whyRep), btn('vo-rep-b', 'להעביר הביתה חצי', cn.repB, 'rep', 'b', cn.whyRep), btn('vo-rep-all', 'להעביר הביתה הכול', cn.repAll, 'rep', 'all', cn.whyRep)),
+        h('div', { class: 'acts' }, btn('vo-dep-a', 'להפקיד רבע', cn.depA, 'dep', 'a', 'אין ריאלים במזומן'), btn('vo-dep-b', 'להפקיד חצי', cn.depB, 'dep', 'b', 'אין ריאלים במזומן'), btn('vo-dep-all', 'להפקיד הכול', cn.depAll, 'dep', 'all', 'אין ריאלים במזומן'), vv.dep ? btn('vo-wdr', 'למשוך מההפקדה', cn.wdr, 'wdr', null, 'אין הפקדה') : null),
+        h('div', { class: 'acts' }, btn('vo-inj-a', 'להעביר לסניף חצי חודש', cn.injA, 'inject', 'a', cn.whyInj), btn('vo-inj-b', 'להעביר לסניף חודש', cn.injB, 'inject', 'b', cn.whyInj)),
+        h('div', { class: 'acts' }, [0, 2500, 5000].map((b) => h('button', { k: 'vo-sweep-' + b, class: 'ls-link', disabledWhy: why, act: vv.sweep === b ? null : go('sweep', b) }, (b ? 'כל חודש הביתה ' + voPc(b) : 'בלי העברה קבועה') + (vv.sweep === b ? ' (עכשיו)' : '') + '…'))),
+        h('div', { class: 'acts' }, btn('vo-usd', vv.usd ? 'לחזור לתשלום לספק בריאלים' : 'תשלום לספק לפי הדולר', true, 'usd', vv.usd ? 0 : 1), btn('vo-parc', vv.parc ? 'להפסיק תשלומים ללקוחות' : 'לאפשר תשלומים ללקוחות', true, 'parc', vv.parc ? 0 : 1)),
+        h('div', { class: 'acts' }, btn('vo-exit', 'למכור את הסניף', cn.exit, 'exit', null, 'אין סניף')),
+        vv.count.run > 0 || vv.count.alt > 0 || vv.result !== 0 ? h('p', { class: 'note' }, 'ספירה: ', num(Math.max(vv.count.run, vv.count.alt)), ' מתוך ', num(vv.count.need), ' חודשים ברצף של רווח ריאלי חיובי · הועבר בשרשרת ', money(vv.count.rep), ' מתוך ', money(vv.count.repNeed), ' · התוצאה עד עכשיו, אחרי הקמה, עמלות ומס: ', money(vv.result), '.') : null) : null));
   }
   if (bv.fr && bv.fr.on) {                                              // [ch14] chapter 14: a name that is someone else's — the offer, the unit's standards and audits, the renewal, the operator of the player's own concept, the dirham
     const fv = bv.fr, why = why0(ready), un = fv.unit, op = fv.oper, act = (n, args) => (ready ? () => ctx.propose(n, args) : null), of = fv.offer;
