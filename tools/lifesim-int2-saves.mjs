@@ -77,6 +77,9 @@ export function saves() {
   // 3g. [ch17] the manager who asks to reprice: the branch's manager at the table of the meeting room (cast entry local-m, aged hero). Left out where chapters 5, 6, 12, 16 are not built.
   if (L.chapters && [5, 6, 12, 13, 14, 15, 16, 17].every(k => L.chapters.chapterOf(k, 6) && L.chapters.chapterOf(k, 6).status === 'built')) { const st = openCh(life(96, { bg: 'middle', tpl: 'm2', gender: 'n' }, 16), 17); capital(st, 9000000);
     put('meet_vo', table(st, 'c17_manager_reprice'), 'meet-room: "המנהל של הסניף בברזיל" in chapter 17 (the local manager, the aged hero)'); }
+  // 3h. [ch18] the supplier's representative who asks for five years: the long-term supplier at the table of the meeting room (cast entry buyer-m, aged hero). Left out where chapters 5, 6, 12, 16 are not built.
+  if (L.chapters && [5, 6, 12, 13, 14, 15, 16, 17, 18].every(k => L.chapters.chapterOf(k, 6) && L.chapters.chapterOf(k, 6).status === 'built')) { const st = openCh(life(97, { bg: 'middle', tpl: 'm2', gender: 'n' }, 16), 18); capital(st, 9000000);
+    put('meet_ql', table(st, 'c18_supplier_five_years'), 'meet-room: "הספק היפני מבקש חמש שנים" in chapter 18 (the long-term supplier, the aged hero)'); }
   // 4. Lisbon: the written offer for a life that flew there (variant `saw`), one life per form of the player (the aged model of that form)
   for (const g of ['m', 'f', 'n']) {
     const st = openCh(life(80 + ['m', 'f', 'n'].indexOf(g), { bg: 'middle', tpl: 'm1', gender: g }, 16), 3); capital(st, 2000000);
