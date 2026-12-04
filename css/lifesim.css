@@ -219,6 +219,7 @@ dialog.ls-dialog::backdrop{background:rgba(20,10,0,.55)}
 .b-side{background:var(--gold)}
 .b-people{background:var(--pink)}
 .b-family{background:var(--teal,#2a9d8f)}
+.b-remote{background:var(--indigo,#5c6bc0)} /* [ch20] */
 .b-free{background:var(--paper);border-style:dashed!important}
 .ls-stepper{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-2);padding:var(--sp-2) 0;border-bottom:1px dashed var(--line)}
 .ls-stepper-nm{flex:1 1 180px}
