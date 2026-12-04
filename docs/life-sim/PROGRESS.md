@@ -1031,3 +1031,11 @@ Worktree `/home/claude/wt-life-ch`. No chapter content; not pushed, no PR, not d
 - Story: 14 base + 5 follow-ups (`events/ch13_*.js`), condition `fx:<name>`, number `fxRun`, effect `{fx:[…]}` (CONTRACT-story v1.10).
 - 3D: three cards in the meeting room, aged hero; London buyer `local-m`, bank desk `partner-m`. No new model.
 - Tests: tests/lifesim_ch13.test.mjs (224); balance in 03-ECONOMY. Gaps: chapters 5, 6, 12 stand-ins; the int2 e2e save exists only where those are built; ceiling offered per invoice only.
+
+## life-ch14 — chapter 14 "זיכיון" (branch `work/life-ch14` from `work/life-ch13`, rules 6; not pushed, flag `lifesim` still off)
+
+- Engine `sim/franchise.js` (state `world.fr`, clock item `fr-month`): a franchise bought from a brand owner (entry, fit-out, royalty, levy, mandatory goods, territory clause, term, renewal at higher royalty, owner's financing) and a concept licensed out to an operator (entry fee, royalties, support, brand risk); contract kinds `franchise` / `franchisee`; all through the ledger (kinds franchise-*); dirham pegged to the dollar (AED = USD / 3.6725).
+- Audits every 6 months (hash of contract and month, so no re-roll): fail → fine, two in a row → termination; royalty unpaid 3 months → exit with penalty. Words in content/franchise.js; board square `fr` (square 19), panel `ls-fr`.
+- Goals `content/chapters/ch14.js`: 6, need 5, `must` = `frstand`. Story: 14 base + 5 follow-ups (`events/ch14_*.js`), condition `fr:<name>`, number `frRun`, effect `{fr:[…]}` (CONTRACT-story v1.11).
+- 3D: three cards in the meeting room (aged hero; brand owner `buyer-m`, lawyer `realtor-f`, operator `local-m`). No new model.
+- Tests: tests/lifesim_ch14.test.mjs (175); balance in 03-ECONOMY. Gaps: chapters 5, 6, 12 stand-ins; the int2 save `meet_fr` exists only where those are built.
