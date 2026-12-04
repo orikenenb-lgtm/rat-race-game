@@ -375,10 +375,12 @@ function fxStep(st, style, mem) {
   }
   if (!f.line.on) return;
   const lim = f.line.limit || 10000;
-  if (style === 'cautious' || style === 'steady') {                                  // hedge the side the net exposure leans to, until it is well inside the limit
+  if (style === 'cautious' || style === 'steady') {                                  // hedge the side the exposure that will be carried through the month leans to, until it is inside the limit (cautious: well inside)
+    const open = (r) => f.hed.some((h) => h.ref === r && h.open), V = Math.max(1, f.line.V);
+    const carry = () => { const inv = f.inv.filter((i) => i.due > f.k + 1 && !open('i' + i.id)), pay = f.pay.filter((p) => p.due > f.k + 1 && !open('p' + p.id)), g = inv.reduce((t, i) => t + i.gbp, 0) + f.acct.gbp - pay.reduce((t, p) => t + p.gbp, 0); return { g, bp: Math.floor(Math.abs(g) * FX.spot(st) / 1000000 * 10000 / V), inv, pay }; };
     for (let n = 0; n < 6; n++) {
-      const ex = FX.exposure(st); if (ex.bp * 10 <= lim * (style === 'cautious' ? 5 : 9)) break;
-      const list = ex.gbp > 0 ? f.inv.map((i) => 'i' + i.id) : f.pay.map((p) => 'p' + p.id), ref = list.find((r) => !f.hed.some((h) => h.ref === r && h.open) && !FX.hedgeQuote(st, r, 'f').reason); if (!ref) break;
+      const c = carry(); if (c.bp * 10 <= lim * (style === 'cautious' ? 3 : 9)) break;
+      const list = (c.g > 0 ? c.inv.map((i) => 'i' + i.id) : c.pay.map((p) => 'p' + p.id)).reverse(), ref = list.find((r) => !FX.hedgeQuote(st, r, 'f').reason); if (!ref) break;
       FX.hedge(st, ref, 'f'); mem.fxh = (mem.fxh || 0) + 1;
     }
     return;

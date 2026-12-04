@@ -260,7 +260,7 @@ function onMonth(st, it) {
   w.hed = w.hed.filter((h) => h.open || h.day >= st.clock.day - 400);
   const L = w.line;
   if (L && L.on) {                                                                                                  // the measure: what was carried through the month, before the new invoice
-    w.run += 1; const ex = exposure(st), carried = w.inv.length > 0 || w.pay.length > 0 || w.acct.gbp > 0;
+    w.run += 1; const ex = exposure(st); const carried = w.inv.length > 0 || w.pay.length > 0 || w.acct.gbp > 0;
     if (carried) { if (L.limit != null && ex.bp <= L.limit) { w.streak += 1; if (w.streak > w.best) w.best = w.streak; } else w.streak = 0; }
     if (w.run <= C.goal.months && carried && ex.bp > C.goal.altBp) w.over += 1;
     if (w.run === C.goal.months && !w.win) { const res = result(st); w.win = { over: w.over, res, ok: w.over >= C.goal.altOpen && res > 0 }; w.alt = w.win.ok; }

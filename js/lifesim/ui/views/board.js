@@ -252,7 +252,7 @@ function sidePanels(ctx, bv) {
       r.hedge && r.hedge.kind === 'f' && r.canU ? h('button', { k: 'fx-u-' + r.ref, class: 'ls-link', disabledWhy: why, act: act('fx-unwind', { ref: r.ref }) }, ' לסגור מוקדם…') : null);
     out.push(h('section', { class: 'ls-panel ls-fx', 'aria-labelledby': 'lsFxH', id: 'lsFx' },
       h('h2', { id: 'lsFxH' }, 'מטבע שלישי'),
-      h('p', null, fv.phaseText, ' · הליש"ט ', num(fv.rateText), ' ₪', fv.moved < 0 ? ' · ירדה לאחרונה' : fv.moved > 0 ? ' · עלתה לאחרונה' : null),
+      h('p', null, fv.phaseText, ' · הליש"ט ', fv.rateText, ' ₪', fv.moved < 0 ? ' · ירדה לאחרונה' : fv.moved > 0 ? ' · עלתה לאחרונה' : null),
       ln ? h('p', null, h('b', null, 'חשיפה פתוחה'), ': ', num(Math.round(ex.bp / 100)), '% מחשבונית · ', LIMIT_NAME(ln.limit), ex.limit != null ? (ex.within ? ' · בתוך המגבלה' : ' · מחוץ למגבלה') : null,
         ' · ', h('span', null, 'ספירה: ', num(fv.count.streak), ' ברצף, ', num(fv.count.best), ' מתוך ', num(fv.count.need))) : null,
       ln ? h('div', { class: 'acts' }, [null, ...fv.exposure.limits].map((b) => h('button', { k: 'fx-lim-' + (b == null ? 'none' : b), disabledWhy: why, act: ln.limit === b ? null : act('fx-set', { what: 'limit', value: b == null ? 'none' : b }) }, 'מגבלה: ' + LIMIT_NAME(b) + '…'))) : null,
