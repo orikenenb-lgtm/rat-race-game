@@ -373,7 +373,7 @@ function frStep(st, style, mem) {
     if (o) {
       const size = style === 'spender' ? 'b' : style === 'random' && whim(st, 'frs' + o.n) < 0.4 ? 'b' : 'a', terr = style === 'greedy' || (style === 'random' && whim(st, 'frt' + o.n) < 0.5) ? 'open' : 'prot', fin = style === 'spender' || style === 'greedy' || (style === 'random' && whim(st, 'frf' + o.n) < 0.5);
       const q = FR.quote(st, o.n, size, terr, fin);
-      if (q.ok && st.household.cash - q.down >= outgo * (style === 'cautious' ? 8 : style === 'steady' ? 6 : 3)) { if (FR.sign(st, o.n, size, terr, fin).ok) { mem.fru = (mem.fru || 0) + 1; FR.setStd(st, style === 'spender' || style === 'greedy' || (style === 'random' && whim(st, 'frl' + o.n) < 0.5) ? 'lean' : 'full'); } }
+      if (q.ok && st.household.cash - q.down >= outgo * (style === 'cautious' ? 8 : style === 'steady' ? 6 : 3)) { if (FR.sign(st, o.n, size, terr, fin).ok) { mem.fru = (mem.fru || 0) + 1; FR.setStd(st, style === 'spender' || (style === 'greedy' && whim(st, 'frl' + o.n) < 0.35) || (style === 'random' && whim(st, 'frl' + o.n) < 0.5) ? 'lean' : 'full'); } }
       else if (!q.ok && q.reason !== 'cannot-afford' && q.reason !== 'arrangement' && q.reason !== 'busy') FR.skip(st, o.n);
     }
   } else if (u.fr.ren && u.fr.ren.ok === null) { if (style !== 'greedy' && !(style === 'random' && whim(st, 'frr' + u.fr.renewed) < 0.5) && FR.renew(st).ok) mem.frren = (mem.frren || 0) + 1; }

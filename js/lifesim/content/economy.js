@@ -241,8 +241,8 @@ export const ECON = Object.freeze({
     //   goal     the lesson: `months` months in a row under an agreement with every audit passed and the royalty paid, or the other way: an operator who paid the royalty on time `months` months in a row
     fr: {
       rate: { start: 3500000, mid: 3500000, min: 2900000, max: 4300000, pullBp: 350, noiseBp: 220, eurBp: 6000, spreadBp: 120, pegBp: 36725 },
-      size: { mul: { a: 10000, b: 21000 }, T: 24000, goodsBp: 4200, run: 7800, up: { full: 1000, lean: 300 }, ramp: [4000, 6500, 8500], seasonBp: 600 },
-      offer: { max: 6, gap: 2, entry: [30000, 45000, 1000], roy: [500, 800, 50], levy: [150, 300, 50], terms: [36, 48, 60], protBp: 1000, fitout: 10000, penaltyMonths: 6, terr: { from: 10, to: 24, hitBp: 6000, cutBp: 1800 } },
+      size: { mul: { a: 10000, b: 21000 }, T: 24000, goodsBp: 4200, run: 7600, up: { full: 1000, lean: 300 }, ramp: [4000, 6500, 8500], seasonBp: 600 },
+      offer: { max: 6, gap: 2, entry: [20000, 32000, 1000], roy: [500, 800, 50], levy: [150, 300, 50], terms: [36, 48, 60], protBp: 1000, fitout: 8000, penaltyMonths: 6, terr: { from: 10, to: 24, hitBp: 6000, cutBp: 1800 } },
       aud: { every: 6, again: 3, fine: 9000, lean: 3500, full: 400 },
       renew: { royUp: 150, feeBp: 3500, ask: 3 },
       fin: { downBp: 2500, months: 12, premBp: 800 },
