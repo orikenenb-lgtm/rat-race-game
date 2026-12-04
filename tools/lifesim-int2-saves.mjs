@@ -7,12 +7,14 @@
 import * as L from '../js/lifesim/index.js';
 import * as Story from '../js/lifesim/story.js';
 import { storyPlace } from '../js/lifesim/story_place.js';
+import { WORK_CAST } from '../js/lifesim/content/story_places_work.js';
 import { capital } from './lifesim-pilot.mjs';
 import * as PT from '../js/lifesim/sim/partnership.js';
 import * as W from '../tests/lib/lifesim_world.mjs';
 import { startChapter6 } from '../tests/lib/lifesim_ch6_seam.mjs';
 import * as SF from '../js/lifesim/sim/staff.js';
 import * as BR from '../js/lifesim/sim/branch.js';
+import { life as chLife } from './lifesim-chapters.mjs';
 import { fileURLToPath } from 'node:url';
 
 const G = L.game;
@@ -39,9 +41,20 @@ function withJob(jobId, opts, months, from, empG, fresh = []) {
   for (let seed = from; seed < from + 600; seed++) { const st = life(seed, opts, months); if (st.job && !st.job.ending && st.job.id === jobId && st.story.people.employer.g === empG && fresh.every((id) => st.story.seen[id] == null)) return st; }
   throw new Error('int2-saves: no life with the job ' + jobId);
 }
+/** One life played in the real order by the chapters bot until chapter 13 is open; the state (serialized) one month after each chapter in `want` opened. The first (seed, background) that gets there. */
+let PLAYED = null;
+function playedSnapshots(want) {
+  if (PLAYED) return PLAYED;
+  for (let seed = 1; seed <= 80; seed++) for (const bg of ['rich', 'middle']) {
+    const snap = {};
+    chLife(seed, bg, 'mixed', 420, 'cautious', { stop: (st) => { const o = st.world.opened; for (const n of want) if (snap[n] == null && o[n] != null && st.month >= o[n] + 1) snap[n] = L.storage.serialize(st); return want.every((n) => snap[n] != null); } });
+    if (want.every((n) => snap[n] != null)) return (PLAYED = snap);
+  }
+  throw new Error('int2-saves: no played life reached chapter ' + Math.max(...want));
+}
 export function saves() {
   const out = {};
-  const put = (name, st, note, extra = {}) => { const v = viewOf(st); if (!v) throw new Error('int2-saves: ' + name + ' has no place'); out[name] = pack(st, note, { env: v.place.env, cast: v.cast[0].g, person: v.cast[0].name, hero: st.person.gender, ...extra }); };
+  const put = (name, st, note, extra = {}) => { const v = viewOf(st); if (!v) throw new Error('int2-saves: ' + name + ' has no place'); out[name] = pack(st, note, { env: v.place.env, cast: v.cast[0].g, person: v.cast[0].name, hero: st.person.gender, aged: !!v.place.aged, dress: v.place.variant || null, model: v.cast[0].model || (WORK_CAST[v.place.env] && WORK_CAST[v.place.env][v.cast[0].g]) || null, ...extra }); };
   // 1. the café: the shift manager's card in chapter 2 (a shift job whose employer is a woman — the café has one manager model)
   { const st = openCh(withJob('service', { bg: 'middle', tpl: 'm1', gender: 'f' }, 14, 40, 'f', ['c2_team_trial', 'c2_first_contract']), 2); capital(st, 2000000);
     put('cafe_trial', table(st, 'c2_team_trial'), 'work-cafe: "חודש ניסיון" with the shift manager');
@@ -65,18 +78,17 @@ export function saves() {
     const pe = st.story.people.partner; pe.met = true; pe.present = true;
     put('meet_partner_' + g, table(st, 'c4_money_disagree'), 'meet-room: "' + 'שיחה על הרווח' + '" with the partner (' + g + ')');
   }
-  // 3c. chapter 10 [ch10]: the supplier's first call at the table of the meeting room (the supplier is a cast entry of its own, the hero is aged). Needs chapters 5–6 built (the seam of tests/lifesim_ch10.test.mjs):
-  //     on the real table a life cannot be in chapter 10 yet, so this save is made only where the table has them (tools: the scratch copy of the e2e run) and is left out otherwise.
-  if (L.chapters && L.chapters.chapterOf(5, 6) && L.chapters.chapterOf(5, 6).status === 'built') { const st = openCh(life(91, { bg: 'middle', tpl: 'm2', gender: 'n' }, 16), 10); capital(st, 9000000); st.story.flags.sp_email = st.month - 1;
-    put('meet_supplier', table(st, 'c10_first_call'), 'meet-room: "שיחה עם הספק" in chapter 10 (the supplier, the aged hero)'); }
-  // 3d. chapter 12 [ch12]: the first form at the office desk (the accountant, colleague-m), the local consultant (manager-f) and the authority's inspector (local-m) in the meeting room — the hero is aged. Like chapter 10: made only where the table has chapters 5–6.
-  if (L.chapters && L.chapters.chapterOf(5, 6) && L.chapters.chapterOf(5, 6).status === 'built') { const st = openCh(life(91, { bg: 'middle', tpl: 'm2', gender: 'n' }, 16), 12); capital(st, 9000000); st.story.flags.lc_form = st.month - 1;
-    put('meet_consultant', table(st, 'c12_consultant'), 'meet-room: "יועצת שמכירה את המסדרונות" in chapter 12 (the local consultant, the aged hero)');
-    const s2 = openCh(life(92, { bg: 'middle', tpl: 'm2', gender: 'm' }, 16), 12); capital(s2, 9000000); put('office_form', table(s2, 'c12_form'), 'office-open: "הטופס הראשון, בגרמנית" in chapter 12 (the accountant, the aged hero)');
-    const s3 = openCh(life(93, { bg: 'middle', tpl: 'm2', gender: 'f' }, 16), 12); capital(s3, 9000000); put('meet_inspector', table(s3, 'c12_visit', null, ['c12_competitor_note', 'ignore']), 'meet-room: "מבקר בלי הודעה" in chapter 12 (the inspector, the aged hero)'); }
-  // 3d. chapter 13 [ch13]: the London buyer pays in pounds at the table of the meeting room (cast entry local-m, the hero is aged). Needs chapters 5, 6 and 12 built too (a life in chapter 13 has played them): left out where the table lacks them (this branch; the seam of tests/lifesim_ch13.test.mjs).
-  if (L.chapters && [5, 6, 12, 13].every(k => L.chapters.chapterOf(k, 6) && L.chapters.chapterOf(k, 6).status === 'built')) { const st = openCh(life(93, { bg: 'middle', tpl: 'm2', gender: 'n' }, 16), 13); capital(st, 9000000);
-    put('meet_fx', table(st, 'c13_buyer_pays'), 'meet-room: "הקונה מלונדון" in chapter 13 (the UK buyer, the aged hero)'); }
+  // 3c. [ch7] [ch8] [ch10] [ch11] [ch12] [ch13] the late chapters on the REAL chapter table: one life PLAYED by the chapters bot (tools/lifesim-chapters.mjs, real order 4 → 13, nothing opened by hand) is
+  //     snapshotted in the first month after each chapter opened; the card goes on the table of that snapshot. `problems()` accepts them because the life really opened every chapter before.
+  { const snap = playedSnapshots([7, 8, 10, 11, 12, 13]), at = (n) => L.storage.parse(snap[n]).state;
+    put('home_viewing', table(at(7), 'c7_open_house'), 'home-new, dressed as a viewing: "בית פתוח" in chapter 7 (the agent; a life that played chapters 4–6)');
+    put('meet_video', table(at(8), 'c8_video_call'), 'meet-room: "שיחה בווידאו" in chapter 8 (the client abroad; a life that played chapters 4–7)');
+    put('meet_supplier', table(at(10), 'c10_first_call'), 'meet-room: "שיחה עם הספק" in chapter 10 (the supplier, the aged hero; a life that played chapters 4–9)');
+    put('meet_bank', table(at(11), 'c11_bank_calls'), 'meet-room: the bank adviser calls in chapter 11 (a life that played chapters 4–10)');
+    put('meet_consultant', table(at(12), 'c12_consultant'), 'meet-room: "יועצת שמכירה את המסדרונות" in chapter 12 (the local consultant, the aged hero)');
+    put('office_form', table(at(12), 'c12_form'), 'office-open: "הטופס הראשון, בגרמנית" in chapter 12 (the accountant, the aged hero)');
+    put('meet_inspector', table(at(12), 'c12_visit', null, ['c12_competitor_note', 'ignore']), 'meet-room: "מבקר בלי הודעה" in chapter 12 (the inspector, the aged hero)');
+    put('meet_fx', table(at(13), 'c13_buyer_pays'), 'meet-room: "הקונה מלונדון" in chapter 13 (the UK buyer, the aged hero; a life that played chapters 4–12)'); }
   // 4. Lisbon: the written offer for a life that flew there (variant `saw`), one life per form of the player (the aged model of that form)
   for (const g of ['m', 'f', 'n']) {
     const st = openCh(life(80 + ['m', 'f', 'n'].indexOf(g), { bg: 'middle', tpl: 'm1', gender: g }, 16), 3); capital(st, 2000000);
