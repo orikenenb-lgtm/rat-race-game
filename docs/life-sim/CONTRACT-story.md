@@ -310,3 +310,7 @@ those are board decisions (`home-buy`, `home-refi`, `home-sell`, …) with a pro
 ## 21. Addendum v1.15 — the centre, chapter 19 (no schema change; nothing above changed)
 
 No new effect: the cards of chapter 19 only read the holding. Conditions `hd:<name>` (js/lifesim/story.js `hdTest`): `none`, `on`, `closed`, `sub`, `nosub`, `eu`, `uk`, `br`, `nobr`, `low` (an entity under its buffer), `idle`, `trapped`, `frozen`, `central`, `loan`, `line`, `dep`, `profit`, `loss`, `cash`, `owed`. All transfers are board decisions (`hd-set`, propose → confirm → apply, sim/holding.js); a card never moves money.
+
+## 22. Addendum v1.16 — the cycle, chapter 21 (no schema change; nothing above changed)
+
+No new effect. Conditions `cy:<name>` (js/lifesim/story.js `cyTest`): `none`, `on`, `closed`, `boom`, `down`, `quiet`, `full`, `fund`, `rule`, `norule`, `fixed`, `var`, `big`, `contract`, `free`, `loss`, `profit`, `owed`, `phase`, `past`, `young`. All money moves are board decisions (`cy-set`, propose → confirm → apply, sim/cycle.js); a card never moves money.

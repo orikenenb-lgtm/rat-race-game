@@ -183,7 +183,7 @@ function stepLine(st, w) {
   const avg3 = Math.floor(h.slice(-3).reduce((s, x) => s + x[1], 0) / Math.min(3, h.length)), varOk = w.prem === 'use' && w.lab === 'contr';
   if (!w.ph && avg3 < C.goal.downBp) w.ph = { from: st.month, am0: w.am, n: 0, rule: true, bill: true, loss: false, vr: true };
   if (w.ph) { const P = w.ph; P.n += 1; P.rule = P.rule && ruleOk; P.bill = P.bill && !missed; P.loss = P.loss || res < 0; P.vr = P.vr && varOk;
-    if (avg3 >= C.goal.upBp) { if (P.n >= C.goal.minM && P.am0 >= 3) { w.downs += 1; if (P.rule && P.bill) { w.mainOk += 1; w.done = 1; } if (P.vr && !P.loss && P.bill) { w.altOk += 1; w.done = 1; } } w.ph = null; } }
+    if (avg3 >= C.goal.upBp) { if (P.n >= C.goal.minM && P.am0 >= C.goal.warmM) { w.downs += 1; if (P.rule && P.bill) { w.mainOk += 1; w.done = 1; } if (P.vr && !P.loss && P.bill) { w.altOk += 1; w.done = 1; } } w.ph = null; } }
   w.last = { m: st.month, d, rev: revI - feeR, cost: costI + feeC, res, vol: E.vol, cap: E.cap, sold: E.cap > 0 ? Math.floor(E.vol * 10000 / E.cap) : 0, missed, ruleOk, fund: fv, need, contract: !!w.contract };
 }
 function onMonth(st, it) {

@@ -1473,3 +1473,11 @@ Record: `docs/life-sim/data/chapters-200-r6.json`. 180 months (not 144) so a lif
 - Known gaps: careful middle is above 70 on career+, business, mixed (cautious acts every month); steady poor is below 40 on career, career+ and mixed; greedy middle is below 25 on career+.
 - Levers if tuned later: `needBp`, `idleBp`, `marginBp`, `homeUnits`, and the `hdStep` policy in `tools/lifesim-chapters.mjs`.
 - Freeze and trapped cash are proven in the tests (section F/G of `lifesim_ch19.test.mjs`); the sim policies rarely meet them (freezes 0).
+
+## Chapter 21 "מחזור" balance (`ECON.v6.cy`; 40 seeds, 216 months, story on, `--ch21=on`, chapters 5-20 as stand-ins; middle / poor)
+- Goals: 6, need 4 (`needBp` 6600); must = `cylesson` (one whole down-phase, demand index under 90 % for 8+ months then back over 96 %, with the line running 12+ months before it: reserve at its rule (6 months of normal-month costs) all through and no unpaid bill; or the variable way: rent by use + contractors, no loss month, no unpaid bill).
+- Others: `cyfund` 9 months at the rule, `cyyear` 5 units in 12 months, `cypaid` 1 unit, `reserve`, `sources`.
+- Model: demand = hashed turning points (halves 11-20 months, peaks +22-36 %, troughs -28-42 %) + noise; fixed costs 30 % of a normal month per capacity (lease 9, staff 21), by use 41 %; a step costs 32 % of the unit, sells back 50 %; fund locked 6 months, +0.25 %/month, spread 1 % each way; forward 70 % of a month at -8 %.
+- Completion % (middle / poor): steady career 69/33, career+ 82/72, assets 75/82, business 75/65, mixed 93/93; cautious 67/30, 82/79, 79/80, 83/71, 73/62; greedy (variable way) 84/57, 0/0, 25/0, 10/0, 19/8; random 0-5.
+- Known gaps: careful middle is above 70 on career+, assets, business, mixed; careful/steady poor career is 30-33 (under 40); greedy is under 25 on career+, assets poor, business, mixed. Levers: `needBp`, `yearUnits`, `minM`/`warmM`, and the `cyStep` policy in `tools/lifesim-chapters.mjs`.
+- Exploit probes (tests J): capacity buy/sell and deposit/withdraw loops lose; the path is a hash of (seed, month of opening), the screen carries only lived months.

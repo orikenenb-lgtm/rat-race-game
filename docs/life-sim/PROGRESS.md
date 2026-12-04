@@ -1073,3 +1073,11 @@ Worktree `/home/claude/wt-life-ch`. No chapter content; not pushed, no PR, not d
 - Story: 14 base + 6 follow-ups (`events/ch19_*.js`), condition `hd:<name>` (CONTRACT-story v1.15). 3D: three meeting-room cards (accountant `buyer-m`, bank officer `realtor-f`, mentor), aged hero.
 - Tests: tests/lifesim_ch19.test.mjs; balance in 03-ECONOMY. Gaps: chapters 5, 6, 12, 16 stand-ins; the meeting-room save (`meet_hd`) needs them built.
 - Balance gaps (200 seeds): careful middle 68-86 on some tracks, steady poor 16-43, greedy middle career+ 16; see 03-ECONOMY.
+
+## life-ch21 — chapter 21 "מחזור" (branch `work/life-ch21` from `work/life-ch19`, rules 6; not pushed, flag `lifesim` still off)
+
+- Engine `sim/cycle.js` (state `world.cy`, clock item `cy-month`): an AUD line whose demand follows a hashed multi-year cycle (only lived months are shown); capacity steps, fixed vs variable costs (lease/staff vs by use/contractors), a locked reserve fund (AUD), forward sales at a discount; ledger kinds `cycle`.
+- Interactions: arrangement (no new commitments; fund and capacity count at a haircut), fx book (AUD line), non-bank credit (monthly profit is income); holding cash only read-only (no coupling).
+- Goals `content/chapters/ch21.js`: 6, need 4, `must` = `cylesson`; words `content/cycle.js`; board panel `ls-cy`; square 23 (generic ring); decision `cy-set`.
+- Story: 13 base + 5 follow-ups (`events/ch21_*.js`), condition `cy:<name>` (CONTRACT-story v1.16). 3D: three meeting-room cards (builder `buyer-m`, hotel buyer `realtor-f`, mentor).
+- Tests: tests/lifesim_ch21.test.mjs (153); balance in 03-ECONOMY. Gaps: chapters 5, 6, 12, 16, 20 stand-ins; careful middle above 70 on several tracks; the meeting-room save `meet_cy` needs them built.

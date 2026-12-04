@@ -350,9 +350,9 @@ export const ECON = Object.freeze({
       cyc: { halfM: [11, 20], upBp: [2200, 3600], dnBp: [2800, 4200], noiseBp: 350 },
       ln: { setupBp: 15000, revBp: 11000, capSteps: [10, 16, 6], matBp: 3000, leaseBp: 900, useBp: 1400, staffBp: 2100, contrBp: 2700 },
       cap: { stepBp: 3200, feeBp: 200, saleBp: 5000, swBp: 600, lockM: 3 },
-      fund: { lockM: 6, retBp: 25, wdBp: 50, ruleM: 4, hairBp: 1500, blockBp: 5000 },
+      fund: { lockM: 6, retBp: 25, wdBp: 50, ruleM: 6, hairBp: 1500, blockBp: 5000 },
       fwd: { volBp: 7000, discBp: 800, maxBp: 7500, terms: [6, 12] },
-      goal: { yearUnits: 3, paidUnits: 1, fundMonths: 6, downBp: 9000, upBp: 9600, minM: 5, ruleMonths: 6 },
+      goal: { yearUnits: 5, paidUnits: 1, fundMonths: 9, downBp: 9000, upBp: 9600, minM: 8, warmM: 12, ruleMonths: 6 },
     },
     // chapter 9 (sim/family.js, sim/family_cost.js): a household with a child. GAME ASSUMPTIONS, not law or advice; the shekel amounts are in shekels (indexed to prices), the rest relative to the household's own month (`unit`).   [ch9]
     //   bands   the child's monthly cost by age in months (`to` = the first month of the next band): a baby, daycare, kindergarten, school; `blocks` = the time blocks the child takes from the month;  lifeBp = by lifestyle
