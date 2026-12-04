@@ -201,11 +201,26 @@ async def sec_rules4(b):
               f'rules4 {vp["width"]}: a life on rules 4 with the café card on the table gets the plain card and no 3D download')
         await ctx.close()
 
+async def sec_played(b):
+    # [life-ch] the late-chapter saves are lives PLAYED through the real chapter table (nothing opened by hand): each card sits in its own chapter, the
+    # chapter opened at least a month before, all earlier chapters opened in order — and the month each opened in is printed (the pacing signal).
+    CARDS = {'meet_vo': (17, 'c17_manager_reprice'), 'meet_ql': (18, 'c18_supplier_five_years'), 'meet_hd': (19, 'c19_accountant_hub'), 'meet_rm': (20, 'c20_bangalore_pitch'), 'meet_cy': (21, 'c21_boom_double')}
+    months = {}
+    for save, (n, card) in CARDS.items():
+        check(save in SAVES, f'{save}: the save exists (real table, chapter {n})')
+        if save not in SAVES: continue
+        st = json.loads(SAVES[save]['text'])['state']; w = st['world']; op = w['opened']
+        order = [op.get(str(k)) for k in range(4, n + 1)]
+        check(w['chapter'] == n and st['story']['current']['id'] == card, f'{save}: chapter {n} is the chapter played and {card} is on the table')
+        check(all(x is not None for x in order) and order == sorted(order) and st['month'] >= op[str(n)] + 1, f'{save}: chapters 4 to {n} opened in order, at least a month before the card')
+        months[n] = op[str(n)]
+    log('chapter opening months in the played life: ' + json.dumps(months))
+
 async def main():
     os.makedirs(SHOT, exist_ok=True)
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=FB.chrome_args('offline', ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']))
-        for name, fn in [('places', sec_places), ('tap', sec_tap), ('tags', sec_tags), ('fallback', sec_fallback), ('rules4', sec_rules4)]:
+        for name, fn in [('played', sec_played), ('places', sec_places), ('tap', sec_tap), ('tags', sec_tags), ('fallback', sec_fallback), ('rules4', sec_rules4)]:
             if not want(name): continue
             log('--- ' + name)
             try: await fn(b)
