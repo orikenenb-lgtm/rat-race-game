@@ -179,4 +179,7 @@ const rec = (st) => R.stateOf(st);
     eq([a.world.rec, J(a.ledger.entries.map((e) => e.key)) === J(b.ledger.entries.map((e) => e.key)), a.household.cash], [undefined, true, b.household.cash], `M seed ${seed}: a life that never reaches chapter 11 has no record and plays the same with the chapter table or without`); ok(!a.ledger.entries.some((e) => /:rec:/.test(e.key)), 'M and nothing is posted by the chapter');
     eq(J([a.macro.primeBp, a.overdraft.limit]), J([b.macro.primeBp, b.overdraft.limit]), 'M prime and the overdraft limit are untouched'); }
   ok(R.limitFor({ world: {}, month: 1 }, 5000) === 5000 && R.tightBp({ world: {}, month: 1 }, 0) === 10000, 'M with no record the limit and the tightening are the identity'); }
+// the contract's history is capped at ECON.v6.contracts.maxHistory by every writer, 'ask-*' and 'relief' lines too (a 25th row made state.problems() say 'contract … history' in 8 of 210 greedy business lives, ch11, 600 months)
+{ const x = life(33, { shop: true }), M = ECON.v6.contracts.maxHistory; x.contracts.push({ id: 'shop', history: Array.from({ length: M }, (_, i) => [i, 'pay', -100]) }); const c = x.contracts[x.contracts.length - 1]; W11(() => R.ask(x, 'shop')); eq(c.history.length, M, 'C an ask on a full contract history drops the oldest row, not the cap'); ok(c.history[M - 1][1].startsWith('ask-') && c.history[0][0] === 1, 'C and the newest row is the ask');
+  x.contracts.pop(); eq(bad(x), [], 'C healthy'); }
 done();
