@@ -362,12 +362,12 @@ function recStep(st, style, mem) {
   }
 }
 /** [ch13] CHAPTER 13 — what each style does with the line to London (sim/fx.js, FX.view): cautious opens the small line with a UK supplier, sets the smaller limit and fixes the rate on every invoice; steady opens the small line, sets the wider limit and fixes the rate on an invoice only when the exposure is above it;
- *  spender and random open the large line, sit on the pounds and hedge now and then; greedy opens the large line, sets no limit, keeps the pounds and never hedges. */
+ *  spender and random open the large line, sit on the pounds and hedge now and then; greedy opens the small line, sets no limit, keeps the pounds and never hedges. */
 function fxStep(st, style, mem) {
   const w = st.world; if (!w.opened || w.opened[13] == null) return; FX.start(st);
   const f = FX.stateOf(st); if (!f) return;
   if (!f.line) {
-    const outgo = Math.max(1, L.view(st).outgo), size = style === 'cautious' || style === 'steady' ? 'a' : 'b', uk = style === 'cautious';
+    const outgo = Math.max(1, L.view(st).outgo), size = style === 'cautious' || style === 'steady' || style === 'greedy' ? 'a' : 'b', uk = style === 'cautious';
     if (st.household.cash >= outgo * (size === 'a' ? 3 : 5) && !FX.openQuote(st, size, uk).reason) { FX.open(st, size, uk); mem.fxopen = st.month; }
     const lim = { cautious: 5000, steady: 10000, spender: 10000, random: whim(st, 'fxl') < 0.5 ? 10000 : null }[style]; if (f.line && lim != null) FX.setLimit(st, lim);
     if (f.line && style === 'greedy') FX.setKeep(st, 'keep');
