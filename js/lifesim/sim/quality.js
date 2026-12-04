@@ -168,7 +168,7 @@ function amounts(st, w) {
   const b0 = idx(st, w, w.base), V0 = pctBp(pctBp(pctBp(pctBp(b0, ramp), season), dipF), demF);
   const late = !lt && draw(st, 'ql:late:' + k) * 10000 < C.spot.lateBp, V = late ? V0 - pctBp(V0, C.spot.lateLoseBp) : V0;
   let d;
-  if (lt) d = w.ct.k < C.lt.onboard ? C.lt.onboardBp : C.lt.ltBp + Math.floor(draw(st, 'ql:dw:' + k) * (C.lt.wobBp + 1));
+  if (lt) d = w.ct.k < C.lt.onboard ? C.lt.onboardBp : C.lt.ltBp + Math.floor(draw(st, 'ql:dw:' + k) * (C.lt.wobBp + 1)) + (draw(st, 'ql:lbad:' + k) * 10000 < C.lt.badBp ? C.lt.badAdd : 0);
   else { const bad = draw(st, 'ql:bad:' + k) * 10000 < C.spot.badBp; d = C.spot.baseBp + Math.floor(draw(st, 'ql:dw:' + k) * (C.spot.wobBp + 1)) + (bad ? C.spot.badAdd : 0); if (bad) w.badN += 1; }
   const matured = !!w.inv && w.inv.run >= C.inv.lag; if (matured) d = pctBp(d, 10000 - C.inv.cutBp);
   const minV = lt ? pctBp(pctBp(b0, ramp), C.lt.minBp) : 0, short = lt ? Math.max(0, minV - V) : 0, prem = lt ? 10000 + C.lt.priceBp : 10000;
@@ -193,7 +193,7 @@ function stepLine(st, w) {
   w.last = { m: st.month, R, op, net, d: a.d, ret, warr, cred, pen, goods: f.g + f.fee, rep: w.rep, dRep: w.rep - before, late: a.late, lt: a.lt, rate: r, margin: R > 0 ? Math.floor(op * 10000 / R) : 0, trail, matured: a.matured, short: a.short > 0 };
   if (a.lt && w.rep >= C.goal.repBp) { w.run0 += 1; if (w.run0 > w.best) w.best = w.run0; } else w.run0 = 0;
   if (w.run0 >= C.goal.months) w.done = 1;
-  if (w.rt.length >= C.goal.trail && trail <= C.goal.altBp && op > 0) { w.alt0 += 1; if (w.alt0 >= C.goal.months) w.done = 1; } else w.alt0 = 0;
+  if (!a.lt && w.rt.length >= C.goal.trail && trail <= C.goal.altBp && op > 0) { w.alt0 += 1; if (w.alt0 >= C.goal.months) w.done = 1; } else w.alt0 = 0;
   if (R > 0 && w.last.margin >= C.goal.marginBp) { w.mg0 += 1; if (w.mg0 > w.mgBest) w.mgBest = w.mg0; } else w.mg0 = 0;
   if (R > 0 && Math.floor((ret + warr - cred) * 10000 / R) <= C.goal.warrBp) { w.wr0 += 1; if (w.wr0 > w.wrBest) w.wrBest = w.wr0; } else w.wr0 = 0;
   if (w.ct) { w.ct.k += 1; if (w.ct.k >= w.ct.term) { giveBack(st, w, key(st, K, 'ctend'), 0); w.src = 'spot'; hist(st, w, 'ct-end', 0); note(st, 'ql-ct', 'end'); } }
