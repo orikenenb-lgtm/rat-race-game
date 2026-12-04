@@ -182,6 +182,8 @@ export function let_(st, i, idx) {
   post(st, wkey(st, w, 'let'), 'commercial-let', 'נכס מסחרי — שוכר חדש: ' + o.name, [['X:cm:ti', q.ti], ['X:cm:lc', q.lc], ['A:cash', -(q.ti + q.lc) + q.depIls], ['L:cm:deposit', -q.depIls]]);
   st.household.cash += -(q.ti + q.lc) + q.depIls; f.dep += q.depIls; s.voidK = 0; s.wait = 0; w.hn += 1; w.cnt.let += 1; hist(st, w, 'let', q.rent); return { ok: true, id: t.id };
 }
+/** The first empty unit that has a tenant waiting for an answer (null: none). */
+export function firstReady(st) { const c = propOf(st); if (!c) return null; const s = c.cmp.slots.find((x) => !x.tid && x.voidK >= x.wait && st.month >= x.skipM); return s ? s.i : null; }
 export function letSkip(st, i) {
   const c = propOf(st); if (!c) return { ok: false, reason: 'no-prop', text: 'אין נכס מסחרי.' }; const s = c.cmp.slots[i]; if (!s || s.tid) return { ok: true, repeat: true };
   s.n += 1; s.skipM = st.month + X().void.gap; s.voidK = 0; s.wait = waitFor(st, c.cmp, s); W(st).hn += 1; return { ok: true };
