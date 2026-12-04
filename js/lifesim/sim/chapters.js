@@ -39,6 +39,7 @@ import { start as recStart, through as recThrough, ready as recReady, stateOf as
 import { start as fxStart, lessonRun as fxRun, lessonDone as fxDone, paidInvoices as fxPaidN, monthPaid as fxPaid, stateOf as fxState, result as fxResult } from './fx.js';      // [ch13]
 import { start as scStart, lessonRun as scRun, lessonDone as scDone, monthPaid as scPaid, result as scResult, claimsHandled as scClaims, legalHeld as scLegal, months as scMonths, stateOf as scState } from './scale.js';      // [ch15]
 import { start as hdStart, lessonDone as hdDone, marginRun as hdMargin, homeUnits as hdHome, incomeFor as hdIncome, stateOf as hdState, lessonRun as hdRun, result as hdResult } from './holding.js';      // [ch19]
+import { start as cyStart, lessonDone as cyDone, lessonInfo as cyInfo, fundRun as cyFundRun, yearUnits as cyYear, incomeFor as cyIncome, stateOf as cyState, result as cyResult } from './cycle.js';      // [ch21]
 import { start as qlStart, lessonDone as qlDone, marginRun as qlMargin, warrRun as qlWarr, lessonRun as qlRun, incomeFor as qlIncome, stateOf as qlState } from './quality.js';      // [ch18]
 import { start as voStart, lessonRun as voRun, lessonDone as voDone, incomeFor as voIncome, sentLately as voSent, priceRun as voPrice, holdRun as voHold, stateOf as voState } from './volatile.js';      // [ch17]
 import { start as frStart, lessonRun as frRun, lessonDone as frDone, monthPaid as frPaid, result as frResult, months as frMonths, stateOf as frState } from './franchise.js';      // [ch14]
@@ -96,6 +97,10 @@ const HOLDS = {
   scgrow: (st) => scDone(st),                                      // [ch15] chapter 15 (sim/scale.js): the `must` goal — twelve months of sales abroad at three times the household's month with the loan's covenants and the investor's milestone kept, or at one and a half times with no outside money and no claim waiting
   voreal: (st) => voDone(st),                                      // [ch17] chapter 17 (sim/volatile.js): the `must` goal — twelve months of a positive real profit in the branch with three household months sent home, or with the money held in a deposit tied to the index
   qrep: (st) => qlDone(st),                                        // [ch18] chapter 18 (sim/quality.js): the `must` goal — twelve months with the reputation high under a running long-term contract, or the open way with returns kept low
+  cylesson: (st) => cyDone(st),                                    // [ch21] chapter 21 (sim/cycle.js): the `must` goal — a whole down-phase lived through with the reserve at its rule and no unpaid bill, or the variable way
+  cyfund: (st, g) => cyFundRun(st) >= g.months,                    // [ch21] the reserve held its rule for months in a row
+  cyyear: (st, g) => cyYear(st) >= g.yearUnits * 100,              // [ch21] twelve months that covered their costs and then some
+  cypaid: (st, g) => { const w = cyState(st); return !!w && w.on === 1 && cyResult(st) >= Math.floor(unitOf(st) * g.units); },      // [ch21] the line has paid for itself
   hdlesson: (st) => hdDone(st),                                    // [ch19] chapter 19 (sim/holding.js): the `must` goal — twelve months with every entity at its buffer and little idle cash, or the lean way without a shortfall
   hdmargin: (st, g) => hdMargin(st) >= g.months,                   // [ch19] the group's operating margin held for months in a row
   hdhome: (st, g) => hdHome(st) >= g.homeUnits * 100,
@@ -136,6 +141,7 @@ export function updateChapters(st, netSalary, missedNow, more = {}) {
     return out;
   }
   if (w.opened[15] != null) scStart(st);                           // [ch15] the scale record (once)
+  if (w.opened[21] != null) cyStart(st);                           // [ch21] the cycle record (once)
   if (w.opened[19] != null) hdStart(st);                           // [ch19] the holding record (once)
   if (w.opened[18] != null) qlStart(st);                           // [ch18] the quality record (once)
   if (w.opened[17] != null) voStart(st);                           // [ch17] the volatile-market record (once)
@@ -149,7 +155,7 @@ export function updateChapters(st, netSalary, missedNow, more = {}) {
   gw.c.clean = now.clean ? gw.c.clean + 1 : 0;
   if (mo.rent || biz) gw.c.second += 1;
   if (mo.abroad) gw.c.abroad += 1;
-  if ((netSalary > 0 ? 1 : 0) + (biz ? 1 : 0) + (mo.rent ? 1 : 0) + (xpPaid(st) ? 1 : 0) + (supPaid(st) ? 1 : 0) + (fxPaid(st) ? 1 : 0) + (frPaid(st) ? 1 : 0) + (scPaid(st) ? 1 : 0) + (voIncome(st) > 0 ? 1 : 0) + (qlIncome(st) > 0 ? 1 : 0) + (hdIncome(st) > 0 ? 1 : 0) >= 2) gw.c.sources += 1;      // [ch8] an order abroad that paid this month is a source   [ch10] and so is the line from Spain that sold      // [ch17] money sent home from the branch is an income source (stuck money is not)
+  if ((netSalary > 0 ? 1 : 0) + (biz ? 1 : 0) + (mo.rent ? 1 : 0) + (xpPaid(st) ? 1 : 0) + (supPaid(st) ? 1 : 0) + (fxPaid(st) ? 1 : 0) + (frPaid(st) ? 1 : 0) + (scPaid(st) ? 1 : 0) + (voIncome(st) > 0 ? 1 : 0) + (qlIncome(st) > 0 ? 1 : 0) + (hdIncome(st) > 0 ? 1 : 0) + (cyIncome(st) > 0 ? 1 : 0) >= 2) gw.c.sources += 1;      // [ch8] an order abroad that paid this month is a source   [ch10] and so is the line from Spain that sold      // [ch17] money sent home from the branch is an income source (stuck money is not)
   // one strong source: what work and business brought this month covered everything the household spent, 1.2 times over
   const sg = ch.goals.find((g) => g.strong4); if (sg && v4(st)) { const earned = netSalary + (more.bizNet | 0), spent = spentIn(st, st.month); if (earned > 0 && earned * 10000 >= spent * sg.strong4.bp) gw.c.strong = (gw.c.strong | 0) + 1; }
   if (mo.delegated || (w.bizProfit === st.month)) gw.c.lead += 1;
@@ -179,6 +185,11 @@ export function markBusiness(st, ran, profit) {
 }
 
 const PROGRESS = {
+  cylesson: (st, g) => { const w = cyState(st), i = cyInfo(st); return { have: w && w.done ? 1 : 0, need: 1, unit: 'phase', progress: w && w.on ? (w.done ? 'עברו שנה רעה שלמה' : i.phase > 0 ? `שנה רעה בעיצומה: ${i.phase} חודשים` + (i.rule ? ' · הקרן מחזיקה את הכלל' : ' · הקרן ירדה מתחת לכלל') + (i.bill ? '' : ' · היה חשבון שלא שולם') : 'עוד לא הייתה שנה רעה מלאה מאז שהקו נפתח') : 'עוד אין קו באוסטרליה',      // [ch21]
+    counts: 'נספרת תקופה אחת שבה הביקוש בענף נמוך, מתחילתה ועד שהוא חוזר, בזמן שהקו פועל, כשקרן הרזרבה מחזיקה את הכלל שלה בכל חודש בה (ארבעה חודשי עלויות של חודש רגיל בקו) ואין חשבון שלא שולם. או אותה תקופה עם שכירות לפי שימוש וקבלני משנה, בלי חודש אחד של הפסד ובלי חשבון שלא שולם. נשאר לתמיד.' }; },
+  cyfund: (st, g) => { const have = cyFundRun(st); return { have, need: g.months, unit: 'months', progress: `חודשים ברצף עם כרית בקרן: ${Math.min(have, g.months)} מתוך ${g.months}`, counts: `נספרים ${g.months} חודשים ברצף שבהם שווי הקרן, לפי השער של החודש, לא יורד מארבעה חודשי עלויות של חודש רגיל בקו. נשאר לתמיד.` }; },
+  cyyear: (st, g) => { const have = cyYear(st); return { have, need: g.yearUnits * 100, unit: 'pct', progress: `השנה הטובה ביותר: ${Math.min(Math.floor(have / 100), g.yearUnits)} מתוך ${g.yearUnits} חודשי הוצאות`, counts: `נספרים שנים עשר חודשים רצופים שבהם הרווח של הקו, אחרי עלויות, עמלות והמרות, הגיע לשלושה חודשי הוצאות של הבית. נשאר לתמיד.` }; },
+  cypaid: (st, g) => { const have = cyResult(st), want = Math.floor(unitOf(st) * g.units); return { have, need: want, unit: 'agorot', progress: `התוצאה של הקו עד עכשיו: ${Math.max(0, Math.min(100, Math.floor(have * 100 / Math.max(1, want))))}% מהיעד`, counts: 'נספר מה שיצא מהקו הביתה ומה ששווה היום בקרן ובקיבולת, פחות כל מה שהושקע בקו ושולם בו. כשזה עובר חודש הוצאות של הבית, הקו הצדיק את עצמו. נשאר לתמיד.' }; },
   hdlesson: (st, g) => { const w = hdState(st), have = hdRun(st); return { have, need: g.months, unit: 'months', progress: w && w.on ? `חודשים ברצף: ${Math.min(have, g.months)} מתוך ${g.months}` + (w.last ? (w.last.buffered ? ' · בכל ישות יש כרית' : ' · יש ישות מתחת לכרית') + (w.last.idleOk ? '' : ' · יש מזומן פנוי רב מדי') : '') : 'עוד אין חברת אחזקות',      // [ch19]
     counts: `נספרים ${g.months} חודשים ברצף שבהם בכל ישות בקבוצה יש כרית ביטחון (חודשיים של עלויות עם פיקדונות, חודש עם מסגרת אשראי), המזומן הפנוי מעל הכריות עד ${g.idlePct}% מעלויות של חודש של הקבוצה, ואין חשבון שלא שולם או כיסוי דחוף של הבעלים; או ${g.months} חודשים ברצף בלי חוסר באף ישות, כשהקבוצה מרוויחה. חודש שלא עומד בזה מאפס את הרצף. נשאר לתמיד.` }; },
   hdmargin: (st, g) => { const have = hdMargin(st); return { have, need: g.months, unit: 'months', progress: `חודשים ברצף עם רווח של ${g.marginPct}% ומעלה מההכנסות: ${Math.min(have, g.months)} מתוך ${g.months}`, counts: `נספרים ${g.months} חודשים ברצף שבהם הרווח של הקבוצה, אחרי עלויות, ניהול, ביקורת, עמלות וריבית, הוא לפחות ${g.marginPct}% מההכנסות של החודש. נשאר לתמיד.` }; },

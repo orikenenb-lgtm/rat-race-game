@@ -337,6 +337,23 @@ export const ECON = Object.freeze({
       fz: { concBp: 7000, bp: 900, dur: 2, feeBp: 120, minUnits: 3 },
       goal: { months: 12, idleBp: 25000, marginBp: 1200, marginMonths: 6, homeUnits: 4 },
     },
+    // chapter 21 (sim/cycle.js) [ch21]: a cyclical line in Australia (a supplier to building and tourism) — GAME ASSUMPTIONS, not advice; every amount is relative to the household's own month (`unit`) at the opening of the line.
+    //   cur     the Australian dollar: a hashed path in ppm of agorot per cent (band = start), a monthly walk that leans back (pullBp), never outside loBp..hiBp of the start; spreadBp is paid on every conversion
+    //   cyc     the demand index (10000 = a normal year): a hashed path of turning points, each half-cycle halfM[0]..halfM[1] months, a peak of upBp[0]..upBp[1] above normal and a trough of dnBp[0]..dnBp[1] below it, plus a monthly noise; the player sees only the past
+    //   ln      the line: setupBp once; revBp = a normal month of sales at the starting capacity (share of the unit); capSteps: starting steps, the most, the fewest; matBp/leaseBp/useBp/staffBp/contrBp = shares of a normal month of sales per capacity (leases and staff) or of the volume sold (rent by use, contractors)
+    //   cap     one more step of capacity costs stepBp of the unit + feeBp; sold back it returns saleBp of its book less feeBp; a change of structure costs swBp of the unit and holds lockM months
+    //   fund    the reserve (blockBp = one deposit step, a share of the unit): a deposit is locked lockM months, earns retBp a month, pays the conversion spread both ways and wdBp on the way out; the rule: ruleM months of the costs of a normal month with the fixed structure
+    //   fwd     a forward sale: volume = volBp of a normal month for 6 or 12 months at a discount of discBp; never more than maxBp of the capacity
+    //   goal    the lesson: a whole down-phase (demand under downBp for at least minM months, then back over upBp) lived through with the fund at the rule and no unpaid bill - or the variable way: both costs by use, no loss month, no unpaid bill
+    cy: {
+      cur: { AUD: { band: [2100000, 2700000, 50000], loBp: 8200, hiBp: 12200, name: 'דולר אוסטרלי' }, noiseBp: 230, pullBp: 300, spreadBp: 100 },
+      cyc: { halfM: [11, 20], upBp: [2200, 3600], dnBp: [2800, 4200], noiseBp: 350 },
+      ln: { setupBp: 15000, revBp: 11000, capSteps: [10, 16, 6], matBp: 3000, leaseBp: 900, useBp: 1400, staffBp: 2100, contrBp: 2700 },
+      cap: { stepBp: 3200, feeBp: 200, saleBp: 5000, swBp: 600, lockM: 3 },
+      fund: { lockM: 6, retBp: 25, wdBp: 50, ruleM: 4, hairBp: 1500, blockBp: 5000 },
+      fwd: { volBp: 7000, discBp: 800, maxBp: 7500, terms: [6, 12] },
+      goal: { yearUnits: 3, paidUnits: 1, fundMonths: 6, downBp: 9000, upBp: 9600, minM: 5, ruleMonths: 6 },
+    },
     // chapter 9 (sim/family.js, sim/family_cost.js): a household with a child. GAME ASSUMPTIONS, not law or advice; the shekel amounts are in shekels (indexed to prices), the rest relative to the household's own month (`unit`).   [ch9]
     //   bands   the child's monthly cost by age in months (`to` = the first month of the next band): a baby, daycare, kindergarten, school; `blocks` = the time blocks the child takes from the month;  lifeBp = by lifestyle
     //   leave   parental leave: up to `maxMonths` months, booked while the child is younger than `maxAge` months, from next month; the pay slip is `payBp` of the usual gross in those months (reduced income, no illness)

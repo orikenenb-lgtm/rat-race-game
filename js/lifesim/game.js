@@ -32,6 +32,7 @@ import * as rec from './sim/recession.js';                                      
 import * as fx from './sim/fx.js';
 import * as vo from './sim/volatile.js';                                    // [ch17]
 import * as hd from './sim/holding.js';                                     // [ch19]
+import * as cy from './sim/cycle.js';                                       // [ch21]
 import * as ql from './sim/quality.js';                                     // [ch18]
 import * as sc from './sim/scale.js';                                         // [ch15]
 import * as fr from './sim/franchise.js';                                       // [ch14]                                                 // [ch13]
@@ -42,7 +43,7 @@ import { DECISIONS as WORLD_DECISIONS } from './globe/decisions.js';
 import { worldView } from './globe/model.js';
 
 export const SCENES = Object.freeze({ shop, ...DESKS });                       // + the three desks of the first year (scenes/desk.js)
-export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers, ...invest.handlers, ...contracts.handlers, ...partnership.handlers, ...xp.handlers, ...sp.handlers, ...fam.handlers, ...rec.handlers, ...fx.handlers, ...fr.handlers, ...sc.handlers, ...vo.handlers, ...ql.handlers, ...hd.handlers });      // [ch15]      // [ch8] [ch9] [ch11] [ch13]
+export const HANDLERS = Object.freeze({ ...shop.handlers, ...business.handlers, ...invest.handlers, ...contracts.handlers, ...partnership.handlers, ...xp.handlers, ...sp.handlers, ...fam.handlers, ...rec.handlers, ...fx.handlers, ...fr.handlers, ...sc.handlers, ...vo.handlers, ...ql.handlers, ...hd.handlers, ...cy.handlers });      // [ch15]      // [ch8] [ch9] [ch11] [ch13]
 
 /** Board-level decisions that need a confirmation (the same confirm → applying path as a scene decision). */
 const BOARD_DECISIONS = {
@@ -188,6 +189,17 @@ BOARD_DECISIONS['sc-set'] = { propose(st, args) { const what = args && ['repay',
     if (!lines) return scRes(what === 'repay' ? sc.repayQuote(st, v === 'all' ? 'all' : 'part') : what === 'buyback' ? sc.buyQuote(st) : what === 'dist' ? sc.distQuote(st, !!v) : what === 'dend' ? sc.distEndQuote(st) : what === 'claim' ? sc.claimQuote(st, v === 'fight' ? 'fight' : 'settle') : sc.exitQuote(st));
     return scProposal('scx:' + what + ':' + String(v) + ':' + scN(st), 'sc-set', { what, value: v }, { repay: 'להחזיר מהלוואה מוקדם', buyback: 'לקנות בחזרה את החלק של המשקיע', dist: 'לחתום עם מפיץ', dend: 'לסיים עם המפיץ', legal: 'לקבוע קרן משפטית', release: 'להחזיר את הקרן לחשבון', claim: 'לענות לדרישה המשפטית', exit: 'למכור את הפעילות בארה"ב', skipinv: 'לוותר על המשקיע' }[what], lines); },
   apply(st, p) { const { what, value } = p.args; return scRes(what === 'repay' ? sc.repay(st, value === 'all' ? 'all' : 'part') : what === 'buyback' ? sc.buyBack(st) : what === 'dist' ? sc.distSign(st, !!value) : what === 'dend' ? sc.distEnd(st) : what === 'legal' ? sc.legalSet(st, Number(value) | 0) : what === 'release' ? sc.legalRelease(st) : what === 'claim' ? sc.claimAnswer(st, value === 'fight' ? 'fight' : 'settle') : what === 'exit' ? sc.exit(st) : sc.skipInv(st)); } };
+/** Chapter 21 (sim/cycle.js) [ch21]: the line in Australia — opening it, capacity bought or sold, the reserve (deposit, withdraw), the structure of costs, a forward sale, closing. Each one propose → confirm → apply once. */
+const cyProposal = (id, kind, args, label, lines) => ({ ok: true, proposal: { id, scene: 'board', instance: 'cycle', kind, args, label, lines, cost: { money: 0, days: 0 }, confirm: true, exit: false } });
+const cyRes = (r) => (r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text });
+const cyN = (st) => (cy.stateOf(st) ? cy.stateOf(st).cn : 0);
+const CY_WHAT = ['open', 'buy', 'sell', 'deposit', 'withdraw', 'struct', 'forward', 'close'], CY_LABEL = { open: 'לפתוח קו באוסטרליה', buy: 'להרחיב קיבולת', sell: 'למכור קיבולת', deposit: 'להפקיד בקרן הרזרבה', withdraw: 'למשוך מהקרן', struct: 'לשנות את מבנה העלויות', forward: 'למכור קדימה', close: 'לסגור את הקו' };
+const cySpec = (a) => ({ what: a && a.what, n: a && a.n, share: a && a.share, which: a && a.which, prem: a && a.prem, lab: a && a.lab });
+BOARD_DECISIONS['cy-set'] = { propose(st, args) {
+    const s = cySpec(args); if (!cy.stateOf(st) || !CY_WHAT.includes(s.what)) return cyRes({ ok: false, reason: 'no-op', text: 'אין החלטה כזאת עכשיו.' });
+    const lines = cy.sheet(st, s); if (!lines) return cyRes(cy.quote(st, s));
+    return cyProposal('cyx:' + [s.what, s.n || '', s.share || '', s.which || '', s.prem || '', s.lab || ''].join(':') + ':' + cyN(st), 'cy-set', s, CY_LABEL[s.what], lines); },
+  apply(st, p) { return cyRes(cy.decide(st, cySpec(p.args))); } };
 /** Chapter 19 (sim/holding.js) [ch19]: the holding company and the group's cash — setting it up, a branch, capital in or back, a dividend, an intercompany loan and its repayment, the treasury (deposits or a credit line), closing. Each one propose → confirm → apply once. */
 const hdProposal = (id, kind, args, label, lines) => ({ ok: true, proposal: { id, scene: 'board', instance: 'holding', kind, args, label, lines, cost: { money: 0, days: 0 }, confirm: true, exit: false } });
 const hdRes = (r) => (r.ok ? { ok: true, result: r } : { ok: false, reason: r.reason, text: r.text });
@@ -365,6 +377,7 @@ export function boardView(st) {
     ...(vo.stateOf(st) ? { vo: vo.view(st) } : {}),      // [ch17]
     ...(ql.stateOf(st) ? { ql: ql.view(st) } : {}),      // [ch18]
     ...(hd.stateOf(st) ? { hd: hd.view(st) } : {}),      // [ch19]
+    ...(cy.stateOf(st) ? { cy: cy.view(st) } : {}),      // [ch21]
     ...(sp.opened(st) || (Array.isArray(st.contracts) && st.contracts.some((c) => c && c.kind === 'import')) ? { supply: sp.view(st) } : {}),      // [ch10]
     ...(xp.opened(st) || (Array.isArray(st.contracts) && st.contracts.some((c) => c && c.kind === 'export')) ? { xport: xp.view(st) } : {}),      // [ch8]
     ...(Array.isArray(st.contracts) && st.contracts.length ? (() => { const pv = partnership.view(st); return pv.active || pv.proposals.length ? { partnership: pv } : {}; })() : {}),

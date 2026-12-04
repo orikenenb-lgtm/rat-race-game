@@ -28,6 +28,8 @@ const BRBANKER = { name: 'פקידת הבנק', role: 'בנק', g: 'f', model: '
 const JPSUPPLIER = { name: 'נציג הספק', role: 'נציג ספק', g: 'm', model: 'buyer-m' };      // [ch18] the long-term supplier's representative who asks for five years: the one person of the call (no story person, G12); buyer-m, a cast entry of its own (chapters 8, 11 and 14 use it in other cards)
 const ACCOUNTANT = { name: 'רואה החשבון', role: 'רואה חשבון', g: 'm', model: 'buyer-m' };      // [ch19] the accountant who proposes the structure: the one person of the call (no story person, G12); buyer-m
 const BANKER = { name: 'פקידת הבנק', role: 'פקידת בנק', g: 'f', model: 'realtor-f' };      // [ch19] the bank officer who asks where the money comes from: the one person of the call (no story person, G12); realtor-f
+const CONTRACTOR = { name: 'הקבלן', role: 'קבלן', g: 'm', model: 'buyer-m' };      // [ch21] the builder who asks to double the capacity: the one person of the call (no story person, G12); buyer-m
+const PURCHASER = { name: 'מנהלת הרכש', role: 'מנהלת רכש', g: 'f', model: 'realtor-f' };      // [ch21] the hotel group's buyer who offers a fixed price: the one person of the call (no story person, G12); realtor-f
 const CUSTOMER = { name: 'הלקוחה', role: 'לקוחה', g: 'f', model: 'realtor-f' };      // [ch18] the customer whose review is read: the one person of the call (no story person, G12); realtor-f, the lean woman's model
 const CAFE = 'work-cafe', OFFICE = 'office-open', MEET = 'meet-room', LISBON = 'lisbon-street', HOME = 'home-new';   // [ch7] HOME
 export const WORK_PLACES = Object.freeze({
@@ -93,6 +95,10 @@ export const WORK_PLACES = Object.freeze({
   c19_accountant_hub: Object.freeze([{ env: MEET, who: null, npc: ACCOUNTANT, answer: 'לענות לרואה החשבון', pose: 'sit', aged: true }]),
   c19_bank_source: Object.freeze([{ env: MEET, who: null, npc: BANKER, answer: 'לענות לפקידה', pose: 'sit', aged: true }]),
   c19_mentor_simple: Object.freeze([{ env: MEET, who: 'mentor', pose: 'sit', aged: true }]),
+  // chapter 21 [ch21]: the builder's offer to double, the hotel buyer's fixed price, the hour with the mentor on cycles — the meeting room, the player thirty-five (`aged`)
+  c21_boom_double: Object.freeze([{ env: MEET, who: null, npc: CONTRACTOR, answer: 'לענות לקבלן', pose: 'sit', aged: true }]),
+  c21_forward_offer: Object.freeze([{ env: MEET, who: null, npc: PURCHASER, answer: 'לענות למנהלת הרכש', pose: 'sit', aged: true }]),
+  c21_mentor_cycles: Object.freeze([{ env: MEET, who: 'mentor', pose: 'sit', aged: true }]),
   c18_mentor_reputation: Object.freeze([{ env: MEET, who: 'mentor', pose: 'sit', aged: true }]),
 });
 /** The 3D models that exist for the other person of each place, by form (view3d/character.js CAST). A form with no model → the plain card. */
