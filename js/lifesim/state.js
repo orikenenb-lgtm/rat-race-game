@@ -403,7 +403,7 @@ export function problems(st) {
   if (!Array.isArray(st.contracts)) bad('contracts');
   else {
     const C = ECON.v6.contracts, seen = new Set(), people = st.story && st.story.people && typeof st.story.people === 'object' ? st.story.people : {};
-    const partyOk = (x) => typeof x === 'string' && (['bank', 'lender', 'client', 'insurer', 'supplier'].includes(x) || Object.prototype.hasOwnProperty.call(people, x) || Object.values(people).some((q) => q && q.id === x));
+    const partyOk = (x) => typeof x === 'string' && (['bank', 'lender', 'client', 'insurer', 'supplier', 'franchisor', 'franchisee'].includes(x) || Object.prototype.hasOwnProperty.call(people, x) || Object.values(people).some((q) => q && q.id === x));
     const nn = (v) => isInt(v) && v >= 0;
     for (const c of st.contracts) {
       if (!c || typeof c !== 'object') { bad('contract shape'); continue; }

@@ -18,6 +18,9 @@ const LANDLORD = { name: 'בעל הדירה', role: 'משכיר', g: 'm', model:
 const SUPPLIER = { name: 'הספק מוולנסיה', role: 'איש מכירות', g: 'm', model: 'colleague-m' };      // [ch10] the supplier's salesman: the one person of the call (no story person, G12); colleague-m (char_young_man): no recurring person of the chapter uses it
 const UKBUYER = { name: 'הקונה מלונדון', role: 'קונה', g: 'm', model: 'local-m' };      // [ch13] the London buyer: the one person of the call (no story person, G12); local-m is a cast entry of its own that no chapter 8–11 meeting uses
 const FXDESK = { name: 'איש שולחן המט"ח', role: 'בנק', g: 'm', model: 'partner-m' };      // [ch13] the bank's FX desk (partner-m: the lean model; chapter 4's partner appears only as a story person)
+const BRANDREP = { name: 'נציג בעל המותג', role: 'נציג המותג', g: 'm', model: 'buyer-m' };      // [ch14] the brand owner's representative: the one person of the call (no story person, G12); buyer-m, a cast entry of its own
+const LAWYER = { name: 'עורכת הדין', role: 'עורכת דין', g: 'f', model: 'realtor-f' };      // [ch14] the lawyer who goes through the annex (realtor-f: the lean woman's model)
+const OPERATOR = { name: 'המפעיל מדובאי', role: 'מפעיל', g: 'm', model: 'local-m' };      // [ch14] the operator who asks for the concept (local-m)
 const CAFE = 'work-cafe', OFFICE = 'office-open', MEET = 'meet-room', LISBON = 'lisbon-street', HOME = 'home-new';   // [ch7] HOME
 export const WORK_PLACES = Object.freeze({
   // the first job, when it is a shift job: the employer is the shift manager of the café (chapter 2)
@@ -63,6 +66,10 @@ export const WORK_PLACES = Object.freeze({
   c13_buyer_pays: Object.freeze([{ env: MEET, who: null, npc: UKBUYER, answer: 'לענות לקונה', pose: 'sit', aged: true }]),
   c13_fx_desk: Object.freeze([{ env: MEET, who: null, npc: FXDESK, answer: 'לענות לאיש הבנק', pose: 'sit', aged: true }]),
   c13_mentor_matching: Object.freeze([{ env: MEET, who: 'mentor', pose: 'sit', aged: true }]),
+  // chapter 14 [ch14]: the brand owner's representative, the lawyer with the annex, the operator who asks for the concept — the meeting room, the player thirty-five (`aged`)
+  c14_owner_offer: Object.freeze([{ env: MEET, who: null, npc: BRANDREP, answer: 'לענות לנציג', pose: 'sit', aged: true }]),
+  c14_annex: Object.freeze([{ env: MEET, who: null, npc: LAWYER, answer: 'לענות לעורכת הדין', pose: 'sit', aged: true }]),
+  c14_operator_asks: Object.freeze([{ env: MEET, who: null, npc: OPERATOR, answer: 'לענות למפעיל', pose: 'sit', aged: true }]),
 });
 /** The 3D models that exist for the other person of each place, by form (view3d/character.js CAST). A form with no model → the plain card. */
 /** The person's own models where the place has more than one (the meeting room: the mentor, or the partner of chapter 4 in either form). */
