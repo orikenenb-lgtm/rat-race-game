@@ -267,7 +267,7 @@ export const ECON = Object.freeze({
       dist: { reachBp: [2800, 4000], marginBp: [1600, 1200], cutBp: [3000, 3000], term: [12, 24], penaltyMonths: [0, 6] },
       legal: { chanceBp: [0, 300, 500, 700], claimBp: [0, 10000, 22000, 40000], lawyerBp: 800, settleBp: 6000, fightBp: 2500, winBp: 4500, loseBp: 13000, defBp: 13000, answer: 2, verdictMonths: 3, levels: [200, 500] },
       exit: { saleBp: 10000, feeBp: 300 },
-      goal: { months: 12, revBp: 40000, altBp: 18000 },
+      goal: { months: 12, revBp: 40000, altBp: 15000 },
     },
     // chapter 17 (sim/volatile.js): a branch in a high-inflation economy with capital controls (the real). GAME ASSUMPTIONS, not law or advice; every amount is relative to the household's own month (`unit`).   [ch17]
     //   rate    the real in ppm of agorot per centavo at the opening (a hashed band), then a hashed monthly path that follows part of the inflation gap (passBp), has its own noise and a rare jump (more often down); never below floorBp of the start
