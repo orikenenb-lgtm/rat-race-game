@@ -34,58 +34,57 @@ export function collect({ seeds = 100, months = 480, styles = ['steady', 'random
   return { note: 'raw pacing timeline (months) per life', seeds, months, rules, lives };
 }
 /** turn length in days of chapter n under a schedule */
-export const SCHED = { fixed5: () => 5, engine: (n) => (L.CAL.turnDaysFor ? L.CAL.turnDaysFor(n, 6) : 5) };
-/** Walk one life's chapter n from day a to day b in turns of len L. → {turns, quiet, played} (`quiet` = turns with no decision, `played` = turns the player plays with the skip). */
-function walk(life, n, a, b, Ld, skipAfter) {
-  let turns = 0, quiet = 0, played = 0, run = 0; const f = ringShare(n), items = life.items;
-  let ii = 0; while (ii < items.length && items[ii] < a) ii++;
+export const SCHED = { fixed5: () => 5, engine: (n) => (L.CAL.turnDaysFor ? L.CAL.turnDaysFor(n) : 5) };
+/** Walk one life's chapter n from day a to day b in turns of Ld days (the turn covers (d, d+Ld]: the clock meets every item whose day is in it).
+ *  → {turns, quiet, hand, actions}: `quiet` = expected quiet turns (no event, and a landing that asks nothing: share 1 - ringShare), `hand` = those not covered
+ *  by a skip, `actions` = what the player does: turns, with every stretch of ≥ CAL.quietTurns event-free turns replaced by ONE press of the skip button. */
+function walk(life, n, a, b, Ld, quietTurns) {
+  let turns = 0, quiet = 0, hand = 0, skipped = 0, presses = 0, run = 0; const f = ringShare(n), items = life.items;
+  let ii = 0; while (ii < items.length && items[ii] <= a) ii++;
+  const flush = () => { if (run >= quietTurns && quietTurns > 0) { skipped += run; presses++; } else hand += run * (1 - f); run = 0; };
   for (let d = a; d < b; d += Ld) {
     const e = Math.min(b, d + Ld); turns++;
     let ev = false;
-    for (let m = Math.floor(d / MD); m * MD < e; m++) { const p = m * MD, bl = m * MD + 9; if ((p >= d && p < e) || (bl >= d && bl < e)) ev = true; }
-    while (ii < items.length && items[ii] < e) { if (items[ii] >= d) ev = true; ii++; }
-    // a quiet turn is one without an event and whose landing is not a decision square: expected share (1 - f), counted fractionally
-    const q = ev ? 0 : 1 - f; quiet += q;
-    if (ev || skipAfter == null) { played++; run = 0; }
-    else { if (run < skipAfter) { played++; run++; } else { if (run === skipAfter) { played++; run++; } /* the button press itself, one action; later quiet turns of the stretch are skipped */ } }
+    for (let m = Math.floor(d / MD); m * MD <= e; m++) { const p = m * MD, bl = m * MD + 9; if ((p > d && p <= e) || (bl > d && bl <= e)) ev = true; }
+    while (ii < items.length && items[ii] <= e) { ev = true; ii++; }
+    if (ev) flush(); else { run++; quiet += 1 - f; }
   }
-  return { turns, quiet, played };
+  flush();
+  return { turns, quiet, hand, actions: turns - skipped + presses };
 }
-export function table(raw, sched = 'engine', skipAfter = null) {
-  const f = SCHED[sched] || SCHED.engine, out = { note: 'pacing table (median life; day = 30 * month)', sched, skipAfter, seeds: raw.seeds, rules: raw.rules, rows: [] };
-  const by = {};
-  for (const l of raw.lives) { const k = l.style + '/' + l.track; (by[k] = by[k] || []).push(l); }
+export function table(raw, sched = 'engine', quietTurns = 2) {
+  const f = SCHED[sched] || SCHED.engine, out = { note: 'pacing table (medians over the lives that got there; day = 30 × month; idle = turns without a decision, % of actions)', sched, quietTurns, seeds: raw.seeds, rules: raw.rules, lives: raw.lives.length, rows: [] };
   const chapters = [];
   for (let n = 1; n <= CH; n++) {
     const L0 = f(n), per = { n, turnDays: L0 };
-    const open = [], done = [], dur = [], turns = [], idle = [];
-    let quietT = 0, allT = 0, playedT = 0;
+    const open = [], done = [], dur = [], turns = [], acts = [];
+    let quietT = 0, handT = 0, actT = 0, allT = 0;
     for (const l of raw.lives) {
       if (l.open[n] == null) continue;
       open.push(l.open[n]);
       if (l.done[n] != null) {
         done.push(l.done[n]); dur.push(l.done[n] - l.open[n]);
-        const w = walk(l, n, l.open[n] * MD, l.done[n] * MD, L0, skipAfter);
-        turns.push(w.turns); quietT += w.quiet; allT += w.turns; playedT += w.played;
+        const w = walk(l, n, l.open[n] * MD, l.done[n] * MD, L0, quietTurns);
+        turns.push(w.turns); acts.push(w.actions); quietT += w.quiet; handT += w.hand; actT += w.actions; allT += w.turns;
       }
     }
     per.reached = open.length; per.completed = done.length; per.completePctOfReached = open.length ? Math.round(done.length * 1000 / open.length) / 10 : null;
     per.openMonthMedian = med(open); per.doneMonthMedian = med(done); per.durationMonthsMedian = med(dur); per.durationP90 = pct(dur, 0.9);
-    per.turnsMedian = med(turns); per.idleShare = allT ? Math.round(quietT * 1000 / allT) / 10 : null;
-    per.idleShareWithSkip = skipAfter == null || !allT ? null : Math.round(Math.max(0, quietT - (allT - playedT)) * 1000 / Math.max(1, playedT)) / 10;
+    per.turnsMedian = med(turns); per.actionsMedian = med(acts);
+    per.idlePctByHand = allT ? Math.round(quietT * 1000 / allT) / 10 : null;          // every turn played by hand
+    per.idlePctWithSkip = actT ? Math.round(handT * 1000 / actT) / 10 : null;          // the skip pressed on every offer
     chapters.push(per);
   }
   out.chapters = chapters;
-  // cumulative turns to the end of chapter n for lives that finished it (median)
   const cum = {};
   for (const n of [4, 9, 16]) {
-    const v = [];
-    for (const l of raw.lives) if (l.done[n] != null) { let t = 0; for (let c = 1; c <= n; c++) { const a = (c === 1 ? 0 : l.open[c]) * MD, b = (l.done[c] != null ? l.done[c] : l.end) * MD; t += walk(l, c, a, b, f(c), skipAfter).turns; } v.push(t); }
-    cum['turnsToEndOf' + n] = { median: med(v), p90: pct(v, 0.9), n: v.length };
+    const v = [], va = [];
+    for (const l of raw.lives) if (l.done[n] != null) { let t = 0, ac = 0; for (let c = 1; c <= n; c++) { const a = (c === 1 ? 0 : l.open[c]) * MD, b = (l.done[c] != null ? l.done[c] : l.end) * MD, w = walk(l, c, a, b, f(c), quietTurns); t += w.turns; ac += w.actions; } v.push(t); va.push(ac); }
+    cum['toEndOfCh' + n] = { turnsMedian: med(v), turnsP90: pct(v, 0.9), actionsMedian: med(va), lives: v.length };
   }
   out.cumulative = cum;
   const ch = (n) => chapters[n - 1];
-  out.headline = { month_done9_median: ch(9).doneMonthMedian, month_done16_median: ch(16).doneMonthMedian, turns_to_ch16_median: cum.turnsToEndOf16.median, ch16_completed_of_all_lives: Math.round(ch(16).completed * 1000 / raw.lives.length) / 10 };
+  out.headline = { month_done9_median: ch(9).doneMonthMedian, month_done16_median: ch(16).doneMonthMedian, turns_to_ch16_median: cum.toEndOfCh16.turnsMedian, actions_to_ch16_median: cum.toEndOfCh16.actionsMedian, ch9_completed_pct_of_all: Math.round(ch(9).completed * 1000 / raw.lives.length) / 10, ch16_completed_pct_of_all: Math.round(ch(16).completed * 1000 / raw.lives.length) / 10 };
   return out;
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -94,8 +93,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const t0 = Date.now(), raw = collect({ seeds: +a('seeds', 100), months: +a('months', 480), styles: a('styles', 'steady,random,greedy').split(','), tracks: a('tracks', 'career,career+,assets,business,mixed').split(','), bgs: a('bgs', 'middle').split(','), rules: +a('rules', 6) });
     writeFileSync(a('out', '/tmp/pacing-raw.json'), JSON.stringify(raw)); console.log('lives', raw.lives.length, ((Date.now() - t0) / 1000).toFixed(0) + ' s');
   } else if (cmd === 'table') {
-    const raw = JSON.parse(readFileSync(a('in', '/tmp/pacing-raw.json'), 'utf8')), skip = a('skip', null), out = table(raw, a('sched', 'engine'), skip == null ? null : +skip);
+    const raw = JSON.parse(readFileSync(a('in', '/tmp/pacing-raw.json'), 'utf8'));
     if (a('styles', null)) raw.lives = raw.lives.filter((l) => a('styles').split(',').includes(l.style));
+    if (a('tracks', null)) raw.lives = raw.lives.filter((l) => a('tracks').split(',').includes(l.track));
+    const out = table(raw, a('sched', 'engine'), +a('quiet', 2));
     if (a('out', null)) writeFileSync(a('out'), JSON.stringify(out, null, 1) + '\n');
     console.log(JSON.stringify(out.headline)); for (const c of out.chapters) console.log(JSON.stringify(c));
     console.log(JSON.stringify(out.cumulative));

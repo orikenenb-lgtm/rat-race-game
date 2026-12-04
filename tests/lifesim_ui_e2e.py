@@ -543,6 +543,12 @@ FIX = """async (want) => {
     const r = G.dispatch(st, a); if (!r.ok) throw new Error(a.type + ' → ' + r.reason); } return stop(st); };
   const put = (st, extra = {}) => { localStorage.clear(); localStorage.setItem('rr2-life:main', L.storage.serialize(st)); return { seed: st.seed, month: st.month, rules: st.rules, status: st.status, quota: st.advisor.quota, granted: st.advisor.granted, ...extra }; };
   if (want.kind === 'ended') { const st = L.generateOpening(want.seed, { bg: 'poor', rules: 1 }); for (let m = 0; st.status === 'active' && m < 80; m++) L.tick(st, { lifestyle: 'comfortable' }); return put(st); }
+  if (want.kind === 'quiet') {                       // rules 6 (or 5): played by hand to the first quiet stretch of the board (the story is left out while it is built, so no card waits)
+    const st = L.generateOpening(want.seed, { bg: 'middle', rules: want.rules || 6 }), E = { hooks: {} };
+    for (let g = 0; g < 300 && !(st.board.turn >= 7 && G.quietStretch(st).ok); g++) { for (const t of ['roll', 'skip', 'land']) G.dispatch(st, { type: t }, E);
+      for (let k = 0; k < 6 && st.flow.state !== 'board-ready'; k++) { const s = st.flow.state; G.dispatch(st, { type: s === 'confirm' ? 'cancel' : s === 'returning' ? 'returned' : 'leave' }, E); } }
+    return put(st, { quiet: G.quietStretch(st).ok, day: st.clock.day, turn: st.board.turn, turns: G.quietStretch(st).turns });
+  }
   if (want.kind === 'rules2') return put(L.generateOpening(7, { bg: 'middle', rules: 2 }));
   if (want.kind === 'insult') {                      // a shop where the next offer on the list is an insult, and what this owner will do with it
     const st = L.generateOpening(want.seed, { bg: 'rich' }); play(st, (s) => s.flow.state === 'scene-active' && s.flow.cur.scene.id === 'shop', 600);      // (a desk on the way is left)
@@ -928,13 +934,41 @@ async def sec_shots(b):
             await ctx.close()
     check(done == 8 * 18, f'shots: {done} key screenshots written (4 sizes × light / dark × 18 screens)')
 
+# ---------------------------------------------------------------- pacing (rules 6): the quiet-stretch skip — offered only when allowed, reachable by keyboard, Hebrew label, one summary
+async def sec_pacing(b):
+    ctx, pg = await new_page(b, P390, name='pacing')
+    fx = await fixture(pg, kind='quiet', seed=21)
+    check(fx['quiet'] and fx['rules'] == RULES_NOW, f'pacing: fixture — a rules-{RULES_NOW} life on a quiet stretch ({fx.get("turns")} quiet turns, day {fx.get("day")})')
+    await pg.goto(LIFE); await pg.wait_for_selector('#lsRoll')
+    btn = pg.locator('#lsSkipQuiet')
+    check(await btn.count() == 1 and 'לדלג עד ההחלטה הבאה' in await btn.inner_text(), 'pacing: the button is offered on a quiet stretch, with its Hebrew label')
+    check(await btn.get_attribute('aria-describedby') == 'lsSkipQuietWhy' and 'בלי יום משכורת' in await text(pg, '#lsSkipQuietWhy'), 'pacing: it says what it will do (described by a line)')
+    await pg.evaluate("document.activeElement && document.activeElement.blur()")
+    reached = False
+    for _ in range(80):
+        await pg.keyboard.press('Tab')
+        if await pg.evaluate("document.activeElement && document.activeElement.id === 'lsSkipQuiet'"): reached = True; break
+    check(reached, 'pacing: the button is reachable with the keyboard (Tab)')
+    before = await state(pg)
+    await pg.keyboard.press('Enter'); await pg.wait_for_function("(d) => { const t = localStorage.getItem('rr2-life:main'); return t && JSON.parse(t).state.clock.day > d; }", arg=before['clock']['day'])
+    after = await state(pg); last = await text(pg, '#lsLast')
+    check('דילגתי' in last and 'ימים' in last, 'pacing: one short summary says what the skipped turns did')
+    check(after['clock']['day'] - before['clock']['day'] in (5, 10, 15, 20, 25) and after['board']['turn'] > before['board']['turn'], f'pacing: whole turns were played ({after["clock"]["day"] - before["clock"]["day"]} days)')
+    check(await pg.locator('#lsSkipQuiet').count() == 0 or await pg.get_attribute('#lsApp', 'data-flow') == 'board-ready', 'pacing: no stale button after the skip')
+    # it is not offered where it is not allowed: a rules-5 life, and the first turns of a new life
+    await fixture(pg, kind='quiet', seed=21, rules=5); await pg.goto(LIFE); await pg.wait_for_selector('#lsRoll')
+    check(await pg.locator('#lsSkipQuiet').count() == 0, 'pacing: a rules-5 life never shows the button')
+    await opening(pg, 7, 'middle'); await pg.wait_for_selector('#lsRoll')
+    check(await pg.locator('#lsSkipQuiet').count() == 0, 'pacing: a new life (the scheduled first turns) does not show it')
+    await ctx.close()
+
 async def main():
     os.makedirs(SHOT, exist_ok=True)
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=FB.chrome_args(MODE, []))
         secs = [('flag', lambda: sec_flag(b)), ('path', lambda: sec_path(b, DESK, 'desk')), ('path390', lambda: sec_path(b, P390, 'p390')), ('resume', lambda: sec_resume(b)), ('keys', lambda: sec_keys(b)),
                 ('recover', lambda: sec_recover(b)), ('layout', lambda: sec_layout(b)), ('axe', lambda: sec_axe(b)), ('motion', lambda: sec_motion(b)), ('plan', lambda: sec_plan(b)),
-                ('gender', lambda: sec_gender(b)), ('chapter', lambda: sec_chapter(b)), ('world3', lambda: sec_world3(b)), ('insult', lambda: sec_insult(b)), ('advisor', lambda: sec_advisor(b)), ('planx', lambda: sec_planx(b)), ('ended', lambda: sec_ended(b)), ('first10', lambda: sec_first10(b)), ('shots', lambda: sec_shots(b))]
+                ('gender', lambda: sec_gender(b)), ('chapter', lambda: sec_chapter(b)), ('world3', lambda: sec_world3(b)), ('insult', lambda: sec_insult(b)), ('advisor', lambda: sec_advisor(b)), ('planx', lambda: sec_planx(b)), ('ended', lambda: sec_ended(b)), ('first10', lambda: sec_first10(b)), ('pacing', lambda: sec_pacing(b)), ('shots', lambda: sec_shots(b))]
         for name, fn in secs:
             if not want(name): continue
             log(f'--- {name}')
