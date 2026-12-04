@@ -328,3 +328,6 @@ dialog.ls-dialog::backdrop{background:rgba(20,10,0,.55)}
   .ls-tab{min-height:var(--tap)}
   #lsMain{margin-top:var(--sp-2)}
 }
+
+/* [ch21] the past demand of the line in Australia: one character per month, oldest first */
+.ls-spark { direction: ltr; font-size: 1.6em; letter-spacing: 2px; line-height: 1.2; }

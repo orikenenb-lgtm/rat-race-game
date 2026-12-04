@@ -72,6 +72,8 @@ const idx = (st, w, x) => mulDiv(x, st.macro.cpiPpm, w.cpi0 || st.macro.cpiPpm);
 const chain = (st, w) => { if (!w.chain && live(w)) { w.chain = schedule(st, { id: 'cy:' + (w.k + 1), due: st.clock.day + MD, kind: ITEM.month, data: { k: w.k + 1 } }, { late: true }).ok !== false; } };
 const fxLine = (d) => (d === 0 ? null : d > 0 ? ['X:y:fxres', d] : ['I:y:fxres', d]);
 const spread = () => Y().cur.spreadBp;
+/** The household's month as the line counts it: at the opening, indexed to prices. */
+export const unitNow = (st) => { const w = stateOf(st); return w && w.on ? idx(st, w, w.base) : unit(st); };
 export const steps = (w) => Y().ln.capSteps[0] + w.add;
 /** A normal month of sales at the starting capacity, in Australian cents (indexed to prices at the rate of the opening). */
 export const normalAud = (st, w) => ceilMulDiv(idx(st, w, pctBp(w.base, Y().ln.revBp)), 1000000, r0(st));
