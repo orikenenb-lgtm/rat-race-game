@@ -116,7 +116,7 @@ export function setStd(st, mode) {
 }
 export function stdQuote(st, mode) {
   const c = unitOfC(st); if (!c || !['full', 'lean'].includes(mode)) return { ok: false, reason: 'no-unit', text: 'אין יחידה פעילה.' };
-  const f = c.fr, up = (m) => cost(f.up[m], st); return { ok: true, mode, cost: up('full'), save: up('full') - up('lean'), window: 6 };
+  const f = c.fr, up = (m) => cost(f.up[m], st); return { ok: true, mode, cost: up('full'), save: up('full') - up('lean'), span: 6 };
 }
 export const stdSheet = (st, mode) => { const q = stdQuote(st, mode); return q.ok ? stdLines(q) : null; };
 /* the renewal */
