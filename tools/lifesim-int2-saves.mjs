@@ -65,6 +65,11 @@ export function saves() {
   //     on the real table a life cannot be in chapter 10 yet, so this save is made only where the table has them (tools: the scratch copy of the e2e run) and is left out otherwise.
   if (L.chapters && L.chapters.chapterOf(5, 6) && L.chapters.chapterOf(5, 6).status === 'built') { const st = openCh(life(91, { bg: 'middle', tpl: 'm2', gender: 'n' }, 16), 10); capital(st, 9000000); st.story.flags.sp_email = st.month - 1;
     put('meet_supplier', table(st, 'c10_first_call'), 'meet-room: "שיחה עם הספק" in chapter 10 (the supplier, the aged hero)'); }
+  // 3d. chapter 12 [ch12]: the first form at the office desk (the accountant, colleague-m), the local consultant (manager-f) and the authority's inspector (local-m) in the meeting room — the hero is aged. Like chapter 10: made only where the table has chapters 5–6.
+  if (L.chapters && L.chapters.chapterOf(5, 6) && L.chapters.chapterOf(5, 6).status === 'built') { const st = openCh(life(91, { bg: 'middle', tpl: 'm2', gender: 'n' }, 16), 12); capital(st, 9000000); st.story.flags.lc_form = st.month - 1;
+    put('meet_consultant', table(st, 'c12_consultant'), 'meet-room: "יועצת שמכירה את המסדרונות" in chapter 12 (the local consultant, the aged hero)');
+    const s2 = openCh(life(92, { bg: 'middle', tpl: 'm2', gender: 'm' }, 16), 12); capital(s2, 9000000); put('office_form', table(s2, 'c12_form'), 'office-open: "הטופס הראשון, בגרמנית" in chapter 12 (the accountant, the aged hero)');
+    const s3 = openCh(life(93, { bg: 'middle', tpl: 'm2', gender: 'f' }, 16), 12); capital(s3, 9000000); put('meet_inspector', table(s3, 'c12_visit', null, ['c12_competitor_note', 'ignore']), 'meet-room: "מבקר בלי הודעה" in chapter 12 (the inspector, the aged hero)'); }
   // 4. Lisbon: the written offer for a life that flew there (variant `saw`), one life per form of the player (the aged model of that form)
   for (const g of ['m', 'f', 'n']) {
     const st = openCh(life(80 + ['m', 'f', 'n'].indexOf(g), { bg: 'middle', tpl: 'm1', gender: g }, 16), 3); capital(st, 2000000);

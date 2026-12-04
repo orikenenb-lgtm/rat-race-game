@@ -66,11 +66,11 @@ export const CH12_BASE = Object.freeze([
   // ---------------------------------------------------------------- selling
   { id: 'c12_cert', kind: 'story', base: true, tone: 'neutral', feel: 'doubt', title: 'תעודת מוצר לאירופה',
     when: { need: ['chapter>=12', 'lic:nocert', 'lic:export|lic:granted', '!flag:lc_cert'] }, weight: 30, cast: [], amounts: {},
-    context: 'מנהל הרכש של הלקוח מאתונה שואל שאלה אחת בסוף שיחה: יש לכם תעודה של המוצר לאיחוד האירופי? בלי תעודה, הוא מסביר, משלוח עלול להיעצר בגבול, ואז הסחורה יושבת במחסן ומישהו משלם על הישיבה. לא תמיד זה קורה. זה קורה לפעמים, ואי אפשר לדעת מראש מתי.',
+    context: 'מנהל הרכש של הלקוח מאתונה שואל שאלה אחת בסוף שיחה: יש תעודה של המוצר לאיחוד האירופי? בלי תעודה, הוא מסביר, משלוח עלול להיעצר בגבול, ואז הסחורה יושבת במחסן ומישהו משלם על הישיבה. לא תמיד זה קורה. זה קורה לפעמים, ואי אפשר לדעת מראש מתי.',
     choices: [
       { id: 'cert', kind: 'other', label: 'להוציא את התעודה', later: 'הבדיקה לוקחת שבועיים. אם יש בחשבון מספיק, התעודה מופיעה בכרטיס בלוח, עם התוקף שלה.', effects: [{ time: 1 }, { flag: 'lc_cert' }, { lic: ['cert'] }] },
       { id: 'ask', kind: 'check', label: 'לבדוק אם זה משתלם להזמנות שלי', later: 'אם אין הזמנות לאירופה, התעודה לא חוסכת כלום. אם יש, היא חוסכת סיכוי לעצירה, לא עצירה בטוחה. בכרטיס כתוב במספרים.', effects: [{ time: 1 }, { flag: 'lc_cert' }] },
-      { id: 'skip', kind: 'postpone', label: 'לא עכשיו', later: 'הלקוח מהנהן. "אם זה ישתנה, אתם יודעים איפה אני."', effects: [{ flag: 'lc_cert' }] },
+      { id: 'skip', kind: 'postpone', label: 'לא עכשיו', later: 'הלקוח מהנהן. "אם זה ישתנה, אני כאן."', effects: [{ flag: 'lc_cert' }] },
     ], wait: 1, default: 'skip' },
 
   { id: 'c12_vat', kind: 'story', base: true, tone: 'neutral', feel: 'doubt', title: 'מע"מ בגרמנית',
@@ -84,10 +84,10 @@ export const CH12_BASE = Object.freeze([
 
   { id: 'c12_partner_skip', kind: 'story', base: true, tone: 'neutral', feel: 'doubt', title: 'השותף רוצה לדלג',
     when: { need: ['chapter>=12', 'ptn:active', 'present:partner', 'lic:nofit|lic:basic', 'lic:wait|lic:none|lic:granted', '!flag:lc_skip'] }, weight: 26, cast: ['partner'], amounts: {},
-    context: '{name:partner} {g.partner:מניח|מניחה} את הרשימה של הרשות על השולחן ומקיף שורה בעט. "ההתאמה המלאה עולה כמו שלושה חודשים של הוצאות. {g.partner:הוא אומר|היא אומרת}: נעשה את הבסיסית, נתחיל למכור, ונשדרג אחר כך. כולם עושים ככה." {g.partner:הוא מוסיף|היא מוסיפה}: "ואם נקבל קנס, זה יצא פחות מההתאמה." זה נשמע כמו חישוב, וגם כמו הימור.',
+    context: '{name:partner} {g.partner:מניח|מניחה} את הרשימה של הרשות על השולחן ומקיף שורה בעט. "ההתאמה המלאה עולה כמו שלושה חודשים של הוצאות. {g.partner:הוא אומר|היא אומרת}: נעשה את הבסיסית, נתחיל למכור, ונשדרג אחר כך. כולם עושים ככה." {g.partner:הוא ממשיך|היא ממשיכה}: "ואם נקבל קנס, זה יצא פחות מההתאמה." זה נשמע כמו חישוב, וגם כמו הימור.',
     choices: [
       { id: 'basic', kind: 'other', label: 'להסכים לבסיסית ולהתחיל', later: '{name:partner} {g.partner:מחייך|מחייכת}. ההתאמה הבסיסית נרשמת, ובכרטיס "רישיון בגרמניה" בלוח כתוב כמה בדיוק הסיכוי לקנס בכל חודש.', effects: [{ time: 1 }, { trust: ['partner', 1] }, { flag: 'lc_skip' }, { lic: ['fit', 'basic'] }] },
-      { id: 'full', kind: 'other', label: 'להגיד שעושים את המלאה', later: '{name:partner} {g.partner:שותק|שותקת} רגע. "אז נעשה אותה," {g.partner:הוא אומר|היא אומרת}. ההתאמה המלאה נרשמת, ובכרטיס כתוב כמה היא עולה.', effects: [{ time: 2 }, { flag: 'lc_skip' }, { lic: ['fit', 'full'] }] },
+      { id: 'full', kind: 'other', label: 'להגיד שעושים את המלאה', later: '{name:partner} {g.partner:מהסס|מהססת} רגע. "אז נעשה אותה," {g.partner:הוא אומר|היא אומרת}. ההתאמה המלאה נרשמת, ובכרטיס כתוב כמה היא עולה.', effects: [{ time: 2 }, { flag: 'lc_skip' }, { lic: ['fit', 'full'] }] },
       { id: 'talk', kind: 'check', label: 'לשבת על המספרים ביחד', later: 'שעה עם הכרטיס שבלוח. הסיכון החודשי, הקנס, ומה ההפרש בין שתי ההתאמות, כתובים זה לצד זה. שום דבר לא נחתם באותו ערב.', effects: [{ time: 1 }, { trust: ['partner', 1] }, { flag: 'lc_skip' }] },
     ], wait: 1, default: 'talk' },
 
@@ -111,7 +111,7 @@ export const CH12_BASE = Object.freeze([
 
   { id: 'c12_competitor_note', kind: 'story', base: true, tone: 'neutral', feel: 'doubt', title: 'מכתב מהמתחרה',
     when: { need: ['chapter>=12', 'lic:sell', 'lic:risky', '!flag:lc_comp'] }, weight: 30, cast: [], amounts: {},
-    context: 'מתחרה גרמני שולח לך הודעה מנומסת: הוא שם לב שאתם מוכרים בשוק שלו. הוא לא מאיים. הוא כותב שהוא בטוח שהכול אצלכם מסודר, ושאם לא, הרשות שמחה לקבל מידע מכל אחד. זו הודעה שנקראת בשתי דרכים, ושתיהן אפשריות.',
+    context: 'מתחרה גרמני שולח לך הודעה מנומסת: הוא שם לב שהעסק מוכר בשוק שלו. הוא לא מאיים. הוא כותב שהוא בטוח שהכול בעסק מסודר, ושאם לא, הרשות שמחה לקבל מידע מכל אחד. זו הודעה שנקראת בשתי דרכים, ושתיהן אפשריות.',
     choices: [
       { id: 'fix', kind: 'other', label: 'להשלים את ההתאמה המלאה', later: 'ההתאמה נרשמת בלוח כמלאה אם יש בחשבון מספיק, והסיכון החודשי בכרטיס יורד. המתחרה לא מקבל תשובה.', effects: [{ time: 1 }, { flag: 'lc_comp' }, { lic: ['fit', 'full'] }] },
       { id: 'reply', kind: 'other', label: 'לענות לו בנימוס ולהמשיך', later: 'שתי שורות. הוא לא עונה. החודשים הבאים ייראו כמו שהם נראו, והסיכון בלוח אותו הסיכון.', effects: [{ flag: 'lc_comp' }, { follow: { id: 'c12_visit', after: [2, 3] } }] },
@@ -120,7 +120,7 @@ export const CH12_BASE = Object.freeze([
 
   { id: 'c12_mentor_right', kind: 'story', base: true, tone: 'neutral', feel: 'trust', title: 'לעשות את זה פעם אחת',
     when: { need: ['chapter>=12', 'present:mentor', 'rel:mentor>=1', 'lic:wait|lic:granted|lic:none', '!flag:lc_mentor'] }, weight: 16, cast: ['mentor'], amounts: {},
-    context: '{name:mentor} {g.mentor:מקשיב|מקשיבה} עד הסוף, ואחר כך {g.mentor:אומר|אומרת} משפט אחד. "כללים הם מחיר. מי שמשלם אותו בהתחלה משלם פעם אחת, ומי שדוחה אותו משלם גם ריבית, ולפעמים קנס. זה לא אומר שאי אפשר לדחות. זה אומר שצריך לדעת מה המחיר של הדחייה, במספרים, לפני שמחליטים." {g.mentor:הוא שואל|היא שואלת}: "מה כתוב אצלך בכרטיס?"',
+    context: '{name:mentor} {g.mentor:מקשיב|מקשיבה} עד הסוף, ואחר כך {g.mentor:אומר|אומרת} משפט אחד. "כללים הם מחיר. מי שמשלם אותו בהתחלה משלם פעם אחת, ומי שדוחה אותו משלם אותו שוב ושוב, ולפעמים גם קנס. זה לא אומר שאי אפשר לדחות. זה אומר שצריך לדעת מה המחיר של הדחייה, במספרים, לפני שמחליטים." {g.mentor:הוא שואל|היא שואלת}: "מה כתוב אצלך בכרטיס?"',
     choices: [
       { id: 'numbers', kind: 'check', label: 'לפתוח איתו את הכרטיס שבלוח', later: 'חצי שעה על המספרים: אגרה, התאמה, ביקורת שנתית, והסיכון בכל חודש של מכירה בלי רישיון. {name:mentor} לא {g.mentor:ממליץ|ממליצה} על שום דבר, ורק {g.mentor:שואל|שואלת} שאלות.', effects: [{ time: 1 }, { trust: ['mentor', 1] }, { mem: ['mentor', 'asked_advice'] }, { flag: 'lc_mentor' }] },
       { id: 'cushion', kind: 'check', label: 'לשאול כמה כרית ביטחון צריך', later: '"מספיק כדי שקנס לא יהפוך לחשבון שלא שולם," {name:mentor} {g.mentor:אומר|אומרת}. "כמה זה, זה לך להחליט, ולא לי."', effects: [{ time: 1 }, { trust: ['mentor', 1] }, { mem: ['mentor', 'asked_advice'] }, { flag: 'lc_mentor' }] },
