@@ -1461,3 +1461,19 @@ Record: `docs/life-sim/data/chapters-200-r6.json`. 180 months (not 144) so a lif
 - Six goals, five needed, `qrep` is the `must`: reputation at 80 % of the scale for 12 months in a row under a running long-term contract; or (no contract) 12 months with six-month returns under 3 % of sales and a positive operating result. Others: `qmargin` (12 %, 6 months), `qwarr` (4 %, 6 months), `reserve`, `sources`, `build`.
 - Model: long-term price +13.5 %, defects ~1.9 % (incident 2 %/month) against spot ~7.6 % (bad batch 11 %/month, late delivery 7 %); commitment 88 % of volume (a month below pays 60 % of the shortfall); guarantee 2 months in yen (haircut 30 % for an arrangement); reputation +120 a month at ≤3 % defects, −0.8 per 1 % above, cap ±260; price ±11 %, demand ±22 %; quality check 0.9 + 0.35 unit, 6 months lag, −55 % defects.
 - Exploit probes (tests): leave and re-sign, toggling the check, and reloading only cost fees or change nothing; defects are hashes of (seed, month). Known misses: greedy mixed (misses `reserve` and the must) and greedy poor 2–23 % (target 25); mixed-track lives are easy (they open the chapter early).
+
+## Chapter 20 "צוות רחוק" balance (`ECON.v6.rm`; 200 seeds, 216 months, story on, `--ch20=on`, tracks career+mixed)
+
+Seam: chapter 20 opens at the end of chapter 4 (5-19 stand-ins). Run: `node tools/lifesim-chapters.mjs --ch20=on --seeds=200 --months=216 --tracks=career,mixed`. All six goals done, % of lives that reached the chapter (lives in brackets):
+
+| style | career rich / middle / poor | mixed rich / middle / poor |
+|---|---|---|
+| cautious (agency, playbook level 2 early, narrow window) | 86.5 (156) / 69.2 (133) / 60.0 (70) | 97.0 / 82.4 / 59.4 |
+| steady (agency, wide window, playbook later) | 81.2 (154) / 65.9 (132) / 44.4 (63) | 94.3 / 88.7 / 42.1 |
+| greedy (direct, 4 people, rarely writes) | 46.6 / 52.6 / 31.8 | 36.6 / 3.6 / 1.2 |
+| random | 8.2 / 9.7 / 5.4 | 29.2 / 10.8 / 9.1 |
+| spender | never reaches the chapter | |
+
+- Targets: careful and steady poor >= 40 % (met: 42-60), careful career middle <= 70 % (met: 69.2; the mixed track is richer and sits at 82-89), greedy over all backgrounds 31 % (>= 25; mixed poor 1.2 % is under, noted), random under 30 %, a passive life cannot finish (needBp).
+- Lever notes: `work.priceBp` 640, lesson = 12 months, 22 units, at most 1 block (or the open way: 20 units, 60 % of months); the playbook cuts errors 3500/5500 bp and one block; a wide window costs one block until the playbook is at level 2; a missing block adds 2500 bp to the failure chance.
+- Known gap: lives that carry a job and children have no free block for a team, so the lesson is slow for them (by design: time is the resource).
