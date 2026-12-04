@@ -1047,3 +1047,12 @@ Worktree `/home/claude/wt-life-ch`. No chapter content; not pushed, no PR, not d
 - Story: 14 base + 5 follow-ups (`events/ch15_*.js`), condition `sc:<name>`, number `scRun`, effect `{sc:[…]}` (CONTRACT-story v1.12).
 - 3D: three cards in the meeting room (aged hero; investor `partner-m`, US lawyer `realtor-f`, mentor).
 - Tests: tests/lifesim_ch15.test.mjs (181); balance in 03-ECONOMY. Gaps: chapters 5, 6, 12 stand-ins; steady poor 35 % under the 40 target.
+
+## life-ch17 — chapter 17 "שוק תנודתי" (branch `work/life-ch17` from `work/life-ch15`, rules 6; not pushed, flag `lifesim` still off)
+
+- Engine `sim/volatile.js` (state `world.vo`, clock item `vo-month`): a Brazilian branch earning in reais under high inflation; a hashed BRL path from the seed; repricing (2-month cool-down), fixed vs inflation-linked contracts, instalments, supplier in dollars; local cash vs conversion vs a linked deposit; capital controls (cap, fee, tax, tight and freeze episodes, announced ahead, reload-safe); real vs nominal profit on the status screen. Everything through the ledger (kinds `volatile*`).
+- Interactions: fx book (BRL line), arrangement (local money at a 30 % haircut), non-bank credit (only money sent home counts as income).
+- Goals `content/chapters/ch17.js`: 6, need 5, `must` = `voreal` (12 real-positive months with enough sent home, or the open path). Words in content/volatile.js; board panel `ls-vo`; square 6 (generic ring rule); decisions `vo-open` / `vo-set`.
+- Story: 14 base + 5 follow-ups (`events/ch17_*.js`), condition `vo:<name>`, number `voRun`, effect `{vo:[…]}` (CONTRACT-story v1.13).
+- 3D: three cards in the meeting room (aged hero; manager `local-m`, bank officer `realtor-f`, mentor); low tier 2.42 MiB.
+- Tests: tests/lifesim_ch17.test.mjs (157); balance in 03-ECONOMY. Gaps: chapters 5, 6, 12, 16 stand-ins (e2e save runs on a scratch copy with them built); greedy poor 18 % under 25.

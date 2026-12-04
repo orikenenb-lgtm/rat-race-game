@@ -1435,3 +1435,16 @@ Record: `docs/life-sim/data/chapters-200-r6.json`. 180 months (not 144) so a lif
 - Levels 1-3 cost 0.4 / 0.65 / 1.1 of the unit x multiple; debt = 70 % of cost, 36 months, prime + 3.5 %, covenant check every 3 months (cover 1.1x, 2 months of cash), two misses in a row raise the rate or call the loan (hash of seed and month). Equity: 50 % cap, valuation band by hash, liquidation preference 1x shown as a liability, so a raise is net-worth neutral.
 - Exploit probes (tests): raise then buy-back loops only lose the 3 % fee and premium; reload cannot re-roll a covenant or a claim; the distributor margin is lost control for the same sales.
 - Known misses: steady poor 35 % (target 40); careful middle just inside 70; the poor/middle gap stays about 30 points.
+
+## Chapter 17 "שוק תנודתי" balance (`ECON.v6.vo`; 200 seeds, 216 months, story on, `--ch17=on`)
+
+| style | rich | middle | poor |
+|---|---|---|---|
+| cautious | 83 % | 70 % | 56 % |
+| steady | 76 % | 62 % | 43 % |
+| random | 82 % | 68 % | 54 % |
+| greedy | 62 % | 33 % | 18 % |
+
+- Six goals, five needed, `voreal` is the `must`: 12 months in a row of a positive REAL profit (nominal minus what inflation took from idle money, plus the net deposit interest) and 5 months of household outgo sent home in the last 12 (`repBp`), or the open way: the same months with at most 0.8 months of plain cash idle and 1.8 months of costs saved in the branch. Others: `voprice` (7 % band, 6 months), `vohold`, `reserve`, `sources`, `build`.
+- Path: a hashed BRL path from the seed (inflation 0.6 / 1 / 1.5 / 2.3 % a month, depreciation follows the gap with noise and rare jumps); transfers cost 1.5 % spread + 2 % fee + 3.8 % tax, a monthly cap of 0.4 of the unit, hashed tight and freeze episodes announced a month ahead; an arrangement counts local money at a 30 % haircut.
+- Exploit probes (tests): convert and reconvert, deposit and early-withdraw, and repeated repricing only lose fees and tax; a reload cannot re-roll a freeze; a repricing waits 2 months. The spender style never reaches chapter 17. Known misses: greedy poor 18 % (target 25 for the style overall: 43 %); cautious middle 69.8 % is just inside 70.
