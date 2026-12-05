@@ -2,7 +2,7 @@
 import * as F from '../js/flags.js';
 let fails = 0, n = 0;
 const eq = (a, b, msg) => { n++; if (JSON.stringify(a) !== JSON.stringify(b)) { fails++; console.log('FAIL', msg, JSON.stringify(a), '≠', JSON.stringify(b)); } };
-const D = { board2d: 'auto', recover: true, rivals: true, rewind: true, recap2: true, afterwin: true, rooms: false, lifesim: false }; // T6's four practice/summary flags: ON by default (director decision)
+const D = { board2d: 'auto', recover: true, rivals: true, rewind: true, recap2: true, afterwin: true, rooms: false, lifesim: true }; // T6's four practice/summary flags: ON by default (director decision)
 const store = (raw) => ({ getItem: (k) => (k === 'rr2-flags' ? raw : null) });
 
 F._resetForTests({ search: '', storage: store(null) });
@@ -24,8 +24,10 @@ eq(F.flag('board2d'), 'auto', 'non-object rr2-flags ignored');
 F._resetForTests({ search: '', storage: '{"board2d":"on"}' });
 eq(F.flag('board2d'), 'on', 'raw JSON string as storage');
 F._resetForTests({ search: '', storage: store(null) });
-// מסלול חיים: the experimental life mode is OFF unless asked for (?ff=lifesim / rr2-flags), and -lifesim turns it off again
-eq(F.flag('lifesim'), false, 'lifesim: off by default');
+// מסלול חיים: released — ON by default; ?ff=-lifesim (or rr2-flags {"lifesim":false}) turns it off, ?ff=lifesim on again
+eq(F.flag('lifesim'), true, 'lifesim: on by default');
+F._resetForTests({ search: '', storage: store('{"lifesim":false}') });
+eq(F.flag('lifesim'), false, 'rr2-flags lifesim:false turns it off');
 F._resetForTests({ search: '?ff=lifesim', storage: store(null) });
 eq(F.flag('lifesim'), true, '?ff=lifesim turns the life mode on');
 F._resetForTests({ search: '?ff=-lifesim', storage: store('{"lifesim":true}') });
