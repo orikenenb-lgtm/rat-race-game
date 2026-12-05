@@ -64,13 +64,15 @@ async def sec_flag(b):
     ctx, pg = await new_page(b, DESK, name='flag-off'); reqs = []
     await ctx.add_init_script("localStorage.setItem('rr2-onboarded','1')")
     pg.on('request', lambda r: reqs.append(r.url))
-    await pg.goto(BASE + 'index.html'); await pg.wait_for_selector('.lb-home, .wl-card, #start', timeout=120000); await pg.wait_for_timeout(5000)
-    bad = [u for u in reqs if is3d(u) or 'lifesim' in u]
-    check(len(reqs) > 20 and not bad, f'flag off: a normal lobby load makes no view3d / lifesim asset request ({len(reqs)} requests, 3D: {bad[:3]})')
+    await pg.goto(BASE + 'index.html?ff=-lifesim'); await pg.wait_for_selector('.lb-home, .wl-card, #start', timeout=120000); await pg.wait_for_timeout(5000)
+    bad = [u for u in reqs if (is3d(u) or 'lifesim' in u) and 'ff=-lifesim' not in u]
+    check(len(reqs) > 20 and not bad, f'flag off (?ff=-lifesim): a normal lobby load makes no view3d / lifesim asset request ({len(reqs)} requests, 3D: {bad[:3]})')
     reqs.clear(); await pg.goto(BASE + 'life-qa.html'); await pg.wait_for_selector('#qaApp[data-screen="closed"]')
     heavy = [u for u in reqs if 'vendor/three' in u or '.glb' in u or re.search(r'view3d/(?!qa-boot)', u)]
-    check('כבוי' in await pg.inner_text('#qaMain') and not heavy, f'flag off: life-qa.html shows the closed notice and fetches no three.js, no viewer code and no model ({[u.split("/")[-1] for u in reqs]})')
+    check('כבוי' in await pg.inner_text('#qaMain') and not heavy, f'no opt-in (flag on by default but no ?ff=lifesim in the URL): life-qa.html shows the closed notice and fetches no three.js, no viewer code and no model ({[u.split("/")[-1] for u in reqs]})')
     check(await pg.locator('canvas').count() == 0, 'flag off: no canvas on the QA page')
+    reqs.clear(); await pg.goto(BASE + 'life-qa.html?ff=-lifesim'); await pg.wait_for_selector('#qaApp[data-screen="closed"]')
+    check(not [u for u in reqs if 'vendor/three' in u or '.glb' in u], 'flag explicitly off: life-qa.html stays closed and fetches no three.js')
     await pg.screenshot(path=SHOT + 'flag_off_qa.png')
     reqs.clear(); await pg.goto(BASE + 'life.html?ff=lifesim'); await pg.wait_for_selector('[data-k="op-roll"]'); await pg.wait_for_timeout(1500)
     bad = [u for u in reqs if 'vendor/three' in u or '/view3d/' in u or '.glb' in u or 'life-qa' in u]

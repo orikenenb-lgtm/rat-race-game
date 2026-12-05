@@ -1299,7 +1299,7 @@ function libraryCard() {
 }
 /** מסלול חיים (ניסיוני): the experimental life mode lives on its own page (life.html, js/lifesim/**). The card exists only with the flag
  *  `lifesim` (default off) — with the flag off this returns '' and nothing of the mode is requested. */
-const lifeCard = () => (flag('lifesim') === true ? `<a class="map-lib" id="lbLife" href="life.html?ff=lifesim" style="grid-column:1/-1;text-decoration:none;color:inherit"><span class="lib-ic" aria-hidden="true">🧭</span><span><b>מסלול חיים (ניסיוני)</b><em>חיים מגיל 18: לוח, סצנות והחלטות על כסף, זמן ואנשים. נשמר במכשיר הזה, בלי טבלאות.</em></span></a>` : '');
+const lifeCard = () => (flag('lifesim') === true ? `<a class="map-lib" id="lbLife" href="life.html" style="grid-column:1/-1;text-decoration:none;color:inherit"><span class="lib-ic" aria-hidden="true">🧭</span><span><b>מסלול חיים (ניסיוני)</b><em>חיים מגיל 18: לוח, סצנות והחלטות על כסף, זמן ואנשים. נשמר במכשיר הזה, בלי טבלאות.</em></span></a>` : '');
 async function renderHistory() {
   view = { k: 'history' }; const t = ++token;
   const open = P.historyUnlocked(); const p = P.getProgress();

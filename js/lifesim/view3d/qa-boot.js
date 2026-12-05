@@ -1,5 +1,4 @@
-// מסלול חיים · view3d — the gate of life-qa.html. Behind the flag `lifesim` (js/flags.js, default off): without it the page
-// shows a closed notice and fetches no three.js, no viewer code and no model. Only the flags module is imported statically.
+// מסלול חיים · view3d — gate of life-qa.html: needs flag `lifesim` AND ?ff=lifesim in the URL (dev page); else a closed notice, nothing loads.
 import { flag } from '../../flags.js';
 
 const main = document.getElementById('qaMain'), app = document.getElementById('qaApp');
@@ -10,8 +9,9 @@ function notice(title, lines, cls) {
   const a = document.createElement('a'); a.className = 'ls-btn primary'; a.href = './index.html'; a.textContent = 'חזרה למשחק'; const w = document.createElement('p'); w.append(a); box.append(w);
   main.append(box);
 }
-if (flag('lifesim') !== true) {
-  app.dataset.screen = 'closed'; notice('בדיקת הדמות', ['זה חלק ממצב ניסיוני, והוא כבוי כרגע.', 'שום דבר לא נטען.']);
+const optedIn = /[?&]ff=([^&]*,)?lifesim([,&:]|$)/.test(location.search);
+if (flag('lifesim') !== true || !optedIn) {
+  app.dataset.screen = 'closed'; notice('בדיקת הדמות', ['זה דף בדיקה למפתחים, והוא כבוי כרגע.', 'שום דבר לא נטען.']);
 } else {
   // [life-env] ?env=home-room | flat-first opens an environment by itself (qa-env.js) instead of the character scene
   const envQA = new URLSearchParams(location.search).has('env');

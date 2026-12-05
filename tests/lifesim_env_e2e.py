@@ -125,7 +125,7 @@ async def shot(pg, name, box=True):
 # ---------------------------------------------------------------- gate: the flag, and the plain view without any 3D code
 async def sec_gate(b):
     ctx, pg = await new_page(b, DESK, name='gate'); await pg.goto(BASE + 'life-qa.html?env=home-room'); await pg.wait_for_selector('#qaApp[data-screen="closed"]')
-    check(not [u for u in pg.reqs if is3d(u) or 'qa-env' in u], 'gate: without the flag the page is a closed notice and asks for no three.js, no stage and no model')
+    check(not [u for u in pg.reqs if is3d(u) or 'qa-env' in u], 'gate: without the explicit ?ff=lifesim opt-in the page is a closed notice and asks for no three.js, no stage and no model')
     await ctx.close()
     for env, n in [(e, E['acts'] if E['npc0'] or e in NEW else 6) for e, E in ENVS.items()]:
         ctx, pg = await new_page(b, P390, name='lite-' + env, touch=True); await pg.goto(f"{QA}env={env}&lite=1"); await pg.wait_for_selector('#qeActions .qe-act')

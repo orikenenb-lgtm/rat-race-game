@@ -91,7 +91,7 @@ async def open_globe(pg, mode='3d'):
 
 async def sec_lazy(b):
     ctx, pg = await new_page(b, DESK, name='lazy-off')
-    await pg.goto(BASE + 'life.html'); await pg.wait_for_selector('#lsApp[data-screen="closed"]'); await pg.wait_for_timeout(800)
+    await pg.goto(BASE + 'life.html?ff=-lifesim'); await pg.wait_for_selector('#lsApp[data-screen="closed"]'); await pg.wait_for_timeout(800)
     check(not [u for u in pg.reqs if 'three' in u or 'globe3d' in u], 'lazy: with the flag off life.html fetches no three.js and no globe module')
     await ctx.close()
     ctx, pg, _ = await open_life(b, DESK, 'lazy-on'); await pg.wait_for_timeout(800)
