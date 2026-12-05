@@ -2,6 +2,7 @@
 // (drops, dust, labels, sparkles, confetti, shake, launches). No game rules here — game.js tells us what to show.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { AUTO_CAM, frameGoal } from './render/camframe.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { COUNTRY_BAND, COUNTRY_IDS, MOTION, labelColor, worldStyle, normLevel, kitParts, fixtureLevels, fixtureCity, fixtureCount, activityOf, ACTIVITY_ICON, ARCHETYPE_ICON, WORLD_STYLE } from './render/vocab.js';
@@ -86,6 +87,7 @@ export async function init(canvas) {
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(42, 1, 0.1, 500);
   camera.position.set(3, 20, 22);
+  camInit = false; lastW = lastH = 0; move.on = false; camForce = false;   // a fresh camera (first init, or back from the 2D board): the first resize places it
   controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true; controls.enablePan = false;
   controls.minDistance = 9; controls.maxDistance = 60; controls.maxPolarAngle = 1.36;
@@ -124,7 +126,7 @@ export async function init(canvas) {
   offBus.push(bus.on('quality:change', onQ));
   resize();
   controls.addEventListener('start', () => { interacting = true; orbitMoved = false; homing = false; wake(); });
-  controls.addEventListener('end', () => { interacting = false; if (orbitMoved) keepUserOrbit(); wake(1500); });
+  controls.addEventListener('end', () => { interacting = false; if (orbitMoved) keepUserOrbit(); wake(1500); armInertiaFlush(); });
   controls.addEventListener('change', () => { if (interacting) orbitMoved = true; else if (userDir && !camMoving && !celebrating && !homing) keepUserOrbit(); wake(600); }); // damping inertia after a drag
   let last = performance.now();
   loopFn = (now) => {
@@ -246,10 +248,18 @@ function easeOutBounce(x) {
 
 /* ============================================================ camera framing */
 /** rect = the free screen area (CSS px) between HUD, sheet and bottom bar; the board is fitted and centred inside it. */
-export function frame(rect) {
+export function frame(rect, safe) {
+  const same = !!rect && !!viewRect && rect.x0 === viewRect.x0 && rect.y0 === viewRect.y0 && rect.x1 === viewRect.x1 && rect.y1 === viewRect.y1;
   if (rect) viewRect = rect;
+  if (safe !== undefined) safeRect = safe && safe.x1 - safe.x0 >= 24 && safe.y1 - safe.y0 >= 24 ? safe : null;
+  // auto camera off = the live follow camera: it is laid out from the free rect only (a panel that changes the safe rect alone —
+  // the goal panel, a life chip's panel — does not re-place it, as before the auto camera existed)
+  if (!autoCam && same && renderer && lastW === innerWidth && lastH === innerHeight) { invalidate(); return; }
   resize(); invalidate();
 }
+// auto camera: the unobstructed part of the canvas (ui.safeRect: the largest hole between the HUD, the bar and the report);
+// the follow camera centres its target there. null → the free rect (viewRect).
+let safeRect = null;
 // key points that must stay on screen: the board slab and the corner landmarks
 const FIT = [];
 for (const x of [-11.1, 11.1]) for (const z of [-11.1, 11.1]) FIT.push(new THREE.Vector3(x, -0.72, z), new THREE.Vector3(x * 0.9, 2.9, z * 0.9));
@@ -264,23 +274,135 @@ export function renderStats() { let objs = 0, meshes = 0; scene.traverse((o) => 
 export function cameraState() {
   const off = camera.position.clone().sub(controls.target);
   return { mode: camMode, target: controls.target.toArray().map((x) => +x.toFixed(2)), pos: camera.position.toArray().map((x) => +x.toFixed(2)), focus: focus.toArray(), followDist, overviewDist, goal: camGoal.target.toArray(),
-    az: +Math.atan2(off.x, off.z).toFixed(3), az0: +Math.atan2(camGoal.dir.x, camGoal.dir.z).toFixed(3), user: !!userDir, zoom: userZoom, moving: camMoving, homing, interacting, azRange: [+controls.minAzimuthAngle.toFixed(3), +controls.maxAzimuthAngle.toFixed(3)] };
+    az: +Math.atan2(off.x, off.z).toFixed(3), az0: +Math.atan2(camGoal.dir.x, camGoal.dir.z).toFixed(3), user: !!userDir, zoom: userZoom, auto: autoCam, move: move.on, safe: followSafe(), dist: +off.length().toFixed(2), goalDist: +camGoal.dist.toFixed(2), moving: camMoving, homing, interacting, azRange: [+controls.minAzimuthAngle.toFixed(3), +controls.maxAzimuthAngle.toFixed(3)] };
 }
 /** 'follow' | 'overview' — smooth transition. */
-export function setCameraMode(m) { camMode = m === 'overview' ? 'overview' : 'follow'; applyCamGoal(true); }
+export function setCameraMode(m) { camMode = m === 'overview' ? 'overview' : 'follow'; camForce = true; applyCamGoal(true); }
 /** Point the follow camera at a world position (pawn, dice landing…). */
-export function focusOn(v) { if (v) focus.copy(v); if (camMode === 'follow') applyCamGoal(false); }
+export function focusOn(v) { if (v) focus.copy(v); if (camMode === 'follow') applyCamGoal(false); }   // auto camera off: the live follow (followGoal)
 function applyCamGoal(transition) {
   if (camMode === 'overview') { camGoal.target.set(0, 0.3, 0); camGoal.dist = overviewDist; }
-  else { camGoal.target.set(focus.x, 0.3, focus.z); camGoal.dist = followDist; }
+  else followGoal();
+  if (!camMoving) camT0 = performance.now();          // starting from rest: the gain ramps up (ease in)
   camAnimUntil = performance.now() + (transition ? 900 : 700); camMoving = true; wake(1200);
 }
+/* ---------- auto camera (camframe.js has the maths and the rules) ----------
+ * ON (default): every roll drops the user's orbit / zoom and eases back to the default pitch; the target sits between the pawn
+ * and the landing tile (nearer the pawn) at the smallest distance that keeps both — and the tiles on the way — inside the
+ * unobstructed safe rect; after the landing it settles on the pawn. A user gesture is never fought (camStep skips while
+ * `interacting`) and is kept until the next roll. OFF = the live game's follow camera (797f290): it looks at the pawn's tile from
+ * the fixed follow distance and chases it smoothly hop by hop, keeping the user's orbit and zoom (no move framing, no zoom-out,
+ * no reset on a roll); "מרכז עליי" drops the user's orbit / zoom. Reduced motion: every move is a cut. */
+let autoCam = true, camForce = false, camT0 = 0, camInit = false, forceSnap = false;
+/* OrbitControls' damping decays per rendered frame, and rendering stops ~1.5 s after a gesture (render on demand): at a low
+ * frame rate a tail of the user's own inertia was left over and crept in during the next animation — a camera that "moves by
+ * itself". INERTIA_MS after the gesture ends the rest of it is applied in one step (at 60 fps: under 3 % of the release speed). */
+const INERTIA_MS = 1200; let inertiaT = 0;
+function armInertiaFlush() {
+  clearTimeout(inertiaT);
+  inertiaT = setTimeout(() => {
+    try {
+      if (!controls || interacting || !controls.enableDamping) return;
+      controls.enableDamping = false; controls.update(); controls.enableDamping = !reduced;   // one undamped update = the whole remaining delta
+      if (userDir && !camMoving && !celebrating && !homing) keepUserOrbit();
+      invalidate();
+    } catch (e) { /* ignore */ }
+  }, INERTIA_MS);
+}
+const move = { on: false, from: [0, 0], dest: [0, 0], path: [], at: 0 };
+const fgIn = { centre: [0, 0], token: [0, 0], dest: null, path: null, pathFrom: 0, W: 1, H: 1, safe: null, fovDeg: 42, dir: [0, 1, 0], sz: 2.25, restDist: 20, maxDist: 60, ty: 0.3, bias: AUTO_CAM.bias, zoomOut: AUTO_CAM.zoomOut, zoomFrom: null };
+const fgOut = { tx: 0, tz: 0, dist: 20, fits: true, k: 1 };
+let followDistL = 20, followOffL = { x: 0, y: 0 };   // the live follow camera's distance / view offset (from the free rect): auto camera off
+const curFollowOff = () => (autoCam ? followOff : followOffL);
+const followSafe = () => safeRect || viewRect || { x0: 0, y0: 0, x1: innerWidth, y1: innerHeight };
+function followGoal() {
+  // auto camera off = the live follow camera (797f290): look at the pawn's tile (focus) from the fixed follow distance of the free
+  // rect; no move framing, no zoom-out. The user's orbit and zoom ride on top of it (goalDist / userDir in camStep and resize).
+  if (!autoCam) { camGoal.target.set(focus.x, 0.3, focus.z); camGoal.dist = followDistL; return; }
+  const o = fgIn;
+  o.W = innerWidth; o.H = innerHeight; o.safe = followSafe(); o.fovDeg = camera.fov; o.sz = SZ;
+  o.dir[0] = camGoal.dir.x; o.dir[1] = camGoal.dir.y; o.dir[2] = camGoal.dir.z;
+  o.restDist = followDist; o.maxDist = Math.max(followDist, overviewDist);
+  // a phone (either orientation) pulls back at most AUTO_CAM.phoneZoomOut during a move: the tile labels stay legible; a landing
+  // tile beyond that comes into view as the pawn walks (frameGoal's "too far apart" branch, re-run on every hop)
+  // reduced motion keeps the wide limit: its one cut per roll must hold the start AND the landing (the pawn teleports hop by hop
+  // with no camera cut per tile) — a tighter limit let the pawn leave the frame until the landing cut
+  const phone = !reduced && Math.min(o.W, o.H) <= 520;
+  o.zoomOut = phone ? AUTO_CAM.phoneZoomOut : AUTO_CAM.zoomOut; o.zoomFrom = phone ? followDist : null;
+  if (move.on && reduced) {       // reduced motion: one cut that holds the start and the landing; no cut per tile
+    o.token[0] = move.from[0]; o.token[1] = move.from[1]; o.dest = move.dest; o.path = move.path; o.pathFrom = 0; o.bias = 0.5;
+  } else {
+    // the pawn itself is what must stay in view: while it stands (the dice are thrown 2 units inward of it — inside its
+    // neighbourhood) frame its own position; while it hops, the tile it is hopping to (focus)
+    const tk = pawn && !hopping ? pawn.position : focus;
+    o.token[0] = tk.x; o.token[1] = tk.z; o.bias = AUTO_CAM.bias;
+    o.dest = move.on ? move.dest : null; o.path = move.on ? move.path : null; o.pathFrom = move.at;
+  }
+  frameGoal(o, fgOut);
+  camGoal.target.set(fgOut.tx, 0.3, fgOut.tz); camGoal.dist = fgOut.dist;
+}
+/** auto camera on / off (no argument: read). Turning it on recentres at once. SCENE_OPTIONAL. */
+export function autoCamera(on) {
+  if (on === undefined) return autoCam;
+  const was = autoCam; autoCam = !!on;
+  if (autoCam && !was) recenter();
+  else if (!autoCam && was && controls) { move.on = false; if (camMode === 'follow') { if (reduced) snapGoal(); else applyCamGoal(false); } }   // off: the live follow framing (user orbit / zoom kept)
+  return autoCam;
+}
+/** "מרכז עליי": back to the good framing of the pawn now (also when the auto camera is off). SCENE_OPTIONAL. */
+export function recenter() { homeView(); }
+/**
+ * The roll's camera cues (SCENE_OPTIONAL; no-ops when the auto camera is off):
+ *   frameMove(from, [])      the roll starts — return to the good framing of the pawn (drops a manual orbit / zoom)
+ *   frameMove(from, steps)   the dice settled — frame the pawn together with its landing tile steps[steps.length − 1]
+ *   frameMove(null)          landed — settle on the pawn
+ */
+export function frameMove(from, steps) {
+  try {
+    if (!controls) return;
+    if (from == null || !Array.isArray(steps) || !steps.length) {
+      const start = from != null;
+      move.on = false; move.path.length = 0; move.at = 0;
+      if (!autoCam) return;
+      if (start) {
+        const own = !!userDir || userZoom != null; userDir = null; userZoom = null; homing = true;
+        // already within a tile of the good framing (no orbit / zoom of the user's): no glide at the roll's start — on a slow
+        // device a back-and-forth (pawn → landing tile) read as wobbling (review S8); the dice-settled cue moves it anyway
+        if (!own && !reduced && camMode === 'follow') {
+          followGoal();
+          if (controls.target.distanceTo(camGoal.target) < SZ && Math.abs(camera.position.distanceTo(controls.target) - camGoal.dist) < SZ) { homing = false; return; }
+        }
+      }
+      if (reduced) { if (start) snapGoal(); else if (camMode === 'follow') applyCamGoal(false); return; }
+      if (start || camMode === 'follow') applyCamGoal(start);
+      return;
+    }
+    const a = tilePos(from), d = tilePos(steps[steps.length - 1]);
+    move.from[0] = a.x; move.from[1] = a.z; move.dest[0] = d.x; move.dest[1] = d.z; move.at = 0;
+    move.path.length = 0; for (const i of steps) { const p = tilePos(i); move.path.push([p.x, p.z]); }
+    move.on = true;
+    if (autoCam && camMode === 'follow') applyCamGoal(false);
+  } catch (e) { console.warn('[scene] frameMove', e); }
+}
+/** cut to the current goal (reduced motion / a forced snap): default direction unless the user's orbit is kept */
+function snapGoal() {
+  if (camMode === 'overview') { camGoal.target.set(0, 0.3, 0); camGoal.dist = overviewDist; } else followGoal();
+  const o = camMode === 'overview' ? overviewOff : curFollowOff();
+  camera.setViewOffset(innerWidth, innerHeight, o.x, o.y, innerWidth, innerHeight); camera.updateProjectionMatrix();
+  controls.target.copy(camGoal.target);
+  camera.position.copy(camGoal.target).addScaledVector(userDir || camGoal.dir, userDir ? goalDist() : camGoal.dist);
+  controls.update(); camMoving = false; homing = false; camForce = false; invalidate();
+}
 /** Per-frame smoothing toward the goal; keeps the user's orbit angle, eases distance/target. */
+const csOff = new THREE.Vector3(), csDir = new THREE.Vector3();   // camStep scratch (no per-frame allocation)
 function camStep(dt) {
   if (celebrating || interacting || !camMoving) return;
-  const k = reduced ? 1 : 1 - Math.exp(-dt * 5.5); // reduced motion: follow/overview switches snap
-  const off = camera.position.clone().sub(controls.target);
-  const len = off.length(); const dir = len > 1e-3 ? off.divideScalar(len) : camGoal.dir.clone();
+  // ease in: the chase gain ramps up from rest over AUTO_CAM.easeInMs (smoothstep); the exponential chase eases out.
+  // auto camera off: the live follow camera's plain exponential chase (no ramp)
+  const r = Math.min(1, (performance.now() - camT0) / AUTO_CAM.easeInMs); const ramp = !autoCam ? 1 : Math.max(0.06, r * r * (3 - 2 * r));
+  const k = reduced ? 1 : 1 - Math.exp(-dt * AUTO_CAM.rate * ramp); // reduced motion: follow/overview switches snap
+  const off = csOff.copy(camera.position).sub(controls.target);
+  const len = off.length(); const dir = len > 1e-3 ? csDir.copy(off).divideScalar(len) : csDir.copy(camGoal.dir);
   // wave 1 (G7): a user's orbit is kept (no drift back) until "מבט ראשי"; without one, drift toward the default angle a
   // little; "מבט ראשי" itself (homing) eases all the way back
   const goalDir = userDir || camGoal.dir;
@@ -289,11 +411,11 @@ function camStep(dt) {
   const gd = goalDist();
   const nl = len + (gd - len) * k;
   camera.position.copy(controls.target).addScaledVector(dir, nl);
-  const o = camMode === 'overview' ? overviewOff : followOff;
+  const o = camMode === 'overview' ? overviewOff : curFollowOff();
   const vo = camera.view; if (vo) { vo.offsetX += (o.x - vo.offsetX) * k; vo.offsetY += (o.y - vo.offsetY) * k; camera.updateProjectionMatrix(); }
   // keep animating until we are there (low frame rates must still converge)
   if (controls.target.distanceTo(camGoal.target) < 0.03 && Math.abs(nl - gd) < 0.05 && (!vo || (Math.abs(vo.offsetX - o.x) < 0.5 && Math.abs(vo.offsetY - o.y) < 0.5))
-    && (!homing || dir.angleTo(goalDir) < 0.003)) { camMoving = false; homing = false; }
+    && (!homing || dir.angleTo(goalDir) < 0.003)) { camMoving = false; homing = false; camForce = false; }
 }
 /* ---------- wave 1 (B1 G7): the user's orbit survives resizes, HUD height changes and placePawn; "מבט ראשי" resets it */
 let userDir = null, userZoom = null, orbitMoved = false, homing = false;
@@ -309,7 +431,8 @@ export function homeView() {
   try {
     if (!controls) return;
     userDir = null; userZoom = null; camMode = 'follow'; celebrating = false; controls.enabled = true;
-    if (reduced) { resize(); invalidate(); return; }
+    camForce = true;
+    if (reduced) { snapGoal(); return; }
     homing = true; applyCamGoal(true);
   } catch (e) { console.warn('[scene] homeView', e); }
 }
@@ -319,10 +442,18 @@ export function debugOrbit(rad = 0.5) {
   camera.position.copy(controls.target).add(off); controls.update(); keepUserOrbit(); invalidate(); return cameraState();
 }
 let camMoving = false;
-let camDist = 30;
+let camDist = 30, lastW = 0, lastH = 0;
+const rsPos = new THREE.Vector3(), rsTgt = new THREE.Vector3();
 function resize() {
   if (!renderer) return;
   const W = innerWidth, H = innerHeight;
+  // auto camera on: the same viewport with a new free rect (the HUD grew) glides to the new framing instead of jumping.
+  const sized = W !== lastW || H !== lastH; lastW = W; lastH = H;
+  // auto camera off = the live follow camera: every resize re-places it on the pawn (keeping the user's orbit and zoom), as before
+  const keep = autoCam && camInit && !forceSnap && !celebrating && !sized && !reduced && !paused;
+  forceSnap = false;
+  rsPos.copy(camera.position); rsTgt.copy(controls.target);
+  const vo0 = camera.view; const keepOx = vo0 ? vo0.offsetX : 0, keepOy = vo0 ? vo0.offsetY : 0;
   renderer.setSize(W, H, false);
   camera.aspect = W / H;
   const r = viewRect || { x0: 0, y0: 0, x1: W, y1: H };
@@ -353,28 +484,38 @@ function resize() {
     offX += (b.x0 + b.x1) / 2 - (r.x0 + r.x1) / 2; offY += (b.y0 + b.y1) / 2 - (r.y0 + r.y1) / 2;
   }
   camDist = dist; overviewDist = dist; overviewOff = { x: offX, y: offY };
-  followOff = { x: W / 2 - (r.x0 + r.x1) / 2, y: H / 2 - (r.y0 + r.y1) / 2 };
+  // the follow camera centres its target in the unobstructed safe rect (auto camera); the overview keeps the free rect
+  const sr = followSafe(); const sw = Math.max(40, sr.x1 - sr.x0), sh = Math.max(40, sr.y1 - sr.y0);
+  followOff = { x: W / 2 - (sr.x0 + sr.x1) / 2, y: H / 2 - (sr.y0 + sr.y1) / 2 };
   // follow distance: close enough that ~5–7 tiles fill the free area (the board feels huge); never beyond the overview
-  const portraitF = fw / fh < 0.95;
+  const portraitF = sw / sh < 0.95;
   const wantAcross = (portraitF ? 6.2 : 7.5) * SZ;
-  followDist = Math.min(dist * 0.8, Math.max(12, wantAcross / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * (fw / fh))));
+  followDist = Math.min(dist * 0.8, Math.max(12, wantAcross / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * (sw / sh))));
+  // the live follow camera (auto camera off): the same rule on the free rect, centred in it — exactly as 797f290 did
+  followOffL = { x: W / 2 - (r.x0 + r.x1) / 2, y: H / 2 - (r.y0 + r.y1) / 2 };
+  followDistL = Math.min(dist * 0.8, Math.max(12, ((portrait ? 6.2 : 7.5) * SZ) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * (fw / fh))));
   camGoal.dir.copy(dir);
-  const o = camMode === 'overview' ? overviewOff : followOff;
-  camera.setViewOffset(W, H, o.x, o.y, W, H); camera.updateProjectionMatrix();
-  const goalT = camMode === 'overview' ? tgt : new THREE.Vector3(focus.x, 0.3, focus.z);
-  const goalD = camMode === 'overview' ? dist : followDist;
-  camGoal.target.copy(goalT); camGoal.dist = goalD;
-  controls.target.copy(goalT);
+  if (camMode === 'overview') { camGoal.target.copy(tgt); camGoal.dist = dist; } else followGoal();
   controls.maxDistance = Math.max(40, dist * 1.7);
   controls.minDistance = Math.min(7, dist * 0.35);
   const az0 = Math.atan2(dir.x, dir.z); controls.minAzimuthAngle = az0 - AZ_RANGE; controls.maxAzimuthAngle = az0 + AZ_RANGE;
-  // a resize (window, HUD / bar height, placePawn in follow mode) keeps the user's orbit and zoom instead of snapping back
-  if (!celebrating) camera.position.copy(goalT).addScaledVector(userDir || dir, userDir ? goalDist() : goalD);
   if (scene.fog) { scene.fog.near = dist * 1.25; scene.fog.far = dist * 3.6; }
-  controls.update();
+  if (keep) {
+    // the measuring passes above moved the camera: put it back, with its view offset
+    camera.setViewOffset(W, H, keepOx, keepOy, W, H); camera.updateProjectionMatrix();
+    controls.target.copy(rsTgt); camera.position.copy(rsPos); controls.update();
+    if (autoCam) { if (!camMoving) camT0 = performance.now(); camMoving = true; wake(1200); }
+    return;
+  }
+  const o = camMode === 'overview' ? overviewOff : curFollowOff();
+  camera.setViewOffset(W, H, o.x, o.y, W, H); camera.updateProjectionMatrix();
+  controls.target.copy(camGoal.target);
+  // a resize (window, HUD / bar height, placePawn in follow mode) keeps the user's orbit and zoom instead of snapping back
+  if (!celebrating) camera.position.copy(camGoal.target).addScaledVector(userDir || dir, userDir ? goalDist() : camGoal.dist);
+  controls.update(); camInit = true;
 }
 let celebrating = false;
-export function resetCamera() { celebrating = false; controls.enabled = true; userDir = null; userZoom = null; homing = false; resize(); }
+export function resetCamera() { celebrating = false; controls.enabled = true; userDir = null; userZoom = null; homing = false; camForce = false; move.on = false; forceSnap = true; resize(); }
 
 /* ============================================================ models */
 export const modelUrl = (dir, name) => `assets/${dir}/${name}.glb`;
@@ -429,6 +570,7 @@ export function failedModels() { return [...failed]; }
 export function dispose() {
   try { if (renderer) renderer.setAnimationLoop(null); } catch (e) { /* ignore */ }
   try { for (const tw of tweens) clearTimeout(tw.wd); } catch (e) { /* ignore */ }
+  try { clearTimeout(inertiaT); } catch (e) { /* ignore */ }
   try { if (onResize) removeEventListener('resize', onResize); onResize = null; } catch (e) { /* ignore */ }
   try { if (onVis) document.removeEventListener('visibilitychange', onVis); onVis = null; } catch (e) { /* ignore */ }
   try { for (const [el, ev, f] of onPtr) el.removeEventListener(ev, f); onPtr = []; } catch (e) { /* ignore */ }
@@ -2012,7 +2154,7 @@ export async function setPawn(id = 'classic', color = '#e2483d') {
   } else pawnRing.material.color.set(ringColor || color);
   if (ringColor) pawnRing.material.color.set(ringColor);
 }
-export function placePawn(i) { cancelTweens('hop'); hopping = false; if (pawn) { pawn.position.copy(tilePos(i)); pawn.scale.setScalar(1.7); pawn.userData.away = false; } focus.copy(tilePos(i)); if (camMode === 'follow') { resize(); } invalidate(); }
+export function placePawn(i) { cancelTweens('hop'); hopping = false; if (pawn) { pawn.position.copy(tilePos(i)); pawn.scale.setScalar(1.7); pawn.userData.away = false; } focus.copy(tilePos(i)); move.on = false; if (camMode === 'follow') { forceSnap = autoCam; resize(); } invalidate(); }
 /* ---------- wave 1 (B1 G6): tile markers — a persistent outline on the current tile; during a move the destination tile gets a
  * gold outline and a bobbing arrow before the first hop, cleared after landing (game.js drives both through markTile). */
 const markGroup = new THREE.Group(); markGroup.name = 'marks';
@@ -2062,6 +2204,7 @@ function tileGlow(i) {
 export async function hop(from, to, last = false) {
   if (!pawn) return;
   const a = tilePos(from), b = tilePos(to);
+  if (move.on) for (let i = move.at; i < move.path.length; i++) if (Math.abs(move.path[i][0] - b.x) < 0.01 && Math.abs(move.path[i][1] - b.z) < 0.01) { move.at = i + 1; break; }
   if (reduced) { // T5 §4.3: teleport (≤ 300 ms per move, not per tile) + a 300 ms glow on every tile passed
     hopping = true; tileGlow(to);
     if (!pawn.userData.away) { pawn.userData.away = true; await tween(80, (p) => pawn.scale.setScalar(1.7 * Math.max(0.001, 1 - p)), 'hop'); }
@@ -2815,6 +2958,14 @@ export function pickRects() {
 }
 export function itemPose(key) { const it = city.get(key); if (!it) return null; const o = it.obj; return { y: +o.position.y.toFixed(3), s: +o.scale.x.toFixed(3), rest: +sOf(it).toFixed(3), restY: CITY_Y, fallback: !!o.userData.fallbackOf, inScene: o.parent === cityGroup }; }
 export function projectTile(i) { const p = tilePos(i); p.project(camera); const r = renderer.domElement.getBoundingClientRect(); return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height }; }
+/** debug / tests (outside SCENE_API): the pawn on screen now — its foot, its head and its pixel height (auto camera e2e) */
+export function pawnScreen() {
+  if (!pawn || !renderer) return null;
+  const r = renderer.domElement.getBoundingClientRect(); const v = new THREE.Vector3(); camera.updateMatrixWorld();
+  const at = (y) => { v.set(pawn.position.x, y, pawn.position.z).project(camera); return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height, front: v.z < 1 }; };
+  const foot = at(0.26), head = at(AUTO_CAM.tokenTop), mid = at(1.3);
+  return { foot, head, mid, px: Math.hypot(head.x - foot.x, head.y - foot.y) };
+}
 /** debug (outside SCENE_API): approximate draw calls per group — visible renderables inside the camera frustum */
 export function perfBreakdown() {
   const fr = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));

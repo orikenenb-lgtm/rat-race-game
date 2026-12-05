@@ -1,0 +1,506 @@
+[
+ {
+  "viewport": "390",
+  "quality": "low",
+  "zone": "street",
+  "renderer": "ANGLE (Mesa, Vulkan 1.4.335 (llvmpipe (LLVM 20.1.2 256 bits) (0x00000000)), llvmpipe)",
+  "software": true,
+  "load": {
+   "ms": 111,
+   "bytes": 1459360,
+   "firstFrameMs": 345
+  },
+  "frames": 213,
+  "fps": 38.8,
+  "frameMs": 25.74,
+  "frameMedianMs": 16.7,
+  "frameP95Ms": 33.4,
+  "drawCalls": 30,
+  "triangles": 20588,
+  "geometries": 32,
+  "textures": 9,
+  "programs": 9,
+  "pixelRatio": 1,
+  "canvas": [
+   370,
+   388
+  ],
+  "env": {
+   "triangles": 5048,
+   "propTriangles": 0,
+   "props": 0,
+   "goods": 122,
+   "blobs": 16
+  },
+  "shadowMap": 0,
+  "props": {
+   "wanted": 0,
+   "loaded": 0,
+   "failed": 0,
+   "bytes": 0
+  },
+  "navCells": 854
+ },
+ {
+  "viewport": "390",
+  "quality": "low",
+  "zone": "interior",
+  "renderer": "ANGLE (Mesa, Vulkan 1.4.335 (llvmpipe (LLVM 20.1.2 256 bits) (0x00000000)), llvmpipe)",
+  "software": true,
+  "load": {
+   "ms": 111,
+   "bytes": 1459360,
+   "firstFrameMs": 345
+  },
+  "frames": 240,
+  "fps": 28.3,
+  "frameMs": 35.35,
+  "frameMedianMs": 33.3,
+  "frameP95Ms": 66.7,
+  "drawCalls": 20,
+  "triangles": 19898,
+  "geometries": 32,
+  "textures": 9,
+  "programs": 9,
+  "pixelRatio": 1,
+  "canvas": [
+   370,
+   388
+  ],
+  "env": {
+   "triangles": 5048,
+   "propTriangles": 0,
+   "props": 0,
+   "goods": 122,
+   "blobs": 16
+  },
+  "shadowMap": 0,
+  "props": {
+   "wanted": 0,
+   "loaded": 0,
+   "failed": 0,
+   "bytes": 0
+  },
+  "navCells": 854
+ },
+ {
+  "viewport": "390",
+  "quality": "medium",
+  "zone": "street",
+  "renderer": "ANGLE (Mesa, Vulkan 1.4.335 (llvmpipe (LLVM 20.1.2 256 bits) (0x00000000)), llvmpipe)",
+  "software": true,
+  "load": {
+   "ms": 135,
+   "bytes": 2225816,
+   "firstFrameMs": 401
+  },
+  "frames": 50,
+  "fps": 8.9,
+  "frameMs": 112.33,
+  "frameMedianMs": 100,
+  "frameP95Ms": 133.3,
+  "drawCalls": 48,
+  "triangles": 92883,
+  "geometries": 38,
+  "textures": 17,
+  "programs": 16,
+  "pixelRatio": 1,
+  "canvas": [
+   370,
+   388
+  ],
+  "env": {
+   "triangles": 6008,
+   "propTriangles": 18399,
+   "props": 7,
+   "goods": 202,
+   "blobs": 16
+  },
+  "shadowMap": 1024,
+  "props": {
+   "wanted": 7,
+   "loaded": 7,
+   "failed": 0,
+   "bytes": 0
+  },
+  "navCells": 854
+ },
+ {
+  "viewport": "390",
+  "quality": "medium",
+  "zone": "interior",
+  "renderer": "ANGLE (Mesa, Vulkan 1.4.335 (llvmpipe (LLVM 20.1.2 256 bits) (0x00000000)), llvmpipe)",
+  "software": true,
+  "load": {
+   "ms": 135,
+   "bytes": 2225816,
+   "firstFrameMs": 401
+  },
+  "frames": 106,
+  "fps": 9.3,
+  "frameMs": 107.07,
+  "frameMedianMs": 100,
+  "frameP95Ms": 133.2,
+  "drawCalls": 34,
+  "triangles": 85261,
+  "geometries": 38,
+  "textures": 17,
+  "programs": 17,
+  "pixelRatio": 1,
+  "canvas": [
+   370,
+   388
+  ],
+  "env": {
+   "triangles": 6008,
+   "propTriangles": 18399,
+   "props": 7,
+   "goods": 202,
+   "blobs": 16
+  },
+  "shadowMap": 1024,
+  "props": {
+   "wanted": 7,
+   "loaded": 7,
+   "failed": 0,
+   "bytes": 0
+  },
+  "navCells": 854
+ },
+ {
+  "viewport": "390",
+  "quality": "high",
+  "zone": "street",
+  "renderer": "ANGLE (Mesa, Vulkan 1.4.335 (llvmpipe (LLVM 20.1.2 256 bits) (0x00000000)), llvmpipe)",
+  "software": true,
+  "load": {
+   "ms": 138,
+   "bytes": 2823512,
+   "firstFrameMs": 359
+  },
+  "frames": 33,
+  "fps": 5.7,
+  "frameMs": 174.74,
+  "frameMedianMs": 166.7,
+  "frameP95Ms": 300,
+  "drawCalls": 54,
+  "triangles": 156883,
+  "geometries": 40,
+  "textures": 19,
+  "programs": 16,
+  "pixelRatio": 1,
+  "canvas": [
+   370,
+   388
+  ],
+  "env": {
+   "triangles": 6008,
+   "propTriangles": 34399,
+   "props": 9,
+   "goods": 202,
+   "blobs": 16
+  },
+  "shadowMap": 2048,
+  "props": {
+   "wanted": 9,
+   "loaded": 9,
+   "failed": 0,
+   "bytes": 0
+  },
+  "navCells": 854
+ },
+ {
+  "viewport": "390",
+  "quality": "high",
+  "zone": "interior",
+  "renderer": "ANGLE (Mesa, Vulkan 1.4.335 (llvmpipe (LLVM 20.1.2 256 bits) (0x00000000)), llvmpipe)",
+  "software": true,
+  "load": {
+   "ms": 138,
+   "bytes": 2823512,
+   "firstFrameMs": 359
+  },
+  "frames": 70,
+  "fps": 5.8,
+  "frameMs": 171.42,
+  "frameMedianMs": 166.6,
+  "frameP95Ms": 300,
+  "drawCalls": 39,
+  "triangles": 143261,
+  "geometries": 40,
+  "textures": 19,
+  "programs": 17,
+  "pixelRatio": 1,
+  "canvas": [
+   370,
+   388
+  ],
+  "env": {
+   "triangles": 6008,
+   "propTriangles": 34399,
+   "props": 9,
+   "goods": 202,
+   "blobs": 16
+  },
+  "shadowMap": 2048,
+  "props": {
+   "wanted": 9,
+   "loaded": 9,
+   "failed": 0,
+   "bytes": 0
+  },
+  "navCells": 854
+ },
+ {
+  "viewport": "1280",
+  "quality": "low",
+  "zone": "street",
+  "renderer": "ANGLE (Mesa, Vulkan 1.4.335 (llvmpipe (LLVM 20.1.2 256 bits) (0x00000000)), llvmpipe)",
+  "software": true,
+  "load": {
+   "ms": 108,
+   "bytes": 1459360,
+   "firstFrameMs": 246
+  },
+  "frames": 116,
+  "fps": 21.5,
+  "frameMs": 46.41,
+  "frameMedianMs": 50,
+  "frameP95Ms": 50.1,
+  "drawCalls": 32,
+  "triangles": 20636,
+  "geometries": 32,
+  "textures": 9,
+  "programs": 9,
+  "pixelRatio": 1,
+  "canvas": [
+   940,
+   496
+  ],
+  "env": {
+   "triangles": 5048,
+   "propTriangles": 0,
+   "props": 0,
+   "goods": 122,
+   "blobs": 16
+  },
+  "shadowMap": 0,
+  "props": {
+   "wanted": 0,
+   "loaded": 0,
+   "failed": 0,
+   "bytes": 0
+  },
+  "navCells": 854
+ },
+ {
+  "viewport": "1280",
+  "quality": "low",
+  "zone": "interior",
+  "renderer": "ANGLE (Mesa, Vulkan 1.4.335 (llvmpipe (LLVM 20.1.2 256 bits) (0x00000000)), llvmpipe)",
+  "software": true,
+  "load": {
+   "ms": 108,
+   "bytes": 1459360,
+   "firstFrameMs": 246
+  },
+  "frames": 222,
+  "fps": 20.7,
+  "frameMs": 48.27,
+  "frameMedianMs": 50,
+  "frameP95Ms": 50.1,
+  "drawCalls": 22,
+  "triangles": 19946,
+  "geometries": 32,
+  "textures": 9,
+  "programs": 9,
+  "pixelRatio": 1,
+  "canvas": [
+   940,
+   496
+  ],
+  "env": {
+   "triangles": 5048,
+   "propTriangles": 0,
+   "props": 0,
+   "goods": 122,
+   "blobs": 16
+  },
+  "shadowMap": 0,
+  "props": {
+   "wanted": 0,
+   "loaded": 0,
+   "failed": 0,
+   "bytes": 0
+  },
+  "navCells": 854
+ },
+ {
+  "viewport": "1280",
+  "quality": "medium",
+  "zone": "street",
+  "renderer": "ANGLE (Mesa, Vulkan 1.4.335 (llvmpipe (LLVM 20.1.2 256 bits) (0x00000000)), llvmpipe)",
+  "software": true,
+  "load": {
+   "ms": 149,
+   "bytes": 2225816,
+   "firstFrameMs": 367
+  },
+  "frames": 30,
+  "fps": 5.1,
+  "frameMs": 196.1,
+  "frameMedianMs": 200,
+  "frameP95Ms": 283.3,
+  "drawCalls": 52,
+  "triangles": 97396,
+  "geometries": 38,
+  "textures": 17,
+  "programs": 16,
+  "pixelRatio": 1,
+  "canvas": [
+   940,
+   496
+  ],
+  "env": {
+   "triangles": 6008,
+   "propTriangles": 18399,
+   "props": 7,
+   "goods": 202,
+   "blobs": 16
+  },
+  "shadowMap": 1024,
+  "props": {
+   "wanted": 7,
+   "loaded": 7,
+   "failed": 0,
+   "bytes": 0
+  },
+  "navCells": 854
+ },
+ {
+  "viewport": "1280",
+  "quality": "medium",
+  "zone": "interior",
+  "renderer": "ANGLE (Mesa, Vulkan 1.4.335 (llvmpipe (LLVM 20.1.2 256 bits) (0x00000000)), llvmpipe)",
+  "software": true,
+  "load": {
+   "ms": 149,
+   "bytes": 2225816,
+   "firstFrameMs": 367
+  },
+  "frames": 65,
+  "fps": 5.4,
+  "frameMs": 186.66,
+  "frameMedianMs": 166.7,
+  "frameP95Ms": 283.3,
+  "drawCalls": 35,
+  "triangles": 85273,
+  "geometries": 38,
+  "textures": 17,
+  "programs": 17,
+  "pixelRatio": 1,
+  "canvas": [
+   940,
+   496
+  ],
+  "env": {
+   "triangles": 6008,
+   "propTriangles": 18399,
+   "props": 7,
+   "goods": 202,
+   "blobs": 16
+  },
+  "shadowMap": 1024,
+  "props": {
+   "wanted": 7,
+   "loaded": 7,
+   "failed": 0,
+   "bytes": 0
+  },
+  "navCells": 854
+ },
+ {
+  "viewport": "1280",
+  "quality": "high",
+  "zone": "street",
+  "renderer": "ANGLE (Mesa, Vulkan 1.4.335 (llvmpipe (LLVM 20.1.2 256 bits) (0x00000000)), llvmpipe)",
+  "software": true,
+  "load": {
+   "ms": 170,
+   "bytes": 2823512,
+   "firstFrameMs": 399
+  },
+  "frames": 22,
+  "fps": 3.7,
+  "frameMs": 271.2,
+  "frameMedianMs": 283.3,
+  "frameP95Ms": 366.6,
+  "drawCalls": 58,
+  "triangles": 161396,
+  "geometries": 41,
+  "textures": 19,
+  "programs": 16,
+  "pixelRatio": 1,
+  "canvas": [
+   940,
+   496
+  ],
+  "env": {
+   "triangles": 6008,
+   "propTriangles": 34399,
+   "props": 9,
+   "goods": 202,
+   "blobs": 16
+  },
+  "shadowMap": 2048,
+  "props": {
+   "wanted": 9,
+   "loaded": 9,
+   "failed": 0,
+   "bytes": 0
+  },
+  "navCells": 854
+ },
+ {
+  "viewport": "1280",
+  "quality": "high",
+  "zone": "interior",
+  "renderer": "ANGLE (Mesa, Vulkan 1.4.335 (llvmpipe (LLVM 20.1.2 256 bits) (0x00000000)), llvmpipe)",
+  "software": true,
+  "load": {
+   "ms": 170,
+   "bytes": 2823512,
+   "firstFrameMs": 399
+  },
+  "frames": 48,
+  "fps": 3.7,
+  "frameMs": 267,
+  "frameMedianMs": 250,
+  "frameP95Ms": 466.6,
+  "drawCalls": 41,
+  "triangles": 149273,
+  "geometries": 41,
+  "textures": 19,
+  "programs": 17,
+  "pixelRatio": 1,
+  "canvas": [
+   940,
+   496
+  ],
+  "env": {
+   "triangles": 6008,
+   "propTriangles": 34399,
+   "props": 9,
+   "goods": 202,
+   "blobs": 16
+  },
+  "shadowMap": 2048,
+  "props": {
+   "wanted": 9,
+   "loaded": 9,
+   "failed": 0,
+   "bytes": 0
+  },
+  "navCells": 854
+ }
+]

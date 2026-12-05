@@ -1,0 +1,116 @@
+/* מסלול חיים · the 3D character view (js/lifesim/view3d/**) and its QA page (life-qa.html). Loaded only by pages that show it.
+   Uses the game's tokens (css/game.css). Text sits on --paper / --paper2 / --paper3 only; nothing is drawn over the canvas
+   except the loading line, which has its own solid surface. Touch targets ≥ var(--tap). */
+.v3{position:relative;display:block;overflow:hidden;border-radius:var(--r-lg);background:var(--paper3);min-height:240px}
+.v3-stage{position:absolute;inset:0}
+.v3-stage[hidden],.v3-load[hidden],.v3-fallback[hidden]{display:none}
+.v3-canvas{display:block;width:100%;height:100%;touch-action:none;outline-offset:-3px;border-radius:inherit;cursor:grab}
+.v3-canvas:active{cursor:grabbing}
+.v3-canvas:focus-visible{outline:3px solid var(--focus)}
+.v3-load{position:absolute;inset:auto 12px 12px 12px;z-index:2;padding:10px 14px;border-radius:var(--r-md);background:var(--paper);color:var(--ink);box-shadow:var(--shadow-s);font-weight:700}
+.v3[data-status=loading]{background:var(--paper3)}
+.v3-load p{margin:0 0 6px}
+.v3-bar{height:8px;border-radius:var(--r-pill);background:var(--paper3);overflow:hidden}
+.v3-bar>i{display:block;height:100%;width:0;background:var(--gold2);border-radius:inherit;transition:width var(--dur-1,.15s) linear}
+.v3-bar-busy>i{width:35%;animation:v3busy 1.2s ease-in-out infinite alternate}
+@keyframes v3busy{from{margin-inline-start:0}to{margin-inline-start:65%}}
+.v3-fallback{position:absolute;inset:0;overflow:auto;background:var(--paper2)}
+.v3-card{margin:0;min-height:100%;display:grid;grid-template-columns:minmax(120px,42%) 1fr;gap:var(--sp-4);align-items:center;padding:var(--sp-4)}
+.v3-card-img{width:100%;height:auto;max-height:70vh;object-fit:contain;border-radius:var(--r-md);background:var(--paper3)}
+.v3-card-noimg{grid-template-columns:1fr}
+.v3-card-title{margin:0;font:var(--fs-xl)/1.2 var(--title)}
+.v3-card-why{margin:var(--sp-2) 0 0;color:var(--ink)}
+.v3-card-facts{margin:var(--sp-2) 0 0;padding-inline-start:1.2em;color:var(--mut)}
+.v3-retry{margin-top:var(--sp-3);min-height:var(--tap);padding:0 16px;border-radius:12px;background:var(--gold);color:var(--gold-ink);font-weight:800}
+@media (max-width:520px){.v3-card{grid-template-columns:1fr;justify-items:center;text-align:center}.v3-card-img{max-width:220px}.v3-card-facts{text-align:start}}
+@media (prefers-reduced-motion:reduce){.v3-bar>i{transition:none}.v3-bar-busy>i{animation:none;width:100%;opacity:.5}}
+:root[data-motion=reduce] .v3-bar>i{transition:none}
+:root[data-motion=reduce] .v3-bar-busy>i{animation:none;width:100%;opacity:.5}
+
+/* the QA page */
+#qaMain{display:block;background:var(--paper);border-radius:22px;padding:clamp(12px,2.5vw,22px);box-shadow:var(--shadow);margin-top:var(--sp-3)}
+.qa-layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(280px,1fr);gap:var(--sp-4);align-items:start;margin-top:var(--sp-3)}
+.qa-view{position:sticky;top:8px}
+.qa-stage{height:min(72vh,720px)}
+.qa-orbit{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-2);justify-content:center}
+.qa-orbit .ls-btn{min-width:var(--tap);background:var(--paper3);font-size:1.125rem}
+.qa-status{margin:var(--sp-2) 0 0;font-weight:700;text-align:center}
+.qa-side>.qa-group:first-child{margin-top:0}
+.qa-group h2{font:var(--fs-md)/1.2 var(--title)}
+.qa-read{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:var(--sp-2) 0 0}
+.qa-read dt{font-weight:700;color:var(--mut)}
+.qa-read dd{margin:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.qa-list{display:grid;gap:6px}
+.ls-app .qa-group button:disabled{opacity:.55;cursor:not-allowed}
+@media (max-width:860px){.qa-layout{grid-template-columns:1fr}.qa-view{position:static}.qa-stage{height:min(62vh,560px)}}
+@media (max-height:480px) and (orientation:landscape){.qa-stage{height:78vh}}
+
+/* the life scene in 3D (js/lifesim/view3d/stage.js inside life.html). The picture never carries information alone: every
+   point is a real button with a name, the caption is text, and the whole decision sheet stays under it. */
+.ls-stage3d{position:relative;margin:0 0 var(--sp-3);border-radius:var(--r-lg);overflow:hidden;height:min(56vh,560px);min-height:280px;background:var(--paper3);box-shadow:var(--shadow-s)}
+.ls-stage-host{position:absolute;inset:0}
+.s3-stage{position:absolute;inset:0}
+.s3-canvas{display:block;width:100%;height:100%;touch-action:manipulation;outline-offset:-3px;border-radius:inherit;cursor:pointer}
+.s3-canvas:focus-visible{outline:3px solid var(--focus)}
+.s3[data-locked="1"] .s3-canvas{cursor:default}
+.s3-points{position:absolute;inset:0;pointer-events:none}
+.ls-app .s3-pt{position:absolute;left:0;top:0;margin:-22px 0 0 -22px;width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;pointer-events:auto;display:grid;place-items:center;background:var(--paper);color:var(--ink);border:2.5px solid var(--gold2);box-shadow:var(--shadow-s);font-size:1.125rem;line-height:1;will-change:transform}
+.ls-app .s3-pt[hidden]{display:none}
+.ls-app .s3-pt[data-state=blocked]{border-style:dashed;border-color:var(--mut);background:var(--paper2);opacity:1}
+.ls-app .s3-pt[data-state=done]{border-color:var(--green)}
+.ls-app .s3-pt[data-off="1"]{width:44px;height:44px;border-width:2px;box-shadow:none}
+.ls-app .s3-pt[data-near="1"]{border-color:var(--ink);outline:3px solid var(--gold);outline-offset:2px}
+.ls-app .s3-pt:focus-visible{outline:3px solid var(--focus);outline-offset:2px;z-index:2}
+.s3-ok{position:absolute;top:-6px;inset-inline-end:-6px;width:18px;height:18px;border-radius:50%;background:var(--green);color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center}
+.s3-lb{position:absolute;top:50%;translate:0 -50%;display:none;max-width:210px;padding:5px 10px;border-radius:var(--r-md);background:var(--paper);color:var(--ink);font-size:var(--fs-sm);font-weight:700;line-height:1.25;text-align:start;white-space:normal;width:max-content;box-shadow:var(--shadow-s);pointer-events:none}
+.s3-pt[data-side=l] .s3-lb{left:50px}
+.s3-pt[data-side=r] .s3-lb{right:50px}
+.s3-pt:focus-visible .s3-lb,.s3-pt:hover .s3-lb{display:block}
+/* [life-int2] the name line: never cut — it wraps (two lines, balanced) and the stage shrinks it to fit two lines (≥ 12 px); beside the chip only when it fits there, else in a row under it (data-row=2) */
+.ls-app .s3-name{position:absolute;right:8px;top:14px;margin:0;max-width:calc(100% - 16px);padding:3px 10px;border-radius:14px;background:var(--paper);color:var(--ink);font-size:var(--fs-sm);font-weight:800;line-height:1.25;white-space:normal;text-wrap:balance;overflow-wrap:anywhere;overflow:visible;pointer-events:none;box-shadow:var(--shadow-s)}
+.ls-app .s3-more:not([hidden]) ~ .s3-name:not([data-row="2"]){max-width:calc(100% - 200px)}
+.ls-app .s3-name[data-row="2"]{top:60px}
+.ls-app .s3-name[hidden],.ls-app .s3-caption[hidden],.s3-load[hidden]{display:none}
+.ls-app .s3-caption{position:absolute;inset-inline:8px;bottom:8px;margin:0;padding:5px 12px;border-radius:var(--r-md);background:var(--paper);color:var(--ink);font-size:var(--fs-sm);font-weight:700;text-align:center;pointer-events:none;box-shadow:var(--shadow-s);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ls-app .s3-caption[data-kind=blocked]{color:var(--red)}
+.s3-load{position:absolute;inset:auto 12px 12px 12px;z-index:2;padding:10px 14px;border-radius:var(--r-md);background:var(--paper);color:var(--ink);box-shadow:var(--shadow-s);font-weight:700}
+.s3-load p{margin:0 0 6px}
+.ls-3dset{margin-top:0}
+.ls-3dset .ls-field{display:block;margin-top:var(--sp-2);font-weight:700}
+.ls-3dset .ls-select{min-height:var(--tap);min-width:160px;margin-top:4px;padding:0 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);font:inherit}
+/* a point stands beside what it belongs to, joined to it by a leader; the chip holds the points that found no free spot */
+.s3-ld{position:absolute;left:0;top:0;height:2px;border-radius:1px;background:var(--ink);opacity:.5;transform-origin:0 50%;pointer-events:none}
+.s3-ld::after{content:"";position:absolute;inset-inline-end:-3px;top:-2px;width:6px;height:6px;border-radius:50%;background:var(--ink)}
+.s3-ld[hidden],.ls-app .s3-more[hidden],.s3-menu[hidden]{display:none}
+.ls-app .s3-more{position:absolute;top:8px;left:8px;z-index:3;min-height:44px;padding:0 14px;border-radius:var(--r-pill);background:var(--paper);color:var(--ink);border:2px solid var(--gold2);font-weight:800;font-size:var(--fs-sm);box-shadow:var(--shadow-s)}
+.s3-menu{position:absolute;top:58px;left:8px;z-index:3;display:grid;gap:6px;width:min(290px,calc(100% - 16px));max-height:calc(100% - 120px);overflow:auto;padding:8px;border-radius:var(--r-md);background:var(--paper);box-shadow:var(--shadow)}
+.ls-app .s3-mi{min-height:44px;padding:6px 12px;border-radius:10px;background:var(--paper3);color:var(--ink);font-weight:700;font-size:var(--fs-sm);text-align:start;line-height:1.3}
+.ls-app .s3-mi[data-state=blocked]{background:transparent;border:1.5px dashed var(--mut);color:var(--mut)}
+/* desktop: the picture is not stretched over the whole page width (a 2.5:1 strip makes the room a third of it) */
+@media (min-width:861px){.ls-stage3d{max-width:940px;margin-inline:auto;height:min(62vh,600px)}}
+/* the sheet's wrapper is transparent to the layout everywhere but on an upright phone (where it is the scroll area) */
+.ls-sheet{display:contents}
+/* a phone held upright: the scene is the screen. The page itself does not scroll: the picture sits under the top bar, and the
+   decision sheet is its own scroll area below it — so nothing is ever behind the picture, and a reaction in the picture is
+   seen while the sheet is used. The status row of the page gives its place to the picture (price and account are in the
+   scene's own line). */
+@media (max-width:860px) and (min-height:561px){
+  .ls-app:has(.ls-scene.has-3d){height:100dvh;display:flex;flex-direction:column;overflow:hidden;padding-bottom:0}
+  .ls-app:has(.ls-scene.has-3d) #lsView{flex:1;min-height:0;display:flex;flex-direction:column}
+  .ls-app:has(.ls-scene.has-3d) #lsMain{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden;margin-top:var(--sp-1);padding-top:0;padding-bottom:0}
+  .ls-app:has(.ls-scene.has-3d) .ls-stats{display:none}
+  .ls-scene.has-3d{flex:1;min-height:0;display:flex;flex-direction:column}
+  .ls-scene.has-3d .ls-stage3d{flex:0 0 min(46dvh,500px);height:auto;min-height:0;margin:0 calc(-1 * clamp(12px,2.5vw,22px));border-radius:0 0 var(--r-lg) var(--r-lg)}
+  .ls-scene.has-3d .ls-sheet{display:block;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-top:var(--sp-2);scroll-padding-top:64px;scroll-padding-bottom:84px}
+  .ls-scene.has-3d[data-loading] .ls-load,.ls-scene.has-3d[data-leaving] .ls-load{flex:0 0 auto}
+}
+/* a phone on its side: the picture fills the height; the decision bar does not float over it */
+@media (max-height:560px) and (orientation:landscape){
+  .ls-scene.has-3d .ls-stage3d{height:calc(100dvh - 104px);min-height:230px;max-width:none}   /* the decision bar floats in the strip that is left under it */
+  .ls-app:has(.ls-scene.has-3d) .ls-stats{display:none}
+}
+
+/* [life-int] a story card that happens in a room (ui/views/story3d.js): the picture sits inside the card, above its text and choices */
+.ls-story-stage{height:min(40vh,360px);min-height:230px;margin:var(--sp-2) 0;max-width:none}
+.ls-story-place{margin:0 0 var(--sp-2);font-size:var(--fs-sm);display:flex;flex-wrap:wrap;gap:4px 18px}
+.ls-story-place:empty{display:none}

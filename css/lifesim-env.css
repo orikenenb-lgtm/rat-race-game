@@ -1,0 +1,25 @@
+/* מסלול חיים · the environment QA page (life-qa.html?env=…, js/lifesim/view3d/qa-env.js). The stage itself uses the classes
+   of the scene stage (css/lifesim-3d.css, .s3-*); this file is only the page around it. Tokens: css/game.css. */
+.qe-layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,1fr);gap:var(--sp-4);align-items:start;margin-top:var(--sp-3)}
+.qe-view{position:sticky;top:8px;min-width:0}
+.qe-stage{position:relative;border-radius:var(--r-lg);overflow:hidden;height:min(62vh,600px);min-height:280px;background:var(--paper3);box-shadow:var(--shadow-s)}
+.qe-stage[hidden]{display:none}
+.qe-host{position:absolute;inset:0}
+.qe-status{margin:var(--sp-2) 0 0;font-weight:700;text-align:center}
+.qe-notice{margin:0 0 var(--sp-2);padding:10px 14px;border-radius:var(--r-md);background:var(--paper2);color:var(--ink);font-weight:700}
+.qe-notice[hidden]{display:none}
+.qe-notice .ls-btn{margin-inline-start:8px}
+.qe-side>.qa-group:first-child{margin-top:0}
+.qe-actions{display:grid;gap:8px;margin:var(--sp-2) 0 0;padding:0;list-style:none}
+.ls-app .qe-act{display:flex;align-items:center;gap:10px;width:100%;min-height:var(--tap);padding:8px 14px;border-radius:12px;background:var(--paper3);color:var(--ink);font-weight:700;text-align:start}
+.ls-app .qe-act[data-state=done]{outline:2px solid var(--green);outline-offset:-2px}
+.ls-app .qe-act[data-exit="1"]{background:var(--paper2);border:1.5px solid var(--line)}
+.ls-app .qe-act:disabled{opacity:.55;cursor:not-allowed}
+.qe-act small{margin-inline-start:auto;color:var(--mut);font-weight:700}
+.qe-dialogue{margin:var(--sp-2) 0 0;padding:10px 14px;border-radius:var(--r-md);background:var(--paper2)}
+.qe-dialogue[hidden]{display:none}
+.qe-dialogue p{margin:0 0 8px}
+.qe-links{display:flex;flex-wrap:wrap;gap:8px;margin:var(--sp-2) 0 0}
+@media (max-width:860px){.qe-layout{grid-template-columns:1fr}.qe-view{position:static}.qe-stage{height:min(46dvh,500px);min-height:240px}}
+@media (max-height:480px) and (orientation:landscape){.qe-layout{grid-template-columns:minmax(0,1.4fr) minmax(240px,1fr)}.qe-view{position:sticky}.qe-stage{height:calc(100dvh - 96px);min-height:200px}}
+@media (max-height:480px) and (orientation:landscape){.qa-head .ls-lead,.qa-head .ls-kicker{display:none}.qa-head h1{font-size:var(--fs-md);margin:0}.qe-links{margin-top:4px}}

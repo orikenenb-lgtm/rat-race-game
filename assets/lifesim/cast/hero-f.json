@@ -1,0 +1,624 @@
+{
+ "note": "Written by tools/lifesim-hero-asset.mjs --cast — do not edit by hand. Licences and sources: docs/life-sim/ASSETS.md",
+ "id": "hero-f",
+ "tools": {
+  "@gltf-transform/core": "4.5.1",
+  "node": "v22.23.5"
+ },
+ "source": {
+  "file": "char_hero_f.glb (not in the repository)",
+  "bytes": 2622448,
+  "sha256": "c2d32c3cd780154c1cbee734a885325de6451e0e390ce07047a680e52a57472f",
+  "triangles": 22000,
+  "animations": 22,
+  "clipNames": [
+   "idle",
+   "idle_neutral",
+   "walk",
+   "turn_left",
+   "turn_right",
+   "sit_idle",
+   "sit_talk",
+   "stand_to_sit",
+   "sit_to_stand",
+   "chat",
+   "listen",
+   "phone",
+   "texting",
+   "texting_walk",
+   "inspect",
+   "open_door",
+   "thinking",
+   "agree",
+   "confused",
+   "happy",
+   "disappointed",
+   "wave"
+  ]
+ },
+ "heightM": 1.66,
+ "model": {
+  "file": "hero-f.glb",
+  "bytes": 993444,
+  "sha256": "f602a9327df2d16ab30aeb8cbdb0111ab4e6e8bef259dc56a47a02e31db9af21",
+  "accessors": 7,
+  "meshes": [
+   {
+    "name": "char_hero_f",
+    "triangles": 22000,
+    "vertices": 15380,
+    "material": "char_hero_f",
+    "morphTargets": 0
+   }
+  ],
+  "triangles": 22000,
+  "vertices": 15380,
+  "materials": [
+   {
+    "name": "char_hero_f",
+    "alphaMode": "OPAQUE",
+    "doubleSided": true,
+    "baseColorFactor": [
+     1,
+     1,
+     1,
+     1
+    ],
+    "roughness": 0.9,
+    "baseColorTexture": "1024×1024"
+   }
+  ],
+  "textures": [
+   {
+    "name": "Image_0",
+    "mime": "image/webp",
+    "size": [
+     1024,
+     1024
+    ],
+    "bytes": 176422
+   }
+  ],
+  "textureBytes": 176422,
+  "bones": [
+   24
+  ],
+  "boneNames": [
+   "Hips",
+   "Spine02",
+   "Spine01",
+   "Spine",
+   "neck",
+   "Head",
+   "head_end",
+   "headfront",
+   "LeftShoulder",
+   "LeftArm",
+   "LeftForeArm",
+   "LeftHand",
+   "RightShoulder",
+   "RightArm",
+   "RightForeArm",
+   "RightHand",
+   "LeftUpLeg",
+   "LeftLeg",
+   "LeftFoot",
+   "LeftToeBase",
+   "RightUpLeg",
+   "RightLeg",
+   "RightFoot",
+   "RightToeBase"
+  ],
+  "animations": 0
+ },
+ "tiers": {
+  "high": {
+   "file": "hero-f.glb",
+   "bytes": 993444,
+   "sha256": "f602a9327df2d16ab30aeb8cbdb0111ab4e6e8bef259dc56a47a02e31db9af21",
+   "accessors": 7,
+   "meshes": [
+    {
+     "name": "char_hero_f",
+     "triangles": 22000,
+     "vertices": 15380,
+     "material": "char_hero_f",
+     "morphTargets": 0
+    }
+   ],
+   "triangles": 22000,
+   "vertices": 15380,
+   "materials": [
+    {
+     "name": "char_hero_f",
+     "alphaMode": "OPAQUE",
+     "doubleSided": true,
+     "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "roughness": 0.9,
+     "baseColorTexture": "1024×1024"
+    }
+   ],
+   "textures": [
+    {
+     "name": "Image_0",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 176422
+    }
+   ],
+   "textureBytes": 176422,
+   "bones": [
+    24
+   ],
+   "boneNames": [
+    "Hips",
+    "Spine02",
+    "Spine01",
+    "Spine",
+    "neck",
+    "Head",
+    "head_end",
+    "headfront",
+    "LeftShoulder",
+    "LeftArm",
+    "LeftForeArm",
+    "LeftHand",
+    "RightShoulder",
+    "RightArm",
+    "RightForeArm",
+    "RightHand",
+    "LeftUpLeg",
+    "LeftLeg",
+    "LeftFoot",
+    "LeftToeBase",
+    "RightUpLeg",
+    "RightLeg",
+    "RightFoot",
+    "RightToeBase"
+   ],
+   "animations": 0
+  },
+  "medium": {
+   "file": "hero-f-md.glb",
+   "bytes": 738200,
+   "sha256": "30e5cc56dd38d16c0f74f86f947e1934e65735ef565a8f322bdbc2800c4f450e",
+   "accessors": 7,
+   "meshes": [
+    {
+     "name": "char_hero_f",
+     "triangles": 14000,
+     "vertices": 10670,
+     "material": "char_hero_f",
+     "morphTargets": 0
+    }
+   ],
+   "triangles": 14000,
+   "vertices": 10670,
+   "materials": [
+    {
+     "name": "char_hero_f",
+     "alphaMode": "OPAQUE",
+     "doubleSided": true,
+     "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "roughness": 0.9,
+     "baseColorTexture": "1024×1024"
+    }
+   ],
+   "textures": [
+    {
+     "name": "Image_0",
+     "mime": "image/webp",
+     "size": [
+      1024,
+      1024
+     ],
+     "bytes": 176422
+    }
+   ],
+   "textureBytes": 176422,
+   "bones": [
+    24
+   ],
+   "boneNames": [
+    "Hips",
+    "Spine02",
+    "Spine01",
+    "Spine",
+    "neck",
+    "Head",
+    "head_end",
+    "headfront",
+    "LeftShoulder",
+    "LeftArm",
+    "LeftForeArm",
+    "LeftHand",
+    "RightShoulder",
+    "RightArm",
+    "RightForeArm",
+    "RightHand",
+    "LeftUpLeg",
+    "LeftLeg",
+    "LeftFoot",
+    "LeftToeBase",
+    "RightUpLeg",
+    "RightLeg",
+    "RightFoot",
+    "RightToeBase"
+   ],
+   "animations": 0
+  },
+  "low": {
+   "file": "hero-f-lo.glb",
+   "bytes": 407420,
+   "sha256": "b3ae1741d973bf3f7450c4585ec1772b1e0a74a3f9018976da7a9fa0d6b9ea45",
+   "accessors": 7,
+   "meshes": [
+    {
+     "name": "char_hero_f",
+     "triangles": 8000,
+     "vertices": 6880,
+     "material": "char_hero_f",
+     "morphTargets": 0
+    }
+   ],
+   "triangles": 8000,
+   "vertices": 6880,
+   "materials": [
+    {
+     "name": "char_hero_f",
+     "alphaMode": "OPAQUE",
+     "doubleSided": true,
+     "baseColorFactor": [
+      1,
+      1,
+      1,
+      1
+     ],
+     "roughness": 0.9,
+     "baseColorTexture": "512×512"
+    }
+   ],
+   "textures": [
+    {
+     "name": "Image_0",
+     "mime": "image/webp",
+     "size": [
+      512,
+      512
+     ],
+     "bytes": 48408
+    }
+   ],
+   "textureBytes": 48408,
+   "bones": [
+    24
+   ],
+   "boneNames": [
+    "Hips",
+    "Spine02",
+    "Spine01",
+    "Spine",
+    "neck",
+    "Head",
+    "head_end",
+    "headfront",
+    "LeftShoulder",
+    "LeftArm",
+    "LeftForeArm",
+    "LeftHand",
+    "RightShoulder",
+    "RightArm",
+    "RightForeArm",
+    "RightHand",
+    "LeftUpLeg",
+    "LeftLeg",
+    "LeftFoot",
+    "LeftToeBase",
+    "RightUpLeg",
+    "RightLeg",
+    "RightFoot",
+    "RightToeBase"
+   ],
+   "animations": 0
+  }
+ },
+ "animations": {
+  "file": "hero-f-anims.glb",
+  "bytes": 267140,
+  "sha256": "29b6ae1f471536e29cfed79452a71833dc5fc7a418f034df6ef6a56bcc317c91",
+  "keysPerSecond": 15,
+  "unitM": 0.01,
+  "clips": {
+   "idle": {
+    "source": "idle_neutral",
+    "loop": true,
+    "seconds": 6.033,
+    "sourceKeys": 182,
+    "hipsRangeM": [
+     0.009,
+     0.001,
+     0.008
+    ],
+    "hipsTravelM": [
+     0,
+     0
+    ],
+    "headingTurnedDeg": -2.4,
+    "droppedScaleMax": 5.4e-7,
+    "droppedTranslationMaxM": 3.7e-11,
+    "restOffsetMaxM": 0.0096,
+    "restOffsetBone": "RightUpLeg",
+    "keysPerSecond": 15,
+    "loopGapDeg": 0.09,
+    "keys": 92,
+    "tracks": 23
+   },
+   "walk": {
+    "source": "walk",
+    "loop": true,
+    "seconds": 4.2,
+    "sourceKeys": 127,
+    "hipsRangeM": [
+     0.076,
+     0.029,
+     0.006
+    ],
+    "hipsTravelM": [
+     0.002,
+     0
+    ],
+    "headingTurnedDeg": -2.3,
+    "droppedScaleMax": 5.4e-7,
+    "droppedTranslationMaxM": 1.9e-8,
+    "restOffsetMaxM": 0.0096,
+    "restOffsetBone": "RightUpLeg",
+    "rootMotion": false,
+    "rootSpeedMps": 0.001,
+    "feetSpeedMps": 0.665,
+    "steps": 7,
+    "cycleSeconds": 1.2,
+    "speedMps": 0.665,
+    "loopCut": {
+     "fromKey": 0,
+     "toKey": 126,
+     "seconds": 4.2,
+     "gapBeforeDeg": 6.16,
+     "gapAtCutDeg": 6.16,
+     "blendedKeys": 8
+    },
+    "keysPerSecond": 15,
+    "loopGapDeg": 0,
+    "keys": 64,
+    "tracks": 23
+   },
+   "sit_down": {
+    "source": "stand_to_sit",
+    "loop": false,
+    "seconds": 4.767,
+    "sourceKeys": 144,
+    "hipsRangeM": [
+     0.088,
+     0.363,
+     0.405
+    ],
+    "hipsTravelM": [
+     0.009,
+     -0.388
+    ],
+    "headingTurnedDeg": -3.7,
+    "droppedScaleMax": 5.4e-7,
+    "droppedTranslationMaxM": 1.9e-8,
+    "restOffsetMaxM": 0.0096,
+    "restOffsetBone": "RightUpLeg",
+    "keysPerSecond": 15,
+    "keys": 73,
+    "tracks": 23
+   },
+   "sit_idle": {
+    "source": "sit_idle",
+    "loop": true,
+    "seconds": 11.367,
+    "sourceKeys": 342,
+    "hipsRangeM": [
+     0.01,
+     0.003,
+     0.028
+    ],
+    "hipsTravelM": [
+     0,
+     0
+    ],
+    "headingTurnedDeg": 1,
+    "droppedScaleMax": 5.4e-7,
+    "droppedTranslationMaxM": 1.9e-8,
+    "restOffsetMaxM": 0.0096,
+    "restOffsetBone": "RightUpLeg",
+    "keysPerSecond": 15,
+    "loopGapDeg": 2.49,
+    "keys": 172,
+    "tracks": 23
+   },
+   "stand_up": {
+    "source": "sit_to_stand",
+    "loop": false,
+    "seconds": 4.733,
+    "sourceKeys": 143,
+    "hipsRangeM": [
+     0.029,
+     0.292,
+     0.428
+    ],
+    "hipsTravelM": [
+     -0.009,
+     0.388
+    ],
+    "headingTurnedDeg": 0.1,
+    "droppedScaleMax": 5.4e-7,
+    "droppedTranslationMaxM": 3.8e-8,
+    "restOffsetMaxM": 0.0096,
+    "restOffsetBone": "RightUpLeg",
+    "keysPerSecond": 15,
+    "keys": 72,
+    "tracks": 23
+   },
+   "talk": {
+    "source": "chat",
+    "loop": true,
+    "seconds": 5.2,
+    "sourceKeys": 157,
+    "hipsRangeM": [
+     0.186,
+     0.009,
+     0.126
+    ],
+    "hipsTravelM": [
+     0,
+     0
+    ],
+    "headingTurnedDeg": -49.7,
+    "droppedScaleMax": 5.4e-7,
+    "droppedTranslationMaxM": 4.8e-9,
+    "restOffsetMaxM": 0.0096,
+    "restOffsetBone": "RightUpLeg",
+    "keysPerSecond": 15,
+    "loopGapDeg": 0,
+    "keys": 79,
+    "tracks": 23
+   },
+   "listen": {
+    "source": "listen",
+    "loop": true,
+    "seconds": 9.367,
+    "sourceKeys": 282,
+    "hipsRangeM": [
+     0.154,
+     0.018,
+     0.159
+    ],
+    "hipsTravelM": [
+     0,
+     0
+    ],
+    "headingTurnedDeg": -2.2,
+    "droppedScaleMax": 5.4e-7,
+    "droppedTranslationMaxM": 3.7e-11,
+    "restOffsetMaxM": 0.0096,
+    "restOffsetBone": "RightUpLeg",
+    "keysPerSecond": 15,
+    "loopGapDeg": 0.35,
+    "keys": 142,
+    "tracks": 23
+   },
+   "phone": {
+    "source": "phone",
+    "loop": true,
+    "seconds": 10.067,
+    "sourceKeys": 303,
+    "hipsRangeM": [
+     0.174,
+     0.016,
+     0.061
+    ],
+    "hipsTravelM": [
+     0.002,
+     0
+    ],
+    "headingTurnedDeg": 1.2,
+    "droppedScaleMax": 5.4e-7,
+    "droppedTranslationMaxM": 1.9e-8,
+    "restOffsetMaxM": 0.0096,
+    "restOffsetBone": "RightUpLeg",
+    "keysPerSecond": 15,
+    "loopGapDeg": 0.4,
+    "keys": 152,
+    "tracks": 23
+   },
+   "inspect": {
+    "source": "inspect",
+    "loop": false,
+    "seconds": 4.4,
+    "sourceKeys": 217,
+    "hipsRangeM": [
+     0.098,
+     0.134,
+     0.174
+    ],
+    "hipsTravelM": [
+     0,
+     0
+    ],
+    "headingTurnedDeg": -2.1,
+    "droppedScaleMax": 5.4e-7,
+    "droppedTranslationMaxM": 1.9e-8,
+    "restOffsetMaxM": 0.0096,
+    "restOffsetBone": "RightUpLeg",
+    "window": [
+     2.5,
+     6.9
+    ],
+    "keysPerSecond": 30,
+    "keys": 133,
+    "tracks": 23
+   },
+   "agree": {
+    "source": "happy",
+    "loop": false,
+    "seconds": 1.533,
+    "sourceKeys": 47,
+    "hipsRangeM": [
+     0.014,
+     0.081,
+     0.069
+    ],
+    "hipsTravelM": [
+     0,
+     0
+    ],
+    "headingTurnedDeg": 2.7,
+    "droppedScaleMax": 5.4e-7,
+    "droppedTranslationMaxM": 9.1e-15,
+    "restOffsetMaxM": 0.0096,
+    "restOffsetBone": "RightUpLeg",
+    "keysPerSecond": 30,
+    "keys": 47,
+    "tracks": 23
+   },
+   "confused": {
+    "source": "disappointed",
+    "loop": false,
+    "seconds": 2.033,
+    "sourceKeys": 62,
+    "hipsRangeM": [
+     0.007,
+     0.002,
+     0.015
+    ],
+    "hipsTravelM": [
+     0,
+     0
+    ],
+    "headingTurnedDeg": 0.7,
+    "droppedScaleMax": 5.4e-7,
+    "droppedTranslationMaxM": 1.9e-8,
+    "restOffsetMaxM": 0.0096,
+    "restOffsetBone": "RightUpLeg",
+    "keysPerSecond": 30,
+    "keys": 62,
+    "tracks": 23
+   }
+  }
+ }
+}

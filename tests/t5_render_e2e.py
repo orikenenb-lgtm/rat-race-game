@@ -171,7 +171,10 @@ async def main():
               for (let i = 0; i < 60 && !s.perfStats().shader.checked; i++) await new Promise((r) => setTimeout(r, 250));
               return s.perfStats().shader; }""")
             check('review', 'M-2 flatten shader link status checked after the first frames: ok', sc['checked'] and sc['ok'] is True, sc)
-            fb = await pg.evaluate("""async () => { const s = await import('/js/scene.js'); const c0 = s.perfStats().calls;
+            # c0 at rest: the overview glide (eased in since the auto camera) must have ended, or c0 counts a frame mid-move
+            fb = await pg.evaluate("""async () => { const s = await import('/js/scene.js');
+              for (let i = 0; i < 40 && s.cameraState().moving; i++) { s.wake(600); await new Promise((r) => setTimeout(r, 150)); }
+              s.wake(600); await new Promise((r) => setTimeout(r, 400)); const c0 = s.perfStats().calls;
               s.shaderCheck({ fail: true }); s.wake(1500); await new Promise((r) => setTimeout(r, 2500)); const p = s.perfStats(); return { c0, c1: p.calls, programs: p.programs }; }""")
             await pg.screenshot(path=f'{SHOTS}/review-flat-fallback.png')
             check('review', 'M-2 simulated link failure → fallback materials still draw every model (calls unchanged, no page error)', fb['c1'] > 0 and abs(fb['c1'] - fb['c0']) <= 2, fb)
