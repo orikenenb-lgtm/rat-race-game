@@ -212,7 +212,7 @@ ok(/export function createStage\(host, opts = \{\}\)/.test(read('js/lifesim/view
 { const api = (f) => { const s = read(f); return ['sync(view, flow)', 'enter()', 'exit()', 'goTo(actionId)', 'usePoint, tapGround', 'setReducedMotion(v)', 'pause(on)', 'where()', 'stats()', 'dispose()'].filter((m) => !s.includes(m)); };
   ok(!api('js/lifesim/view3d/stage-room.js').length && !api('js/lifesim/view3d/stage.js').length, `both stages offer the same calls (${api('js/lifesim/view3d/stage-room.js')})`); }
 ok(!/stage-room|env-home|env-flat|room-env|env-cafe|env-meet|env-office|env-lisbon|env-views-more|work-kit|street-env/.test(read('js/lifesim/view3d/stage.js') + read('js/lifesim/ui/views/scene.js') + read('js/lifesim/game.js') + read('life.html')), 'nothing of the game is wired to the room environments yet (stage.js, ui/views/scene.js, game.js, life.html are untouched)');
-ok(/lifesim: false/.test(read('js/flags.js')) || /lifesim['"]?\s*:\s*false/.test(read('js/flags.js')), 'the flag lifesim is off by default');
+ok(/lifesim: true/.test(read('js/flags.js')), 'the flag lifesim is on by default (released)');
 ok(/has\('env'\)/.test(read('js/lifesim/view3d/qa-boot.js')) && /flag\('lifesim'\) !== true/.test(read('js/lifesim/view3d/qa-boot.js')), 'the QA gate opens an environment only behind the flag');
 
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

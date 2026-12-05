@@ -105,4 +105,6 @@ ok(readdirSync(join(ROOT, 'assets/lifesim/props')).filter((n) => n.endsWith('.gl
 const A = read('docs/life-sim/ASSETS.md');
 for (const w of ['Meshy', 'to be confirmed by the owner', 'hero-m', 'hero-f', 'hero-n', 'shop-owner-f', 'shop-owner-m', 'gltf-validator', 'MakeHuman', ...propFiles.map((m) => m[1].split('/').pop())]) ok(A.includes(w), `ASSETS.md names ${w}`);
 
+ok(/optedIn/.test(read('js/lifesim/view3d/qa-boot.js')) && /!optedIn/.test(read('js/lifesim/view3d/qa-boot.js')), 'life-qa.html: the QA page needs an explicit ?ff=lifesim opt-in on top of the (default-on) flag, so it is not a public tool');
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
+

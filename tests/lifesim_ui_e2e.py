@@ -104,21 +104,21 @@ async def sec_flag(b):
     ctx, pg = await new_page(b, DESK, name='flag-off'); reqs = []
     await ctx.add_init_script("localStorage.setItem('rr2-onboarded','1')")
     pg.on('request', lambda r: reqs.append(r.url))
-    await pg.goto(BASE + 'index.html'); await pg.wait_for_selector('.lb-home, .wl-card, #start', timeout=120000); await pg.wait_for_timeout(5000)
-    bad = [u for u in reqs if 'lifesim' in u or 'life.html' in u]
+    await pg.goto(BASE + 'index.html?ff=-lifesim'); await pg.wait_for_selector('.lb-home, .wl-card, #start', timeout=120000); await pg.wait_for_timeout(5000)
+    bad = [u for u in reqs if ('lifesim' in u or 'life.html' in u) and 'ff=-lifesim' not in u]
     check(len(reqs) > 20 and not bad, f'flag off: a normal lobby load makes no lifesim request ({len(reqs)} requests, lifesim: {bad[:3]})')
     check(await pg.locator('#lbLife').count() == 0 and 'מסלול חיים' not in await pg.inner_text('body'), 'flag off: the lobby has no life-mode card and no mention of it')
     keys = await pg.evaluate("Object.keys(localStorage).filter(k => k.startsWith('rr2-life'))")
     check(keys == [], f'flag off: no rr2-life:* key is written ({keys})')
     home = await pg.locator('.lb-home').count() > 0
-    await pg.goto(BASE + 'life.html'); await pg.wait_for_selector('#lsApp[data-screen="closed"]')
+    await pg.goto(BASE + 'life.html?ff=-lifesim'); await pg.wait_for_selector('#lsApp[data-screen="closed"]')
     check('כבוי' in await pg.inner_text('#lsMain') and await pg.evaluate("Object.keys(localStorage).filter(k => k.startsWith('rr2-life')).length") == 0, 'flag off: life.html says the mode is off and reads / writes no save')
     await shot(pg, 'flag_off_life_page')
-    await pg.goto(BASE + 'index.html?ff=lifesim'); await pg.wait_for_selector('.lb-home, .wl-card, #start', timeout=120000)
+    await pg.goto(BASE + 'index.html'); await pg.wait_for_selector('.lb-home, .wl-card, #start', timeout=120000)
     if home or await pg.locator('.lb-home').count():
         await pg.wait_for_selector('#lbLife')
         check('מסלול חיים (ניסיוני)' in await pg.inner_text('#lbLife') and await pg.locator('#lbLife').count() == 1, 'flag on: exactly one lobby card "מסלול חיים (ניסיוני)"')
-        check((await pg.get_attribute('#lbLife', 'href')) == 'life.html?ff=lifesim', 'flag on: the card links to life.html')
+        check((await pg.get_attribute('#lbLife', 'href')) == 'life.html', 'flag on (default): the card links to life.html')
         await pg.wait_for_timeout(4000); await pg.evaluate("() => document.getElementById('lbLife').scrollIntoView({ block: 'center' })"); await pg.screenshot(path=SHOT + 'flag_on_lobby_card.png')
         await pg.click('#lbLife'); await pg.wait_for_selector('[data-k="op-roll"]')
         check(True, 'flag on: the card opens the life mode (opening screen)')
@@ -282,11 +282,11 @@ MAKE = """async (target) => {
 }"""
 async def sec_resume(b):
     ctx, pg = await new_page(b, DESK, name='resume')
-    await pg.goto(BASE + 'life.html'); await pg.wait_for_selector('#lsApp[data-screen="closed"]')
+    await pg.goto(BASE + 'life.html?ff=-lifesim'); await pg.wait_for_selector('#lsApp[data-screen="closed"]')
     SAFE = {'board-ready': 'board-ready', 'rolling': 'board-ready', 'moving': 'board-ready', 'landing': 'board-ready', 'returning': 'board-ready',
             'scene-loading': 'scene-active', 'scene-active': 'scene-active', 'dialogue': 'scene-active', 'confirm': 'scene-active', 'applying': 'scene-active'}
     for target, safe in SAFE.items():
-        await pg.goto(BASE + 'life.html'); await pg.wait_for_selector('#lsApp[data-screen="closed"]')
+        await pg.goto(BASE + 'life.html?ff=-lifesim'); await pg.wait_for_selector('#lsApp[data-screen="closed"]')
         m = await pg.evaluate(MAKE, target)
         ok = check(m['flow'] == target, f'resume: a save in state {target} was built')
         await pg.goto(LIFE); await pg.wait_for_selector('#lsRoll' if safe == 'board-ready' else '.ls-scene[data-scene="shop"] #lsDecBar')
@@ -569,7 +569,7 @@ FIX = """async (want) => {
   throw new Error('unknown fixture');
 }"""
 async def fixture(pg, **want):
-    await pg.goto(BASE + 'life.html'); await pg.wait_for_selector('#lsApp[data-screen="closed"]')
+    await pg.goto(BASE + 'life.html?ff=-lifesim'); await pg.wait_for_selector('#lsApp[data-screen="closed"]')
     return await pg.evaluate(FIX, want)
 
 # ---------------------------------------------------------------- the player's form (m / f / n) is chosen at the opening
