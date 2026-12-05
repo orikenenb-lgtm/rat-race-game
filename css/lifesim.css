@@ -6,6 +6,7 @@ html:has(body.ls){height:auto;min-height:100%;background:linear-gradient(180deg,
 body.ls{overflow:visible;height:auto;min-height:100dvh;background:transparent}
 .ls-app{max-width:1180px;margin:0 auto;padding:max(10px,env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) calc(24px + var(--safe-b)) max(10px,env(safe-area-inset-left,0px))}
 .ls-app[hidden]{display:none}
+.ls-app .ls-rights{margin:0 0 var(--sp-2);text-align:center;font-size:12px;line-height:1.3;color:#5a3a12;direction:rtl}
 .ls-skip{position:fixed;top:8px;inset-inline-start:8px;z-index:var(--z-skip);padding:10px 16px;border-radius:12px;background:var(--paper);color:var(--ink);font-weight:800;text-decoration:none;box-shadow:var(--shadow);transform:translateY(-200%);opacity:0;pointer-events:none}
 .ls-skip:focus{transform:none;opacity:1;pointer-events:auto}
 .ls-app :is(h1,h2,h3){margin:0;text-wrap:balance}

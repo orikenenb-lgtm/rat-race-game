@@ -260,6 +260,16 @@ const worker = (st) => (!st.job ? { apply: 'service', lifestyle: 'frugal' } : { 
   s3._m.set('rr2-life:a', '{"x":1}'); s3._m.delete('rr2-life:bak:a'); r = ST.load(s3, 'a');
   ok(!r.ok && r.reason === 'not-ours', 'F no readable save and no backup → {ok:false} for the recovery screen (no silent new game)');
   eq(ST.load(mem(), 'a').reason, 'empty', 'F an empty slot says empty');
+  // a checksum-valid but malformed save (hand-edited / foreign): never a throw, always 'invalid' → backup used, bad: copy kept
+  for (const [name, mut] of [['loans:[null]', (x) => { x.loans = [null]; }], ['contracts:[null]', (x) => { x.contracts = [null]; }], ['goals:{n:null}', (x) => { x.world.goals = { 2: null }; }],
+    ['loans:"x"', (x) => { x.loans = 'x'; }], ['household:5', (x) => { x.household = 5; }], ['signals:[null]', (x) => { x.signals = [null]; }], ['loans:[1,"a"]', (x) => { x.loans = [1, 'a']; }]]) {
+    const m = clone(g2); mut(m); const mt = ST.serialize(m);
+    let pr; try { pr = ST.parse(mt); } catch (e) { pr = { threw: e.message }; }
+    eq([pr.ok, pr.reason], [false, 'invalid'], 'F malformed save ' + name + ' → parse says invalid (no throw)');
+    const sx = mem(); sx._m.set('rr2-life:bak:a', ST.serialize(g1)); sx._m.set('rr2-life:a', mt); let lr; try { lr = ST.load(sx, 'a'); } catch (e) { lr = { threw: e.message }; }
+    ok(lr.ok && lr.source === 'backup' && lr.recoveredFrom === 'invalid' && lr.state.month === 5 && sx._m.get('rr2-life:bad:a') === mt, 'F malformed save ' + name + ' → the good backup is used and the bad copy is kept');
+    let pl; try { pl = L.problems(m); } catch (e) { pl = null; } ok(Array.isArray(pl) && pl.length > 0, 'F problems() reports ' + name + ' and does not throw');
+  }
   // a newer schema is left exactly as it is
   const s4 = mem(); const nw = clone(g1); nw.schema = L.SCHEMA + 1; const nt = ST.serialize(nw); s4._m.set('rr2-life:a', nt); r = ST.load(s4, 'a');
   ok(!r.ok && r.reason === 'newer' && s4._m.get('rr2-life:a') === nt && !s4._m.has('rr2-life:bad:a'), 'F a save from a newer version is refused and not touched');

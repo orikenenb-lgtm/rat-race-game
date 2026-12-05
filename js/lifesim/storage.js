@@ -26,8 +26,11 @@ export function parse(text) {
   if (!w || w.app !== APP || !w.state || typeof w.state !== 'object') return { ok: false, reason: 'not-ours' };
   if (hashStr(JSON.stringify(w.state)) !== w.sum) return { ok: false, reason: 'checksum' };
   if (w.state.schema > SCHEMA) return { ok: false, reason: 'newer', schema: w.state.schema };
-  const mg = migrate(w.state); if (!mg.ok) return { ok: false, reason: 'migration', detail: mg.reason };
-  const p = problems(mg.state); if (p.length) return { ok: false, reason: 'invalid', problems: p };
+  let mg, p;
+  try { mg = migrate(w.state); if (mg.ok) p = problems(mg.state); }                                // a checksum-valid but malformed save (a null entry, a wrong type) must read as 'invalid', never throw
+  catch (e) { return { ok: false, reason: 'invalid', problems: ['malformed: ' + (e && e.message)] }; }
+  if (!mg.ok) return { ok: false, reason: 'migration', detail: mg.reason };
+  if (p.length) return { ok: false, reason: 'invalid', problems: p };
   return { ok: true, state: mg.state, migrated: mg.steps > 0, from: mg.from };
 }
 const get = (s, k) => { try { return s.getItem(k); } catch (e) { return null; } };

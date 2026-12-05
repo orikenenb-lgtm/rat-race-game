@@ -178,6 +178,9 @@ export const BANDS = Object.freeze({ fundPpm: [10000, 2000000000], propPpm: [100
  * silent reset) and by the tests after every simulated month.
  */
 export function problems(st) {
+  try { return problemsOf(st); } catch (e) { return ['malformed state: ' + (e && e.message)]; }      // a hand-edited save (null entries, wrong types) is a problem to report, never a throw
+}
+function problemsOf(st) {
   const p = []; const bad = (m) => p.push(m); const ck0 = st && st.clock && typeof st.clock === 'object' ? st.clock : {};
   if (!st || typeof st !== 'object') return ['not an object'];
   if (st.schema !== SCHEMA) bad('schema ' + st.schema);
@@ -199,6 +202,7 @@ export function problems(st) {
   if (!Array.isArray(st.loans)) bad('loans'); else {
     const ids = new Set();
     for (const l of st.loans) {
+      if (!l || typeof l !== 'object') { bad('loan entry'); continue; }
       if (!isInt(l.id) || ids.has(l.id)) bad('loan id'); ids.add(l.id);
       if (!isInt(l.balance) || l.balance <= 0) bad('loan ' + l.id + ' balance ' + l.balance);
       if (!isInt(l.principal) || l.principal <= 0) bad('loan ' + l.id + ' principal');
