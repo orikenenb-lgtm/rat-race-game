@@ -127,6 +127,8 @@ export function askQuote(st, id) {
   const cut = pctBp(t.base, C.cutBp), deferred = cut * C.months;
   return { ok: true, id, who: t.who, label: t.label, base: t.base, cutBp: C.cutBp, cut, months: C.months, back: C.back, premBp: C.premBp, deferred, prem: pctBp(deferred, C.premBp) };
 }
+/** A line in the contract's history, capped like every other writer (ECON.v6.contracts.maxHistory; state.problems() refuses a longer one). */
+const hist = (st, id, tag, n) => { const c = K.contractOf(st, id); if (!c) return; c.history.push([st.month, tag, n | 0]); if (c.history.length > ECON.v6.contracts.maxHistory) c.history.shift(); };
 export const askSheet = (st, q) => askLines(q);
 /** The answer of a target: a hash of the seed and the target — never of what the player did, never re-rolled. → 'no' | 'half' | 'full' */
 export function answerOf(st, id) { const C = X().ren, u = draw(st, 'rec:ren:' + id) * 10000; return u < C.noBp ? 'no' : u < C.noBp + C.halfBp ? 'half' : 'full'; }
@@ -135,7 +137,7 @@ export function ask(st, id) {
   const q = askQuote(st, id); if (!q.ok) return q;
   const C = X().ren, tier = answerOf(st, id), months = tier === 'no' ? 0 : tier === 'half' ? Math.max(1, Math.floor(C.months / 2)) : C.months;
   r.ren[id] = { m: st.month, tier, base: q.base, cut: q.cut, months, j: 0, def: 0, p: 0, back: C.back, prem: 0, who: q.who, kind: targetOf(st, id).kind };
-  const c = K.contractOf(st, id); if (c) c.history.push([st.month, 'ask-' + tier, 0]);
+  hist(st, id, 'ask-' + tier, 0);
   note(st, 'recession-ask', tier); remember(st, 'il', null, 'recession-ask', { tier });
   return { ok: true, tier, months, text: ASK_RESULT[tier](q.who, months) };
 }
@@ -147,7 +149,7 @@ function stepRen(st, id, e) {
   if (e.j < e.months && live && e.p === 0) {
     e.j += 1; e.def += e.cut;
     post(st, key(st, 'ren:' + id, 'relief'), 'recession-relief', memo + ` — חודש ${e.j} של הנחה`, [['A:cash', e.cut], ['L:recession:defer', -e.cut]]); st.household.cash += e.cut; r.owed += e.cut;
-    const c = K.contractOf(st, id); if (c) c.history.push([st.month, 'relief', e.cut]);
+    hist(st, id, 'relief', e.cut);
     return;
   }
   if (e.p === 0) { e.prem = pctBp(e.def, C.premBp); e.months = e.j; e.repaid = 0; e.premPaid = 0; }       // the discount months are over (or the target is gone): from here only paying back
