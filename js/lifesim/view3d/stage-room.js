@@ -472,9 +472,8 @@ export function createStage(host, opts = {}) {
   const onMql = () => applyReduced(); if (mql && mql.addEventListener) mql.addEventListener('change', onMql);
 
   /* Where the points go — the rule of the street stage: a point is NEVER drawn on a person; it stands beside its anchor,
-     joined to it by a thin leader. A spot is taken only if it is on the canvas, at least 50 px (centre to centre) from every
-     point already placed, and clear of the screen boxes of both people. A point with no free spot goes into the one chip
-     "פעולות נוספות" — nothing is hidden without a way to it. */
+     joined to it by a thin leader. A spot is taken only if it is on the canvas, 50 px (the exit, placed last: 78) from
+     every point placed, clear of both people. Else: the chip "פעולות נוספות". */
   const OFFS = [[0, -58], [52, -40], [-52, -40], [64, -2], [-64, -2], [0, -108], [88, -58], [-88, -58], [52, 46], [-52, 46], [0, 62], [108, -2], [-108, -2], [0, -158], [120, -90], [-120, -90]];
   const MIN_GAP = 50, HALF = 24;
   const proj = (x, y, z) => { _v.set(x, y, z).project(camera); return _v.z > 1 ? null : { x: (_v.x + 1) / 2 * stageEl.clientWidth, y: (1 - _v.y) / 2 * stageEl.clientHeight }; };
@@ -505,13 +504,13 @@ export function createStage(host, opts = {}) {
     const w = stageEl.clientWidth, h = stageEl.clientHeight, lock = locked(), near = lock ? null : nearestPoint(), placed = [], people = peopleBoxes(), menu = [];
     const tag = !nameEl.hidden, tagW = tag ? nameEl.offsetWidth + 8 : 0, tagB = tag ? nameEl.offsetTop + nameEl.offsetHeight : 0, chip = !moreEl.hidden;
     const hp = heroXZ(), dist = (pt) => { const s = pt.spot; return s ? Math.hypot(hp[0] - s.stand[0], hp[1] - s.stand[1]) : 99; };
-    const list = [...points.values()].sort((a, b) => (near && a.id === near.id ? -1 : near && b.id === near.id ? 1 : dist(a) - dist(b)));
-    const hold = guard.held(), gapOf = (pt, q) => (pt.kind === 'exit' || q.exit ? 78 : MIN_GAP);   // [life-env3] a pointer is down: nothing moves
+    const list = [...points.values()].sort((a, b) => (a.kind === 'exit') - (b.kind === 'exit') || (near && a.id === near.id ? -1 : near && b.id === near.id ? 1 : dist(a) - dist(b)));
+    const hold = guard.held(), gapOf = (pt, q) => (pt.kind === 'exit' || q.exit ? 78 : MIN_GAP);
     for (const pt of list) {
       const sp = pt.spot, offered = !lock && !!sp && !S.top;
       if (hold) { pt.inRange = offered && inRange(pt); if (pt.shown) placed.push({ x: pt.x, y: pt.y, exit: pt.kind === 'exit' }); continue; }
       let spot = null; const a = offered ? proj(sp.pos[0], sp.pos[1], sp.pos[2]) : null;
-      if (a && a.x > -20 && a.x < w + 20 && a.y > -20 && a.y < h + 20) for (const o of OFFS) {
+      if (a && a.x > -20 && a.x < w + 20 && a.y > -20 && a.y < h + 20) for (const o of pt.kind === 'exit' ? OFFS.concat([[w - 44, 44], [w - 44, h - 84], [44, h - 84]].map((c) => [c[0] - a.x, c[1] - a.y])) : OFFS) {
         const x = a.x + o[0], y = a.y + o[1]; if (x < 30 || x > w - 30 || y < 30 || y > h - 72) continue;
         if ((tag && y < tagB + 22 && x > w - tagW - 30) || (chip && y < 76 && x < 190)) continue;                   // never under the name line or the chip
         if (placed.some((q) => Math.hypot(q.x - x, q.y - y) < gapOf(pt, q)) || people.some((b) => hits(x, y, b.body))) continue;

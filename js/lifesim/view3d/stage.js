@@ -402,17 +402,17 @@ export function createStage(host, opts = {}) {
   const hits = (x, y, r) => x + HALF > r[0] - 3 && x - HALF < r[2] + 3 && y + HALF > r[1] - 3 && y - HALF < r[3] + 3;
   function layoutPoints() {
     const w = stageEl.clientWidth, h = stageEl.clientHeight, lock = locked(), near = lock ? null : nearestPoint(), placed = [], people = peopleBoxes(), menu = [];
-    const hp = heroXZ(), list = [...points.values()].sort((a, b) => (near && a.id === near.id ? -1 : near && b.id === near.id ? 1 : Math.hypot(hp[0] - a.spot.stand[0], hp[1] - a.spot.stand[1]) - Math.hypot(hp[0] - b.spot.stand[0], hp[1] - b.spot.stand[1])));
+    const hp = heroXZ(), list = [...points.values()].sort((a, b) => (a.kind === 'exit') - (b.kind === 'exit') || (near && a.id === near.id ? -1 : near && b.id === near.id ? 1 : Math.hypot(hp[0] - a.spot.stand[0], hp[1] - a.spot.stand[1]) - Math.hypot(hp[0] - b.spot.stand[0], hp[1] - b.spot.stand[1])));
     const hold = guard.held(), gapOf = (pt, q) => (pt.kind === 'exit' || q.exit ? 78 : MIN_GAP);   // [life-env3] while a pointer is down no marker moves, appears or goes
     for (const pt of list) {
       if (hold) { if (pt.shown) placed.push({ x: pt.x, y: pt.y, exit: pt.kind === 'exit' }); continue; }
       const offered = !lock && (S.mode === 'fixed' ? pt.spot.zone === S.zone : !!pt.action || S.zone === 'out') && !(pt.id === 'way-in' && S.zone === 'in');
       let spot = null; const a = offered ? proj(pt.spot.pos[0], pt.spot.pos[1], pt.spot.pos[2]) : null;
-      if (a && a.x > -20 && a.x < w + 20 && a.y > -20 && a.y < h + 20) for (const o of OFFS) {
+      if (a && a.x > -20 && a.x < w + 20 && a.y > -20 && a.y < h + 20) for (const o of pt.kind === 'exit' ? OFFS.concat([[w - 44, 44], [w - 44, h - 84], [44, h - 84]].map((c) => [c[0] - a.x, c[1] - a.y])) : OFFS) {
         const x = a.x + o[0], y = a.y + o[1]; if (x < 30 || x > w - 30 || y < 30 || y > h - 72) continue;
         if (placed.some((q) => Math.hypot(q.x - x, q.y - y) < gapOf(pt, q)) || people.some((b) => hits(x, y, b.body))) continue;
         spot = { x, y }; break;
-      }
+      }   // the exit: placed last, 78 px from every action, else in a corner
       const show = !!spot; pt.offered = offered; pt.inMenu = offered && !spot; if (pt.inMenu) menu.push(pt);
       if (pt.shown && !show) guard.moved(pt, null);
       if (pt.shown !== show) { pt.shown = show; pt.el.hidden = !show; pt.ld.hidden = !show; if (!show && document.activeElement === pt.el && canvas) canvas.focus({ preventScroll: true }); }   // a point that leaves never takes the focus with it
