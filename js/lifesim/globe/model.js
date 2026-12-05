@@ -59,6 +59,7 @@ export function eventText(e) {
     case 'promo-refused': return `ביקשת קידום לדרגה ${d.to}, ולא הייתה משרה פנויה בדרגה הזאת`;
     case 'chapter-open': return `נפתח פרק ${d.n}: ${(chapterOf(d.n) || {}).name || ''}`;
     case 'chapter-done': return `יעדי פרק ${d.n} הושלמו`;
+    case 'chapter-missed': return `החלון של פרק ${d.n} נסגר לפני שהפרק הושלם` + (d.miss || d.must || d.cap ? ' (' + [d.miss ? `חסרו ${d.miss === 1 ? 'יעד אחד' : d.miss + ' יעדים'}` : '', d.must ? 'יעד החובה לא הושג' : '', d.cap ? 'מבחן ההון לא התקיים' : ''].filter(Boolean).join(', ') + ')' : '') + '; החיים ממשיכים לפרק הבא';
     case 'goal-lost': return `יעד של פרק ${d.n} הפסיק להיספר`;
     case 'goal-regained': return `יעד של פרק ${d.n} חזר להיספר`;
     case 'offer-passed': return `ויתרת על הצעה: ${d.name}`;

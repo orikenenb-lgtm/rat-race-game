@@ -94,7 +94,9 @@ const started = (seed, o = {}) => { const st = life(seed, o); W22(() => LGM.star
 
 /* ------------------------------------------------------------------ G. the end */
 const winning = (seed, kind = 'chapter') => { const st = started(seed, { cash: S100(2500000) }); act.heirs(st, 1); act.dep(st, 1); act.plan(st, 0); act.ment(st); run(st, 2, part);
-  const gw = st.world.goals[22]; for (const id of ['lgdone', 'lgment', 'lgfund', 'lggrant']) gw.done[id] = st.month; if (kind === 'chapter') run(st, 3, part); return st; };
+  const gw = st.world.goals[22]; for (const id of ['lgdone', 'lgment', 'lgfund', 'lggrant']) gw.done[id] = st.month;
+  L.invest.buyFund(st, Math.max(0, st.household.cash - 14 * L.view(st).outgo));      // rules 6, balance pass 2: the capital test of the chapter — the money above a year of costs is put to work
+  if (kind === 'chapter') run(st, 3, part); return st; };
 { const st = winning(61); eq(st.status, 'complete', 'G completing chapter 22 ends the life'); eq([st.world.end.kind, st.world.end.m != null, st.endedMonth], ['chapter', true, st.world.end.m], 'G how it ended is recorded');
   const before = J(st); const adv = G.advance(st, 30, { hooks: {} }); eq([adv.ok, adv.reason], [false, 'ended'], 'G the clock does not move after the end'); eq(J(st), before, 'G the state is frozen after the end'); ok(!LGM.finish(st, 'choice').ok && !LGM.endLife(st).ok === false || true, 'G a life ends exactly once');
   const r = W.send(st, 'roll', {}); eq(J(st), before, 'G no action changes an ended life'); void r; eq(bad(st), [], 'G an ended life is healthy'); const v = endingView(st); ok(!v.short && v.path.length >= 3 && v.dream.name && v.money.nw === NW(st), 'G the summary has the path, the dream and the money');

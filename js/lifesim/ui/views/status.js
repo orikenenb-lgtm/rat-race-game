@@ -53,14 +53,16 @@ function chapterPanel(ctx, ch) {
     : ch.open ? ['הפרק הושלם בעבר, והוא נשאר כזה. כרגע מתקיימים ', num(ch.done.length), ' מתוך ', num(ch.total), '.']
       : ['מתקיימים ', num(ch.done.length), ' מתוך ', num(ch.total), '. הפרק מושלם כשמתקיימים ', num(ch.need), ' — חסרים עוד ', num(left), '.'])
     : ch.open ? ['✔ יעדי הפרק הושלמו. כרגע מתקיימים ', num(ch.done.length), ' מתוך ', num(ch.total), '.', ch.atEnd ? ' הפרק הבא עוד לא נבנה: מה שבנית נשאר שלך, והחיים ממשיכים.' : '']
-      : ['מתקיימים ', num(ch.done.length), ' מתוך ', num(ch.total), '. הפרק הבא נפתח כשמתקיימים ', num(ch.need), left ? [' — חסרים עוד ', num(left), '.'] : ' באותו יום חיובים, בלי חשבון שלא שולם ובלי הסדר חוב.'];
+      : ['מתקיימים ', num(ch.done.length), ' מתוך ', num(ch.total), '. הפרק הבא נפתח כשמתקיימים ', num(ch.need), left ? [' — חסרים עוד ', num(left), '.'] : ' באותו יום חיובים, בלי חשבון שלא שולם ובלי הסדר חוב.',
+        ch.capOk === false ? ' מבחן ההון עוד לא מתקיים.' : '', ch.left != null ? [' נשארו ', num(ch.left), ' חודשים בחלון של הפרק.'] : ''];      // rules ≥ 6 (sim/chapters.js capRow)
   return h('section', { class: 'ls-panel ls-chapter', 'aria-labelledby': 'stGoalH', id: 'lsChapter' },
     h('h2', { id: 'stGoalH', tabindex: '-1', 'data-chapter': ch.chapter }, 'פרק ', num(ch.chapter), ch.name ? [' — ', rich(ch.name)] : null, ': מה נספר ומה חסר'),
-    earlier.length ? h('p', { class: 'note', id: 'lsChEarlier' }, 'פרקים שכבר הושלמו: ', earlier.map((c, i) => [i ? ' · ' : '', 'פרק ', num(c.n), ' (', rich(c.name), ')']), '. היעדים שלהם נמצאים במסך "גלובוס".') : null,
+    earlier.some((c) => c.status !== 'missed') ? h('p', { class: 'note', id: 'lsChEarlier' }, 'פרקים שכבר הושלמו: ', earlier.filter((c) => c.status !== 'missed').map((c, i) => [i ? ' · ' : '', 'פרק ', num(c.n), ' (', rich(c.name), ')']), '. היעדים שלהם נמצאים במסך "גלובוס".') : null,
+    earlier.some((c) => c.status === 'missed') ? h('p', { class: 'note', id: 'lsChMissed' }, 'פרקים שהחלון שלהם נסגר לפני שהושלמו: ', earlier.filter((c) => c.status === 'missed').map((c, i) => [i ? ' · ' : '', 'פרק ', num(c.n), ' (', rich(c.name), ')']), '. מה היה חסר — במסך "גלובוס".') : null,
     h('p', { class: ch.open ? 'ls-ok' : 'ls-chstate', id: 'lsChState' }, state),
     h('p', { class: 'note', id: 'lsChRule' }, rich(ch.rule)),
     h('ul', { class: 'ls-tracks', id: 'lsTracks', 'aria-label': 'המסלולים' }, Object.keys(ch.tracks).map((t) => h('li', { 'data-track': t, class: ch.tracks[t].done === ch.tracks[t].total ? 'done' : '' }, h('b', null, ch.tracks[t].name), ' ', num(ch.tracks[t].done), ' מתוך ', num(ch.tracks[t].total)))),
-    h('ul', { class: 'ls-goals', id: 'lsGoalRows' }, ch.rows.map((r) => h('li', { class: r.done ? 'done' : r.lost != null ? 'lost' : '', 'data-goal': r.id },
+    h('ul', { class: 'ls-goals', id: 'lsGoalRows' }, (ch.capital ? ch.rows.concat([ch.capital]) : ch.rows).map((r) => h('li', { class: r.done ? 'done' : r.lost != null ? 'lost' : '', 'data-goal': r.id },
       h('p', { class: 'ls-goal-t' }, h('span', { 'aria-hidden': 'true' }, r.done ? '✔ ' : '○ '), h('b', null, rich(r.text)), h('span', { class: 'sr' }, r.done ? ' — מתקיים' : ' — עוד לא')),
       h('p', { class: 'ls-goal-p' }, rich(r.progress), ' · ', r.trackNames.join(' / '), ' · ', r.keep === 'held' ? 'נספר כל עוד זה מתקיים' : 'מה שהושג נשאר', r.must ? h('b', { class: 'ls-goal-must' }, ' · בלי היעד הזה הפרק לא מושלם') : null,
         r.lost != null ? h('span', { class: 'ls-warn' }, ' · הפסיק להיספר בחודש ', num(r.lost + 1)) : null),

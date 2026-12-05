@@ -16,7 +16,7 @@ const STEP = 12;
 export const globeDebug = () => G3;
 const canWebGL = () => { try { const c = document.createElement('canvas'); return !!(window.WebGLRenderingContext && (c.getContext('webgl2') || c.getContext('webgl'))); } catch (e) { return false; } };
 const WHY = { failed: 'התצוגה התלת־ממדית לא נטענה במכשיר הזה. הרשימה מציגה את אותו מידע בדיוק.', lost: 'הכרטיס הגרפי הפסיק את התצוגה התלת־ממדית. שום דבר במשחק לא נפגע; הרשימה מציגה את אותו מידע.', none: 'במכשיר הזה אין תצוגה תלת־ממדית. הרשימה מציגה את אותו מידע בדיוק.' };
-const STATUS_TEXT = { done: 'הושלם', current: 'הפרק הנוכחי', locked: 'נעול — נבנה, ועוד לא נפתח', planned: 'בתכנון — עוד לא נבנה' };
+const STATUS_TEXT = { done: 'הושלם', missed: 'נסגר בלי שהושלם — החלון שלו נגמר', current: 'הפרק הנוכחי', locked: 'נעול — נבנה, ועוד לא נפתח', planned: 'בתכנון — עוד לא נבנה' };
 const ICON = { business: '🏪', stake: '🤝', property: '🏢', fund: '📈' };
 const monthText = (m) => `חודש ${(m % 12) + 1}, שנה ${Math.floor(m / 12) + 1}`;
 
@@ -44,10 +44,10 @@ function ensure3d(ctx) {
 /* ------------------------------------------------------------ the cards (shared by both views) */
 const f = (name, agorot, opt) => h('dd', { 'data-f': name, 'data-v': String(agorot) }, money(agorot, opt));
 function goalsBlock(g) {
-  const cur = g.completedMonth == null;
+  const cur = g.completedMonth == null && g.missed == null;
   return h('div', { class: 'gl-goals', 'data-chapter': g.chapter },
-    h('h4', null, `פרק ${g.chapter} — ${g.name}: `, h('span', { 'data-f': 'goals-done' }, num(g.done.length)), ' מתוך ', num(g.total), ' מתקיימים; צריך ', num(g.need), cur ? '' : ` · הושלם ב${monthText(g.completedMonth)}`),
-    h('ul', { class: 'gl-goal-list' }, g.rows.map((r) => h('li', { class: r.done ? 'done' : '', 'data-goal': r.id, 'data-done': r.done ? '1' : '0' },
+    h('h4', null, `פרק ${g.chapter} — ${g.name}: `, h('span', { 'data-f': 'goals-done' }, num(g.done.length)), ' מתוך ', num(g.total), ' מתקיימים; צריך ', num(g.need), cur ? '' : g.missed != null ? ` · נסגר בלי שהושלם ב${monthText(g.missed)}` : ` · הושלם ב${monthText(g.completedMonth)}`),
+    h('ul', { class: 'gl-goal-list' }, (g.capital ? g.rows.concat([g.capital]) : g.rows).map((r) => h('li', { class: r.done ? 'done' : '', 'data-goal': r.id, 'data-done': r.done ? '1' : '0' },
       h('p', { class: 'gl-goal-t' }, h('span', { 'aria-hidden': 'true' }, r.done ? '✔ ' : '○ '), h('span', { class: 'sr' }, r.done ? 'מתקיים: ' : 'חסר: '), rich(r.text), ' ', r.trackNames.map((t) => h('span', { class: 'b' }, t))),
       h('p', { class: 'gl-goal-p' }, rich(r.progress), r.lost != null ? h('b', { class: 'ls-warn' }, ` · הפסיק להיספר ב${monthText(r.lost)}`) : null),
       h('details', null, h('summary', null, 'מה בדיוק נספר'), h('p', null, rich(r.counts)))))),
@@ -121,7 +121,7 @@ function worldPanel(ctx, wv) {
       wv.totals.countriesOpen > 1 ? h('div', null, h('dt', null, 'שער האירו היום'), h('dd', { 'data-f': 't-eur', 'data-v': String(wv.market.eurPpm) }, rich(wv.market.eurText), ' לאירו אחד')) : null),
     h('details', { id: 'glChapters', open: ui.chapters ? true : null }, h('summary', { k: 'ch-all', act: () => { ui.chapters = !ui.chapters; } }, 'כל הפרקים (', num(wv.chapters.length), ')'),
       h('ol', { class: 'gl-chlist' }, wv.chapters.map((c) => h('li', { class: 's-' + c.status, 'data-ch': c.n, 'data-status': c.status },
-        h('b', null, c.name), ' · ', wv.countries.find((x) => x.id === c.country).name, ' · ', h('span', { class: 'gl-chs' }, STATUS_TEXT[c.status], c.status === 'done' ? ` (${monthText(c.completed)})` : ''),
+        h('b', null, c.name), ' · ', wv.countries.find((x) => x.id === c.country).name, ' · ', h('span', { class: 'gl-chs' }, STATUS_TEXT[c.status], c.status === 'done' ? ` (${monthText(c.completed)})` : c.status === 'missed' ? ` (${monthText(c.missed)})` : ''),
         h('br'), h('small', null, rich(c.adds.join(' '))))))));
 }
 export function renderGlobe(ctx) {

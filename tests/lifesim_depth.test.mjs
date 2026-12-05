@@ -67,7 +67,8 @@ function atLimit(seed, bg = 'middle') {
 /* ------------------------------------------------------------------ B. a forced sale, deterministic */
 let forcedSeed = null, forcedSt = null;
 {
-  for (let s = 1; s <= 60 && forcedSeed == null; s++) life(s, 'middle', 'assets', 144, 'greedy', { peek: (st) => { if (st.world.props.some((p) => p.sold && p.sold.lender)) { forcedSeed = s; forcedSt = st; } } });
+  const lostIn = (st) => (st.record.nonbank || []).some((e) => e.t === 'sold' && (e.lost > 0 || e.left > 0));      // (the first forced sale whose own money was lost: which seed that is moves with the balance of the chapters)
+  for (let s = 1; s <= 60 && forcedSeed == null; s++) life(s, 'middle', 'assets', 144, 'greedy', { peek: (st) => { if (st.world.props.some((p) => p.sold && p.sold.lender) && lostIn(st)) { forcedSeed = s; forcedSt = st; } } });
   ok(forcedSeed != null, 'B a greedy life (assets, middle background) that ends in a forced sale by a lender exists: seed ' + forcedSeed);
   const st = forcedSt, p = st.world.props.find((x) => x.sold && x.sold.lender), ev = (st.record.nonbank || []).filter((e) => e.t === 'sold' || e.t === 'called' || e.t === 'forced');
   ok(p.sold.forced && p.sold.price > 0 && ev.some((e) => e.t === 'called') && ev.some((e) => e.t === 'sold'), 'B the lender called the second mortgage, the property was put up for a forced sale and sold (' + p.name + ', ₪' + Math.round(p.sold.price / 100) + ')');

@@ -40,7 +40,24 @@ const withCh5 = (list) => list.map((c) => (c.n === 5 ? CH5 : c));
 const CH6 = Object.freeze({ n: 6, name: 'סניף שני', country: 'il', status: 'built', needBp: 8000, goals: CHAPTER6_GOALS, fromRules: 6, place: 'branchday',
   adds: Object.freeze(['מקום שני: מלאי שמתחלק, זמן נסיעה, ומי מחליט כשלא נמצאים.', 'מנהל שאפשר לסמוך עליו עולה כסף. מנהל שאי אפשר — עולה יותר.']), opens: Object.freeze([]) });
 const withCh6 = (list) => list.map((c) => (c.n === 6 ? CH6 : c));
-export const CHAPTERS = Object.freeze(withCh6(withCh5([
+// RULES ≥ 6 — THE CAPITAL TEST AND THE CHAPTER'S WINDOW (balance pass 2; 03-ECONOMY "The capital test and the chapter's window"). From chapter 4 on, every chapter carries
+// `cap6: {w, bp, idle}`, read by sim/chapters.js only for a life on rules ≥ 6 (chapters 4–22 exist only there, G1/G2):
+//   w     the chapter's window, in months from its opening: a chapter not completed by then closes as missed and the next one
+//         opens (0: no window — chapter 22, whose deadline is the age cap of the life)
+//   bp    growth route: net worth grew by bp/10000 of the net worth the chapter opened with (never less than three months of
+//         the household's own cost; family money received during the chapter does not count)
+//   idle  allocation route: money in the account above twelve months of ordinary outgo is at most idle/10000 of net worth
+// The test is a must of its own (it is not one of the six counted goals, so `needBp` keeps its meaning). It is what keeps a
+// wealthy careful life honest: wealth makes the growth route harder (a share of a big number) and an idle pile fails the
+// allocation route, while a small household passes the allocation route without trying (it has no idle money).
+// The numbers are balance data, measured on tools/lifesim-chapters.mjs (cautious and greedy, 5 tracks × 30 seeds, 720 months).
+const CAP6 = Object.freeze({
+  4: [50, 10000, 1000], 5: [96, 4000, 3000], 6: [72, 20000, 1000], 7: [72, 30000, 1000], 8: [48, 20000, 1800], 9: [48, 20000, 2000],
+  10: [48, 10000, 4000], 11: [48, 8000, 4000], 12: [60, 8000, 4000], 13: [48, 8000, 5500], 14: [36, 8000, 5000], 15: [48, 10000, 5000],
+  16: [72, 20000, 6000], 17: [60, 6000, 6600], 18: [72, 8000, 6000], 19: [96, 8000, 6500], 20: [72, 6000, 6500], 21: [72, 5000, 6000], 22: [0, 3000, 5500],
+});
+const withCap6 = (list) => list.map((c) => (CAP6[c.n] && c.status === 'built' ? Object.freeze({ ...c, cap6: Object.freeze({ w: CAP6[c.n][0], bp: CAP6[c.n][1], idle: CAP6[c.n][2] }) }) : c));
+export const CHAPTERS = Object.freeze(withCap6(withCh6(withCh5([
   Object.freeze({ n: 1, name: 'השנה הראשונה', country: 'il', status: 'built', needBp: 8000, goals: CHAPTER1_GOALS,
     adds: Object.freeze(['פרנסה ראשונה, חשבון בנק, הוצאות חודשיות והחלטות על זמן.']), opens: Object.freeze([]) }),
   Object.freeze({ n: 2, name: 'אחריות', country: 'il', status: 'built', needBp: 8000, goals: CHAPTER2_GOALS,
@@ -84,7 +101,7 @@ export const CHAPTERS = Object.freeze(withCh6(withCh5([
     adds: Object.freeze(['ענף מחזורי: שנים טובות ושנים רעות שאי אפשר לתזמן, קיבולת, מבנה עלויות, קרן רזרבה ומכירה עתידית.']), opens: Object.freeze([]) }),
   Object.freeze({ n: 22, name: 'להחזיר', country: 'za', status: 'built', needBp: 8000, goals: CHAPTER22_GOALS, fromRules: 6, place: 'lg',      // [ch22]
     adds: Object.freeze(['ירושה ונתינה: חניכה, קרן לנתינה, תכנון להמשכיות והחלטה מי ממשיך את העסק. סוף הדרך של החיים האלה.']), opens: Object.freeze([]) }),
-])));
+]))));
 /** The counted goals of a chapter for a life on rules number `rules`: a goal that carries `rules: n` exists from rules n on
  *  (a life keeps the goals it started with until the player accepts the new rules). */
 /** RULES ≥ 6 (pacing, 03-ECONOMY §Pacing): a goal may carry `r6: {...}` — what changes for a life on rules 6 (a shorter wait: `months`, `months5`, and the text that says it). Rules ≤ 5 never see it. */

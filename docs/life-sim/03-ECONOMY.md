@@ -1587,3 +1587,25 @@ Seam: chapter 22 opens at the end of chapter 4 (5-21 stand-ins). Run: `node tool
 - Goals: must `lgdone` (a continuity plan, and the shop decision if one ran long enough, plus a fund covering 12 months ahead for 12 months in a row, or the same plan with 12 months of mentoring); mentoring 18 months, fund deposits 4 months of outgo, grants paid in 18 months, a cushion of 11 months, two income sources. The growth goal of the other chapters is not used: giving is not held against the player.
 - Levers: tax credit 35 % of the deposit, ceiling 10 months of outgo a year, credit never above the gift; succession pays 85 % at once (sale), 100 % over 24 months (hand on), 95 % over 12 months with a block each month (transition); value = the larger of liquidation and 2.2 x the last 12 months' profit; mentoring costs 1.2 % of a month and one time block (it takes the people block first).
 - Known gap: lives with a job and a child have no free block for mentoring unless they drop people-time (by design: time is the resource).
+
+## The capital test and the chapter's window (rules 6, balance pass 2; `cap6` of `content/chapters/index.js`, `sim/chapters.js`)
+
+Why: by chapter 8 a careful life holds hundreds of thousands to millions, and every goal of chapters 4–22 is measured in the household's own months, so wealth made the later chapters trivial (careful 83–100 %, rich 94–100 % in almost every chapter, balance pass 1). Raising goal numbers did not help (a cautious life keeps whatever a goals screen asks for), and requiring all six goals made the greedy life stall at chapter 8. What wealth can not do by itself is (a) grow by a share of itself and (b) be put to work — so the fix measures exactly that, and gives every chapter a time.
+
+1. **The capital test** — one more must per chapter 4–22, outside the six counted goals (`needBp` keeps its meaning, the goals screen shows it as a seventh row "ההון עובד"). It holds while EITHER the conservative net worth grew by `bp` of the net worth the chapter opened with (never less than three months of the household's own cost; family money received during the chapter does not count — the growth goal's own rules) OR the money in the account above twelve months of ordinary outgo is at most `idle` of the net worth. Money in a property, a business, the fund, a deposit or a debt paid early is not idle; the screen names no product (G10). Wealth makes the growth route harder (a share of a big number, which salary savings do not move) and an idle pile fails the allocation route; a small household passes the allocation route without trying, because it has no idle money — which is why the poor background and the greedy (invested, leveraged) style stay winnable.
+2. **The window** — a chapter not completed `w` months after it opened closes as **missed** (`goals[n].missed`, an optional field: no schema change; `problems()` checks it): the life moves on to the next chapter, the history records why ("chapter-missed": counted goals short, the must goal, the capital test), the chapter list shows "נסגר בלי שהושלם", and the missed chapter keeps its goals screen. Chapter 22 has no window (the age cap ends the life). A missed chapter costs its whole window, so a life that misses many reaches fewer late chapters before the age cap (balance pass 2 table: n falls from ~95 to ~20 at chapter 22).
+
+| ch | w | bp | idle | | ch | w | bp | idle |
+|---|---|---|---|---|---|---|---|---|
+| 4 | 50 | 100 % | 10 % | | 14 | 36 | 80 % | 50 % |
+| 5 | 96 | 40 % | 30 % | | 15 | 48 | 100 % | 50 % |
+| 6 | 72 | 200 % | 10 % | | 16 | 72 | 200 % | 60 % |
+| 7 | 72 | 300 % | 10 % | | 17 | 60 | 60 % | 66 % |
+| 8 | 48 | 200 % | 18 % | | 18 | 72 | 80 % | 60 % |
+| 9 | 48 | 200 % | 20 % | | 19 | 96 | 80 % | 65 % |
+| 10 | 48 | 100 % | 40 % | | 20 | 72 | 60 % | 65 % |
+| 11 | 48 | 80 % | 40 % | | 21 | 72 | 50 % | 60 % |
+| 12 | 60 | 80 % | 40 % | | 22 | — | 30 % | 55 % |
+| 13 | 48 | 80 % | 55 % | | | | | |
+
+The idle share rises with the chapter because every style's cash share rises over a life (at chapter 19 even the greedy life keeps ~60 % of its net worth in the account); where a growth share of 200–300 % stands, the growth route is in practice closed and the allocation route decides. Measured with tools/lifesim-chapters.mjs `life()`, real order, story on, 5 tracks × 30 seeds, 720 months, cautious by background and greedy pooled; the before/after table is in the balance-pass record (audit, balance-pass.md).
