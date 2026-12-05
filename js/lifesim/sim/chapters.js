@@ -89,10 +89,13 @@ const reserveNeed = (st, g) => monthlyOutgo(st) * numOf(st, g, 'months') + st.wo
  * cost, family money excluded — the growth goal's own rules) OR the money in the account above twelve months of ordinary
  * outgo is at most `idle` of the net worth (it was put to work: a property, a business, the fund, a deposit, a debt paid
  * early — the game does not say which). A chapter not completed `w` months after it opened closes as missed: the life moves
- * on to the next chapter, and the missed one stays on record with what was missing. Rules ≤ 5 never reach these chapters.
+ * on to the next chapter, and the missed one stays on record with what was missing. A chapter whose own goals were reached
+ * waits at most CAP_GRACE months for the capital test (`goals[n].ready`), so missing it costs little time. Rules ≤ 5 never reach these chapters.
  */
 const CAP_OWN = Object.freeze({ floor5: true, unit5: 'own', ownOnly5: true });
 export const CAP_KEEP = 12;
+/** Months the capital test may still take once the chapter's own goals are reached (`goals[n].ready`): then the chapter closes either way, so a missed test costs a life little time. */
+export const CAP_GRACE = 6;
 export const capOf = (st, ch) => (rulesOf(st).v6 && ch && ch.cap6 ? ch.cap6 : null);
 export const capIdle = (st) => Math.max(0, st.household.cash - CAP_KEEP * monthlyOutgo(st));
 export const capNeed = (st, cp, gw) => gw.base.nw + Math.max(3 * growUnit(st, CAP_OWN), Math.floor(Math.max(0, gw.base.nw) * cp.bp / 10000)) + supportSince(st, CAP_OWN, gw);
@@ -221,17 +224,21 @@ export function updateChapters(st, netSalary, missedNow, more = {}) {
     else if (!ok && g.keep === 'held' && gw.done[g.id] != null) { delete gw.done[g.id]; gw.lost[g.id] = st.month; remember(st, ch.country, null, 'goal-lost', { n: ch.n, goal: g.id }); }
   }
   const cp = capOf(st, ch);      // rules ≥ 6: the capital test (a must of its own) and the chapter's window
-  const need = goalsNeeded(goals.length, ch.needBp), mustOk = goals.every((g) => !g.must || gw.done[g.id] != null), holding = goals.filter((g) => gw.done[g.id] != null).length >= need && mustOk && (!cp || gw.missed != null || capHolds(st, cp, gw));      // G4: a chapter cannot be completed without its `must` goal
+  const need = goalsNeeded(goals.length, ch.needBp), mustOk = goals.every((g) => !g.must || gw.done[g.id] != null), goalsOk = goals.filter((g) => gw.done[g.id] != null).length >= need && mustOk, holding = goalsOk && (!cp || capHolds(st, cp, gw));      // G4: a chapter cannot be completed without its `must` goal
   if (gw.completed == null && gw.missed == null && holding && st.arrears.balance === 0 && !st.arrangement) {
     gw.completed = st.month; remember(st, ch.country, null, 'chapter-done', { n: ch.n });
     if (ch.n === 22) { lgFinish(st, 'chapter'); return out; }      // [ch22] the last chapter: its completion ends the story of the life
     const next = chapterOf(ch.n + 1, st.rules);
     if (next && next.status === 'built' && w.opened[next.n] == null) { openChapter(st, next.n); out.opened = next.n; }
-  } else if (gw.completed == null && gw.missed == null && cp && cp.w > 0 && st.month - w.opened[ch.n] >= cp.w) {      // the window closed: the chapter is missed, the life moves on
-    gw.missed = st.month;
-    remember(st, ch.country, null, 'chapter-missed', { n: ch.n, miss: Math.max(0, need - goals.filter((g) => gw.done[g.id] != null).length), must: mustOk ? 0 : 1, cap: capHolds(st, cp, gw) ? 0 : 1 });
-    const next = chapterOf(ch.n + 1, st.rules);
-    if (next && next.status === 'built' && w.opened[next.n] == null) { openChapter(st, next.n); out.opened = next.n; }
+  } else if (gw.completed == null && gw.missed == null && cp && cp.w > 0) {      // rules ≥ 6: the chapter's time
+    if (goalsOk && gw.ready == null) gw.ready = st.month;                       // its own goals are reached: the capital test has CAP_GRACE months to follow
+    const grace = gw.ready != null && st.month - gw.ready >= CAP_GRACE;
+    if (grace || st.month - w.opened[ch.n] >= cp.w) {                            // missed: the life moves on to the next chapter
+      gw.missed = st.month;
+      remember(st, ch.country, null, 'chapter-missed', { n: ch.n, miss: Math.max(0, need - goals.filter((g) => gw.done[g.id] != null).length), must: mustOk ? 0 : 1, cap: capHolds(st, cp, gw) ? 0 : 1, ...(grace ? { grace: 1 } : {}) });
+      const next = chapterOf(ch.n + 1, st.rules);
+      if (next && next.status === 'built' && w.opened[next.n] == null) { openChapter(st, next.n); out.opened = next.n; }
+    }
   }
   return out;
 }
@@ -346,11 +353,11 @@ export function goalsOf(st, n) {
   const tracks = {}; for (const t of Object.keys(TRACKS)) { const of = rows.filter((r) => r.tracks.includes(t)); tracks[t] = { name: TRACKS[t], total: of.length, done: of.filter((r) => r.done).length }; }
   const done = rows.filter((r) => r.done).map((r) => r.id), missing = rows.filter((r) => !r.done).map((r) => r.id);
   const cp = capOf(st, ch), cap = cp ? capRow(st, ch, cp, gw) : null, capOk = !cap || cap.done;      // rules ≥ 6: the capital test is a row of its own (`capital`), outside the six counted `rows`
-  const left = cp && cp.w > 0 ? Math.max(0, w.opened[n] + cp.w - st.month) : null;
+  const left = cp && cp.w > 0 ? Math.max(0, Math.min(w.opened[n] + cp.w, gw.ready != null ? gw.ready + CAP_GRACE : Infinity) - st.month) : null;
   return { chapter: n, name: ch.name, total, need, done, missing, holding: done.length >= need && mustOk && capOk, mustOk, open: gw.completed != null, completedMonth: gw.completed, opened: w.opened[n], rows, tracks,
     ...(cp ? { capital: cap, capOk, winM: cp.w, left, missed: gw.missed == null ? null : gw.missed } : {}),
     rule: `הפרק הבא נפתח כש־${need} מתוך ${total} היעדים מתקיימים באותו יום חיובים, בלי חשבון שלא שולם ובלי הסדר חוב פעיל` + (goals.some((g) => g.must) ? ', ויעד אחד מהם הוא חובה: בלעדיו הפרק לא נסגר' : '') + (cp ? ', וגם מבחן ההון מתקיים' : '') + '. פרק שהושלם נשאר כזה, ומה שנקנה נשאר שלך.'
-      + (cp && cp.w > 0 ? (gw.missed != null ? ` החלון של הפרק (${cp.w} חודשים) נסגר לפני שהוא הושלם, והחיים המשיכו לפרק הבא.` : gw.completed != null ? '' : ` לפרק יש חלון של ${cp.w} חודשים מהפתיחה (נשארו ${left}): אם הוא נגמר לפני שהפרק הושלם, הפרק נסגר בלי שהושלם והחיים ממשיכים לפרק הבא.`) : '') };
+      + (cp && cp.w > 0 ? (gw.missed != null ? (gw.ready != null && gw.missed - gw.ready >= CAP_GRACE ? ` יעדי הפרק הושגו, אבל מבחן ההון לא התקיים ב־${CAP_GRACE} החודשים שאחריהם: הפרק נסגר בלי שהושלם, מה שהושג נשאר, והחיים המשיכו לפרק הבא.` : ` החלון של הפרק (${cp.w} חודשים) נסגר לפני שהוא הושלם, והחיים המשיכו לפרק הבא.`) : gw.completed != null ? '' : gw.ready != null ? ` יעדי הפרק הושגו; למבחן ההון נשארו ${left} חודשים, ואחר כך הפרק נסגר בכל מקרה והחיים ממשיכים לפרק הבא.` : ` לפרק יש חלון של ${cp.w} חודשים מהפתיחה (נשארו ${left}); כשהיעדים שלו מושגים, למבחן ההון יש עוד ${CAP_GRACE} חודשים. אם הזמן נגמר לפני שהפרק הושלם, הפרק נסגר בלי שהושלם והחיים ממשיכים לפרק הבא.`) : '') };
 }
 /**
  * Every chapter with its state — what a progress screen lists. status: 'done' (its goals opened the next chapter) ·

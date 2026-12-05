@@ -42,8 +42,10 @@ const CH6 = Object.freeze({ n: 6, name: 'סניף שני', country: 'il', status
 const withCh6 = (list) => list.map((c) => (c.n === 6 ? CH6 : c));
 // RULES ≥ 6 — THE CAPITAL TEST AND THE CHAPTER'S WINDOW (balance pass 2; 03-ECONOMY "The capital test and the chapter's window"). From chapter 4 on, every chapter carries
 // `cap6: {w, bp, idle}`, read by sim/chapters.js only for a life on rules ≥ 6 (chapters 4–22 exist only there, G1/G2):
-//   w     the chapter's window, in months from its opening: a chapter not completed by then closes as missed and the next one
-//         opens (0: no window — chapter 22, whose deadline is the age cap of the life)
+//   w     the chapter's window, in months from its opening (about the 90th percentile of the time careful and greedy lives need
+//         for the chapter's own goals): a chapter not completed by then closes as missed and the next one opens. Once its own goals
+//         are reached, the capital test has CAP_GRACE (6) months more, then the chapter closes either way — a missed test costs
+//         little time (0: no window and no grace — chapter 22, whose deadline is the age cap of the life)
 //   bp    growth route: net worth grew by bp/10000 of the net worth the chapter opened with (never less than three months of
 //         the household's own cost; family money received during the chapter does not count)
 //   idle  allocation route: money in the account above twelve months of ordinary outgo is at most idle/10000 of net worth
@@ -52,9 +54,9 @@ const withCh6 = (list) => list.map((c) => (c.n === 6 ? CH6 : c));
 // allocation route, while a small household passes the allocation route without trying (it has no idle money).
 // The numbers are balance data, measured on tools/lifesim-chapters.mjs (cautious and greedy, 5 tracks × 30 seeds, 720 months).
 const CAP6 = Object.freeze({
-  4: [50, 10000, 1000], 5: [96, 4000, 3000], 6: [72, 20000, 1000], 7: [72, 30000, 1000], 8: [48, 20000, 1800], 9: [48, 20000, 2000],
-  10: [48, 10000, 4000], 11: [48, 8000, 4000], 12: [60, 8000, 4000], 13: [48, 8000, 5500], 14: [36, 8000, 5000], 15: [48, 10000, 5000],
-  16: [72, 20000, 6000], 17: [60, 6000, 6600], 18: [72, 8000, 6000], 19: [96, 8000, 6500], 20: [72, 6000, 6500], 21: [72, 5000, 6000], 22: [0, 3000, 5500],
+  4: [48, 10000, 500], 5: [96, 4000, 3500], 6: [60, 3000, 1500], 7: [72, 10000, 1000], 8: [36, 6000, 2000], 9: [30, 6000, 2000],
+  10: [48, 10000, 4000], 11: [24, 3000, 3500], 12: [30, 4000, 5000], 13: [24, 4000, 5500], 14: [24, 4000, 5000], 15: [36, 2000, 4500],
+  16: [60, 10000, 5000], 17: [72, 10000, 6500], 18: [60, 6000, 7000], 19: [54, 6000, 7500], 20: [48, 3000, 7000], 21: [60, 6000, 7500], 22: [0, 4000, 5000],
 });
 const withCap6 = (list) => list.map((c) => (CAP6[c.n] && c.status === 'built' ? Object.freeze({ ...c, cap6: Object.freeze({ w: CAP6[c.n][0], bp: CAP6[c.n][1], idle: CAP6[c.n][2] }) }) : c));
 export const CHAPTERS = Object.freeze(withCap6(withCh6(withCh5([

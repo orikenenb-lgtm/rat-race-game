@@ -381,6 +381,7 @@ export function problems(st) {
       for (const part of ['done', 'lost']) if (gw && gw[part] && typeof gw[part] === 'object') for (const id of Object.keys(gw[part])) { if (!ids.has(id)) bad('chapter ' + k + ' has no goal ' + id); else if (!isInt(gw[part][id]) || gw[part][id] > st.month) bad('chapter ' + k + ' goal ' + id + ' in a later month'); }
       if (!gw || !gw.c || typeof gw.c !== 'object' || Object.keys(gw.c).some((x) => !isInt(gw.c[x]) || gw.c[x] < 0)) bad('chapter ' + k + ' counters');
       if (gw && gw.missed != null && (!isInt(gw.missed) || gw.missed > st.month || gw.missed < w.opened[n] || gw.completed != null || !(c.cap6 && c.cap6.w > 0) || st.rules < 6)) bad('chapter ' + k + ' missed');      // rules ≥ 6: a window that closed (sim/chapters.js)
+      if (gw && gw.ready != null && (!isInt(gw.ready) || gw.ready > st.month || gw.ready < w.opened[n] || !(c.cap6 && c.cap6.w > 0) || st.rules < 6)) bad('chapter ' + k + ' ready');      // rules ≥ 6: the month its own goals were reached
     }
     if (st.goals && st.goals.done && typeof st.goals.done === 'object') for (const id of Object.keys(st.goals.done)) if (!CHAPTER1_GOALS.some((g) => g.id === id)) bad('chapter 1 has no goal ' + id);
     if (!isInt(w.career.senior) || w.career.senior < 0 || !isInt(w.bizRanN) || w.bizRanN < 0 || !isInt(w.bizProfitN) || w.bizProfitN < 0 || w.bizProfitN > w.bizRanN || !isInt(w.rentN) || w.rentN < 0) bad('world depth counters');

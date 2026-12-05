@@ -177,20 +177,25 @@ const until = (seed, n, { bg = 'middle', max = 80, cash = 0 } = {}) => { const s
 /* ------------------------------------------------------------------ K. rules 6: the capital test and the chapter's window (balance pass 2) */
 {
   const C = CH.CHAPTERS, late = C.filter((c) => c.n >= 4 && c.status === 'built');
-  ok(late.length === 19 && late.every((c) => c.cap6 && c.cap6.bp > 0 && c.cap6.idle > 0 && c.cap6.idle < 10000 && (c.n === 22 ? c.cap6.w === 0 : c.cap6.w >= 36)) && C.filter((c) => c.n <= 3).every((c) => !c.cap6),
-    'K chapters 4–22 carry a capital test (growth share, idle share) and a window of at least three years (chapter 22: none, the age cap ends it); chapters 1–3 carry none');
+  ok(late.length === 19 && late.every((c) => c.cap6 && c.cap6.bp > 0 && c.cap6.idle > 0 && c.cap6.idle < 10000 && (c.n === 22 ? c.cap6.w === 0 : c.cap6.w >= 24)) && C.filter((c) => c.n <= 3).every((c) => !c.cap6),
+    'K chapters 4–22 carry a capital test (growth share, idle share) and a window of at least two years (chapter 22: none, the age cap ends it); chapters 1–3 carry none');
   const st = L.generateOpening(5, { bg: 'middle' }); month(st, steady, 3); afterBills(st); give(st, 50000000); forceChapter(st, 8); month(st, steady); afterBills(st);
   const g = CH.goalsOf(st, 8), cap = g.capital;
-  eq([st.rules, g.total, g.need, g.rows.length, !!cap && cap.must && cap.gate && cap.id, g.capOk, g.holding, g.winM, g.left], [6, 6, 5, 6, 'capital', false, false, 48, 47], 'K a rules-6 life in chapter 8 with a pile of idle cash: the capital test is a row of its own, a must outside the six counted goals (5 still needed), and it does not hold');
-  ok(/ההון עובד/.test(cap.text) && /200%/.test(cap.text) && /18%/.test(cap.text) && /לא ממליץ על מוצר/.test(cap.counts) && /חלון של 48 חודשים/.test(g.rule) && /מבחן ההון/.test(g.rule), 'K the screen says both routes with the chapter\'s numbers, that the game recommends no product, and how long the window is');
+  eq([st.rules, g.total, g.need, g.rows.length, !!cap && cap.must && cap.gate && cap.id, g.capOk, g.holding, g.winM, g.left], [6, 6, 5, 6, 'capital', false, false, 36, 35], 'K a rules-6 life in chapter 8 with a pile of idle cash: the capital test is a row of its own, a must outside the six counted goals (5 still needed), and it does not hold');
+  ok(/ההון עובד/.test(cap.text) && /60%/.test(cap.text) && /20%/.test(cap.text) && /לא ממליץ על מוצר/.test(cap.counts) && /חלון של 36 חודשים/.test(g.rule) && /עוד 6 חודשים/.test(g.rule) && /מבחן ההון/.test(g.rule), 'K the screen says both routes with the chapter\'s numbers, that the game recommends no product, and how long the window is');
   give(st, 3 * Math.max(0, st.world.goals[8].base.nw)); month(st, steady); afterBills(st);
-  ok(CH.goalsOf(st, 8).capOk, 'K the growth route: net worth three times what the chapter opened with holds the test (here by a gift that is not family support)');
+  ok(CH.goalsOf(st, 8).capOk, 'K the growth route: net worth well above what the chapter opened with holds the test (here by a gift that is not family support)');
   for (let i = 0; i < 60 && st.world.chapter === 8; i++) { month(st, steady); afterBills(st); }
   const gw = st.world.goals[8], li = CH.chapterList(st), mh = hist(st, 'chapter-missed');
-  eq([st.world.chapter, gw.completed, gw.missed - st.world.opened[8], li[7].status, li[7].missed, li[8].status, mh.length, mh[0] && mh[0].d.must, sick(st)], [9, null, 48, 'missed', gw.missed, 'current', 1, 1, []],
-    'K without its must goal (no protected orders) chapter 8 is not completed; 48 months after it opened its window closes: it is recorded as missed (and why), chapter 9 opens, the state is healthy');
+  eq([st.world.chapter, gw.completed, gw.missed - st.world.opened[8], li[7].status, li[7].missed, li[8].status, mh.length, mh[0] && mh[0].d.must, sick(st)], [9, null, 36, 'missed', gw.missed, 'current', 1, 1, []],
+    'K without its must goal (no protected orders) chapter 8 is not completed; 36 months after it opened its window closes: it is recorded as missed (and why), chapter 9 opens, the state is healthy');
   eq([CH.goalsOf(st, 8).missed, /נסגר לפני שהוא הושלם/.test(CH.goalsOf(st, 8).rule), CH.atEndOfBuilt(st)], [gw.missed, true, false], 'K the missed chapter keeps its goals screen, which says the window closed');
   const s = mem(); ok(ST.save(s, 'k', st).ok && ST.load(s, 'k').ok && ST.load(s, 'k').state.world.goals[8].missed === gw.missed, 'K a save keeps the missed chapter (an optional field: no schema change)');
+  { const s2 = L.generateOpening(6, { bg: 'middle' }); month(s2, steady, 3); afterBills(s2); give(s2, 50000000); forceChapter(s2, 8); month(s2, steady); afterBills(s2);
+    const g8 = s2.world.goals[8]; for (const x of CH.goalsFor(CH.chapterOf(8, 6), 6)) g8.done[x.id] = s2.month;      // its own goals reached, the money still idle
+    month(s2, steady); afterBills(s2); const r0 = g8.ready; for (let i = 0; i < 12 && s2.world.chapter === 8; i++) { month(s2, steady); afterBills(s2); }
+    const h = hist(s2, 'chapter-missed').find((x) => x.d.n === 8);
+    eq([r0 != null, s2.world.chapter, g8.missed - r0, g8.completed, !!h && h.d.grace, /מבחן ההון לא התקיים/.test(CH.goalsOf(s2, 8).rule), sick(s2)], [true, 9, 6, null, 1, true, []], 'K with its own goals reached and the money idle, chapter 8 waits six months for the capital test, then closes as missed (and says so) — the life loses little time'); }
   const bad = clone(st); bad.world.goals[8].completed = bad.month; ok(L.problems(bad).some((p) => /chapter 8 missed/.test(p)), 'K a chapter cannot be both completed and missed');
   const bad2 = clone(st); bad2.world.goals[8].missed = bad2.month + 1; ok(L.problems(bad2).some((p) => /chapter 8 missed/.test(p)), 'K …nor missed in a later month');
 }
