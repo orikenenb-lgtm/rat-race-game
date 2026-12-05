@@ -1177,3 +1177,11 @@ Worktree `/home/claude/wt-life-ch`. No chapter content; not pushed, no PR, not d
 - Goals `content/chapters/ch22.js`: 6, need 5, `must` `lgdone`; balance in 03-ECONOMY. Story: 14 + 5 cards (`ch22_*.js`), CONTRACT-story v1.21, 3 meeting-room cards (`friend-f`, `partner-m`).
 - Tests: tests/lifesim_ch22.test.mjs (136); browser section `ch22` needs a scratch table (RR_CH22_BASE, RR_CH22_SAVE). Fixed a family-insurance label crash in board.js found by the shot.
 - Gaps: chapters 5, 6, 12, 16, 19, 21 stand-ins.
+
+## 2026-12-05 — final gate (head after this commit)
+- Merged: ch17–21, ch22 + life summary, tap guard (exit quiet 400 ms, label taps, exit placed last), recession history cap (ch11), balance pass 2 (capital test + chapter window + 6-month grace, ch4–22; all 76 cells in target, reach above pre-pass), review fixes L1/L2/M1 (ch3 r6 grow back to 16 months), talk-marker fix at 390 px.
+- Final opus review: 0 critical/high; M1, L1, L2 fixed (audit/final-review.md).
+- Play test desktop 1280×800 + phone 390×844: life flow 18→board→shop 3D→board→globe→save→reload→continue, life summary, maps, admin, verify, stock, rooms/transfer/account_delete: 0 console errors (audit/playtest-final.md).
+- Slow suites: determinism, fairness, engine — all pass. lifesim_chapters 127/0. build-edge --check 0; pinned engine + supabase byte-identical to origin/main.
+- Known, pre-existing on origin/main too: candles_e2e P&L read flake (IDX phone), w5/w6 map-trail count checks.
+- Flag `lifesim` still false. Not merged to main, not deployed.
